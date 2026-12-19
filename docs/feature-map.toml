@@ -3586,3 +3586,18 @@ tests = [
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
 control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"
+
+[[feature]]
+id = "plugins.modular-engines"
+area = "plugins"
+title = "Modular Rust/WASM Office engine plugins (mode = engine) loaded dynamically into the generic collab EditorHost via worker-ready plugin assets"
+status = "done"
+endpoints = [
+  "GET /plugin-assets/{plugin}/{version}/{*file}",
+]
+tests = [
+  "server/tests/plugins_engine_and_registry_e2e.rs::modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_csp",
+]
+[feature.ui]
+route = "/office/{id}"
+control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
