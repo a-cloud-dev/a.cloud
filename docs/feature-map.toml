@@ -3612,3 +3612,22 @@ tests = [
 [feature.ui]
 route = "/office/{id}"
 control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
+
+[[feature]]
+id = "plugins.tex-projects"
+area = "plugins"
+title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and Overleaf-style compilation"
+status = "done"
+endpoints = [
+  "POST /files/tex-projects",
+  "GET /files/{id}/tex-project",
+  "POST /files/{id}/tex-project",
+  "PATCH /files/{id}/tex-project",
+  "DELETE /files/{id}/tex-project",
+]
+tests = [
+  "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",
+]
+[feature.ui]
+route = "/files/{id}/edit/{plugin}"
+control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"

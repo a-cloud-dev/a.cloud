@@ -103,7 +103,7 @@ export function usePluginEditorBridge(
 
   return {
     pushTheme,
-    sendInit(payload: { exportFormat?: 'overleaf' | 'png'; name: string; mime: string; canEdit: boolean; bytes: ArrayBuffer; text?: string }) {
+    sendInit(payload: { project?: { name: string; active: string; files: { path: string; text: string; canEdit: boolean }[] }; exportFormat?: 'overleaf' | 'png'; name: string; mime: string; canEdit: boolean; bytes: ArrayBuffer; text?: string }) {
       const target = iframeRef.current?.contentWindow
       if (!target) return
       const copy = payload.bytes.slice(0)

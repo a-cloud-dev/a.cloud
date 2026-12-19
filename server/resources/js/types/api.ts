@@ -4,6 +4,8 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type Ack = { clientOpId: string, seq: number, };
 
+export type AddTexProjectFileRequest = { path: string, };
+
 export type Address = { label: string, street: string, locality: string, region: string, postalCode: string, country: string, };
 
 export type AddressBookName = { name: string, };
@@ -290,6 +292,10 @@ export type CreateSprintRequest = { name?: string, };
 
 export type CreateTeamFolderRequest = { name: string, quotaBytes: number | null, };
 
+export type CreateTexProjectRequest = { name: string, template: TexProjectTemplate, };
+
+export type CreateTexProjectResponse = { mainId: number, };
+
 export type CreateUserRequest = { username: string, displayName: string, email: string | null, password: string, isAdmin: boolean, quotaBytes: number | null, };
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
@@ -311,6 +317,8 @@ export type DataValidation = { range: string, kind: string, operator?: string, f
 export type DefinedName = { name: string, ref: string, sheet: string | null, };
 
 export type DeleteAccountRequest = { password: string | null, username: string | null, };
+
+export type DeleteTexProjectFileRequest = { path: string, };
 
 export type DeleteUserRequest = { mode: DeletionMode, targetId: number | null, };
 
@@ -844,6 +852,8 @@ export type ReleaseView = { id: number, name: string, startDate: string | null, 
 
 export type RelocateRequest = { parentId: number, name: string, };
 
+export type RenameTexProjectFileRequest = { path: string, nextPath: string, };
+
 export type ResetPasswordRequest = { password: string, };
 
 export type ResetReason = "external_write" | "compacted" | "stale";
@@ -1001,6 +1011,12 @@ export type TeamGroupView = { groupId: number, name: string, role: TeamRole, per
 export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 
 export type TestMailRelayRequest = { to: string | null, };
+
+export type TexProjectFile = { id: number, path: string, revision: string, canEdit: boolean, text: string, };
+
+export type TexProjectTemplate = "blank" | "article" | "journal" | "thesis";
+
+export type TexProjectView = { name: string, files: Array<TexProjectFile>, };
 
 export type TextBody = { paragraphs: Array<SlideParagraph>, anchor?: string, wrap?: boolean, autofit?: string, };
 

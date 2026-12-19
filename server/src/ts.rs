@@ -97,6 +97,18 @@ fn export_service_types(config: &Config) -> Result<(), ExportError> {
     acloud_api::export_ai_types(config)?;
     acloud_api::export_access_types(config)?;
     acloud_api::export_plugin_types(config)?;
+    export_tex_types(config)?;
+
+    Ok(())
+}
+
+fn export_tex_types(config: &Config) -> Result<(), ExportError> {
+    acloud_api::CreateTexProjectRequest::export_all(config)?;
+    acloud_api::CreateTexProjectResponse::export_all(config)?;
+    acloud_api::TexProjectView::export_all(config)?;
+    acloud_api::AddTexProjectFileRequest::export_all(config)?;
+    acloud_api::RenameTexProjectFileRequest::export_all(config)?;
+    acloud_api::DeleteTexProjectFileRequest::export_all(config)?;
 
     Ok(())
 }

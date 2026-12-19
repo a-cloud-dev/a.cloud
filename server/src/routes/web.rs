@@ -135,6 +135,26 @@ fn streams(route: &mut Router) {
 }
 
 fn file_actions(route: &mut Router) {
+    route.post(
+        "/files/tex-projects",
+        crate::http::handlers::tex_projects::store,
+    );
+    route.get(
+        "/files/{id}/tex-project",
+        crate::http::handlers::tex_projects::show,
+    );
+    route.post(
+        "/files/{id}/tex-project",
+        crate::http::handlers::tex_projects::add,
+    );
+    route.patch(
+        "/files/{id}/tex-project",
+        crate::http::handlers::tex_projects::rename,
+    );
+    route.delete(
+        "/files/{id}/tex-project",
+        crate::http::handlers::tex_projects::destroy,
+    );
     route.post("/files/folders", folders::store);
     route.post("/files/select", file_selections::store);
     route.delete("/files/trash", trashed_files::destroy);

@@ -1,0 +1,189 @@
+#![expect(dead_code, clippy::expect_used)]
+
+mod support;
+
+use acloud_api::{CreateTexProjectResponse, TexProjectView};
+use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
+use acloud_plugins::{build_acpkg, sign_bytes};
+use app::support::Account;
+use laravel::testing::prelude::*;
+
+const TEX_WAT: &str = r#"
+(module
+  (memory (export "memory") 1)
+  (func (export "acloud_health") (result i32) (i32.const 1))
+)
+"#;
+
+const TEX_MANIFEST: &str = r#"
+id = "tex"
+name = "TeX"
+version = "1.0.0"
+description = "Test TeX plugin"
+runtime = "wasm"
+entry = "plugin.wasm"
+icon = "assets/icon.svg"
+
+[network]
+default_min_zone = "public"
+
+[capabilities]
+scopes = ["files:read", "files:write"]
+
+[[contributes.editors]]
+id = "latex"
+title = "TeX"
+extensions = [".tex", ".ltx"]
+mime_types = ["application/x-tex", "text/x-tex"]
+mode = "canvas"
+entry = "assets/editor.html"
+capabilities = ["view", "edit"]
+"#;
+
+fn plugin_app() -> Application {
+    app::testing::configure()
+        .with_envs([("ACLOUD_TRUST_ZONE_HEADER", "true")])
+        .with_services(|services| {
+            services.singleton(async |app| {
+                support::isolated_cloud(app.config().section::<app::config::CloudConfig>()).await
+            });
+        })
+        .create()
+}
+
+async fn install_tex_plugin(app: &Application, admin: &Account) {
+    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
+    let wasm = wat::parse_str(TEX_WAT).expect("compile wat");
+    let pkg = build_acpkg(
+        TEX_MANIFEST,
+        Some(&wasm),
+        &[
+            ("assets/icon.svg", b"<svg/>"),
+            ("assets/editor.html", b"<!doctype html><html></html>"),
+        ],
+    )
+    .expect("build acpkg");
+    let sig_hex = sign_bytes(&pkg, &signing_key);
+    app.post("/admin/store/upload")
+        .acting_as(admin)
+        .header("x-acloud-zone", "admin")
+        .header("x-acloud-public-key", &pub_hex)
+        .header("x-acloud-signature", &sig_hex)
+        .body(pkg)
+        .await
+        .assert_ok();
+}
+
+async fn assert_subfile_lifecycle(app: &Application, admin: &Account, main_id: i64) {
+    let added = app
+        .post(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "path": "sections/appendix.tex" }))
+        .await;
+    added.assert_ok();
+    let project: TexProjectView =
+        serde_json::from_value(added.json()).expect("parse added project");
+    assert!(
+        project
+            .files
+            .iter()
+            .any(|f| f.path == "sections/appendix.tex")
+    );
+
+    let renamed = app
+        .patch(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({
+            "path": "sections/appendix.tex",
+            "nextPath": "sections/proofs.tex"
+        }))
+        .await;
+    renamed.assert_ok();
+    let project: TexProjectView =
+        serde_json::from_value(renamed.json()).expect("parse renamed project");
+    assert!(
+        !project
+            .files
+            .iter()
+            .any(|f| f.path == "sections/appendix.tex")
+    );
+    assert!(
+        project
+            .files
+            .iter()
+            .any(|f| f.path == "sections/proofs.tex")
+    );
+
+    let deleted = app
+        .delete(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "path": "sections/proofs.tex" }))
+        .await;
+    deleted.assert_ok();
+    let project: TexProjectView =
+        serde_json::from_value(deleted.json()).expect("parse deleted project");
+    assert!(
+        !project
+            .files
+            .iter()
+            .any(|f| f.path == "sections/proofs.tex")
+    );
+}
+
+async fn assert_rejects_unsafe_mutations(app: &Application, admin: &Account, main_id: i64) {
+    app.delete(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "path": "main.tex" }))
+        .await
+        .assert_status(422);
+
+    app.post(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "path": "../escape.tex" }))
+        .await
+        .assert_status(422);
+}
+
+#[laravel::test(app = plugin_app)]
+async fn tex_projects_create_list_add_rename_and_delete_subfiles(app: Application) {
+    let admin = support::member(&app, "texadmin", true).await;
+    install_tex_plugin(&app, &admin).await;
+
+    let created = app
+        .post("/files/tex-projects")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({
+            "name": "Quantum Paper",
+            "template": "journal"
+        }))
+        .await;
+    created.assert_ok();
+    let created: CreateTexProjectResponse =
+        serde_json::from_value(created.json()).expect("parse create response");
+    let main_id = created.main_id;
+
+    let initial = app
+        .get(format!("/files/{main_id}/tex-project"))
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .await;
+    initial.assert_ok();
+    let project: TexProjectView =
+        serde_json::from_value(initial.json()).expect("parse project view");
+    assert_eq!(project.name, "Quantum Paper");
+    let paths: Vec<_> = project.files.iter().map(|f| f.path.as_str()).collect();
+    assert!(paths.contains(&"main.tex"));
+    assert!(paths.contains(&"sections/abstract.tex"));
+    assert!(paths.contains(&"sections/introduction.tex"));
+    assert!(paths.contains(&"references.bib"));
+
+    assert_subfile_lifecycle(&app, &admin, main_id).await;
+    assert_rejects_unsafe_mutations(&app, &admin, main_id).await;
+}

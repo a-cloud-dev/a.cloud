@@ -162,6 +162,11 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
+"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", access = "session" }
+"GET /files/{id}/tex-project" = { output = "TexProjectView", access = "session" }
+"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", access = "session" }
+"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", access = "session" }
+"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
