@@ -166,6 +166,7 @@ pub async fn public_get(
 
 pub async fn public_post(
     Params((plugin, path)): Params<(String, String)>,
+    cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
     bytes: Bytes,
@@ -182,7 +183,25 @@ pub async fn public_post(
         )
         .await
     {
-        Ok(resp) => Ok(Json(resp).into_response()),
+        Ok(resp) => {
+            if resolved
+                .snapshot
+                .policies
+                .get(&(TargetKind::Plugin, plugin.clone()))
+                .is_some_and(|p| p.allow_cross_zone_write_only)
+            {
+                let _ = cloud
+                    .plugins
+                    .enqueue_outbox(
+                        &plugin,
+                        "vpn",
+                        &format!("public:{path}"),
+                        &json!({"path": path, "payload": payload, "result": resp.data}),
+                    )
+                    .await;
+            }
+            Ok(Json(resp).into_response())
+        }
         Err(error) => map_runtime_response(error),
     }
 }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>a.cloud Form</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: var(--color-background, #fff); color: var(--color-foreground, #111); }
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  input, textarea { border: 1px solid var(--color-border, #d4d4d8); border-radius: 6px; padding: 8px; background: transparent; color: inherit; }
+  button { background: var(--color-primary, #1a73e8); color: var(--color-primary-foreground, #fff); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 500; cursor: pointer; }
+</style>
+</head>
+<body>
+<form id="f">
+  <div class="field"><label for="name">Name</label><input id="name" required /></div>
+  <div class="field"><label for="note">Feedback</label><textarea id="note" rows="3" required></textarea></div>
+  <button type="submit">Submit</button>
+</form>
+<script>
+  window.addEventListener('message', (event) => {
+    const msg = event.data
+    if (!msg || typeof msg !== 'object') return
+    if (msg.type === 'acloud:theme' && msg.tokens) {
+      for (const [k, v] of Object.entries(msg.tokens)) {
+        if (v) document.documentElement.style.setProperty(k, v)
+      }
+    }
+    if (msg.type === 'acloud:rpc:result' && msg.id === 'submit-1') {
+      window.parent.postMessage({ type: 'acloud:toast', message: msg.ok ? 'Submitted' : 'Submission failed' }, '*')
+    }
+  })
+  window.parent.postMessage({ type: 'acloud:ready' }, '*')
+  document.getElementById('f').addEventListener('submit', (e) => {
+    e.preventDefault()
+    window.parent.postMessage({
+      type: 'acloud:rpc',
+      id: 'submit-1',
+      action: 'submit',
+      payload: {
+        name: document.getElementById('name').value,
+        note: document.getElementById('note').value,
+      },
+    }, '*')
+  })
+</script>
+</body>
+</html>

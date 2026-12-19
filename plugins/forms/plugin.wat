@@ -1,0 +1,13 @@
+(module
+  (memory (export "memory") 1)
+  (global $bump (mut i32) (i32.const 4096))
+  (data (i32.const 64) "{\"ok\":true,\"message\":\"Response recorded\",\"ui\":[{\"kind\":\"metric\",\"label\":\"Total Responses\",\"value\":\"22\"},{\"kind\":\"badge\",\"label\":\"One-Way Diode Active\",\"tone\":\"success\"}],\"blocks\":[{\"kind\":\"visual\",\"visualKind\":\"chart\",\"title\":\"Survey Summary\",\"chartType\":\"bar\",\"labels\":[\"Yes\",\"No\"],\"series\":[{\"name\":\"Votes\",\"values\":[18,4],\"tone\":null}],\"columns\":[],\"rows\":[],\"diagramSource\":null,\"exportable\":true}]}")
+  (func (export "acloud_health") (result i32) (i32.const 1))
+  (func (export "acloud_alloc") (param $n i32) (result i32)
+    (local $p i32)
+    (local.set $p (global.get $bump))
+    (global.set $bump (i32.add (local.get $p) (local.get $n)))
+    (local.get $p))
+  (func (export "acloud_call") (param i32 i32 i32 i32) (result i64)
+    (i64.or (i64.shl (i64.const 64) (i64.const 32)) (i64.const 403)))
+)

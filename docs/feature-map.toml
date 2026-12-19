@@ -3543,3 +3543,23 @@ tests = [
 [feature.ui]
 route = "/home"
 control = "AI panel: SSE streaming replies, interactive visual/entity/plugin blocks, confirmation preview cards and 1-click Drive/Wiki export"
+
+[[feature]]
+id = "plugins.sdk-and-lighthouse"
+area = "plugins"
+title = "acloud-plugin CLI/SDK (init, keygen, build, verify, publish) and three signed lighthouse plugins (paperless-ngx, github-projects, forms with one-way diode outbox)"
+status = "done"
+endpoints = [
+  "POST /admin/store/upload",
+  "POST /plugins/{plugin}/webhooks/{hook}",
+  "POST /p/{plugin}/{*path}",
+  "GET /plugin-assets/{plugin}/{version}/{*file}",
+]
+tests = [
+  "crates/plugins/src/sdk.rs::scaffolds_packs_signs_and_builds_registry_index",
+  "server/tests/m4_lighthouse_plugins.rs::paperless_and_github_lighthouse_plugins_pack_install_and_enforce_vpn_zone",
+  "server/tests/m4_lighthouse_plugins.rs::forms_lighthouse_plugin_accepts_public_submissions_via_one_way_diode_outbox",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"

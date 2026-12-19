@@ -5,6 +5,7 @@ pub mod manager;
 pub mod manifest;
 pub mod package;
 pub mod registry;
+pub mod sdk;
 mod slots;
 pub mod wasm;
 

@@ -1,0 +1,13 @@
+(module
+  (memory (export "memory") 1)
+  (global $bump (mut i32) (i32.const 4096))
+  (data (i32.const 64) "{\"ok\":true,\"message\":\"GitHub synced\",\"ui\":[{\"kind\":\"badge\",\"label\":\"CI Passing\",\"tone\":\"success\"},{\"kind\":\"text\",\"text\":\"PR #142 linked to issue\",\"strong\":true}],\"blocks\":[{\"kind\":\"entity\",\"entityKind\":\"pull_request\",\"id\":\"PR-142\",\"title\":\"feat: harden network zone middleware\",\"subtitle\":\"github-projects · CI passing\",\"status\":\"Open\",\"tone\":\"success\",\"href\":null,\"meta\":[{\"label\":\"Checks\",\"value\":\"12/12 passed\"}],\"actions\":[]}]}")
+  (func (export "acloud_health") (result i32) (i32.const 1))
+  (func (export "acloud_alloc") (param $n i32) (result i32)
+    (local $p i32)
+    (local.set $p (global.get $bump))
+    (global.set $bump (i32.add (local.get $p) (local.get $n)))
+    (local.get $p))
+  (func (export "acloud_call") (param i32 i32 i32 i32) (result i64)
+    (i64.or (i64.shl (i64.const 64) (i64.const 32)) (i64.const 432)))
+)

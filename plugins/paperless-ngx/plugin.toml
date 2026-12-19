@@ -1,0 +1,47 @@
+id = "paperless-ngx"
+name = "Paperless-ngx"
+version = "1.0.0"
+description = "Document archiving, OCR indexing, Drive virtual inbox mount and AI invoice lookup."
+author = "a.cloud"
+category = "documents"
+runtime = "wasm"
+entry = "plugin.wasm"
+icon = "assets/icon.svg"
+
+[network]
+default_min_zone = "vpn"
+depends_on = ["files"]
+worker_pool = "zone"
+allow_cross_zone_write_only = false
+
+[capabilities]
+http = ["${config.base_url}"]
+scopes = ["files:read", "files:write", "search:write", "ai:tools"]
+
+[config.instance]
+base_url = { type = "url", label = "Paperless URL", required = true }
+api_token = { type = "secret", label = "API Token", required = true }
+inbox_folder = { type = "folder_picker", label = "Drive Inbox Folder", required = false }
+
+[contributes]
+smart_links = ["paperless://doc/*"]
+
+[[contributes.slots]]
+id = "ocr-inspector"
+target = "files.inspector"
+mode = "remote-ui"
+entry = "assets/inspector.mjs"
+title = "Paperless OCR"
+
+[[contributes.slots]]
+id = "archive-main"
+target = "app.main"
+mode = "declarative"
+entry = "inbox"
+title = "Paperless Archive"
+
+[[contributes.ai_tools]]
+name = "find_invoice"
+description = "Search OCR-indexed invoices and documents in Paperless-ngx by correspondent, amount or keyword."
+write = false
+parameters = { type = "object", properties = { query = { type = "string" } }, required = ["query"] }

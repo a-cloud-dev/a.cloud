@@ -1,0 +1,13 @@
+(module
+  (memory (export "memory") 1)
+  (global $bump (mut i32) (i32.const 4096))
+  (data (i32.const 64) "{\"ok\":true,\"message\":\"2 invoices found\",\"ui\":[{\"kind\":\"badge\",\"label\":\"OCR Indexed\",\"tone\":\"success\"},{\"kind\":\"properties\",\"items\":[{\"label\":\"Correspondent\",\"value\":\"ACME GmbH\"},{\"label\":\"Documents\",\"value\":\"2\"}]}],\"blocks\":[{\"kind\":\"visual\",\"visualKind\":\"table\",\"title\":\"Paperless Invoices\",\"chartType\":null,\"labels\":[],\"series\":[],\"columns\":[\"Invoice\",\"Vendor\",\"Amount\"],\"rows\":[[\"INV-2026-01\",\"ACME GmbH\",\"1490 EUR\"],[\"INV-2026-02\",\"CloudNet AG\",\"840 EUR\"]],\"diagramSource\":null,\"exportable\":true}]}")
+  (func (export "acloud_health") (result i32) (i32.const 1))
+  (func (export "acloud_alloc") (param $n i32) (result i32)
+    (local $p i32)
+    (local.set $p (global.get $bump))
+    (global.set $bump (i32.add (local.get $p) (local.get $n)))
+    (local.get $p))
+  (func (export "acloud_call") (param i32 i32 i32 i32) (result i64)
+    (i64.or (i64.shl (i64.const 64) (i64.const 32)) (i64.const 502)))
+)

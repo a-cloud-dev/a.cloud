@@ -24,11 +24,15 @@ toml = "1"
 tracing.workspace = true
 url = "2"
 wasmtime = { version = "49", default-features = false, features = ["cranelift", "runtime", "cache"] }
+wat = "1"
 zstd = "0.14"
+
+[[bin]]
+name = "acloud-plugin"
+path = "src/bin/acloud_plugin.rs"
 
 [dev-dependencies]
 tempfile.workspace = true
-wat = "1"
 
 [lints]
 workspace = true
