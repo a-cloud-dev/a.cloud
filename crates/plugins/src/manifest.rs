@@ -138,6 +138,12 @@ pub struct PluginManifest {
     #[serde(default)]
     pub icon: Option<String>,
     #[serde(default)]
+    pub screenshots: Vec<String>,
+    #[serde(default)]
+    pub video: Option<String>,
+    #[serde(default)]
+    pub readme: Option<String>,
+    #[serde(default)]
     pub network: NetworkSection,
     #[serde(default)]
     pub capabilities: CapabilitiesSection,
@@ -264,14 +270,28 @@ impl PluginManifest {
         registry_id: Option<String>,
         present_keys: &[String],
     ) -> PluginCatalogItemView {
-        let icon_url = self.icon.as_ref().map(|path| {
+        let asset_url = |path: &str| {
             format!(
                 "/plugin-assets/{}/{}/{}",
                 self.id,
                 self.version,
                 path.trim_start_matches('/')
             )
-        });
+        };
+        let icon_url = self.icon.as_deref().map(asset_url);
+        let screenshots = self
+            .screenshots
+            .iter()
+            .map(|path| asset_url(path))
+            .collect();
+        let video_url = self.video.as_deref().map(asset_url);
+        let readme_url = self.readme.as_deref().map(asset_url);
+        let home_url = self
+            .contributes
+            .slots
+            .iter()
+            .any(|slot| slot.target == "app.main")
+            .then(|| format!("/apps/{}", self.id));
         PluginCatalogItemView {
             id: self.id.clone(),
             name: self.name.clone(),
@@ -280,10 +300,10 @@ impl PluginManifest {
             category: self.category.clone(),
             runtime: self.runtime_enum(),
             icon_url,
-            screenshots: Vec::new(),
-            video_url: None,
-            readme_url: None,
-            home_url: None,
+            screenshots,
+            video_url,
+            readme_url,
+            home_url,
             author: self.author.clone(),
             registry_id,
             min_zone: self.network.default_min_zone.clone(),

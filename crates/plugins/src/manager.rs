@@ -44,7 +44,7 @@ pub struct PluginManager {
     wasm: WasmHost,
     sidecar: HttpSidecar,
     registry: RegistryClient,
-    loaded: Arc<RwLock<HashMap<String, Arc<LoadedPlugin>>>>,
+    pub(crate) loaded: Arc<RwLock<HashMap<String, Arc<LoadedPlugin>>>>,
 }
 
 impl PluginManager {

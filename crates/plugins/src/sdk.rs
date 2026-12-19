@@ -103,6 +103,16 @@ pub fn pack_plugin_dir(dir: &Path, signing_key: Option<&SigningKey>) -> Result<B
     if assets_dir.is_dir() {
         collect_files(&assets_dir, &assets_dir, "assets", &mut assets)?;
     }
+    let docs_dir = dir.join("docs");
+    if docs_dir.is_dir() {
+        collect_files(&docs_dir, &docs_dir, "docs", &mut assets)?;
+    }
+    let readme_path = dir.join("README.md");
+    if readme_path.is_file() {
+        let readme_bytes = fs::read(&readme_path)
+            .map_err(|e| PluginError::InvalidPackage(format!("read README.md: {e}")))?;
+        assets.insert("README.md".to_owned(), readme_bytes);
+    }
     let asset_refs: Vec<(&str, &[u8])> = assets
         .iter()
         .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
@@ -141,6 +151,18 @@ pub fn build_signed_registry_index(
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or_else(|| PluginError::InvalidPackage("invalid filename".to_owned()))?;
+        let has_app_main = extracted
+            .manifest
+            .contributes
+            .slots
+            .iter()
+            .any(|slot| slot.target == "app.main");
+        let plugin_id = extracted.manifest.id.clone();
+        let readme_url = extracted
+            .manifest
+            .readme
+            .as_ref()
+            .map(|_| format!("{clean_base}/{plugin_id}/README.md"));
         packages.push(RegistryPackageEntry {
             id: extracted.manifest.id,
             name: extracted.manifest.name,
@@ -153,6 +175,11 @@ pub fn build_signed_registry_index(
             depends_on: extracted.manifest.network.depends_on,
             scopes: extracted.manifest.capabilities.scopes,
             http_hosts: extracted.manifest.capabilities.http,
+            icon_url: None,
+            screenshots: Vec::new(),
+            video_url: None,
+            readme_url,
+            home_url: has_app_main.then(|| format!("/apps/{plugin_id}")),
             download_url: format!("{clean_base}/{filename}"),
             sha256: extracted.sha256,
             signature_ed25519: sign_bytes(&bytes, signing_key),

@@ -1,21 +1,20 @@
 import { useReducer, useRef } from 'react'
 import { router } from '@inertiajs/react'
-import { DownloadIcon, UploadIcon } from 'lucide-react'
+import { RefreshCwIcon, UploadIcon } from 'lucide-react'
 import type { PluginCatalogItemView, PluginDetailView, PluginRegistryView, PluginStoreView } from '@/types/api'
-import { call, fetchText } from '@/http/client'
-import { sendBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { FilePicker } from '@/ui/FilePicker'
 import { Page } from '@/ui/Page'
 import { PanelTabs } from '@/ui/PanelTabs'
-import { StatusChip } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { CatalogCard } from './CatalogCard'
 import { PluginConfigDialog } from './PluginConfigDialog'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
+import { storeApi } from './storeApi'
 
 type Tab = 'installed' | 'catalog' | 'registries'
 
@@ -30,6 +29,7 @@ type State = {
   readmeLoading: boolean
   readmeFailed: boolean
   uploading: boolean
+  syncingId: string | null
   busyId: string | null
 }
 
@@ -45,6 +45,7 @@ function initial(store: PluginStoreView): State {
     readmeLoading: false,
     readmeFailed: false,
     uploading: false,
+    syncingId: null,
     busyId: null,
   }
 }
@@ -59,7 +60,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const previewAbort = useRef<AbortController | null>(null)
 
-  const refresh = () => router.reload({ only: ['store'] })
+  const refresh = () => router.reload({ only: ['store', 'pluginApps', 'access'] })
 
   const closePreview = () => {
     previewAbort.current?.abort()
@@ -69,7 +70,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
 
   const openPreview = async (item: PluginCatalogItemView) => {
     previewAbort.current?.abort()
-    if (!item.readmeUrl) {
+    if (!item.readmeUrl && !item.registryId) {
       patch({ preview: item, readme: null, readmeLoading: false, readmeFailed: false })
       return
     }
@@ -77,7 +78,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     previewAbort.current = controller
     patch({ preview: item, readme: null, readmeLoading: true, readmeFailed: false })
     try {
-      const text = await fetchText(item.readmeUrl, controller.signal)
+      const text = item.readmeUrl
+        ? await storeApi.fetchReadme(item.readmeUrl, controller.signal)
+        : await storeApi.catalogReadme(item.id, controller.signal)
       patch({ readme: text, readmeLoading: false, readmeFailed: false })
     } catch {
       if (!controller.signal.aborted) {
@@ -86,11 +89,22 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     }
   }
 
+  const syncRegistry = async (registryId: string) => {
+    patch({ syncingId: registryId })
+    try {
+      const next = await storeApi.syncRegistry(registryId)
+      patch({ syncingId: null, installed: next.installed, catalog: next.catalog, registries: next.registries })
+      notify(t('admin.store.synced'))
+    } catch {
+      patch({ syncingId: null })
+      notifyError(t('admin.store.syncFailed'))
+    }
+  }
+
   const openConfig = async (pluginId: string) => {
     patch({ busyId: pluginId })
     try {
-      const detail = await call<PluginDetailView>('get', `/admin/store/${encodeURIComponent(pluginId)}`)
-      patch({ busyId: null, editing: detail })
+      patch({ busyId: null, editing: await storeApi.detail(pluginId) })
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.loadFailed'))
@@ -101,12 +115,10 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     if (!file) return
     patch({ uploading: true })
     try {
-      const added = await sendBinary<PluginCatalogItemView>('/admin/store/upload', file)
-      patch({
-        uploading: false,
-        installed: [...state.installed.filter((p) => p.id !== added.id), added],
-      })
+      const added = await storeApi.upload(file)
+      patch({ uploading: false, installed: [...state.installed.filter((p) => p.id !== added.id), added] })
       notify(t('admin.store.uploaded', { name: added.name }))
+      refresh()
     } catch {
       patch({ uploading: false })
       notifyError(t('admin.store.uploadFailed'))
@@ -117,11 +129,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     if (item.builtin) return
     patch({ busyId: item.id })
     try {
-      const updated = await call<PluginCatalogItemView>('put', `/admin/plugins/${encodeURIComponent(item.id)}/enabled`, { enabled })
-      patch({
-        busyId: null,
-        installed: state.installed.map((p) => (p.id === item.id ? updated : p)),
-      })
+      const updated = await storeApi.toggle(item.id, enabled)
+      patch({ busyId: null, installed: state.installed.map((p) => (p.id === item.id ? updated : p)) })
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.saveFailed'))
@@ -131,12 +141,14 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const remove = async (item: PluginCatalogItemView) => {
     patch({ busyId: item.id })
     try {
-      await call('delete', `/admin/plugins/${encodeURIComponent(item.id)}`)
+      await storeApi.remove(item.id)
       patch({
         busyId: null,
         installed: state.installed.filter((p) => p.id !== item.id),
+        catalog: state.catalog.map((p) => (p.id === item.id ? { ...p, installed: false, enabled: false } : p)),
       })
       notify(t('admin.store.removed', { name: item.name }))
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.saveFailed'))
@@ -146,21 +158,23 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const installFromCatalog = async (item: PluginCatalogItemView) => {
     patch({ busyId: item.id })
     try {
-      const installed = await call<PluginCatalogItemView>('post', `/admin/store/${encodeURIComponent(item.id)}/install`, {
-        registryId: item.registryId,
-        minZoneId: item.minZone,
-        grantedScopes: item.scopes,
-      })
+      const installed = await storeApi.install(item)
       patch({
         busyId: null,
         installed: [...state.installed.filter((p) => p.id !== installed.id), installed],
+        catalog: state.catalog.map((p) =>
+          p.id === installed.id ? { ...p, installed: true, enabled: true, hasUpdate: false, installedVersion: installed.version } : p,
+        ),
       })
       notify(t('admin.store.installedOk', { name: installed.name }))
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.installFailed'))
     }
   }
+
+  const primaryRegistry = state.registries[0] ?? null
 
   return (
     <Page
@@ -168,6 +182,11 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       lead={t('admin.store.lead')}
       actions={
         <>
+          {primaryRegistry ? (
+            <Button variant="outlined" icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
+              {t('admin.store.syncCatalog')}
+            </Button>
+          ) : null}
           <FilePicker ref={fileRef} accept=".acpkg" onFiles={(files) => void onUpload(files[0])} />
           <Button variant="filled" icon={UploadIcon} disabled={state.uploading} onClick={() => fileRef.current?.click()}>
             {t('admin.store.upload')}
@@ -179,9 +198,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
         <PanelTabs
           value={state.tab}
           onChange={(next) => {
-            if (next === 'installed' || next === 'catalog' || next === 'registries') {
-              patch({ tab: next })
-            }
+            if (next === 'installed' || next === 'catalog' || next === 'registries') patch({ tab: next })
           }}
           tabs={[
             { id: 'installed', label: `${t('admin.store.tab.installed')} (${state.installed.length})` },
@@ -207,28 +224,28 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
         ) : null}
 
         {state.tab === 'catalog' ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {state.catalog.length === 0 ? (
-              <Card title={t('admin.store.catalogEmpty')} description={t('admin.store.catalogEmptyBody')} />
+              <Card
+                title={t('admin.store.catalogEmpty')}
+                description={t('admin.store.catalogEmptyBody')}
+                actions={
+                  primaryRegistry ? (
+                    <Button variant="filled" compact icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
+                      {t('admin.store.syncCatalog')}
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               state.catalog.map((item) => (
-                <Card key={`${item.registryId ?? ''}:${item.id}`} title={item.name} description={item.description}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      <StatusChip tone="neutral" label={`v${item.version}`} />
-                      <StatusChip tone="neutral" label={item.minZone} />
-                    </div>
-                    <Button
-                      variant="filled"
-                      compact
-                      icon={DownloadIcon}
-                      disabled={state.busyId === item.id}
-                      onClick={() => void installFromCatalog(item)}
-                    >
-                      {t('admin.store.install')}
-                    </Button>
-                  </div>
-                </Card>
+                <CatalogCard
+                  key={`${item.registryId ?? ''}:${item.id}`}
+                  item={item}
+                  busy={state.busyId === item.id}
+                  onInstall={(target) => void installFromCatalog(target)}
+                  onPreview={(target) => void openPreview(target)}
+                />
               ))
             )}
           </div>
@@ -237,7 +254,12 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
         {state.tab === 'registries' ? (
           <RegistriesPanel
             registries={state.registries}
-            onAdded={(created) => patch({ registries: [...state.registries.filter((r) => r.id !== created.id), created] })}
+            syncingId={state.syncingId}
+            onAdded={(created) => {
+              patch({ registries: [...state.registries.filter((r) => r.id !== created.id), created] })
+              refresh()
+            }}
+            onSync={(id) => void syncRegistry(id)}
           />
         ) : null}
       </div>

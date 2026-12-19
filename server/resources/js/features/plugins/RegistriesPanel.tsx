@@ -1,6 +1,6 @@
 import { useReducer } from 'react'
-import { PlusIcon } from 'lucide-react'
-import type { PluginRegistryView } from '@/types/api'
+import { PlusIcon, RefreshCwIcon } from 'lucide-react'
+import type { PluginRegistryView, PluginStoreView } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Frame } from '@/ui/Box'
@@ -12,7 +12,10 @@ import { notify, notifyError } from '@/ui/hooks/snackbar'
 
 type Props = {
   registries: PluginRegistryView[]
+  syncingId: string | null
   onAdded: (created: PluginRegistryView) => void
+  onSync: (registryId: string) => void
+  onSynced?: (store: PluginStoreView) => void
 }
 
 type FormState = {
@@ -28,7 +31,7 @@ function merge(state: FormState, patch: Partial<FormState>): FormState {
   return { ...state, ...patch }
 }
 
-export function RegistriesPanel({ registries, onAdded }: Props) {
+export function RegistriesPanel({ registries, syncingId, onAdded, onSync }: Props) {
   const t = useT()
   const [form, patch] = useReducer(merge, EMPTY)
 
@@ -55,12 +58,23 @@ export function RegistriesPanel({ registries, onAdded }: Props) {
       <div className="flex flex-col gap-4">
         {registries.map((reg) => (
           <Frame key={reg.id} className="p-3">
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <div className="min-w-0 flex-1">
                 <p className="font-medium text-foreground">{reg.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{reg.url}</p>
               </div>
-              <StatusChip tone="neutral" label={`${reg.pluginCount}`} />
+              <div className="flex items-center gap-2">
+                <StatusChip tone="neutral" label={`${reg.pluginCount}`} />
+                <Button
+                  variant="outlined"
+                  compact
+                  icon={RefreshCwIcon}
+                  disabled={syncingId === reg.id}
+                  onClick={() => onSync(reg.id)}
+                >
+                  {t('admin.store.sync')}
+                </Button>
+              </div>
             </div>
           </Frame>
         ))}

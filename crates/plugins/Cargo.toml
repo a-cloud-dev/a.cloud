@@ -40,7 +40,7 @@ toml = "1"
 tracing = { workspace = true, optional = true }
 url = { version = "2", optional = true }
 wasmparser = { version = "0.258", default-features = false, features = ["std", "validate", "simd"] }
-wasmtime = { optional = true, version = "51", default-features = false, features = ["cranelift", "runtime", "cache"] }
+wasmtime = { optional = true, version = "51", default-features = false, features = ["cranelift", "runtime", "cache", "pooling-allocator"] }
 wat = "1"
 zstd = "0.14"
 

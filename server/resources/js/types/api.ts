@@ -762,6 +762,8 @@ export type PluginMountView = { id: number, pluginId: string, mountKey: string, 
 
 export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
 
+export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
+
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
 
 export type PluginRuntime = "wasm" | "http" | "builtin";

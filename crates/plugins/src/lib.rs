@@ -26,8 +26,8 @@ pub use package::{
     ExtractedPackage, build_acpkg, sanitize_entry_path, sha256_hex, sign_bytes, verify_and_extract,
     verify_signature,
 };
-#[cfg(feature = "runtime")]
-pub use registry::RegistryClient;
 pub use registry::RegistryPackageEntry;
+#[cfg(feature = "runtime")]
+pub use registry::{FetchIndexResult, RegistryClient};
 #[cfg(feature = "runtime")]
 pub use wasm::{DEFAULT_FUEL, WasmHost};

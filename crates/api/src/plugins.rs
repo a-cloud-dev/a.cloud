@@ -273,6 +273,16 @@ pub struct PluginActionResponse {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PluginNavItem {
+    pub id: String,
+    pub name: String,
+    pub href: String,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct PluginTestConnectionResponse {
     pub ok: bool,
     #[ts(type = "number")]
@@ -303,6 +313,7 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     CreateRegistryRequest::export_all(config)?;
     PluginActionRequest::export_all(config)?;
     PluginActionResponse::export_all(config)?;
+    PluginNavItem::export_all(config)?;
     PluginTestConnectionResponse::export_all(config)?;
 
     Ok(())

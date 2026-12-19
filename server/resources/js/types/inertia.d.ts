@@ -1,5 +1,5 @@
 import '@inertiajs/core'
-import type { AccessContextView, InstanceInfo, Me, NotificationFeed, Preferences, SuiteBadges } from './api'
+import type { AccessContextView, InstanceInfo, Me, NotificationFeed, PluginNavItem, Preferences, SuiteBadges } from './api'
 
 declare module '@inertiajs/core' {
   export interface InertiaConfig {
@@ -7,6 +7,7 @@ declare module '@inertiajs/core' {
       product: string
       calls: boolean
       aiEnabled?: boolean
+      pluginApps?: PluginNavItem[]
       access?: AccessContextView
       instance?: InstanceInfo
       me: Me | null

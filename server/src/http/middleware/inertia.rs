@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_plugins::PluginManager;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
@@ -63,14 +64,14 @@ impl inertia::Middleware for HandleInertiaRequests {
             Ok(Some(views::me(&account.user, usage, zone, avatar)))
         });
 
-        let ai_cloud = cloud.clone();
-        let ai_enabled = crate::ai::settings::load(&ai_cloud).await.enabled;
+        let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
+        let plugin_apps = plugin_apps().await;
         let access = access_prop(request, &cloud).await?;
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
         Ok(
-            props! { product, calls, aiEnabled => ai_enabled, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
+            props! { product, calls, aiEnabled => ai_enabled, pluginApps => plugin_apps, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
         )
     }
 
@@ -81,6 +82,13 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn configure(&self, config: inertia::Config) -> inertia::Config {
         config.encrypt_history(true)
     }
+}
+
+async fn plugin_apps() -> Vec<acloud_api::PluginNavItem> {
+    laravel::resolve::<PluginManager>()
+        .await
+        .map(|manager| manager.active_nav_items())
+        .unwrap_or_default()
 }
 
 async fn access_prop(

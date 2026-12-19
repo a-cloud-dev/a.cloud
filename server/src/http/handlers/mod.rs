@@ -19,6 +19,7 @@ pub mod admin_security;
 pub mod admin_settings;
 pub mod admin_sso;
 pub mod admin_store;
+pub mod admin_store_registry;
 pub mod admin_store_views;
 pub mod admin_users;
 pub mod agent_tokens;

@@ -1,15 +1,16 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    NetworkZoneView, PluginCatalogItemView, PluginDetailView, PluginGrantView, PluginRegistryView,
-    PluginRuntime, PluginStatus, PluginStoreView, ZoneSummary,
+    NetworkZoneView, PluginCatalogItemView, PluginDetailView, PluginGrantView, PluginRuntime,
+    PluginStatus, PluginStoreView, ZoneSummary,
 };
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot};
-use acloud_core::plugins::{InstalledPlugin, PluginRegistry};
-use acloud_plugins::{PluginManifest, RegistryPackageEntry};
+use acloud_core::plugins::InstalledPlugin;
+use acloud_plugins::PluginManifest;
 
 use crate::http::Result;
+use crate::http::handlers::admin_store_registry::{catalog_from_registries, registry_view};
 
 type SuitePluginEntry = (
     &'static str,
@@ -222,23 +223,6 @@ fn suite_item_view(
     }
 }
 
-pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
-    let plugin_count = row
-        .cached_index_json
-        .as_array()
-        .and_then(|arr| u32::try_from(arr.len()).ok())
-        .unwrap_or(0);
-    PluginRegistryView {
-        id: row.id.clone(),
-        name: row.name.clone(),
-        url: row.url.clone(),
-        public_key_ed25519: row.public_key_ed25519.clone(),
-        enabled: row.enabled,
-        synced_at: row.synced_at,
-        plugin_count,
-    }
-}
-
 pub async fn build_store_view(
     cloud: &Cloud,
     snapshot: &ZoneSnapshot,
@@ -288,55 +272,6 @@ fn zone_views(snapshot: &ZoneSnapshot) -> Vec<NetworkZoneView> {
             proxy_header_value: z.proxy_header_value.clone(),
         })
         .collect()
-}
-
-fn catalog_from_registries(
-    registries: &[PluginRegistry],
-    installed_map: &BTreeMap<String, PluginCatalogItemView>,
-) -> Vec<PluginCatalogItemView> {
-    let mut catalog = Vec::new();
-    for reg in registries {
-        let Ok(entries) =
-            serde_json::from_value::<Vec<RegistryPackageEntry>>(reg.cached_index_json.clone())
-        else {
-            continue;
-        };
-        for entry in entries {
-            let existing = installed_map.get(&entry.id);
-            catalog.push(PluginCatalogItemView {
-                id: entry.id,
-                name: entry.name,
-                version: entry.version.clone(),
-                description: entry.description,
-                category: entry.category,
-                runtime: match entry.runtime.as_str() {
-                    "http" => PluginRuntime::Http,
-                    _ => PluginRuntime::Wasm,
-                },
-                icon_url: None,
-                screenshots: Vec::new(),
-                video_url: None,
-                readme_url: None,
-                home_url: None,
-                author: entry.author,
-                registry_id: Some(reg.id.clone()),
-                min_zone: entry.min_zone,
-                depends_on: entry.depends_on,
-                scopes: entry.scopes,
-                http_hosts: entry.http_hosts,
-                installed: existing.is_some(),
-                enabled: existing.is_some_and(|e| e.enabled),
-                installed_version: existing.map(|e| e.version.clone()),
-                builtin: false,
-                has_update: existing.is_some_and(|e| e.version != entry.version),
-                status: existing.map_or(PluginStatus::Disabled, |e| e.status),
-                last_error: existing.and_then(|e| e.last_error.clone()),
-                config_fields: Vec::new(),
-                slots: Vec::new(),
-            });
-        }
-    }
-    catalog
 }
 
 pub async fn build_detail_view(

@@ -4,8 +4,8 @@ use std::sync::{Arc, RwLock};
 
 use serde_json::Value;
 use wasmtime::{
-    Cache, CacheConfig, Config, Engine, InstancePre, Linker, Module, Store, StoreLimits,
-    StoreLimitsBuilder, Trap,
+    Cache, CacheConfig, Config, Engine, InstanceAllocationStrategy, InstancePre, Linker, Module,
+    PoolingAllocationConfig, Store, StoreLimits, StoreLimitsBuilder, Trap,
 };
 
 use crate::error::{PluginError, Result};
@@ -42,7 +42,16 @@ impl WasmHost {
                 config.cache(Some(cache));
             }
         }
-        let engine = Engine::new(&config)
+        let mut pooling = PoolingAllocationConfig::new();
+        pooling
+            .total_core_instances(64)
+            .total_memories(64)
+            .total_tables(64)
+            .max_memory_size(MAX_MEMORY_BYTES);
+        let mut pooled_config = config.clone();
+        pooled_config.allocation_strategy(InstanceAllocationStrategy::Pooling(pooling));
+        let engine = Engine::new(&pooled_config)
+            .or_else(|_| Engine::new(&config))
             .map_err(|error| PluginError::Runtime(format!("wasmtime engine init: {error}")))?;
         let mut linker = Linker::new(&engine);
         linker
