@@ -45,23 +45,6 @@ export function sendBinaryVoid(url: string, file: File, onProgress?: (percent: n
   return postRaw(url, file, onProgress).then(() => undefined)
 }
 
-export function fetchBytes(url: string): Promise<ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest()
-    request.open('GET', url)
-    request.responseType = 'arraybuffer'
-    request.onload = () => {
-      if (request.status >= 200 && request.status < 300 && request.response instanceof ArrayBuffer) {
-        resolve(request.response)
-        return
-      }
-      reject(new UploadFailure(request.status, 'http_error', request.statusText || `HTTP ${request.status}`))
-    }
-    request.onerror = () => reject(new UploadFailure(0, 'network', 'Network error'))
-    request.send()
-  })
-}
-
 export function putBinary<T>(url: string, data: Blob | ArrayBuffer | string, contentType = 'application/octet-stream'): Promise<T> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()

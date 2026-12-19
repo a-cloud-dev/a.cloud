@@ -171,6 +171,7 @@ fn parse_slot_mode(raw: &str) -> PluginSlotMode {
         "remote-ui" => PluginSlotMode::RemoteUi,
         "canvas" => PluginSlotMode::Canvas,
         "action" => PluginSlotMode::Action,
+        "engine" => PluginSlotMode::Engine,
         _ => PluginSlotMode::Declarative,
     }
 }

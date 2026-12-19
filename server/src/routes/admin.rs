@@ -1,4 +1,5 @@
 use laravel::auth::Authenticate;
+use laravel::http::middleware::LimitBody;
 use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
@@ -116,7 +117,9 @@ fn administration_system(route: &mut Router) {
     route.get("/store", admin_store::index);
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
-    route.post("/store/upload", admin_store::upload);
+    route
+        .post("/store/upload", admin_store::upload)
+        .middleware(LimitBody::megabytes(16));
     route.post("/store/registries", admin_store_registry::add_registry);
     route.post(
         "/store/registries/{id}/sync",

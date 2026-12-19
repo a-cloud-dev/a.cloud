@@ -2,9 +2,10 @@ import { useReducer, useRef } from 'react'
 import { router } from '@inertiajs/react'
 import { ArrowLeftIcon, SaveIcon } from 'lucide-react'
 import type { FileEntry, PluginActionResponse, PluginEditorPageView } from '@/types/api'
+import { getBytes } from '@/http/bytes'
 import { call } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
-import { fetchBytes, putBinary } from '@/http/xsrf'
+import { putBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { StatusChip } from '@/ui/kit'
@@ -58,10 +59,11 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
 
   const bridge = usePluginEditorBridge(iframeRef, {
     onReady: () => {
-      void fetchBytes(`/files/${view.file.id}/content`)
-        .then((bytes) => {
+      void getBytes(`/files/${view.file.id}/content`)
+        .then((u8) => {
+          const bytes = u8.slice().buffer
           const text = isTextMime(view.file.mime, view.file.name)
-            ? new TextDecoder('utf-8').decode(bytes)
+            ? new TextDecoder('utf-8').decode(u8)
             : undefined
           bridge.sendInit({
             name: view.file.name,
@@ -89,7 +91,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   })
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
+    <div data-full-page-editor="" className="flex h-full min-h-0 flex-col bg-background">
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="text" compact icon={ArrowLeftIcon} href={backHref}>

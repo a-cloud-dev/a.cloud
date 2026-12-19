@@ -8,7 +8,7 @@ use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 
 const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
-const MAX_PACKAGE_DECOMPRESSED: u64 = 32 * 1024 * 1024;
+const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
 #[derive(Clone, Debug)]

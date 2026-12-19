@@ -225,11 +225,20 @@ pub async fn asset(
     );
     response.headers_mut().insert(
         header::CONTENT_SECURITY_POLICY,
-        laravel::http::HeaderValue::from_static(
-            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'",
-        ),
+        laravel::http::HeaderValue::from_static(asset_csp(&file)),
     );
     Ok(response)
+}
+
+fn asset_csp(path: &str) -> &'static str {
+    match path.rsplit('.').next().unwrap_or_default() {
+        "js" | "mjs" | "wasm" => {
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+        }
+        _ => {
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'"
+        }
+    }
 }
 
 fn asset_mime(path: &str) -> &'static str {
