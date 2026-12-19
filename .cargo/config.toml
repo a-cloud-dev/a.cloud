@@ -1,2 +1,3 @@
 [alias]
 xtask = "run --quiet --package xtask --"
+plugin = "run --quiet --locked --package acloud-plugins --no-default-features --bin acloud-plugin --"

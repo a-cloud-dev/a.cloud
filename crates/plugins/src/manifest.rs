@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+#[cfg(feature = "runtime")]
 use acloud_api::{
     PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginRuntime,
     PluginSlotMode, PluginSlotView, PluginStatus, ResourceAccess,
@@ -200,7 +201,10 @@ impl PluginManifest {
         }
         Ok(())
     }
+}
 
+#[cfg(feature = "runtime")]
+impl PluginManifest {
     pub fn runtime_enum(&self) -> PluginRuntime {
         match self.runtime.as_str() {
             "http" => PluginRuntime::Http,
@@ -303,6 +307,7 @@ pub fn valid_plugin_id(id: &str) -> bool {
         })
 }
 
+#[cfg(feature = "runtime")]
 fn parse_field_type(raw: &str) -> PluginConfigFieldType {
     match raw {
         "url" => PluginConfigFieldType::Url,
@@ -314,6 +319,7 @@ fn parse_field_type(raw: &str) -> PluginConfigFieldType {
     }
 }
 
+#[cfg(feature = "runtime")]
 fn parse_slot_mode(raw: &str) -> PluginSlotMode {
     match raw {
         "remote-ui" => PluginSlotMode::RemoteUi,

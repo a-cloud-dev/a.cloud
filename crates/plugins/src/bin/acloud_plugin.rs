@@ -1,3 +1,5 @@
+mod dev;
+
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -36,12 +38,13 @@ fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first().map(String::as_str) else {
-        out_line("usage: acloud-plugin <init|keygen|build|verify|publish> [options]");
+        out_line("usage: acloud-plugin <init|dev|keygen|build|verify|publish> [options]");
         return Ok(());
     };
     let rest = &args[1..];
     match cmd {
         "init" => cmd_init(rest),
+        "dev" => dev::run(rest),
         "keygen" => cmd_keygen(rest),
         "build" => cmd_build(rest),
         "verify" => cmd_verify(rest),

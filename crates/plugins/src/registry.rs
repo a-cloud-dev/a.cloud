@@ -1,13 +1,4 @@
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
-
-use crate::error::{PluginError, Result};
-use crate::package::verify_signature;
-
-const TIMEOUT: Duration = Duration::from_secs(20);
-const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
-const MAX_PACKAGE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,89 +39,105 @@ fn default_zone() -> String {
     "vpn".to_owned()
 }
 
-#[derive(Clone, Debug)]
-pub struct RegistryClient {
-    client: reqwest::Client,
-}
+#[cfg(feature = "runtime")]
+pub use client::RegistryClient;
 
-impl RegistryClient {
-    pub fn new() -> Result<Self> {
-        let client = reqwest::Client::builder()
-            .timeout(TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .user_agent("a.cloud-store")
-            .build()
-            .map_err(|error| PluginError::Runtime(error.to_string()))?;
-        Ok(Self { client })
+#[cfg(feature = "runtime")]
+mod client {
+    use super::RegistryPackageEntry;
+    use std::time::Duration;
+
+    use crate::error::{PluginError, Result};
+    use crate::package::verify_signature;
+
+    const TIMEOUT: Duration = Duration::from_secs(20);
+    const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
+    const MAX_PACKAGE_BYTES: usize = 16 * 1024 * 1024;
+
+    #[derive(Clone, Debug)]
+    pub struct RegistryClient {
+        client: reqwest::Client,
     }
 
-    pub async fn fetch_index(
-        &self,
-        url: &str,
-        public_key_ed25519: &str,
-    ) -> Result<(String, Vec<RegistryPackageEntry>)> {
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|error| PluginError::Runtime(error.to_string()))?;
-        if !response.status().is_success() {
-            return Err(PluginError::Runtime(format!(
-                "registry returned HTTP {}",
-                response.status()
-            )));
+    impl RegistryClient {
+        pub fn new() -> Result<Self> {
+            let client = reqwest::Client::builder()
+                .timeout(TIMEOUT)
+                .redirect(reqwest::redirect::Policy::none())
+                .user_agent("a.cloud-store")
+                .build()
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            Ok(Self { client })
         }
-        let etag = response
-            .headers()
-            .get("etag")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default()
-            .to_owned();
-        let sig_header = response
-            .headers()
-            .get("x-acloud-signature")
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|error| PluginError::Runtime(error.to_string()))?;
-        if bytes.len() > MAX_INDEX_BYTES {
-            return Err(PluginError::Runtime("registry index too large".to_owned()));
-        }
-        if let Some(sig) = sig_header
-            && !public_key_ed25519.trim().is_empty()
-        {
-            verify_signature(&bytes, public_key_ed25519, &sig)?;
-        }
-        let entries: Vec<RegistryPackageEntry> = serde_json::from_slice(&bytes)
-            .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        Ok((etag, entries))
-    }
 
-    pub async fn download_package(&self, url: &str) -> Result<Vec<u8>> {
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|error| PluginError::Runtime(error.to_string()))?;
-        if !response.status().is_success() {
-            return Err(PluginError::Runtime(format!(
-                "package download failed with HTTP {}",
-                response.status()
-            )));
+        pub async fn fetch_index(
+            &self,
+            url: &str,
+            public_key_ed25519: &str,
+        ) -> Result<(String, Vec<RegistryPackageEntry>)> {
+            let response = self
+                .client
+                .get(url)
+                .send()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            if !response.status().is_success() {
+                return Err(PluginError::Runtime(format!(
+                    "registry returned HTTP {}",
+                    response.status()
+                )));
+            }
+            let etag = response
+                .headers()
+                .get("etag")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_owned();
+            let sig_header = response
+                .headers()
+                .get("x-acloud-signature")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            if bytes.len() > MAX_INDEX_BYTES {
+                return Err(PluginError::Runtime("registry index too large".to_owned()));
+            }
+            if let Some(sig) = sig_header
+                && !public_key_ed25519.trim().is_empty()
+            {
+                verify_signature(&bytes, public_key_ed25519, &sig)?;
+            }
+            let entries: Vec<RegistryPackageEntry> = serde_json::from_slice(&bytes)
+                .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
+            Ok((etag, entries))
         }
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|error| PluginError::Runtime(error.to_string()))?;
-        if bytes.len() > MAX_PACKAGE_BYTES {
-            return Err(PluginError::InvalidPackage(
-                "downloaded package exceeds 16 MiB limit".to_owned(),
-            ));
+
+        pub async fn download_package(&self, url: &str) -> Result<Vec<u8>> {
+            let response = self
+                .client
+                .get(url)
+                .send()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            if !response.status().is_success() {
+                return Err(PluginError::Runtime(format!(
+                    "package download failed with HTTP {}",
+                    response.status()
+                )));
+            }
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            if bytes.len() > MAX_PACKAGE_BYTES {
+                return Err(PluginError::InvalidPackage(
+                    "downloaded package exceeds 16 MiB limit".to_owned(),
+                ));
+            }
+            Ok(bytes.to_vec())
         }
-        Ok(bytes.to_vec())
     }
 }

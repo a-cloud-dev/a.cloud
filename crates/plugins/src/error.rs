@@ -21,6 +21,7 @@ pub enum PluginError {
     NotFound(String),
     #[error("plugin runtime error: {0}")]
     Runtime(String),
+    #[cfg(feature = "runtime")]
     #[error(transparent)]
     Core(#[from] acloud_core::Error),
 }
