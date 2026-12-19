@@ -1,0 +1,6 @@
+apiVersion: v2
+name: acloud
+description: Enterprise multi-zone deployment chart for a.cloud with split DMZ/VPN pools, S3 blobs, NATS EventBus and Zero-Trust NetworkPolicies
+type: application
+version: 0.6.0
+appVersion: "0.6.0"

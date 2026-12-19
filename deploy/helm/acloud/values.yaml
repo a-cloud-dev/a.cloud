@@ -1,0 +1,50 @@
+image:
+  repository: ghcr.io/henryschwerdt/a.cloud
+  tag: latest
+  pullPolicy: IfNotPresent
+
+appUrl: https://cloud.example.com
+existingSecret: acloud-secrets
+
+database:
+  maxConnections: 24
+
+storage:
+  backend: s3
+  s3Endpoint: http://minio.acloud.svc.cluster.local:9000
+  s3Bucket: acloud-blobs
+  s3Region: us-east-1
+  s3ForcePathStyle: true
+
+eventBus:
+  url: nats://nats.acloud.svc.cluster.local:4222
+
+pools:
+  public:
+    enabled: true
+    replicas: 2
+    roles: chat,mail,plugins
+    zone: public
+  vpn:
+    enabled: true
+    replicas: 2
+    roles: files,office,projects,wiki,calendar,contacts,admin,plugins
+    zone: vpn
+
+workers:
+  search:
+    enabled: true
+    replicas: 1
+    roles: worker-search
+    zone: vpn
+  pluginsVpn:
+    enabled: true
+    replicas: 1
+    roles: plugins
+    zone: vpn
+
+networkPolicies:
+  enabled: true
+  vpnIngressCidrs:
+    - 10.0.0.0/8
+    - 100.64.0.0/10

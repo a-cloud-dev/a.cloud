@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://a.cloud/schemas/plugin-registry-index-v1.json",
+  "title": "a.cloud Signed Plugin Registry Index v1",
+  "type": "object",
+  "required": ["version", "name", "generated_at", "public_key_ed25519", "packages"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "generated_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "public_key_ed25519": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "version",
+          "runtime",
+          "min_zone",
+          "download_url",
+          "sha256",
+          "signature_ed25519"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "description": { "type": "string" },
+          "category": { "type": "string" },
+          "runtime": { "type": "string", "enum": ["wasm", "http", "builtin"] },
+          "author": { "type": "string" },
+          "min_zone": { "type": "string" },
+          "depends_on": { "type": "array", "items": { "type": "string" } },
+          "scopes": { "type": "array", "items": { "type": "string" } },
+          "http_hosts": { "type": "array", "items": { "type": "string" } },
+          "download_url": { "type": "string", "format": "uri" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "signature_ed25519": { "type": "string", "pattern": "^[0-9a-f]{128}$" }
+        }
+      }
+    }
+  }
+}
