@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from 'react'
 import { Head, usePage } from '@inertiajs/react'
-import { APPS, appForPath, suiteBottom, visibleApps } from '@/apps/registry'
+import { APPS, appForPath, pluginSwitcherApps, suiteBottom, visibleApps } from '@/apps/registry'
 import { AppIcon, markUrl } from '@/apps/icons'
 import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
@@ -36,7 +36,10 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
       </Head>
       <Shell
         app={describe(app)}
-        apps={visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe)}
+        apps={[
+          ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe),
+          ...pluginSwitcherApps(props.pluginApps, props.access),
+        ]}
         nav={
           <Suspense fallback={null}>
             <Nav />

@@ -1,9 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::{Arc, RwLock};
-use std::time::Instant;
 
-use acloud_api::{PluginActionResponse, PluginTestConnectionResponse};
+use acloud_api::PluginActionResponse;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind, TrustContext, ZoneSnapshot};
 use acloud_core::plugins::{InstalledPlugin, NewInstalledPlugin};
 use acloud_core::{CHANNEL_PLUGINS_CHANGED, Cloud};
@@ -14,11 +13,12 @@ use tokio::io::AsyncReadExt;
 
 use crate::capability::CapabilityGuard;
 use crate::error::{PluginError, Result};
+use crate::host_api::HostBridge;
 use crate::http_sidecar::HttpSidecar;
 use crate::manifest::PluginManifest;
 use crate::package::{ExtractedPackage, verify_and_extract};
 use crate::registry::RegistryClient;
-use crate::wasm::{DEFAULT_FUEL, WasmHost};
+use crate::wasm::{DEFAULT_FUEL, WasmCall, WasmHost};
 
 #[derive(Clone, Debug, Default)]
 pub struct InstallOptions {
@@ -41,10 +41,10 @@ pub struct LoadedPlugin {
 #[derive(Clone)]
 pub struct PluginManager {
     cloud: Cloud,
-    wasm: WasmHost,
-    sidecar: HttpSidecar,
+    pub(crate) wasm: WasmHost,
+    pub(crate) sidecar: HttpSidecar,
     registry: RegistryClient,
-    loaded: Arc<RwLock<HashMap<String, Arc<LoadedPlugin>>>>,
+    pub(crate) loaded: Arc<RwLock<HashMap<String, Arc<LoadedPlugin>>>>,
 }
 
 impl PluginManager {
@@ -266,6 +266,27 @@ impl PluginManager {
         snapshot: &ZoneSnapshot,
         trust: &TrustContext,
     ) -> Result<PluginActionResponse> {
+        self.invoke_with_actor(
+            None,
+            plugin_id,
+            action,
+            payload,
+            required_scope,
+            (snapshot, trust),
+        )
+        .await
+    }
+
+    pub async fn invoke_with_actor(
+        &self,
+        actor_user_id: Option<i64>,
+        plugin_id: &str,
+        action: &str,
+        payload: &Value,
+        required_scope: Option<&str>,
+        zone: (&ZoneSnapshot, &TrustContext),
+    ) -> Result<PluginActionResponse> {
+        let (snapshot, trust) = zone;
         let loaded = self.load_or_get(plugin_id).await?;
         let guard = self.guard_for(plugin_id).await?;
         guard.require_zone(snapshot, trust)?;
@@ -292,69 +313,51 @@ impl PluginManager {
                 .invoke(worker_url, plugin_id, action, payload, &trust.zone_id)
                 .await;
         }
-        let wasm_bytes = loaded
-            .wasm
-            .as_deref()
-            .ok_or_else(|| PluginError::Runtime("plugin has no wasm module".to_owned()))?;
-        let data = self.wasm.call_action(
-            plugin_id,
-            &loaded.record.package_sha256,
-            wasm_bytes,
-            action,
-            payload,
-            DEFAULT_FUEL,
-        )?;
+        let bridge = HostBridge::new(
+            self.cloud.clone(),
+            plugin_id.to_owned(),
+            actor_user_id,
+            guard,
+        );
+        self.invoke_wasm(loaded, bridge, plugin_id, action, payload)
+            .await
+    }
+
+    async fn invoke_wasm(
+        &self,
+        loaded: Arc<LoadedPlugin>,
+        bridge: HostBridge,
+        plugin_id: &str,
+        action: &str,
+        payload: &Value,
+    ) -> Result<PluginActionResponse> {
+        if loaded.wasm.is_none() {
+            return Err(PluginError::Runtime("plugin has no wasm module".to_owned()));
+        }
+        let wasm = self.wasm.clone();
+        let pid = plugin_id.to_owned();
+        let act = action.to_owned();
+        let body = payload.clone();
+        let data = tokio::task::spawn_blocking(move || {
+            let wasm_bytes = loaded.wasm.as_deref().unwrap_or(&[]);
+            wasm.call_with(WasmCall {
+                plugin_id: &pid,
+                sha256: &loaded.record.package_sha256,
+                wasm_bytes,
+                action: &act,
+                payload: &body,
+                fuel: DEFAULT_FUEL,
+                bridge: Some(bridge),
+            })
+        })
+        .await
+        .map_err(|error| PluginError::Runtime(format!("wasm worker join: {error}")))??;
         Ok(PluginActionResponse {
             ok: true,
             message: None,
             data,
             ui: None,
         })
-    }
-
-    pub async fn test_connection(&self, plugin_id: &str) -> Result<PluginTestConnectionResponse> {
-        let started = Instant::now();
-        let loaded = self.load_or_get(plugin_id).await?;
-        if loaded.manifest.runtime == "http"
-            && let Some(endpoint) = loaded.manifest.http_endpoint.as_deref()
-        {
-            return Ok(self.sidecar.health(endpoint).await);
-        }
-        if let Some(wasm_bytes) = loaded.wasm.as_deref() {
-            let ok = self.wasm.health(
-                plugin_id,
-                &loaded.record.package_sha256,
-                wasm_bytes,
-                DEFAULT_FUEL,
-            )?;
-            return Ok(PluginTestConnectionResponse {
-                ok,
-                latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(0),
-                message: if ok {
-                    "WASM runtime healthy".to_owned()
-                } else {
-                    "WASM health check returned unhealthy".to_owned()
-                },
-            });
-        }
-        Ok(PluginTestConnectionResponse {
-            ok: true,
-            latency_ms: 0,
-            message: "Built-in module active".to_owned(),
-        })
-    }
-
-    pub async fn read_asset(&self, plugin_id: &str, version: &str, path: &str) -> Result<Vec<u8>> {
-        let clean = crate::package::sanitize_entry_path(path)?;
-        let loaded = self.load_or_get(plugin_id).await?;
-        if loaded.record.version != version {
-            return Err(PluginError::NotFound(format!("{plugin_id}@{version}")));
-        }
-        loaded
-            .files
-            .get(&clean)
-            .cloned()
-            .ok_or_else(|| PluginError::NotFound(clean))
     }
 
     fn put_loaded(&self, record: InstalledPlugin, extracted: ExtractedPackage) {

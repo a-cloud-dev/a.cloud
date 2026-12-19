@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{
-    PluginCatalogItemView, PluginDetailView, PluginRegistryView, PluginTestConnectionResponse,
-};
+use acloud_api::{PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::instance::InstanceChange;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
     InstallOptions, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
@@ -18,7 +17,7 @@ use laravel::validation::Valid;
 use serde_json::{Value, json};
 
 use crate::http::handlers::admin_store_views::{
-    build_detail_view, build_store_view, installed_view, registry_view,
+    build_detail_view, build_store_view, builtin_views, installed_view,
 };
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -62,18 +61,6 @@ pub struct ConfigInput {
     outside_ui: Option<String>,
     #[serde(default)]
     mask_metadata: Option<bool>,
-}
-
-#[laravel::input]
-#[validate(authenticated)]
-#[serde(rename_all = "camelCase")]
-pub struct RegistryInput {
-    #[validate(required.message("required"))]
-    name: String,
-    #[validate(required.message("required"))]
-    url: String,
-    #[serde(default)]
-    public_key_ed25519: Option<String>,
 }
 
 fn map_plugin_error(error: PluginError) -> Failure {
@@ -197,12 +184,41 @@ pub async fn upload(
 }
 
 pub async fn toggle(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
+    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ToggleInput>,
 ) -> Result<Json<PluginCatalogItemView>> {
+    if matches!(id.as_str(), "wiki" | "projects") {
+        let current = cloud.instance.read().await?;
+        let mut disabled = current.disabled_apps;
+        disabled.retain(|entry| entry != &id);
+        if !input.enabled {
+            disabled.push(id.clone());
+        }
+        let updated = cloud
+            .instance
+            .update(
+                account.user.id,
+                &InstanceChange {
+                    name: current.name,
+                    language: current.language,
+                    start_page: current.start_page,
+                    disabled_apps: disabled,
+                    links_enabled: current.links_enabled,
+                    link_expiry_days: current.link_expiry_days,
+                    link_password_required: current.link_password_required,
+                },
+            )
+            .await?;
+        let view = builtin_views(&updated.disabled_apps, &resolved.snapshot)
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        return Ok(Json(view));
+    }
     let record = cloud.plugins.set_enabled(&id, input.enabled).await?;
     let _ = manager.reload_plugin(&id).await;
     let cfgs = cloud.plugins.list_configs(&id, "instance", "").await?;
@@ -313,33 +329,6 @@ pub async fn destroy(
     Ok(Json(json!({ "ok": deleted })))
 }
 
-pub async fn add_registry(
-    Authenticated(_account): Authenticated<Account>,
-    cloud: Inject<Cloud>,
-    Valid(input): Valid<RegistryInput>,
-) -> Result<Json<PluginRegistryView>> {
-    let id = slugify(&input.name);
-    let created = cloud
-        .plugins
-        .upsert_registry(&PluginRegistry {
-            id,
-            name: input.name.trim().to_owned(),
-            url: input.url.trim().to_owned(),
-            public_key_ed25519: input
-                .public_key_ed25519
-                .as_deref()
-                .unwrap_or_default()
-                .trim()
-                .to_owned(),
-            enabled: true,
-            etag: String::new(),
-            cached_index_json: json!([]),
-            synced_at: None,
-        })
-        .await?;
-    Ok(Json(registry_view(&created)))
-}
-
 fn find_registry_entry<'a>(
     registries: &'a [PluginRegistry],
     plugin_id: &str,
@@ -357,19 +346,4 @@ fn find_registry_entry<'a>(
         }
     }
     None
-}
-
-fn slugify(raw: &str) -> String {
-    let slug: String = raw
-        .trim()
-        .to_ascii_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let trimmed = slug.trim_matches('-');
-    if trimmed.is_empty() {
-        "registry".to_owned()
-    } else {
-        trimmed.chars().take(48).collect()
-    }
 }

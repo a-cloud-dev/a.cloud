@@ -1,10 +1,5 @@
 use std::collections::BTreeMap;
 
-#[cfg(feature = "runtime")]
-use acloud_api::{
-    PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginRuntime,
-    PluginSlotMode, PluginSlotView, PluginStatus, ResourceAccess,
-};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -86,6 +81,28 @@ fn default_slot_mode() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EditorContribution {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub extensions: Vec<String>,
+    #[serde(default)]
+    pub mime_types: Vec<String>,
+    #[serde(default = "default_editor_mode")]
+    pub mode: String,
+    #[serde(default)]
+    pub entry: String,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+}
+
+fn default_editor_mode() -> String {
+    "canvas".to_owned()
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolContribution {
     pub name: String,
     #[serde(default)]
@@ -113,6 +130,8 @@ pub struct ContributesSection {
     #[serde(default)]
     pub slots: Vec<SlotContribution>,
     #[serde(default)]
+    pub editors: Vec<EditorContribution>,
+    #[serde(default)]
     pub ai_tools: Vec<ToolContribution>,
 }
 
@@ -137,6 +156,12 @@ pub struct PluginManifest {
     pub http_endpoint: Option<String>,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default)]
+    pub screenshots: Vec<String>,
+    #[serde(default)]
+    pub video: Option<String>,
+    #[serde(default)]
+    pub readme: Option<String>,
     #[serde(default)]
     pub network: NetworkSection,
     #[serde(default)]
@@ -203,128 +228,10 @@ impl PluginManifest {
     }
 }
 
-#[cfg(feature = "runtime")]
-impl PluginManifest {
-    pub fn runtime_enum(&self) -> PluginRuntime {
-        match self.runtime.as_str() {
-            "http" => PluginRuntime::Http,
-            "builtin" => PluginRuntime::Builtin,
-            _ => PluginRuntime::Wasm,
-        }
-    }
-
-    pub fn config_field_views(&self, present_keys: &[String]) -> Vec<PluginConfigFieldView> {
-        self.config
-            .instance
-            .iter()
-            .map(|(key, spec)| PluginConfigFieldView {
-                key: key.clone(),
-                label: spec.label.clone().unwrap_or_else(|| key.clone()),
-                field_type: parse_field_type(&spec.field_type),
-                required: spec.required,
-                default_value: spec.default.clone(),
-                options: spec.options.clone(),
-                has_value: present_keys.iter().any(|present| present == key),
-            })
-            .collect()
-    }
-
-    pub fn slot_views(&self, access: &ResourceAccess) -> Vec<PluginSlotView> {
-        self.contributes
-            .slots
-            .iter()
-            .enumerate()
-            .map(|(index, slot)| PluginSlotView {
-                plugin_id: self.id.clone(),
-                plugin_version: self.version.clone(),
-                id: if slot.id.is_empty() {
-                    format!("slot-{index}")
-                } else {
-                    slot.id.clone()
-                },
-                target: slot.target.clone(),
-                mode: parse_slot_mode(&slot.mode),
-                entry: slot.entry.clone(),
-                title: if slot.title.is_empty() {
-                    self.name.clone()
-                } else {
-                    slot.title.clone()
-                },
-                access: access.clone(),
-            })
-            .collect()
-    }
-
-    pub fn to_catalog_view(
-        &self,
-        installed: bool,
-        enabled: bool,
-        status: PluginStatus,
-        last_error: Option<String>,
-        registry_id: Option<String>,
-        present_keys: &[String],
-    ) -> PluginCatalogItemView {
-        let icon_url = self.icon.as_ref().map(|path| {
-            format!(
-                "/plugin-assets/{}/{}/{}",
-                self.id,
-                self.version,
-                path.trim_start_matches('/')
-            )
-        });
-        PluginCatalogItemView {
-            id: self.id.clone(),
-            name: self.name.clone(),
-            version: self.version.clone(),
-            description: self.description.clone(),
-            category: self.category.clone(),
-            runtime: self.runtime_enum(),
-            icon_url,
-            author: self.author.clone(),
-            registry_id,
-            min_zone: self.network.default_min_zone.clone(),
-            depends_on: self.network.depends_on.clone(),
-            scopes: self.capabilities.scopes.clone(),
-            http_hosts: self.capabilities.http.clone(),
-            installed,
-            enabled,
-            installed_version: installed.then(|| self.version.clone()),
-            builtin: self.runtime == "builtin",
-            has_update: false,
-            status,
-            last_error,
-            config_fields: self.config_field_views(present_keys),
-            slots: self.slot_views(&ResourceAccess::Available),
-        }
-    }
-}
-
 pub fn valid_plugin_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
         && id.bytes().all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         })
-}
-
-#[cfg(feature = "runtime")]
-fn parse_field_type(raw: &str) -> PluginConfigFieldType {
-    match raw {
-        "url" => PluginConfigFieldType::Url,
-        "secret" => PluginConfigFieldType::Secret,
-        "boolean" => PluginConfigFieldType::Boolean,
-        "folder_picker" => PluginConfigFieldType::FolderPicker,
-        "select" => PluginConfigFieldType::Select,
-        _ => PluginConfigFieldType::Text,
-    }
-}
-
-#[cfg(feature = "runtime")]
-fn parse_slot_mode(raw: &str) -> PluginSlotMode {
-    match raw {
-        "remote-ui" => PluginSlotMode::RemoteUi,
-        "canvas" => PluginSlotMode::Canvas,
-        "action" => PluginSlotMode::Action,
-        _ => PluginSlotMode::Declarative,
-    }
 }

@@ -44,3 +44,41 @@ export function sendBinary<T>(url: string, file: File, onProgress?: (percent: nu
 export function sendBinaryVoid(url: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
   return postRaw(url, file, onProgress).then(() => undefined)
 }
+
+export function fetchBytes(url: string): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('GET', url)
+    request.responseType = 'arraybuffer'
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300 && request.response instanceof ArrayBuffer) {
+        resolve(request.response)
+        return
+      }
+      reject(new UploadFailure(request.status, 'http_error', request.statusText || `HTTP ${request.status}`))
+    }
+    request.onerror = () => reject(new UploadFailure(0, 'network', 'Network error'))
+    request.send()
+  })
+}
+
+export function putBinary<T>(url: string, data: Blob | ArrayBuffer | string, contentType = 'application/octet-stream'): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('PUT', url)
+    const token = readXsrfToken()
+    if (token) request.setRequestHeader('X-XSRF-TOKEN', token)
+    request.setRequestHeader('Content-Type', contentType)
+    request.setRequestHeader('Accept', 'application/json')
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve(JSON.parse(request.responseText))
+        return
+      }
+      const body = parseErrorBody(request.responseText)
+      reject(new UploadFailure(request.status, body.code ?? 'http_error', body.message ?? (request.statusText || `HTTP ${request.status}`)))
+    }
+    request.onerror = () => reject(new UploadFailure(0, 'network', 'Network error'))
+    request.send(data)
+  })
+}

@@ -142,6 +142,10 @@ pub struct PluginCatalogItemView {
     pub category: String,
     pub runtime: PluginRuntime,
     pub icon_url: Option<String>,
+    pub screenshots: Vec<String>,
+    pub video_url: Option<String>,
+    pub readme_url: Option<String>,
+    pub home_url: Option<String>,
     pub author: String,
     pub registry_id: Option<String>,
     pub min_zone: String,
@@ -269,6 +273,45 @@ pub struct PluginActionResponse {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PluginNavItem {
+    pub id: String,
+    pub name: String,
+    pub href: String,
+    pub icon_url: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PluginEditorView {
+    pub plugin_id: String,
+    pub plugin_version: String,
+    pub id: String,
+    pub title: String,
+    pub extensions: Vec<String>,
+    pub mime_types: Vec<String>,
+    pub mode: PluginSlotMode,
+    pub entry: String,
+    pub icon_url: Option<String>,
+    pub capabilities: Vec<String>,
+    pub access: ResourceAccess,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PluginEditorPageView {
+    pub file: crate::FileEntry,
+    #[ts(type = "number | null")]
+    pub parent_id: Option<i64>,
+    pub editor: PluginEditorView,
+    pub can_edit: bool,
+    pub revision: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct PluginTestConnectionResponse {
     pub ok: bool,
     #[ts(type = "number")]
@@ -299,6 +342,9 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     CreateRegistryRequest::export_all(config)?;
     PluginActionRequest::export_all(config)?;
     PluginActionResponse::export_all(config)?;
+    PluginNavItem::export_all(config)?;
+    PluginEditorView::export_all(config)?;
+    PluginEditorPageView::export_all(config)?;
     PluginTestConnectionResponse::export_all(config)?;
 
     Ok(())

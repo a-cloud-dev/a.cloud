@@ -3486,6 +3486,8 @@ endpoints = [
   "POST /admin/store/{id}/install",
   "POST /admin/store/upload",
   "POST /admin/store/registries",
+  "POST /admin/store/registries/{id}/sync",
+  "GET /admin/store/catalog/{id}/readme",
   "PUT /admin/plugins/{id}/enabled",
   "PUT /admin/plugins/{id}/config",
   "POST /admin/plugins/{id}/test",
@@ -3505,10 +3507,13 @@ tests = [
   "server/tests/plugins_store.rs::invalid_signature_rejected_and_signed_acpkg_runs_with_zone_and_sandbox_csp",
   "server/tests/plugins_store.rs::infinite_loop_wasm_is_killed_by_fuel_limit",
   "server/tests/plugins_store.rs::hot_reload_and_capability_guard_work_across_second_instance_via_event_bus",
+  "server/tests/plugins_registry_sync.rs::official_registry_is_seeded_and_one_click_sync_install_populates_nav",
+  "server/resources/js/features/plugins/SuiteCard.test.tsx::renders first-party plugin card with hero screenshot, video badge, and preview action",
+  "server/resources/js/features/plugins/SuiteCard.test.tsx::switches between screenshot gallery, demo video, and README in PluginPreviewDialog",
 ]
 [feature.ui]
 route = "/admin/store"
-control = "Plugin store page: installed apps & plugins, signed .acpkg upload, registry catalog, and configuration dialog with secret sealing and connection test"
+control = "Plugin store page: first-party suite plugin cards with screenshots, demo video and README preview dialog, signed .acpkg upload, registry catalog, and configuration dialog"
 
 [[feature]]
 id = "plugins.suite-extensions"
@@ -3564,3 +3569,20 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
+
+[[feature]]
+id = "plugins.filetype-editors-and-host-api"
+area = "plugins"
+title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and 1-click Wiki/Projects store toggle"
+status = "done"
+endpoints = [
+  "GET /files/{id}/edit/{plugin}",
+  "PUT /files/{id}/plugin-bytes",
+]
+tests = [
+  "server/tests/plugins_editor_and_host_api.rs::markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files",
+  "server/tests/plugins_editor_and_host_api.rs::wiki_and_projects_suite_plugins_toggle_in_store_with_one_click",
+]
+[feature.ui]
+route = "/files/{id}/edit/{plugin}"
+control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"

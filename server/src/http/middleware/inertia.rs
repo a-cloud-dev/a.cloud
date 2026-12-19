@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_plugins::PluginManager;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
@@ -63,14 +64,13 @@ impl inertia::Middleware for HandleInertiaRequests {
             Ok(Some(views::me(&account.user, usage, zone, avatar)))
         });
 
-        let ai_cloud = cloud.clone();
-        let ai_enabled = crate::ai::settings::load(&ai_cloud).await.enabled;
-        let access = access_prop(request, &cloud).await?;
+        let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
+        let (access, plugin_apps, plugin_editors) = plugin_and_access(request, &cloud).await?;
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
         Ok(
-            props! { product, calls, aiEnabled => ai_enabled, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
+            props! { product, calls, aiEnabled => ai_enabled, pluginApps => plugin_apps, pluginEditors => plugin_editors, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
         )
     }
 
@@ -83,19 +83,29 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-async fn access_prop(
+async fn plugin_and_access(
     request: &Request,
     cloud: &Cloud,
-) -> laravel::Result<acloud_api::AccessContextView> {
-    if let Some(resolved) = request.extension::<zone::ResolvedZone>() {
-        return Ok(zone::access_context_view(
-            &resolved.snapshot,
-            &resolved.trust,
-        ));
-    }
-    let cluster = laravel::config().section::<ClusterConfig>().clone();
-    let (snapshot, trust) = zone::resolve_request_trust(request, cloud, &cluster).await?;
-    Ok(zone::access_context_view(&snapshot, &trust))
+) -> laravel::Result<(
+    acloud_api::AccessContextView,
+    Vec<acloud_api::PluginNavItem>,
+    Vec<acloud_api::PluginEditorView>,
+)> {
+    let (snapshot, trust) = if let Some(resolved) = request.extension::<zone::ResolvedZone>() {
+        (resolved.snapshot.clone(), resolved.trust.clone())
+    } else {
+        let cluster = laravel::config().section::<ClusterConfig>().clone();
+        zone::resolve_request_trust(request, cloud, &cluster).await?
+    };
+    let access = zone::access_context_view(&snapshot, &trust);
+    let (apps, editors) = match laravel::resolve::<PluginManager>().await {
+        Ok(manager) => (
+            manager.active_nav_items(),
+            manager.active_editors(&snapshot, &trust),
+        ),
+        Err(_) => (Vec::new(), Vec::new()),
+    };
+    Ok((access, apps, editors))
 }
 
 async fn instance_info(cloud: &Cloud) -> laravel::Result<acloud_api::InstanceInfo> {

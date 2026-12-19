@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react'
 import { PanelRightIcon, SparklesIcon } from 'lucide-react'
-import { APPS, visibleApps } from '@/apps/registry'
+import { APPS, pluginSwitcherApps, visibleApps } from '@/apps/registry'
 import { AppIcon } from '@/apps/icons'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
@@ -24,20 +24,23 @@ export function SuiteBarControls({ current }: { current: string }) {
   useRecordRecent()
   if (!me) return null
   const isAdmin = me.isAdmin === true
-  const apps: SwitcherApp[] = visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map((entry: (typeof APPS)[number]) => {
-    const state = accessStateFor(props.access, entry.id)
-    return {
-      id: entry.id,
-      href: entry.home,
-      label: t(entry.label),
-      locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-      icon: (
-        <span className={cn('inline-flex *:text-inherit', SIGNAL_TEXT[APP_SIGNALS[entry.id] ?? 'indigo'])}>
-          <AppIcon app={entry.id} />
-        </span>
-      ),
-    }
-  })
+  const apps: SwitcherApp[] = [
+    ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map((entry: (typeof APPS)[number]) => {
+      const state = accessStateFor(props.access, entry.id)
+      return {
+        id: entry.id,
+        href: entry.home,
+        label: t(entry.label),
+        locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
+        icon: (
+          <span className={cn('inline-flex *:text-inherit', SIGNAL_TEXT[APP_SIGNALS[entry.id] ?? 'indigo'])}>
+            <AppIcon app={entry.id} />
+          </span>
+        ),
+      }
+    }),
+    ...pluginSwitcherApps(props.pluginApps, props.access),
+  ]
   return (
     <>
       {props.aiEnabled === true ? (

@@ -744,13 +744,17 @@ export type PluginActionRequest = { action: string, payload: unknown, };
 
 export type PluginActionResponse = { ok: boolean, message: string | null, data: unknown, ui: unknown | null, };
 
-export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, category: string, runtime: PluginRuntime, iconUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
+export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, category: string, runtime: PluginRuntime, iconUrl: string | null, screenshots: Array<string>, videoUrl: string | null, readmeUrl: string | null, homeUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
 
 export type PluginConfigFieldType = "text" | "url" | "secret" | "boolean" | "folder_picker" | "select";
 
 export type PluginConfigFieldView = { key: string, label: string, fieldType: PluginConfigFieldType, required: boolean, defaultValue: string | null, options: Array<string>, hasValue: boolean, };
 
 export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<PluginGrantView>, configValues: { [key in string]: string }, zones: Array<NetworkZoneView>, minZoneId: string, outsideUi: string, maskMetadata: boolean, };
+
+export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, revision: string, };
+
+export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
 
 export type PluginEntityLinkView = { id: number, pluginId: string, targetKind: string, targetId: string, externalKind: string, externalId: string, title: string, status: string, tone: string, url: string | null, meta: unknown, access: ResourceAccess, };
 
@@ -761,6 +765,8 @@ export type PluginGrantView = { scope: string, resource: string, grantedAt: numb
 export type PluginMountView = { id: number, pluginId: string, mountKey: string, displayName: string, icon: string, access: ResourceAccess, };
 
 export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
+
+export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
 

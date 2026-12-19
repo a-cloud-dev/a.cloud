@@ -1,20 +1,20 @@
 import { useReducer, useRef } from 'react'
 import { router } from '@inertiajs/react'
-import { DownloadIcon, PlusIcon, Settings2Icon, Trash2Icon, UploadIcon } from 'lucide-react'
+import { RefreshCwIcon, UploadIcon } from 'lucide-react'
 import type { PluginCatalogItemView, PluginDetailView, PluginRegistryView, PluginStoreView } from '@/types/api'
-import { call } from '@/http/client'
-import { sendBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
-import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { Switch, TextField } from '@/ui/Fields'
 import { FilePicker } from '@/ui/FilePicker'
 import { Page } from '@/ui/Page'
 import { PanelTabs } from '@/ui/PanelTabs'
-import { StatusChip } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { CatalogCard } from './CatalogCard'
 import { PluginConfigDialog } from './PluginConfigDialog'
+import { PluginPreviewDialog } from './PluginPreviewDialog'
+import { RegistriesPanel } from './RegistriesPanel'
+import { SuiteCard } from './SuiteCard'
+import { storeApi } from './storeApi'
 
 type Tab = 'installed' | 'catalog' | 'registries'
 
@@ -24,12 +24,13 @@ type State = {
   catalog: PluginCatalogItemView[]
   registries: PluginRegistryView[]
   editing: PluginDetailView | null
+  preview: PluginCatalogItemView | null
+  readme: string | null
+  readmeLoading: boolean
+  readmeFailed: boolean
   uploading: boolean
+  syncingId: string | null
   busyId: string | null
-  regName: string
-  regUrl: string
-  regKey: string
-  savingReg: boolean
 }
 
 function initial(store: PluginStoreView): State {
@@ -39,12 +40,13 @@ function initial(store: PluginStoreView): State {
     catalog: store.catalog,
     registries: store.registries,
     editing: null,
+    preview: null,
+    readme: null,
+    readmeLoading: false,
+    readmeFailed: false,
     uploading: false,
+    syncingId: null,
     busyId: null,
-    regName: '',
-    regUrl: '',
-    regKey: '',
-    savingReg: false,
   }
 }
 
@@ -56,14 +58,53 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const t = useT()
   const [state, patch] = useReducer(merge, store, initial)
   const fileRef = useRef<HTMLInputElement>(null)
+  const previewAbort = useRef<AbortController | null>(null)
 
-  const refresh = () => router.reload({ only: ['store'] })
+  const refresh = () => router.reload({ only: ['store', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
+
+  const closePreview = () => {
+    previewAbort.current?.abort()
+    previewAbort.current = null
+    patch({ preview: null, readme: null, readmeLoading: false, readmeFailed: false })
+  }
+
+  const openPreview = async (item: PluginCatalogItemView) => {
+    previewAbort.current?.abort()
+    if (!item.readmeUrl && !item.registryId) {
+      patch({ preview: item, readme: null, readmeLoading: false, readmeFailed: false })
+      return
+    }
+    const controller = new AbortController()
+    previewAbort.current = controller
+    patch({ preview: item, readme: null, readmeLoading: true, readmeFailed: false })
+    try {
+      const text = item.readmeUrl
+        ? await storeApi.fetchReadme(item.readmeUrl, controller.signal)
+        : await storeApi.catalogReadme(item.id, controller.signal)
+      patch({ readme: text, readmeLoading: false, readmeFailed: false })
+    } catch {
+      if (!controller.signal.aborted) {
+        patch({ readme: null, readmeLoading: false, readmeFailed: true })
+      }
+    }
+  }
+
+  const syncRegistry = async (registryId: string) => {
+    patch({ syncingId: registryId })
+    try {
+      const next = await storeApi.syncRegistry(registryId)
+      patch({ syncingId: null, installed: next.installed, catalog: next.catalog, registries: next.registries })
+      notify(t('admin.store.synced'))
+    } catch {
+      patch({ syncingId: null })
+      notifyError(t('admin.store.syncFailed'))
+    }
+  }
 
   const openConfig = async (pluginId: string) => {
     patch({ busyId: pluginId })
     try {
-      const detail = await call<PluginDetailView>('get', `/admin/store/${encodeURIComponent(pluginId)}`)
-      patch({ busyId: null, editing: detail })
+      patch({ busyId: null, editing: await storeApi.detail(pluginId) })
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.loadFailed'))
@@ -74,12 +115,10 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     if (!file) return
     patch({ uploading: true })
     try {
-      const added = await sendBinary<PluginCatalogItemView>('/admin/store/upload', file)
-      patch({
-        uploading: false,
-        installed: [...state.installed.filter((p) => p.id !== added.id), added],
-      })
+      const added = await storeApi.upload(file)
+      patch({ uploading: false, installed: [...state.installed.filter((p) => p.id !== added.id), added] })
       notify(t('admin.store.uploaded', { name: added.name }))
+      refresh()
     } catch {
       patch({ uploading: false })
       notifyError(t('admin.store.uploadFailed'))
@@ -87,14 +126,13 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   }
 
   const toggle = async (item: PluginCatalogItemView, enabled: boolean) => {
-    if (item.builtin) return
+    const toggleableFirstParty = item.builtin && item.author === 'a-cloud-dev/plugins'
+    if (item.builtin && !toggleableFirstParty) return
     patch({ busyId: item.id })
     try {
-      const updated = await call<PluginCatalogItemView>('put', `/admin/plugins/${encodeURIComponent(item.id)}/enabled`, { enabled })
-      patch({
-        busyId: null,
-        installed: state.installed.map((p) => (p.id === item.id ? updated : p)),
-      })
+      const updated = await storeApi.toggle(item.id, enabled)
+      patch({ busyId: null, installed: state.installed.map((p) => (p.id === item.id ? updated : p)) })
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.saveFailed'))
@@ -104,12 +142,14 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const remove = async (item: PluginCatalogItemView) => {
     patch({ busyId: item.id })
     try {
-      await call('delete', `/admin/plugins/${encodeURIComponent(item.id)}`)
+      await storeApi.remove(item.id)
       patch({
         busyId: null,
         installed: state.installed.filter((p) => p.id !== item.id),
+        catalog: state.catalog.map((p) => (p.id === item.id ? { ...p, installed: false, enabled: false } : p)),
       })
       notify(t('admin.store.removed', { name: item.name }))
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.saveFailed'))
@@ -119,44 +159,23 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const installFromCatalog = async (item: PluginCatalogItemView) => {
     patch({ busyId: item.id })
     try {
-      const installed = await call<PluginCatalogItemView>('post', `/admin/store/${encodeURIComponent(item.id)}/install`, {
-        registryId: item.registryId,
-        minZoneId: item.minZone,
-        grantedScopes: item.scopes,
-      })
+      const installed = await storeApi.install(item)
       patch({
         busyId: null,
         installed: [...state.installed.filter((p) => p.id !== installed.id), installed],
+        catalog: state.catalog.map((p) =>
+          p.id === installed.id ? { ...p, installed: true, enabled: true, hasUpdate: false, installedVersion: installed.version } : p,
+        ),
       })
       notify(t('admin.store.installedOk', { name: installed.name }))
+      refresh()
     } catch {
       patch({ busyId: null })
       notifyError(t('admin.store.installFailed'))
     }
   }
 
-  const addRegistry = async () => {
-    if (!state.regName.trim() || !state.regUrl.trim()) return
-    patch({ savingReg: true })
-    try {
-      const created = await call<PluginRegistryView>('post', '/admin/store/registries', {
-        name: state.regName.trim(),
-        url: state.regUrl.trim(),
-        publicKeyEd25519: state.regKey.trim() || null,
-      })
-      patch({
-        savingReg: false,
-        regName: '',
-        regUrl: '',
-        regKey: '',
-        registries: [...state.registries.filter((r) => r.id !== created.id), created],
-      })
-      notify(t('admin.store.registryAdded'))
-    } catch {
-      patch({ savingReg: false })
-      notifyError(t('admin.store.saveFailed'))
-    }
-  }
+  const primaryRegistry = state.registries[0] ?? null
 
   return (
     <Page
@@ -164,6 +183,11 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       lead={t('admin.store.lead')}
       actions={
         <>
+          {primaryRegistry ? (
+            <Button variant="outlined" icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
+              {t('admin.store.syncCatalog')}
+            </Button>
+          ) : null}
           <FilePicker ref={fileRef} accept=".acpkg" onFiles={(files) => void onUpload(files[0])} />
           <Button variant="filled" icon={UploadIcon} disabled={state.uploading} onClick={() => fileRef.current?.click()}>
             {t('admin.store.upload')}
@@ -175,9 +199,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
         <PanelTabs
           value={state.tab}
           onChange={(next) => {
-            if (next === 'installed' || next === 'catalog' || next === 'registries') {
-              patch({ tab: next })
-            }
+            if (next === 'installed' || next === 'catalog' || next === 'registries') patch({ tab: next })
           }}
           tabs={[
             { id: 'installed', label: `${t('admin.store.tab.installed')} (${state.installed.length})` },
@@ -187,99 +209,72 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
         />
 
         {state.tab === 'installed' ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {state.installed.map((item) => (
-              <Card key={item.id} title={item.name} description={item.description}>
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusChip tone={item.enabled ? 'success' : 'neutral'} label={`v${item.version}`} />
-                    <StatusChip tone="neutral" label={item.runtime} />
-                    <StatusChip tone="neutral" label={`${t('admin.network.minZone')}: ${item.minZone}`} />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    {item.builtin ? (
-                      <StatusChip tone="neutral" label={t('admin.store.builtin')} />
-                    ) : (
-                      <Switch
-                        label={t('admin.sso.enabled')}
-                        checked={item.enabled}
-                        disabled={state.busyId === item.id}
-                        onChange={(enabled) => void toggle(item, enabled)}
-                      />
-                    )}
-                    {!item.builtin ? (
-                      <div className="flex items-center gap-1.5">
-                        <Button variant="outlined" compact icon={Settings2Icon} disabled={state.busyId === item.id} onClick={() => void openConfig(item.id)}>
-                          {t('admin.store.configure')}
-                        </Button>
-                        <Button variant="text" compact icon={Trash2Icon} disabled={state.busyId === item.id} onClick={() => void remove(item)}>
-                          {t('admin.sso.delete')}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </Card>
+              <SuiteCard
+                key={item.id}
+                item={item}
+                busy={state.busyId === item.id}
+                onToggle={(target, enabled) => void toggle(target, enabled)}
+                onConfigure={(id) => void openConfig(id)}
+                onRemove={(target) => void remove(target)}
+                onPreview={(target) => void openPreview(target)}
+              />
             ))}
           </div>
         ) : null}
 
         {state.tab === 'catalog' ? (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {state.catalog.length === 0 ? (
-              <Card title={t('admin.store.catalogEmpty')} description={t('admin.store.catalogEmptyBody')} />
+              <Card
+                title={t('admin.store.catalogEmpty')}
+                description={t('admin.store.catalogEmptyBody')}
+                actions={
+                  primaryRegistry ? (
+                    <Button variant="filled" compact icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
+                      {t('admin.store.syncCatalog')}
+                    </Button>
+                  ) : undefined
+                }
+              />
             ) : (
               state.catalog.map((item) => (
-                <Card key={`${item.registryId ?? ''}:${item.id}`} title={item.name} description={item.description}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap gap-1.5">
-                      <StatusChip tone="neutral" label={`v${item.version}`} />
-                      <StatusChip tone="neutral" label={item.minZone} />
-                    </div>
-                    <Button
-                      variant="filled"
-                      compact
-                      icon={DownloadIcon}
-                      disabled={state.busyId === item.id}
-                      onClick={() => void installFromCatalog(item)}
-                    >
-                      {t('admin.store.install')}
-                    </Button>
-                  </div>
-                </Card>
+                <CatalogCard
+                  key={`${item.registryId ?? ''}:${item.id}`}
+                  item={item}
+                  busy={state.busyId === item.id}
+                  onInstall={(target) => void installFromCatalog(target)}
+                  onPreview={(target) => void openPreview(target)}
+                />
               ))
             )}
           </div>
         ) : null}
 
         {state.tab === 'registries' ? (
-          <Card title={t('admin.store.registries')} description={t('admin.store.registriesBody')}>
-            <div className="flex flex-col gap-4">
-              {state.registries.map((reg) => (
-                <Frame key={reg.id} className="p-3">
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium text-foreground">{reg.name}</p>
-                      <p className="truncate text-xs text-muted-foreground">{reg.url}</p>
-                    </div>
-                    <StatusChip tone="neutral" label={`${reg.pluginCount}`} />
-                  </div>
-                </Frame>
-              ))}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <TextField label={t('admin.store.registryName')} value={state.regName} onChange={(event) => patch({ regName: event.target.value })} />
-                <TextField label={t('admin.store.registryUrl')} value={state.regUrl} onChange={(event) => patch({ regUrl: event.target.value })} />
-                <TextField label={t('admin.store.registryKey')} value={state.regKey} onChange={(event) => patch({ regKey: event.target.value })} />
-              </div>
-              <div className="flex justify-end">
-                <Button variant="filled" icon={PlusIcon} disabled={state.savingReg} onClick={addRegistry}>
-                  {t('admin.store.addRegistry')}
-                </Button>
-              </div>
-            </div>
-          </Card>
+          <RegistriesPanel
+            registries={state.registries}
+            syncingId={state.syncingId}
+            onAdded={(created) => {
+              patch({ registries: [...state.registries.filter((r) => r.id !== created.id), created] })
+              refresh()
+            }}
+            onSync={(id) => void syncRegistry(id)}
+          />
         ) : null}
       </div>
+
+      {state.preview ? (
+        <PluginPreviewDialog
+          key={state.preview.id}
+          item={state.preview}
+          readme={state.readme}
+          readmeLoading={state.readmeLoading}
+          readmeFailed={state.readmeFailed}
+          onClose={closePreview}
+        />
+      ) : null}
 
       {state.editing ? (
         <PluginConfigDialog

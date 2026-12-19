@@ -4,9 +4,28 @@ import { Page } from '@/ui/Page'
 import { StatusChip } from '@/ui/kit'
 import { ZoneGate } from '@/ui/ZoneGate'
 import { SlotFrame } from './PluginSlotHost'
+import { SandboxedCanvas } from './renderers/SandboxedCanvas'
 
 export function PluginAppPage({ plugin, path }: { plugin: PluginCatalogItemView; path: string }) {
   const appSlots = plugin.slots.filter((slot) => slot.target === 'app' || slot.target === 'app.main')
+  const singleCanvas = appSlots.length === 1 && appSlots[0].mode === 'canvas' ? appSlots[0] : null
+
+  if (singleCanvas) {
+    return (
+      <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
+        <ZoneGate target={plugin.id} kind="plugin" title={plugin.name}>
+          <SandboxedCanvas
+            pluginId={singleCanvas.pluginId}
+            pluginVersion={singleCanvas.pluginVersion}
+            entry={singleCanvas.entry}
+            title={singleCanvas.title}
+            fullBleed
+          />
+        </ZoneGate>
+      </div>
+    )
+  }
+
   return (
     <Page title={plugin.name} lead={plugin.description || undefined}>
       <ZoneGate target={plugin.id} kind="plugin" title={plugin.name}>

@@ -11,13 +11,14 @@ use super::{
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
-const REPLACED_AT_RESTORE: [&str; 6] = [
+const REPLACED_AT_RESTORE: [&str; 7] = [
     "settings",
     "dead_blobs",
     "migrations",
     "iam_rules",
     "exposure_policies",
     "network_zones",
+    "plugin_registries",
 ];
 
 const EDGES: &str = "SELECT c.conrelid::regclass::text, c.confrelid::regclass::text FROM pg_constraint c \
@@ -183,7 +184,7 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
             .map(|name| format!("\"{name}\""))
             .collect::<Vec<_>>()
             .join(", ");
-        sqlx::query(&format!("TRUNCATE {list}"))
+        sqlx::query(&format!("TRUNCATE {list} CASCADE"))
             .execute(&mut *tx)
             .await?;
     }

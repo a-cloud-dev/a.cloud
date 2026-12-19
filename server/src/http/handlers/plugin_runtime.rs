@@ -87,7 +87,7 @@ async fn render_app(
 }
 
 pub async fn action(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(plugin): Params<String>,
     manager: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
@@ -96,13 +96,13 @@ pub async fn action(
     let body: acloud_api::PluginActionRequest = serde_json::from_slice(&bytes)
         .map_err(|error| Failure::invalid("payload", error.to_string()))?;
     match manager
-        .invoke(
+        .invoke_with_actor(
+            Some(account.user.id),
             &plugin,
             &body.action,
             &body.payload,
             None,
-            &resolved.snapshot,
-            &resolved.trust,
+            (&resolved.snapshot, &resolved.trust),
         )
         .await
     {
@@ -226,7 +226,7 @@ pub async fn asset(
     response.headers_mut().insert(
         header::CONTENT_SECURITY_POLICY,
         laravel::http::HeaderValue::from_static(
-            "sandbox allow-scripts; default-src 'self'; style-src 'self' 'unsafe-inline'",
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'",
         ),
     );
     Ok(response)

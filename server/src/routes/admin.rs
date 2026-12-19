@@ -5,8 +5,8 @@ use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
     admin_ai, admin_audit, admin_health, admin_invitations, admin_mail, admin_mail_addresses,
     admin_mail_relay, admin_network, admin_search, admin_second_factors, admin_security,
-    admin_settings, admin_sso, admin_store, admin_users, group_members, groups, iam,
-    team_folder_groups, team_folders, user_deletions, user_passwords, users,
+    admin_settings, admin_sso, admin_store, admin_store_registry, admin_users, group_members,
+    groups, iam, team_folder_groups, team_folders, user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::bound_session;
@@ -117,7 +117,15 @@ fn administration_system(route: &mut Router) {
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
     route.post("/store/upload", admin_store::upload);
-    route.post("/store/registries", admin_store::add_registry);
+    route.post("/store/registries", admin_store_registry::add_registry);
+    route.post(
+        "/store/registries/{id}/sync",
+        admin_store_registry::sync_registry,
+    );
+    route.get(
+        "/store/catalog/{id}/readme",
+        admin_store_registry::catalog_readme,
+    );
     route.put("/plugins/{id}/enabled", admin_store::toggle);
     route.put("/plugins/{id}/config", admin_store::update_config);
     route.post("/plugins/{id}/test", admin_store::test);

@@ -10,7 +10,20 @@ export function markUrl(): string {
   return '/favicon.svg?v=3'
 }
 
+const SUITE_PLUGIN_ICONS: Partial<Record<AppId, string>> = {
+  wiki: '/suite-plugins/wiki/assets/icon.svg',
+  projects: '/suite-plugins/projects/assets/icon.svg',
+}
+
 export function AppIcon({ app, size = 24, className }: { app: AppId; size?: number; className?: string }) {
+  const asset = SUITE_PLUGIN_ICONS[app]
+  if (asset) {
+    return (
+      <span className={cn('inline-flex flex-none items-center justify-center', className)}>
+        <img src={asset} alt="" width={size} height={size} className="block object-contain" />
+      </span>
+    )
+  }
   return (
     <span className={cn('inline-flex flex-none text-primary', className)}>
       <Icon icon={APP_GLYPHS[app]} size={size} />
