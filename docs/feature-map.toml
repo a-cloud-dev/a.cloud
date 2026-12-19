@@ -3547,7 +3547,7 @@ control = "AI panel: SSE streaming replies, interactive visual/entity/plugin blo
 [[feature]]
 id = "plugins.sdk-and-lighthouse"
 area = "plugins"
-title = "acloud-plugin CLI/SDK (init, keygen, build, verify, publish) and three signed lighthouse plugins (paperless-ngx, github-projects, forms with one-way diode outbox)"
+title = "acloud-plugin CLI/SDK (init, dev watch mode, keygen, build, verify, publish) and three signed lighthouse plugins (paperless-ngx, github-projects, forms with one-way diode outbox)"
 status = "done"
 endpoints = [
   "POST /admin/store/upload",
@@ -3556,6 +3556,7 @@ endpoints = [
   "GET /plugin-assets/{plugin}/{version}/{*file}",
 ]
 tests = [
+  "crates/plugins/src/bin/dev/mod.rs::watches_only_inputs_and_preserves_last_good_package",
   "crates/plugins/src/sdk.rs::scaffolds_packs_signs_and_builds_registry_index",
   "server/tests/m4_lighthouse_plugins.rs::paperless_and_github_lighthouse_plugins_pack_install_and_enforce_vpn_zone",
   "server/tests/m4_lighthouse_plugins.rs::forms_lighthouse_plugin_accepts_public_submissions_via_one_way_diode_outbox",

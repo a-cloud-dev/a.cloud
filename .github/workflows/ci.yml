@@ -47,6 +47,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
+      - name: Test the standalone plugin CLI
+        run: |
+          cargo test --locked -p acloud-plugins --no-default-features
+          cargo tree --locked -p acloud-plugins --no-default-features -e normal,build --prefix none > "$RUNNER_TEMP/plugin-deps"
+          if grep -E '^(acloud-core|acloud-api|wasmtime|sqlx|reqwest) ' "$RUNNER_TEMP/plugin-deps"; then
+            echo "Plugin CLI pulled in server dependencies"
+            exit 1
+          fi
       - name: Install cargo-deny
         run: cargo install --locked --version 0.22.3 cargo-deny
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

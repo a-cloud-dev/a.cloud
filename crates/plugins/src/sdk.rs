@@ -29,14 +29,7 @@ pub struct SignedRegistryIndex {
 }
 
 pub fn generate_keypair_hex() -> (String, String) {
-    let mut seed = [0_u8; 32];
-    let token = acloud_core::secret::random_token(64);
-    for (idx, byte) in seed.iter_mut().enumerate() {
-        let hi = token.as_bytes().get(idx * 2).copied().unwrap_or(0);
-        let lo = token.as_bytes().get(idx * 2 + 1).copied().unwrap_or(0);
-        *byte = hi.wrapping_mul(31).wrapping_add(lo);
-    }
-    let key = SigningKey::from_bytes(&seed);
+    let key = SigningKey::generate(&mut rand_core::OsRng);
     let priv_hex = hex::encode(key.to_bytes());
     let pub_hex = hex::encode(key.verifying_key().to_bytes());
     (priv_hex, pub_hex)
@@ -168,7 +161,10 @@ pub fn build_signed_registry_index(
     let index = SignedRegistryIndex {
         version: 1,
         name: name.to_owned(),
-        generated_at: acloud_core::secret::unix_now(),
+        generated_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|error| PluginError::InvalidPackage(error.to_string()))?
+            .as_secs() as i64,
         public_key_ed25519: hex::encode(signing_key.verifying_key().to_bytes()),
         packages,
     };
