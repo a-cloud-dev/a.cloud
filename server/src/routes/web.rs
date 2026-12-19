@@ -155,6 +155,10 @@ fn file_actions(route: &mut Router) {
         "/files/{id}/tex-project",
         crate::http::handlers::tex_projects::destroy,
     );
+    route.post(
+        "/files/{id}/tex-project/presence",
+        crate::http::handlers::tex_projects::presence,
+    );
     route.post("/files/folders", folders::store);
     route.post("/files/select", file_selections::store);
     route.delete("/files/trash", trashed_files::destroy);

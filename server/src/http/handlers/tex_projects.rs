@@ -1,4 +1,7 @@
-use acloud_api::{CreateTexProjectResponse, ResourceAccess, TexProjectTemplate, TexProjectView};
+use acloud_api::{
+    CreateTexProjectResponse, ResourceAccess, TexPresenceResponse, TexProjectTemplate,
+    TexProjectView,
+};
 use acloud_core::files::Target;
 use acloud_core::iam::catalogue::{OFFICE_EDIT, OFFICE_VIEW};
 use acloud_core::{Cloud, Error};
@@ -6,9 +9,10 @@ use acloud_plugins::PluginManager;
 use axum::Extension;
 use laravel::prelude::*;
 
+use super::tex_presence;
 use super::tex_project_tree::{
-    create, ensure_folders, project_of, require_editable_project, resolve_file, resource, segments,
-    view,
+    create, ensure_folders, project_of, require_editable_project, resolve_file, resource,
+    revisions, segments, view,
 };
 use super::tex_templates::template;
 use crate::http::middleware::zone::ResolvedZone;
@@ -27,6 +31,15 @@ pub struct NewProject {
 
 #[laravel::input]
 #[validate(authenticated)]
+pub struct AddProjectFile {
+    #[validate(required.message("required"), max_length(1000).message("max_length::max"))]
+    path: String,
+    #[serde(default)]
+    text: Option<String>,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
 pub struct ProjectPathInput {
     #[validate(required.message("required"), max_length(1000).message("max_length::max"))]
     path: String,
@@ -40,6 +53,15 @@ pub struct RenameProjectFile {
     path: String,
     #[validate(required.message("required"), max_length(1000).message("max_length::max"))]
     next_path: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
+pub struct PresenceInput {
+    #[validate(required.message("required"), max_length(1000).message("max_length::max"))]
+    active_path: String,
+    line: u32,
 }
 
 fn require_plugin(manager: &PluginManager, zone: &ResolvedZone) -> Result<()> {
@@ -115,6 +137,7 @@ pub async fn show(
         Some(project) => Ok(Json(view(&cloud, user, &project).await?)),
         None => Ok(Json(TexProjectView {
             name: entry.node.name,
+            project_entry: None,
             files: Vec::new(),
         })),
     }
@@ -126,7 +149,7 @@ pub async fn add(
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
     Extension(zone): Extension<ResolvedZone>,
-    Valid(input): Valid<ProjectPathInput>,
+    Valid(input): Valid<AddProjectFile>,
 ) -> Result<Json<TexProjectView>> {
     require_plugin(&manager, &zone)?;
     let user = account.user.id;
@@ -140,7 +163,8 @@ pub async fn add(
         .iam
         .require(user, OFFICE_EDIT, resource(parent))
         .await?;
-    create(&cloud, user, parent, filename, b"").await?;
+    let bytes = input.text.as_deref().unwrap_or_default().as_bytes();
+    create(&cloud, user, parent, filename, bytes).await?;
     Ok(Json(view(&cloud, user, &project).await?))
 }
 
@@ -211,4 +235,34 @@ pub async fn destroy(
         .await?;
     cloud.files.trash(user, file.node.id).await?;
     Ok(Json(view(&cloud, user, &project).await?))
+}
+
+pub async fn presence(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    manager: Inject<PluginManager>,
+    Extension(zone): Extension<ResolvedZone>,
+    Valid(input): Valid<PresenceInput>,
+) -> Result<Json<TexPresenceResponse>> {
+    require_plugin(&manager, &zone)?;
+    let user = account.user.id;
+    let entry = cloud.files.find(user, id).await?;
+    cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;
+    let project = project_of(&cloud, user, &entry)
+        .await?
+        .ok_or(Error::NotFound)?;
+    let display_name = account.user.display_name.clone();
+    let collaborators = tex_presence::heartbeat(
+        project.id,
+        user,
+        display_name,
+        input.active_path,
+        input.line,
+    );
+    let revisions = revisions(&cloud, user, project.id).await?;
+    Ok(Json(TexPresenceResponse {
+        collaborators,
+        revisions,
+    }))
 }

@@ -1,4 +1,4 @@
-use acloud_api::{TexProjectFile, TexProjectView};
+use acloud_api::{TexFileRevision, TexProjectFile, TexProjectView};
 use acloud_core::files::{Condition, Entry, Permissions, Put};
 use acloud_core::iam::catalogue::{OFFICE_EDIT, OFFICE_VIEW};
 use acloud_core::iam::{Kind, Resource};
@@ -6,16 +6,20 @@ use acloud_core::{Cloud, Error};
 use tokio::io::AsyncReadExt;
 
 use crate::http::{Failure, Result};
+use crate::support::views;
 
 const MAX_FILE_BYTES: i64 = 1_048_576;
 const MAX_PROJECT_BYTES: i64 = 8_388_608;
 const MAX_FILES: usize = 128;
 const MAX_DEPTH: usize = 12;
-const ALLOWED_EXTENSIONS: [&str; 7] = [".tex", ".ltx", ".bib", ".cls", ".sty", ".bst", ".txt"];
+const ALLOWED_EXTENSIONS: [&str; 8] = [
+    ".tex", ".ltx", ".bib", ".cls", ".sty", ".bst", ".def", ".txt",
+];
 
 pub(super) struct Project {
     pub(super) id: i64,
     pub(super) name: String,
+    pub(super) entry: Entry,
 }
 
 pub(super) fn resource(id: i64) -> Resource {
@@ -71,9 +75,7 @@ pub(super) async fn ensure_folders(
             .children(user, parent)
             .await?
             .into_iter()
-            .find(|child| {
-                child.node.name == *folder && !child.is_mount && child.node.owner_id == user
-            });
+            .find(|child| child.node.name == *folder && !child.is_mount);
         let child = match found {
             Some(child) if child.node.is_dir => child,
             Some(_) => return Err(Failure::invalid("path", "invalid_path")),
@@ -100,12 +102,7 @@ pub(super) async fn resolve_file(
             .children(user, parent)
             .await?
             .into_iter()
-            .find(|child| {
-                child.node.name == *folder
-                    && child.node.is_dir
-                    && !child.is_mount
-                    && child.node.owner_id == user
-            })
+            .find(|child| child.node.name == *folder && child.node.is_dir && !child.is_mount)
             .ok_or(Error::NotFound)?;
         parent = dir.node.id;
     }
@@ -114,12 +111,7 @@ pub(super) async fn resolve_file(
         .children(user, parent)
         .await?
         .into_iter()
-        .find(|child| {
-            child.node.name == *filename
-                && !child.node.is_dir
-                && !child.is_mount
-                && child.node.owner_id == user
-        })
+        .find(|child| child.node.name == *filename && !child.node.is_dir && !child.is_mount)
         .ok_or(Error::NotFound)?;
     Ok(file)
 }
@@ -144,37 +136,43 @@ pub(super) async fn create(
 }
 
 pub(super) async fn project_of(cloud: &Cloud, user: i64, entry: &Entry) -> Result<Option<Project>> {
+    if !is_project_text_file(&entry.node.name) {
+        return Ok(None);
+    }
     let root = cloud.files.root(user).await?;
     let crumbs = cloud.files.crumbs_of(user, entry).await?;
-    if crumbs.len() < 4 || crumbs[0].id != root.node.id || crumbs[1].name != "TeX" {
+    if crumbs.last().map(|c| c.name.as_str()) != Some(entry.node.name.as_str()) {
         return Ok(None);
     }
-    let tex = cloud.files.find(user, crumbs[1].id).await?;
-    let project = cloud.files.find(user, crumbs[2].id).await?;
-    if tex.is_mount
-        || project.is_mount
-        || tex.node.owner_id != user
-        || project.node.owner_id != user
-        || !tex.node.is_dir
-        || !project.node.is_dir
+    let project_id = if crumbs.len() >= 4 && crumbs[0].id == root.node.id && crumbs[1].name == "TeX"
     {
+        let tex = cloud.files.find(user, crumbs[1].id).await?;
+        if tex.is_mount || tex.node.owner_id != user || !tex.node.is_dir {
+            return Ok(None);
+        }
+        crumbs[2].id
+    } else if crumbs.len() >= 2 && crumbs[0].id != root.node.id {
+        crumbs[0].id
+    } else {
+        return Ok(None);
+    };
+    let project = cloud.files.find(user, project_id).await?;
+    if project.is_mount || !project.node.is_dir || !project.permissions.allows(Permissions::READ) {
         return Ok(None);
     }
-    if !is_project_text_file(&entry.node.name)
-        || crumbs.last().map(|c| c.name.as_str()) != Some(entry.node.name.as_str())
-    {
-        return Ok(None);
-    }
-    let children = cloud.files.children(user, project.node.id).await?;
-    if !children
+    let has_main = cloud
+        .files
+        .children(user, project.node.id)
+        .await?
         .iter()
-        .any(|child| !child.is_mount && !child.node.is_dir && child.node.name == "main.tex")
-    {
+        .any(|child| !child.is_mount && !child.node.is_dir && child.node.name == "main.tex");
+    if !has_main {
         return Ok(None);
     }
     Ok(Some(Project {
         id: project.node.id,
-        name: project.node.name,
+        name: project.node.name.clone(),
+        entry: project,
     }))
 }
 
@@ -234,10 +232,7 @@ pub(super) async fn view(cloud: &Cloud, user: i64, project: &Project) -> Result<
             if visited > MAX_FILES * 8 || depth >= MAX_DEPTH {
                 return Err(Failure::invalid("path", "project_too_large"));
             }
-            if entry.is_mount
-                || entry.node.owner_id != user
-                || !entry.permissions.allows(Permissions::READ)
-            {
+            if entry.is_mount || !entry.permissions.allows(Permissions::READ) {
                 continue;
             }
             let path = format!("{prefix}{}", entry.node.name);
@@ -253,8 +248,41 @@ pub(super) async fn view(cloud: &Cloud, user: i64, project: &Project) -> Result<
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(TexProjectView {
         name: project.name.clone(),
+        project_entry: Some(views::file_entry(&project.entry)),
         files,
     })
+}
+
+pub(super) async fn revisions(
+    cloud: &Cloud,
+    user: i64,
+    project_id: i64,
+) -> Result<Vec<TexFileRevision>> {
+    let mut out = Vec::new();
+    let mut pending = vec![(project_id, String::new(), 0usize)];
+    let mut visited = 0usize;
+    while let Some((id, prefix, depth)) = pending.pop() {
+        for entry in cloud.files.children(user, id).await? {
+            visited += 1;
+            if visited > MAX_FILES * 8 || depth >= MAX_DEPTH {
+                break;
+            }
+            if entry.is_mount || !entry.permissions.allows(Permissions::READ) {
+                continue;
+            }
+            let path = format!("{prefix}{}", entry.node.name);
+            if entry.node.is_dir {
+                pending.push((entry.node.id, format!("{path}/"), depth + 1));
+            } else if is_project_text_file(&entry.node.name) {
+                out.push(TexFileRevision {
+                    path,
+                    revision: entry.node.etag,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(out)
 }
 
 pub(super) async fn require_editable_project(cloud: &Cloud, user: i64, id: i64) -> Result<Project> {
@@ -279,7 +307,7 @@ mod tests {
         for valid in [
             "sections/introduction.tex",
             "references.bib",
-            "styles/custom.sty",
+            "packages/siunitx.sty",
             "journal.cls",
             "notes.txt",
         ] {

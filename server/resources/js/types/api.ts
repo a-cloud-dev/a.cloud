@@ -4,7 +4,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type Ack = { clientOpId: string, seq: number, };
 
-export type AddTexProjectFileRequest = { path: string, };
+export type AddTexProjectFileRequest = { path: string, text: string | null, };
 
 export type Address = { label: string, street: string, locality: string, region: string, postalCode: string, country: string, };
 
@@ -1012,11 +1012,19 @@ export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 
 export type TestMailRelayRequest = { to: string | null, };
 
+export type TexCollaborator = { userId: number, displayName: string, activePath: string, line: number, };
+
+export type TexFileRevision = { path: string, revision: string, };
+
+export type TexPresenceRequest = { activePath: string, line: number, };
+
+export type TexPresenceResponse = { collaborators: Array<TexCollaborator>, revisions: Array<TexFileRevision>, };
+
 export type TexProjectFile = { id: number, path: string, revision: string, canEdit: boolean, text: string, };
 
 export type TexProjectTemplate = "blank" | "article" | "journal" | "thesis";
 
-export type TexProjectView = { name: string, files: Array<TexProjectFile>, };
+export type TexProjectView = { name: string, projectEntry: FileEntry | null, files: Array<TexProjectFile>, };
 
 export type TextBody = { paragraphs: Array<SlideParagraph>, anchor?: string, wrap?: boolean, autofit?: string, };
 

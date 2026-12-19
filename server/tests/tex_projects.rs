@@ -2,7 +2,7 @@
 
 mod support;
 
-use acloud_api::{CreateTexProjectResponse, TexProjectView};
+use acloud_api::{CreateTexProjectResponse, TexPresenceResponse, TexProjectView};
 use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
 use acloud_plugins::{build_acpkg, sign_bytes};
 use app::support::Account;
@@ -185,5 +185,50 @@ async fn tex_projects_create_list_add_rename_and_delete_subfiles(app: Applicatio
     assert!(paths.contains(&"references.bib"));
 
     assert_subfile_lifecycle(&app, &admin, main_id).await;
+    assert_package_and_presence(&app, &admin, main_id).await;
     assert_rejects_unsafe_mutations(&app, &admin, main_id).await;
+}
+
+async fn assert_package_and_presence(app: &Application, admin: &Account, main_id: i64) {
+    let installed = app
+        .post(format!("/files/{main_id}/tex-project"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({
+            "path": "packages/siunitx.sty",
+            "text": "\\ProvidesPackage{siunitx}\n\\newcommand{\\SI}[2]{#1\\,#2}\n"
+        }))
+        .await;
+    installed.assert_ok();
+    let project: TexProjectView =
+        serde_json::from_value(installed.json()).expect("parse package project");
+    assert!(project.project_entry.is_some());
+    assert!(
+        project
+            .files
+            .iter()
+            .any(|f| f.path == "packages/siunitx.sty" && f.text.contains("ProvidesPackage"))
+    );
+
+    let presence = app
+        .post(format!("/files/{main_id}/tex-project/presence"))
+        .acting_as(admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "activePath": "sections/introduction.tex", "line": 4 }))
+        .await;
+    presence.assert_ok();
+    let state: TexPresenceResponse =
+        serde_json::from_value(presence.json()).expect("parse presence");
+    assert_eq!(state.collaborators.len(), 1);
+    assert_eq!(
+        state.collaborators[0].active_path,
+        "sections/introduction.tex"
+    );
+    assert_eq!(state.collaborators[0].line, 4);
+    assert!(
+        state
+            .revisions
+            .iter()
+            .any(|r| r.path == "packages/siunitx.sty")
+    );
 }

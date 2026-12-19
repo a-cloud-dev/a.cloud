@@ -18,8 +18,8 @@ mod files;
 mod tex_projects;
 pub use tex_projects::{
     AddTexProjectFileRequest, CreateTexProjectRequest, CreateTexProjectResponse,
-    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexProjectFile, TexProjectTemplate,
-    TexProjectView,
+    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexFileRevision,
+    TexPresenceRequest, TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
 };
 mod health;
 mod home;

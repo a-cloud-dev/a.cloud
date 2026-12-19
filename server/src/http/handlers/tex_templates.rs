@@ -27,12 +27,12 @@ fn article_template(title: &str) -> Vec<(&'static str, String)> {
         (
             "main.tex",
             format!(
-                "\\documentclass{{article}}\n\\usepackage{{amsmath}}\n\n\\title{{{title}}}\n\\author{{Research Team}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\n\\input{{sections/introduction}}\n\\input{{sections/method}}\n\\input{{sections/results}}\n\n\\end{{document}}\n"
+                "\\documentclass{{article}}\n\\usepackage{{amsmath}}\n\\usepackage{{booktabs}}\n\n\\title{{{title}}}\n\\author{{Research Team}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\n\\input{{sections/introduction}}\n\\input{{sections/method}}\n\\input{{sections/results}}\n\n\\bibliographystyle{{plain}}\n\\bibliography{{references}}\n\n\\end{{document}}\n"
             ),
         ),
         (
             "sections/introduction.tex",
-            "\\section{Introduction}\nThis article introduces the core problem and motivates our approach.\n\n\\subsection{Motivation}\nLet $f(x)$ denote the observed signal across the domain $\\Omega$.\n".to_owned(),
+            "\\section{Introduction}\nThis article introduces the core problem and builds upon modular collaborative typesetting~\\cite{doe2026}.\n\n\\subsection{Motivation}\nLet $f(x)$ denote the observed signal across the domain $\\Omega$.\n".to_owned(),
         ),
         (
             "sections/method.tex",
@@ -40,11 +40,11 @@ fn article_template(title: &str) -> Vec<(&'static str, String)> {
         ),
         (
             "sections/results.tex",
-            "\\section{Results}\nTable~\\ref{tab:summary} summarizes the evaluation across baseline configurations.\n\n\\begin{table}[h]\n\\centering\n\\begin{tabular}{lcc}\n\\hline\nConfiguration & Latency (ms) & Accuracy \\\\\n\\hline\nBaseline & 14.2 & 91.4\\% \\\\\nProposed & 5.8 & 96.8\\% \\\\\n\\hline\n\\end{tabular}\n\\caption{Comparison of baseline and proposed configurations.}\n\\label{tab:summary}\n\\end{table}\n".to_owned(),
+            "\\section{Results}\nTable~\\ref{tab:summary} summarizes the evaluation across baseline configurations.\n\n\\begin{table}[h]\n\\centering\n\\begin{tabular}{lcc}\n\\toprule\nConfiguration & Latency (ms) & Accuracy \\\\\n\\midrule\nBaseline & 14.2 & 91.4\\% \\\\\nProposed & 5.8 & 96.8\\% \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Comparison of baseline and proposed configurations.}\n\\label{tab:summary}\n\\end{table}\n".to_owned(),
         ),
         (
             "references.bib",
-            "@article{example2026,\n  author  = {Doe, Jane and Smith, Alex},\n  title   = {Modular Collaborative Typesetting},\n  journal = {Journal of Document Engineering},\n  year    = {2026},\n  volume  = {14},\n  pages   = {1--12}\n}\n".to_owned(),
+            "@article{doe2026,\n  author  = {Doe, Jane and Smith, Alex},\n  title   = {Modular Collaborative Typesetting},\n  journal = {Journal of Document Engineering},\n  year    = {2026},\n  volume  = {14},\n  pages   = {1--12}\n}\n".to_owned(),
         ),
     ]
 }
@@ -54,7 +54,7 @@ fn journal_template(title: &str) -> Vec<(&'static str, String)> {
         (
             "main.tex",
             format!(
-                "\\documentclass[twocolumn]{{article}}\n\\usepackage{{amsmath}}\n\n\\title{{{title}}}\n\\author{{First Author \\and Second Author}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\n\\input{{sections/abstract}}\n\\input{{sections/introduction}}\n\\input{{sections/experiments}}\n\\input{{sections/conclusion}}\n\n\\end{{document}}\n"
+                "\\documentclass[twocolumn]{{article}}\n\\usepackage{{amsmath}}\n\\usepackage{{booktabs}}\n\n\\title{{{title}}}\n\\author{{First Author \\and Second Author}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\n\\input{{sections/abstract}}\n\\input{{sections/introduction}}\n\\input{{sections/experiments}}\n\\input{{sections/conclusion}}\n\n\\bibliographystyle{{plain}}\n\\bibliography{{references}}\n\n\\end{{document}}\n"
             ),
         ),
         (
@@ -63,11 +63,11 @@ fn journal_template(title: &str) -> Vec<(&'static str, String)> {
         ),
         (
             "sections/introduction.tex",
-            "\\section{Introduction}\nModern scientific workflows demand fast iteration between prose, equations, and empirical tables. Our system models state transitions as:\n\\[\n  x_{t+1} = A x_t + B u_t\n\\]\n".to_owned(),
+            "\\section{Introduction}\nModern scientific workflows demand fast iteration between prose, equations, and empirical tables~\\cite{rivera2026}. Our system models state transitions as:\n\\[\n  x_{t+1} = A x_t + B u_t\n\\]\n".to_owned(),
         ),
         (
             "sections/experiments.tex",
-            "\\section{Experiments}\nWe evaluate convergence under varying step sizes $\\eta > 0$:\n\\begin{align}\n  \\theta_{k+1} &= \\theta_k - \\eta \\nabla \\mathcal{L}(\\theta_k) \\\\\n  \\|\\nabla \\mathcal{L}(\\theta_k)\\|_2 &\\le \\varepsilon\n\\end{align}\n".to_owned(),
+            "\\section{Experiments}\nWe evaluate convergence under varying step sizes $\\eta > 0$ following~\\cite{zhang2025}:\n\\begin{align}\n  \\theta_{k+1} &= \\theta_k - \\eta \\nabla \\mathcal{L}(\\theta_k) \\\\\n  \\|\\nabla \\mathcal{L}(\\theta_k)\\|_2 &\\le \\varepsilon\n\\end{align}\n".to_owned(),
         ),
         (
             "sections/conclusion.tex",
@@ -75,7 +75,7 @@ fn journal_template(title: &str) -> Vec<(&'static str, String)> {
         ),
         (
             "references.bib",
-            "@inproceedings{conference2026,\n  author    = {Rivera, Luna and Patel, Sam},\n  title     = {Low-Latency Scientific Publishing},\n  booktitle = {Proceedings of Systems Research},\n  year      = {2026}\n}\n".to_owned(),
+            "@inproceedings{rivera2026,\n  author    = {Rivera, Luna and Patel, Sam},\n  title     = {Low-Latency Scientific Publishing},\n  booktitle = {Proceedings of Systems Research},\n  year      = {2026},\n  pages     = {42--55}\n}\n\n@book{zhang2025,\n  author    = {Zhang, Lin},\n  title     = {Foundations of Reproducible Research},\n  publisher = {Academic Press},\n  year      = {2025}\n}\n".to_owned(),
         ),
     ]
 }
@@ -85,12 +85,12 @@ fn thesis_template(title: &str) -> Vec<(&'static str, String)> {
         (
             "main.tex",
             format!(
-                "\\documentclass{{report}}\n\\usepackage{{amsmath}}\n\n\\title{{{title}}}\n\\author{{Candidate Name}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\\tableofcontents\n\n\\input{{chapters/01-introduction}}\n\\input{{chapters/02-background}}\n\\input{{chapters/03-evaluation}}\n\n\\end{{document}}\n"
+                "\\documentclass{{report}}\n\\usepackage{{amsmath}}\n\\usepackage{{booktabs}}\n\n\\title{{{title}}}\n\\author{{Candidate Name}}\n\\date{{\\today}}\n\n\\begin{{document}}\n\\maketitle\n\\tableofcontents\n\n\\input{{chapters/01-introduction}}\n\\input{{chapters/02-background}}\n\\input{{chapters/03-evaluation}}\n\n\\bibliographystyle{{plain}}\n\\bibliography{{references}}\n\n\\end{{document}}\n"
             ),
         ),
         (
             "chapters/01-introduction.tex",
-            "\\chapter{Introduction}\nThis thesis investigates scalable architectures for collaborative research environments.\n\n\\section{Research Questions}\n\\begin{enumerate}\n  \\item How can local compilation remain deterministic across platforms?\n  \\item What abstractions unify document editing and versioned storage?\n\\end{enumerate}\n".to_owned(),
+            "\\chapter{Introduction}\nThis thesis investigates scalable architectures for collaborative research environments~\\cite{zhang2025}.\n\n\\section{Research Questions}\n\\begin{enumerate}\n  \\item How can local compilation remain deterministic across platforms?\n  \\item What abstractions unify document editing and versioned storage?\n\\end{enumerate}\n".to_owned(),
         ),
         (
             "chapters/02-background.tex",
@@ -102,7 +102,7 @@ fn thesis_template(title: &str) -> Vec<(&'static str, String)> {
         ),
         (
             "references.bib",
-            "@book{handbook2025,\n  author    = {Zhang, Lin},\n  title     = {Foundations of Reproducible Research},\n  publisher = {Academic Press},\n  year      = {2025}\n}\n".to_owned(),
+            "@book{zhang2025,\n  author    = {Zhang, Lin},\n  title     = {Foundations of Reproducible Research},\n  publisher = {Academic Press},\n  year      = {2025}\n}\n".to_owned(),
         ),
     ]
 }

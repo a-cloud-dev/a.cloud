@@ -3624,6 +3624,7 @@ endpoints = [
   "POST /files/{id}/tex-project",
   "PATCH /files/{id}/tex-project",
   "DELETE /files/{id}/tex-project",
+  "POST /files/{id}/tex-project/presence",
 ]
 tests = [
   "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",

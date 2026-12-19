@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::FileEntry;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "lowercase")]
@@ -44,6 +46,7 @@ pub struct TexProjectFile {
 #[serde(rename_all = "camelCase")]
 pub struct TexProjectView {
     pub name: String,
+    pub project_entry: Option<FileEntry>,
     pub files: Vec<TexProjectFile>,
 }
 
@@ -52,6 +55,8 @@ pub struct TexProjectView {
 #[serde(rename_all = "camelCase")]
 pub struct AddTexProjectFileRequest {
     pub path: String,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -67,4 +72,39 @@ pub struct RenameTexProjectFileRequest {
 #[serde(rename_all = "camelCase")]
 pub struct DeleteTexProjectFileRequest {
     pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexPresenceRequest {
+    pub active_path: String,
+    pub line: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexCollaborator {
+    #[ts(type = "number")]
+    pub user_id: i64,
+    pub display_name: String,
+    pub active_path: String,
+    pub line: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexFileRevision {
+    pub path: String,
+    pub revision: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexPresenceResponse {
+    pub collaborators: Vec<TexCollaborator>,
+    pub revisions: Vec<TexFileRevision>,
 }

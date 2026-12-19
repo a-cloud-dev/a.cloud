@@ -27,18 +27,22 @@ export function detectAiContext(url: string, props: unknown): AiContext {
   const root = recordOf(props)
   const editor = recordOf(root.editor)
   const editorFile = recordOf(editor.file)
+  const pluginView = recordOf(root.view)
+  const pluginFile = recordOf(pluginView.file)
+  const pluginEditor = recordOf(pluginView.editor)
   const chat = recordOf(root.chat)
   const room = recordOf(chat.room)
   const thread = recordOf(root.thread)
   const page = recordOf(root.page)
 
-  const fileId = numberOf(editorFile.id)
-  const fileKind = stringOf(editor.kind)
+  const fileId = numberOf(editorFile.id) ?? numberOf(pluginFile.id)
+  const fileKind = stringOf(editor.kind) ?? stringOf(pluginEditor.pluginId)
   const roomId = stringOf(room.id)
   const threadId = numberOf(thread.threadId)
   const pageId = numberOf(page.id)
   const title =
     stringOf(editorFile.name) ??
+    stringOf(pluginFile.name) ??
     stringOf(thread.subject) ??
     stringOf(room.name) ??
     stringOf(page.title) ??

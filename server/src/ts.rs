@@ -109,6 +109,8 @@ fn export_tex_types(config: &Config) -> Result<(), ExportError> {
     acloud_api::AddTexProjectFileRequest::export_all(config)?;
     acloud_api::RenameTexProjectFileRequest::export_all(config)?;
     acloud_api::DeleteTexProjectFileRequest::export_all(config)?;
+    acloud_api::TexPresenceRequest::export_all(config)?;
+    acloud_api::TexPresenceResponse::export_all(config)?;
 
     Ok(())
 }

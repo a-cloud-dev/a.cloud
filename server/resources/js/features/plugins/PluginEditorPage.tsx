@@ -1,19 +1,27 @@
-import { useReducer, useRef, useState } from 'react'
-import { router } from '@inertiajs/react'
-import { ArrowLeftIcon, SaveIcon } from 'lucide-react'
-import type { FileEntry, TexProjectView, PluginActionResponse, PluginEditorPageView } from '@/types/api'
+import { lazy, Suspense, useReducer, useRef, useState } from 'react'
+import { router, usePage } from '@inertiajs/react'
+import { ArrowLeftIcon, SaveIcon, UsersIcon } from 'lucide-react'
+import type {
+  FileEntry,
+  PluginActionResponse,
+  PluginEditorPageView,
+  TexCollaborator,
+  TexProjectView,
+} from '@/types/api'
 import { getBytes } from '@/http/bytes'
 import { call } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
 import { putBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { StatusChip } from '@/ui/kit'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { projectAction, projectPayload } from './texProject'
 import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
+import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
+import { StatusChip } from '@/ui/kit'
+import { projectAction, projectPayload } from './texProject'
+
+const ShareDialog = lazy(() => import('@/features/share/ShareDialog'))
 
 type State = {
   revision: string
@@ -31,11 +39,25 @@ function isTextMime(mime: string, name: string): boolean {
   return /\.(md|markdown|txt|json|yaml|yml|toml|csv|svg|xml|html|css|js|ts)$/i.test(name)
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
 export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const t = useT()
+  const { props } = usePage()
+  const aiEnabled = props.aiEnabled === true
+  const currentUser = props.me ? { id: props.me.id, name: props.me.displayName } : undefined
+
   const [pending, setPending] = useState<EditorExport | null>(null)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [collaborators, setCollaborators] = useState<TexCollaborator[]>([])
   const project = useRef<TexProjectView | null>(null)
   const [projectName, setProjectName] = useState('')
+  const [shareTarget, setShareTarget] = useState<FileEntry>(view.file)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [state, patch] = useReducer(merge, {
     revision: view.revision,
@@ -72,6 +94,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
           const workspace = result && projectPayload(result, view.file.id)
           project.current = workspace ? result : null
           setProjectName(workspace?.name ?? '')
+          setShareTarget(result?.projectEntry ?? view.file)
           const active = result?.files.find((file) => file.id === view.file.id)
           const u8 = workspace && active ? new TextEncoder().encode(active.text) : await getBytes(`/files/${view.file.id}/content`)
           const bytes = u8.slice().buffer
@@ -81,6 +104,8 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
           bridge.sendInit({
             project: workspace ?? undefined,
             exportFormat: view.editor.pluginId === 'tex' ? 'overleaf' : view.editor.pluginId === 'diagrams' ? 'png' : undefined,
+            aiEnabled,
+            currentUser,
             name: view.file.name,
             mime: view.file.mime,
             canEdit: view.canEdit,
@@ -101,13 +126,18 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
     onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
     onSaveBytes: (bytes) => persist(bytes, view.file.mime || 'application/octet-stream'),
     onRpc: (action, payload) => {
-      if (
-        view.editor.pluginId === 'tex' &&
-        view.canEdit &&
-        project.current &&
-        (action === 'tex:add' || action === 'tex:save' || action === 'tex:rename' || action === 'tex:delete')
-      ) {
-        return projectAction(project.current, view.file.id, action, payload)
+      if (view.editor.pluginId === 'tex' && action.startsWith('tex:')) {
+        return projectAction(
+          {
+            project: project.current,
+            fileId: view.file.id,
+            fileName: view.file.name,
+            aiEnabled,
+            onCollaborators: setCollaborators,
+          },
+          action,
+          payload,
+        )
       }
       return call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(view.editor.pluginId)}/action`, {
         action,
@@ -117,6 +147,8 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
     onToast: (message) => notify(message),
     onNavigate: (href) => router.visit(href),
   })
+
+  const others = collaborators.filter((person) => person.userId !== currentUser?.id)
 
   return (
     <div data-full-page-editor="" className="flex h-full min-h-0 flex-col bg-background">
@@ -129,6 +161,24 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {others.length > 0 ? (
+            <div className="flex items-center -space-x-1.5 pr-1" aria-label={t('nav.shared.short')}>
+              {others.slice(0, 4).map((person) => (
+                <span
+                  key={person.userId}
+                  title={`${person.displayName} · ${person.activePath}:${person.line}`}
+                  className="inline-flex size-7 items-center justify-center rounded-full border-2 border-background bg-primary text-[11px] font-semibold text-primary-foreground"
+                >
+                  {initials(person.displayName)}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {shareTarget.canShare ? (
+            <Button variant="tonal" compact icon={UsersIcon} onClick={() => setShareOpen(true)}>
+              {t('files.action.share')}
+            </Button>
+          ) : null}
           {view.canEdit ? (
             <>
               <StatusChip
@@ -150,6 +200,12 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
           )}
         </div>
       </header>
+
+      {shareOpen ? (
+        <Suspense fallback={null}>
+          <ShareDialog entry={shareTarget} onClose={() => setShareOpen(false)} />
+        </Suspense>
+      ) : null}
 
       {pending && (
         <ConfirmDialog

@@ -132,6 +132,7 @@ pub mod sso_logins;
 pub mod starred_files;
 pub mod team_folder_groups;
 pub mod team_folders;
+mod tex_presence;
 mod tex_project_tree;
 pub mod tex_projects;
 mod tex_templates;
