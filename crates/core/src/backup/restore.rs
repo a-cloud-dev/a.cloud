@@ -11,7 +11,14 @@ use super::{
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
-const REPLACED_AT_RESTORE: [&str; 4] = ["settings", "dead_blobs", "migrations", "iam_rules"];
+const REPLACED_AT_RESTORE: [&str; 6] = [
+    "settings",
+    "dead_blobs",
+    "migrations",
+    "iam_rules",
+    "exposure_policies",
+    "network_zones",
+];
 
 const EDGES: &str = "SELECT c.conrelid::regclass::text, c.confrelid::regclass::text FROM pg_constraint c \
      WHERE c.contype = 'f' AND c.connamespace = 'public'::regnamespace AND c.conrelid <> c.confrelid \
@@ -165,11 +172,18 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
         ));
     }
     switch_user_triggers(&mut tx, &names, "DISABLE").await?;
-    for name in REPLACED_AT_RESTORE
+    let replaced: Vec<&str> = REPLACED_AT_RESTORE
         .iter()
-        .filter(|replaced| names.iter().any(|name| name == *replaced))
-    {
-        sqlx::query(&format!("TRUNCATE \"{name}\""))
+        .copied()
+        .filter(|replaced| names.iter().any(|name| name == replaced))
+        .collect();
+    if !replaced.is_empty() {
+        let list = replaced
+            .iter()
+            .map(|name| format!("\"{name}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        sqlx::query(&format!("TRUNCATE {list}"))
             .execute(&mut *tx)
             .await?;
     }

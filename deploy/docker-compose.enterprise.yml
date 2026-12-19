@@ -27,7 +27,7 @@ x-acloud-env: &acloud-env
 services:
   web-public:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     command: ["serve", "--roles=chat,mail,plugins", "--zone=public"]
     depends_on:
       db:
@@ -59,7 +59,7 @@ services:
 
   web-vpn:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     command: ["serve", "--roles=files,office,projects,wiki,calendar,contacts,admin,plugins", "--zone=vpn"]
     depends_on:
       db:
@@ -92,7 +92,7 @@ services:
 
   worker-search:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     command: ["serve", "--roles=worker-search", "--zone=vpn"]
     depends_on:
       db:
@@ -112,7 +112,7 @@ services:
 
   worker-plugins-vpn:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     command: ["serve", "--roles=plugins", "--zone=vpn"]
     depends_on:
       db:
@@ -153,7 +153,7 @@ services:
       - backend
 
   db:
-    image: ${ACLOUD_DB_IMAGE:-ghcr.io/henryschwerdt/a.cloud-db:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-latest}}
     restart: unless-stopped
     environment:
       POSTGRES_USER: acloud
