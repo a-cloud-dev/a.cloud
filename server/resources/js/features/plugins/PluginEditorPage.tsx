@@ -1,4 +1,4 @@
-import { useReducer, useRef } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { ArrowLeftIcon, SaveIcon } from 'lucide-react'
 import type { FileEntry, PluginActionResponse, PluginEditorPageView } from '@/types/api'
@@ -9,7 +9,9 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { StatusChip } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
-import { usePluginEditorBridge } from '@/ui/hooks/usePluginEditorBridge'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
+import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 
 type State = {
   revision: string
@@ -29,6 +31,7 @@ function isTextMime(mime: string, name: string): boolean {
 
 export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const t = useT()
+  const [pending, setPending] = useState<EditorExport | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [state, patch] = useReducer(merge, {
     revision: view.revision,
@@ -52,6 +55,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
       })
       .catch(() => {
         patch({ saving: false })
+        bridge.notifySaveFailed()
         notifyError(t('admin.store.editor.saveFailed'))
       })
   }
@@ -64,6 +68,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
             ? new TextDecoder('utf-8').decode(bytes)
             : undefined
           bridge.sendInit({
+            exportFormat: view.editor.pluginId === 'tex' ? 'overleaf' : view.editor.pluginId === 'diagrams' ? 'png' : undefined,
             name: view.file.name,
             mime: view.file.mime,
             canEdit: view.canEdit,
@@ -75,6 +80,10 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         .catch(() => {
           notifyError(t('admin.store.editor.loadFailed'))
         })
+    },
+    onExport: (request) => {
+      if (acceptsExport(view.editor.pluginId, request)) setPending((current) => current ?? request)
+      else notifyError(t('admin.store.editor.exportFailed'))
     },
     onDirty: (dirty) => patch({ dirty }),
     onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
@@ -125,6 +134,20 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         </div>
       </header>
 
+      {pending && (
+        <ConfirmDialog
+          title={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : 'admin.store.editor.pngTitle')}
+          description={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : 'admin.store.editor.pngBody')}
+          confirmLabel={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : 'admin.store.editor.pngSubmit')}
+          cancelLabel={t('office.common.cancel')}
+          danger={false}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            runExport(pending, view.file.name)
+            setPending(null)
+          }}
+        />
+      )}
       <iframe
         ref={iframeRef}
         src={assetSrc}

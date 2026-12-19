@@ -82,5 +82,12 @@ export const deAdminPlatform = {
   'admin.store.editor.unsaved': 'Ungespeichert',
   'admin.store.editor.readOnly': 'Schreibgeschützt',
   'admin.store.editor.loadFailed': 'Dateiinhalt konnte nicht geladen werden.',
+  'admin.store.editor.texTitle': 'Kopie an Overleaf senden?',
+  'admin.store.editor.texBody': 'Der gesamte Quelltext dieser Datei einschließlich Kommentaren und ungespeicherten Änderungen geht an www.overleaf.com. Andere Dateien bleiben hier. Änderungen in Overleaf werden nicht zurücksynchronisiert.',
+  'admin.store.editor.texSubmit': 'Kopie senden',
+  'admin.store.editor.pngTitle': 'Diagramm herunterladen?',
+  'admin.store.editor.pngBody': 'Das Diagramm als PNG auf diesem Gerät speichern.',
+  'admin.store.editor.pngSubmit': 'PNG herunterladen',
+  'admin.store.editor.exportFailed': 'Dieser Export wird nicht unterstützt oder ist zu groß.',
   'admin.store.editor.saveFailed': 'Datei konnte nicht gespeichert werden.',
 } as const

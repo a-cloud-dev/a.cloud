@@ -46,12 +46,19 @@ fn needs_full_load(request: &Request) -> bool {
 #[derive(PartialEq, Eq)]
 enum PageKind {
     Plain,
+    Tex,
     Office,
     Meet,
 }
 
 fn page_kind(path: &str) -> PageKind {
-    if is_office_page(path) {
+    if path
+        .strip_prefix("/files/")
+        .and_then(|rest| rest.strip_suffix("/edit/tex"))
+        .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+    {
+        PageKind::Tex
+    } else if is_office_page(path) {
         PageKind::Office
     } else if is_meet_page(path) {
         PageKind::Meet
@@ -92,10 +99,16 @@ fn page_policy(nonce: &str, path: &str) -> String {
         ("'self'".to_owned(), "")
     };
 
+    let overleaf = if page_kind(path) == PageKind::Tex {
+        " https://www.overleaf.com/docs"
+    } else {
+        ""
+    };
+
     format!(
         "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'{eval}; style-src 'self' 'nonce-{nonce}'; \
          style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src {connect}; \
-         object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';{worker}{media}"
+         object-src 'none'; base-uri 'self'; form-action 'self'{overleaf}; frame-ancestors 'none';{worker}{media}"
     )
 }
 
@@ -169,5 +182,26 @@ fn set_default(response: &mut Response, name: &'static str, value: &str) {
     }
     if let Ok(value) = HeaderValue::from_str(value) {
         response.headers_mut().insert(name, value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_tex_editor_can_submit_to_overleaf() {
+        assert!(
+            page_policy("test", "/files/123/edit/tex")
+                .contains("form-action 'self' https://www.overleaf.com/docs;")
+        );
+        for path in [
+            "/files",
+            "/files/123/edit/other",
+            "/files/x/edit/tex",
+            "/files/123/edit/tex/more",
+        ] {
+            assert!(page_policy("test", path).contains("form-action 'self';"));
+        }
     }
 }

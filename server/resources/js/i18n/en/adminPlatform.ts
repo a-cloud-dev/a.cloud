@@ -82,5 +82,12 @@ export const enAdminPlatform = {
   'admin.store.editor.unsaved': 'Unsaved changes',
   'admin.store.editor.readOnly': 'Read-only',
   'admin.store.editor.loadFailed': 'Could not load file content.',
+  'admin.store.editor.texTitle': 'Send a copy to Overleaf?',
+  'admin.store.editor.texBody': 'The full source of this file, including comments and unsaved edits, will be sent to www.overleaf.com. Other files stay here. Changes in Overleaf do not sync back.',
+  'admin.store.editor.texSubmit': 'Send copy',
+  'admin.store.editor.pngTitle': 'Download diagram?',
+  'admin.store.editor.pngBody': 'Save a PNG image of the diagram to this device.',
+  'admin.store.editor.pngSubmit': 'Download PNG',
+  'admin.store.editor.exportFailed': 'This export is unsupported or too large.',
   'admin.store.editor.saveFailed': 'Could not save file.',
 } as const
