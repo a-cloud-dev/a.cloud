@@ -8,7 +8,7 @@ x-hardening: &hardening
 services:
   acloud:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     depends_on:
       db:
         condition: service_healthy
@@ -45,7 +45,7 @@ services:
 
   mail:
     <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
     profiles: ["mail", "all"]
     command: ["mail:serve"]
     depends_on:
@@ -104,7 +104,7 @@ services:
 
   db:
     <<: *hardening
-    image: ${ACLOUD_DB_IMAGE:-ghcr.io/henryschwerdt/a.cloud-db:${ACLOUD_VERSION:-latest}}
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/a-cloud-dev/a.cloud-db:${ACLOUD_VERSION:-latest}}
     environment:
       POSTGRES_USER: acloud
       POSTGRES_DB: acloud
