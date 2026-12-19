@@ -35,6 +35,7 @@ pub enum PluginSlotMode {
     RemoteUi,
     Canvas,
     Action,
+    Engine,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

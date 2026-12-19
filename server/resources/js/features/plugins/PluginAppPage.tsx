@@ -12,7 +12,7 @@ export function PluginAppPage({ plugin, path }: { plugin: PluginCatalogItemView;
 
   if (singleCanvas) {
     return (
-      <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
+      <div data-full-page-editor="" className="flex h-full min-h-0 flex-1 flex-col bg-background">
         <ZoneGate target={plugin.id} kind="plugin" title={plugin.name}>
           <SandboxedCanvas
             pluginId={singleCanvas.pluginId}

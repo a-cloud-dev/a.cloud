@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.2...v0.5.3) (2026-12-19)
+
+
+### Features
+
+* extract Projects and Wiki into first-party suite plugins with rich store showcase ([#39](https://github.com/a-cloud-dev/a.cloud/issues/39)) ([5e35ea0](https://github.com/a-cloud-dev/a.cloud/commit/5e35ea0205f6d29c0f346c5cb2d47660c407109f))
+* **plugins:** modular Rust/WASM Office engine plugins and E2E registry verification ([#41](https://github.com/a-cloud-dev/a.cloud/issues/41)) ([1af41e3](https://github.com/a-cloud-dev/a.cloud/commit/1af41e38065f685ca29253c6757437c326902c4c))
+
+
+### Bug Fixes
+
+* **core:** fuse blob unfold streams to prevent post-EOF compression panics ([#43](https://github.com/a-cloud-dev/a.cloud/issues/43)) ([dc49837](https://github.com/a-cloud-dev/a.cloud/commit/dc498372704d18308220db05531befdfb9b26931))
+
 ## [0.5.2](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.1...v0.5.2) (2026-12-19)
 
 

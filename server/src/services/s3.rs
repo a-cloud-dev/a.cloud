@@ -168,14 +168,15 @@ impl RemoteBlobStore for S3BlobStore {
             }
             let guard = transfer;
             let stream = response.bytes_stream().map_err(io::Error::other);
+            use futures_util::StreamExt;
             let guarded = futures_util::stream::unfold(
                 (Box::pin(stream), guard),
                 |(mut inner, hold)| async move {
-                    use futures_util::StreamExt;
                     let item = inner.next().await?;
                     Some((item, (inner, hold)))
                 },
-            );
+            )
+            .fuse();
             Ok(Box::pin(guarded) as BlobStream)
         })
     }

@@ -29,16 +29,20 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
     }
   }
   const { Nav, Search, Contribute, Extras } = app
+  const pluginApps = pluginSwitcherApps(props.pluginApps, props.access)
+  const activePlugin = path.startsWith('/apps/')
+    ? pluginApps.find((entry) => path === entry.href || path.startsWith(`${entry.href}/`))
+    : undefined
   return (
     <>
       <Head>
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={describe(app)}
+        app={activePlugin ?? describe(app)}
         apps={[
           ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe),
-          ...pluginSwitcherApps(props.pluginApps, props.access),
+          ...pluginApps,
         ]}
         nav={
           <Suspense fallback={null}>

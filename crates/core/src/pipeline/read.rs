@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use futures_util::StreamExt;
 use tokio::sync::{Notify, OwnedSemaphorePermit};
 
 use super::{BUDGET, BlobStream, CHUNK_BYTES, UNIT_BYTES, units};
@@ -125,13 +126,13 @@ pub(crate) fn read_range(
         _transfer: transfer,
     };
 
-    Box::pin(futures_util::stream::unfold(
-        reader,
-        |mut reader| async move {
+    Box::pin(
+        futures_util::stream::unfold(reader, |mut reader| async move {
             reader.launch();
             next_chunk(&reader.link).await.map(|item| (item, reader))
-        },
-    ))
+        })
+        .fuse(),
+    )
 }
 
 async fn next_chunk(link: &Link) -> Option<std::io::Result<Bytes>> {
@@ -259,4 +260,28 @@ fn read_block(
         filled,
         _permit: permit,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use futures_util::StreamExt;
+
+    use super::read_range;
+
+    #[tokio::test]
+    async fn polling_past_eof_returns_none_without_panicking() {
+        let mut temp = tempfile::NamedTempFile::new().expect("temp file");
+        temp.write_all(b"hello world").expect("write");
+        let file = temp.reopen().expect("reopen");
+        let mut stream = read_range(file, 0, 11, None);
+        let mut collected = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            collected.extend_from_slice(&chunk.expect("chunk"));
+        }
+        assert_eq!(collected, b"hello world");
+        assert!(stream.next().await.is_none());
+        assert!(stream.next().await.is_none());
+    }
 }

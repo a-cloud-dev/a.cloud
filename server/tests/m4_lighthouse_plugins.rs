@@ -77,7 +77,7 @@ async fn paperless_and_github_lighthouse_plugins_pack_install_and_enforce_vpn_zo
         worker_asset
             .header("content-security-policy")
             .unwrap_or("")
-            .contains("sandbox allow-scripts")
+            .contains("script-src 'self' 'wasm-unsafe-eval'")
     );
 
     let hook = app
