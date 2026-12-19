@@ -12,7 +12,7 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde_json::{Value, json};
 
-use crate::http::handlers::admin_store_views::installed_view;
+use crate::http::handlers::admin_store_views::{installed_view, suite_home};
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::http::{Failure, Result};
 use crate::support::Account;
@@ -75,6 +75,11 @@ async fn render_app(
             required_zone.to_owned(),
             zone_label.to_owned(),
         ));
+    }
+    if path.is_empty()
+        && let Some(home) = suite_home(plugin_id)
+    {
+        return Ok(Redirect::to(home).into_response());
     }
     let record = cloud
         .plugins

@@ -13,3 +13,13 @@ test('exports are limited to the matching editor and payload', () => {
   expect(acceptsExport('tex', { ...tex, text: 'a'.repeat(2_000_001) })).toBe(false)
   expect(acceptsExport('diagrams', { ...png, bytes: new ArrayBuffer(16) })).toBe(false)
 })
+
+test('PDF export requires the TeX editor and a bounded PDF payload', () => {
+  const pdf = { type: 'acloud:export-pdf', bytes: new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55]).buffer } as const
+  expect(acceptsExport('tex', pdf)).toBe(true)
+  expect(acceptsExport('diagrams', pdf)).toBe(false)
+  expect(acceptsExport('tex', { ...pdf, bytes: new ArrayBuffer(16) })).toBe(false)
+  const oversized = new Uint8Array(16_777_217)
+  oversized.set(new Uint8Array(pdf.bytes))
+  expect(acceptsExport('tex', { ...pdf, bytes: oversized.buffer })).toBe(false)
+})

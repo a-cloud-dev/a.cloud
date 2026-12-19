@@ -122,3 +122,20 @@ test('switches between screenshot gallery, demo video, and README in PluginPrevi
   expect(readmeHtml).toContain('Integrated boards and sprints.')
   expect(readmeHtml).toContain('href="/projects"')
 })
+
+test('keeps the original project workspace and previous collections accessible on one card', () => {
+  const html = renderWithTheme(
+    <SuiteCard
+      item={samplePlugin}
+      collection={{ ...samplePlugin, builtin: false }}
+      busy={false}
+      onToggle={vi.fn()}
+      onConfigure={vi.fn()}
+      onRemove={vi.fn()}
+      onPreview={vi.fn()}
+    />,
+  )
+  expect(html).toContain('href="/projects"')
+  expect(html).toContain('href="/apps/projects/collections"')
+  expect(html.match(/role="switch"/g)).toHaveLength(1)
+})

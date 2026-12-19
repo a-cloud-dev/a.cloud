@@ -1,8 +1,10 @@
+import { usePluginTheme } from './usePluginTheme'
 import { useEffect, useRef, type RefObject } from 'react'
 
 export type EditorExport =
   | { type: 'acloud:overleaf'; text: string }
   | { type: 'acloud:export-png'; bytes: ArrayBuffer }
+  | { type: 'acloud:export-pdf'; bytes: ArrayBuffer }
 
 type IncomingMessage =
   | EditorExport
@@ -25,33 +27,13 @@ type BridgeCallbacks = {
   onNavigate: (href: string) => void
 }
 
-const THEME_TOKENS = [
-  '--color-background',
-  '--color-foreground',
-  '--color-primary',
-  '--color-primary-foreground',
-  '--color-muted',
-  '--color-muted-foreground',
-  '--color-border',
-  '--color-sidebar',
-] as const
-
-function readThemeTokens(): Record<string, string> {
-  const styles = getComputedStyle(document.documentElement)
-  const out: Record<string, string> = {}
-  for (const token of THEME_TOKENS) {
-    out[token] = styles.getPropertyValue(token).trim()
-  }
-  return out
-}
-
 function parseIncoming(raw: unknown): IncomingMessage | null {
   if (typeof raw !== 'object' || raw === null || !('type' in raw)) return null
   const kind = raw.type
   if (kind === 'acloud:overleaf' && 'text' in raw && typeof raw.text === 'string') {
     return { type: kind, text: raw.text }
   }
-  if (kind === 'acloud:export-png' && 'bytes' in raw && raw.bytes instanceof ArrayBuffer) {
+  if ((kind === 'acloud:export-png' || kind === 'acloud:export-pdf') && 'bytes' in raw && raw.bytes instanceof ArrayBuffer) {
     return { type: kind, bytes: raw.bytes }
   }
   if (kind === 'acloud:ready') return { type: 'acloud:ready' }
@@ -81,6 +63,7 @@ export function usePluginEditorBridge(
   iframeRef: RefObject<HTMLIFrameElement | null>,
   callbacks: BridgeCallbacks,
 ) {
+  const pushTheme = usePluginTheme(iframeRef)
   const latest = useRef(callbacks)
   useEffect(() => {
     latest.current = callbacks
@@ -92,10 +75,10 @@ export function usePluginEditorBridge(
       if (!target || event.source !== target) return
       const msg = parseIncoming(event.data)
       if (!msg) return
-      if (msg.type === 'acloud:overleaf' || msg.type === 'acloud:export-png') {
+      if (msg.type === 'acloud:overleaf' || msg.type === 'acloud:export-png' || msg.type === 'acloud:export-pdf') {
         latest.current.onExport(msg)
       } else if (msg.type === 'acloud:ready') {
-        target.postMessage({ type: 'acloud:theme', tokens: readThemeTokens() }, '*')
+        pushTheme()
         latest.current.onReady()
       } else if (msg.type === 'acloud:dirty') {
         latest.current.onDirty(msg.dirty)
@@ -116,12 +99,10 @@ export function usePluginEditorBridge(
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [iframeRef])
+  }, [iframeRef, pushTheme])
 
   return {
-    pushTheme() {
-      iframeRef.current?.contentWindow?.postMessage({ type: 'acloud:theme', tokens: readThemeTokens() }, '*')
-    },
+    pushTheme,
     sendInit(payload: { exportFormat?: 'overleaf' | 'png'; name: string; mime: string; canEdit: boolean; bytes: ArrayBuffer; text?: string }) {
       const target = iframeRef.current?.contentWindow
       if (!target) return

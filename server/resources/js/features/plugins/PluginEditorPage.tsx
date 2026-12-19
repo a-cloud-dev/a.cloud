@@ -101,7 +101,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
 
   return (
     <div data-full-page-editor="" className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-3">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="text" compact icon={ArrowLeftIcon} href={backHref}>
             {t('admin.store.editor.back')}
@@ -110,10 +110,10 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
             <img src={view.editor.iconUrl} alt="" width={20} height={20} className="size-5 shrink-0 object-contain" />
           ) : null}
           <span className="truncate text-sm font-medium text-foreground">{view.file.name}</span>
-          <StatusChip tone="neutral" label={view.editor.title} />
+          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">{view.editor.title}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {view.canEdit ? (
             <>
               <StatusChip
@@ -138,9 +138,9 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
 
       {pending && (
         <ConfirmDialog
-          title={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : 'admin.store.editor.pngTitle')}
-          description={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : 'admin.store.editor.pngBody')}
-          confirmLabel={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : 'admin.store.editor.pngSubmit')}
+          title={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfTitle' : 'admin.store.editor.pngTitle')}
+          description={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfBody' : 'admin.store.editor.pngBody')}
+          confirmLabel={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfSubmit' : 'admin.store.editor.pngSubmit')}
           cancelLabel={t('office.common.cancel')}
           danger={false}
           onCancel={() => setPending(null)}

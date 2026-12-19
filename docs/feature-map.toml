@@ -3573,18 +3573,18 @@ control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, 
 [[feature]]
 id = "plugins.editor-exports"
 area = "plugins"
-title = "Confirmed TeX source transfer to Overleaf and local diagram PNG export"
+title = "Confirmed TeX source transfer to Overleaf and local PDF and diagram PNG exports"
 status = "done"
 endpoints = ["GET /files/{id}/edit/{plugin}"]
 tests = ["server/resources/js/features/plugins/editorExport.test.ts::exports are limited to the matching editor and payload"]
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
-control = "Host confirmation before sending a source copy to Overleaf or downloading a diagram"
+control = "Host confirmation before sending a source copy to Overleaf or downloading a PDF or diagram"
 
 [[feature]]
 id = "plugins.filetype-editors-and-host-api"
 area = "plugins"
-title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and 1-click Wiki/Projects store toggle"
+title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and native Wiki/Projects entry points and store toggles"
 status = "done"
 endpoints = [
   "GET /files/{id}/edit/{plugin}",

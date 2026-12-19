@@ -100,7 +100,13 @@ async fn plugin_and_access(
     let access = zone::access_context_view(&snapshot, &trust);
     let (apps, editors) = match laravel::resolve::<PluginManager>().await {
         Ok(manager) => (
-            manager.active_nav_items(),
+            manager
+                .active_nav_items()
+                .into_iter()
+                .filter(|item| {
+                    crate::http::handlers::admin_store_views::suite_home(&item.id).is_none()
+                })
+                .collect(),
             manager.active_editors(&snapshot, &trust),
         ),
         Err(_) => (Vec::new(), Vec::new()),

@@ -33,7 +33,10 @@ def opt_rust(value):
 
 def collect(directory, name, version):
     plugin = directory / "plugins" / name
-    manifest = tomllib.loads((plugin / "plugin.toml").read_text())
+    definition = plugin / "native.toml"
+    if not definition.is_file():
+        definition = plugin / "plugin.toml"
+    manifest = tomllib.loads(definition.read_text())
     if (manifest["id"], manifest["runtime"]) != (name, "native"):
         raise ValueError(f"Invalid native plugin {name}")
     if version and manifest["version"] != version:

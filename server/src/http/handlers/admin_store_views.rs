@@ -27,6 +27,13 @@ type SuitePluginEntry = (
 
 const SUITE_PLUGINS: [SuitePluginEntry; 2] = include!("suite_plugins.in");
 
+pub(crate) fn suite_home(id: &str) -> Option<&'static str> {
+    SUITE_PLUGINS
+        .iter()
+        .find(|entry| entry.0 == id)
+        .and_then(|entry| entry.9)
+}
+
 const BUILTINS: [(&str, &str, &str, &str); 6] = [
     (
         "files",

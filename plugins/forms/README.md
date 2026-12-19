@@ -14,3 +14,7 @@ Create **publicly shareable forms and surveys** with a one-way security diode fr
 | Field | Required | Description |
 | --- | --- | --- |
 | `notify_email` | No | Optional recipient notified when new form responses arrive |
+
+## Example form build
+
+The example iframe uses the host’s Button, TextField and TextareaField components. Rebuild the self-contained asset from the server directory with `node scripts/forms/build.mjs`.
