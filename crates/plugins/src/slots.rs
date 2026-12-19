@@ -1,10 +1,15 @@
-use acloud_api::{PluginEditorView, PluginNavItem, PluginSlotView, ResourceAccess};
+use std::time::Instant;
+
+use acloud_api::{
+    PluginEditorView, PluginNavItem, PluginSlotView, PluginTestConnectionResponse, ResourceAccess,
+};
 use acloud_core::access::{AccessDecision, TargetKind, TrustContext, ZoneSnapshot, decide};
 use acloud_core::plugins::InstalledPlugin;
 
 use crate::error::{PluginError, Result};
 use crate::manager::PluginManager;
 use crate::manifest::PluginManifest;
+use crate::wasm::DEFAULT_FUEL;
 
 impl PluginManager {
     pub async fn active_manifests(&self) -> Result<Vec<(InstalledPlugin, PluginManifest)>> {
@@ -130,5 +135,37 @@ impl PluginManager {
             .get(&clean)
             .cloned()
             .ok_or_else(|| PluginError::NotFound(clean))
+    }
+
+    pub async fn test_connection(&self, plugin_id: &str) -> Result<PluginTestConnectionResponse> {
+        let started = Instant::now();
+        let loaded = self.load_or_get(plugin_id).await?;
+        if loaded.manifest.runtime == "http"
+            && let Some(endpoint) = loaded.manifest.http_endpoint.as_deref()
+        {
+            return Ok(self.sidecar.health(endpoint).await);
+        }
+        if let Some(wasm_bytes) = loaded.wasm.as_deref() {
+            let ok = self.wasm.health(
+                plugin_id,
+                &loaded.record.package_sha256,
+                wasm_bytes,
+                DEFAULT_FUEL,
+            )?;
+            return Ok(PluginTestConnectionResponse {
+                ok,
+                latency_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(0),
+                message: if ok {
+                    "WASM runtime healthy".to_owned()
+                } else {
+                    "WASM health check returned unhealthy".to_owned()
+                },
+            });
+        }
+        Ok(PluginTestConnectionResponse {
+            ok: true,
+            latency_ms: 0,
+            message: "Built-in module active".to_owned(),
+        })
     }
 }

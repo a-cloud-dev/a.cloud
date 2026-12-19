@@ -16,12 +16,12 @@ export function officePath(
   pluginEditors: readonly PluginEditorView[] = [],
 ): string | null {
   if (entry.isDir) return null
-  if (/\.(docx|docm|xlsx|xlsm|pptx|pptm|pdf)$/i.test(entry.name)) {
-    return `/office/${entry.id}`
-  }
   const matched = pluginEditors.find((editor) => matchesPluginEditor({ name: entry.name, mime: entry.mime ?? '' }, editor))
   if (matched) {
     return `/files/${entry.id}/edit/${encodeURIComponent(matched.pluginId)}`
+  }
+  if (/\.(docx|docm|xlsx|xlsm|pptx|pptm|pdf)$/i.test(entry.name)) {
+    return `/office/${entry.id}`
   }
   return null
 }

@@ -1,9 +1,10 @@
 import { useReducer, useRef } from 'react'
+import { router } from '@inertiajs/react'
 import { ArrowLeftIcon, SaveIcon } from 'lucide-react'
-import type { FileEntry, PluginEditorPageView } from '@/types/api'
-import { fetchText } from '@/http/client'
+import type { FileEntry, PluginActionResponse, PluginEditorPageView } from '@/types/api'
+import { call } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
-import { putBinary } from '@/http/xsrf'
+import { fetchBytes, putBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { StatusChip } from '@/ui/kit'
@@ -21,6 +22,11 @@ function merge(state: State, patch: Partial<State>): State {
   return { ...state, ...patch }
 }
 
+function isTextMime(mime: string, name: string): boolean {
+  if (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') return true
+  return /\.(md|markdown|txt|json|yaml|yml|toml|csv|svg|xml|html|css|js|ts)$/i.test(name)
+}
+
 export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const t = useT()
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -34,15 +40,35 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const backHref = view.parentId ? urls.folder(view.parentId) : '/files'
   const assetSrc = `/plugin-assets/${encodeURIComponent(view.editor.pluginId)}/${encodeURIComponent(view.editor.pluginVersion)}/${view.editor.entry.replace(/^\/+/, '')}`
 
+  const persist = (data: ArrayBuffer | string, contentType: string) => {
+    if (!view.canEdit || state.saving) return
+    patch({ saving: true })
+    const url = withQuery(`/files/${view.file.id}/plugin-bytes`, { revision: state.revision })
+    void putBinary<FileEntry>(url, data, contentType)
+      .then((updated) => {
+        patch({ saving: false, dirty: false, revision: updated.etag })
+        bridge.notifySaved(updated.etag)
+        notify(t('admin.store.editor.saved'))
+      })
+      .catch(() => {
+        patch({ saving: false })
+        notifyError(t('admin.store.editor.saveFailed'))
+      })
+  }
+
   const bridge = usePluginEditorBridge(iframeRef, {
     onReady: () => {
-      void fetchText(`/files/${view.file.id}/content`)
-        .then((text) => {
+      void fetchBytes(`/files/${view.file.id}/content`)
+        .then((bytes) => {
+          const text = isTextMime(view.file.mime, view.file.name)
+            ? new TextDecoder('utf-8').decode(bytes)
+            : undefined
           bridge.sendInit({
             name: view.file.name,
             mime: view.file.mime,
-            text,
             canEdit: view.canEdit,
+            bytes,
+            text,
           })
           patch({ loaded: true })
         })
@@ -51,21 +77,15 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         })
     },
     onDirty: (dirty) => patch({ dirty }),
-    onSave: (text) => {
-      if (!view.canEdit || state.saving) return
-      patch({ saving: true })
-      const url = withQuery(`/files/${view.file.id}/plugin-bytes`, { revision: state.revision })
-      void putBinary<FileEntry>(url, text, view.file.mime || 'text/plain; charset=utf-8')
-        .then((updated) => {
-          patch({ saving: false, dirty: false, revision: updated.etag })
-          bridge.notifySaved(updated.etag)
-          notify(t('admin.store.editor.saved'))
-        })
-        .catch(() => {
-          patch({ saving: false })
-          notifyError(t('admin.store.editor.saveFailed'))
-        })
-    },
+    onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
+    onSaveBytes: (bytes) => persist(bytes, view.file.mime || 'application/octet-stream'),
+    onRpc: (action, payload) =>
+      call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(view.editor.pluginId)}/action`, {
+        action,
+        payload,
+      }),
+    onToast: (message) => notify(message),
+    onNavigate: (href) => router.visit(href),
   })
 
   return (
@@ -110,6 +130,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         src={assetSrc}
         title={`${view.file.name} — ${view.editor.title}`}
         sandbox="allow-scripts"
+        onLoad={() => bridge.pushTheme()}
         className="min-h-0 w-full flex-1 border-0 bg-background"
       />
     </div>

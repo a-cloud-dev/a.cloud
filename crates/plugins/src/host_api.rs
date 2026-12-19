@@ -1,5 +1,4 @@
 use acloud_core::Cloud;
-use acloud_core::plugins::NewEntityLink;
 use serde_json::{Value, json};
 use wasmtime::{Caller, Extern};
 
@@ -7,17 +6,24 @@ use crate::capability::CapabilityGuard;
 
 #[derive(Clone)]
 pub struct HostBridge {
-    cloud: Cloud,
-    plugin_id: String,
-    guard: CapabilityGuard,
+    pub(crate) cloud: Cloud,
+    pub(crate) plugin_id: String,
+    pub(crate) actor_user_id: Option<i64>,
+    pub(crate) guard: CapabilityGuard,
     runtime: tokio::runtime::Handle,
 }
 
 impl HostBridge {
-    pub fn new(cloud: Cloud, plugin_id: String, guard: CapabilityGuard) -> Self {
+    pub fn new(
+        cloud: Cloud,
+        plugin_id: String,
+        actor_user_id: Option<i64>,
+        guard: CapabilityGuard,
+    ) -> Self {
         Self {
             cloud,
             plugin_id,
+            actor_user_id,
             guard,
             runtime: tokio::runtime::Handle::current(),
         }
@@ -28,18 +34,54 @@ impl HostBridge {
     }
 
     async fn dispatch(&self, op: &str, req: &Value) -> Value {
+        if let Some(sub) = op.strip_prefix("kv.") {
+            return self.dispatch_kv(sub, req).await;
+        }
+        if let Some(sub) = op.strip_prefix("collections.") {
+            return self.dispatch_collections(sub, req).await;
+        }
+        if let Some(sub) = op.strip_prefix("links.") {
+            return self.dispatch_links(sub, req).await;
+        }
         match op {
-            "kv.get" => self.kv_get(req).await,
-            "kv.set" => self.kv_set(req).await,
-            "kv.delete" => self.kv_delete(req).await,
-            "collections.insert" => self.collection_insert(req).await,
-            "collections.list" => self.collection_list(req).await,
-            "links.upsert" => self.upsert_link(req).await,
+            "users.me" => self.user_me().await,
+            "users.list" => self.list_users().await,
+            "files.list" => self.list_files(req).await,
+            "events.emit" => self.emit_event(req).await,
             _ => json!({ "ok": false, "error": format!("unknown host op `{op}`") }),
         }
     }
 
-    fn require_kv(&self) -> Result<(), Value> {
+    async fn dispatch_kv(&self, sub: &str, req: &Value) -> Value {
+        match sub {
+            "get" => self.kv_get(req).await,
+            "set" => self.kv_set(req).await,
+            "delete" => self.kv_delete(req).await,
+            _ => json!({ "ok": false, "error": format!("unknown host op `kv.{sub}`") }),
+        }
+    }
+
+    async fn dispatch_collections(&self, sub: &str, req: &Value) -> Value {
+        match sub {
+            "insert" => self.collection_insert(req).await,
+            "get" => self.collection_get(req).await,
+            "update" => self.collection_update(req).await,
+            "delete" => self.collection_delete(req).await,
+            "list" => self.collection_list(req).await,
+            _ => json!({ "ok": false, "error": format!("unknown host op `collections.{sub}`") }),
+        }
+    }
+
+    async fn dispatch_links(&self, sub: &str, req: &Value) -> Value {
+        match sub {
+            "upsert" => self.upsert_link(req).await,
+            "list" => self.list_links(req).await,
+            "delete" => self.delete_link(req).await,
+            _ => json!({ "ok": false, "error": format!("unknown host op `links.{sub}`") }),
+        }
+    }
+
+    pub(crate) fn require_kv(&self) -> Result<(), Value> {
         if self.guard.require_scope("storage:kv").is_ok()
             || self.guard.require_scope("storage:collections").is_ok()
         {
@@ -105,75 +147,6 @@ impl HostBridge {
             Err(error) => json!({ "ok": false, "error": error.to_string() }),
         }
     }
-
-    async fn collection_insert(&self, req: &Value) -> Value {
-        if self.guard.require_scope("storage:collections").is_err() {
-            return json!({ "ok": false, "error": "missing scope storage:collections" });
-        }
-        let Some(collection) = req.get("collection").and_then(Value::as_str) else {
-            return json!({ "ok": false, "error": "missing collection" });
-        };
-        let data = req.get("data").cloned().unwrap_or_else(|| json!({}));
-        match self
-            .cloud
-            .plugins
-            .collection_insert(&self.plugin_id, collection, None, &data)
-            .await
-        {
-            Ok(row) => json!({ "ok": true, "id": row.id, "createdAt": row.created_at }),
-            Err(error) => json!({ "ok": false, "error": error.to_string() }),
-        }
-    }
-
-    async fn collection_list(&self, req: &Value) -> Value {
-        if self.guard.require_scope("storage:collections").is_err() {
-            return json!({ "ok": false, "error": "missing scope storage:collections" });
-        }
-        let Some(collection) = req.get("collection").and_then(Value::as_str) else {
-            return json!({ "ok": false, "error": "missing collection" });
-        };
-        let limit = req.get("limit").and_then(Value::as_i64).unwrap_or(50);
-        match self
-            .cloud
-            .plugins
-            .collection_list(&self.plugin_id, collection, None, limit)
-            .await
-        {
-            Ok(rows) => {
-                let items: Vec<Value> = rows
-                    .into_iter()
-                    .map(|r| json!({ "id": r.id, "data": r.data_json, "createdAt": r.created_at }))
-                    .collect();
-                json!({ "ok": true, "items": items })
-            }
-            Err(error) => json!({ "ok": false, "error": error.to_string() }),
-        }
-    }
-
-    async fn upsert_link(&self, req: &Value) -> Value {
-        if self.guard.require_scope("entity:links").is_err()
-            && self.guard.require_scope("projects:write").is_err()
-        {
-            return json!({ "ok": false, "error": "missing scope entity:links" });
-        }
-        let str_field = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
-        let link = NewEntityLink {
-            plugin_id: self.plugin_id.clone(),
-            target_kind: str_field("targetKind"),
-            target_id: str_field("targetId"),
-            external_kind: str_field("externalKind"),
-            external_id: str_field("externalId"),
-            title: str_field("title"),
-            status: str_field("status"),
-            tone: str_field("tone"),
-            url: req.get("url").and_then(Value::as_str).map(str::to_owned),
-            meta_json: req.get("meta").cloned().unwrap_or_else(|| json!({})),
-        };
-        match self.cloud.plugins.upsert_entity_link(&link).await {
-            Ok(saved) => json!({ "ok": true, "id": saved.id }),
-            Err(error) => json!({ "ok": false, "error": error.to_string() }),
-        }
-    }
 }
 
 pub(crate) fn run_trampoline<T>(
@@ -195,7 +168,7 @@ pub(crate) fn run_trampoline<T>(
     ) else {
         return 0;
     };
-    if op_sz > 128 || req_sz > 256 * 1024 {
+    if op_sz > 128 || req_sz > 512 * 1024 {
         return 0;
     }
     let mut op_buf = vec![0_u8; op_sz];

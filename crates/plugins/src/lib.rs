@@ -4,6 +4,8 @@ pub mod error;
 #[cfg(feature = "runtime")]
 pub mod host_api;
 #[cfg(feature = "runtime")]
+mod host_ops;
+#[cfg(feature = "runtime")]
 pub mod http_sidecar;
 #[cfg(feature = "runtime")]
 pub mod manager;

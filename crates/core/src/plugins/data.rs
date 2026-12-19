@@ -111,6 +111,74 @@ impl Plugins {
         Ok(rows)
     }
 
+    pub async fn collection_get(
+        &self,
+        plugin_id: &str,
+        collection: &str,
+        id: i64,
+    ) -> Result<Option<PluginCollectionRow>> {
+        let row = sqlx::query_as::<_, PluginCollectionRow>(
+            "SELECT id, plugin_id, collection, owner_id, data_json, created_at, updated_at \
+             FROM plugin_collections \
+             WHERE plugin_id = $1 AND collection = $2 AND id = $3",
+        )
+        .bind(plugin_id)
+        .bind(collection)
+        .bind(id)
+        .fetch_optional(&self.db)
+        .await?;
+        Ok(row)
+    }
+
+    pub async fn collection_update(
+        &self,
+        plugin_id: &str,
+        collection: &str,
+        id: i64,
+        data_json: &Value,
+    ) -> Result<Option<PluginCollectionRow>> {
+        let row = sqlx::query_as::<_, PluginCollectionRow>(
+            "UPDATE plugin_collections \
+             SET data_json = $4, updated_at = $5 \
+             WHERE plugin_id = $1 AND collection = $2 AND id = $3 \
+             RETURNING id, plugin_id, collection, owner_id, data_json, created_at, updated_at",
+        )
+        .bind(plugin_id)
+        .bind(collection)
+        .bind(id)
+        .bind(data_json)
+        .bind(unix_now())
+        .fetch_optional(&self.db)
+        .await?;
+        Ok(row)
+    }
+
+    pub async fn collection_delete(
+        &self,
+        plugin_id: &str,
+        collection: &str,
+        id: i64,
+    ) -> Result<bool> {
+        let res = sqlx::query(
+            "DELETE FROM plugin_collections WHERE plugin_id = $1 AND collection = $2 AND id = $3",
+        )
+        .bind(plugin_id)
+        .bind(collection)
+        .bind(id)
+        .execute(&self.db)
+        .await?;
+        Ok(res.rows_affected() > 0)
+    }
+
+    pub async fn delete_entity_link(&self, plugin_id: &str, id: i64) -> Result<bool> {
+        let res = sqlx::query("DELETE FROM plugin_entity_links WHERE plugin_id = $1 AND id = $2")
+            .bind(plugin_id)
+            .bind(id)
+            .execute(&self.db)
+            .await?;
+        Ok(res.rows_affected() > 0)
+    }
+
     pub async fn upsert_entity_link(&self, link: &NewEntityLink) -> Result<PluginEntityLink> {
         let row = sqlx::query_as::<_, PluginEntityLink>(
             "INSERT INTO plugin_entity_links \
