@@ -52,6 +52,21 @@ export async function call<TResponse>(method: Method, url: string, body?: unknow
   }
 }
 
+export async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
+  try {
+    const response = await http.getClient().request({
+      method: 'get',
+      url,
+      headers: { Accept: 'text/markdown, text/plain' },
+      signal,
+    })
+    return typeof response.data === 'string' ? response.data : ''
+  } catch (cause) {
+    if (cause instanceof HttpCancelledError) throw new DOMException('aborted', 'AbortError')
+    throw failureOf(cause)
+  }
+}
+
 export const httpApi = {
   entry: (id: number) => call<FileEntry>('get', `/files/${id}`),
   suggest: (q: string, signal?: AbortSignal) => call<FileList>('get', withQuery('/files/suggest', { q }), undefined, signal),

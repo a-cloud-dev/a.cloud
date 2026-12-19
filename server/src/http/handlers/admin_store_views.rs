@@ -11,7 +11,22 @@ use acloud_plugins::{PluginManifest, RegistryPackageEntry};
 
 use crate::http::Result;
 
-const BUILTINS: [(&str, &str, &str, &str); 8] = [
+type SuitePluginEntry = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<&'static str>,
+);
+
+const SUITE_PLUGINS: [SuitePluginEntry; 2] = include!("suite_plugins.in");
+
+const BUILTINS: [(&str, &str, &str, &str); 6] = [
     (
         "files",
         "Files",
@@ -41,18 +56,6 @@ const BUILTINS: [(&str, &str, &str, &str); 8] = [
         "Mail",
         "communication",
         "Webmail, SMTP/IMAP and domains",
-    ),
-    (
-        "wiki",
-        "Wiki",
-        "knowledge",
-        "Spaces, rich pages, history and comments",
-    ),
-    (
-        "projects",
-        "Projects",
-        "engineering",
-        "Boards, sprints, roadmaps and automations",
     ),
     (
         "meet",
@@ -89,6 +92,10 @@ pub fn installed_view(record: &InstalledPlugin, present_keys: &[String]) -> Plug
         category: "other".to_owned(),
         runtime: PluginRuntime::Wasm,
         icon_url: None,
+        screenshots: Vec::new(),
+        video_url: None,
+        readme_url: None,
+        home_url: None,
         author: String::new(),
         registry_id: record.source_registry_id.clone(),
         min_zone: "vpn".to_owned(),
@@ -111,44 +118,108 @@ pub fn builtin_views(
     disabled_apps: &[String],
     snapshot: &ZoneSnapshot,
 ) -> Vec<PluginCatalogItemView> {
-    BUILTINS
+    let mut views: Vec<PluginCatalogItemView> = SUITE_PLUGINS
         .iter()
-        .map(|(id, name, category, desc)| {
-            let enabled = !disabled_apps.iter().any(|off| off == id);
-            let min_zone = snapshot
-                .policies
-                .get(&(TargetKind::App, (*id).to_owned()))
-                .map_or_else(|| "public".to_owned(), |p| p.min_zone_id.clone());
-            PluginCatalogItemView {
-                id: (*id).to_owned(),
-                name: (*name).to_owned(),
-                version: env!("CARGO_PKG_VERSION").to_owned(),
-                description: (*desc).to_owned(),
-                category: (*category).to_owned(),
-                runtime: PluginRuntime::Builtin,
+        .map(
+            |(id, name, category, desc, version, icon, shots, video, readme, home)| {
+                suite_item_view(
+                    disabled_apps,
+                    snapshot,
+                    SuiteItemSpec {
+                        id,
+                        name,
+                        category,
+                        desc,
+                        version,
+                        author: "a-cloud-dev/plugins",
+                        icon_url: Some((*icon).to_owned()),
+                        screenshots: shots.iter().map(|shot| (*shot).to_owned()).collect(),
+                        video_url: video.map(str::to_owned),
+                        readme_url: readme.map(str::to_owned),
+                        home_url: home.map(str::to_owned),
+                    },
+                )
+            },
+        )
+        .collect();
+    views.extend(BUILTINS.iter().map(|(id, name, category, desc)| {
+        suite_item_view(
+            disabled_apps,
+            snapshot,
+            SuiteItemSpec {
+                id,
+                name,
+                category,
+                desc,
+                version: env!("CARGO_PKG_VERSION"),
+                author: "a.cloud",
                 icon_url: None,
-                author: "a.cloud".to_owned(),
-                registry_id: None,
-                min_zone,
-                depends_on: Vec::new(),
-                scopes: Vec::new(),
-                http_hosts: Vec::new(),
-                installed: true,
-                enabled,
-                installed_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
-                builtin: true,
-                has_update: false,
-                status: if enabled {
-                    PluginStatus::Active
-                } else {
-                    PluginStatus::Disabled
-                },
-                last_error: None,
-                config_fields: Vec::new(),
-                slots: Vec::new(),
-            }
-        })
-        .collect()
+                screenshots: Vec::new(),
+                video_url: None,
+                readme_url: None,
+                home_url: Some(format!("/{id}")),
+            },
+        )
+    }));
+    views
+}
+
+struct SuiteItemSpec<'a> {
+    id: &'a str,
+    name: &'a str,
+    category: &'a str,
+    desc: &'a str,
+    version: &'a str,
+    author: &'a str,
+    icon_url: Option<String>,
+    screenshots: Vec<String>,
+    video_url: Option<String>,
+    readme_url: Option<String>,
+    home_url: Option<String>,
+}
+
+fn suite_item_view(
+    disabled_apps: &[String],
+    snapshot: &ZoneSnapshot,
+    spec: SuiteItemSpec<'_>,
+) -> PluginCatalogItemView {
+    let enabled = !disabled_apps.iter().any(|off| off == spec.id);
+    let min_zone = snapshot
+        .policies
+        .get(&(TargetKind::App, spec.id.to_owned()))
+        .map_or_else(|| "public".to_owned(), |p| p.min_zone_id.clone());
+    PluginCatalogItemView {
+        id: spec.id.to_owned(),
+        name: spec.name.to_owned(),
+        version: spec.version.to_owned(),
+        description: spec.desc.to_owned(),
+        category: spec.category.to_owned(),
+        runtime: PluginRuntime::Builtin,
+        icon_url: spec.icon_url,
+        screenshots: spec.screenshots,
+        video_url: spec.video_url,
+        readme_url: spec.readme_url,
+        home_url: spec.home_url,
+        author: spec.author.to_owned(),
+        registry_id: None,
+        min_zone,
+        depends_on: Vec::new(),
+        scopes: Vec::new(),
+        http_hosts: Vec::new(),
+        installed: true,
+        enabled,
+        installed_version: Some(spec.version.to_owned()),
+        builtin: true,
+        has_update: false,
+        status: if enabled {
+            PluginStatus::Active
+        } else {
+            PluginStatus::Disabled
+        },
+        last_error: None,
+        config_fields: Vec::new(),
+        slots: Vec::new(),
+    }
 }
 
 pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
@@ -243,6 +314,10 @@ fn catalog_from_registries(
                     _ => PluginRuntime::Wasm,
                 },
                 icon_url: None,
+                screenshots: Vec::new(),
+                video_url: None,
+                readme_url: None,
+                home_url: None,
                 author: entry.author,
                 registry_id: Some(reg.id.clone()),
                 min_zone: entry.min_zone,
