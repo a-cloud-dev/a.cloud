@@ -12,7 +12,7 @@ VALUES (
     'official',
     'a.cloud Official Registry',
     'https://raw.githubusercontent.com/a-cloud-dev/registry/main/index.json',
-    '90afb4374dd38b3ed5500b91734aa7bd3e194303f599b1e01a478bb54ea22c3c',
+    '4fbe307623e688eea1a533d7ec78e674064e54e0e3ce5c3a33103e1392fcad57',
     TRUE,
     '',
     '[]'::jsonb,

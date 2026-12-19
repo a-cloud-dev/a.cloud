@@ -9,14 +9,26 @@ use wasmtime::{
 };
 
 use crate::error::{PluginError, Result};
+use crate::host_api::{HostBridge, run_trampoline};
 
 pub const DEFAULT_FUEL: u64 = 5_000_000;
 const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_OUTPUT_BYTES: usize = 2 * 1024 * 1024;
 
+pub struct WasmCall<'a> {
+    pub plugin_id: &'a str,
+    pub sha256: &'a str,
+    pub wasm_bytes: &'a [u8],
+    pub action: &'a str,
+    pub payload: &'a Value,
+    pub fuel: u64,
+    pub bridge: Option<HostBridge>,
+}
+
 struct HostState {
     plugin_id: String,
     limits: StoreLimits,
+    bridge: Option<HostBridge>,
 }
 
 type PreCache = Arc<RwLock<HashMap<(String, String), Arc<InstancePre<HostState>>>>>;
@@ -53,25 +65,7 @@ impl WasmHost {
         let engine = Engine::new(&pooled_config)
             .or_else(|_| Engine::new(&config))
             .map_err(|error| PluginError::Runtime(format!("wasmtime engine init: {error}")))?;
-        let mut linker = Linker::new(&engine);
-        linker
-            .func_wrap(
-                "env",
-                "acloud_log",
-                |mut caller: wasmtime::Caller<'_, HostState>, ptr: i32, len: i32| {
-                    if let Some(wasmtime::Extern::Memory(mem)) = caller.get_export("memory")
-                        && let (Ok(offset), Ok(size)) = (usize::try_from(ptr), usize::try_from(len))
-                        && size <= 4096
-                    {
-                        let mut buf = vec![0_u8; size];
-                        if mem.read(&caller, offset, &mut buf).is_ok() {
-                            let msg = String::from_utf8_lossy(&buf);
-                            tracing::info!(plugin = %caller.data().plugin_id, "{msg}");
-                        }
-                    }
-                },
-            )
-            .map_err(|error| PluginError::Runtime(format!("linker setup: {error}")))?;
+        let linker = build_linker(&engine)?;
         Ok(Self {
             engine,
             linker: Arc::new(linker),
@@ -131,7 +125,7 @@ impl WasmHost {
         fuel: u64,
     ) -> Result<bool> {
         let pre = self.compile_and_cache(plugin_id, sha256, wasm_bytes)?;
-        let mut store = self.new_store(plugin_id, fuel)?;
+        let mut store = self.new_store(plugin_id, fuel, None)?;
         let instance = pre
             .instantiate(&mut store)
             .map_err(|error| map_wasm_error(&error))?;
@@ -153,8 +147,21 @@ impl WasmHost {
         payload: &Value,
         fuel: u64,
     ) -> Result<Value> {
-        let pre = self.compile_and_cache(plugin_id, sha256, wasm_bytes)?;
-        let mut store = self.new_store(plugin_id, fuel)?;
+        self.call_with(WasmCall {
+            plugin_id,
+            sha256,
+            wasm_bytes,
+            action,
+            payload,
+            fuel,
+            bridge: None,
+        })
+    }
+
+    pub fn call_with(&self, call_req: WasmCall<'_>) -> Result<Value> {
+        let pre =
+            self.compile_and_cache(call_req.plugin_id, call_req.sha256, call_req.wasm_bytes)?;
+        let mut store = self.new_store(call_req.plugin_id, call_req.fuel, call_req.bridge)?;
         let instance = pre
             .instantiate(&mut store)
             .map_err(|error| map_wasm_error(&error))?;
@@ -167,9 +174,9 @@ impl WasmHost {
         let call = instance
             .get_typed_func::<(i32, i32, i32, i32), i64>(&mut store, "acloud_call")
             .map_err(|_| PluginError::Runtime("missing export `acloud_call`".to_owned()))?;
-        let action_bytes = action.as_bytes();
-        let payload_bytes =
-            serde_json::to_vec(payload).map_err(|error| PluginError::Runtime(error.to_string()))?;
+        let action_bytes = call_req.action.as_bytes();
+        let payload_bytes = serde_json::to_vec(call_req.payload)
+            .map_err(|error| PluginError::Runtime(error.to_string()))?;
         let (act_ptr, act_len) = write_guest(&mut store, &memory, &alloc, action_bytes)?;
         let (pay_ptr, pay_len) = write_guest(&mut store, &memory, &alloc, &payload_bytes)?;
         let packed = call
@@ -178,7 +185,12 @@ impl WasmHost {
         read_guest_json(&store, &memory, packed)
     }
 
-    fn new_store(&self, plugin_id: &str, fuel: u64) -> Result<Store<HostState>> {
+    fn new_store(
+        &self,
+        plugin_id: &str,
+        fuel: u64,
+        bridge: Option<HostBridge>,
+    ) -> Result<Store<HostState>> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(MAX_MEMORY_BYTES)
             .instances(4)
@@ -189,6 +201,7 @@ impl WasmHost {
             HostState {
                 plugin_id: plugin_id.to_owned(),
                 limits,
+                bridge,
             },
         );
         store.limiter(|state| &mut state.limits);
@@ -197,6 +210,44 @@ impl WasmHost {
             .map_err(|error| PluginError::Runtime(error.to_string()))?;
         Ok(store)
     }
+}
+
+fn build_linker(engine: &Engine) -> Result<Linker<HostState>> {
+    let mut linker = Linker::new(engine);
+    linker
+        .func_wrap(
+            "env",
+            "acloud_log",
+            |mut caller: wasmtime::Caller<'_, HostState>, ptr: i32, len: i32| {
+                if let Some(wasmtime::Extern::Memory(mem)) = caller.get_export("memory")
+                    && let (Ok(offset), Ok(size)) = (usize::try_from(ptr), usize::try_from(len))
+                    && size <= 4096
+                {
+                    let mut buf = vec![0_u8; size];
+                    if mem.read(&caller, offset, &mut buf).is_ok() {
+                        let msg = String::from_utf8_lossy(&buf);
+                        tracing::info!(plugin = %caller.data().plugin_id, "{msg}");
+                    }
+                }
+            },
+        )
+        .map_err(|error| PluginError::Runtime(format!("linker setup: {error}")))?;
+    linker
+        .func_wrap(
+            "env",
+            "acloud_host_call",
+            |mut caller: wasmtime::Caller<'_, HostState>,
+             op_ptr: i32,
+             op_len: i32,
+             req_ptr: i32,
+             req_len: i32|
+             -> i64 {
+                let bridge = caller.data().bridge.clone();
+                run_trampoline(&mut caller, bridge, op_ptr, op_len, req_ptr, req_len)
+            },
+        )
+        .map_err(|error| PluginError::Runtime(format!("linker host_call setup: {error}")))?;
+    Ok(linker)
 }
 
 fn write_guest(

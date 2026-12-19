@@ -60,7 +60,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const previewAbort = useRef<AbortController | null>(null)
 
-  const refresh = () => router.reload({ only: ['store', 'pluginApps', 'access'] })
+  const refresh = () => router.reload({ only: ['store', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
 
   const closePreview = () => {
     previewAbort.current?.abort()
@@ -126,7 +126,8 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   }
 
   const toggle = async (item: PluginCatalogItemView, enabled: boolean) => {
-    if (item.builtin) return
+    const toggleableFirstParty = item.builtin && item.author === 'a-cloud-dev/plugins'
+    if (item.builtin && !toggleableFirstParty) return
     patch({ busyId: item.id })
     try {
       const updated = await storeApi.toggle(item.id, enabled)

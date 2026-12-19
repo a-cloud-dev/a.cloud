@@ -3569,3 +3569,20 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
+
+[[feature]]
+id = "plugins.filetype-editors-and-host-api"
+area = "plugins"
+title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and 1-click Wiki/Projects store toggle"
+status = "done"
+endpoints = [
+  "GET /files/{id}/edit/{plugin}",
+  "PUT /files/{id}/plugin-bytes",
+]
+tests = [
+  "server/tests/plugins_editor_and_host_api.rs::markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files",
+  "server/tests/plugins_editor_and_host_api.rs::wiki_and_projects_suite_plugins_toggle_in_store_with_one_click",
+]
+[feature.ui]
+route = "/files/{id}/edit/{plugin}"
+control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"

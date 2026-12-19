@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use acloud_api::{PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::instance::InstanceChange;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
     InstallOptions, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
@@ -16,7 +17,7 @@ use laravel::validation::Valid;
 use serde_json::{Value, json};
 
 use crate::http::handlers::admin_store_views::{
-    build_detail_view, build_store_view, installed_view,
+    build_detail_view, build_store_view, builtin_views, installed_view,
 };
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -183,12 +184,41 @@ pub async fn upload(
 }
 
 pub async fn toggle(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
+    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ToggleInput>,
 ) -> Result<Json<PluginCatalogItemView>> {
+    if matches!(id.as_str(), "wiki" | "projects") {
+        let current = cloud.instance.read().await?;
+        let mut disabled = current.disabled_apps;
+        disabled.retain(|entry| entry != &id);
+        if !input.enabled {
+            disabled.push(id.clone());
+        }
+        let updated = cloud
+            .instance
+            .update(
+                account.user.id,
+                &InstanceChange {
+                    name: current.name,
+                    language: current.language,
+                    start_page: current.start_page,
+                    disabled_apps: disabled,
+                    links_enabled: current.links_enabled,
+                    link_expiry_days: current.link_expiry_days,
+                    link_password_required: current.link_password_required,
+                },
+            )
+            .await?;
+        let view = builtin_views(&updated.disabled_apps, &resolved.snapshot)
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        return Ok(Json(view));
+    }
     let record = cloud.plugins.set_enabled(&id, input.enabled).await?;
     let _ = manager.reload_plugin(&id).await;
     let cfgs = cloud.plugins.list_configs(&id, "instance", "").await?;

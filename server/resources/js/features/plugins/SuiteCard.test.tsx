@@ -74,7 +74,8 @@ test('renders first-party plugin card with hero screenshot, video badge, and pre
 
   expect(html).toContain('Projects')
   expect(html).toContain('v1.0.0')
-  expect(html).toContain('a-cloud-dev/plugins')
+  expect(html).toContain('First-party plugin')
+  expect(html).toContain('role="switch"')
   expect(html).toContain('/suite-plugins/projects/assets/icon.svg')
   expect(html).toContain('/suite-plugins/projects/docs/board.webp')
   expect(html).toContain('href="/projects"')

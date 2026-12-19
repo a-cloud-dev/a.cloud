@@ -14,11 +14,12 @@ use tokio::io::AsyncReadExt;
 
 use crate::capability::CapabilityGuard;
 use crate::error::{PluginError, Result};
+use crate::host_api::HostBridge;
 use crate::http_sidecar::HttpSidecar;
 use crate::manifest::PluginManifest;
 use crate::package::{ExtractedPackage, verify_and_extract};
 use crate::registry::RegistryClient;
-use crate::wasm::{DEFAULT_FUEL, WasmHost};
+use crate::wasm::{DEFAULT_FUEL, WasmCall, WasmHost};
 
 #[derive(Clone, Debug, Default)]
 pub struct InstallOptions {
@@ -292,18 +293,40 @@ impl PluginManager {
                 .invoke(worker_url, plugin_id, action, payload, &trust.zone_id)
                 .await;
         }
-        let wasm_bytes = loaded
-            .wasm
-            .as_deref()
-            .ok_or_else(|| PluginError::Runtime("plugin has no wasm module".to_owned()))?;
-        let data = self.wasm.call_action(
-            plugin_id,
-            &loaded.record.package_sha256,
-            wasm_bytes,
-            action,
-            payload,
-            DEFAULT_FUEL,
-        )?;
+        self.invoke_wasm(loaded, guard, plugin_id, action, payload)
+            .await
+    }
+
+    async fn invoke_wasm(
+        &self,
+        loaded: Arc<LoadedPlugin>,
+        guard: CapabilityGuard,
+        plugin_id: &str,
+        action: &str,
+        payload: &Value,
+    ) -> Result<PluginActionResponse> {
+        if loaded.wasm.is_none() {
+            return Err(PluginError::Runtime("plugin has no wasm module".to_owned()));
+        }
+        let bridge = HostBridge::new(self.cloud.clone(), plugin_id.to_owned(), guard);
+        let wasm = self.wasm.clone();
+        let pid = plugin_id.to_owned();
+        let act = action.to_owned();
+        let body = payload.clone();
+        let data = tokio::task::spawn_blocking(move || {
+            let wasm_bytes = loaded.wasm.as_deref().unwrap_or(&[]);
+            wasm.call_with(WasmCall {
+                plugin_id: &pid,
+                sha256: &loaded.record.package_sha256,
+                wasm_bytes,
+                action: &act,
+                payload: &body,
+                fuel: DEFAULT_FUEL,
+                bridge: Some(bridge),
+            })
+        })
+        .await
+        .map_err(|error| PluginError::Runtime(format!("wasm worker join: {error}")))??;
         Ok(PluginActionResponse {
             ok: true,
             message: None,
@@ -342,19 +365,6 @@ impl PluginManager {
             latency_ms: 0,
             message: "Built-in module active".to_owned(),
         })
-    }
-
-    pub async fn read_asset(&self, plugin_id: &str, version: &str, path: &str) -> Result<Vec<u8>> {
-        let clean = crate::package::sanitize_entry_path(path)?;
-        let loaded = self.load_or_get(plugin_id).await?;
-        if loaded.record.version != version {
-            return Err(PluginError::NotFound(format!("{plugin_id}@{version}")));
-        }
-        loaded
-            .files
-            .get(&clean)
-            .cloned()
-            .ok_or_else(|| PluginError::NotFound(clean))
     }
 
     fn put_loaded(&self, record: InstalledPlugin, extracted: ExtractedPackage) {

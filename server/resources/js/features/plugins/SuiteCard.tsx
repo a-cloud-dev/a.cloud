@@ -53,8 +53,8 @@ export function SuiteCard({ item, busy, onToggle, onConfigure, onRemove, onPrevi
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {item.builtin ? (
-            <StatusChip tone="neutral" label={isFirstParty ? item.author : t('admin.store.builtin')} />
+          {item.builtin && !isFirstParty ? (
+            <StatusChip tone="neutral" label={t('admin.store.builtin')} />
           ) : (
             <Switch
               label={t('admin.sso.enabled')}

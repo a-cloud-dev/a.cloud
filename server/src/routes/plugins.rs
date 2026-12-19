@@ -1,7 +1,7 @@
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{LimitBody, Throttle};
 use laravel::prelude::*;
 
-use crate::http::handlers::plugin_runtime;
+use crate::http::handlers::{plugin_editor, plugin_runtime};
 
 pub fn public(route: &mut Router) {
     route.get(
@@ -26,4 +26,8 @@ pub fn authenticated(route: &mut Router) {
     route.get("/plugins/slots", plugin_runtime::slots);
     route.get("/plugins/links", plugin_runtime::links);
     route.get("/files/mounts", plugin_runtime::mounts);
+    route.get("/files/{id}/edit/{plugin}", plugin_editor::show);
+    route
+        .put("/files/{id}/plugin-bytes", plugin_editor::save)
+        .middleware(LimitBody::megabytes(32));
 }

@@ -76,4 +76,11 @@ export const enAdminPlatform = {
   'admin.store.saveFailed': 'Could not save plugin settings.',
   'admin.store.loadFailed': 'Could not load plugin details.',
   'admin.store.secretStored': 'A secret is already stored (leave blank to keep it)',
+  'admin.store.editor.back': 'Files',
+  'admin.store.editor.save': 'Save',
+  'admin.store.editor.saved': 'Saved',
+  'admin.store.editor.unsaved': 'Unsaved changes',
+  'admin.store.editor.readOnly': 'Read-only',
+  'admin.store.editor.loadFailed': 'Could not load file content.',
+  'admin.store.editor.saveFailed': 'Could not save file.',
 } as const

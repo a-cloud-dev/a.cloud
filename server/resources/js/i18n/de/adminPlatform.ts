@@ -76,4 +76,11 @@ export const deAdminPlatform = {
   'admin.store.saveFailed': 'Plugin-Einstellungen konnten nicht gespeichert werden.',
   'admin.store.loadFailed': 'Plugin-Details konnten nicht geladen werden.',
   'admin.store.secretStored': 'Ein Geheimnis ist gespeichert (leer lassen, um es zu behalten)',
+  'admin.store.editor.back': 'Dateien',
+  'admin.store.editor.save': 'Speichern',
+  'admin.store.editor.saved': 'Gespeichert',
+  'admin.store.editor.unsaved': 'Ungespeichert',
+  'admin.store.editor.readOnly': 'Schreibgeschützt',
+  'admin.store.editor.loadFailed': 'Dateiinhalt konnte nicht geladen werden.',
+  'admin.store.editor.saveFailed': 'Datei konnte nicht gespeichert werden.',
 } as const

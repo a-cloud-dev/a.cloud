@@ -1,7 +1,7 @@
 import { appSearchHref, wantsEverywhere } from '@/features/search/light'
 import { useReducer, useRef } from 'react'
 import { router, usePage } from '@inertiajs/react'
-import type { FileEntry } from '@/types/api'
+import type { FileEntry, PluginEditorView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { withQuery } from '@/http/url'
 import { useT } from '@/i18n'
@@ -20,7 +20,17 @@ const MIN_QUERY = 2
 const DEBOUNCE_MS = 180
 type Found = { q: string; entries: FileEntry[] }
 
-function Results({ q, entries, active }: { q: string; entries: readonly FileEntry[] | null; active: number }) {
+function Results({
+  q,
+  entries,
+  active,
+  pluginEditors,
+}: {
+  q: string
+  entries: readonly FileEntry[] | null
+  active: number
+  pluginEditors: readonly PluginEditorView[]
+}) {
   const t = useT()
   if (entries === null) {
     return (
@@ -35,7 +45,7 @@ function Results({ q, entries, active }: { q: string; entries: readonly FileEntr
     <ul role="listbox" aria-label={t('search.suggestions')} className="p-0">
       {entries.map((entry, index) => (
         <li key={entry.id} id={`suggest-${entry.id}`} role="option" aria-selected={active === index}>
-          <RowButton tabIndex={-1} className={cn('h-9 rounded-none px-3', active === index && 'bg-accent')} onClick={() => openEntry(entry)}>
+          <RowButton tabIndex={-1} className={cn('h-9 rounded-none px-3', active === index && 'bg-accent')} onClick={() => openEntry(entry, pluginEditors)}>
             <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} size={20} />
             <span className="truncate font-medium">{entry.name}</span>
             <span className="ml-auto truncate text-xs text-muted-foreground">{entry.owner.displayName}</span>
@@ -71,7 +81,7 @@ export function SearchBox() {
     const chosen = known[state.active]
     if (chosen) {
       dispatch({ type: 'close' })
-      openEntry(chosen)
+      openEntry(chosen, props.pluginEditors ?? [])
       return
     }
     if (q) {
@@ -115,7 +125,7 @@ export function SearchBox() {
       />
       {showResults ? (
         <div id="search-results" className="absolute inset-x-0 top-full z-20 overflow-hidden rounded-b-lg border border-t-0 border-border bg-popover py-1 shadow-md">
-          <Results q={debounced} entries={loaded} active={state.active} />
+          <Results q={debounced} entries={loaded} active={state.active} pluginEditors={props.pluginEditors ?? []} />
         </div>
       ) : null}
     </div>

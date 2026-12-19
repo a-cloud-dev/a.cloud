@@ -156,10 +156,10 @@ pub use office::*;
 pub use plugins::{
     CreateRegistryRequest, InstallPluginRequest, PluginActionRequest, PluginActionResponse,
     PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginDetailView,
-    PluginEntityLinkView, PluginEntityLinksResponse, PluginGrantView, PluginMountView,
-    PluginMountsResponse, PluginNavItem, PluginRegistryView, PluginRuntime, PluginSlotMode,
-    PluginSlotView, PluginSlotsResponse, PluginStatus, PluginStoreView,
-    PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
+    PluginEditorPageView, PluginEditorView, PluginEntityLinkView, PluginEntityLinksResponse,
+    PluginGrantView, PluginMountView, PluginMountsResponse, PluginNavItem, PluginRegistryView,
+    PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse, PluginStatus,
+    PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
     export_plugin_types,
 };
 pub use projects::*;

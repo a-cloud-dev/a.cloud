@@ -1,8 +1,8 @@
-use acloud_api::{PluginNavItem, PluginSlotView, ResourceAccess};
+use acloud_api::{PluginEditorView, PluginNavItem, PluginSlotView, ResourceAccess};
 use acloud_core::access::{AccessDecision, TargetKind, TrustContext, ZoneSnapshot, decide};
 use acloud_core::plugins::InstalledPlugin;
 
-use crate::error::Result;
+use crate::error::{PluginError, Result};
 use crate::manager::PluginManager;
 use crate::manifest::PluginManifest;
 
@@ -56,6 +56,38 @@ impl PluginManager {
         items
     }
 
+    pub fn active_editors(
+        &self,
+        snapshot: &ZoneSnapshot,
+        trust: &TrustContext,
+    ) -> Vec<PluginEditorView> {
+        let Ok(guard) = self.loaded.read() else {
+            return Vec::new();
+        };
+        let mut editors = Vec::new();
+        for loaded in guard.values() {
+            if !loaded.record.enabled || loaded.manifest.contributes.editors.is_empty() {
+                continue;
+            }
+            let decision = decide(snapshot, trust, TargetKind::Plugin, &loaded.manifest.id);
+            let access = match decision {
+                AccessDecision::Allowed => ResourceAccess::Available,
+                AccessDecision::Hidden { .. } => continue,
+                AccessDecision::Locked {
+                    required_zone,
+                    zone_label,
+                    ..
+                } => ResourceAccess::ZoneRestricted {
+                    required_zone,
+                    zone_label,
+                },
+            };
+            editors.extend(loaded.manifest.editor_views(&access));
+        }
+        editors.sort_by(|a, b| a.title.cmp(&b.title));
+        editors
+    }
+
     pub async fn slots_for_target(
         &self,
         target: &str,
@@ -85,5 +117,18 @@ impl PluginManager {
             }
         }
         Ok(out)
+    }
+
+    pub async fn read_asset(&self, plugin_id: &str, version: &str, path: &str) -> Result<Vec<u8>> {
+        let clean = crate::package::sanitize_entry_path(path)?;
+        let loaded = self.load_or_get(plugin_id).await?;
+        if loaded.record.version != version {
+            return Err(PluginError::NotFound(format!("{plugin_id}@{version}")));
+        }
+        loaded
+            .files
+            .get(&clean)
+            .cloned()
+            .ok_or_else(|| PluginError::NotFound(clean))
     }
 }

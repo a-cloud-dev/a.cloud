@@ -15,13 +15,15 @@ import type { Suggestion } from './types'
 export function FileSuggestions({ files, grid = false }: { files: readonly Suggestion[]; grid?: boolean }) {
   const t = useT()
   const locale = useLocale()
-  const me = usePage().props.me
+  const { props } = usePage()
+  const me = props.me
+  const pluginEditors = props.pluginEditors ?? []
   const now = new Date(useNowSeconds() * 1000)
   if (grid) {
     return (
       <TileGrid>
         {files.map((suggestion) => (
-          <Tile key={suggestion.entry.id} onClick={() => openEntry(suggestion.entry)}>
+          <Tile key={suggestion.entry.id} onClick={() => openEntry(suggestion.entry, pluginEditors)}>
             <FileTypeIcon mime={suggestion.entry.mime} name={suggestion.entry.name} isDir={false} size={20} />
             <span className="min-w-0">
               <span className="block truncate font-medium">{suggestion.entry.name}</span>
@@ -46,9 +48,9 @@ export function FileSuggestions({ files, grid = false }: { files: readonly Sugge
         {files.map((suggestion) => {
           const { entry } = suggestion
           return (
-            <TableRow key={entry.id} onClick={() => openEntry(entry)} className="h-9 cursor-default hover:bg-accent">
+            <TableRow key={entry.id} onClick={() => openEntry(entry, pluginEditors)} className="h-9 cursor-default hover:bg-accent">
               <TableCell className="max-w-0 w-full">
-                <Link href={entryHref(entry)} onClick={(event) => event.stopPropagation()} className="flex min-w-0 items-center gap-3 text-foreground no-underline">
+                <Link href={entryHref(entry, pluginEditors)} onClick={(event) => event.stopPropagation()} className="flex min-w-0 items-center gap-3 text-foreground no-underline">
                   <FileTypeIcon mime={entry.mime} name={entry.name} isDir={false} shared={entry.isShared} size={20} />
                   <span className="truncate font-medium">{entry.name}</span>
                   {entry.isShared ? <span className="inline-flex flex-none text-subtle"><Icon icon={UsersIcon} size={14} /></span> : null}
