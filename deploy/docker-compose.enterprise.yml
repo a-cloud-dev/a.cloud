@@ -1,0 +1,181 @@
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  read_only: true
+  restart: unless-stopped
+
+x-acloud-env: &acloud-env
+  DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/acloud
+  DATA_DIR: /data
+  APP_URL: ${APP_URL:?set APP_URL}
+  APP_KEY: ${APP_KEY:?set APP_KEY}
+  PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
+  MAIL_HOSTNAME: ${MAIL_HOSTNAME:-localhost}
+  DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-24}
+  BLOB_BACKEND: s3
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: ${S3_BUCKET:-acloud-blobs}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+  S3_FORCE_PATH_STYLE: "true"
+  EVENT_BUS_URL: nats://nats:4222
+  ACLOUD_TRUST_ZONE_HEADER: "true"
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12}
+
+services:
+  web-public:
+    <<: *hardening
+    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    command: ["serve", "--roles=chat,mail,plugins", "--zone=public"]
+    depends_on:
+      db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      <<: *acloud-env
+      ACLOUD_ROLES: chat,mail,plugins
+      ACLOUD_ZONE: public
+    ports:
+      - "${PUBLIC_HTTP_BIND:-0.0.0.0}:8080:8080"
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /data:size=128m,uid=65532,gid=65532,mode=0700
+      - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
+    networks:
+      - dmz
+      - backend
+    deploy:
+      replicas: ${PUBLIC_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1g
+          pids: 512
+
+  web-vpn:
+    <<: *hardening
+    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    command: ["serve", "--roles=files,office,projects,wiki,calendar,contacts,admin,plugins", "--zone=vpn"]
+    depends_on:
+      db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      <<: *acloud-env
+      ACLOUD_ROLES: files,office,projects,wiki,calendar,contacts,admin,plugins
+      ACLOUD_ZONE: vpn
+      ACLOUD_PLUGIN_WORKERS: vpn=http://worker-plugins-vpn:8080
+    ports:
+      - "${VPN_HTTP_BIND:-127.0.0.1}:8443:8080"
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /data:size=256m,uid=65532,gid=65532,mode=0700
+      - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
+    networks:
+      - vpn
+      - backend
+    deploy:
+      replicas: ${VPN_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: "4"
+          memory: 2g
+          pids: 1024
+
+  worker-search:
+    <<: *hardening
+    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    command: ["serve", "--roles=worker-search", "--zone=vpn"]
+    depends_on:
+      db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    environment:
+      <<: *acloud-env
+      ACLOUD_ROLES: worker-search
+      ACLOUD_ZONE: vpn
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /data:size=128m,uid=65532,gid=65532,mode=0700
+      - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
+    networks:
+      - backend
+
+  worker-plugins-vpn:
+    <<: *hardening
+    image: ${ACLOUD_IMAGE:-ghcr.io/henryschwerdt/a.cloud:${ACLOUD_VERSION:-latest}}
+    command: ["serve", "--roles=plugins", "--zone=vpn"]
+    depends_on:
+      db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      <<: *acloud-env
+      ACLOUD_ROLES: plugins
+      ACLOUD_ZONE: vpn
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /data:size=256m,uid=65532,gid=65532,mode=0700
+      - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
+    networks:
+      - vpn
+      - backend
+
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-m", "8222"]
+    restart: unless-stopped
+    networks:
+      - backend
+
+  minio:
+    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    networks:
+      - backend
+
+  db:
+    image: ${ACLOUD_DB_IMAGE:-ghcr.io/henryschwerdt/a.cloud-db:${ACLOUD_VERSION:-latest}}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: acloud
+      POSTGRES_DB: acloud
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acloud -d acloud"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
+volumes:
+  pg_data:
+  minio_data:
+
+networks:
+  dmz:
+  vpn:
+    internal: false
+  backend:
+    internal: true
