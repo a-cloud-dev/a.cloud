@@ -1,7 +1,7 @@
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, URL } from 'node:url'
 import { writeFile } from 'node:fs/promises'
 
 const entry = fileURLToPath(new URL('./main.tsx', import.meta.url))
