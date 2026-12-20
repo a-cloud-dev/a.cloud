@@ -36,7 +36,7 @@ fn safe(path: &str) -> bool {
                 && !part.starts_with(['.', '-'])
                 && part
                     .chars()
-                    .all(|c| c.is_alphanumeric() || " _-.".contains(c))
+                    .all(|c| c.is_alphanumeric() || " _-.()".contains(c))
         })
         && matches!(
             Path::new(&path.to_lowercase())
@@ -70,6 +70,13 @@ fn logs(dir: &Path) -> io::Result<String> {
 }
 
 impl Request {
+    pub fn unsupported_path(&self) -> Option<&str> {
+        self.files
+            .iter()
+            .find(|f| !safe(&f.path))
+            .map(|f| f.path.as_str())
+    }
+
     pub fn valid(&self) -> bool {
         let mut names = HashSet::new();
         matches!(self.engine.as_str(), "pdflatex" | "xelatex" | "lualatex")
@@ -178,6 +185,7 @@ mod tests {
     fn only_project_paths() {
         for name in [
             "main.tex",
+            "chapter (1).ltx",
             "chapters/a file.tex",
             "styles/article.cls",
             "refs.bib",

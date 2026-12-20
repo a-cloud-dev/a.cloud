@@ -105,8 +105,8 @@ pub fn execute(tool: &str) -> io::Result<()> {
 
 #[cfg(target_os = "linux")]
 use landlock::{
-    ABI, Access, AccessFs, AccessNet, PathBeneath, PathFd, Ruleset, RulesetAttr,
-    RulesetCreatedAttr, RulesetStatus, Scope,
+    ABI, Access, AccessFs, AccessNet, CompatLevel, Compatible, PathBeneath, PathFd, Ruleset,
+    RulesetAttr, RulesetCreatedAttr, RulesetStatus, Scope,
 };
 
 #[cfg(target_os = "linux")]
@@ -122,13 +122,18 @@ fn restrict(executable: &Path, tool: &str) -> io::Result<()> {
         | AccessFs::RemoveDir
         | AccessFs::Refer;
     let mut rules = Ruleset::default()
-        .handle_access(AccessFs::from_all(abi))
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessFs::from_all(ABI::V4))
+        .and_then(|r| r.handle_access(AccessNet::from_all(ABI::V4)))
+        .and_then(|r| {
+            r.set_compatibility(CompatLevel::BestEffort)
+                .handle_access(AccessFs::from_all(abi))
+        })
         .and_then(|r| r.handle_access(AccessNet::from_all(abi)))
         .and_then(|r| r.scope(Scope::from_all(abi)))
         .and_then(Ruleset::create)
         .map_err(io::Error::other)?;
-    for path in READ_PATHS {
-        let path = *path;
+    for &path in READ_PATHS {
         let p = Path::new(path);
         if !p.exists() {
             continue;

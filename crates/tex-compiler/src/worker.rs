@@ -70,6 +70,12 @@ async fn process(cache: &Mutex<Cache>, packet: Value) -> io::Result<Value> {
     let Ok(request) = serde_json::from_value::<Request>(packet["request"].clone()) else {
         return Ok(failure("Invalid compiler request"));
     };
+    if let Some(path) = request.unsupported_path() {
+        return Ok(failure(&format!(
+            "Unsupported TeX project path: {}",
+            path.chars().take(250).collect::<String>()
+        )));
+    }
     if scope.is_empty() || scope.len() > 256 || !request.valid() {
         return Ok(failure("Invalid TeX project, size or engine"));
     }
@@ -106,12 +112,16 @@ async fn respond(mut stream: UnixStream, cache: Arc<Mutex<Cache>>) -> io::Result
     timeout(Duration::from_secs(4), wire::write(&mut stream, &reply)).await?
 }
 
-pub async fn serve() -> io::Result<()> {
-    crate::sandbox::probe().await?;
-    let socket = PathBuf::from(
+pub fn socket() -> io::Result<PathBuf> {
+    Ok(PathBuf::from(
         std::env::var_os("TEX_COMPILER_SOCKET")
             .ok_or_else(|| io::Error::other("TEX_COMPILER_SOCKET missing"))?,
-    );
+    ))
+}
+
+pub async fn serve() -> io::Result<()> {
+    crate::sandbox::probe().await?;
+    let socket = socket()?;
     if socket
         .symlink_metadata()
         .is_ok_and(|m| m.file_type().is_socket())

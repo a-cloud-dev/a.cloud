@@ -2,7 +2,8 @@ services:
   acloud:
     depends_on:
       tex:
-        condition: service_healthy
+        condition: service_started
+        required: false
     environment:
       TEX_COMPILER_SOCKET: /run/acloud-tex/compile.sock
     volumes:
@@ -29,7 +30,7 @@ services:
     tmpfs:
       - /tmp:size=512m,mode=1777
     healthcheck:
-      test: [CMD-SHELL, "test -S /run/acloud-tex/compile.sock"]
+      test: [CMD, "/usr/local/bin/acloud-tex-compiler", "--health"]
       interval: 5s
       timeout: 3s
       retries: 20

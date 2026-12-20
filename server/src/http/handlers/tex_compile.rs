@@ -65,6 +65,11 @@ pub(super) async fn enabled(cloud: &Cloud) -> Result<bool> {
         .any(|entry| entry.key == "server_tex_enabled" && entry.value_ciphertext == "true"))
 }
 
+fn main_document(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".tex") || lower.ends_with(".ltx")
+}
+
 async fn authorize_project(cloud: &Cloud, user: i64, id: i64, input: &CompileInput) -> Result<()> {
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;
@@ -82,9 +87,7 @@ async fn authorize_project(cloud: &Cloud, user: i64, id: i64, input: &CompileInp
             return Err(Failure::invalid("files", "project_too_large"));
         }
     }
-    if !paths.contains(input.main_file.as_str())
-        || !input.main_file.to_ascii_lowercase().ends_with(".tex")
-    {
+    if !paths.contains(input.main_file.as_str()) || !main_document(&input.main_file) {
         return Err(Failure::invalid("mainFile", "invalid_path"));
     }
     match project_of(cloud, user, &entry).await? {
@@ -100,11 +103,7 @@ async fn authorize_project(cloud: &Cloud, user: i64, id: i64, input: &CompileInp
             }
         }
         None => {
-            if paths.len() != 1
-                || input.main_file != "main.tex"
-                || ![".tex", ".ltx"]
-                    .iter()
-                    .any(|extension| entry.node.name.to_ascii_lowercase().ends_with(extension))
+            if paths.len() != 1 || input.main_file != "main.tex" || !main_document(&entry.node.name)
             {
                 return Err(Failure::invalid("files", "invalid_path"));
             }
