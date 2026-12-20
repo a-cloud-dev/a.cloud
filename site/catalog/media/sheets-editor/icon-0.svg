@@ -1,0 +1,7 @@
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ns0:rect x="2" y="2" width="60" height="60" rx="17" fill="#E2F4E9" />
+  <ns0:rect x="11" y="15" width="42" height="35" rx="8" fill="#197345" />
+  <ns0:path d="M18 28h28v13a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2Z" fill="#72BC91" />
+  <ns0:path d="M18 24a2 2 0 0 1 2-2h24a2 2 0 0 1 2 2v3H18Z" fill="#B9E6C9" />
+  <ns0:path d="M27 29v12m9-12v12m-16-6h24" stroke="#E7FAED" stroke-width="2.1" stroke-linecap="round" />
+</ns0:svg>

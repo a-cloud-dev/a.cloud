@@ -1,0 +1,6 @@
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ns0:rect x="2" y="2" width="60" height="60" rx="17" fill="#EFE9FE" />
+  <ns0:rect x="12" y="15" width="40" height="34" rx="8" fill="#6545B1" />
+  <ns0:path d="M12 41h40a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8Z" fill="#8462D1" />
+  <ns0:path d="M18 23h17v4h-6v12h-5V27h-6zm17 4h4l3 4 3-4h5l-6 7 6 6h-5l-3-4-3 4h-4l5-6Z" fill="#F1E9FF" />
+</ns0:svg>
