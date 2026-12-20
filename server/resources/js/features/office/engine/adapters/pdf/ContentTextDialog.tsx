@@ -1,4 +1,4 @@
-import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FilePenLineIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
@@ -6,134 +6,128 @@ import { Callout } from '@/ui/Callout'
 import { Dialog } from '@/ui/Dialog'
 import { PlainSelect, TextField } from '@/ui/Fields'
 import { ToolbarButton } from '@/ui/kit'
+import type { EngineSession } from '@/ui/editor/engine/session'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { runCommand } from '@/ui/editor/model/run'
-import { canEditContentText, LIST_TEXT_LINES, parseSourceLines, replacementOf, REPLACE_TEXT_LINE, type SourceLines, validReplacement } from './contentText'
-import { useCurrentPage } from './usePdfView'
+import { canEditContentText, CONTENT_TEXT_PANEL, replacementOf, REPLACE_TEXT_LINE, type SourceLine, type SourceLines, validReplacement } from './contentText'
 
-type Lookup =
-  | { status: 'loading' | 'unavailable' | 'stale'; page: number }
-  | { status: 'ready'; page: number; ticket: SourceLines; selected: number | null; draft: string; phase: 'idle' | 'applying' | 'rejected' }
-
-export function ContentTextTool({ session, readOnly, collab }: AdapterContext) {
-  const t = useT()
-  const trigger = useRef<HTMLButtonElement>(null)
+export function useTextEditAvailable({ session, readOnly, collab }: Pick<AdapterContext, 'session' | 'readOnly' | 'collab'>) {
   const commands = useSyncExternalStore(session.subscribe, session.commands)
-  const { revision } = useSyncExternalStore(session.subscribe, session.state)
-  const currentPage = useCurrentPage(session) - 1
-  const pickerId = useId()
-  const request = useRef(0)
+  return canEditContentText(commands, readOnly, collab) && !session.trapped
+}
+
+const tools = new WeakMap<EngineSession, HTMLButtonElement>()
+
+export function focusTextTool(session: EngineSession) {
+  tools.get(session)?.focus({ preventScroll: true })
+}
+
+export function ContentTextTool(props: AdapterContext) {
+  const t = useT()
+  const available = useTextEditAvailable(props)
+  const active = props.panel === CONTENT_TEXT_PANEL
+  return available ? (
+    <ToolbarButton ref={(button) => { if (button) tools.set(props.session, button); else tools.delete(props.session) }} data-pdf-edit-text label={t('office.pdf.contentText.title')} text={t('office.pdf.contentText.title')}
+      icon={FilePenLineIcon} pressed={active} disabled={props.session.view().pages.length === 0}
+      onClick={() => props.setPanel?.(active ? null : CONTENT_TEXT_PANEL)}
+      onKeyDown={(event) => { if (active && event.key === 'Escape') props.setPanel?.(null) }} />
+  ) : null
+}
+
+type EditState = { id: number | undefined; phase: 'idle' | 'applying' | 'rejected'; draft: string }
+
+export function useTextReplacement({ session, readOnly, collab }: Pick<AdapterContext, 'session' | 'readOnly' | 'collab'>, ticket: SourceLines, line: SourceLine | undefined, close: () => void) {
+  const [draft, set] = useState<EditState | null>(null)
+  const state: EditState = draft && draft.id === line?.line ? draft : { id: line?.line, phase: 'idle', draft: line?.text ?? '' }
   const applying = useRef(false)
-  const [lookup, setLookup] = useState<Lookup | null>(null)
-
-  if (!canEditContentText(commands, readOnly, collab) || session.trapped) return null
-
-  const load = async (page: number) => {
-    const generation = ++request.current
-    const askedRevision = session.state().revision
-    setLookup({ status: 'loading', page })
-    const found = await session.query(LIST_TEXT_LINES, { page })
-    if (request.current !== generation) return
-    if (session.state().revision !== askedRevision) {
-      setLookup({ status: 'stale', page })
-      return
-    }
-    const ticket = parseSourceLines(found, page, askedRevision)
-    setLookup(ticket ? { status: 'ready', page, ticket, selected: null, draft: '', phase: 'idle' } : { status: 'unavailable', page })
-  }
-
-  const close = () => {
-    if (applying.current) return
-    request.current += 1
-    setLookup(null)
-  }
-
-  const form = lookup?.status === 'ready' ? lookup : null
-  const stale = lookup?.status === 'stale' || (form !== null && form.ticket.revision !== revision)
-  const line = form?.ticket.lines.find((entry) => entry.line === form.selected)
-  const busy = form?.phase === 'applying'
-  const ready = Boolean(form && line && validReplacement(line.text, form.draft) && !stale && !busy)
+  const { revision } = useSyncExternalStore(session.subscribe, session.state)
+  const stale = revision !== ticket.revision
+  const busy = state.phase === 'applying'
+  const ready = Boolean(line && validReplacement(line.text, state.draft) && !busy && !stale)
   const apply = async () => {
-    if (!form || !line || !ready || applying.current ||
-      !canEditContentText(session.commands(), readOnly, collab) ||
-      form.ticket.revision !== session.state().revision) return
+    if (!line || !ready || applying.current ||
+      !canEditContentText(session.commands(), readOnly, collab) || ticket.revision !== session.state().revision) return
     applying.current = true
-    setLookup({ ...form, phase: 'applying' })
+    set({ ...state, phase: 'applying' })
     let accepted = false
     try {
-      accepted = await runCommand(session, REPLACE_TEXT_LINE, replacementOf(form.ticket, line, form.draft))
+      accepted = await runCommand(session, REPLACE_TEXT_LINE, replacementOf(ticket, line, state.draft))
     } catch {
       accepted = false
     } finally {
       applying.current = false
-      if (accepted && session.state().revision > form.ticket.revision) close()
-      else setLookup({ ...form, phase: 'rejected' })
+      if (accepted && session.state().revision > ticket.revision) close()
+      else set({ ...state, phase: 'rejected' })
     }
   }
+  return { ...state, stale, busy, ready, apply, setDraft: (draft: string) => set({ id: line?.line, phase: 'idle', draft }) }
+}
 
+type Replacement = ReturnType<typeof useTextReplacement>
+
+export function TextReplacementField({ line, replacement, initialFocus }: { line: SourceLine; replacement: Replacement; initialFocus?: boolean }) {
+  const t = useT()
   return (
     <>
-      <ToolbarButton ref={trigger} label={t('office.pdf.contentText.title')} text={t('office.pdf.contentText.title')} icon={FilePenLineIcon} disabled={session.view().pages.length === 0} onClick={() => void load(currentPage)} />
-      {lookup ? (
-        <Dialog
-          open
-          onOpenChange={(open) => { if (!open) close() }}
-          title={t('office.pdf.contentText.title')}
-          description={t('office.pdf.contentText.description', { n: lookup.page + 1 })}
-          closeLabel={t('common.close')}
-          returnFocus={() => trigger.current?.focus()}
-          width={520}
-          actions={
-            <>
-              <Button disabled={busy} onClick={close}>{t('office.pdf.cancel')}</Button>
-              {stale || lookup.status === 'unavailable'
-                ? <Button variant="filled" disabled={busy} onClick={() => void load(currentPage)}>{t('office.pdf.contentText.reload')}</Button>
-                : <Button variant="filled" disabled={!ready} onClick={() => void apply()}>{t('office.pdf.contentText.apply')}</Button>}
-            </>
-          }
-        >
-          <div className="grid gap-3" aria-busy={lookup.status === 'loading' || busy}>
-            {lookup.status === 'loading' ? <p role="status" className="text-sm text-muted-foreground">{t('office.pdf.contentText.loading')}</p> : null}
-            {stale ? <Callout tone="warning">{t('office.pdf.contentText.stale')}</Callout> : null}
-            {lookup.status === 'unavailable' ? <Callout tone="warning">{t('office.pdf.contentText.unavailable')}</Callout> : null}
-            {form?.ticket.lines.length === 0 && !stale ? <Callout>{t('office.pdf.contentText.empty')}</Callout> : null}
-            {form && form.ticket.lines.length > 0 && !stale ? (
-              <>
-                <div className="grid min-w-0 gap-1">
-                  <label htmlFor={pickerId} className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.pick')}</label>
-                  <PlainSelect id={pickerId} className="w-full min-w-0" value={form.selected ?? ''} disabled={busy} onChange={(event) => {
-                    const value = event.target.value
-                    const next = value === '' ? undefined : form.ticket.lines.find((entry) => entry.line === Number(value))
-                    setLookup({ ...form, selected: next?.line ?? null, draft: next?.text ?? '', phase: 'idle' })
-                  }}>
-                    <option value="">{t('office.pdf.contentText.choose')}</option>
-                    {form.ticket.lines.map((entry) => <option key={entry.line} value={entry.line}>{t('office.pdf.contentText.line', { n: entry.line + 1, text: entry.text })}</option>)}
-                  </PlainSelect>
-                </div>
-                {line ? (
-                  <>
-                    <div className="grid gap-1">
-                      <p className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.source')}</p>
-                      <p dir="auto" className="text-sm whitespace-pre-wrap wrap-anywhere">{line.text}</p>
-                    </div>
-                    <TextField
-                      label={t('office.pdf.contentText.replacement')}
-                      helper={t('office.pdf.contentText.rules', { n: line.text.length })}
-                      value={form.draft}
-                      disabled={busy}
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(event) => setLookup({ ...form, draft: event.target.value, phase: 'idle' })}
-                    />
-                    {form.phase === 'rejected' ? <Callout tone="warning">{t('office.pdf.contentText.rejected')}</Callout> : null}
-                  </>
-                ) : null}
-              </>
-            ) : null}
-            <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
-          </div>
-        </Dialog>
-      ) : null}
+      <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules', { n: line.text.length })}
+        value={replacement.draft} disabled={replacement.busy || replacement.stale} onFocus={initialFocus ? (event) => event.currentTarget.select() : undefined} autoComplete="off" spellCheck={false}
+        onChange={(event) => replacement.setDraft(event.target.value)} />
+      {replacement.stale ? <Callout tone="warning">{t('office.pdf.contentText.stale')}</Callout> : null}
+      {!replacement.stale && replacement.phase === 'rejected' ? <Callout tone="warning">{t('office.pdf.contentText.rejected')}</Callout> : null}
     </>
+  )
+}
+
+export function TextReplacementActions({ replacement, cancel }: { replacement: Replacement; cancel: () => void }) {
+  const t = useT()
+  return (
+    <>
+      <Button compact disabled={replacement.busy} onClick={cancel}>{t('office.pdf.cancel')}</Button>
+      <Button compact variant="filled" disabled={!replacement.ready} onClick={() => void replacement.apply()}>{t('office.pdf.contentText.apply')}</Button>
+    </>
+  )
+}
+
+function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
+  context: AdapterContext; ticket: SourceLines; line: SourceLine | undefined; close: () => void; picker: (busy: boolean) => ReactNode; returnFocus: () => void
+}) {
+  const t = useT()
+  const replacement = useTextReplacement(context, ticket, line, close)
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !replacement.busy) close() }}
+      title={t('office.pdf.contentText.title')} description={t('office.pdf.contentText.description', { n: ticket.page + 1 })}
+      closeLabel={t('common.close')} returnFocus={returnFocus} width={480}
+      actions={<TextReplacementActions replacement={replacement} cancel={close} />}>
+      <div className="grid gap-3">
+        {picker(replacement.busy)}
+        {line ? <>
+          <div className="grid gap-1">
+            <p className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.source')}</p>
+            <p dir="auto" className="text-sm whitespace-pre-wrap wrap-anywhere">{line.text}</p>
+          </div>
+          <TextReplacementField line={line} replacement={replacement} />
+        </> : null}
+        <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
+      </div>
+    </Dialog>
+  )
+}
+
+export function ContentTextList({ context, ticket, close, restore }: { context: AdapterContext; ticket: SourceLines; close: () => void; restore: () => void }) {
+  const t = useT()
+  const id = useId()
+  const [selected, choose] = useState('')
+  const line = selected === '' ? undefined : ticket.lines.find((candidate) => candidate.line === Number(selected))
+  return (
+    <ListEditor context={context} ticket={ticket} line={line} close={close} returnFocus={restore}
+      picker={(busy) => (
+        <div className="grid min-w-0 gap-1">
+          <label htmlFor={id} className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.pick')}</label>
+          <PlainSelect id={id} className="w-full min-w-0" value={selected} disabled={busy} onChange={(event) => choose(event.target.value)}>
+            <option value="">{t('office.pdf.contentText.choose')}</option>
+            {ticket.lines.map((entry) => <option key={entry.line} value={entry.line}>{t('office.pdf.contentText.line', { n: entry.line + 1, text: entry.text })}</option>)}
+          </PlainSelect>
+        </div>
+      )} />
   )
 }

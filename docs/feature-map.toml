@@ -3403,6 +3403,20 @@ route = "/office/{id}"
 control = "Page rail, page view and ribbon of the PDF editor"
 
 [[feature]]
+id = "editor.pdf-native-source-text"
+area = "editing"
+title = "Edit existing compatible PDF text directly on the rendered page"
+status = "done"
+endpoints = ["PUT /office/{id}/bytes"]
+tests = [
+  "crates/editor/host/tests/pdf_native_text.rs::view_rect_is_opt_in_and_matches_real_raster_on_rotated_offset_crops",
+  "server/resources/e2e/editor-pdf-source-text-drive.spec.ts::Drive saves replacement of existing PDF page text without losing a neighboring line",
+]
+[feature.ui]
+route = "/office/{id}"
+control = "PDF Edit text mode, in-context line editor and accessible line-list fallback"
+
+[[feature]]
 id = "editor.pdf-collab"
 area = "editing"
 title = "PDF edits are collaboration operations: comments and form values are anchored, page operations, redaction and comment edits are exclusive under the document lock, and replicas replaying the same log save the same bytes"

@@ -2,6 +2,7 @@
 use crate::EditorError;
 use crate::pdf::{PdfEditor, command_error};
 use pdfcraft_engine::{Document, Edit, Session, TextLine};
+use pdfcraft_render::PageInfo;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -172,10 +173,51 @@ fn verify_replacement(
     Ok(())
 }
 
+fn displayed_rect(info: &PageInfo, rect: [f64; 4]) -> Option<[f64; 4]> {
+    let [left, bottom, right, top] = rect;
+    let [cl, cb, cr, ct] = info.crop.map(f64::from);
+    if !matches!(info.rotation, 0 | 90 | 180 | 270)
+        || ![cl, cb, cr, ct].into_iter().all(f64::is_finite)
+        || cr - cl < 0.001
+        || ct - cb < 0.001
+        || left < cl
+        || right > cr
+        || bottom < cb
+        || top > ct
+    {
+        return None;
+    }
+    let corners = [
+        info.user_to_view_f64(left, bottom),
+        info.user_to_view_f64(left, top),
+        info.user_to_view_f64(right, bottom),
+        info.user_to_view_f64(right, top),
+    ];
+    let ([x0, y0], [x1, y1]) = corners.into_iter().try_fold(
+        ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+        |([min_x, min_y], [max_x, max_y]), [x, y]| {
+            (x.is_finite() && y.is_finite())
+                .then(|| ([min_x.min(x), min_y.min(y)], [max_x.max(x), max_y.max(y)]))
+        },
+    )?;
+    let (page_w, page_h) = (f64::from(info.width), f64::from(info.height));
+    (page_w.is_finite()
+        && page_h.is_finite()
+        && x0 >= 0.0
+        && y0 >= 0.0
+        && x1 <= page_w
+        && y1 <= page_h
+        && x1 > x0
+        && y1 > y0)
+        .then_some([x0, y0, x1 - x0, y1 - y0])
+}
+
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ListArgs {
     page: usize,
+    #[serde(default)]
+    include_view_rects: bool,
 }
 
 #[derive(Deserialize)]
@@ -198,12 +240,18 @@ fn size_and_permission(doc: &Document) -> Result<(), EditorError> {
 
 impl PdfEditor {
     pub(crate) fn list_content_text(&self, params: &Value) -> Result<Value, EditorError> {
-        let ListArgs { page } = ListArgs::deserialize(params).map_err(command_error)?;
+        let ListArgs {
+            page,
+            include_view_rects,
+        } = ListArgs::deserialize(params).map_err(command_error)?;
         let doc = self.document()?;
         size_and_permission(doc)?;
-        if page >= doc.info.pages.len() {
-            return Err(EditorError::Query("PDF page does not exist".into()));
-        }
+        let info = doc
+            .info
+            .pages
+            .get(page)
+            .ok_or_else(|| EditorError::Query("PDF page does not exist".into()))?;
+        let inline = include_view_rects && doc.page_user_units().get(page) == Some(&1.0);
         let source = doc.text_lines(page);
         if source.len() > MAX_PAGE_ROWS {
             return Err(EditorError::Refused(
@@ -215,9 +263,13 @@ impl PdfEditor {
             .enumerate()
             .filter(|(line, row)| compatible(row) && clear_of_neighbors(row, *line, &source))
             .map(|(line, row)| {
-                json!({
+                let mut listed = json!({
                     "line": line, "text": row.text, "baseline": row.baseline(), "rect": row.rect,
-                })
+                });
+                if let Some(rect) = inline.then(|| displayed_rect(info, row.rect)).flatten() {
+                    listed["viewRect"] = json!(rect);
+                }
+                listed
             })
             .collect();
         Ok(json!({ "page": page, "revision": self.revision, "lines": rows }))

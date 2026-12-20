@@ -43,7 +43,7 @@ static COMMANDS: &[Spec] = &[
         "Read editable PDF lines",
         "Document › Native text",
         "",
-        r#"{ "page": number }"#,
+        r#"{ "page": number, "includeViewRects"?: boolean }"#,
         false,
         "local",
     ),

@@ -28,6 +28,7 @@ async function openFromDrive(page: Page): Promise<string> {
 
 async function editTextDialog(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Edit text', exact: true }).click()
+  await page.getByRole('button', { name: 'List of lines', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit text' })
   await expect(dialog.getByRole('combobox', { name: 'Editable line' })).toBeVisible()
   return dialog
@@ -49,11 +50,13 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
   await (await chooser).setFiles({ name, mimeType: 'application/pdf', buffer: helveticaSourcePdf })
   const office = await openFromDrive(page)
 
-  const dialog = await editTextDialog(page)
-  const original = sourceLine(dialog, 1, oldText)
-  await expect(original).toHaveCount(1)
-  await expect(sourceLine(dialog, 2, unaffectedText)).toHaveCount(1)
-  await dialog.getByRole('combobox', { name: 'Editable line' }).selectOption({ label: await original.innerText() })
+  const toolbar = page.getByRole('button', { name: 'Edit text', exact: true })
+  await toolbar.click()
+  const original = page.getByRole('button', { name: `Edit: ${oldText}`, exact: true })
+  await expect(page.getByRole('button', { name: `Edit: ${unaffectedText}`, exact: true })).toBeVisible()
+  await original.focus()
+  await original.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Edit text' })
   const replacement = dialog.getByRole('textbox', { name: 'Replacement text' })
   await expect(replacement).toHaveValue(oldText)
   await replacement.fill(updatedText)
@@ -63,7 +66,7 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
     page.waitForResponse((response) =>
       new URL(response.url()).pathname === `${office}/bytes` && response.request().method() === 'PUT',
     ),
-    apply.click(),
+    replacement.press('Enter'),
   ])
   expect(saved.ok(), `PDF bytes save returned HTTP ${saved.status()}`).toBe(true)
   await expect(dialog).not.toBeVisible()

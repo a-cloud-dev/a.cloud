@@ -63,4 +63,8 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.contentText.apply': 'Textänderung übernehmen',
   'office.pdf.contentText.rejected': 'Die Änderung wurde nicht übernommen. Die Schriftart oder das Layout unterstützt den Ersatztext möglicherweise nicht.',
   'office.pdf.contentText.notRedaction': 'Dies bearbeitet den PDF-Text, schwärzt ihn aber nicht. Früherer Text kann im Dateiverlauf erhalten bleiben.',
+  'office.pdf.contentText.pickOnPage': 'Wähle eine markierte Zeile oder nutze die Liste.',
+  'office.pdf.contentText.openList': 'Zeilenliste',
+  'office.pdf.contentText.done': 'Fertig',
+  'office.pdf.contentText.editLine': 'Bearbeiten: {text}',
 }

@@ -1,9 +1,10 @@
 import type { CommandDescriptor } from '@/ui/editor/engine/types'
 
+export const CONTENT_TEXT_PANEL = 'pdf:edit-source-text'
 export const LIST_TEXT_LINES = 'contentText.lines'
 export const REPLACE_TEXT_LINE = 'contentText.replaceLine'
 
-export type SourceLine = { line: number; text: string; baseline: [number, number] }
+export type SourceLine = { line: number; text: string; baseline: [number, number]; viewRect?: [number, number, number, number] }
 export type SourceLines = { page: number; revision: number; lines: SourceLine[] }
 
 export function canEditContentText(commands: readonly CommandDescriptor[], readOnly: boolean, collab: boolean): boolean {
@@ -37,6 +38,13 @@ export function parseSourceLines(input: unknown, page: number, revision: number)
     !Array.isArray(input.lines) || input.lines.length > 2000 || !input.lines.every(sourceLine) ||
     new Set(input.lines.map((line) => line.line)).size !== input.lines.length) return null
   return { page, revision, lines: input.lines }
+}
+
+export function lineViewRect(line: SourceLine, width: number, height: number) {
+  const box = line.viewRect
+  if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite)) return null
+  const [x, y, w, h] = box
+  return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height ? box : null
 }
 
 export function replacementOf(ticket: SourceLines, line: SourceLine, text: string) {

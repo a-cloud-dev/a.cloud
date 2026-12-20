@@ -61,4 +61,8 @@ export const enOfficePdf = {
   'office.pdf.contentText.apply': 'Apply text change',
   'office.pdf.contentText.rejected': 'The change was not applied. The PDF’s font or layout may not support this replacement.',
   'office.pdf.contentText.notRedaction': 'This edits the PDF text. It is not redaction: earlier text may still exist in the file history.',
+  'office.pdf.contentText.pickOnPage': 'Choose a highlighted line, or use the list.',
+  'office.pdf.contentText.openList': 'List of lines',
+  'office.pdf.contentText.done': 'Done',
+  'office.pdf.contentText.editLine': 'Edit: {text}',
 }

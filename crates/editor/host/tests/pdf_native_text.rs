@@ -7,14 +7,24 @@ use std::error::Error;
 use std::sync::Arc;
 
 fn fixture(font: &str, ops: &str) -> Vec<u8> {
+    fixture_geometry(font, ops, "")
+}
+
+fn fixture_geometry(font: &str, ops: &str, geometry: &str) -> Vec<u8> {
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 220] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_owned(),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 220] {geometry} /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>"
+        ),
         format!("<< /Length {} >>\nstream\n{ops}\nendstream", ops.len()),
         format!("<< /Type /Font /Subtype /Type1 /BaseFont /{font} /Encoding /WinAnsiEncoding >>"),
     ];
-    let mut pdf = String::from("%PDF-1.4\n");
+    let mut pdf = String::from(if geometry.is_empty() {
+        "%PDF-1.4\n"
+    } else {
+        "%PDF-1.7\n"
+    });
     let mut offsets = Vec::new();
     for (i, object) in objects.iter().enumerate() {
         offsets.push(pdf.len());
@@ -168,5 +178,97 @@ fn refuses_unsupported_fonts_forged_target_unsized_replacement_and_non_ascii() -
         "Ref: IIII",
         "Ref: WWWW",
     )?;
+    Ok(())
+}
+
+fn rect(row: &Value, key: &str) -> Result<[f64; 4], Box<dyn Error>> {
+    Ok(serde_json::from_value(row[key].clone())?)
+}
+
+#[test]
+fn view_rect_is_opt_in_and_matches_real_raster_on_rotated_offset_crops() -> Check {
+    for rotation in [0, 90, 180, 270] {
+        let pdf = fixture_geometry(
+            "Courier",
+            "BT /F1 14 Tf 46 145 Td (Original row) Tj ET",
+            &format!("/CropBox [20 35 270 200] /Rotate {rotation}"),
+        );
+        let mut editor = PdfEditor::open("cropped.pdf", &pdf)?;
+        let source = editor.run(LIST, json!({"page": 0}))?;
+        let inline = editor.run(LIST, json!({"page": 0, "includeViewRects": true}))?;
+        let untouched = &source.result["lines"][0];
+        let listed = &inline.result["lines"][0];
+        assert!(!inline.changed);
+        assert!(untouched.get("viewRect").is_none());
+        for key in ["baseline", "rect", "text", "line"] {
+            assert_eq!(untouched[key], listed[key]);
+        }
+        let [l, b, r, t] = rect(listed, "rect")?;
+        let expected = match rotation {
+            90 => [b - 35.0, l - 20.0, t - b, r - l],
+            180 => [270.0 - r, b - 35.0, r - l, t - b],
+            270 => [200.0 - t, 270.0 - r, t - b, r - l],
+            _ => [l - 20.0, 200.0 - t, r - l, t - b],
+        };
+        let [x, y, w, h] = rect(listed, "viewRect")?;
+        for (found, expected) in [x, y, w, h].into_iter().zip(expected) {
+            assert!(
+                (found - expected).abs() < 0.01,
+                "rotation {rotation}: {found} != {expected}"
+            );
+        }
+        let view = editor.view(&json!({}))?;
+        let width = view["pages"][0]["w"].as_f64().ok_or("missing page width")?;
+        let height = view["pages"][0]["h"]
+            .as_f64()
+            .ok_or("missing page height")?;
+        assert!(x + w <= width && y + h <= height);
+        let tile = editor
+            .tile(&json!({"page": 0, "x": 0, "y": 0, "w": width, "h": height, "scale": 1}))?;
+        let mut ink = 0;
+        for (i, p) in tile.rgba.chunks_exact(4).enumerate() {
+            if p[..3].iter().all(|v| *v < 64) {
+                ink += 1;
+                let xx = (i % tile.width as usize) as f64;
+                let yy = (i / tile.width as usize) as f64;
+                assert!(
+                    xx >= x - 1.0 && xx <= x + w + 1.0 && yy >= y - 1.0 && yy <= y + h + 1.0,
+                    "ink at {xx},{yy} outside inline rect: {x},{y},{w},{h}; rotation {rotation}"
+                );
+            }
+        }
+        assert!(ink > 20);
+    }
+    Ok(())
+}
+
+#[test]
+fn nonstandard_user_unit_uses_original_list() -> Check {
+    let pdf = fixture_geometry(
+        "Courier",
+        "BT /F1 14 Tf 46 145 Td (Original row) Tj ET",
+        "/UserUnit 2",
+    );
+    let mut editor = PdfEditor::open("units.pdf", &pdf)?;
+    let normal = editor.run(LIST, json!({"page": 0}))?;
+    assert_eq!(normal.result["lines"][0]["text"], "Original row");
+    let inline = editor.run(LIST, json!({"page": 0, "includeViewRects": true}))?;
+    assert_eq!(normal.result, inline.result);
+    Ok(())
+}
+
+#[test]
+fn crop_clipped_source_is_not_an_inline_hit_target() -> Check {
+    let pdf = fixture_geometry(
+        "Courier",
+        "BT /F1 14 Tf 250 145 Td (Crop crosses this row) Tj ET",
+        "/CropBox [20 35 270 200]",
+    );
+    let mut editor = PdfEditor::open("clipped.pdf", &pdf)?;
+    let normal = editor.run(LIST, json!({"page": 0}))?;
+    assert_eq!(normal.result["lines"][0]["text"], "Crop crosses this row");
+    assert!(rect(&normal.result["lines"][0], "rect")?[2] > 270.0);
+    let inline = editor.run(LIST, json!({"page": 0, "includeViewRects": true}))?;
+    assert_eq!(normal.result, inline.result);
     Ok(())
 }

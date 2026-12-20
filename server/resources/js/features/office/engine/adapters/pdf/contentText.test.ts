@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommandDescriptor } from '@/ui/editor/engine/types'
-import { canEditContentText, LIST_TEXT_LINES, parseSourceLines, replacementOf, REPLACE_TEXT_LINE, validReplacement } from './contentText'
+import { type SourceLine, canEditContentText, lineViewRect, LIST_TEXT_LINES, parseSourceLines, replacementOf, REPLACE_TEXT_LINE, validReplacement } from './contentText'
 
 const command = (id: string, enabled = true): CommandDescriptor => ({
   id, enabled, label: '', location: '', params: '', shortcut: '', disabledReason: null, replayable: false, localOnly: true,
@@ -30,6 +30,18 @@ describe('guarded PDF source text', () => {
     expect(parseSourceLines(result, 2, 18)).toBeNull()
     expect(parseSourceLines({ ...result, lines: [row, row] }, 2, 17)).toBeNull()
     expect(parseSourceLines({ ...result, lines: [{ ...row, baseline: [78, Infinity] }] }, 2, 17)).toBeNull()
+  })
+
+  it('targets only engine-projected rectangles within the visible page and still gives unprojected rows a list fallback', () => {
+    const row: SourceLine & { rect: number[] } = { line: 4, text: 'State: OPEN', baseline: [78, 260], rect: [78, 260, 100, 274] }
+    expect(lineViewRect(row, 200, 320)).toBeNull()
+    expect(lineViewRect({ ...row, viewRect: [78, 46, 22, 14] }, 200, 320)).toEqual([78, 46, 22, 14])
+    const invalid: NonNullable<SourceLine['viewRect']>[] = [[-1, 0, 3, 5], [0, 0, Infinity, 4], [197, 50, 4, 5], [78, 318, 4, 3], [40, 10, 4, 0]]
+    for (const rect of invalid) {
+      expect(lineViewRect({ ...row, viewRect: [...rect] }, 200, 320)).toBeNull()
+    }
+    const result = parseSourceLines({ page: 0, revision: 1, lines: [{ ...row, viewRect: ['bad'] }] }, 0, 1)
+    expect(result?.lines.map((line) => [line.text, lineViewRect(line, 200, 320)])).toEqual([['State: OPEN', null]])
   })
 
   it('requires a changed, equal-length printable source-text replacement', () => {

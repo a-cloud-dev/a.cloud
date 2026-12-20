@@ -8,6 +8,8 @@ import { useSubscription } from '@/ui/hooks/useSubscription'
 import { PAGE_GAP, layoutPages, pageAtOffset, visibleSlots } from '@/ui/editor/viewport/layout'
 import { PageFrame } from '@/ui/editor/viewport/PageFrame'
 import { TilePainter } from '@/ui/editor/viewport/TilePainter'
+import { ContentTextHint, ContentTextListFallback, ContentTextTargets, useContentTextMode } from './ContentTextMode'
+import { lineViewRect, type SourceLines } from './contentText'
 import { FieldLayer } from './FieldLayer'
 import { editableTabStops, widgetsInReadingOrder, type NamedWidget } from './formWidgets'
 import { FindBar } from './FindBar'
@@ -51,16 +53,20 @@ function painterOf(session: EngineSession): TilePainter {
   return made
 }
 
-export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: AdapterContext) {
+export function PdfCanvas(context: AdapterContext) {
+  const { session, readOnly, viewport, panel, setPanel } = context
   const t = useT()
   const formScope = useId()
   const view = usePdfView(session)
+  const contentText = useContentTextMode(context)
+  const [{ listTicket, chosen }, pick] = useState<{ listTicket: SourceLines | null; chosen: string | null }>({ listTicket: null, chosen: null })
+  const openList = (next: SourceLines | null) => pick((state) => ({ ...state, listTicket: next }))
+  const setChosen = (next: string | null) => pick((state) => ({ ...state, chosen: next }))
   const scroller = useRef<HTMLDivElement>(null)
   const box = useScrollBox(scroller)
   const painter = painterOf(session)
   useSubscription(session.subscribe, () => painter.invalidate(null))
   const [pending, setPending] = useState<Pending | null>(null)
-  const [chosen, setChosen] = useState<string | null>(null)
   const widgets = widgetsInReadingOrder(view.fields)
   const { wantedField, focusedFieldPage, moveField, fieldFocused } = useFormFocus(editableTabStops(widgets, readOnly))
   const css = viewport.css
@@ -77,6 +83,9 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
     if (group) group.push(entry)
     else widgetsByPage.set(entry.widget.page, [entry])
   }
+  const editingPage = view.pages[contentText.page]
+  const hasTargets = Boolean(editingPage && contentText.ticket?.lines.some((line) => lineViewRect(line, editingPage.w, editingPage.h)))
+  const openTextList = listTicket === contentText.ticket || !hasTargets
   const tool = toolOf(panel)
   const { draft, handlers } = useGestures({ session, layout, css, tool, readOnly, disarm: () => setPanel?.(null), ask: setPending })
   const requested = useRequestedPage(session)
@@ -110,11 +119,23 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
     else annotationsByPage.set(annotation.page, [annotation])
   }
   return (
-    <div role="presentation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(event) => event.key === 'Escape' && (setPanel?.(null), runCommand(session, 'select.clear', {}))}>
+    <div role="presentation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (contentText.active) contentText.close()
+      else {
+        setPanel?.(null)
+        void runCommand(session, 'select.clear', {})
+      }
+    }}>
+      {contentText.active ? <ContentTextHint mode={contentText} openList={() => openList(contentText.ticket)} /> : null}
+      {contentText.active && openTextList ? <ContentTextListFallback context={context} mode={contentText} close={() => {
+        openList(null)
+        if (!hasTargets) contentText.close()
+      }} /> : null}
       {panel === 'find' ? <FindBar session={session} view={view} onClose={() => setPanel?.(null)} /> : null}
       {tool ? <Hint tool={tool} /> : null}
       <div ref={scroller} data-testid="engine-pages" aria-label={t('editor.context')} className="min-w-0 flex-1 overflow-auto bg-muted/40" onScroll={(event) => setCurrentPage(session, pageAtOffset(layout, event.currentTarget.scrollTop + event.currentTarget.clientHeight / 3) + 1)}>
-        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...handlers}>
+        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...(contentText.active ? {} : handlers)}>
           {slots.map((slot) => (
             <PageFrame key={slot.index} slot={slot} css={css} scale={scale} box={box} painter={painter} caret={null} selection={selectionByPage.get(slot.index) ?? []} remotes={NO_REMOTES} readOnly={readOnly}>
               <MatchLayer matches={matchesByPage.get(slot.index) ?? []} css={css} />
@@ -128,6 +149,10 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
               />
               <FieldLayer widgets={widgetsByPage.get(slot.index) ?? []} page={slot.index} css={css} session={session} readOnly={readOnly}
                 target={wantedField?.key ?? null} scope={formScope} move={moveField} setFocusedPage={fieldFocused} />
+              {contentText.active && contentText.ticket && hasTargets && editingPage && slot.index === contentText.page ? (
+                <ContentTextTargets key={`${slot.index}:${contentText.ticket.revision}`} context={context} ticket={contentText.ticket}
+                  width={editingPage.w} height={editingPage.h} css={css} />
+              ) : null}
               <DraftLayer draft={draft} css={css} page={slot.index} />
             </PageFrame>
           ))}
