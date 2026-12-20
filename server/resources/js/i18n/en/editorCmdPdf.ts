@@ -11,6 +11,8 @@ export const enEditorCmdPdf = {
   'editor.tab.Forms': 'Forms',
   'editor.tab.Pages': 'Pages',
   'editor.tab.Redact': 'Redact',
+  'editor.cmd.contentText.lines': 'Read editable PDF lines',
+  'editor.cmd.contentText.replaceLine': 'Edit existing PDF text',
   'editor.cmd.select.text': 'Select Text',
   'editor.cmd.select.clear': 'Clear Selection',
   'editor.cmd.select.word': 'Select Word',

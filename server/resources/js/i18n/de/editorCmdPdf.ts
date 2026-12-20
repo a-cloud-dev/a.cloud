@@ -13,6 +13,8 @@ export const deEditorCmdPdf: Record<keyof typeof enEditorCmdPdf, string> = {
   'editor.tab.Forms': 'Formulare',
   'editor.tab.Pages': 'Seiten',
   'editor.tab.Redact': 'Schwärzen',
+  'editor.cmd.contentText.lines': 'Bearbeitbare PDF-Zeilen laden',
+  'editor.cmd.contentText.replaceLine': 'Vorhandenen PDF-Text bearbeiten',
   'editor.cmd.select.text': 'Text auswählen',
   'editor.cmd.select.clear': 'Auswahl aufheben',
   'editor.cmd.select.word': 'Wort auswählen',

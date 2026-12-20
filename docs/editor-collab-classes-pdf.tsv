@@ -9,6 +9,8 @@ annot.oval	anchored	edits
 annot.rectangle	anchored	edits
 annot.strikeout	anchored	edits
 annot.underline	anchored	edits
+contentText.lines	local	no edit
+contentText.replaceLine	local	edits
 edit.copy	local	no edit
 edit.redo	local	no edit
 edit.undo	local	no edit

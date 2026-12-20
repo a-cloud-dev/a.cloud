@@ -182,6 +182,11 @@ impl Editor for PdfEditor {
     }
 
     fn run_remote(&mut self, id: &str, params: Value) -> Result<Outcome, EditorError> {
+        if crate::pdf_content_text::is_local_command(id) {
+            return Err(EditorError::Refused(
+                "native PDF content commands are local only".into(),
+            ));
+        }
         let mut outcome = self.run_checked(id, params)?;
         outcome.can_undo = false;
         outcome.can_redo = false;

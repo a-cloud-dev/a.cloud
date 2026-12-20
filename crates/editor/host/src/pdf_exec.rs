@@ -329,6 +329,8 @@ impl PdfEditor {
 
     pub(crate) fn execute_edit(&mut self, id: &str, params: &Value) -> Result<Value, EditorError> {
         match id {
+            crate::pdf_content_text::LIST => self.list_content_text(params),
+            crate::pdf_content_text::REPLACE => self.replace_content_text(params),
             "annot.highlight" => self.markup(Markup::Highlight, params),
             "annot.underline" => self.markup(Markup::Underline, params),
             "annot.strikeout" => self.markup(Markup::StrikeOut, params),

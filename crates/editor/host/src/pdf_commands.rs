@@ -1,4 +1,5 @@
 use crate::host::CommandDescriptor;
+use crate::pdf_content_text::{LIST, REPLACE, is_local_command, refusal as content_text_refusal};
 use crate::pdf_text::TextState;
 use pdfcraft_engine::Document;
 
@@ -37,6 +38,24 @@ const MARKUP: &str = "{ page?, quads?, color?, opacity?, time? }";
 const SHAPE: &str = "{ page, rect, color?, width?, fill?, opacity?, time? }";
 
 static COMMANDS: &[Spec] = &[
+    spec(
+        LIST,
+        "Read editable PDF lines",
+        "Document › Native text",
+        "",
+        r#"{ "page": number }"#,
+        false,
+        "local",
+    ),
+    spec(
+        REPLACE,
+        "Edit existing PDF text",
+        "Document › Native text",
+        "",
+        r#"{ "page": number, "line": number, "expectedRevision": number, "expectedText": string, "baseline": [number, number], "text": string }"#,
+        true,
+        "local",
+    ),
     spec(
         "edit.undo",
         "Undo",
@@ -389,6 +408,7 @@ fn disabled(spec: &Spec, doc: Option<&Document>, text: &TextState) -> Option<&'s
         "form.fill" | "form.reset" if doc.form.is_empty() => {
             Some("the document has no form fields")
         }
+        LIST | REPLACE => content_text_refusal(doc),
         "page.crop" | "page.resetCrop" => crop_refusal(doc),
         "page.rotate" | "page.delete" | "page.move" | "page.insertBlank" | "page.insertFrom"
             if !doc.allows_assembly() =>
@@ -422,8 +442,10 @@ pub(crate) fn descriptor(
         params: spec.params.into(),
         enabled: reason.is_none(),
         disabled_reason: reason.map(Into::into),
+        // The shared chrome uses replayable as its mutation/read-only gate. The
+        // local collab class and run_remote refusal prevent network replay.
         replayable: spec.edits,
-        local_only: !spec.edits,
+        local_only: !spec.edits || is_local_command(spec.id),
         collab: spec.class.into(),
     }
 }

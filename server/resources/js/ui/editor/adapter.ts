@@ -32,6 +32,7 @@ export type EditorAdapter = {
   Canvas?: ComponentType<AdapterContext>
   Status?: ComponentType<AdapterContext>
   Header?: ComponentType<AdapterContext>
+  RibbonActions?: ComponentType<AdapterContext>
   Rail?: ComponentType<AdapterContext>
   Panel?: ComponentType<AdapterContext & { panel: string; onClose: () => void }>
   tabExtras: Readonly<Record<string, ComponentType<AdapterContext>>>

@@ -21,6 +21,8 @@ mod pdf;
 #[cfg(feature = "pdf")]
 mod pdf_commands;
 #[cfg(feature = "pdf")]
+mod pdf_content_text;
+#[cfg(feature = "pdf")]
 mod pdf_exec;
 #[cfg(feature = "pdf")]
 mod pdf_ids;

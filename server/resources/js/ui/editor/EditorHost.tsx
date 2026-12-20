@@ -84,7 +84,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
           <Button variant="filled" compact onClick={() => void session.recover()}>{labels.recover}</Button>
         </div>
       ) : null}
-      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
+      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{adapter.RibbonActions ? <adapter.RibbonActions {...context} /> : null}{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
       {adapter.Header ? <adapter.Header {...context} /> : null}
       <div className="flex min-h-0 flex-1">
         {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
