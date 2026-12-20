@@ -13,6 +13,8 @@ import type { CropInsets, PdfPage, PdfView } from './types'
 import { cropChannel, previewRect, useCropDrag, visualPage } from './cropDrag'
 import { goToPage, isPdfView } from './usePdfView'
 
+export const PHONE_CROP_PANEL = 'pdf:phone-crop'
+
 const EDGES = ['top', 'left', 'right', 'bottom'] as const
 const GEOMETRY = { includeCropGeometry: true }
 const ZERO: CropInsets = { top: 0, left: 0, right: 0, bottom: 0 }
@@ -86,6 +88,8 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
 }) {
   const t = useT()
   const headingId = useId()
+  const marginsId = useId()
+  const [fineTune, showFineTune] = useState(false)
   const first = selection.metrics[0]
   const draft = state.draft ?? draftOf(selection.metrics.length === 1 ? first.cropInsets ?? ZERO : ZERO)
   const busy = state.status === 'busy'
@@ -122,7 +126,7 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
       aria-labelledby={headingId}
       aria-busy={busy}
       data-testid="pdf-crop-panel"
-      className={compact ? "max-h-56 shrink-0 space-y-2 overflow-y-auto border-t border-border bg-sidebar px-3 py-2" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"}
+      className={compact ? "max-h-56 shrink-0 space-y-2 overflow-y-auto border-t border-border bg-background px-3 py-2" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"}
       onSubmit={(event) => {
         event.preventDefault()
         void run()
@@ -135,28 +139,31 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
       }}
     >
       <div>
-        <h3 id={headingId} ref={focusHeading} tabIndex={-1} className="text-sm font-medium outline-none">{t('editor.cmd.page.crop')}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t('office.pdf.cropSelection', { pages: selection.pages.map((index) => index + 1).join(', ') })}</p>
+        <h3 id={headingId} ref={focusHeading} tabIndex={-1} className={compact && drawable ? 'sr-only' : 'text-sm font-medium outline-none'}>{t('editor.cmd.page.crop')}</h3>
+        {compact && drawable ? null : <p className="mt-1 text-xs text-muted-foreground">{t('office.pdf.cropSelection', { pages: selection.pages.map((index) => index + 1).join(', ') })}</p>}
       </div>
-      <p className="text-xs text-muted-foreground">{t(drawable ? 'office.pdf.cropDrag' : 'office.pdf.cropDragFallback')}</p>
+      {compact && drawable ? null : <p className="text-xs text-muted-foreground">{t(drawable ? 'office.pdf.cropDrag' : 'office.pdf.cropDragFallback')}</p>}
       {!drawable ? <>
         {!compact ? <Preview page={first} margins={fits && margins ? margins : ZERO} /> : null}
         {marginFields}
       </> : null}
       {!fits ? <Callout tone="warning">{t('office.pdf.cropInvalid')}</Callout> : null}
       {state.status === 'failed' ? <Callout tone="warning">{t('office.pdf.cropFailed')}</Callout> : null}
-      <div className="grid grid-cols-2 gap-2">
+      <div className={compact && drawable ? 'flex items-center justify-end gap-2' : 'grid grid-cols-2 gap-2'}>
+        {compact && drawable ? <Button compact variant="quiet" className="me-auto" aria-expanded={fineTune} aria-controls={fineTune ? marginsId : undefined} onClick={() => showFineTune(!fineTune)}>{t('office.pdf.cropMarginsShort')}</Button> : null}
         <Button compact disabled={busy} onClick={close}>{t('office.pdf.cancel')}</Button>
         <Button compact type="submit" variant="filled" disabled={busy || !canApply}>{t('office.pdf.applyCrop')}</Button>
         {!drawable && canReset ? <Button compact className="col-span-2 aria-pressed:bg-selected" aria-pressed={state.reset} disabled={busy} onClick={() => dispatch({ type: 'reset' })}>{t('editor.cmd.page.resetCrop')}</Button> : null}
       </div>
-      {drawable ? <Disclosure title={t('office.pdf.cropFineTune')}>{marginFields}</Disclosure> : null}
-      <p className="text-xs text-muted-foreground">{t('office.pdf.cropNotRedaction')}</p>
+      {compact && drawable ? <p className="text-xs text-muted-foreground">{t('office.pdf.cropShortNotice')}</p> : null}
+      {compact && drawable && fineTune ? <div id={marginsId} className="space-y-2 border-t border-border pt-2">{marginFields}</div> : null}
+      {drawable && !compact ? <Disclosure title={t('office.pdf.cropFineTune')}>{marginFields}</Disclosure> : null}
+      {compact && drawable ? null : <p className="text-xs text-muted-foreground">{t('office.pdf.cropNotRedaction')}</p>}
     </form>
   )
 }
 
-export function useCropMode({ session, view, readOnly, selected, narrow, compact = false }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[]; narrow: boolean; compact?: boolean }) {
+export function useCropMode({ session, view, readOnly, selected, narrow, compact = false, focus }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[]; narrow: boolean; compact?: boolean; focus?: (open: boolean) => void }) {
   const t = useT()
   const panelId = useId()
   const [selection, select] = useState<Selection | null>(null)
@@ -167,7 +174,10 @@ export function useCropMode({ session, view, readOnly, selected, narrow, compact
   const attachTrigger = (element: HTMLButtonElement | null) => {
     trigger.current = element
     if (!element) later(() => {
-      if (!trigger.current && channel.read()?.owner === panelId) channel.set(null)
+      if (!trigger.current && channel.read()?.owner === panelId) {
+        channel.set(null)
+        focus?.(false)
+      }
     }, 0)
   }
   const drag = useCropDrag(session)
@@ -188,7 +198,10 @@ export function useCropMode({ session, view, readOnly, selected, narrow, compact
     if (channel.read()?.owner === panelId) channel.set(null)
     dispatch({ type: 'clear' })
     select(null)
-    trigger.current?.focus({ preventScroll: true })
+    if (focus) {
+      focus(false)
+      later(() => trigger.current?.focus({ preventScroll: true }), 0)
+    } else trigger.current?.focus({ preventScroll: true })
   }
   const commands = useSyncExternalStore(session.subscribe, session.commands)
   const crop = commands.find((command) => command.id === 'page.crop')
@@ -205,6 +218,7 @@ export function useCropMode({ session, view, readOnly, selected, narrow, compact
       const metrics = selected.map((index) => pages[index] ?? view.pages[index])
       const drawable = (!narrow || compact) && selected.length === 1 ? visualPage(metrics[0]) : null
       if (drawable) {
+        focus?.(true)
         goToPage(session, selected[0])
         channel.set({ owner: panelId, index: selected[0], page: drawable, revision, rect: null, busy: false, close,
           stage: (insets) => change({ type: 'edit', draft: draftOf(insets) }) })

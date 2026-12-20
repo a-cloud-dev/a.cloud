@@ -38,6 +38,7 @@ export type EditorAdapter = {
   Panel?: ComponentType<AdapterContext & { panel: string; onClose: () => void }>
   tabExtras: Readonly<Record<string, ComponentType<AdapterContext>>>
   extraWidth: number
+  focusedNarrowPanel?: string
   panelCommands: Readonly<Record<string, string>>
   context: readonly string[]
 }

@@ -47,6 +47,8 @@ export const enOfficePdf = {
   'office.pdf.applyCrop': 'Apply crop',
   'office.pdf.cropInvalid': 'Enter positive or zero insets that leave part of every page visible.',
   'office.pdf.cropFailed': 'Could not update the crop. Check the insets or reopen the crop panel if the document has changed.',
+  'office.pdf.cropMarginsShort': 'Margins',
+  'office.pdf.cropShortNotice': 'Drag to frame the page. Cropping does not remove content.',
   'office.pdf.cropNotRedaction': 'Cropping only hides content outside the page edges. It does not remove that content from the PDF.',
   'office.pdf.contentText.title': 'Edit text',
   'office.pdf.contentText.description': 'Choose existing text on page {n}. Only simple, compatible lines are available.',

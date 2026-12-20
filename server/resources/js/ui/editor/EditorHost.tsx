@@ -62,11 +62,12 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const setPanel = (panel: string | null) => patch({ panel })
   const palette = paletteOpen
   const { panel } = ui
+  const focused = narrow && panel != null && panel === adapter.focusedNarrowPanel
   const zoom = ui.zoom ?? (phone ? adapter.zoom.phone : adapter.zoom.initial)
   useSubscription(session.subscribe, () => input.prefetch())
   const trapped = useSyncExternalStore(session.subscribe, () => session.trapped)
   useHotkeys((event) => {
-    if (isPaletteKey(event)) {
+    if (!focused && isPaletteKey(event)) {
       event.preventDefault()
       setPalette(true)
     }
@@ -84,7 +85,9 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
           <Button variant="filled" compact onClick={() => void session.recover()}>{labels.recover}</Button>
         </div>
       ) : null}
-      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{adapter.RibbonActions ? <adapter.RibbonActions {...context} /> : null}{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
+      <div hidden={focused}>
+        <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{adapter.RibbonActions ? <adapter.RibbonActions {...context} /> : null}{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
+      </div>
       {adapter.Header ? <adapter.Header {...context} /> : null}
       <div className="flex min-h-0 flex-1">
         {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
@@ -102,7 +105,9 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
         )}
         {panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
       </div>
-      <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
+      {focused ? null : (
+        <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
+      )}
       <EditorPalette session={session} runner={runner} labels={labels} apple={apple} open={palette} onOpenChange={(next) => { setPalette(next); if (!next) inputRef.current?.focus() }} />
     </div>
   )
