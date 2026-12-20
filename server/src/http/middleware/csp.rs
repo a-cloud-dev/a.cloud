@@ -200,7 +200,9 @@ mod tests {
     #[test]
     fn versioned_ocr_worker_uses_the_self_only_asset_policy() {
         assert!(is_script_asset("/ocr/pdf/6.0.1/worker.min.js"));
-        assert!(is_script_asset("/ocr/pdf/6.0.1/tesseract-core-lstm.wasm.js"));
+        assert!(is_script_asset(
+            "/ocr/pdf/6.0.1/tesseract-core-lstm.wasm.js"
+        ));
         assert!(is_wasm_asset("/ocr/pdf/6.0.1/tesseract-core-lstm.wasm"));
         assert!(!is_script_asset("/ocr/other/worker.min.js"));
         assert!(!is_script_asset("/ocr/pdf/6.0.1/other.js"));

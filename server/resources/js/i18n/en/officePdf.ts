@@ -44,6 +44,7 @@ export const enOfficePdf = {
   'office.pdf.cropEdge.bottom': 'Bottom (pt)',
   'office.pdf.cropEdge.left': 'Left (pt)',
   'office.pdf.cropEdge.right': 'Right (pt)',
+  'office.pdf.cropApplyShort': 'Apply',
   'office.pdf.applyCrop': 'Apply crop',
   'office.pdf.cropInvalid': 'Enter positive or zero insets that leave part of every page visible.',
   'office.pdf.cropFailed': 'Could not update the crop. Check the insets or reopen the crop panel if the document has changed.',

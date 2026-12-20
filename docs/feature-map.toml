@@ -3654,6 +3654,7 @@ id = "editor.pdf-searchable-copy"
 area = "editing"
 title = "Make an offline searchable copy of a one-page PDF scan"
 status = "done"
+endpoints = []
 tests = [
   "server/resources/e2e/editor-pdf-ocr-drive.spec.ts::Drive makes a searchable copy locally without writing the source PDF",
 ]

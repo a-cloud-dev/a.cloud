@@ -46,6 +46,7 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.cropEdge.bottom': 'Unten (pt)',
   'office.pdf.cropEdge.left': 'Links (pt)',
   'office.pdf.cropEdge.right': 'Rechts (pt)',
+  'office.pdf.cropApplyShort': 'Anwenden',
   'office.pdf.applyCrop': 'Zuschnitt anwenden',
   'office.pdf.cropInvalid': 'Gib Abstände ab null ein, die auf jeder Seite einen sichtbaren Bereich belassen.',
   'office.pdf.cropFailed': 'Der Zuschnitt konnte nicht geändert werden. Prüfe die Abstände oder öffne den Zuschnitt erneut, falls sich das Dokument geändert hat.',

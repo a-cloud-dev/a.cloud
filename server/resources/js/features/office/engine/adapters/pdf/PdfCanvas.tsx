@@ -11,7 +11,7 @@ import { TilePainter } from '@/ui/editor/viewport/TilePainter'
 import { ContentTextHint, ContentTextListFallback, ContentTextTargets, useContentTextMode } from './ContentTextMode'
 import { lineViewRect, type SourceLines } from './contentText'
 import { CropDragLayer } from './CropDragLayer'
-import { setCompactCropHost, useCropDrag } from './cropDrag'
+import { useCropDrag } from './cropDrag'
 import { FieldLayer } from './FieldLayer'
 import { editableTabStops, widgetsInReadingOrder, type NamedWidget } from './formWidgets'
 import { FindBar } from './FindBar'
@@ -164,7 +164,6 @@ export function PdfCanvas(context: AdapterContext) {
           ))}
         </div>
       </div>
-      <div ref={(element) => { setCompactCropHost(session, element) }} />
       {pending ? <TextPrompt title={t(pending.command === 'annot.note' ? 'office.pdf.noteTitle' : 'office.pdf.freeTextTitle')} label={t('office.pdf.text')} onSubmit={submit} onCancel={() => setPending(null)} /> : null}
     </div>
   )

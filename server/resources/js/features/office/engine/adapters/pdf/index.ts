@@ -10,6 +10,7 @@ export const pdfAdapter: EditorAdapter = {
   kind: 'pdf',
   queries: {},
   tabs: ['Home', 'Comment', 'Forms', 'Pages', 'Redact'],
+  compactTabs: true,
   quick: [
     { id: 'edit.undo', icon: Undo2Icon },
     { id: 'edit.redo', icon: Redo2Icon },

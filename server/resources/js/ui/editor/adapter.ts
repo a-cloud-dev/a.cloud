@@ -16,6 +16,7 @@ export type AdapterContext = {
   viewport: { zoom: number; css: number; box: ScrollBox; page: number }
   panel?: string | null
   setPanel?: (panel: string | null) => void
+  ribbonTask?: { host: HTMLDivElement | null; setActive: (active: boolean) => void }
 }
 
 export type Zoom = { min: number; max: number; steps: readonly number[]; initial: number; phone: number }
@@ -24,6 +25,7 @@ export type EditorAdapter = {
   kind: EngineKind
   queries: Queries
   tabs: readonly string[]
+  compactTabs?: boolean
   groupOrder?: Readonly<Record<string, readonly string[]>>
   quick: readonly ToolSpec[]
   floating?: readonly string[]

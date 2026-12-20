@@ -11,7 +11,7 @@ import type { EngineSession } from '../engine/session'
 import type { CommandDescriptor } from '../engine/types'
 import { entryFor, execute, isBlocked, isPlain, menuTabs, shortcutLabel, type Runner } from '../model/commandModel'
 
-type Props = { session: EngineSession; runner: Runner; apple: boolean; extras: Readonly<Record<string, ReactNode>>; extraWidth: number; trailing?: ReactNode }
+type Props = { session: EngineSession; runner: Runner; apple: boolean; extras: Readonly<Record<string, ReactNode>>; extraWidth: number; trailing?: ReactNode; compactTabs?: boolean; taskActive?: boolean; taskHost?: (element: HTMLDivElement | null) => void }
 
 function quickWidth(count: number): number {
   return count * 36 + 24
@@ -105,7 +105,7 @@ function Group({ group, runner, apple, history }: { group: MenuGroup; runner: Ru
   )
 }
 
-export function EditorRibbon({ session, runner, apple, extras, extraWidth, trailing }: Props) {
+export function EditorRibbon({ session, runner, apple, extras, extraWidth, trailing, compactTabs, taskActive, taskHost }: Props) {
   const row = useRef<HTMLDivElement>(null)
   const size = useElementSize(row)
   const commands = useSyncExternalStore(session.subscribe, session.commands, session.commands)
@@ -123,34 +123,44 @@ export function EditorRibbon({ session, runner, apple, extras, extraWidth, trail
     const command = commands.find((candidate) => candidate.id === tool.id)
     return command && 'icon' in tool ? [{ command, Glyph: tool.icon }] : []
   })
+  const selectTab = (name: string) => {
+    choose(name)
+    if (collapsed) setCollapsed(false)
+  }
   const toggleLabel = collapsed ? (runner.labels.expandToolbar ?? runner.labels.more) : (runner.labels.collapseToolbar ?? runner.labels.more)
   return (
     <div className="border-b border-border bg-background print:hidden">
       <div className="flex h-9 min-w-0 items-center gap-1 border-b border-border bg-sidebar px-3">
-        <div role="tablist" aria-label={runner.labels.menus} className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none">
-          {tabs.map((tab) => {
-            const selected = tab.name === active?.name && !collapsed
-            return (
-              <Button
-                key={tab.name}
-                variant="text"
-                compact
-                role="tab"
-                aria-selected={tab.name === active?.name}
-                className={cn(
-                  'h-full shrink-0 rounded-none border-b-2 px-2.5 text-sm',
-                  selected ? 'border-primary font-medium text-foreground' : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
+        {compactTabs && active ? (
+          <div className="min-w-0 flex-1">
+            <Menu
+              trigger={<ToolbarButton label={runner.labels.menus} text={runner.labels.tab(active.name)} menu className="max-w-full" />}
+              entries={tabs.map((tab) => ({ id: tab.name, label: runner.labels.tab(tab.name), selected: tab.name === active.name, onSelect: () => selectTab(tab.name) }))}
+            />
+          </div>
+        ) : (
+          <div role="tablist" aria-label={runner.labels.menus} className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none">
+            {tabs.map((tab) => {
+              const selected = tab.name === active?.name && !collapsed
+              return (
+                <Button
+                  key={tab.name}
+                  variant="text"
+                  compact
+                  role="tab"
+                  aria-selected={tab.name === active?.name}
+                  className={cn(
+                    'h-full shrink-0 rounded-none border-b-2 px-2.5 text-sm',
+                    selected ? 'border-primary font-medium text-foreground' : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
                 )}
-                onClick={() => {
-                  choose(tab.name)
-                  if (collapsed) setCollapsed(false)
-                }}
+                onClick={() => selectTab(tab.name)}
               >
                 {runner.labels.tab(tab.name)}
               </Button>
             )
           })}
         </div>
+        )}
         <div className="flex shrink-0 items-center gap-0.5">
           {trailing}
           <ToolbarButton
@@ -160,7 +170,8 @@ export function EditorRibbon({ session, runner, apple, extras, extraWidth, trail
           />
         </div>
       </div>
-      {collapsed ? null : (
+      {taskHost ? <div ref={taskHost} data-testid="editor-ribbon-task" hidden={!taskActive} /> : null}
+      {collapsed || taskActive ? null : (
         <div ref={row} role="toolbar" aria-label={runner.labels.formatting} className="flex h-toolbar items-center gap-0.5 overflow-hidden bg-background px-3">
           <div role="group" aria-label={runner.labels.quickAccess} className="flex shrink-0 items-center gap-0.5">
             {quick.map(({ command, Glyph }) => (
