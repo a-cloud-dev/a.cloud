@@ -17,10 +17,10 @@ mod error;
 mod files;
 mod tex_projects;
 pub use tex_projects::{
-    TexCompileFile, TexCompileRequest, TexCompileResponse, TexEngine,
     AddTexProjectFileRequest, CreateTexProjectRequest, CreateTexProjectResponse,
-    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexFileRevision,
-    TexPresenceRequest, TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
+    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexCompileFile,
+    TexCompileRequest, TexCompileResponse, TexEngine, TexFileRevision, TexPresenceRequest,
+    TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
 };
 mod health;
 mod home;
