@@ -18,3 +18,5 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 | `log_min_duration_statement` | 1000 ms | `PG_LOG_MIN_DURATION_STATEMENT` |
 
 `PG_MEMORY_MB` replaces the measured memory. Any other setting goes after the command, as with the plain PostgreSQL image: `command: ["postgres", "-c", "log_statement=ddl"]`. In `deploy/compose.yml` the memory comes from `DB_MEMORY` (1g by default); raise it and the settings follow.
+
+With PostgreSQL as the event bus, each app process can open up to four event-listener connections in addition to its `DB_MAX_CONNECTIONS` request pool. Include them when budgeting `PG_MAX_CONNECTIONS`. An event bus configured to use NATS does not open these PostgreSQL listener connections.

@@ -3,10 +3,10 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use sqlx::postgres::PgListener;
+use sqlx::postgres::{PgListener, PgPoolOptions};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::mpsc;
+use tokio::sync::{OnceCell, mpsc};
 
 use crate::error::{Error, Result};
 use crate::secret::random_token;
@@ -16,6 +16,7 @@ pub const CHANNEL_ACCESS_CHANGED: &str = "acloud_access_changed";
 pub const CHANNEL_SUITE_EVENTS: &str = "acloud_suite_events";
 
 const CHANNEL_CAPACITY: usize = 256;
+const PG_LISTENER_CONNECTIONS: u32 = 4;
 const MAX_PAYLOAD_BYTES: usize = 7_500;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -29,8 +30,13 @@ pub struct EventEnvelope {
 
 #[derive(Clone, Debug)]
 enum Backend {
-    PgListenNotify(PgPool),
-    Nats { address: String },
+    PgListenNotify {
+        queries: PgPool,
+        listeners: OnceCell<PgPool>,
+    },
+    Nats {
+        address: String,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -43,7 +49,10 @@ impl EventBus {
     pub fn postgres(db: PgPool) -> Self {
         Self {
             origin: random_token(8),
-            backend: Arc::new(Backend::PgListenNotify(db)),
+            backend: Arc::new(Backend::PgListenNotify {
+                queries: db,
+                listeners: OnceCell::new(),
+            }),
         }
     }
 
@@ -74,7 +83,7 @@ impl EventBus {
 
     pub fn backend_name(&self) -> &'static str {
         match self.backend.as_ref() {
-            Backend::PgListenNotify(_) => "pg_listen_notify",
+            Backend::PgListenNotify { .. } => "pg_listen_notify",
             Backend::Nats { .. } => "nats",
         }
     }
@@ -96,11 +105,11 @@ impl EventBus {
             return Err(Error::invalid("event_bus", "event payload too large"));
         }
         match self.backend.as_ref() {
-            Backend::PgListenNotify(db) => {
+            Backend::PgListenNotify { queries, .. } => {
                 sqlx::query("SELECT pg_notify($1, $2)")
                     .bind(channel)
                     .bind(&encoded)
-                    .execute(db)
+                    .execute(queries)
                     .await?;
                 Ok(())
             }
@@ -112,16 +121,34 @@ impl EventBus {
         validate_channel(channel)?;
         let (tx, rx) = mpsc::channel(CHANNEL_CAPACITY);
         match self.backend.as_ref() {
-            Backend::PgListenNotify(db) => {
-                let mut listener = PgListener::connect_with(db).await?;
+            Backend::PgListenNotify { queries, listeners } => {
+                let listeners = listeners
+                    .get_or_init(|| async {
+                        PgPoolOptions::new()
+                            .max_connections(PG_LISTENER_CONNECTIONS)
+                            .acquire_timeout(CONNECT_TIMEOUT)
+                            .connect_lazy_with(queries.connect_options().as_ref().clone())
+                    })
+                    .await;
+                let mut listener = tokio::select! {
+                    _ = queries.close_event() => return Err(sqlx::Error::PoolClosed.into()),
+                    connected = PgListener::connect_with(listeners) => connected?,
+                };
                 listener.listen(channel).await?;
                 let channel_name = channel.to_owned();
+                let closed = queries.close_event();
                 tokio::spawn(async move {
-                    while let Ok(notification) = listener.recv().await {
-                        let envelope = decode_envelope(&channel_name, notification.payload());
-                        if tx.send(envelope).await.is_err() {
-                            break;
-                        }
+                    tokio::select! {
+                        _ = closed => {}
+                        _ = tx.closed() => {}
+                        () = async {
+                            while let Ok(notification) = listener.recv().await {
+                                let envelope = decode_envelope(&channel_name, notification.payload());
+                                if tx.send(envelope).await.is_err() {
+                                    break;
+                                }
+                            }
+                        } => {}
                     }
                 });
                 Ok(rx)
@@ -226,5 +253,42 @@ mod tests {
         assert!(validate_channel("acloud.zone_updates").is_ok());
         assert!(validate_channel("bad; DROP TABLE users").is_err());
         assert!(validate_channel("").is_err());
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn postgres_listeners_leave_request_connections_available(pool: PgPool) -> Result<()> {
+        let deadline = Duration::from_secs(3);
+        let queries = PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(deadline)
+            .connect_with(pool.connect_options().as_ref().clone())
+            .await?;
+        let bus = EventBus::postgres(queries.clone());
+        let mut access = bus.subscribe(CHANNEL_ACCESS_CHANGED).await?;
+        let mut plugins = bus.subscribe(CHANNEL_PLUGINS_CHANGED).await?;
+        for (channel, receiver) in [
+            (CHANNEL_ACCESS_CHANGED, &mut access),
+            (CHANNEL_PLUGINS_CHANGED, &mut plugins),
+        ] {
+            bus.publish(channel, "changed").await?;
+            let payload = tokio::time::timeout(deadline, receiver.recv())
+                .await
+                .ok()
+                .flatten();
+            assert_eq!(
+                payload.as_ref().map(|message| message.payload.as_str()),
+                Some("changed")
+            );
+        }
+        queries.close().await;
+        assert!(matches!(
+            tokio::time::timeout(deadline, access.recv()).await,
+            Ok(None)
+        ));
+        assert!(matches!(
+            tokio::time::timeout(deadline, plugins.recv()).await,
+            Ok(None)
+        ));
+        Ok(())
     }
 }
