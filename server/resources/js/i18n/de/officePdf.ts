@@ -74,10 +74,11 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.contentText.inlineKeys': '{n} Zeichen beibehalten · Enter übernimmt · Esc verwirft',
   'office.pdf.ocr.title': 'Durchsuchbare Kopie',
   'office.pdf.ocr.preparing': 'Scan wird vorbereitet…',
-  'office.pdf.ocr.recognizing': 'Text wird erkannt… {progress} %',
+  'office.pdf.ocr.recognizing': 'Seite {page}/{total} · {progress} %',
   'office.pdf.ocr.finishing': 'Kopie wird erstellt…',
-  'office.pdf.ocr.done': 'Durchsuchbare Kopie geladen ({n} Wörter).',
+  'office.pdf.ocr.done': 'Durchsuchbare Kopie geladen ({n} Wörter auf {pages} Seiten).',
   'office.pdf.ocr.empty': 'Kein Text erkannt. Keine Kopie erstellt.',
   'office.pdf.ocr.stale': 'PDF wurde geändert. Bitte erneut erkennen.',
   'office.pdf.ocr.failed': 'Die durchsuchbare Kopie konnte nicht erstellt werden.',
+  'office.pdf.ocr.doneOne': 'Durchsuchbare Kopie geladen ({n} auf einer Seite erkannt).',
 }

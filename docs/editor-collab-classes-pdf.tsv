@@ -20,6 +20,7 @@ find.previous	local	no edit
 find.search	local	no edit
 form.fill	anchored	edits
 form.reset	exclusive	edits
+ocr.scanPlan	local	no edit
 ocr.scanRaster	local	no edit
 ocr.searchableCopy	local	no edit
 page.crop	exclusive	edits

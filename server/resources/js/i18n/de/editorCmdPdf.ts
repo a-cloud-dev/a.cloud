@@ -49,4 +49,5 @@ export const deEditorCmdPdf: Record<keyof typeof enEditorCmdPdf, string> = {
   'editor.cmd.redact.clear': 'Schwärzungsmarkierungen entfernen',
   'editor.cmd.page.crop': 'Seiten zuschneiden',
   'editor.cmd.page.resetCrop': 'Zuschnitt zurücksetzen',
+  'editor.cmd.ocr.scanPlan': 'OCR-Scan planen',
 }

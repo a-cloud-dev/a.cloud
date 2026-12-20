@@ -3652,7 +3652,7 @@ control = "Drive + New TeX project template dialog and Overleaf-style TeX projec
 [[feature]]
 id = "editor.pdf-searchable-copy"
 area = "editing"
-title = "Make an offline searchable copy of a one-page PDF scan"
+title = "Make an offline searchable copy of PDF scans across multiple pages"
 status = "done"
 endpoints = []
 tests = [

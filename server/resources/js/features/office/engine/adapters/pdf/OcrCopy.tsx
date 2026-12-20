@@ -2,17 +2,17 @@ import { useState, useSyncExternalStore } from 'react'
 import { LoaderCircleIcon, ScanTextIcon } from 'lucide-react'
 import { havePdfOcrAssets } from '@/http/pdfOcrAssets'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import type { OcrLanguage } from './ocr'
+import type { OcrLanguage, ScanPage } from './ocr'
 import { useLocale, useT } from '@/i18n'
 import { ToolbarButton } from '@/ui/kit'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { downloadBase64 } from './files'
-import { asScanRaster, asSearchableCopy, canMakeSearchableCopy, SCAN_RASTER, SEARCHABLE_COPY, searchableName } from './ocr'
-import { ocrAssetsInstalled, recognizePdf } from './ocrWorker'
+import { asScanPlan, asScanRaster, asSearchableCopy, canMakeSearchableCopy, SCAN_PLAN, SCAN_RASTER, SEARCHABLE_COPY, searchableName } from './ocr'
+import { ocrAssetsInstalled, openPdfRecognizer } from './ocrWorker'
 
 type State = { phase: 'idle' | 'preparing' | 'finishing' | 'empty' | 'stale' | 'failed'; progress?: never }
-  | { phase: 'recognizing'; progress: number }
-  | { phase: 'done'; count: number }
+  | { phase: 'recognizing'; progress: number; page: number; total: number }
+  | { phase: 'done'; count: number; pages: number }
 
 export function OcrCopyTool({ session, fileName, readOnly, collab }: AdapterContext) {
   const t = useT()
@@ -30,29 +30,48 @@ export function OcrCopyTool({ session, fileName, readOnly, collab }: AdapterCont
     set({ phase: 'preparing' })
     try {
       const revision = session.state().revision
-      const raster = asScanRaster(await session.query(SCAN_RASTER))
-      if (session.state().revision !== revision) { set({ phase: 'stale' }); return }
-      if (!raster || raster.revision !== revision) { set({ phase: 'failed' }); return }
-      const { png, width, height } = raster
-      const words = await recognizePdf(png, width, height, languages, (fraction) => {
-        set({ phase: 'recognizing', progress: Math.max(0, Math.min(100, Math.round(fraction * 100))) })
-      })
-      if (session.state().revision !== revision || !canMakeSearchableCopy(session.commands(), readOnly, collab)) { set({ phase: 'stale' }); return }
-      if (words.length === 0) { set({ phase: 'empty' }); return }
+      const plan = asScanPlan(await session.query(SCAN_PLAN))
+      const stale = () => session.state().revision !== revision || !canMakeSearchableCopy(session.commands(), readOnly, collab)
+      if (stale()) { set({ phase: 'stale' }); return }
+      if (!plan || plan.revision !== revision) { set({ phase: 'failed' }); return }
+      const recognizer = await openPdfRecognizer(languages)
+      const pages: ScanPage[] = []
+      try {
+        for (const [index, page] of plan.pages.entries()) {
+          if (stale()) { set({ phase: 'stale' }); return }
+          const update = (fraction: number) => set({ phase: 'recognizing', page: index + 1, total: plan.pages.length,
+            progress: Math.max(0, Math.min(100, Math.round(fraction * 100))) })
+          update(0)
+          const raster = asScanRaster(await session.query(SCAN_RASTER, { page, revision }))
+          if (stale()) { set({ phase: 'stale' }); return }
+          if (!raster || raster.revision !== revision || raster.page !== page) { set({ phase: 'failed' }); return }
+          const words = await recognizer.scan(raster.png, raster.width, raster.height, update)
+          if (words.length > 2000) { set({ phase: 'failed' }); return }
+          if (words.length) pages.push({ page, width: raster.width, height: raster.height, words })
+        }
+      } finally {
+        await recognizer.close()
+      }
+      if (stale()) { set({ phase: 'stale' }); return }
+      if (pages.length === 0) { set({ phase: 'empty' }); return }
       set({ phase: 'finishing' })
-      const copy = asSearchableCopy(await session.query(SEARCHABLE_COPY, { width, height, revision, words }))
-      if (session.state().revision !== revision) { set({ phase: 'stale' }); return }
-      if (!copy) { set({ phase: 'failed' }); return }
+      const copy = asSearchableCopy(await session.query(SEARCHABLE_COPY, { revision, pages }))
+      if (stale()) { set({ phase: 'stale' }); return }
+      if (!copy || copy.pages !== pages.length) { set({ phase: 'failed' }); return }
       downloadBase64(copy.bytes, searchableName(fileName))
-      set({ phase: 'done', count: copy.words })
+      set({ phase: 'done', count: copy.words, pages: copy.pages })
     } catch {
       set({ phase: 'failed' })
     }
   }
 
-  const message = state.phase === 'idle' ? '' : t(`office.pdf.ocr.${state.phase}`, {
+  const phase = state.phase === 'done' && state.pages === 1 ? 'doneOne' : state.phase
+  const message = phase === 'idle' ? '' : t(`office.pdf.ocr.${phase}`, {
     progress: state.phase === 'recognizing' ? state.progress : 0,
     n: state.phase === 'done' ? state.count : 0,
+    page: state.phase === 'recognizing' ? state.page : 0,
+    total: state.phase === 'recognizing' ? state.total : 0,
+    pages: state.phase === 'done' ? state.pages : 0,
   })
   return (
     <div className="flex min-w-0 items-center gap-1">
