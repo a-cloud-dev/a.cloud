@@ -63,6 +63,8 @@ class PlanTests(unittest.TestCase):
             "server/resources/js/features/files/officePath.ts",
             "server/resources/js/features/office/engine/adapters/pdf/Rail.tsx",
             "server/resources/e2e/editor-pdf-drive.spec.ts", "server/resources/e2e/helpers.ts",
+            "server/resources/e2e/editor-pdf-real.spec.ts",
+            "server/resources/e2e/editor-pdf-source-text-drive.spec.ts",
             "server/tests/fixtures/pdf/form.pdf", "server/pnpm-lock.yaml", "Cargo.lock",
         ]:
             with self.subTest(path=path):

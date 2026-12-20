@@ -96,7 +96,7 @@ PDF_FILES = frozenset({
     "server/src/http/handlers/file_content.rs", "server/src/http/handlers/file_relocations.rs",
     "server/src/http/handlers/office_bytes.rs", "server/src/http/handlers/office_editors.rs",
     "server/src/support/file_save.rs", "server/src/support/office_save.rs",
-    "server/resources/e2e/editor-pdf-drive.spec.ts", "server/resources/e2e/00-setup.spec.ts",
+    "server/resources/e2e/00-setup.spec.ts",
     "server/resources/e2e/helpers.ts", "server/playwright.config.ts",
     "server/resources/js/features/shell/SuiteBarControls.tsx",
     "server/resources/js/ui/PresenceStack.tsx",
@@ -113,6 +113,7 @@ PDF_PREFIXES = (
     "server/resources/js/features/office/", "server/resources/js/ui/editor/",
     "server/resources/js/i18n/en/office", "server/resources/js/i18n/de/office",
     "server/resources/js/i18n/en/editorCmdPdf", "server/resources/js/i18n/de/editorCmdPdf",
+    "server/resources/e2e/editor-pdf-",
     "server/tests/fixtures/pdf/", "server/src/http/server/", "server/src/config/",
 )
 
