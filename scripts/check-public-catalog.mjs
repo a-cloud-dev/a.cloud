@@ -29,7 +29,7 @@ const base = `http://127.0.0.1:${server.address().port}/a.cloud/`;
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
@@ -73,25 +73,44 @@ try {
   await page.getByLabel("Description language").selectOption("de");
   assert.equal(await page.locator("#catalog-grid p").first().getAttribute("lang"), "de");
   await page.getByRole("link", { name: "View details for Graphviz Diagrams" }).click();
-  await page.waitForURL(base + "catalog/?extension=diagrams");
-  const modal = page.getByRole("dialog", { name: "Graphviz Diagrams" });
-  await modal.getByRole("heading", { name: "Changelog" }).waitFor();
-  await checkAccessibility("Extension details accessibility", "dialog");
-  assert.ok((await modal.locator(".catalog-notes li").count()) > 0);
-  const player = modal.locator("video");
-  assert.equal(await player.count(), 1);
-  await player.evaluate(element => new Promise((resolve, reject) => {
+  await page.waitForURL(url => url.searchParams.get("extension") === "diagrams" && url.searchParams.get("lang") === "de");
+  const detail = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Graphviz Diagrams", level: 1 }) });
+  await detail.getByRole("heading", { name: "Changelog" }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "extension-title");
+  assert.equal(await detail.locator(".product-pitch").getAttribute("lang"), "de");
+  await checkAccessibility("Extension details accessibility", "#extension-body");
+  assert.ok((await detail.locator(".catalog-notes li").count()) > 0);
+  assert.match(await detail.getByRole("link", { name: "Registry signature ↗" }).getAttribute("href"), /index\.json\.sig$/);
+  assert.match(await detail.getByRole("link", { name: "Installation guide ↗" }).getAttribute("href"), /docs\.html#extensions$/);
+
+  const gallery = detail.getByRole("region", { name: "Graphviz Diagrams gallery" });
+  await gallery.focus();
+  await page.keyboard.press("ArrowRight");
+  await gallery.getByRole("img", { name: "Graphviz Diagrams · Screenshot 2" }).waitFor();
+  assert.equal(await detail.getByRole("button", { name: "Screenshot 2" }).getAttribute("aria-pressed"), "true");
+  assert.match(await detail.getByRole("link", { name: /Full-size image/ }).getAttribute("href"), /screenshots-1\.webp$/);
+  await detail.getByRole("button", { name: "Demo video" }).click();
+  const player = gallery.locator("video");
+  await player.waitFor();
+  await player.evaluate(element => element.readyState >= 1 ? undefined : new Promise((resolve, reject) => {
     element.addEventListener("loadedmetadata", resolve, { once: true });
     element.addEventListener("error", () => reject(new Error("Demo video could not load")), { once: true });
-    element.preload = "metadata";
-    element.load();
   }));
   assert.ok(await player.evaluate(element => Number.isFinite(element.duration) && element.duration > 0));
-  assert.equal(await modal.getByRole("img").count(), 2);
-  assert.ok((await modal.getByRole("link", { name: "Full changelog on GitHub ↗" }).getAttribute("href")).includes("/CHANGELOG.md"));
-  await page.keyboard.press("Escape");
-  await page.waitForURL(base + "catalog/");
-  await modal.waitFor({ state: "hidden" });
+  assert.equal(await player.evaluate(element => element.paused), true);
+  await detail.getByRole("button", { name: "Next preview" }).click();
+  await gallery.getByRole("img", { name: "Graphviz Diagrams · Screenshot 1" }).waitFor();
+  assert.match(await detail.getByRole("link", { name: /Full changelog on GitHub/ }).getAttribute("href"), /CHANGELOG\.md/);
+  await detail.getByRole("link", { name: "All extensions" }).click();
+  await page.waitForURL(url => !url.searchParams.has("extension") && url.searchParams.get("lang") === "de");
+  await detail.waitFor({ state: "hidden" });
+  assert.equal(await page.getByLabel("Description language").inputValue(), "de");
+  assert.equal(await search.inputValue(), "graphviz");
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.extension), "diagrams");
+  await page.goForward();
+  await detail.getByRole("heading", { name: "Graphviz Diagrams", level: 1 }).waitFor();
+  await page.goBack();
+  await search.waitFor();
   await search.fill("");
   await page.getByLabel("Description language").selectOption("en");
   if (process.env.CATALOG_SCREENSHOTS) {
@@ -100,8 +119,40 @@ try {
   }
 
   await page.goto(base + "catalog/?extension=wiki", { waitUntil: "domcontentloaded" });
-  await page.getByRole("dialog", { name: "Wiki" }).waitFor();
-  await page.getByRole("button", { name: "Close", exact: false }).click();
+  const wikiPage = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Wiki", level: 1 }) });
+  await wikiPage.waitFor();
+  const wikiGallery = wikiPage.getByRole("region", { name: "Wiki gallery" });
+  await wikiGallery.getByRole("img").evaluate(img => img.decode());
+  if (process.env.CATALOG_SCREENSHOTS) {
+    await page.screenshot({ path: process.env.CATALOG_SCREENSHOTS + "/after-desktop.png" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await checkAccessibility("Mobile extension details accessibility", "#extension-body");
+  await page.getByRole("button", { name: "Theme" }).click();
+  await checkAccessibility("Dark extension details accessibility", "#extension-body");
+  await page.getByRole("button", { name: "Theme" }).click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "mobile detail overflow");
+  if (process.env.CATALOG_SCREENSHOTS) {
+    await page.screenshot({ path: process.env.CATALOG_SCREENSHOTS + "/after-mobile.png" });
+  }
+  await wikiGallery.scrollIntoViewIfNeeded();
+  const box = await wikiGallery.boundingBox();
+  const y = Math.round(box.y + box.height / 2);
+  const left = Math.round(box.x + box.width * .28);
+  const right = Math.round(box.x + box.width * .78);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: right, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: left, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await wikiGallery.getByRole("img", { name: "Wiki · Screenshot 2" }).waitFor();
+  await cdp.detach();
+  await wikiPage.getByRole("link", { name: "All extensions" }).click();
+  await page.waitForURL(base + "catalog/");
+  await page.goto(base + "catalog/?extension=forms", { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Forms & Surveys", level: 1 }).waitFor();
+  assert.equal(await page.locator(".product-media").count(), 0, "apps without published previews omit the gallery");
+  await page.getByRole("link", { name: "All extensions" }).click();
   await page.waitForURL(base + "catalog/");
   await page.setViewportSize({ width: 320, height: 780 });
   await page.getByRole("region", { name: "All extensions" }).waitFor();

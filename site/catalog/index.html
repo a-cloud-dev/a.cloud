@@ -21,6 +21,7 @@
 <button type="button" class="btn" data-theme-toggle>Theme</button>
 </header>
 <main id="main" class="wrap catalog-main">
+<div id="catalog-browse">
 <section class="catalog-hero" aria-labelledby="catalog-title">
 <div class="catalog-hero-copy">
 <p class="catalog-kicker"><span aria-hidden="true"></span> a.cloud extensions</p>
@@ -44,11 +45,9 @@
 <noscript><p class="catalog-note">Enable JavaScript to filter the catalog, or <a href="https://github.com/a-cloud-dev/registry">browse the official registry on GitHub</a>.</p></noscript>
 </section>
 <div class="catalog-note"><strong>Browse only.</strong> Admins install and manage extensions in the App Store on their own a.cloud instance. This site never connects to it.</div>
+</div>
+<article id="extension-body" class="product-page" hidden></article>
 </main>
-<dialog id="extension" class="catalog-dialog" aria-labelledby="extension-title">
-<div class="catalog-dialog-bar"><span>Extension details</span><form method="dialog"><button class="btn" type="submit" autofocus>Close <span aria-hidden="true">×</span></button></form></div>
-<div class="catalog-detail" id="extension-body"></div>
-</dialog>
 <footer><div class="wrap catalog-footer"><span>Open source and self-hosted.</span><a id="registry-link" href="https://github.com/a-cloud-dev/registry">Official registry</a><a id="plugins-link" href="https://github.com/a-cloud-dev/plugins">Plugin source</a></div></footer>
 </body>
 </html>
