@@ -1,8 +1,7 @@
-<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <ns0:rect x="2" y="2" width="60" height="60" rx="17" fill="#E3F4FC" />
-  <ns0:path d="M32 22v11m-14 8v-8h28v8" fill="none" stroke="#4397BE" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-  <ns0:rect x="22" y="12" width="20" height="13" rx="4" fill="#11638D" />
-  <ns0:rect x="10" y="38" width="17" height="13" rx="4" fill="#48A8D4" />
-  <ns0:rect x="37" y="38" width="17" height="13" rx="4" fill="#257FA8" />
-  <ns0:path d="M28 18.5h8m-21 26h7m20 0h7" stroke="#E3F4FC" stroke-width="2.4" stroke-linecap="round" />
-</ns0:svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="17" fill="#E1F4FF"/>
+  <path d="M28 22h8v8h12a4 4 0 0 1 4 4v7h-7v-4H19v4h-7v-7a4 4 0 0 1 4-4h12Z" fill="#1C7FAF"/>
+  <rect x="20" y="10" width="24" height="16" rx="5" fill="#086694"/>
+  <rect x="8" y="38" width="21" height="14" rx="5" fill="#3AA6D5"/>
+  <rect x="35" y="38" width="21" height="14" rx="5" fill="#087CAB"/>
+</svg>

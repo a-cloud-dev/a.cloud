@@ -4,6 +4,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { StatusChip } from '@/ui/kit'
+import { ExtensionMark, extensionMarkUrl } from './ExtensionMark'
 
 type Props = {
   item: PluginCatalogItemView
@@ -20,11 +21,7 @@ export function CatalogCard({ item, busy, onInstall, onPreview }: Props) {
     <Card
       title={item.name}
       description={item.description}
-      actions={
-        item.iconUrl ? (
-          <img src={item.iconUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-sm object-contain" />
-        ) : undefined
-      }
+      actions={extensionMarkUrl(item) ? <ExtensionMark item={item} /> : undefined}
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5">

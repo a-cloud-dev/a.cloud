@@ -9,6 +9,7 @@ import { Markdown } from '@/ui/Markdown'
 import { PanelTabs } from '@/ui/PanelTabs'
 import { Skeleton } from '@/ui/Skeleton'
 import { StatusChip } from '@/ui/kit'
+import { ExtensionMark } from './ExtensionMark'
 
 type PreviewTab = 'gallery' | 'video' | 'readme'
 
@@ -79,6 +80,7 @@ export function PluginPreviewDialog({ item, readme, readmeLoading, readmeFailed,
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-1.5">
+          <ExtensionMark item={item} />
           <StatusChip tone={item.enabled ? 'success' : 'neutral'} label={`v${item.version}`} />
           <StatusChip tone="neutral" label={item.author} />
           <StatusChip tone="neutral" label={`${t('admin.network.minZone')}: ${item.minZone}`} />
