@@ -1,7 +1,13 @@
 import type { FileEntry, PluginEditorView } from '@/types/api'
+import { DESIGN_PLUGIN, isFigmaImport, isNativeDesign } from './design'
 
 function matchesPluginEditor(entry: Pick<FileEntry, 'name' | 'mime'>, editor: PluginEditorView): boolean {
   if (editor.access.state !== 'available') return false
+  if (editor.pluginId === DESIGN_PLUGIN) {
+    if (editor.id === 'design' && !isNativeDesign(entry.name)) return false
+    if (editor.id === 'figma-import' && !isFigmaImport(entry.name)) return false
+    if (editor.id !== 'design' && editor.id !== 'figma-import') return false
+  }
   const lower = entry.name.toLowerCase()
   const extMatch = editor.extensions.some((ext) => {
     const clean = ext.toLowerCase()

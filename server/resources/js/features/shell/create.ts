@@ -3,8 +3,9 @@ import type { LucideIcon } from '@/ui/Icon'
 import type { MessageKey, Translator } from '@/i18n'
 import { startIn } from '@/features/connect/light'
 import { availableOfficeTemplates, createOffice, type OfficeEngineEditor } from '@/features/office/light'
+import { canCreateDesign, createDesign, type DesignEditor } from '@/features/files/light'
 import { openCreate } from '@/features/projects/light'
-import { BookOpenIcon, CalendarPlusIcon, MailIcon, MessageSquarePlusIcon, SquareCheckBigIcon, UserPlusIcon, VideoIcon } from 'lucide-react'
+import { BookOpenIcon, CalendarPlusIcon, MailIcon, MessageSquarePlusIcon, PenToolIcon, SquareCheckBigIcon, UserPlusIcon, VideoIcon } from 'lucide-react'
 
 type Context = { t: Translator; path: string }
 
@@ -29,9 +30,13 @@ const ALL: readonly (Creation & { app?: string; calls?: boolean })[] = [
   },
 ]
 
-export function creations(calls: boolean, disabled: readonly string[] = [], editors: readonly OfficeEngineEditor[] = []): Creation[] {
+export function creations(calls: boolean, disabled: readonly string[] = [], editors: readonly (OfficeEngineEditor & Partial<DesignEditor>)[] = []): Creation[] {
   const office = disabled.includes('files') ? [] : availableOfficeTemplates(editors)
+  const design: Creation[] = !disabled.includes('files') && canCreateDesign(editors)
+    ? [{ id: 'design', label: 'shell.new.design', icon: PenToolIcon, run: ({ t }) => createDesign(t) }]
+    : []
   return [
+    ...design,
     ...office.map((template) => ({ id: template.id, label: template.label, icon: template.icon, run: ({ t }: Context) => createOffice(template, t) })),
     ...ALL.filter((entry) => (calls || entry.calls !== true) && (!entry.app || !disabled.includes(entry.app))),
   ]

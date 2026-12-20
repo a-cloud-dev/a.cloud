@@ -9,6 +9,7 @@ use axum::body::Bytes;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
+use super::design_creations::{PLUGIN as DESIGN_PLUGIN, is_native_name as is_native_design};
 use super::file_content::client_of;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::http::{Failure, Result};
@@ -66,6 +67,12 @@ pub async fn show(
         .into_iter()
         .find(|item| {
             item.plugin_id == plugin_id
+                && (plugin_id != DESIGN_PLUGIN
+                    || match item.id.as_str() {
+                        "design" => is_native_design(&entry.node.name),
+                        "figma-import" => entry.node.name.to_ascii_lowercase().ends_with(".fig"),
+                        _ => false,
+                    })
                 && editor_matches_file(
                     &item.extensions,
                     &item.mime_types,
@@ -87,6 +94,7 @@ pub async fn show(
         ));
     }
 
+    let can_edit = can_edit && !(plugin_id == DESIGN_PLUGIN && editor.id == "figma-import");
     let view = PluginEditorPageView {
         file: views::file_entry(&entry),
         parent_id: entry.node.parent_id,

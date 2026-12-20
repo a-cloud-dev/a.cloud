@@ -29,6 +29,12 @@ const OVERWRITE_DRAFT: &str = include_str!("../../sql/files/overwrite_draft.sql"
 const DRAFT_STATE: &str = "SELECT draft_by, draft_at FROM nodes WHERE id = $1";
 
 pub(crate) fn mime_for(name: &str) -> String {
+    if name
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("figcraft"))
+    {
+        return "application/vnd.figcraft+zip".to_owned();
+    }
     mime_guess::from_path(name)
         .first_or_octet_stream()
         .to_string()

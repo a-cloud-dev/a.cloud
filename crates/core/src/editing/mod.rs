@@ -1,3 +1,4 @@
+pub mod design_gate;
 mod docs;
 mod hub;
 mod limits;

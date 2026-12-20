@@ -266,6 +266,8 @@ export type CreateContactRequest = { fields: ContactFields, photo?: string, };
 
 export type CreateEventRequest = { calendarId: string, fields: EventFields, recurrenceRules: Array<RecurrenceRule>, };
 
+export type CreateDesignRequest = { parentId: number | null, name: string | null, };
+
 export type CreateFolderRequest = { parentId: number, name: string, };
 
 export type CreateGroupRequest = { name: string, };

@@ -52,6 +52,28 @@ entry = "assets/editor.html"
 capabilities = ["view", "edit"]
 "#;
 
+const DESIGN_LINK_MANIFEST: &str = r#"
+id = "design"
+name = "Design"
+version = "1.0.0"
+runtime = "wasm"
+entry = "plugin.wasm"
+
+[network]
+default_min_zone = "public"
+
+[capabilities]
+scopes = ["storage:kv"]
+
+[[contributes.editors]]
+id = "design"
+title = "Design"
+extensions = [".figcraft"]
+mode = "canvas"
+entry = "assets/editor.html"
+capabilities = ["view", "edit"]
+"#;
+
 fn plugin_app() -> Application {
     app::testing::configure()
         .with_envs([("ACLOUD_TRUST_ZONE_HEADER", "true")])
@@ -63,12 +85,12 @@ fn plugin_app() -> Application {
         .create()
 }
 
-async fn install_markdown_editor_plugin(app: &Application, admin: &Account) {
+async fn install_editor_plugin(app: &Application, admin: &Account, manifest: &str) {
     let (priv_hex, pub_hex) = generate_keypair_hex();
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
     let wasm = wat::parse_str(KV_EDITOR_WAT).expect("compile wat");
     let pkg = build_acpkg(
-        EDITOR_MANIFEST,
+        manifest,
         Some(&wasm),
         &[
             ("assets/icon.svg", b"<svg/>"),
@@ -146,7 +168,7 @@ async fn assert_editor_roundtrip(
 #[laravel::test(app = plugin_app)]
 async fn markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files(app: Application) {
     let admin = support::member(&app, "admin", true).await;
-    install_markdown_editor_plugin(&app, &admin).await;
+    install_editor_plugin(&app, &admin, EDITOR_MANIFEST).await;
 
     let action = app
         .post("/plugins/markdown-pro/action")
@@ -171,6 +193,52 @@ async fn markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files(app: App
 
     let (file_id, initial_etag) = create_markdown_file(&app, &admin, &cloud).await;
     assert_editor_roundtrip(&app, &admin, file_id, &initial_etag).await;
+}
+
+#[laravel::test(app = plugin_app)]
+async fn a_design_editor_link_respects_current_drive_access(app: Application) {
+    let owner = support::member(&app, "owner", true).await;
+    let colleague = support::member(&app, "colleague", false).await;
+    install_editor_plugin(&app, &owner, DESIGN_LINK_MANIFEST).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let root = cloud.files.root(owner.user.id).await.expect("Drive root");
+    let uploaded = app
+        .put(format!("/files?parentId={}&name=private.figcraft", root.node.id))
+        .acting_as(&owner)
+        .header("content-type", "application/octet-stream")
+        .header("accept", "application/json")
+        .body(b"private design".to_vec())
+        .await;
+    uploaded.assert_created();
+    let file_id = uploaded.json()["id"].as_i64().expect("file id");
+    let link = format!("/files/{file_id}/edit/design");
+    app.get(&link).await.assert_redirect_to("/login");
+    app.get(&link).acting_as(&owner).await.assert_ok();
+    app.get(&link).acting_as(&colleague).await.assert_not_found();
+
+    let share = app
+        .post(format!("/files/{file_id}/shares"))
+        .acting_as(&owner)
+        .json(json!({
+            "grantee": { "kind": "user", "id": colleague.user.id },
+            "role": "viewer", "expiresAt": null, "password": null
+        }))
+        .await;
+    share.assert_created();
+    let share_id = share.json()["id"].as_i64().expect("share id");
+    app.get(&link)
+        .acting_as(&colleague)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("plugins/Editor")
+        .equals("view.canEdit", false);
+
+    app.delete(format!("/shares/{share_id}"))
+        .acting_as(&owner)
+        .await
+        .assert_no_content();
+    app.get(&link).acting_as(&colleague).await.assert_not_found();
 }
 
 #[laravel::test(app = plugin_app)]
@@ -308,4 +376,143 @@ async fn wiki_and_projects_suite_plugins_install_and_toggle_in_store(app: Applic
         app.get(&home).acting_as(&member).await.assert_ok();
         app.get(&data_url).acting_as(&member).await.assert_ok();
     }
+}
+
+const DESIGN_MANIFEST: &str = r#"
+id = "design"
+name = "Design"
+version = "1.0.0"
+description = "Test native design format"
+runtime = "wasm"
+entry = "plugin.wasm"
+
+[network]
+default_min_zone = "public"
+
+[capabilities]
+scopes = ["files:read", "files:write"]
+
+[[contributes.editors]]
+id = "design"
+title = "Design"
+extensions = [".figcraft"]
+mime_types = ["application/vnd.figcraft+zip"]
+mode = "canvas"
+entry = "assets/editor.html"
+capabilities = ["view", "edit"]
+
+[[contributes.editors]]
+id = "figma-import"
+title = "Figma import"
+extensions = [".fig"]
+mode = "canvas"
+entry = "assets/editor.html"
+capabilities = ["view"]
+"#;
+
+#[laravel::test(app = plugin_app)]
+async fn design_creation_uses_the_installed_blank_and_fig_originals_are_import_only(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let root = cloud.files.root(admin.user.id).await.expect("root");
+    let parent = cloud
+        .files
+        .create_dir(admin.user.id, root.node.id, "Board mockups")
+        .await
+        .expect("folder");
+    let request = json!({"parentId": parent.node.id, "name": "Homepage"});
+    app.post("/files/designs")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(request.clone())
+        .await
+        .assert_not_found();
+
+    let (private, public) = generate_keypair_hex();
+    let signing_key = parse_signing_key(&private).expect("signing key");
+    let wasm = wat::parse_str(KV_EDITOR_WAT).expect("compile wat");
+    let seed = include_bytes!("fixtures/design/blank.figcraft");
+    let package = build_acpkg(
+        DESIGN_MANIFEST,
+        Some(&wasm),
+        &[
+            ("assets/editor.html", b"<!doctype html><html></html>"),
+            ("assets/blank.figcraft", seed),
+        ],
+    )
+    .expect("build package");
+    let signature = sign_bytes(&package, &signing_key);
+    app.post("/admin/store/upload")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "admin")
+        .header("x-acloud-public-key", &public)
+        .header("x-acloud-signature", &signature)
+        .body(package)
+        .await
+        .assert_ok();
+
+    let original = app
+        .put(format!("/files?parentId={}&name=Homepage.fig", parent.node.id))
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .header("content-type", "application/octet-stream")
+        .header("accept", "application/json")
+        .body(b"Figma original".to_vec())
+        .await;
+    original.assert_created();
+    let original_id = original.json()["id"].as_i64().expect("original id");
+    app.get(format!("/files/{original_id}/edit/design"))
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("plugins/Editor")
+        .equals("view.editor.id", "figma-import")
+        .equals("view.canEdit", false);
+
+    let created = app
+        .post("/files/designs")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(request.clone())
+        .await;
+    let children = cloud
+        .files
+        .children(admin.user.id, parent.node.id)
+        .await
+        .expect("folder contents");
+    let design = children
+        .iter()
+        .find(|entry| entry.name == "Homepage.figcraft")
+        .expect("native design");
+    let editor_url = format!("/files/{}/edit/design", design.node.id);
+    created.assert_redirect_to(&editor_url);
+    assert_eq!(design.node.mime, "application/vnd.figcraft+zip");
+    assert_eq!(children.len(), 2);
+    let blob = design.node.blob.as_deref().expect("native design blob");
+    let saved = cloud.files.blobs().path(blob).expect("blob path");
+    let saved_bytes = tokio::fs::read(saved).await.expect("blank bytes");
+    assert_eq!(saved_bytes.as_slice(), seed.as_slice());
+    app.get(&editor_url)
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("plugins/Editor")
+        .equals("view.editor.id", "design");
+
+    app.put("/admin/plugins/design/enabled")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "admin")
+        .json(json!({"enabled": false}))
+        .await
+        .assert_ok();
+    app.post("/files/designs")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(request)
+        .await
+        .assert_not_found();
 }

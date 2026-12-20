@@ -26,6 +26,8 @@ export const enShell = {
   'shell.template.title': 'Template gallery',
   'shell.template.blank': 'Blank',
   'shell.new': 'New',
+  'shell.new.design': 'Design',
+  'shell.new.designUntitled': 'Untitled design',
   'shell.new.document': 'Document',
   'shell.new.presentation': 'Presentation',
   'shell.new.spreadsheet': 'Spreadsheet',

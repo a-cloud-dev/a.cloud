@@ -7,9 +7,10 @@ import { useT } from '@/i18n'
 import { FilePicker } from '@/ui/FilePicker'
 import { useContributeNewEntries } from '@/ui/hooks/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
+import { canCreateDesign, createDesign } from './design'
 import { canCreateTexProject } from './texProject'
 import { fromFileList, uploads } from '@/features/upload'
-import { FileUpIcon, FolderPlusIcon, FolderUpIcon, LayoutTemplateIcon, FileCodeIcon } from 'lucide-react'
+import { FileUpIcon, FolderPlusIcon, FolderUpIcon, LayoutTemplateIcon, FileCodeIcon, PenToolIcon } from 'lucide-react'
 const NewTexProjectDialog = lazy(() => import('./NewTexProjectDialog').then((module) => ({ default: module.NewTexProjectDialog })))
 const NewFolderDialog = lazy(() => import('./NewFolderDialog').then((module) => ({ default: module.NewFolderDialog })))
 
@@ -31,6 +32,7 @@ export function NewMenu() {
     ? [
         { id: 'folder', label: t('files.new.folder'), icon: FolderPlusIcon, onSelect: () => setFolderDialog(true) },
         ...(canCreateTexProject(props.pluginEditors) ? [{ id: 'tex', label: t('files.new.tex'), icon: FileCodeIcon, onSelect: () => setTexDialog(true) }] : []),
+        ...(canCreateDesign(props.pluginEditors) ? [{ id: 'design', label: t('shell.new.design'), icon: PenToolIcon, onSelect: () => createDesign(t, parentId) }] : []),
         ...officeTemplates.map((template) => ({ id: template.id, label: t(template.label), icon: template.icon, onSelect: () => createOffice(template, t, parentId) })),
         ...(officeTemplates.length ? [{ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(parentId) }] : []),
         { id: 'files', label: t('files.new.upload'), icon: FileUpIcon, onSelect: () => filesRef.current?.click() },

@@ -28,6 +28,8 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.template.title': 'Vorlagengalerie',
   'shell.template.blank': 'Leer',
   'shell.new': 'Neu',
+  'shell.new.design': 'Design',
+  'shell.new.designUntitled': 'Unbenanntes Design',
   'shell.new.document': 'Dokument',
   'shell.new.presentation': 'Präsentation',
   'shell.new.spreadsheet': 'Tabelle',

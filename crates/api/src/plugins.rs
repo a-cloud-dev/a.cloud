@@ -336,6 +336,15 @@ pub struct PluginTestConnectionResponse {
     pub message: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct CreateDesignRequest {
+    #[ts(type = "number | null")]
+    pub parent_id: Option<i64>,
+    pub name: Option<String>,
+}
+
 pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     PluginRuntime::export_all(config)?;
     PluginStatus::export_all(config)?;
@@ -362,6 +371,7 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     PluginActionResponse::export_all(config)?;
     PluginNavItem::export_all(config)?;
     PluginEditorView::export_all(config)?;
+    CreateDesignRequest::export_all(config)?;
     PluginEditorPageView::export_all(config)?;
     PluginTestConnectionResponse::export_all(config)?;
 
