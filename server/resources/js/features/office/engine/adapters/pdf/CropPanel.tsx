@@ -3,12 +3,14 @@ import { CropIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
+import { Disclosure } from '@/ui/Disclosure'
 import { TextField } from '@/ui/Fields'
 import { ToolbarButton } from '@/ui/kit'
 import type { EngineSession } from '@/ui/editor/engine/session'
 import { runCommand } from '@/ui/editor/model/run'
 import type { CropInsets, PdfPage, PdfView } from './types'
-import { isPdfView } from './usePdfView'
+import { cropChannel, previewRect, useCropDrag, visualPage } from './cropDrag'
+import { goToPage, isPdfView } from './usePdfView'
 
 const EDGES = ['top', 'left', 'right', 'bottom'] as const
 const GEOMETRY = { includeCropGeometry: true }
@@ -16,9 +18,11 @@ const ZERO: CropInsets = { top: 0, left: 0, right: 0, bottom: 0 }
 
 type Draft = Record<keyof CropInsets, string>
 type EditorState = { draft: Draft | null; reset: boolean; status: 'idle' | 'busy' | 'failed' }
-type Change = { type: 'edit'; draft: Draft } | { type: 'reset' } | { type: 'status'; status: EditorState['status'] }
+type Change = { type: 'edit'; draft: Draft } | { type: 'reset' } | { type: 'clear' } | { type: 'status'; status: EditorState['status'] }
+const EMPTY: EditorState = { draft: null, reset: false, status: 'idle' }
 
 function reduce(state: EditorState, change: Change): EditorState {
+  if (change.type === 'clear') return EMPTY
   if (change.type === 'edit') return { draft: change.draft, reset: false, status: 'idle' }
   if (change.type === 'reset') return { draft: draftOf(ZERO), reset: true, status: 'idle' }
   return { ...state, status: change.status }
@@ -67,18 +71,20 @@ function focusHeading(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true })
 }
 
-function CropPanel({ session, selection, canCrop, canReset, close, panelId }: {
+function CropPanel({ session, selection, state, dispatch, canCrop, canReset, allowDrag, close, panelId }: {
   session: EngineSession
   selection: Selection
+  state: EditorState
+  dispatch: (change: Change) => void
   canCrop: boolean
   canReset: boolean
+  allowDrag: boolean
   close: () => void
   panelId: string
 }) {
   const t = useT()
   const headingId = useId()
   const first = selection.metrics[0]
-  const [state, dispatch] = useReducer(reduce, { draft: null, reset: false, status: 'idle' })
   const draft = state.draft ?? draftOf(selection.metrics.length === 1 ? first.cropInsets ?? ZERO : ZERO)
   const busy = state.status === 'busy'
   const margins = marginsOf(draft)
@@ -86,7 +92,8 @@ function CropPanel({ session, selection, canCrop, canReset, close, panelId }: {
     const media = dimensions(page)
     return media === null || (margins.left + margins.right < media.w && margins.top + margins.bottom < media.h)
   })
-  const canApply = state.reset ? canReset : canCrop && fits
+  const drawable = allowDrag && selection.metrics.length === 1 && canCrop ? visualPage(first) : null
+  const canApply = state.reset ? canReset : canCrop && fits && (!drawable || state.draft !== null)
   const run = async () => {
     if (busy || !canApply || !margins) return
     const reset = state.reset
@@ -99,6 +106,14 @@ function CropPanel({ session, selection, canCrop, canReset, close, panelId }: {
     if (done) close()
     else dispatch({ type: 'status', status: 'failed' })
   }
+  const marginFields = (
+    <>
+      <p className="text-xs text-muted-foreground">{t('office.pdf.cropUnits')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {EDGES.map((edge) => <TextField key={edge} name={edge} label={t(`office.pdf.cropEdge.${edge}`)} type="number" min={0} step="any" inputMode="decimal" disabled={busy || !canCrop} value={draft[edge]} onChange={(event) => dispatch({ type: 'edit', draft: { ...draft, [edge]: event.target.value } })} />)}
+      </div>
+    </>
+  )
   return (
     <form
       id={panelId}
@@ -121,29 +136,51 @@ function CropPanel({ session, selection, canCrop, canReset, close, panelId }: {
         <h3 id={headingId} ref={focusHeading} tabIndex={-1} className="text-sm font-medium outline-none">{t('editor.cmd.page.crop')}</h3>
         <p className="mt-1 text-xs text-muted-foreground">{t('office.pdf.cropSelection', { pages: selection.pages.map((index) => index + 1).join(', ') })}</p>
       </div>
-      <Preview page={first} margins={fits && margins ? margins : ZERO} />
-      <p className="text-xs text-muted-foreground">{t('office.pdf.cropUnits')}</p>
-      <div className="grid grid-cols-2 gap-2">
-        {EDGES.map((edge) => <TextField key={edge} name={edge} label={t(`office.pdf.cropEdge.${edge}`)} type="number" min={0} step="any" inputMode="decimal" disabled={busy || !canCrop} value={draft[edge]} onChange={(event) => dispatch({ type: 'edit', draft: { ...draft, [edge]: event.target.value } })} />)}
-      </div>
+      <p className="text-xs text-muted-foreground">{t(drawable ? 'office.pdf.cropDrag' : 'office.pdf.cropDragFallback')}</p>
+      {!drawable ? <>
+        <Preview page={first} margins={fits && margins ? margins : ZERO} />
+        {marginFields}
+      </> : null}
       {!fits ? <Callout tone="warning">{t('office.pdf.cropInvalid')}</Callout> : null}
       {state.status === 'failed' ? <Callout tone="warning">{t('office.pdf.cropFailed')}</Callout> : null}
       <div className="grid grid-cols-2 gap-2">
         <Button compact disabled={busy} onClick={close}>{t('office.pdf.cancel')}</Button>
         <Button compact type="submit" variant="filled" disabled={busy || !canApply}>{t('office.pdf.applyCrop')}</Button>
-        {canReset ? <Button compact className="col-span-2 aria-pressed:bg-selected" aria-pressed={state.reset} disabled={busy} onClick={() => dispatch({ type: 'reset' })}>{t('editor.cmd.page.resetCrop')}</Button> : null}
+        {!drawable && canReset ? <Button compact className="col-span-2 aria-pressed:bg-selected" aria-pressed={state.reset} disabled={busy} onClick={() => dispatch({ type: 'reset' })}>{t('editor.cmd.page.resetCrop')}</Button> : null}
       </div>
+      {drawable ? <Disclosure title={t('office.pdf.cropFineTune')}>{marginFields}</Disclosure> : null}
       <p className="text-xs text-muted-foreground">{t('office.pdf.cropNotRedaction')}</p>
     </form>
   )
 }
 
-export function useCropMode({ session, view, readOnly, selected }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[] }) {
+export function useCropMode({ session, view, readOnly, selected, narrow }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[]; narrow: boolean }) {
   const t = useT()
   const panelId = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const [selection, select] = useState<Selection | null>(null)
   const [loading, setLoading] = useState(false)
+  const [state, dispatch] = useReducer(reduce, EMPTY)
+  const channel = cropChannel(session)
+  const active = useCropDrag(session)
+  const change = (next: Change) => {
+    dispatch(next)
+    const current = channel.read()
+    if (!current) return
+    if (next.type === 'edit') {
+      const insets = marginsOf(next.draft)
+      const rect = insets ? previewRect(current.page, insets) : null
+      channel.set({ ...current, rect, busy: false })
+    } else if (next.type === 'status') {
+      channel.set({ ...current, busy: next.status === 'busy' })
+    }
+  }
+  const close = () => {
+    channel.set(null)
+    dispatch({ type: 'clear' })
+    select(null)
+    trigger.current?.focus({ preventScroll: true })
+  }
   const commands = useSyncExternalStore(session.subscribe, session.commands)
   const crop = commands.find((command) => command.id === 'page.crop')
   const reset = commands.find((command) => command.id === 'page.resetCrop')
@@ -156,18 +193,21 @@ export function useCropMode({ session, view, readOnly, selected }: { session: En
       const geometry = await session.window(GEOMETRY).catch(() => null)
       if (revision !== session.state().revision) return
       const pages = isPdfView(geometry) ? geometry.pages : view.pages
-      select({ pages: selected, metrics: selected.map((index) => pages[index] ?? view.pages[index]), revision })
+      const metrics = selected.map((index) => pages[index] ?? view.pages[index])
+      const drawable = !narrow && selected.length === 1 ? visualPage(metrics[0]) : null
+      if (drawable) {
+        goToPage(session, selected[0])
+        channel.set({ index: selected[0], page: drawable, revision, rect: null, busy: false, close,
+          stage: (insets) => change({ type: 'edit', draft: draftOf(insets) }) })
+      }
+      select({ pages: selected, metrics, revision })
     } finally {
       session.forgetWindow(GEOMETRY)
       setLoading(false)
     }
   }
-  const close = () => {
-    select(null)
-    trigger.current?.focus({ preventScroll: true })
-  }
   return {
     action: <ToolbarButton ref={trigger} label={t('editor.cmd.page.crop')} text={t('office.pdf.cropShort')} icon={CropIcon} disabled={selected.length === 0} pressed={selection !== null} aria-expanded={selection !== null} aria-controls={selection ? panelId : undefined} aria-busy={loading} onClick={() => void open()} />,
-    panel: selection ? <CropPanel session={session} selection={selection} canCrop={crop.enabled} canReset={reset?.enabled === true} close={close} panelId={panelId} /> : null,
+    panel: selection ? <CropPanel session={session} selection={selection} state={state} dispatch={change} canCrop={crop.enabled} canReset={reset?.enabled === true} allowDrag={!narrow && active !== null} close={close} panelId={panelId} /> : null,
   }
 }

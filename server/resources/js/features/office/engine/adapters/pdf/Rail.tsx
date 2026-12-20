@@ -50,7 +50,7 @@ export function Rail({ session, readOnly }: AdapterContext) {
   const [dragging, setDragging] = useState<number | null>(null)
   const [del, setDelete] = useState<{ pages: number[]; revision: number } | null>(null)
   const selected = view.selectedPages.filter((index) => index >= 0 && index < view.pages.length)
-  const crop = useCropMode({ session, view, readOnly, selected })
+  const crop = useCropMode({ session, view, readOnly, selected, narrow })
   const single = selected.length === 1 ? selected[0] : undefined
   const canDelete = !readOnly && selected.length > 0 && selected.length < view.pages.length
   const pick = (page: number) => {

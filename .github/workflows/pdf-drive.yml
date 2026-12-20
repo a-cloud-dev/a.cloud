@@ -133,7 +133,7 @@ jobs:
         run: |
           test -x "$ACLOUD_BIN"
           pnpm run build
-          pnpm exec playwright test --project=chromium editor-pdf-drive.spec.ts editor-pdf-real.spec.ts editor-pdf-source-text-drive.spec.ts
+          pnpm exec playwright test --project=chromium editor-pdf-drive.spec.ts editor-pdf-real.spec.ts editor-pdf-source-text-drive.spec.ts editor-pdf-redaction-drive.spec.ts
       - name: Save synthetic direct-edit screenshot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

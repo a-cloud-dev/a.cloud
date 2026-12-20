@@ -6,10 +6,13 @@ import { devicePixelRatio } from '@/ui/hooks/usePageRaster'
 import { useScrollBox, useScrollTo } from '@/ui/hooks/useScrollBox'
 import { useSubscription } from '@/ui/hooks/useSubscription'
 import { PAGE_GAP, layoutPages, pageAtOffset, visibleSlots } from '@/ui/editor/viewport/layout'
+import { useNarrow } from '@/ui/editor/chrome/SidePanel'
 import { PageFrame } from '@/ui/editor/viewport/PageFrame'
 import { TilePainter } from '@/ui/editor/viewport/TilePainter'
 import { ContentTextHint, ContentTextListFallback, ContentTextTargets, useContentTextMode } from './ContentTextMode'
 import { lineViewRect, type SourceLines } from './contentText'
+import { CropDragLayer } from './CropDragLayer'
+import { useCropDrag } from './cropDrag'
 import { FieldLayer } from './FieldLayer'
 import { editableTabStops, widgetsInReadingOrder, type NamedWidget } from './formWidgets'
 import { FindBar } from './FindBar'
@@ -59,6 +62,9 @@ export function PdfCanvas(context: AdapterContext) {
   const formScope = useId()
   const view = usePdfView(session)
   const contentText = useContentTextMode(context)
+  const narrow = useNarrow()
+  const cropMode = useCropDrag(session)
+  const cropDrag = !narrow && !readOnly && cropMode?.revision === view.revision ? cropMode : null
   const [{ listTicket, chosen }, pick] = useState<{ listTicket: SourceLines | null; chosen: string | null }>({ listTicket: null, chosen: null })
   const openList = (next: SourceLines | null) => pick((state) => ({ ...state, listTicket: next }))
   const setChosen = (next: string | null) => pick((state) => ({ ...state, chosen: next }))
@@ -121,7 +127,8 @@ export function PdfCanvas(context: AdapterContext) {
   return (
     <div role="presentation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(event) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (contentText.active) contentText.close()
+      if (cropDrag && !cropDrag.busy) cropDrag.close()
+      else if (contentText.active) contentText.close()
       else {
         setPanel?.(null)
         void runCommand(session, 'select.clear', {})
@@ -135,7 +142,7 @@ export function PdfCanvas(context: AdapterContext) {
       {panel === 'find' ? <FindBar session={session} view={view} onClose={() => setPanel?.(null)} /> : null}
       {tool ? <Hint tool={tool} /> : null}
       <div ref={scroller} data-testid="engine-pages" aria-label={t('editor.context')} className="min-w-0 flex-1 overflow-auto bg-muted/40" onScroll={(event) => setCurrentPage(session, pageAtOffset(layout, event.currentTarget.scrollTop + event.currentTarget.clientHeight / 3) + 1)}>
-        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...(contentText.active ? {} : handlers)}>
+        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...(contentText.active || cropDrag ? {} : handlers)}>
           {slots.map((slot) => (
             <PageFrame key={slot.index} slot={slot} css={css} scale={scale} box={box} painter={painter} caret={null} selection={selectionByPage.get(slot.index) ?? []} remotes={NO_REMOTES} readOnly={readOnly}>
               <MatchLayer matches={matchesByPage.get(slot.index) ?? []} css={css} />
@@ -153,6 +160,7 @@ export function PdfCanvas(context: AdapterContext) {
                 <ContentTextTargets key={`${slot.index}:${contentText.ticket.revision}`} context={context} ticket={contentText.ticket}
                   width={editingPage.w} height={editingPage.h} css={css} rotation={editingPage.rotation} actions={contentText.actions} />
               ) : null}
+              {cropDrag?.index === slot.index && !readOnly ? <CropDragLayer mode={cropDrag} /> : null}
               <DraftLayer draft={draft} css={css} page={slot.index} />
             </PageFrame>
           ))}
