@@ -13,6 +13,7 @@ import { call } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
 import { putBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
+import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
@@ -28,6 +29,10 @@ type State = {
   dirty: boolean
   saving: boolean
   loaded: boolean
+  shareOpen: boolean
+  collaborators: TexCollaborator[]
+  projectName: string
+  projectEntry: FileEntry | null
 }
 
 function merge(state: State, patch: Partial<State>): State {
@@ -39,13 +44,6 @@ function isTextMime(mime: string, name: string): boolean {
   return /\.(md|markdown|txt|json|yaml|yml|toml|csv|svg|xml|html|css|js|ts)$/i.test(name)
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (!parts.length) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
-}
-
 export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const t = useT()
   const { props } = usePage()
@@ -53,19 +51,21 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const currentUser = props.me ? { id: props.me.id, name: props.me.displayName } : undefined
 
   const [pending, setPending] = useState<EditorExport | null>(null)
-  const [shareOpen, setShareOpen] = useState(false)
-  const [collaborators, setCollaborators] = useState<TexCollaborator[]>([])
   const project = useRef<TexProjectView | null>(null)
-  const [projectName, setProjectName] = useState('')
-  const [shareTarget, setShareTarget] = useState<FileEntry>(view.file)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [state, patch] = useReducer(merge, {
     revision: view.revision,
     dirty: false,
     saving: false,
     loaded: false,
+    shareOpen: false,
+    collaborators: [],
+    projectName: '',
+    projectEntry: null,
   })
 
+  const { shareOpen, collaborators, projectName } = state
+  const shareTarget = state.projectEntry ?? view.file
   const backHref = view.parentId ? urls.folder(view.parentId) : '/files'
   const assetSrc = `/plugin-assets/${encodeURIComponent(view.editor.pluginId)}/${encodeURIComponent(view.editor.pluginVersion)}/${view.editor.entry.replace(/^\/+/, '')}`
 
@@ -93,8 +93,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         .then(async (result) => {
           const workspace = result && projectPayload(result, view.file.id)
           project.current = workspace ? result : null
-          setProjectName(workspace?.name ?? '')
-          setShareTarget(result?.projectEntry ?? view.file)
+          patch({ projectName: workspace?.name ?? '', projectEntry: result?.projectEntry ?? null })
           const active = result?.files.find((file) => file.id === view.file.id)
           const u8 = workspace && active ? new TextEncoder().encode(active.text) : await getBytes(`/files/${view.file.id}/content`)
           const bytes = u8.slice().buffer
@@ -133,7 +132,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
             fileId: view.file.id,
             fileName: view.file.name,
             aiEnabled,
-            onCollaborators: setCollaborators,
+            onCollaborators: (people) => patch({ collaborators: people }),
           },
           action,
           payload,
@@ -155,28 +154,28 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="text" compact icon={ArrowLeftIcon} href={backHref}>
-            {t('admin.store.editor.back')}
+            <span className="sr-only sm:not-sr-only">{t('admin.store.editor.back')}</span>
           </Button>
           <span className="truncate text-sm font-medium text-foreground">{projectName || view.file.name}</span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           {others.length > 0 ? (
-            <div className="flex items-center -space-x-1.5 pr-1" aria-label={t('nav.shared.short')}>
+            <div className="hidden items-center -space-x-1.5 pr-1 sm:flex" aria-label={t('nav.shared.short')}>
               {others.slice(0, 4).map((person) => (
                 <span
                   key={person.userId}
                   title={`${person.displayName} · ${person.activePath}:${person.line}`}
-                  className="inline-flex size-7 items-center justify-center rounded-full border-2 border-background bg-primary text-[11px] font-semibold text-primary-foreground"
+                  className="inline-flex rounded-full ring-2 ring-background"
                 >
-                  {initials(person.displayName)}
+                  <Avatar name={person.displayName} label={person.displayName} size={28} />
                 </span>
               ))}
             </div>
           ) : null}
           {shareTarget.canShare ? (
-            <Button variant="tonal" compact icon={UsersIcon} onClick={() => setShareOpen(true)}>
-              {t('files.action.share')}
+            <Button variant="tonal" compact icon={UsersIcon} onClick={() => patch({ shareOpen: true })}>
+              <span className="sr-only sm:not-sr-only">{t('files.action.share')}</span>
             </Button>
           ) : null}
           {view.canEdit ? (
@@ -192,7 +191,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
                 disabled={!state.loaded || state.saving || !state.dirty}
                 onClick={() => bridge.requestSave()}
               >
-                {t('admin.store.editor.save')}
+                <span className="sr-only sm:not-sr-only">{t('admin.store.editor.save')}</span>
               </Button>
             </>
           ) : (
@@ -203,7 +202,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
 
       {shareOpen ? (
         <Suspense fallback={null}>
-          <ShareDialog entry={shareTarget} onClose={() => setShareOpen(false)} />
+          <ShareDialog entry={shareTarget} onClose={() => patch({ shareOpen: false })} />
         </Suspense>
       ) : null}
 

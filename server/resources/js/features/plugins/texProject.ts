@@ -30,8 +30,12 @@ export type TexActionContext = {
   onCollaborators?: (collaborators: TexCollaborator[]) => void
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function recordOf(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  return isRecord(value) ? value : {}
 }
 
 function resolveFileId(ctx: TexActionContext, path?: string): number {
