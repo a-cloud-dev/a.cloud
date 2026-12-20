@@ -25,15 +25,15 @@ function lookOf(status: SaveStatus): Look {
   }
 }
 
-export function SaveIndicator({ status }: { status: SaveStatus }) {
+export function SaveIndicator({ status, compact }: { status: SaveStatus; compact: boolean }) {
   const t = useT()
   const look = lookOf(status)
   const text = t(look.label)
   return (
     <Tooltip label={text}>
-      <div role="status" aria-label={text} className={cn('flex h-dense shrink-0 items-center gap-1 rounded-sm px-1.5', look.warn ? 'text-destructive' : 'text-subtle')}>
+      <div role="status" aria-label={text} tabIndex={compact && look.warn ? 0 : undefined} className={cn('flex h-dense shrink-0 items-center gap-1 rounded-sm px-1.5', look.warn ? 'text-destructive' : 'text-subtle')}>
         <Icon icon={look.icon} size={14} className={look.spin ? 'animate-spin' : undefined} />
-        <span className={cn('text-xs whitespace-nowrap', !look.warn && 'hidden lg:inline')}>{text}</span>
+        {compact ? null : <span className={cn('text-xs whitespace-nowrap', !look.warn && 'hidden lg:inline')}>{text}</span>}
       </div>
     </Tooltip>
   )

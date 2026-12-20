@@ -28,6 +28,8 @@ function editorLabels(t: Translator): EditorLabels {
     paletteEmpty: t('editor.palette.empty'),
     paletteOpen: t('editor.palette.open'),
     sidePanel: t('editor.sidePanel'),
+    close: t('common.close'),
+    pageNavigation: t('office.pdf.pages'),
     zoom: t('editor.zoom'),
     zoomIn: t('editor.zoomIn'),
     zoomOut: t('editor.zoomOut'),

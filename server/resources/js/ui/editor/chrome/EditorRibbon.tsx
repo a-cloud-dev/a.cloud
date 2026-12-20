@@ -126,36 +126,39 @@ export function EditorRibbon({ session, runner, apple, extras, extraWidth, trail
   const toggleLabel = collapsed ? (runner.labels.expandToolbar ?? runner.labels.more) : (runner.labels.collapseToolbar ?? runner.labels.more)
   return (
     <div className="border-b border-border bg-background print:hidden">
-      <div role="tablist" aria-label={runner.labels.menus} className="flex h-9 items-center gap-0.5 overflow-x-auto border-b border-border bg-sidebar px-3">
-        {tabs.map((tab) => {
-          const selected = tab.name === active?.name && !collapsed
-          return (
-            <Button
-              key={tab.name}
-              variant="text"
-              compact
-              role="tab"
-              aria-selected={tab.name === active?.name}
-              className={cn(
-                'h-full rounded-none border-b-2 px-2.5 text-sm',
-                selected ? 'border-primary font-medium text-foreground' : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
-              )}
-              onClick={() => {
-                choose(tab.name)
-                if (collapsed) setCollapsed(false)
-              }}
-            >
-              {runner.labels.tab(tab.name)}
-            </Button>
-          )
-        })}
-        <span className="flex-1" />
-        {trailing}
-        <ToolbarButton
-          label={toggleLabel}
-          icon={collapsed ? <ChevronDownIcon className="size-4" /> : <ChevronUpIcon className="size-4" />}
-          onClick={() => setCollapsed(!collapsed)}
-        />
+      <div className="flex h-9 min-w-0 items-center gap-1 border-b border-border bg-sidebar px-3">
+        <div role="tablist" aria-label={runner.labels.menus} className="flex h-full min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-none">
+          {tabs.map((tab) => {
+            const selected = tab.name === active?.name && !collapsed
+            return (
+              <Button
+                key={tab.name}
+                variant="text"
+                compact
+                role="tab"
+                aria-selected={tab.name === active?.name}
+                className={cn(
+                  'h-full shrink-0 rounded-none border-b-2 px-2.5 text-sm',
+                  selected ? 'border-primary font-medium text-foreground' : 'border-transparent font-normal text-muted-foreground hover:text-foreground',
+                )}
+                onClick={() => {
+                  choose(tab.name)
+                  if (collapsed) setCollapsed(false)
+                }}
+              >
+                {runner.labels.tab(tab.name)}
+              </Button>
+            )
+          })}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {trailing}
+          <ToolbarButton
+            label={toggleLabel}
+            icon={collapsed ? <ChevronDownIcon className="size-4" /> : <ChevronUpIcon className="size-4" />}
+            onClick={() => setCollapsed(!collapsed)}
+          />
+        </div>
       </div>
       {collapsed ? null : (
         <div ref={row} role="toolbar" aria-label={runner.labels.formatting} className="flex h-toolbar items-center gap-0.5 overflow-hidden bg-background px-3">

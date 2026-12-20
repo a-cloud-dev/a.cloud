@@ -184,3 +184,7 @@ export function TextareaField({ label, error, helper, className, id, ...rest }: 
 
 export { PlainInput, PlainTextarea }
 
+
+export function PlainSelect({ className, ...props }: React.ComponentProps<'select'>) {
+  return <select data-slot="select" className={cn(inputClass, 'appearance-auto', className)} {...props} />
+}

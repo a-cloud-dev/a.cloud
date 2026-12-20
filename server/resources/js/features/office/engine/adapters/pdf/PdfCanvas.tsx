@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useT } from '@/i18n'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { runCommand } from '@/ui/editor/model/run'
@@ -9,10 +9,12 @@ import { PAGE_GAP, layoutPages, pageAtOffset, visibleSlots } from '@/ui/editor/v
 import { PageFrame } from '@/ui/editor/viewport/PageFrame'
 import { TilePainter } from '@/ui/editor/viewport/TilePainter'
 import { FieldLayer } from './FieldLayer'
+import { editableTabStops, widgetsInReadingOrder, type NamedWidget } from './formWidgets'
 import { FindBar } from './FindBar'
 import { AnnotationLayer, DraftLayer, MatchLayer } from './Overlays'
 import { TextPrompt } from './TextPrompt'
 import { toolOf, type PdfAnnotation, type ToolId } from './types'
+import { useFormFocus } from './useFormFocus'
 import { useGestures, type Pending } from './useGestures'
 import { setCurrentPage, useRequestedPage, usePdfView } from './usePdfView'
 import type { EngineSession } from '@/ui/editor/engine/session'
@@ -51,6 +53,7 @@ function painterOf(session: EngineSession): TilePainter {
 
 export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: AdapterContext) {
   const t = useT()
+  const formScope = useId()
   const view = usePdfView(session)
   const scroller = useRef<HTMLDivElement>(null)
   const box = useScrollBox(scroller)
@@ -58,9 +61,22 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
   useSubscription(session.subscribe, () => painter.invalidate(null))
   const [pending, setPending] = useState<Pending | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
+  const widgets = widgetsInReadingOrder(view.fields)
+  const { wantedField, focusedFieldPage, moveField, fieldFocused } = useFormFocus(editableTabStops(widgets, readOnly))
   const css = viewport.css
   const layout = layoutPages(view.pages, css, box.width)
-  const slots = visibleSlots(layout, box.top, box.height, OVERSCAN_PX)
+  const mounted = [...visibleSlots(layout, box.top, box.height, OVERSCAN_PX)]
+  for (const page of [focusedFieldPage, wantedField?.widget.page]) {
+    const slot = page == null ? undefined : layout.slots[page]
+    if (slot && !mounted.some((item) => item.index === slot.index)) mounted.push(slot)
+  }
+  const slots = mounted.sort((a, b) => a.index - b.index)
+  const widgetsByPage = new Map<number, NamedWidget[]>()
+  for (const entry of widgets) {
+    const group = widgetsByPage.get(entry.widget.page)
+    if (group) group.push(entry)
+    else widgetsByPage.set(entry.widget.page, [entry])
+  }
   const tool = toolOf(panel)
   const { draft, handlers } = useGestures({ session, layout, css, tool, readOnly, disarm: () => setPanel?.(null), ask: setPending })
   const requested = useRequestedPage(session)
@@ -110,7 +126,8 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
                 readOnly={readOnly}
                 onDelete={(annotation: PdfAnnotation) => runCommand(session, 'annot.delete', annotation.id ? { '@ref': annotation.id } : { page: annotation.page, index: annotation.index })}
               />
-              <FieldLayer fields={view.fields} page={slot.index} css={css} session={session} readOnly={readOnly} />
+              <FieldLayer widgets={widgetsByPage.get(slot.index) ?? []} page={slot.index} css={css} session={session} readOnly={readOnly}
+                target={wantedField?.key ?? null} scope={formScope} move={moveField} setFocusedPage={fieldFocused} />
               <DraftLayer draft={draft} css={css} page={slot.index} />
             </PageFrame>
           ))}

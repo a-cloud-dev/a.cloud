@@ -162,7 +162,7 @@ export class EngineSession {
   direct = (command: string, params: unknown, origin: Origin): Promise<boolean> =>
     this.step(() => this.backend.run(command, JSON.stringify(params)), (outcome) => {
       if (origin === 'local') this.onRun?.(command, params, outcome)
-    })
+    }, this.kind === 'pdf' && command === 'page.select')
 
   runRemote = (command: string, params: unknown = {}): Promise<boolean> => this.step(() => this.backend.runRemote(command, JSON.stringify(params)))
 
@@ -232,11 +232,11 @@ export class EngineSession {
     return result
   }
 
-  private step(call: () => string | Promise<string>, after?: (outcome: Outcome) => void): Promise<boolean> {
+  private step(call: () => string | Promise<string>, after?: (outcome: Outcome) => void, refreshView = false): Promise<boolean> {
     return this.enqueue(async () => {
       try {
         const outcome = parse<Outcome>(await call())
-        await this.apply(outcome)
+        await this.apply(outcome, refreshView)
         after?.(outcome)
         return true
       } catch (cause) {
@@ -249,13 +249,13 @@ export class EngineSession {
     })
   }
 
-  private async apply(outcome: Outcome): Promise<void> {
+  private async apply(outcome: Outcome, refreshView: boolean): Promise<void> {
     this.lastOutcome = outcome
     if (outcome.changed) {
       this.tiles.clear()
       this.dirty = Math.min(this.dirty ?? Number.MAX_SAFE_INTEGER, outcome.dirtyFromPage ?? 0)
     }
-    await this.pull(outcome.changed || outcome.selectionChanged)
+    await this.pull(refreshView || outcome.changed || outcome.selectionChanged)
     this.version += 1
     this.emit()
   }

@@ -2,15 +2,16 @@ import { useRef } from 'react'
 import { IconButton } from './Button'
 import type { LucideIcon } from './Icon'
 
-type Props = { icon: LucideIcon; label: string; disabled?: boolean; onPick: (file: File) => void }
+type Props = { icon: LucideIcon; label: string; disabled?: boolean; accept?: string; onPick: (file: File) => void }
 
-export function FileButton({ icon, label, disabled, onPick }: Props) {
+export function FileButton({ icon, label, disabled, accept, onPick }: Props) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <>
       <input
         ref={input}
         type="file"
+        accept={accept}
         hidden
         tabIndex={-1}
         onChange={(event) => {

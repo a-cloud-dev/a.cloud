@@ -118,6 +118,7 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'search.page.suggest.spelling': "Prüfe die Schreibweise; kleine Tippfehler in Titeln werden verziehen.",
   'search.page.suggest.fewer': "Nimm weniger oder allgemeinere Wörter.",
   'search.page.suggest.operators': "Grenze ein mit von:name, typ:ticket, vor:2026-01-31 oder „letzte Woche“.",
+  'shell.workspaceControls': 'Arbeitsbereich',
   'shell.companion.title': 'Begleiter',
   'shell.companion.toggle': 'Begleiter-Leiste ein-/ausblenden',
   'shell.companion.today': 'Heute',

@@ -51,7 +51,7 @@ export function TitleBlock({ file, status, readOnly, compact, onRename, onToggle
           onClick={onToggleStar}
         />
       )}
-      <SaveIndicator status={status} />
+      <SaveIndicator status={status} compact={compact} />
     </div>
   )
 }

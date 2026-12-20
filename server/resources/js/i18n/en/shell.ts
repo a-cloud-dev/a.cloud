@@ -116,6 +116,7 @@ export const enShell = {
   'search.page.suggest.spelling': "Check the spelling; small typos in titles are tolerated.",
   'search.page.suggest.fewer': "Use fewer or more general words.",
   'search.page.suggest.operators': "Narrow with von:name, typ:ticket, vor:2026-01-31 or “last week”.",
+  'shell.workspaceControls': 'Workspace controls',
   'shell.companion.title': 'Companion',
   'shell.companion.toggle': 'Toggle Companion panel',
   'shell.companion.today': 'Today',

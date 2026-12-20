@@ -24,7 +24,7 @@ export function useCollabLabels(): CollabLabels {
   }
 }
 
-export function CollabPresence({ participants, youConnection }: { participants: readonly CollabParticipant[]; youConnection: string | null }) {
+export function CollabPresence({ participants, youConnection, compact }: { participants: readonly CollabParticipant[]; youConnection: string | null; compact?: boolean }) {
   const t = useT()
   const labels = {
     group: t('collab.present.label'),
@@ -33,7 +33,7 @@ export function CollabPresence({ participants, youConnection }: { participants: 
     editing: t('collab.present.editing'),
     none: t('collab.present.none'),
   }
-  return <PresenceStack participants={participants} youConnection={youConnection} labels={labels} />
+  return <PresenceStack participants={participants} youConnection={youConnection} labels={labels} compact={compact} />
 }
 
 type Props = {

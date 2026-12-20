@@ -1,5 +1,6 @@
 import type { CollabParticipant } from '@/types/api'
 import { Avatar } from './Avatar'
+import { cn } from './cn'
 import { Popover, PopoverContent, PopoverTrigger } from './shadcn/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from './shadcn/tooltip'
 
@@ -18,6 +19,7 @@ type Props = {
   participants: readonly CollabParticipant[]
   youConnection: string | null
   labels: PresenceLabels
+  compact?: boolean
 }
 
 function Ring({ person, mine, labels }: { person: CollabParticipant; mine: boolean; labels: PresenceLabels }) {
@@ -44,10 +46,10 @@ function Row({ person, mine, labels }: { person: CollabParticipant; mine: boolea
   )
 }
 
-export function PresenceStack({ participants, youConnection, labels }: Props) {
+export function PresenceStack({ participants, youConnection, labels, compact = false }: Props) {
   if (participants.length === 0) return null
   const ordered = [...participants].sort((a, b) => Number(b.connection === youConnection) - Number(a.connection === youConnection))
-  const shown = ordered.slice(0, VISIBLE)
+  const shown = compact ? [] : ordered.slice(0, VISIBLE)
   const rest = ordered.length - shown.length
   return (
     <div data-slot="presence-stack" role="group" aria-label={labels.group} className="flex items-center -space-x-1">
@@ -59,9 +61,9 @@ export function PresenceStack({ participants, youConnection, labels }: Props) {
           <button
             type="button"
             aria-label={labels.group}
-            className="ml-2 inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-sm px-1 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
+            className={cn('inline-flex h-control min-w-control cursor-pointer items-center justify-center rounded-sm px-1 text-xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40', !compact && 'ml-2 h-6 min-w-6')}
           >
-            {rest > 0 ? `+${rest}` : ordered.length}
+            {!compact && rest > 0 ? `+${rest}` : ordered.length}
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-64">
