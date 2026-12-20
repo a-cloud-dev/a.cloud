@@ -101,6 +101,20 @@ describe('native Design live session', () => {
     } finally { abort.abort() }
   })
 
+  it('surfaces a peer cursor without replacing or rasterizing the current document', async () => {
+    const { engine, socket, session, abort } = await start()
+    try {
+      engine.render.mockClear()
+      const peers = [{ id: 2, name: 'Design Teammate', color: '#536fed', cursor: { pageId: 'p', x: 23, y: 41 } }]
+      engine.liveApply.mockResolvedValueOnce(update({ snapshot: undefined, peers }))
+      socket.receive(wire(21))
+      await vi.waitFor(() => expect(session.getSnapshot()?.peers).toEqual(peers))
+      expect(session.getSnapshot()?.snapshot).toBe(snapshot)
+      expect(engine.render).not.toHaveBeenCalled()
+      expect(session.getSnapshot()?.pending).toBe(false)
+    } finally { abort.abort() }
+  })
+
   it('does not send writes for a read-only peer, while local page selection still works', async () => {
     const { engine, session, abort } = await start(true)
     try {

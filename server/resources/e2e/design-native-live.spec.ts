@@ -59,6 +59,24 @@ async function open(page: Page, id: number) {
   await expect(page.locator('iframe')).toHaveCount(0)
 }
 
+function observeDesignFrames(page: Page, file: number) {
+  const events = { sockets: 0, sent: 0, received: 0, errors: 0, closed: 0 }
+  page.on('websocket', (socket) => {
+    if (new URL(socket.url()).pathname !== `/files/${file}/design-live`) return
+    events.sockets += 1
+    socket.on('framesent', () => { events.sent += 1 })
+    socket.on('framereceived', () => { events.received += 1 })
+    socket.on('socketerror', () => { events.errors += 1 })
+    socket.on('close', () => { events.closed += 1 })
+  })
+  return () => ({ ...events })
+}
+
+async function peerMarkerCount(page: Page) {
+  if (page.isClosed()) return 0
+  return page.locator('[data-canvas-peer]').count().catch(() => 0)
+}
+
 function layers(page: Page, name: string) {
   return page.getByRole('treeitem', { name: new RegExp(name) })
 }
@@ -119,10 +137,35 @@ test('two actual Design clients persist concurrent edits to Drive and reload; re
   try {
     const second = await context.newPage()
     await signIn(second, peer.login, PASSWORD)
+    const ownerFrames = observeDesignFrames(page, id)
+    const teammateFrames = observeDesignFrames(second, id)
     await Promise.all([open(page, id), open(second, id)])
     const canvas = second.getByRole('region', { name: 'Design canvas' })
-    await canvas.hover({ position: { x: 420, y: 145 } })
-    await expect(page.locator('[data-canvas-peer]').getByText('Design Teammate', { exact: true })).toBeVisible()
+    await canvas.evaluate((element) => {
+      element.setAttribute('data-e2e-primary-moves', '0')
+      element.addEventListener('pointermove', (event) => {
+        if (event instanceof PointerEvent && event.isTrusted && event.isPrimary) {
+          const previous = Number(element.getAttribute('data-e2e-primary-moves') ?? 0)
+          element.setAttribute('data-e2e-primary-moves', String(previous + 1))
+        }
+      })
+    })
+    const before = { owner: ownerFrames(), teammate: teammateFrames() }
+    try {
+      await canvas.hover({ position: { x: 420, y: 145 } })
+      await expect(page.locator('[data-canvas-peer]').getByText('Design Teammate', { exact: true })).toBeVisible()
+    } catch (error) {
+      const presenceCounts = {
+        before,
+        after: { owner: ownerFrames(), teammate: teammateFrames() },
+        trustedPrimaryMoves: Number(await canvas.getAttribute('data-e2e-primary-moves', { timeout: 500 }).catch(() => null)) || 0,
+        ownerMarkers: await peerMarkerCount(page),
+        teammateMarkers: await peerMarkerCount(second),
+      }
+      console.error('Design presence diagnostics:', JSON.stringify(presenceCounts))
+      await test.info().attach('design-presence-diagnostics.json', { body: JSON.stringify(presenceCounts), contentType: 'application/json' })
+      throw error
+    }
     const tokens = [unique('First layer'), unique('Second layer')]
     await Promise.all([addLayer(page, tokens[0], 0.25), addLayer(second, tokens[1], 0.6)])
     for (const browserPage of [page, second]) {
