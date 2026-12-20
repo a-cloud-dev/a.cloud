@@ -66,11 +66,11 @@ export function useTextReplacement({ session, readOnly, collab }: Pick<AdapterCo
 
 type Replacement = ReturnType<typeof useTextReplacement>
 
-function TextReplacementField({ line, replacement }: { line: SourceLine; replacement: Replacement }) {
+function TextReplacementField({ replacement }: { replacement: Replacement }) {
   const t = useT()
   return (
     <>
-      <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules', { n: line.text.length })}
+      <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules')}
         value={replacement.draft} disabled={replacement.busy || replacement.stale} autoComplete="off" spellCheck={false}
         onChange={(event) => replacement.setDraft(event.target.value)} />
       {replacement.stale ? <Callout tone="warning">{t('office.pdf.contentText.stale')}</Callout> : null}
@@ -109,7 +109,7 @@ function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
       }}>
       <div className="grid gap-2 sm:grid-cols-2 sm:items-start">
         {picker(replacement.busy)}
-        {line ? <TextReplacementField line={line} replacement={replacement} /> : null}
+        {line ? <TextReplacementField replacement={replacement} /> : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>

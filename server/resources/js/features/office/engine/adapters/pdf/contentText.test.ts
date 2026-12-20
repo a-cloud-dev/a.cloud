@@ -44,9 +44,11 @@ describe('guarded PDF source text', () => {
     expect(result?.lines.map((line) => [line.text, lineViewRect(line, 200, 320)])).toEqual([['State: OPEN', null]])
   })
 
-  it('requires a changed, equal-length printable source-text replacement', () => {
+  it('accepts changed printable text at different lengths and leaves layout validation to the engine', () => {
     expect(validReplacement('State: OPEN', 'State: DONE')).toBe(true)
-    for (const draft of ['', 'State: OPEN', 'State: DONE!', 'State: DÖNE', 'State:\nDONE', ' State:DONE', 'State:DONE ']) {
+    expect(validReplacement('State: OPEN', 'State: OK')).toBe(true)
+    expect(validReplacement('State: OPEN', 'State: DONE!')).toBe(true)
+    for (const draft of ['', 'State: OPEN', 'State: DÖNE', 'State:\nDONE', ' State:DONE', 'State:DONE ']) {
       expect(validReplacement('State: OPEN', draft)).toBe(false)
     }
   })

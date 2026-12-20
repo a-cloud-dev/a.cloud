@@ -3409,6 +3409,7 @@ title = "Edit existing compatible PDF text in place, without a popup"
 status = "done"
 endpoints = ["PUT /office/{id}/bytes"]
 tests = [
+  "crates/editor/host/tests/pdf_native_text.rs::different_character_counts_fit_without_moving_neighboring_text",
   "crates/editor/host/tests/pdf_native_text.rs::view_rect_is_opt_in_and_matches_real_raster_on_rotated_offset_crops",
   "server/resources/e2e/editor-pdf-source-text-drive.spec.ts::Drive saves replacement of existing PDF page text without losing a neighboring line",
 ]
