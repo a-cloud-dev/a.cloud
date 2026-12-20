@@ -195,6 +195,8 @@ export const deAudit = {
   'audit.sentence.iam.decision.deny': 'Eine Berechtigungsregel hat {actor} eine Aktion auf „{object}“ verweigert',
   'audit.action.instance.settings.update': 'Instanz-Einstellungen geändert',
   'audit.sentence.instance.settings.update': '{actor} hat die Instanz-Einstellungen geändert',
+  'audit.action.instance.suite.install': 'Suite-App installiert',
+  'audit.sentence.instance.suite.install': '{actor} hat eine Suite-App installiert',
   'audit.action.instance.logo.set': 'Logo gesetzt',
   'audit.sentence.instance.logo.set': '{actor} hat ein neues Logo gesetzt',
   'audit.action.instance.logo.remove': 'Logo entfernt',

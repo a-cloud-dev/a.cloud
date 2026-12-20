@@ -195,6 +195,8 @@ export const enAudit = {
   'audit.sentence.iam.decision.deny': 'A permission rule denied {actor} an action on “{object}”',
   'audit.action.instance.settings.update': 'Changed instance settings',
   'audit.sentence.instance.settings.update': '{actor} changed the instance settings',
+  'audit.action.instance.suite.install': 'Installed a suite app',
+  'audit.sentence.instance.suite.install': '{actor} installed a suite app',
   'audit.action.instance.logo.set': 'Set the logo',
   'audit.sentence.instance.logo.set': '{actor} set a new logo',
   'audit.action.instance.logo.remove': 'Removed the logo',

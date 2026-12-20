@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   'iam.rule.delete',
   'iam.decision.deny',
   'instance.settings.update',
+  'instance.suite.install',
   'instance.logo.set',
   'instance.logo.remove',
   'mail.imap.login',

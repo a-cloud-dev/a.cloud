@@ -15,6 +15,10 @@ pub fn app() -> Application {
         .create()
 }
 
+#[allow(
+    dead_code,
+    reason = "only suites covering Wiki or Projects need these fixtures"
+)]
 pub fn suite_app() -> Application {
     app::testing::configure()
         .with_services(|services| {

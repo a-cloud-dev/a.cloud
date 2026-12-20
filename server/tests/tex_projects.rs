@@ -263,6 +263,16 @@ async fn tex_compile_requires_enabled_plugin_and_authorized_project(app: Applica
     created.assert_ok();
     let project: CreateTexProjectResponse =
         serde_json::from_value(created.json()).expect("parse project");
+    app.post(format!("/files/{}/tex-project/compile", project.main_id))
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({
+            "engine": "pdflatex",
+            "mainFile": "main.tex",
+            "files": [{ "path": "main.tex", "text": "" }]
+        }))
+        .await
+        .assert_status(503);
     let denied = app
         .post(format!("/files/{}/tex-project/compile", project.main_id))
         .acting_as(&other)

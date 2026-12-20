@@ -3,6 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ed25519_dalek::SigningKey;
+use getrandom::{SysRng, rand_core::UnwrapErr};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
@@ -29,7 +30,7 @@ pub struct SignedRegistryIndex {
 }
 
 pub fn generate_keypair_hex() -> (String, String) {
-    let key = SigningKey::generate(&mut rand_core::OsRng);
+    let key = SigningKey::generate(&mut UnwrapErr(SysRng));
     let priv_hex = hex::encode(key.to_bytes());
     let pub_hex = hex::encode(key.verifying_key().to_bytes());
     (priv_hex, pub_hex)

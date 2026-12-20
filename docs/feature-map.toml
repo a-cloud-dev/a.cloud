@@ -2056,7 +2056,7 @@ area = "shell"
 title = "One New menu in the header: document, spreadsheet, presentation, meeting, event, contact, issue"
 status = "done"
 endpoints = ["POST /office", "POST /meet"]
-tests = ["server/resources/js/features/shell/create.test.ts::New offers each Office format once, even without calling enabled", "server/tests/office.rs::a_document_without_a_folder_is_created_in_the_root"]
+tests = ["server/resources/js/features/shell/create.test.ts::New offers each available Office format once, even without calling enabled", "server/tests/office.rs::a_document_without_a_folder_is_created_in_the_root"]
 [feature.ui]
 route = "/home"
 control = "New button in the header"
