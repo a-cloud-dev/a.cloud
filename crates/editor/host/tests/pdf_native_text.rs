@@ -226,7 +226,7 @@ fn view_rect_is_opt_in_and_matches_real_raster_on_rotated_offset_crops() -> Chec
         let tile = editor
             .tile(&json!({"page": 0, "x": 0, "y": 0, "w": width, "h": height, "scale": 1}))?;
         let mut ink = 0;
-        for (i, p) in tile.rgba.chunks_exact(4).enumerate() {
+        for (i, p) in tile.rgba.as_chunks::<4>().0.iter().enumerate() {
             if p[..3].iter().all(|v| *v < 64) {
                 ink += 1;
                 let xx = (i % tile.width as usize) as f64;
