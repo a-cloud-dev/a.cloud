@@ -10,6 +10,7 @@ import type { MenuGroup } from '../engine/commands'
 import type { EngineSession } from '../engine/session'
 import type { CommandDescriptor } from '../engine/types'
 import { entryFor, execute, isBlocked, isPlain, menuTabs, shortcutLabel, type Runner } from '../model/commandModel'
+import { EditorToolBar } from './WorkspaceLayout'
 
 type Props = { session: EngineSession; runner: Runner; apple: boolean; extras: Readonly<Record<string, ReactNode>>; extraWidth: number; trailing?: ReactNode }
 
@@ -158,7 +159,7 @@ export function EditorRibbon({ session, runner, apple, extras, extraWidth, trail
         />
       </div>
       {collapsed ? null : (
-        <div ref={row} role="toolbar" aria-label={runner.labels.formatting} className="flex h-toolbar items-center gap-0.5 overflow-hidden bg-background px-3">
+        <EditorToolBar ref={row} label={runner.labels.formatting} className="overflow-hidden">
           <div role="group" aria-label={runner.labels.quickAccess} className="flex shrink-0 items-center gap-0.5">
             {quick.map(({ command, Glyph }) => (
               <ToolbarButton key={command.id} label={runner.collab && (command.id === 'edit.undo' || command.id === 'edit.redo') ? runner.labels.undoShared : runner.labels.command(command.id, command.label)} shortcut={shortcutLabel(command, apple)} icon={<Glyph className="size-4" />} disabled={isBlocked(command, runner.readOnly, runner.collab) || (runner.collab && (command.id === 'edit.undo' || command.id === 'edit.redo')) || (command.id === 'edit.undo' && !state.canUndo) || (command.id === 'edit.redo' && !state.canRedo)} onClick={execute(runner, command)} />
@@ -183,7 +184,7 @@ export function EditorRibbon({ session, runner, apple, extras, extraWidth, trail
               <Menu trigger={<ToolbarButton label={runner.labels.more} icon={<EllipsisIcon className="size-4" />} />} entries={more} />
             </span>
           ) : null}
-        </div>
+        </EditorToolBar>
       )}
     </div>
   )

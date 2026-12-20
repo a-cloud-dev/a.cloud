@@ -14,6 +14,7 @@ import { EditorPalette } from './chrome/EditorPalette'
 import { EditorRibbon } from './chrome/EditorRibbon'
 import { SidePanelSheet, SidePanelToggle, useNarrow, useSidePanel } from './chrome/SidePanel'
 import { StatusBar } from './chrome/StatusBar'
+import { EditorWorkArea, EditorWorkspace } from './chrome/WorkspaceLayout'
 import type { EngineSession } from './engine/session'
 import { isPaletteKey } from './input/keyboard'
 import type { EditorLabels } from './labels'
@@ -76,7 +77,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const page = pageAtOffset(layout, box.top + box.height / 3) + 1
   const context = { session, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel }
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="engine-editor">
+    <EditorWorkspace className="h-full" data-testid="engine-editor">
       {trapped ? (
         <div className="flex items-center gap-3 px-3 py-2">
           <div className="min-w-0 flex-1"><Callout tone="warning">{labels.trapped}</Callout></div>
@@ -85,8 +86,10 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
       ) : null}
       <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{narrow && adapter.Rail ? <SidePanelToggle label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen} /> : null}{actions}</>} />
       {adapter.Header ? <adapter.Header {...context} /> : null}
-      <div className="flex min-h-0 flex-1">
-        {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
+      <EditorWorkArea
+        leading={adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
+        trailing={panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
+      >
         {adapter.Rail && narrow ? <SidePanelSheet label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen}><adapter.Rail {...context} /></SidePanelSheet> : null}
         {adapter.Canvas ? (
           <div data-testid="engine-canvas" aria-label={labels.context} className="flex min-w-0 flex-1 flex-col">
@@ -99,11 +102,10 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
             </div>
           </EditorContextMenu>
         )}
-        {panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
-      </div>
+      </EditorWorkArea>
       <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
       <EditorPalette session={session} runner={runner} labels={labels} apple={apple} open={palette} onOpenChange={(next) => { setPalette(next); if (!next) inputRef.current?.focus() }} />
-    </div>
+    </EditorWorkspace>
   )
 }
 

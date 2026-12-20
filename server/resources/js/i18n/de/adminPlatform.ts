@@ -142,6 +142,8 @@ export const deAdminPlatform = {
   'design.workspace.layerName': 'Ebenenname',
   'design.workspace.noSelection': 'Keine Ebene ausgewählt',
   'design.workspace.inspectHint': 'Wähle eine Ebene auf der Arbeitsfläche oder in der Ebenenliste aus.',
+  'design.workspace.hidden': 'Ausgeblendete Ebene',
+  'design.workspace.closePanel': 'Bereich schließen',
   'design.workspace.locked': 'Gesperrte Ebene',
   'design.workspace.layout': 'Layout',
   'design.workspace.appearance': 'Aussehen',

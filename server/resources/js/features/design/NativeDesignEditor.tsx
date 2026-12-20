@@ -1,5 +1,5 @@
-import { useReducer, type KeyboardEvent } from 'react'
-import { BoxIcon, EyeIcon, EyeOffIcon, FileIcon, FrameIcon, HandIcon, LayersIcon, LockKeyholeIcon, MinusIcon, MousePointer2Icon, PanelRightIcon, PlusIcon, Redo2Icon, ScanIcon, SquareIcon, TypeIcon, Undo2Icon, UnlockKeyholeIcon } from 'lucide-react'
+import { useReducer, useRef, type KeyboardEvent } from 'react'
+import { BoxIcon, EyeOffIcon, FileIcon, FrameIcon, HandIcon, LayersIcon, LockKeyholeIcon, MinusIcon, MousePointer2Icon, PanelRightIcon, PlusIcon, Redo2Icon, ScanIcon, SquareIcon, TypeIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Button, IconButton } from '@/ui/Button'
@@ -10,6 +10,8 @@ import { ResizablePane } from '@/ui/ResizablePane'
 import { SegmentedControl } from '@/ui/SegmentedControl'
 import { LayersTree } from '@/ui/editor/LayersTree'
 import { RowButton } from '@/ui/kit'
+import { isTypingTarget } from '@/ui/hooks/useHotkeys'
+import { EditorStatusBar, EditorToolBar, EditorWorkArea, EditorWorkspace } from '@/ui/editor/chrome/WorkspaceLayout'
 import { DesignCanvas } from './DesignCanvas'
 import { DesignInspector } from './DesignInspector'
 import { paintBox, rectEditable } from './geometry'
@@ -53,6 +55,8 @@ function mergeUi(state: UiState, update: Partial<UiState>): UiState {
 export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedId, onSelect, run }: NativeDesignEditorProps) {
   const t = useT()
   const [{ tool, panel, zoom, pan, camera, failed }, patch] = useReducer(mergeUi, initial)
+  const layersTrigger = useRef<HTMLButtonElement>(null)
+  const inspectorTrigger = useRef<HTMLButtonElement>(null)
   const setTool = (tool: DesignTool) => patch({ tool })
   const setPanel = (panel: UiState['panel']) => patch({ panel })
   const setPan = (pan: DesignPoint) => patch({ pan, camera: camera ?? paintBox(render) })
@@ -87,7 +91,7 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
   }
 
   function keys(event: KeyboardEvent) {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+    if (event.defaultPrevented || isTypingTarget(event.target)) return
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && editable) {
       event.preventDefault()
       if (event.shiftKey ? snapshot.canRedo : snapshot.canUndo) action({ op: event.shiftKey ? 'redo' : 'undo' })
@@ -95,7 +99,13 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
     const key = event.key.toLowerCase()
-    if (key === 'v' || key === 'h' || (key === 'r' && editable)) {
+    if (!panel && (key === '0' || key === '+' || key === '=' || key === '-')) {
+      event.preventDefault()
+      if (key === '0') fit()
+      else adjustZoom(key === '-' ? -1 : 1)
+      return
+    }
+    if (!panel && (key === 'v' || key === 'h' || (key === 'r' && editable))) {
       event.preventDefault()
       setTool(key === 'v' ? 'select' : key === 'h' ? 'pan' : 'rectangle')
     }
@@ -103,16 +113,16 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
 
   const layerTree = () => (
     <div className="min-w-0 flex-1 overflow-y-auto">
-      <section aria-label={pagesLabel} className="grid gap-1 border-b border-border p-2">
+      <section aria-label={pagesLabel} className="grid gap-1 border-b border-border px-3 py-2">
         <h2 className="px-1 text-xs font-semibold">{pagesLabel}</h2>
         {snapshot.pages.map((item) => (
-          <RowButton key={item.id} disabled={busy} aria-current={item.id === snapshot.pageId ? 'page' : undefined} onClick={() => action({ op: 'page.select', args: { id: item.id } })} className={cn('px-2', item.id === snapshot.pageId && 'bg-selected text-selected-foreground hover:bg-selected')}>
+          <RowButton key={item.id} disabled={busy} aria-current={item.id === snapshot.pageId ? 'page' : undefined} onClick={() => action({ op: 'page.select', args: { id: item.id } })} className={cn('px-1.5', item.id === snapshot.pageId && 'bg-selected text-selected-foreground hover:bg-selected')}>
             <Icon icon={FileIcon} size={15} />
             <span className="truncate">{item.name}</span>
           </RowButton>
         ))}
       </section>
-      <section aria-label={layersLabel} className="grid gap-1 p-2">
+      <section aria-label={layersLabel} className="grid gap-1 px-3 py-2">
         <div className="flex items-center justify-between gap-2 px-1">
           <h2 className="text-xs font-semibold">{layersLabel}</h2>
           <span className="text-xs text-muted-foreground">{snapshot.layers.length}</span>
@@ -128,40 +138,38 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
               ...item,
               icon: <Icon icon={glyph(item.kind.toLowerCase())} size={14} />,
               muted: !item.visible,
-              actions: (
-                <div className={cn('flex shrink-0 items-center', item.visible && !item.locked && selectedId !== item.id && 'md:opacity-0 md:group-hover/layer:opacity-100 md:group-focus-within/layer:opacity-100')}>
-                  <IconButton
-                    small icon={item.visible ? EyeIcon : EyeOffIcon}
-                    label={t(item.visible ? 'design.workspace.hideLayer' : 'design.workspace.showLayer', { name: item.name })}
-                    tabIndex={selectedId === item.id ? 0 : -1} disabled={!editable} onClick={() => action({ op: 'layer.update', args: { id: item.id, visible: !item.visible } })}
-                  />
-                  <IconButton
-                    small icon={item.locked ? LockKeyholeIcon : UnlockKeyholeIcon}
-                    label={t(item.locked ? 'design.workspace.unlockLayer' : 'design.workspace.lockLayer', { name: item.name })}
-                    tabIndex={selectedId === item.id ? 0 : -1} disabled={!editable} onClick={() => action({ op: 'layer.update', args: { id: item.id, locked: !item.locked } })}
-                  />
-                </div>
-              ),
+              description: [
+                !item.visible ? t('design.workspace.hidden') : '',
+                item.locked ? t('design.workspace.locked') : '',
+              ].filter(Boolean).join(', ') || undefined,
+              actions: !item.visible || item.locked ? (
+                <span className="mr-1.5 flex shrink-0 items-center gap-1 text-muted-foreground">
+                  {!item.visible ? <Icon icon={EyeOffIcon} size={13} /> : null}
+                  {item.locked ? <Icon icon={LockKeyholeIcon} size={13} /> : null}
+                </span>
+              ) : null,
             }))}
           />
         ) : <p className="px-1 py-2 text-sm text-muted-foreground">{t('design.workspace.noLayers')}</p>}
       </section>
     </div>
   )
-  const inspector = <DesignInspector layer={layer} canRename={editable && !layer?.locked} canTransform={editable && rectEditable(layer, snapshot.layers)} onAction={action} />
+  const inspector = <DesignInspector layer={layer} canManage={editable} canRename={editable && !layer?.locked} canTransform={editable && rectEditable(layer, snapshot.layers)} onAction={action} />
   const empty = !snapshot.layers.length && !busy
   const selectedTool = readOnly && tool === 'rectangle' ? 'select' : tool
 
-  return (
-    <div data-native-design="" className="flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground" onKeyDown={keys}>
-      <div role="toolbar" aria-label={t('design.workspace.tools')} className="flex min-h-11 shrink-0 items-center gap-1 border-b border-border bg-background px-2">
-        <div className="flex items-center gap-1 lg:hidden">
-          <IconButton small icon={LayersIcon} label={layersLabel} aria-expanded={panel === 'layers'} onClick={() => setPanel('layers')} />
-          <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-        </div>
+  const toolbar = (
+    <EditorToolBar label={t('design.workspace.tools')} className="gap-1 border-b border-border lg:grid lg:grid-cols-3">
+      <div className="flex items-center gap-1 lg:hidden">
+        <IconButton ref={layersTrigger} small icon={LayersIcon} label={layersLabel} aria-expanded={panel === 'layers'} onClick={() => setPanel('layers')} />
+        <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+      </div>
+      <span className="hidden text-xs font-semibold text-muted-foreground lg:block">{t('design.workspace.tools')}</span>
+      <div className="flex min-w-0 shrink-0 items-center gap-1 lg:justify-center">
         <SegmentedControl
           label={t('design.workspace.tool')}
           compactOnPhone
+          selectedTone="accent"
           value={selectedTool}
           onChange={setTool}
           items={[
@@ -173,15 +181,47 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
         <span aria-hidden className="mx-1 h-5 w-px bg-border" />
         <IconButton small icon={Undo2Icon} label={t('design.workspace.undo')} disabled={!editable || !snapshot.canUndo} onClick={() => action({ op: 'undo' })} />
         <IconButton small icon={Redo2Icon} label={t('design.workspace.redo')} disabled={!editable || !snapshot.canRedo} onClick={() => action({ op: 'redo' })} />
-        <div className="ml-auto flex items-center gap-1 lg:hidden">
-          <IconButton small icon={PanelRightIcon} label={propertiesLabel} aria-expanded={panel === 'inspector'} onClick={() => setPanel('inspector')} />
-        </div>
       </div>
+      <div className="ml-auto flex items-center gap-1 lg:hidden">
+        <IconButton ref={inspectorTrigger} small icon={PanelRightIcon} label={propertiesLabel} aria-expanded={panel === 'inspector'} onClick={() => setPanel('inspector')} />
+      </div>
+    </EditorToolBar>
+  )
+  const status = (
+    <EditorStatusBar>
+      <span className="min-w-0 truncate">{page?.name}</span>
+      {snapshot.issues.length ? <span title={snapshot.issues.join('\n')} className="hidden truncate text-signal-amber sm:inline">{t('design.workspace.renderNotes')}</span> : null}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        <IconButton small icon={MinusIcon} label={t('design.workspace.zoomOut')} disabled={zoom === zoomSteps[0]} onClick={() => adjustZoom(-1)} />
+        <span className="tabular-nums" aria-label={t('design.workspace.zoom')}>{Math.round(zoom * 100)}%</span>
+        <IconButton small icon={PlusIcon} label={t('design.workspace.zoomIn')} disabled={zoom === zoomSteps.at(-1)} onClick={() => adjustZoom(1)} />
+        <IconButton small icon={ScanIcon} label={fitLabel} aria-keyshortcuts="0" onClick={fit} />
+      </div>
+    </EditorStatusBar>
+  )
+
+  return (
+    <EditorWorkspace
+      data-native-design=""
+      className="flex-1"
+      onKeyDown={keys}
+      toolbar={toolbar}
+      status={status}
+    >
       {failed ? <div className="p-2"><Callout tone="warning">{t('design.workspace.actionFailed')}</Callout></div> : null}
-      <div className="flex min-h-0 min-w-0 flex-1">
-        <ResizablePane side="left" storageKey="design-layers" defaultWidth={224} minWidth={192} maxWidth={360} aria-label={layersLabel} className="hidden border-r border-border bg-sidebar lg:flex">
-          {layerTree()}
-        </ResizablePane>
+      <EditorWorkArea
+        leading={(
+          <ResizablePane side="left" storageKey="design-layers" defaultWidth={240} minWidth={192} maxWidth={360} aria-label={layersLabel} className="hidden border-r border-border bg-sidebar lg:flex">
+            {layerTree()}
+          </ResizablePane>
+        )}
+        trailing={(
+          <ResizablePane side="right" storageKey="design-inspector" defaultWidth={272} minWidth={224} maxWidth={360} aria-label={propertiesLabel} className="hidden border-l border-border bg-sidebar lg:flex">
+            <div className="shrink-0 border-b border-border px-4 py-2.5 text-xs font-semibold">{propertiesLabel}</div>
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{inspector}</div>
+          </ResizablePane>
+        )}
+      >
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <DesignCanvas
             key={snapshot.pageId} snapshot={snapshot} render={render} selected={layer} tool={selectedTool}
@@ -201,24 +241,18 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
             </div>
           ) : null}
         </div>
-        <ResizablePane side="right" storageKey="design-inspector" defaultWidth={248} minWidth={220} maxWidth={360} aria-label={propertiesLabel} className="hidden border-l border-border bg-sidebar lg:flex">
-          <div className="shrink-0 border-b border-border px-3 py-2.5 text-xs font-semibold">{propertiesLabel}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto">{inspector}</div>
-        </ResizablePane>
-      </div>
-      <footer className="flex min-h-9 shrink-0 items-center gap-2 border-t border-border bg-sidebar px-2 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">{page?.name}</span>
-        {snapshot.issues.length ? <span title={snapshot.issues.join('\n')} className="hidden truncate text-signal-amber sm:inline">{t('design.workspace.renderNotes')}</span> : null}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <IconButton small icon={MinusIcon} label={t('design.workspace.zoomOut')} disabled={zoom === zoomSteps[0]} onClick={() => adjustZoom(-1)} />
-          <span className="tabular-nums" aria-label={t('design.workspace.zoom')}>{Math.round(zoom * 100)}%</span>
-          <IconButton small icon={PlusIcon} label={t('design.workspace.zoomIn')} disabled={zoom === zoomSteps.at(-1)} onClick={() => adjustZoom(1)} />
-          <IconButton small icon={ScanIcon} label={fitLabel} onClick={fit} />
-        </div>
-      </footer>
-      {panel ? <Drawer open onOpenChange={(open) => { if (!open) setPanel(null) }} title={panel === 'layers' ? layersLabel : propertiesLabel} side={panel === 'layers' ? 'left' : 'right'}>
-        {panel === 'layers' ? layerTree() : inspector}
-      </Drawer> : null}
-    </div>
+      </EditorWorkArea>
+      {panel ? (
+        <Drawer open onOpenChange={(open) => { if (!open) setPanel(null) }} title={panel === 'layers' ? layersLabel : propertiesLabel}
+          side={panel === 'layers' ? 'left' : 'right'} className="gap-0 overflow-hidden p-0"
+          onCloseAutoFocus={(event) => { event.preventDefault(); (panel === 'layers' ? layersTrigger : inspectorTrigger).current?.focus() }}>
+          <div className="flex min-h-11 shrink-0 items-center justify-between border-b border-border px-3">
+            <span className="text-sm font-semibold">{panel === 'layers' ? layersLabel : propertiesLabel}</span>
+            <IconButton small icon={XIcon} label={t('design.workspace.closePanel')} onClick={() => setPanel(null)} />
+          </div>
+          {panel === 'layers' ? layerTree() : <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">{inspector}</div>}
+        </Drawer>
+      ) : null}
+    </EditorWorkspace>
   )
 }

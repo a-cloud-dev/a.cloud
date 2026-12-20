@@ -3,6 +3,7 @@ import { MinusIcon, PlusIcon } from 'lucide-react'
 import { Menu } from '@/ui/Menu'
 import { StatusChip, ToolbarButton } from '@/ui/kit'
 import type { EditorLabels } from '../labels'
+import { EditorStatusBar } from './WorkspaceLayout'
 
 type Props = { labels: EditorLabels; page: number; pages: number; words: number; zoom: number; min: number; max: number; onZoom: (zoom: number) => void; steps: readonly number[]; readOnly?: boolean; extra?: ReactNode; summary?: ReactNode }
 
@@ -11,7 +12,7 @@ export function StatusBar({ labels, page, pages, words, zoom, min, max, steps, o
   const higher = steps.find((step) => step > zoom + 0.001)
   const percent = `${Math.round(zoom * 100)}%`
   return (
-    <div role="status" data-testid="engine-status" className="flex h-dense shrink-0 items-center gap-2 border-t border-border bg-sidebar px-3 text-xs text-muted-foreground tabular-nums print:hidden">
+    <EditorStatusBar data-testid="engine-status">
       {summary ?? (
         <>
           <span data-testid="engine-status-page">{labels.pageOf(page, pages)}</span>
@@ -37,6 +38,6 @@ export function StatusBar({ labels, page, pages, words, zoom, min, max, steps, o
         />
         <ToolbarButton label={labels.zoomIn} icon={<PlusIcon className="size-3.5" />} disabled={higher === undefined || zoom >= max} onClick={() => higher !== undefined && onZoom(higher)} />
       </div>
-    </div>
+    </EditorStatusBar>
   )
 }

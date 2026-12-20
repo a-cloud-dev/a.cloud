@@ -1,4 +1,4 @@
-import { lazy, Suspense, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { router } from '@inertiajs/react'
 import { ArrowDownToLineIcon, ArrowLeftIcon, RefreshCwIcon, SaveIcon, UsersIcon } from 'lucide-react'
 import { PluginLogo } from '@/apps/icons'
@@ -14,9 +14,11 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { StatusChip } from '@/ui/kit'
 import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { isTypingTarget } from '@/ui/hooks/useHotkeys'
 import { useDirtyDocumentWarning } from '@/ui/hooks/useDirtyDocumentWarning'
 import { useEditorResource } from '@/ui/hooks/useEditorResource'
 import { DesignLinks } from '@/features/plugins/light'
+import { BarEnd, TopBar } from '@/features/shell/light'
 import { designCopyName, DESIGN_MIME, startDesignEngine, type DesignEngine } from './engineClient'
 import type { DesignAction, DesignRender, DesignSnapshot } from './model'
 import { NativeDesignEditor } from './NativeDesignEditor'
@@ -121,33 +123,46 @@ function ReadyWorkspace({ view, resource }: { view: PluginEditorPageView; resour
     }
   }
 
+  const saveShortcut = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || !canEdit || isTypingTarget(event.target) || event.altKey || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return
+    if (event.target instanceof HTMLElement && event.target.closest('[role="dialog"]')) return
+    event.preventDefault()
+    if (!event.repeat && !state.saving && !state.busy && (importing || state.dirty)) void save()
+  }
+
   return (
-    <div className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-background" data-design-native="">
-      <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-sidebar px-2 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-background" data-design-native="" onKeyDown={saveShortcut}>
+      <TopBar busy={state.saving}>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <Button compact variant="text" icon={ArrowLeftIcon} onClick={() => state.dirty ? patch({ leave: true }) : router.visit(back)}>
             <span className="sr-only sm:not-sr-only">{t('admin.store.editor.back')}</span>
           </Button>
           <PluginLogo id="design" name={view.editor.title} iconUrl={view.editor.iconUrl} size={24} />
-          <PageTitle size="base" className="min-w-0 truncate text-sm">{file.name}</PageTitle>
-          <div className="hidden lg:block">
+          <div className="min-w-0" title={file.name}>
+            <PageTitle size="base" className="truncate text-sm">{file.name}</PageTitle>
+          </div>
+          <div className="hidden shrink-0 xl:block">
             <StatusChip tone={state.dirty ? 'warning' : 'neutral'} label={t(state.dirty ? 'admin.store.editor.unsaved' : importing ? state.copied ? 'admin.store.editor.designLocalCopy' : 'admin.store.editor.figmaImport' : canEdit ? 'admin.store.editor.saved' : 'admin.store.editor.readOnly')} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {!importing ? <DesignLinks file={file} dirty={state.dirty} /> : null}
-          {file.canShare && !importing ? (
-            <Button compact variant="tonal" icon={UsersIcon} onClick={() => patch({ share: true })}>
-              <span className="sr-only sm:not-sr-only">{t('files.action.share')}</span>
-            </Button>
+        <BarEnd>
+          {!importing ? (
+            <div className="flex items-center gap-1">
+              <DesignLinks file={file} dirty={state.dirty} />
+              {file.canShare ? (
+                <Button compact variant="tonal" icon={UsersIcon} onClick={() => patch({ share: true })}>
+                  <span className="sr-only sm:not-sr-only">{t('files.action.share')}</span>
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {canEdit ? (
-            <Button compact variant="filled" icon={importing ? ArrowDownToLineIcon : SaveIcon} disabled={state.saving || state.busy || (!importing && !state.dirty)} onClick={() => void save()}>
+            <Button compact variant="filled" icon={importing ? ArrowDownToLineIcon : SaveIcon} aria-keyshortcuts="Control+S Meta+S" disabled={state.saving || state.busy || (!importing && !state.dirty)} onClick={() => void save()}>
               <span className="sr-only sm:not-sr-only">{t(importing ? 'admin.store.editor.figmaCopy' : 'admin.store.editor.save')}</span>
             </Button>
           ) : null}
-        </div>
-      </header>
+        </BarEnd>
+      </TopBar>
       {state.snapshot.issues.length ? (
         <Callout tone="warning" title={t('design.importWarnings')}>{state.snapshot.issues.slice(0, 5).join(' · ')}</Callout>
       ) : null}

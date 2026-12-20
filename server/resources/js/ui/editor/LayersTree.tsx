@@ -10,6 +10,7 @@ export type LayerTreeItem = {
   name: string
   icon?: ReactNode
   muted?: boolean
+  description?: string
   actions?: ReactNode
 }
 
@@ -40,7 +41,7 @@ export function visibleLayerRows(items: readonly LayerTreeItem[], collapsed: Rea
   return output
 }
 
-const indent = ['pl-0', 'pl-3', 'pl-6', 'pl-9', 'pl-12']
+const indent = ['pl-0', 'pl-2', 'pl-4', 'pl-6', 'pl-8']
 
 type Props = {
   items: readonly LayerTreeItem[]
@@ -56,6 +57,7 @@ export function LayersTree({ items, selected, label, expandLabel, collapseLabel,
   const [focused, setFocused] = useState<string | null>(null)
   const controls = useRef(new Map<string, HTMLButtonElement>())
   const rows = visibleLayerRows(items, collapsed)
+  const hasBranches = rows.some((row) => row.branch)
   const active = rows.find(({ item }) => item.id === focused)?.item.id
     ?? rows.find(({ item }) => item.id === selected)?.item.id
     ?? rows[0]?.item.id
@@ -88,16 +90,17 @@ export function LayersTree({ items, selected, label, expandLabel, collapseLabel,
       {rows.map((row, index) => {
         const { item, branch, level } = row
         const folded = collapsed.has(item.id)
+        const name = item.name.trim() || item.id
         return (
           <li key={item.id} role="none" className={cn('group/layer flex min-w-0 items-center rounded-sm', indent[Math.min(level - 1, indent.length - 1)], selected === item.id && 'bg-selected')}>
             {branch ? (
               <IconButton
-                small tip={false} tabIndex={-1}
+                small tip={false} tabIndex={-1} className="size-5 shrink-0"
                 icon={folded ? ChevronRightIcon : ChevronDownIcon}
-                label={folded ? expandLabel(item.name) : collapseLabel(item.name)}
+                label={folded ? expandLabel(name) : collapseLabel(name)}
                 onClick={() => toggle(item.id)}
               />
-            ) : <span aria-hidden className="w-7 shrink-0" />}
+            ) : hasBranches ? <span aria-hidden className="w-5 shrink-0" /> : null}
             <RowButton
               ref={(element) => { if (element) controls.current.set(item.id, element); else controls.current.delete(item.id) }}
               role="treeitem" aria-level={level} aria-expanded={branch ? !folded : undefined} aria-selected={selected === item.id}
@@ -105,11 +108,13 @@ export function LayersTree({ items, selected, label, expandLabel, collapseLabel,
               onFocus={() => setFocused(item.id)}
               onKeyDown={(event) => keys(event, index, row)}
               onClick={() => onSelect(item.id)}
-              title={item.name}
-              className={cn('flex-1 gap-1.5', selected === item.id && 'text-selected-foreground hover:bg-selected', item.muted && 'text-muted-foreground')}
+              aria-label={name}
+              aria-description={item.description}
+              title={name}
+              className={cn('flex-1 gap-1.5 px-1.5', selected === item.id && 'text-selected-foreground hover:bg-selected', item.muted && 'text-muted-foreground')}
             >
               {item.icon}
-              <span className="truncate">{item.name}</span>
+              <span className="min-w-0 flex-1 truncate">{name}</span>
             </RowButton>
             {item.actions}
           </li>

@@ -142,6 +142,8 @@ export const enAdminPlatform = {
   'design.workspace.layerName': 'Layer name',
   'design.workspace.noSelection': 'No layer selected',
   'design.workspace.inspectHint': 'Select a layer on the canvas or in the layer list to see its properties.',
+  'design.workspace.hidden': 'Hidden layer',
+  'design.workspace.closePanel': 'Close panel',
   'design.workspace.locked': 'Locked layer',
   'design.workspace.layout': 'Layout',
   'design.workspace.appearance': 'Appearance',
