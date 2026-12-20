@@ -5,10 +5,10 @@ const filters = document.querySelector("#categories");
 const count = document.querySelector("#result-count");
 const query = document.querySelector("#query");
 const locale = document.querySelector("#locale");
-const dialog = document.querySelector("#extension");
+const browse = document.querySelector("#catalog-browse");
 const detail = document.querySelector("#extension-body");
 const showcase = document.querySelector("#showcase");
-const current = { extensions: [], category: "all", selected: null };
+const current = { extensions: [], category: "all", selected: null, focusId: null, scroll: 0, registry: "" };
 const categoryNames = new Map([
   ["all", "All"], ["editors", "Editors"], ["knowledge", "Knowledge"], ["projects", "Projects"],
   ["productivity", "Productivity"], ["integrations", "Integrations"], ["automation", "Automation"],
@@ -27,11 +27,22 @@ const link = (label, href, className) => {
   return node;
 };
 const readable = (entry) => entry.descriptions[locale.value] || entry.descriptions.en || entry.description;
-const detailUrl = (id) => {
-  const url = new URL(location.href);
-  url.searchParams.set("extension", id);
-  return url;
+const languages = new Set(["en", "de"]);
+const localeAtUrl = () => {
+  const value = new URL(location.href).searchParams.get("lang");
+  return languages.has(value) ? value : null;
 };
+function catalogUrl(id, language = locale.value) {
+  const url = new URL(location.href);
+  url.hash = "";
+  if (id) url.searchParams.set("extension", id);
+  else url.searchParams.delete("extension");
+  if (language === "de") url.searchParams.set("lang", "de");
+  else url.searchParams.delete("lang");
+  return url;
+}
+locale.value = localeAtUrl() ?? "en";
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 function logo(entry) {
   const wrapper = text("span", "", "catalog-logo");
@@ -51,12 +62,15 @@ function logo(entry) {
 }
 
 function detailsLink(entry, label, className) {
-  const node = link(label, detailUrl(entry.id), className);
+  const node = link(label, catalogUrl(entry.id), className);
+  node.dataset.extension = entry.id;
   node.addEventListener("click", event => {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    history.pushState({ fromCatalog: true }, "", node.href);
-    syncDetail();
+    current.focusId = entry.id;
+    current.scroll = window.scrollY;
+    history.pushState({ fromCatalog: true }, "", catalogUrl(entry.id));
+    syncDetail(true);
   });
   return node;
 }
@@ -127,103 +141,296 @@ function renderEntries() {
   grid.replaceChildren(fragment);
 }
 
-function showDetails(entry) {
-  const header = text("div", "", "catalog-detail-head");
-  const title = text("div");
-  const heading = text("h2", entry.name);
-  heading.id = "extension-title";
-  title.append(heading, text("p", `${categoryName(entry.category)} · Published registry version ${entry.version}`));
-  header.append(logo(entry), title);
-  const paragraph = text("p", readable(entry));
-  if (locale.value !== "en" && entry.descriptions[locale.value]) paragraph.lang = locale.value;
-  const links = text("div", "", "catalog-detail-links");
-  links.append(link("Open on GitHub ↗", entry.docsUrl, "btn"), link("Installation guide ↗", "../docs.html#extensions", "btn"));
-  detail.replaceChildren(header, paragraph, links);
-  if (entry.screenshots.length || entry.video) {
-    const media = text("section");
-    media.append(text("h3", "Preview"));
-    if (entry.previewFromSource) {
-      media.append(text("p", "These previews are from the plugin source and may show changes newer than the signed registry version.", "catalog-preview-note"));
-    }
-    const gallery = text("div", "", "catalog-gallery");
-    for (const [index, src] of entry.screenshots.entries()) {
-      const screenshot = text("img");
-      screenshot.alt = `${entry.name}, screenshot ${index + 1}`;
-      screenshot.loading = "lazy";
-      screenshot.src = src;
-      gallery.append(link("", src));
-      gallery.lastChild.append(screenshot);
-    }
-    media.append(gallery);
-    if (entry.video) {
-      const videoHead = text("h3", "Demo");
+
+const arrow = (direction) => direction === "prev" ? "←" : "→";
+const button = (label, className) => {
+  const node = text("button", label, className);
+  node.type = "button";
+  return node;
+};
+
+function backLink() {
+  const node = link("← All extensions", catalogUrl(null), "product-back");
+  node.addEventListener("click", event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    goBack();
+  });
+  return node;
+}
+
+function goBack() {
+  if (history.state?.fromCatalog) history.back();
+  else {
+    history.replaceState(null, "", catalogUrl(null));
+    syncDetail(true);
+  }
+}
+
+function gallery(entry) {
+  const items = entry.screenshots.map((url, index) => ({ url, name: `Screenshot ${index + 1}`, type: "image" }));
+  if (entry.video) items.push({ url: entry.video, name: "Demo video", type: "video" });
+  if (!items.length) return null;
+  const section = text("section", "", "product-media");
+  section.setAttribute("aria-labelledby", "product-media-title");
+  const heading = text("div", "", "product-section-heading");
+  const title = text("h2", "Take a look");
+  title.id = "product-media-title";
+  const fullImage = link("Full-size image", "#", "product-full-image");
+  fullImage.hidden = true;
+  fullImage.target = "_blank";
+  fullImage.rel = "noopener";
+  fullImage.setAttribute("aria-label", "Full-size image (opens in a new tab)");
+  heading.append(title, fullImage);
+
+  const frame = text("div", "", "product-frame");
+  frame.setAttribute("role", "region");
+  frame.setAttribute("aria-label", `${entry.name} gallery`);
+  frame.tabIndex = 0;
+  const tray = text("div", "", "product-tray");
+  const thumbs = text("div", "", "product-thumbs");
+  thumbs.setAttribute("role", "group");
+  thumbs.setAttribute("aria-label", "Choose a preview");
+  const status = text("p", "", "product-position");
+  status.setAttribute("role", "status");
+  const nav = text("div", "", "product-gallery-nav");
+  const prev = button(arrow("prev"), "product-arrow");
+  const next = button(arrow("next"), "product-arrow");
+  prev.setAttribute("aria-label", "Previous preview");
+  next.setAttribute("aria-label", "Next preview");
+  nav.append(prev, status, next);
+  tray.append(thumbs, nav);
+  if (items.length > 1) section.append(heading, frame, tray);
+  else section.append(heading, frame, status);
+  if (entry.previewFromSource) {
+    section.append(text("p", "Preview from the public source; it may differ from the registry release.", "product-media-note"));
+  }
+
+  let selected = 0;
+  let swipe;
+  function paint(index) {
+    selected = (index + items.length) % items.length;
+    const item = items[selected];
+    fullImage.hidden = item.type !== "image";
+    if (!fullImage.hidden) fullImage.href = item.url;
+    const player = frame.querySelector("video");
+    if (player) player.pause();
+    frame.replaceChildren();
+    if (item.type === "video") {
       const video = text("video");
       video.controls = true;
       video.playsInline = true;
-      video.preload = "none";
+      video.preload = "metadata";
       video.setAttribute("aria-label", `${entry.name} demo`);
       if (entry.screenshots[0]) video.poster = entry.screenshots[0];
-      video.src = entry.video;
-      video.append(link("Open the demo video", entry.video));
-      media.append(videoHead, video, text("p", "Screen recording of the extension in use.", "catalog-preview-note"));
+      video.src = item.url;
+      video.addEventListener("error", () => {
+        frame.replaceChildren(link("Open the demo video", item.url, "btn"));
+      }, { once: true });
+      frame.append(video);
+    } else {
+      const image = text("img");
+      image.alt = `${entry.name} · ${item.name}`;
+      image.draggable = false;
+      image.decoding = "async";
+      image.addEventListener("error", () => {
+        frame.replaceChildren(text("p", "This preview could not be loaded."));
+      }, { once: true });
+      image.src = item.url;
+      frame.append(image);
     }
-    detail.append(media);
-  } else {
-    detail.append(text("p", "No preview has been published for this extension.", "catalog-missing"));
+    status.textContent = items.length > 1 ? `${selected + 1} / ${items.length}` : item.name;
+    status.setAttribute("aria-label", `${item.name}, ${selected + 1} of ${items.length}`);
+    [...thumbs.children].forEach((thumb, i) => thumb.setAttribute("aria-pressed", String(i === selected)));
   }
-  const changes = text("section");
-  changes.append(text("h3", "Changelog"));
-  if (!entry.notes.length) {
-    changes.append(text("p", "No inline notes were published for this registry version.", "catalog-missing"));
+
+  for (const [i, item] of items.entries()) {
+    const thumb = button("", "product-thumb");
+    thumb.setAttribute("aria-label", item.name);
+    if (item.type === "image") {
+      const img = text("img");
+      img.alt = "";
+      img.src = item.url;
+      img.loading = "lazy";
+      thumb.append(img);
+    } else {
+      const play = text("span", "", "product-play");
+      play.setAttribute("aria-hidden", "true");
+      thumb.append(play, text("span", "Demo", "product-play-label"));
+    }
+    thumb.addEventListener("click", () => paint(i));
+    thumbs.append(thumb);
   }
-  for (const release of entry.notes) {
-    changes.append(text("strong", `v${release.version}${release.date ? " · " + release.date : ""}`));
-    const list = text("ul", "", "catalog-notes");
-    const notes = release.entries?.[locale.value] || release.entries?.en || [];
-    for (const note of notes) list.append(text("li", note));
-    if (list.childElementCount) changes.append(list);
-  }
-  if (entry.notesUrl) changes.append(link("Full changelog on GitHub ↗", entry.notesUrl));
-  else changes.append(link("Read the registry entry ↗", entry.docsUrl));
-  detail.append(changes);
+  prev.addEventListener("click", () => paint(selected - 1));
+  next.addEventListener("click", () => paint(selected + 1));
+  section.addEventListener("keydown", event => {
+    if (items.length < 2 || event.target.closest("video") || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    if (!frame.contains(event.target) && !tray.contains(event.target)) return;
+    event.preventDefault();
+    paint(selected + (event.key === "ArrowRight" ? 1 : -1));
+    if (thumbs.contains(event.target)) thumbs.children[selected].focus();
+  });
+  frame.addEventListener("pointerdown", event => {
+    if ((event.pointerType === "touch" || event.pointerType === "pen") && !event.target.closest("video")) {
+      swipe = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    }
+  });
+  frame.addEventListener("pointerup", event => {
+    if (!swipe || event.pointerId !== swipe.id) return;
+    const dx = event.clientX - swipe.x;
+    const dy = event.clientY - swipe.y;
+    swipe = null;
+    if (items.length > 1 && Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      paint(selected + (dx < 0 ? 1 : -1));
+    }
+  });
+  frame.addEventListener("pointercancel", () => { swipe = null; });
+  paint(0);
+  return section;
 }
 
-function syncDetail() {
+function releaseNotes(entry) {
+  const section = text("section", "", "product-release");
+  section.setAttribute("aria-labelledby", "product-release-title");
+  const heading = text("h2", "Changelog");
+  heading.id = "product-release-title";
+  section.append(heading);
+  const versions = entry.notes.filter(release => (release.entries?.[locale.value] || release.entries?.en)?.length);
+  for (const release of versions) {
+    const block = text("div", "", "product-note-item");
+    const badge = text("strong", `Version ${release.version}`);
+    block.append(badge);
+    if (release.date) {
+      const date = text("time", release.date);
+      date.dateTime = release.date;
+      block.append(date);
+    }
+    const notes = release.entries?.[locale.value] || release.entries.en;
+    const list = text("ul", "", "catalog-notes");
+    if (release.entries?.[locale.value] && locale.value !== "en") list.lang = locale.value;
+    for (const note of notes) list.append(text("li", note));
+    block.append(list);
+    section.append(block);
+  }
+  if (!versions.length) section.append(text("p", "No notes were published for this registry version."));
+  section.append(entry.notesUrl
+    ? link("Full changelog on GitHub ↗︎", entry.notesUrl)
+    : link("View the published registry entry ↗", current.registry));
+  return section;
+}
+
+function technicalDetails(entry) {
+  const section = text("section", "", "product-facts");
+  section.setAttribute("aria-labelledby", "product-facts-title");
+  const heading = text("h2", "App information");
+  heading.id = "product-facts-title";
+  const facts = text("dl");
+  const row = (key, value) => facts.append(text("dt", key), text("dd", value));
+  row("Published version", entry.version);
+  row("Category", categoryName(entry.category));
+  if (entry.author) row("Publisher", entry.author);
+  row("Compatibility", "Self-hosted a.cloud");
+  row("Installation", "Admin access required");
+  section.append(heading, facts, text("p", "Check the App Store on your server for versions available on your instance."));
+  const registry = text("div", "", "product-registry");
+  registry.append(link("Signed registry and package metadata ↗", current.registry),
+    link("Registry signature ↗", current.registry + ".sig"));
+  section.append(registry);
+  return section;
+}
+
+function showDetails(entry) {
+  const breadcrumbs = text("div", "", "product-breadcrumbs");
+  const language = text("label", "", "catalog-locale product-language");
+  language.append(text("span", "Description language"));
+  const select = locale.cloneNode(true);
+  select.removeAttribute("id");
+  select.value = locale.value;
+  select.addEventListener("change", () => {
+    locale.value = select.value;
+    history.replaceState(history.state, "", catalogUrl(entry.id));
+    renderEntries();
+    const pitch = detail.querySelector(".product-pitch");
+    pitch.textContent = readable(entry);
+    pitch.lang = entry.descriptions[locale.value] ? locale.value : "en";
+    detail.querySelector(".product-release").replaceWith(releaseNotes(entry));
+  });
+  language.append(select);
+  breadcrumbs.append(backLink(), language);
+
+  const header = text("header", "", "product-hero");
+  const identity = text("div", "", "product-identity");
+  const title = text("div", "", "product-title");
+  const eyebrow = text("p", categoryName(entry.category), "catalog-kicker");
+  const heading = text("h1", entry.name);
+  heading.id = "extension-title";
+  heading.tabIndex = -1;
+  const pitch = text("p", readable(entry), "product-pitch");
+  pitch.lang = entry.descriptions[locale.value] ? locale.value : "en";
+  title.append(eyebrow, heading, pitch);
+  identity.append(logo(entry), title);
+  const actions = text("div", "", "product-actions");
+  actions.append(link("Installation guide ↗", "../docs.html#extensions", "btn main"),
+    link("View on GitHub ↗", entry.docsUrl, "btn"));
+  header.append(identity, actions);
+
+  const extras = text("div", "", "product-extras");
+  extras.append(releaseNotes(entry), technicalDetails(entry));
+  detail.replaceChildren(breadcrumbs, header);
+  const media = gallery(entry);
+  if (media) detail.append(media);
+  detail.append(extras);
+  document.title = `${entry.name} · a.cloud App Store`;
+}
+
+function syncDetail(shouldFocus = false) {
   const id = new URL(location.href).searchParams.get("extension");
   const entry = current.extensions.find(candidate => candidate.id === id);
+  const requestedLocale = localeAtUrl() ?? "en";
+  if (entry && locale.value !== requestedLocale) {
+    locale.value = requestedLocale;
+    renderEntries();
+  }
   if (!entry) {
-    if (dialog.open) dialog.close();
-    if (id) count.textContent = "That extension is not in this published catalog.";
+    const existing = current.selected;
+    detail.hidden = true;
+    detail.replaceChildren();
+    browse.hidden = false;
     current.selected = null;
+    document.title = "App Store · a.cloud";
+    if (id) count.textContent = "That extension is not in this published catalog.";
+    else renderEntries();
+    if (existing || shouldFocus) {
+      history.replaceState(null, "", catalogUrl(null));
+      window.scrollTo({ top: current.scroll, behavior: "instant" });
+      const opener = [...grid.querySelectorAll("a[data-extension]")].find(node => node.dataset.extension === current.focusId);
+      const target = opener ?? query;
+      target.focus({ preventScroll: true });
+    }
     return;
   }
-  if (current.selected === id && dialog.open) return;
+  if (current.selected === id && !detail.hidden) return;
   current.selected = id;
+  browse.hidden = true;
   showDetails(entry);
-  dialog.showModal();
-  dialog.scrollTop = 0;
+  detail.hidden = false;
+  window.scrollTo({ top: 0, behavior: "instant" });
+  if (shouldFocus) detail.querySelector("h1").focus({ preventScroll: true });
 }
 
-dialog.addEventListener("close", () => {
-  current.selected = null;
-  detail.replaceChildren();
-  const url = new URL(location.href);
-  if (!url.searchParams.has("extension")) return;
-  if (history.state?.fromCatalog) history.back();
-  else {
-    url.searchParams.delete("extension");
-    history.replaceState(null, "", url);
-  }
-});
-window.addEventListener("popstate", syncDetail);
+window.addEventListener("popstate", () => syncDetail(true));
 query.addEventListener("input", renderEntries);
-locale.addEventListener("change", renderEntries);
+locale.addEventListener("change", () => {
+  history.replaceState(history.state, "", catalogUrl(null));
+  renderEntries();
+});
 
 fetch("data.json").then(response => {
   if (!response.ok) throw new Error(`catalog HTTP ${response.status}`);
   return response.json();
 }).then(snapshot => {
   current.extensions = snapshot.extensions;
+  current.registry = snapshot.registry;
   document.querySelector("#registry-link").href = snapshot.registry;
   document.querySelector("#registry-link").textContent = `Official registry · ${snapshot.registryDate}`;
   document.querySelector("#plugins-link").href = snapshot.plugins;
