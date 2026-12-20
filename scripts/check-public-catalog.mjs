@@ -5,6 +5,7 @@ import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const AxeBuilder = process.env.AXE_MODULE ? (await import(process.env.AXE_MODULE)).default : null;
 const site = fileURLToPath(new URL("../site", import.meta.url));
 const mime = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
   ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
@@ -28,20 +29,31 @@ const base = `http://127.0.0.1:${server.address().port}/a.cloud/`;
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM, args: process.env.E2E_LOW_MEMORY ? ["--single-process", "--no-zygote", "--disable-gpu"] : [] });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
   page.on("response", response => {
     if (response.url().startsWith(base) && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
+  const checkAccessibility = async (label, selector) => {
+    if (!AxeBuilder) return;
+    const result = await new AxeBuilder({ page })
+      .include(selector)
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    assert.deepEqual(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) })), [], label);
+  };
   const waitResults = (result) => page.waitForFunction(text => document.querySelector("#result-count")?.textContent === text, result);
   await page.goto(base, { waitUntil: "domcontentloaded" });
+  await checkAccessibility("Landing navigation accessibility", "header");
   await page.getByRole("navigation", { name: "Main" }).getByText("App Store").click();
   await page.waitForURL(base + "catalog/");
   await page.getByRole("heading", { name: "App Store", exact: true }).waitFor();
   const snapshot = JSON.parse(await readFile(resolve(site, "catalog/data.json")));
   await waitResults(`${snapshot.extensions.length} extensions`);
   assert.equal(await page.locator("#catalog-grid li").count(), snapshot.extensions.length);
+  await checkAccessibility("Catalog filters and cards accessibility", "main");
   for (const entry of snapshot.extensions) {
     for (const media of [entry.icon, ...entry.screenshots, entry.video].filter(Boolean)) {
       const response = await page.request.head(base + "catalog/" + media);
@@ -64,6 +76,7 @@ try {
   await page.waitForURL(base + "catalog/?extension=diagrams");
   const modal = page.getByRole("dialog", { name: "Graphviz Diagrams" });
   await modal.getByRole("heading", { name: "Changelog" }).waitFor();
+  await checkAccessibility("Extension details accessibility", "dialog");
   assert.ok((await modal.locator(".catalog-notes li").count()) > 0);
   const player = modal.locator("video");
   assert.equal(await player.count(), 1);
@@ -99,6 +112,7 @@ try {
   await page.getByRole("link", { name: "How to install on your server" }).click();
   await page.waitForURL(base + "docs.html#extensions");
   await page.getByRole("heading", { name: "Extensions", exact: true }).waitFor();
+  await checkAccessibility("Installation section accessibility", "#extensions");
   const mobileDocsWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.equal(mobileDocsWidth, 320, "previous docs page should not overflow");
   await page.goto(base, { waitUntil: "domcontentloaded" });
