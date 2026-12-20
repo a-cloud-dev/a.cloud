@@ -60,9 +60,12 @@ test('a.cloud native design creates, renames and reopens actual FigCraft WASM la
   await name.fill('Ship from suite components')
   await name.press('Enter')
   await expect(editor.getByRole('treeitem', { name: /Ship from suite components/ })).toBeVisible()
+  const acknowledged = page.waitForResponse((response) =>
+    response.request().method() === 'PUT' && new URL(response.url()).pathname === `/files/${entryId}/plugin-bytes`)
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  expect((await acknowledged).ok()).toBe(true)
   expect(revision).toBe('r-after-edit')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   await page.reload()
   await expect(page.getByRole('treeitem', { name: /Ship from suite components/ })).toBeVisible({ timeout: 60_000 })
   if (process.env.E2E_DESIGN_SCREENSHOT) {
