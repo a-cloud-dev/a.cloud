@@ -4,6 +4,9 @@ use figcraft_collab::{
 };
 use figcraft_doc::NodeKind;
 
+#[path = "acloud_support/durable.rs"]
+mod durable;
+
 mod gate {
     include!(env!("ACLOUD_FIGCRAFT_GATE"));
 }
@@ -120,5 +123,64 @@ fn actual_v2_frames_converge_and_drive_gate_rejects_stale_roles()
     );
     assert!(!gate::can_deliver(b, None));
     assert_eq!(server.seq(), 2);
+    Ok(())
+}
+
+fn run_ready<T>(future: impl std::future::Future<Output = T>) -> T {
+    let mut future = std::pin::pin!(future);
+    let mut ctx = std::task::Context::from_waker(std::task::Waker::noop());
+    match future.as_mut().poll(&mut ctx) {
+        std::task::Poll::Ready(result) => result,
+        std::task::Poll::Pending => panic!("test store never yields"),
+    }
+}
+
+#[test]
+fn durable_authority_requires_commit_before_any_acceptance()
+-> Result<(), Box<dyn std::error::Error>> {
+    use durable::{DurableAuthority, Fault};
+    use figcraft_collab::{Journal, SessionState};
+
+    let mut server = Server::new(Document::new("Northstar"), "", Limits::default());
+    let a = access(1, Role::Edit);
+    let b = access(2, Role::Edit);
+    let mut alice = join(&mut server, a)?;
+    let mut bob = join(&mut server, b)?;
+    let mut authority = DurableAuthority::from_authority(server);
+    let initial = encode(&draw(&mut alice, "Committed")?)?;
+    let mut stored = None;
+    let replies = run_ready(
+        authority.receive(alice.id(), a, Some(a), &initial, |append| {
+            stored = Some(append);
+            std::future::ready(true)
+        }),
+    )
+    .map_err(|error| format!("{error:?}"))?;
+    let stored = stored.ok_or("no durable append")?;
+    assert_eq!(stored.seq, 1);
+    let payload: SessionState = decode(&stored.authority_state, 8 * 1024 * 1024)?;
+    let batch: Vec<Journal> = decode(&stored.latest_batch, 2 * 1024 * 1024)?;
+    assert_eq!(
+        batch
+            .iter()
+            .filter(|j| matches!(j, Journal::Accepted(_)))
+            .count(),
+        1
+    );
+    let restored = Server::restore(payload, "", Limits::default())?;
+    deliver(&mut alice, &replies)?;
+    deliver(&mut bob, &replies)?;
+    assert_eq!(alice.view(), restored.replica());
+    assert_eq!(bob.view(), restored.replica());
+    let denied = encode(&draw(&mut bob, "Failed commit")?)?;
+    assert!(matches!(
+        run_ready(authority.receive(bob.id(), b, Some(b), &denied, |_| std::future::ready(false))),
+        Err(Fault::Store)
+    ));
+    assert!(matches!(
+        run_ready(authority.receive(bob.id(), b, Some(b), &denied, |_| std::future::ready(true))),
+        Err(Fault::Fenced)
+    ));
+    assert_eq!(restored.seq(), 1);
     Ok(())
 }

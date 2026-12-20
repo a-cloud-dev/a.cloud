@@ -323,6 +323,9 @@ pub struct PluginEditorPageView {
     pub editor: PluginEditorView,
     pub can_edit: bool,
     pub server_tex: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub design_live: Option<bool>,
     pub revision: String,
 }
 

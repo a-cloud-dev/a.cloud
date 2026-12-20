@@ -37,6 +37,7 @@
 "GET /files/mounts" = { returns = "PluginMountsResponse (virtual plugin drive mounts available to the signed-in user and network zone)", access = "session" }
 "GET /files/{id}/edit/{plugin}" = { page = "plugins/Editor", props = "view: PluginEditorPageView", access = "session" }
 "POST /files/designs" = { input = "CreateDesignRequest", returns = "redirect to the new FigCraft file in the Design editor", access = "session" }
+"GET /files/{id}/design-live" = { returns = "Same-origin FigCraft v2 WebSocket (optional native Design collaboration)", access = "session" }
 "PUT /files/{id}/plugin-bytes" = { returns = "FileEntry (updated file entry saved from a filetype editor plugin)", access = "session" }
 "POST /plugins/{plugin}/webhooks/{hook}" = { returns = "PluginActionResponse (inbound webhook dispatch result)", access = "public" }
 "GET /p/{plugin}/{*path}" = { page = "plugins/Public", props = "plugin: PluginCatalogItemView, path: string, data: unknown", access = "public" }

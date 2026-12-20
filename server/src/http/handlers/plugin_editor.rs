@@ -9,7 +9,9 @@ use axum::body::Bytes;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use super::design_creations::{ENGINE_CAPABILITY, PLUGIN as DESIGN_PLUGIN, is_native_name as is_native_design};
+use super::design_creations::{
+    ENGINE_CAPABILITY, PLUGIN as DESIGN_PLUGIN, is_native_name as is_native_design,
+};
 use super::file_content::client_of;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::http::{Failure, Result};
@@ -69,7 +71,10 @@ pub async fn show(
             item.plugin_id == plugin_id
                 && (plugin_id != DESIGN_PLUGIN
                     || (matches!(item.mode, PluginSlotMode::Engine)
-                        && item.capabilities.iter().any(|value| value == ENGINE_CAPABILITY)))
+                        && item
+                            .capabilities
+                            .iter()
+                            .any(|value| value == ENGINE_CAPABILITY)))
                 && (plugin_id != DESIGN_PLUGIN
                     || match item.id.as_str() {
                         "design" => is_native_design(&entry.node.name),
@@ -98,6 +103,12 @@ pub async fn show(
     }
 
     let can_edit = can_edit && !(plugin_id == DESIGN_PLUGIN && editor.id == "figma-import");
+    let design_live = (super::design_live::supports(&editor)
+        && is_native_design(&entry.node.name)
+        && entry.node.size > 0
+        && entry.node.size <= crate::support::design_live::FILE_LIMIT as i64
+        && super::design_live::worker_path().is_some())
+    .then_some(true);
     let view = PluginEditorPageView {
         file: views::file_entry(&entry),
         parent_id: entry.node.parent_id,
@@ -105,6 +116,7 @@ pub async fn show(
         can_edit,
         server_tex: plugin_id == "tex" && super::tex_compile::available(&cloud).await?,
         revision: entry.node.etag.clone(),
+        design_live,
     };
     Ok(inertia::render("plugins/Editor", props! { view }).into_response())
 }

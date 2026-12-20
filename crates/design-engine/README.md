@@ -53,6 +53,46 @@ and viewports to 4,096 pixels on either edge / 8,388,608 total pixels. The adapt
 explicit operations, not FigCraft's generic command dispatcher. It does not hand Drive credentials
 or URLs to the WASM. The worker's resource policy belongs to the host server.
 
+## Optional native live protocol
+
+The trusted a.cloud host owns the authenticated same-origin socket and Drive role. The worker
+cannot connect by itself. After selecting a clean native file, send `live.hello` once for a
+transferred binary Hello. Submit each received server frame as `live.apply` with transfer-owned
+`bytes:ArrayBuffer`. The worker returns:
+
+```ts
+{
+  state: 'joining' | 'live' | 'fenced';
+  snapshot?: DesignSnapshot;
+  frames: ArrayBuffer[];
+  pending: boolean;
+  readOnly: boolean;
+  seq?: string; // exact upstream u64, serialized as a decimal string
+  notices?: string[];
+  peers: { id: number; name: string; color: string;
+    cursor?: { pageId: string; x: number; y: number } | null; selection: string[] }[];
+}
+```
+
+Forward outbound buffers in order. Optimistic live mutations return the same envelope; a new
+rectangle retains its `snapshot.createdId` for selection. Send failure, permission change, lease
+loss or disconnect must call `live.fence` and start a fresh worker to rejoin, never replay stale
+unacknowledged edits into another session. A malformed, oversized, or invalid-order incoming frame
+self-fences. `live.presence` accepts optional world `x,y` and up to 32 selected layer IDs; it is
+ephemeral. One local edit may be pending; a server transport being open is not an edit ACK.
+
+Ordinary open, new, save, undo and redo are disabled after entering live mode, including on fence.
+A separately named **Download copy** may invoke `live.copy` after the worker has opened an
+authorized document. A copy can contain unconfirmed local edits and never goes to the Drive
+original. The host still owns copy/export permission and the choice to warn before leaving.
+The worker checks the server for edit access, caps incoming frames at 16 MiB and outgoing changes
+at 2 MiB (presence 4 KiB), and gives each peer FigCraft's own actor-specific ID space.
+Figma originals cannot enter this flow; convert them to a separate native copy first.
+
+A gated host must not advertise this protocol when it is only running a local-save worker.
+Database persistence, access revocation and WebSocket routing belong to the authority/gateway,
+not to this engine crate.
+
 ## Verify
 
 ```sh
@@ -63,3 +103,10 @@ The test starts a local HTTP server and a real Chromium worker. Install Playwrig
 Chromium, or provide `PLAYWRIGHT_MODULE` and `E2E_CHROMIUM`. Override the output directory with
 `DESIGN_ENGINE_DIST`. Fixtures are synthetic/authorized open-source and documented in
 `tests/fixtures/README.md`.
+
+
+To exercise actual live synchronization, build the private a.cloud FigCraft authority at the
+same v0.21.0 pin and set `DESIGN_TEST_AUTHORITY`, then run `node --test
+crates/design-engine/tests/live-worker.mjs`. Its browser workers use the real stdio authority
+through a fixture relay, including durable checkpoint commit and ACKs; it does not replace
+an end-to-end authenticated a.cloud gateway test.

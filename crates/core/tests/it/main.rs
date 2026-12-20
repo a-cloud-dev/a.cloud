@@ -27,6 +27,7 @@ mod contacts_fields;
 mod contacts_tools;
 mod credentials;
 mod drafts;
+mod design_checkpoint;
 mod editing;
 mod editing_locks;
 mod editing_more;

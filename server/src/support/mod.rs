@@ -8,6 +8,7 @@ pub mod chat;
 pub mod contact_views;
 pub mod content;
 pub mod dates;
+pub mod design_live;
 pub mod editing;
 pub mod entry_scroll;
 pub mod file_save;

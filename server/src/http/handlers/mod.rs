@@ -102,6 +102,7 @@ pub mod office_creations;
 pub mod office_editors;
 pub mod passkey_logins;
 pub mod design_creations;
+pub mod design_live;
 pub mod plugin_editor;
 pub mod plugin_runtime;
 pub mod profile;

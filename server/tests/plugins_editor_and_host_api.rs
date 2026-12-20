@@ -75,14 +75,54 @@ capabilities = ["view", "edit", "acloud-design-engine-v1"]
 "#;
 
 fn plugin_app() -> Application {
+    plugin_app_with_worker("")
+}
+
+fn plugin_app_with_worker(worker: &str) -> Application {
     app::testing::configure()
-        .with_envs([("ACLOUD_TRUST_ZONE_HEADER", "true")])
+        .with_envs([
+            ("ACLOUD_TRUST_ZONE_HEADER", "true"),
+            ("ACLOUD_DESIGN_LIVE_WORKER", worker),
+            ("APP_URL", "http://localhost"),
+        ])
         .with_services(|services| {
             services.singleton(async |app| {
                 support::isolated_cloud(app.config().section::<app::config::CloudConfig>()).await
             });
         })
         .create()
+}
+
+fn plugin_app_opted_in() -> Application {
+    plugin_app_with_worker("/bin/true")
+}
+
+#[laravel::test(app = plugin_app)]
+async fn live_design_route_is_not_available_without_explicit_worker_configuration(
+    app: Application,
+) {
+    let member = support::member(&app, "live-default-off", true).await;
+    app.get("/files/1/design-live")
+        .acting_as(&member)
+        .header("origin", "http://localhost")
+        .await
+        .assert_not_found();
+}
+
+#[laravel::test(app = plugin_app_opted_in)]
+async fn live_design_route_refuses_guests_and_untrusted_origins_before_upgrade(app: Application) {
+    let member = support::member(&app, "live-origin-check", true).await;
+    app.get("/files/1/design-live")
+        .header("origin", "http://localhost")
+        .await
+        .assert_redirect_to("/login");
+    for origin in ["null", "https://other.invalid", "http://localhost:9000"] {
+        app.get("/files/1/design-live")
+            .acting_as(&member)
+            .header("origin", origin)
+            .await
+            .assert_forbidden();
+    }
 }
 
 async fn install_editor_plugin(app: &Application, admin: &Account, manifest: &str) {
@@ -203,7 +243,10 @@ async fn a_design_editor_link_respects_current_drive_access(app: Application) {
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud.files.root(owner.user.id).await.expect("Drive root");
     let uploaded = app
-        .put(format!("/files?parentId={}&name=private.figcraft", root.node.id))
+        .put(format!(
+            "/files?parentId={}&name=private.figcraft",
+            root.node.id
+        ))
         .acting_as(&owner)
         .header("content-type", "application/octet-stream")
         .header("accept", "application/json")
@@ -214,7 +257,10 @@ async fn a_design_editor_link_respects_current_drive_access(app: Application) {
     let link = format!("/files/{file_id}/edit/design");
     app.get(&link).await.assert_redirect_to("/login");
     app.get(&link).acting_as(&owner).await.assert_ok();
-    app.get(&link).acting_as(&colleague).await.assert_not_found();
+    app.get(&link)
+        .acting_as(&colleague)
+        .await
+        .assert_not_found();
 
     let share = app
         .post(format!("/files/{file_id}/shares"))
@@ -238,7 +284,10 @@ async fn a_design_editor_link_respects_current_drive_access(app: Application) {
         .acting_as(&owner)
         .await
         .assert_no_content();
-    app.get(&link).acting_as(&colleague).await.assert_not_found();
+    app.get(&link)
+        .acting_as(&colleague)
+        .await
+        .assert_not_found();
 }
 
 #[laravel::test(app = plugin_app)]
@@ -411,7 +460,9 @@ capabilities = ["view", "acloud-design-engine-v1"]
 "#;
 
 #[laravel::test(app = plugin_app)]
-async fn design_creation_uses_the_installed_blank_and_fig_originals_are_import_only(app: Application) {
+async fn design_creation_uses_the_installed_blank_and_fig_originals_are_import_only(
+    app: Application,
+) {
     let admin = support::member(&app, "admin", true).await;
     let cloud = app.resolve::<Cloud>().await;
     let root = cloud.files.root(admin.user.id).await.expect("root");
@@ -452,7 +503,10 @@ async fn design_creation_uses_the_installed_blank_and_fig_originals_are_import_o
         .assert_ok();
 
     let original = app
-        .put(format!("/files?parentId={}&name=Homepage.fig", parent.node.id))
+        .put(format!(
+            "/files?parentId={}&name=Homepage.fig",
+            parent.node.id
+        ))
         .acting_as(&admin)
         .header("x-acloud-zone", "public")
         .header("content-type", "application/octet-stream")

@@ -7,6 +7,8 @@ pub use activity::Activity;
 pub(crate) use activity::record_in;
 mod comments;
 pub use comments::Comment;
+mod design_checkpoint;
+pub use design_checkpoint::DesignCheckpoint;
 mod limits;
 mod mounts;
 mod places;

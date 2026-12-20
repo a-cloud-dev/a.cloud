@@ -176,4 +176,7 @@ export const enAdminPlatform = {
   'design.workspace.zoomIn': 'Zoom in',
   'design.workspace.zoomOut': 'Zoom out',
   'design.workspace.renderNotes': 'Some layers may render differently',
+  'design.live.connected': 'Connected to Drive',
+  'design.live.syncing': 'Syncing changes…',
+  'design.live.disconnected': 'Disconnected · Unsaved changes may remain',
 } as const

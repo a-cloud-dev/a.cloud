@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use sqlx::PgConnection;
 
+use super::design_checkpoint::{self, DesignCheckpoint};
 use super::limits::{require_depth, require_node_room};
 use super::names::{validate_checksum, validate_name};
 use super::sql::assemble;
@@ -166,9 +167,42 @@ impl Files {
         expected_etag: &str,
         session: Session,
     ) -> Result<Written> {
+        self.save_checked_node(user_id, node_id, blob, expected_etag, session, None)
+            .await
+    }
+
+    pub async fn save_design_node(
+        &self,
+        user_id: i64,
+        node_id: i64,
+        blob: StoredBlob,
+        expected_etag: &str,
+        session: Session,
+        checkpoint: &DesignCheckpoint,
+    ) -> Result<Written> {
+        self.save_checked_node(
+            user_id,
+            node_id,
+            blob,
+            expected_etag,
+            session,
+            Some(checkpoint),
+        )
+        .await
+    }
+
+    async fn save_checked_node(
+        &self,
+        user_id: i64,
+        node_id: i64,
+        blob: StoredBlob,
+        expected_etag: &str,
+        session: Session,
+        checkpoint: Option<&DesignCheckpoint>,
+    ) -> Result<Written> {
         let hash = blob.hash.clone();
         let saved = self
-            .try_save_node(user_id, node_id, blob, expected_etag, session)
+            .try_save_node(user_id, node_id, blob, expected_etag, session, checkpoint)
             .await;
         match &saved {
             Err(_) => mark_dead(&self.db, &hash).await,
@@ -188,6 +222,7 @@ impl Files {
         blob: StoredBlob,
         expected_etag: &str,
         session: Session,
+        checkpoint: Option<&DesignCheckpoint>,
     ) -> Result<(Written, Option<String>)> {
         let mut locked = self.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?;
@@ -197,6 +232,11 @@ impl Files {
             .parent_id
             .filter(|_| held.is_reachable && !node.is_dir && node.trashed_at.is_none())
             .ok_or(Error::NotFound)?;
+        if let Some(state) = checkpoint {
+            design_checkpoint::require_native(&node)?;
+            self.require_design_access(user_id, node_id, true).await?;
+            state.validate()?;
+        }
         if node.etag != expected_etag {
             return Err(Error::Changed);
         }
@@ -219,6 +259,9 @@ impl Files {
             .await?;
         bump(&mut locked.tx, parent_id, size - node.size).await?;
         let entry = read::find(&mut locked.tx, user_id, id).await?;
+        if let Some(state) = checkpoint {
+            design_checkpoint::save(&mut locked.tx, &node, &entry.node, state).await?;
+        }
         locked.tx.commit().await?;
         let written = Written {
             entry,

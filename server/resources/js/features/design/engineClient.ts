@@ -53,6 +53,50 @@ function isRender(value: unknown): value is NativeRender {
     && (value.pixelHeight === undefined || (typeof value.pixelHeight === 'number' && value.pixelHeight > 0 && Number.isFinite(value.pixelHeight)))
 }
 
+export type DesignPeer = {
+  id: number
+  name: string
+  color: string
+  cursor: { pageId: string; x: number; y: number } | null
+}
+
+function isDesignPeer(value: unknown): value is DesignPeer {
+  if (!isRecord(value) || typeof value.id !== 'number' || typeof value.name !== 'string' || typeof value.color !== 'string') return false
+  return value.cursor === null || (isRecord(value.cursor) && typeof value.cursor.pageId === 'string'
+    && typeof value.cursor.x === 'number' && Number.isFinite(value.cursor.x)
+    && typeof value.cursor.y === 'number' && Number.isFinite(value.cursor.y))
+}
+
+export type DesignLiveUpdate = {
+  snapshot?: DesignSnapshot
+  frames: readonly ArrayBuffer[]
+  pending: boolean
+  readOnly: boolean
+  peers: readonly DesignPeer[]
+  state: 'joining' | 'live' | 'fenced'
+}
+
+function liveUpdate(value: unknown): DesignLiveUpdate {
+  if (!isRecord(value) || typeof value.pending !== 'boolean' || typeof value.readOnly !== 'boolean'
+    || (value.state !== 'joining' && value.state !== 'live' && value.state !== 'fenced')
+    || !Array.isArray(value.frames) || value.frames.length > 32
+    || !value.frames.every((frame: unknown) => frame instanceof ArrayBuffer && frame.byteLength > 0 && frame.byteLength <= 2 * 1024 * 1024)) throw new TypeError('Invalid live Design response')
+  return {
+    snapshot: value.snapshot === undefined || value.snapshot === null ? undefined : snapshot(value.snapshot),
+    frames: value.frames,
+    pending: value.pending,
+    readOnly: value.readOnly,
+    peers: Array.isArray(value.peers) ? value.peers.slice(0, 128).filter(isDesignPeer) : [],
+    state: value.state,
+  }
+}
+
+function nativeArchive(bytes: unknown): ArrayBuffer {
+  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < 4 || bytes.byteLength > MAX_BYTES
+    || new DataView(bytes).getUint32(0, true) !== 0x04034b50) throw new TypeError('Editor did not return a native FigCraft archive')
+  return bytes
+}
+
 export class DesignEngine {
   private renderUrl: string | null = null
 
@@ -68,6 +112,28 @@ export class DesignEngine {
 
   async run(action: DesignAction): Promise<DesignSnapshot> {
     return snapshot(await this.port.request(action))
+  }
+
+  async liveHello(): Promise<ArrayBuffer> {
+    const bytes = await this.port.request({ op: 'live.hello' })
+    if (!(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > 2 * 1024 * 1024) throw new TypeError('Invalid Design live handshake')
+    return bytes
+  }
+
+  async liveApply(bytes: ArrayBuffer): Promise<DesignLiveUpdate> {
+    return liveUpdate(await this.port.request({ op: 'live.apply', bytes }, [bytes]))
+  }
+
+  async liveRun(action: DesignAction): Promise<DesignLiveUpdate> {
+    return liveUpdate(await this.port.request(action))
+  }
+
+  async livePresence(point: { x: number; y: number } | null, selection: readonly string[]): Promise<DesignLiveUpdate> {
+    return liveUpdate(await this.port.request({ op: 'live.presence', args: { ...(point ?? {}), selection: selection.slice(0, 32) } }))
+  }
+
+  async liveFence(): Promise<DesignLiveUpdate> {
+    return liveUpdate(await this.port.request({ op: 'live.fence' }))
   }
 
   async render(): Promise<DesignRender> {
@@ -86,10 +152,11 @@ export class DesignEngine {
   }
 
   async save(): Promise<ArrayBuffer> {
-    const bytes = await this.port.request({ op: 'save' })
-    if (!(bytes instanceof ArrayBuffer) || bytes.byteLength < 4 || bytes.byteLength > MAX_BYTES
-      || new DataView(bytes).getUint32(0, true) !== 0x04034b50) throw new TypeError('Editor did not return a native FigCraft archive')
-    return bytes
+    return nativeArchive(await this.port.request({ op: 'save' }))
+  }
+
+  async liveCopy(): Promise<ArrayBuffer> {
+    return nativeArchive(await this.port.request({ op: 'live.copy' }))
   }
 
   private releaseRender() {

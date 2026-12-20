@@ -1,4 +1,8 @@
 //! An a.cloud worker-facing adapter, not the FigCraft UI or a generic command dispatcher.
+mod live_bridge;
+pub mod live_client;
+
+use live_bridge::{Live, Wire};
 use std::io::Cursor;
 use std::str::FromStr;
 
@@ -422,12 +426,14 @@ fn run(session: &mut Session, command: &str, params: &Value) -> Reply<Value> {
 #[wasm_bindgen]
 pub struct DesignEngine {
     design: Design,
+    live: Live,
 }
 
 impl Default for DesignEngine {
     fn default() -> Self {
         Self {
             design: Design::blank(),
+            live: Live::default(),
         }
     }
 }
@@ -440,22 +446,62 @@ impl DesignEngine {
     }
 
     pub fn open(&mut self, format: &str, name: &str, bytes: &[u8]) -> Result<String, JsError> {
+        if !self.live.solo() {
+            return Err(JsError::new(
+                "Reopen in a fresh worker after a live session.",
+            ));
+        }
         self.design
             .open(bytes, format, name)
             .map(|v| v.to_string())
             .map_err(|e| JsError::new(&e))
     }
 
-    pub fn command(&mut self, op: &str, args: &str) -> Result<String, JsError> {
+    pub fn command(&mut self, op: &str, args: &str) -> Result<js_sys::Array, JsError> {
         let args = serde_json::from_str(args).map_err(|e| JsError::new(&e.to_string()))?;
-        self.design
-            .command(op, args)
-            .map(|v| v.to_string())
+        self.live
+            .command(&mut self.design, op, args)
+            .map(wire_array)
             .map_err(|e| JsError::new(&e))
     }
 
     pub fn save(&self) -> Result<Vec<u8>, JsError> {
+        if !self.live.solo() {
+            return Err(JsError::new(
+                "A live document cannot write its original through the local save path.",
+            ));
+        }
         self.design.save().map_err(|e| JsError::new(&e))
+    }
+
+    pub fn live_copy(&self) -> Result<Vec<u8>, JsError> {
+        if !self.live.copy_allowed() {
+            return Err(JsError::new("No live document is available to copy."));
+        }
+        self.design.save().map_err(|e| JsError::new(&e))
+    }
+
+    pub fn live_hello(&mut self) -> Result<Vec<u8>, JsError> {
+        self.live.enter(&self.design).map_err(|e| JsError::new(&e))
+    }
+
+    pub fn live_apply(&mut self, bytes: &[u8]) -> Result<js_sys::Array, JsError> {
+        self.live
+            .receive(&mut self.design, bytes)
+            .map(wire_array)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    pub fn live_fence(&mut self) -> js_sys::Array {
+        wire_array(self.live.fence(None))
+    }
+
+    pub fn live_presence(&self, args: &str) -> Result<js_sys::Array, JsError> {
+        let args = serde_json::from_str(args).map_err(|e| JsError::new(&e.to_string()))?;
+        self.live
+            .presence(&self.design, args)
+            .map(wire_array)
+            .map_err(|e| JsError::new(&e))
     }
 
     pub fn render(&self, args: &str) -> Result<js_sys::Array, JsError> {
@@ -471,4 +517,13 @@ impl DesignEngine {
         result.push(&js_sys::Uint8Array::from(bytes.as_slice()));
         Ok(result)
     }
+}
+
+fn wire_array(wire: Wire) -> js_sys::Array {
+    let output = js_sys::Array::new();
+    output.push(&JsValue::from_str(&wire.meta.to_string()));
+    for bytes in wire.frames {
+        output.push(&js_sys::Uint8Array::from(bytes.as_slice()));
+    }
+    output
 }

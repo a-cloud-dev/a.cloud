@@ -4,9 +4,11 @@ The single-user FigCraft editor must not advertise collaboration until the tests
 
 ## Browser boundary
 
-The native a.cloud design feature owns the same-origin `/files/{id}/design-live` WebSocket. The licensed FigCraft engine runs headlessly in a module worker. The UI passes only operation arguments and the protocol's binary buffers into that worker; no cookies, credentials, reusable grants, generic network proxy, or caller-selected destination. Closing the workspace stops its worker and socket. The canvas, dialogs, sharing, and document toolbar are native React components.
+The native a.cloud design editor owns its DOM and same-origin WebSocket at `/files/{id}/design-live`. The pinned FigCraft WASM is a headless document/command/rendering engine; do not ship the standalone FigCraft UI, its hosted invitations or its site client. The host gives the engine protocol bytes, not browser cookies or workspace credentials. No change to existing third-party iframe sandbox policy is needed.
 
-Validate the browser upgrade's exact Origin against the configured app origin and require a current authenticated, bound session. Never grant upgrades to the opaque `null` origin. Do not put credentials in the WebSocket URL. The transport stays off until a real pair of browsers verifies Drive persistence and permission revocation through the native editor.
+Validate the browser upgrade's exact Origin against configured app origin and require a current authenticated, bound session. Never grant upgrades to the opaque `null` origin. Do not put credentials in the WebSocket URL. Close the connection on navigation, plugin disable and logout.
+
+The WASM client can derive Hello with `figcraft_collab::Client::hello`, decode the first Welcome into `Client::join`, and pass subsequent decoded frames to `Client::receive` with the engine's `collab::EngineRecompute`. Send its returned acknowledgement and repair frames. For a local document command use `Client::edit` and send its optional Changes. Apply reconciled state to the active editor using `Session::apply_remote`, without replacing the editor’s local UI state. Display permission and pending writes from `Client::access` and `Client::pending`; the native frontend must not show a durable save before the authority confirms it.
 
 ## Authority and access
 
@@ -29,4 +31,14 @@ Initially enable only when exactly one configured collaboration authority can ru
 - Other workspace/node/revision/grant combinations cannot attach. In-flight changes cannot cross a room epoch, even after an outside Drive overwrite.
 - Killing the authority after a durable commit but before broadcast preserves the edit and prevents duplicate application. Killing it before commit never produces an ACK.
 - Simulated process and PostgreSQL errors do not broadcast success. Oversized, malformed and high-rate payloads respect bounds independent of presence. File import and export use the pinned native reader/writer with archive and output limits.
-- A real reverse proxy passes the upgrade on the same origin; standalone plugin navigation does not gain access to cookies or arbitrary requests.
+- A real reverse proxy passes the upgrade on the same origin; the headless engine does not gain access to cookies or arbitrary requests.
+
+## Drive checkpoint primitive
+
+`Files::save_design_node` persists a trusted authority's next snapshot and accepted journal batch in the same PostgreSQL transaction as a conditional Drive blob write. The writer enforces current Office and Drive update access, live native file state, file locks, quota, expected revision, and contiguous sequence. The new Drive revision is the recovery fence. An outside normal Save changes that revision and prevents a later attachment from loading the old stream. The reader also rechecks current view access; do not expose checkpoint bytes to a browser. The stored authority state can contain private server state, and only the server-side actor should decode it.
+
+`conformance/figcraft-collab/durable.rs` exercises the pinned authority's commit boundary without a listener. It withholds all acceptance output until an async commit callback succeeds; an error or cancellation drops the in-memory actor and forces a reload from a durable checkpoint. It does not substitute for session middleware, the runtime's native archive reader/writer, broadcasts, or browser bridge tests. This branch does not enable the WebSocket endpoint.
+
+The private worker is built from the pinned source with
+`sh conformance/figcraft-collab/build-native-worker.sh /path/to/figcraft /path/to/acloud-figcraft-authority`.
+It has no network listener and reads/writes only the host's pipes. The host must start it under the same process resource/isolation policy as other native editors, cap active child processes, enforce the plugin capability and current Drive/zone/session access, and close idle rooms. Use one privately managed authority per canonical file revision; never accept an arbitrary executable path from a request. Launch remains off until the integrated browser, proxy, persistence and revocation tests pass.

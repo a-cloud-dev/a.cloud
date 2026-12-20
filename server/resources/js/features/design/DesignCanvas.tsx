@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from '
 import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { CanvasViewport } from '@/ui/editor/CanvasViewport'
+import { CanvasPresence, type CanvasPeer } from '@/ui/editor/CanvasPresence'
 import { boxFrom, layerAt, rectEditable, viewportBox, visibleLayer } from './geometry'
 import type { DesignAction, DesignBounds, DesignLayer, DesignPoint, DesignRender, DesignSnapshot, DesignTool } from './model'
 
@@ -11,6 +12,8 @@ type Props = {
   selected: DesignLayer | undefined
   tool: DesignTool
   editable: boolean
+  peers?: readonly CanvasPeer[]
+  onPresence?: (point: DesignPoint | null) => void
   zoom: number
   pan: DesignPoint
   fitBounds: DesignBounds
@@ -45,7 +48,7 @@ function preview(gesture: Gesture | null, selected: DesignLayer | undefined): De
   return selected?.bounds
 }
 
-export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom, pan, fitBounds, onPan, onSelect, onAction }: Props) {
+export function DesignCanvas({ snapshot, render, selected, tool, editable, peers, onPresence, zoom, pan, fitBounds, onPan, onSelect, onAction }: Props) {
   const t = useT()
   const pattern = useId()
   const drag = useRef<Gesture | null>(null)
@@ -165,7 +168,11 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
       viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
       className={cn('touch-none', tool === 'pan' ? active ? 'cursor-grabbing' : 'cursor-grab' : tool === 'rectangle' && 'cursor-crosshair')}
       onPointerDown={pointerDown}
-      onPointerMove={pointerMove}
+      onPointerMove={(event) => {
+        if (event.isPrimary && onPresence) onPresence(world(event))
+        pointerMove(event)
+      }}
+      onPointerLeave={() => onPresence?.(null)}
       onPointerUp={pointerUp}
       onPointerCancel={cancel}
       onLostPointerCapture={cancel}
@@ -184,6 +191,7 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
           ))) : null}
         </g>
       ) : null}
+      {peers?.length ? <CanvasPresence peers={peers} unit={view.width / 960} /> : null}
     </CanvasViewport>
   )
 }

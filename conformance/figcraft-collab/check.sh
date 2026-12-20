@@ -14,6 +14,8 @@ git clone --quiet --shared "$source_dir" "$tmp/source"
 git -C "$tmp/source" checkout --quiet --detach "$revision"
 mkdir -p "$tmp/source/crates/collab/tests"
 cp "$here/authority.rs" "$tmp/source/crates/collab/tests/acloud_authority.rs"
+mkdir -p "$tmp/source/crates/collab/tests/acloud_support"
+cp "$here/durable.rs" "$tmp/source/crates/collab/tests/acloud_support/durable.rs"
 export ACLOUD_FIGCRAFT_GATE="$repo/crates/core/src/editing/design_gate.rs"
 cd "$tmp/source"
 cargo test --locked -p figcraft-collab --test acloud_authority

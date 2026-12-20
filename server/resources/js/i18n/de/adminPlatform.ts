@@ -176,4 +176,7 @@ export const deAdminPlatform = {
   'design.workspace.zoomIn': 'Vergrößern',
   'design.workspace.zoomOut': 'Verkleinern',
   'design.workspace.renderNotes': 'Einige Ebenen können anders aussehen',
+  'design.live.connected': 'Mit Drive verbunden',
+  'design.live.syncing': 'Änderungen werden synchronisiert…',
+  'design.live.disconnected': 'Getrennt · Änderungen möglicherweise nicht gespeichert',
 } as const

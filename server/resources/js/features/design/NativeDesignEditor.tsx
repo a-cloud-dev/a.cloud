@@ -1,3 +1,4 @@
+import type { CanvasPeer } from '@/ui/editor/CanvasPresence'
 import { useReducer, useRef, type KeyboardEvent } from 'react'
 import { BoxIcon, EyeOffIcon, FileIcon, FrameIcon, HandIcon, LayersIcon, LockKeyholeIcon, MinusIcon, MousePointer2Icon, PanelRightIcon, PlusIcon, Redo2Icon, ScanIcon, SquareIcon, TypeIcon, Undo2Icon, XIcon } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -19,6 +20,8 @@ import type { DesignAction, DesignBounds, DesignPoint, DesignRender, DesignSnaps
 
 export type NativeDesignEditorProps = {
   snapshot: DesignSnapshot
+  peers?: readonly CanvasPeer[]
+  onPresence?: (point: DesignPoint | null) => void
   render: DesignRender | null
   readOnly: boolean
   busy?: boolean
@@ -52,7 +55,7 @@ function mergeUi(state: UiState, update: Partial<UiState>): UiState {
   return { ...state, ...update }
 }
 
-export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedId, onSelect, run }: NativeDesignEditorProps) {
+export function NativeDesignEditor({ snapshot, render, readOnly, busy, peers, onPresence, selectedId, onSelect, run }: NativeDesignEditorProps) {
   const t = useT()
   const [{ tool, panel, zoom, pan, camera, failed }, patch] = useReducer(mergeUi, initial)
   const layersTrigger = useRef<HTMLButtonElement>(null)
@@ -225,7 +228,7 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <DesignCanvas
             key={snapshot.pageId} snapshot={snapshot} render={render} selected={layer} tool={selectedTool}
-            editable={editable} zoom={zoom} pan={pan} fitBounds={camera ?? paintBox(render)} onPan={setPan} onSelect={onSelect} onAction={action}
+            editable={editable} peers={peers} onPresence={onPresence} zoom={zoom} pan={pan} fitBounds={camera ?? paintBox(render)} onPan={setPan} onSelect={onSelect} onAction={action}
           />
           {empty && selectedTool !== 'rectangle' && selectedTool !== 'pan' ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">

@@ -1,6 +1,7 @@
 import init, { DesignEngine } from "./acloud_design_engine.js";
 
 const maxFile = 32 * 1024 * 1024;
+const maxLiveFrame = 16 * 1024 * 1024;
 const operations = new Set(["new", "snapshot", "rectangle.create", "rectangle.update", "layer.update", "page.select", "undo", "redo"]);
 let engine;
 let initializing;
@@ -8,6 +9,18 @@ let initializing;
 function initEngine() {
   initializing ??= init().then(() => { engine = new DesignEngine(); });
   return initializing;
+}
+
+function wire([json, ...data]) {
+  const result = JSON.parse(json);
+  const frames = data.map(bytes => bytes.buffer);
+  if ("state" in result) result.frames = frames;
+  return [result, frames];
+}
+
+function binary(bytes) {
+  const result = bytes.buffer;
+  return [result, [result]];
 }
 
 async function perform({ op, args = {}, bytes }) {
@@ -18,10 +31,19 @@ async function perform({ op, args = {}, bytes }) {
       if (!(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > maxFile) throw new Error("Design files must be between 1 byte and 32 MiB.");
       if (args.format !== "figcraft" && args.format !== "fig") throw new Error("Unsupported Design format.");
       return [JSON.parse(engine.open(args.format, typeof args.name === "string" ? args.name : "Design", new Uint8Array(bytes)))];
-    case "save": {
-      const file = engine.save().buffer;
-      return [file, [file]];
-    }
+    case "save":
+      return binary(engine.save());
+    case "live.copy":
+      return binary(engine.live_copy());
+    case "live.hello":
+      return binary(engine.live_hello());
+    case "live.apply":
+      // An invalid host frame must fence the runtime too. Avoid copying oversized input into Wasm.
+      return wire(engine.live_apply(bytes instanceof ArrayBuffer && bytes.byteLength <= maxLiveFrame ? new Uint8Array(bytes) : new Uint8Array()));
+    case "live.fence":
+      return wire(engine.live_fence());
+    case "live.presence":
+      return wire(engine.live_presence(JSON.stringify(args)));
     case "render": {
       const [metadata, image] = engine.render(JSON.stringify(args));
       const data = image.buffer;
@@ -29,7 +51,7 @@ async function perform({ op, args = {}, bytes }) {
     }
     default:
       if (!operations.has(op)) throw new Error("Unsupported Design operation.");
-      return [JSON.parse(engine.command(op, JSON.stringify(args)))];
+      return wire(engine.command(op, JSON.stringify(args)));
   }
 }
 

@@ -7,6 +7,22 @@ on:
       - 'server/resources/js/features/design/**'
       - 'server/resources/js/ui/editor/**'
       - 'server/resources/e2e/design-native-worker.spec.ts'
+      - 'server/resources/e2e/design-native-live.spec.ts'
+      - 'server/resources/e2e/00-setup.spec.ts'
+      - 'server/resources/e2e/helpers.ts'
+      - 'server/tests/fixtures/design/**'
+      - 'server/scripts/real-server.ts'
+      - 'server/playwright.config.ts'
+      - 'server/resources/js/http/designFileSocket.ts'
+      - 'server/src/http/handlers/design_live.rs'
+      - 'server/src/http/handlers/plugin_editor.rs'
+      - 'server/src/support/design_live/**'
+      - 'server/src/config/cloud.rs'
+      - 'server/src/routes/plugins.rs'
+      - 'crates/core/src/files/design_checkpoint.rs'
+      - 'crates/core/src/files/write.rs'
+      - 'crates/core/migrations/1020_design_checkpoints.sql'
+      - 'conformance/figcraft-collab/**'
       - '.github/workflows/design-engine.yml'
   push:
     branches: [main]
@@ -15,6 +31,22 @@ on:
       - 'server/resources/js/features/design/**'
       - 'server/resources/js/ui/editor/**'
       - 'server/resources/e2e/design-native-worker.spec.ts'
+      - 'server/resources/e2e/design-native-live.spec.ts'
+      - 'server/resources/e2e/00-setup.spec.ts'
+      - 'server/resources/e2e/helpers.ts'
+      - 'server/tests/fixtures/design/**'
+      - 'server/scripts/real-server.ts'
+      - 'server/playwright.config.ts'
+      - 'server/resources/js/http/designFileSocket.ts'
+      - 'server/src/http/handlers/design_live.rs'
+      - 'server/src/http/handlers/plugin_editor.rs'
+      - 'server/src/support/design_live/**'
+      - 'server/src/config/cloud.rs'
+      - 'server/src/routes/plugins.rs'
+      - 'crates/core/src/files/design_checkpoint.rs'
+      - 'crates/core/src/files/write.rs'
+      - 'crates/core/migrations/1020_design_checkpoints.sql'
+      - 'conformance/figcraft-collab/**'
       - '.github/workflows/design-engine.yml'
 
 permissions:
@@ -23,7 +55,7 @@ permissions:
 jobs:
   worker:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -59,3 +91,63 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           E2E_DESIGN_ENGINE_DIST="$GITHUB_WORKSPACE/crates/design-engine/dist" pnpm exec playwright test design-native-worker.spec.ts design-create.spec.ts
+
+      - name: Build the real application for local acceptance
+        env:
+          CARGO_BUILD_JOBS: "1"
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: cargo build --locked -p acloud --bin acloud
+
+      - name: Prepare the pinned private authority and temporary Design package
+        env:
+          CARGO_BUILD_JOBS: "1"
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          figcraft_rev=8484515ecdaaeb1da86e4a452cad52b4d9bd5857
+          figcraft="$RUNNER_TEMP/figcraft-authority-src"
+          git init "$figcraft"
+          git -C "$figcraft" fetch --no-tags --depth 1 https://github.com/storytold/figcraft.git "$figcraft_rev"
+          git -C "$figcraft" checkout --detach "$figcraft_rev"
+          sh conformance/figcraft-collab/build-native-worker.sh "$figcraft" "$RUNNER_TEMP/acloud-figcraft-authority"
+          python3 conformance/figcraft-collab/smoke-native-worker.py \
+            "$RUNNER_TEMP/acloud-figcraft-authority" "$figcraft/examples/ridgeline-onboarding.figcraft"
+          sh conformance/figcraft-collab/build-test-package.sh \
+            "$GITHUB_WORKSPACE/crates/design-engine/dist" "$RUNNER_TEMP/design-live-test-only.acpkg"
+
+      - name: Start disposable loopback PostgreSQL
+        run: |
+          docker run --detach --rm --name acloud-design-live-pg \
+            --publish 127.0.0.1:5499:5432 \
+            --env POSTGRES_USER=acloud --env POSTGRES_HOST_AUTH_METHOD=trust \
+            public.ecr.aws/docker/library/postgres:17-alpine
+          for _ in {1..60}; do
+            if psql 'postgres://acloud@127.0.0.1:5499/postgres' -v ON_ERROR_STOP=1 -c 'SELECT 1'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs acloud-design-live-pg
+          exit 1
+
+      - name: Verify native collaboration in the real application
+        working-directory: server
+        env:
+          E2E_REAL: "1"
+          E2E_PORT: "4020"
+          E2E_DB: acloud_design_live_e2e
+          ACLOUD_ALLOW_UNCONFINED: "1" # Ephemeral CI server only.
+          LARAVEL_BYPASS_ENV_CHECK: "1"
+          ACLOUD_BIN: ${{ github.workspace }}/target/debug/acloud
+          ACLOUD_DESIGN_LIVE_WORKER: ${{ runner.temp }}/acloud-figcraft-authority
+          E2E_DESIGN_LIVE_PACKAGE: ${{ runner.temp }}/design-live-test-only.acpkg
+        run: |
+          test -x "$ACLOUD_BIN"
+          test -x "$ACLOUD_DESIGN_LIVE_WORKER"
+          test -s "$E2E_DESIGN_LIVE_PACKAGE"
+          pnpm exec playwright test design-native-live.spec.ts
+
+      - name: Discard test PostgreSQL
+        if: always()
+        run: docker rm --force acloud-design-live-pg 2>/dev/null || true

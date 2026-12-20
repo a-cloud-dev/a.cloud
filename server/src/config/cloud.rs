@@ -16,6 +16,8 @@ pub struct CloudConfig {
     pub office_binary: Option<PathBuf>,
     #[env("EDITOR_BINARY")]
     pub editor_binary: Option<PathBuf>,
+    #[env("ACLOUD_DESIGN_LIVE_WORKER")]
+    pub design_live_worker: Option<PathBuf>,
     #[env("EMBED_URL")]
     pub embed_url: Option<String>,
     #[env("EMBED_API_KEY")]
@@ -95,6 +97,7 @@ mod tests {
             data_dir: PathBuf::from("/data"),
             office_binary: None,
             editor_binary: None,
+            design_live_worker: None,
             embed_url: None,
             embed_api_key: None,
             product_name: "a.cloud".to_owned(),

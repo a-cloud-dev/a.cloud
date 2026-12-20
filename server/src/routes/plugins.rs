@@ -1,7 +1,7 @@
-use laravel::http::middleware::{LimitBody, Throttle};
+use laravel::http::middleware::{LimitBody, Throttle, Timeout};
 use laravel::prelude::*;
 
-use crate::http::handlers::{design_creations, plugin_editor, plugin_runtime};
+use crate::http::handlers::{design_creations, design_live, plugin_editor, plugin_runtime};
 
 pub fn public(route: &mut Router) {
     route.get(
@@ -27,6 +27,9 @@ pub fn authenticated(route: &mut Router) {
     route.get("/plugins/links", plugin_runtime::links);
     route.get("/files/mounts", plugin_runtime::mounts);
     route.post("/files/designs", design_creations::store);
+    route
+        .get("/files/{id}/design-live", design_live::show)
+        .middleware((design_live::ensure_design_live_enabled, Timeout::none()));
     route.get("/files/{id}/edit/{plugin}", plugin_editor::show);
     route
         .put("/files/{id}/plugin-bytes", plugin_editor::save)
