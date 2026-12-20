@@ -2,6 +2,11 @@ name: editor-glue
 
 on:
   workflow_call:
+    inputs:
+      build-artifacts:
+        description: Build and upload the WASM editor artifacts
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -19,19 +24,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: ${{ !inputs.build-artifacts }}
+        name: Report unchanged editor artifacts
+        run: echo "No editor artifacts required for this change."
+      - if: inputs.build-artifacts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the Rust toolchain
+      - if: inputs.build-artifacts
+        name: Install the Rust toolchain
         run: |
           rustup toolchain install 1.99 --profile minimal --target wasm32-unknown-unknown
           rustup default 1.99
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: inputs.build-artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: crates/editor
           key: glue-${{ matrix.kind }}
           cache-on-failure: true
-      - name: Install wasm-bindgen and binaryen
+      - if: inputs.build-artifacts
+        name: Install wasm-bindgen and binaryen
         run: |
           cargo install --locked --version 0.2.130 wasm-bindgen-cli
           curl --fail --silent --show-error --location --output /tmp/binaryen.tar.gz \
@@ -39,9 +51,11 @@ jobs:
           echo "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489  /tmp/binaryen.tar.gz" | sha256sum --check
           sudo tar --extract --gzip --file /tmp/binaryen.tar.gz --directory /opt
           echo /opt/binaryen-version_133/bin >> "$GITHUB_PATH"
-      - name: Build the ${{ matrix.kind }} module
+      - if: inputs.build-artifacts
+        name: Build the ${{ matrix.kind }} module
         run: KIND=${{ matrix.kind }} sh crates/editor/wasm/build.sh "$PWD/glue/out/glue"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: inputs.build-artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: editor-glue-${{ matrix.kind }}
           path: glue/

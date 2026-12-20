@@ -3,7 +3,9 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
@@ -19,7 +21,54 @@ env:
   DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
 
 jobs:
-  ci:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.paths.outputs.app }}
+      editor: ${{ steps.paths.outputs.editor }}
+      engines: ${{ steps.paths.outputs.engines }}
+      wasm: ${{ steps.paths.outputs.wasm }}
+      pages: ${{ steps.paths.outputs.pages }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        name: Select checks from the complete Git diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          plan="$RUNNER_TEMP/acloud-ci-plan"
+          classifier="$RUNNER_TEMP/acloud-ci-paths.py"
+          if [[ "$EVENT_NAME" == pull_request && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$BASE_SHA:.github/scripts/ci-paths.py" > "$classifier" &&
+             python3 "$classifier" > "$plan" &&
+             [[ "$(LC_ALL=C sort "$plan" | cut -d= -f1 | paste -sd,)" == "app,editor,engines,pages,wasm" ]] &&
+             [[ "$(grep -Ec '^(app|editor|engines|pages|wasm)=(true|false)$' "$plan")" == 5 ]]; then
+            cat "$plan" >> "$GITHUB_OUTPUT"
+          else
+            echo "Running all checks: not a PR or unable to verify the PR diff."
+            printf '%s\n' app=true editor=true engines=true pages=true wasm=true >> "$GITHUB_OUTPUT"
+          fi
+
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/test-ci-paths.py
+
+  app:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     services:
@@ -71,6 +120,8 @@ jobs:
         run: cargo xtask ci --skip-engines
 
   editor:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.editor != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -96,6 +147,8 @@ jobs:
         run: cargo xtask ci --only-editor
 
   engines:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.engines != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -128,10 +181,15 @@ jobs:
         run: cargo xtask ci --only-engines
 
   glue:
+    needs: plan
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/editor-glue.yml
+    with:
+      build-artifacts: ${{ needs.plan.outputs.wasm != 'false' }}
 
   wasm-tests:
-    needs: glue
+    needs: [plan, glue]
+    if: ${{ !cancelled() && needs.plan.outputs.wasm != 'false' && needs.glue.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -161,3 +219,74 @@ jobs:
         run: |
           pnpm --dir server install --frozen-lockfile
           pnpm --dir server run test:wasm
+
+
+  pages:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.pages != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.6.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm --dir server install --frozen-lockfile
+      - run: pnpm --dir server exec playwright install --with-deps chromium
+      - name: Check Pages catalog, assets and accessibility
+        env:
+          PLAYWRIGHT_MODULE: ../server/node_modules/@playwright/test/index.mjs
+          AXE_MODULE: ../server/node_modules/@axe-core/playwright/dist/index.mjs
+        run: node scripts/check-public-catalog.mjs
+
+  ci:
+    name: ci
+    if: always()
+    needs: [plan, policy, app, editor, engines, glue, wasm-tests, pages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each selected check to succeed
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          POLICY_RESULT: ${{ needs.policy.result }}
+          APP_SELECTED: ${{ needs.plan.outputs.app }}
+          APP_RESULT: ${{ needs.app.result }}
+          EDITOR_SELECTED: ${{ needs.plan.outputs.editor }}
+          EDITOR_RESULT: ${{ needs.editor.result }}
+          ENGINES_SELECTED: ${{ needs.plan.outputs.engines }}
+          ENGINES_RESULT: ${{ needs.engines.result }}
+          WASM_SELECTED: ${{ needs.plan.outputs.wasm }}
+          GLUE_RESULT: ${{ needs.glue.result }}
+          WASM_RESULT: ${{ needs.wasm-tests.result }}
+          PAGES_SELECTED: ${{ needs.plan.outputs.pages }}
+          PAGES_RESULT: ${{ needs.pages.result }}
+        run: |
+          status=0
+          if [[ "$PLAN_RESULT" != success ]]; then
+            echo "::error::CI planner job did not finish"
+            status=1
+          fi
+          check() {
+            local name="$1" selected="$2" result="$3"
+            echo "$name: $result"
+            if [[ "$result" != success && ( "$selected" != false || "$result" != skipped ) ]]; then
+              echo "::error::$name did not complete successfully"
+              status=1
+            fi
+          }
+          check policy true "$POLICY_RESULT"
+          check app "$APP_SELECTED" "$APP_RESULT"
+          check editor "$EDITOR_SELECTED" "$EDITOR_RESULT"
+          check engines "$ENGINES_SELECTED" "$ENGINES_RESULT"
+          check glue "$WASM_SELECTED" "$GLUE_RESULT"
+          check wasm "$WASM_SELECTED" "$WASM_RESULT"
+          check pages "$PAGES_SELECTED" "$PAGES_RESULT"
+          exit "$status"
