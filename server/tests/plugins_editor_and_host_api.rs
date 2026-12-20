@@ -211,4 +211,11 @@ async fn wiki_and_projects_suite_plugins_toggle_in_store_with_one_click(app: App
         .header("x-acloud-zone", "public")
         .await;
     restored.assert_ok();
+    for (url, home) in [("/apps/wiki", "/wiki"), ("/apps/projects", "/projects")] {
+        app.get(url)
+            .acting_as(&member)
+            .header("x-acloud-zone", "admin")
+            .await
+            .assert_redirect_to(home);
+    }
 }

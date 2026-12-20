@@ -116,7 +116,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     patch({ uploading: true })
     try {
       const added = await storeApi.upload(file)
-      patch({ uploading: false, installed: [...state.installed.filter((p) => p.id !== added.id), added] })
+      patch({ uploading: false, installed: [...state.installed.filter((p) => p.builtin || p.id !== added.id), added] })
       notify(t('admin.store.uploaded', { name: added.name }))
       refresh()
     } catch {
@@ -131,7 +131,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     patch({ busyId: item.id })
     try {
       const updated = await storeApi.toggle(item.id, enabled)
-      patch({ busyId: null, installed: state.installed.map((p) => (p.id === item.id ? updated : p)) })
+      patch({ busyId: null, installed: state.installed.map((p) => (p.id === item.id && p.builtin === item.builtin ? updated : p)) })
       refresh()
     } catch {
       patch({ busyId: null })
@@ -145,7 +145,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       await storeApi.remove(item.id)
       patch({
         busyId: null,
-        installed: state.installed.filter((p) => p.id !== item.id),
+        installed: state.installed.filter((p) => p.builtin || p.id !== item.id),
         catalog: state.catalog.map((p) => (p.id === item.id ? { ...p, installed: false, enabled: false } : p)),
       })
       notify(t('admin.store.removed', { name: item.name }))
@@ -162,7 +162,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       const installed = await storeApi.install(item)
       patch({
         busyId: null,
-        installed: [...state.installed.filter((p) => p.id !== installed.id), installed],
+        installed: [...state.installed.filter((p) => p.builtin || p.id !== installed.id), installed],
         catalog: state.catalog.map((p) =>
           p.id === installed.id ? { ...p, installed: true, enabled: true, hasUpdate: false, installedVersion: installed.version } : p,
         ),
@@ -175,6 +175,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     }
   }
 
+  const suiteIds = new Set(state.installed.filter((item) => item.builtin && item.author === 'a-cloud-dev/plugins').map((item) => item.id))
+  const collections = new Map(state.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
+  const cards = state.installed.filter((item) => item.builtin || !collections.has(item.id))
   const primaryRegistry = state.registries[0] ?? null
 
   return (
@@ -202,7 +205,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
             if (next === 'installed' || next === 'catalog' || next === 'registries') patch({ tab: next })
           }}
           tabs={[
-            { id: 'installed', label: `${t('admin.store.tab.installed')} (${state.installed.length})` },
+            { id: 'installed', label: `${t('admin.store.tab.installed')} (${cards.length})` },
             { id: 'catalog', label: `${t('admin.store.tab.catalog')} (${state.catalog.length})` },
             { id: 'registries', label: `${t('admin.store.tab.registries')} (${state.registries.length})` },
           ]}
@@ -210,8 +213,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
 
         {state.tab === 'installed' ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {state.installed.map((item) => (
+            {cards.map((item) => (
               <SuiteCard
+                collection={collections.get(item.id)}
                 key={item.id}
                 item={item}
                 busy={state.busyId === item.id}

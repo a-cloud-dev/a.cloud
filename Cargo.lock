@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "acloud"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-api",
  "acloud-core",
@@ -32,6 +32,7 @@ dependencies = [
  "acloud-office",
  "acloud-plugins",
  "acloud-render",
+ "acloud-tex-compiler",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -76,7 +77,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-api"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -85,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-core"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "base64 0.23.1",
  "bcrypt",
@@ -113,7 +114,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-dav"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-core",
  "axum",
@@ -136,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-editor-protocol"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -144,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-embed"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-core",
  "axum",
@@ -159,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-extract"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-sandbox",
  "pdf-extract",
@@ -172,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-mail"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-core",
  "base64 0.23.1",
@@ -201,7 +202,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-matrix"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-core",
  "axum",
@@ -221,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-mcp"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-core",
  "axum",
@@ -238,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-office"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-api",
  "acloud-editor-protocol",
@@ -258,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-pdf"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-sandbox",
  "serde",
@@ -270,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-plugins"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-api",
  "acloud-core",
@@ -298,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-render"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "acloud-sandbox",
  "flate2",
@@ -310,13 +311,27 @@ dependencies = [
 
 [[package]]
 name = "acloud-sandbox"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "landlock",
  "rlimit",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-tex-compiler"
+version = "0.5.3"
+dependencies = [
+ "base64 0.23.1",
+ "landlock",
+ "rlimit",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -9746,7 +9761,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.5.2"
+version = "0.5.3"
 dependencies = [
  "brotli 9.1.6",
  "flate2",

@@ -1,3 +1,4 @@
+import { usePluginTheme } from './usePluginTheme'
 import { useEffect, useReducer, useRef, type RefObject } from 'react'
 
 export type RemoteUiNode =
@@ -163,26 +164,6 @@ export function useRemoteUiWorker(
   return { nodes: state.nodes, busy: state.busy, error: state.error, sendEvent }
 }
 
-const THEME_TOKENS = [
-  '--color-background',
-  '--color-foreground',
-  '--color-primary',
-  '--color-primary-foreground',
-  '--color-muted',
-  '--color-muted-foreground',
-  '--color-border',
-  '--color-sidebar',
-] as const
-
-function readThemeTokens(): Record<string, string> {
-  const styles = getComputedStyle(document.documentElement)
-  const out: Record<string, string> = {}
-  for (const token of THEME_TOKENS) {
-    out[token] = styles.getPropertyValue(token).trim()
-  }
-  return out
-}
-
 export function useCanvasBridge(
   iframeRef: RefObject<HTMLIFrameElement | null>,
   onRpc: (action: string, payload: unknown) => Promise<unknown>,
@@ -199,9 +180,7 @@ export function useCanvasBridge(
     toastRef.current = onToast
   }, [onRpc, onNavigate, onToast])
 
-  const pushTheme = () => {
-    iframeRef.current?.contentWindow?.postMessage({ type: 'acloud:theme', tokens: readThemeTokens() }, '*')
-  }
+  const pushTheme = usePluginTheme(iframeRef)
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<unknown>) => {
@@ -209,7 +188,7 @@ export function useCanvasBridge(
       if (!target || event.source !== target || !isRecord(event.data)) return
       const msgType = readString(event.data.type)
       if (msgType === 'acloud:ready') {
-        target.postMessage({ type: 'acloud:theme', tokens: readThemeTokens() }, '*')
+        pushTheme()
       } else if (msgType === 'acloud:toast') {
         const message = readString(event.data.message)
         if (message) toastRef.current(message)
@@ -227,7 +206,7 @@ export function useCanvasBridge(
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [iframeRef])
+  }, [iframeRef, pushTheme])
 
   return { pushTheme }
 }

@@ -307,6 +307,7 @@ pub struct PluginEditorPageView {
     pub parent_id: Option<i64>,
     pub editor: PluginEditorView,
     pub can_edit: bool,
+    pub server_tex: bool,
     pub revision: String,
 }
 

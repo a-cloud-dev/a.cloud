@@ -4,6 +4,8 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type Ack = { clientOpId: string, seq: number, };
 
+export type AddTexProjectFileRequest = { path: string, text: string | null, };
+
 export type Address = { label: string, street: string, locality: string, region: string, postalCode: string, country: string, };
 
 export type AddressBookName = { name: string, };
@@ -290,6 +292,10 @@ export type CreateSprintRequest = { name?: string, };
 
 export type CreateTeamFolderRequest = { name: string, quotaBytes: number | null, };
 
+export type CreateTexProjectRequest = { name: string, template: TexProjectTemplate, };
+
+export type CreateTexProjectResponse = { mainId: number, };
+
 export type CreateUserRequest = { username: string, displayName: string, email: string | null, password: string, isAdmin: boolean, quotaBytes: number | null, };
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
@@ -311,6 +317,8 @@ export type DataValidation = { range: string, kind: string, operator?: string, f
 export type DefinedName = { name: string, ref: string, sheet: string | null, };
 
 export type DeleteAccountRequest = { password: string | null, username: string | null, };
+
+export type DeleteTexProjectFileRequest = { path: string, };
 
 export type DeleteUserRequest = { mode: DeletionMode, targetId: number | null, };
 
@@ -752,7 +760,7 @@ export type PluginConfigFieldView = { key: string, label: string, fieldType: Plu
 
 export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<PluginGrantView>, configValues: { [key in string]: string }, zones: Array<NetworkZoneView>, minZoneId: string, outsideUi: string, maskMetadata: boolean, };
 
-export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, revision: string, };
+export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, serverTex: boolean, revision: string, };
 
 export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
 
@@ -843,6 +851,8 @@ export type RelabelRequest = { uids: Array<string>, add: Array<string>, remove: 
 export type ReleaseView = { id: number, name: string, startDate: string | null, releaseDate: string | null, description: string, released: boolean, archived: boolean, total: number, done: number, };
 
 export type RelocateRequest = { parentId: number, name: string, };
+
+export type RenameTexProjectFileRequest = { path: string, nextPath: string, };
 
 export type ResetPasswordRequest = { password: string, };
 
@@ -1001,6 +1011,28 @@ export type TeamGroupView = { groupId: number, name: string, role: TeamRole, per
 export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 
 export type TestMailRelayRequest = { to: string | null, };
+
+export type TexCollaborator = { userId: number, displayName: string, activePath: string, line: number, };
+
+export type TexCompileFile = { path: string, text: string, };
+
+export type TexCompileRequest = { engine: TexEngine, mainFile: string, files: Array<TexCompileFile>, };
+
+export type TexCompileResponse = { ok: boolean, log: string, pdfBase64: string | null, cached: boolean, durationMs: number, };
+
+export type TexEngine = "pdflatex" | "xelatex" | "lualatex";
+
+export type TexFileRevision = { path: string, revision: string, };
+
+export type TexPresenceRequest = { activePath: string, line: number, };
+
+export type TexPresenceResponse = { collaborators: Array<TexCollaborator>, revisions: Array<TexFileRevision>, };
+
+export type TexProjectFile = { id: number, path: string, revision: string, canEdit: boolean, text: string, };
+
+export type TexProjectTemplate = "blank" | "article" | "journal" | "thesis";
+
+export type TexProjectView = { name: string, projectEntry: FileEntry | null, files: Array<TexProjectFile>, };
 
 export type TextBody = { paragraphs: Array<SlideParagraph>, anchor?: string, wrap?: boolean, autofit?: string, };
 

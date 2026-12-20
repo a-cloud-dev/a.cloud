@@ -10,6 +10,7 @@ import { StatusChip } from '@/ui/kit'
 
 type Props = {
   item: PluginCatalogItemView
+  collection?: PluginCatalogItemView | undefined
   busy: boolean
   onToggle: (item: PluginCatalogItemView, enabled: boolean) => void
   onConfigure: (pluginId: string) => void
@@ -17,8 +18,9 @@ type Props = {
   onPreview: (item: PluginCatalogItemView) => void
 }
 
-export function SuiteCard({ item, busy, onToggle, onConfigure, onRemove, onPreview }: Props) {
+export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview }: Props) {
   const t = useT()
+  const managed = item.builtin ? collection : item
   const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
   const hero = item.screenshots[0] ?? null
   const isFirstParty = item.builtin && item.author === 'a-cloud-dev/plugins'
@@ -75,13 +77,18 @@ export function SuiteCard({ item, busy, onToggle, onConfigure, onRemove, onPrevi
                 {t('admin.store.openApp')}
               </Button>
             ) : null}
-            {!item.builtin ? (
+            {collection?.enabled && item.enabled ? (
+              <Button variant="text" compact href={`/apps/${item.id}/collections`}>
+                {t('admin.store.collections')}
+              </Button>
+            ) : null}
+            {managed ? (
               <>
                 <Button variant="outlined" compact icon={Settings2Icon} disabled={busy} onClick={() => onConfigure(item.id)}>
                   {t('admin.store.configure')}
                 </Button>
-                <Button variant="text" compact icon={Trash2Icon} disabled={busy} onClick={() => onRemove(item)}>
-                  {t('admin.sso.delete')}
+                <Button variant="text" compact icon={Trash2Icon} disabled={busy} onClick={() => onRemove(managed)}>
+                  {collection ? t('admin.store.removeCollections') : t('admin.sso.delete')}
                 </Button>
               </>
             ) : null}

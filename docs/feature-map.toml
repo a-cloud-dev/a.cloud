@@ -3571,9 +3571,20 @@ route = "/apps/{plugin}"
 control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
 
 [[feature]]
+id = "plugins.editor-exports"
+area = "plugins"
+title = "Confirmed TeX source transfer to Overleaf and local PDF and diagram PNG exports"
+status = "done"
+endpoints = ["GET /files/{id}/edit/{plugin}"]
+tests = ["server/resources/js/features/plugins/editorExport.test.ts::exports are limited to the matching editor and payload"]
+[feature.ui]
+route = "/files/{id}/edit/{plugin}"
+control = "Host confirmation before sending a source copy to Overleaf or downloading a PDF or diagram"
+
+[[feature]]
 id = "plugins.filetype-editors-and-host-api"
 area = "plugins"
-title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and 1-click Wiki/Projects store toggle"
+title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and native Wiki/Projects entry points and store toggles"
 status = "done"
 endpoints = [
   "GET /files/{id}/edit/{plugin}",
@@ -3601,3 +3612,25 @@ tests = [
 [feature.ui]
 route = "/office/{id}"
 control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
+
+[[feature]]
+id = "plugins.tex-projects"
+area = "plugins"
+title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and Overleaf-style compilation"
+status = "done"
+endpoints = [
+  "POST /files/tex-projects",
+  "GET /files/{id}/tex-project",
+  "POST /files/{id}/tex-project",
+  "PATCH /files/{id}/tex-project",
+  "DELETE /files/{id}/tex-project",
+  "POST /files/{id}/tex-project/presence",
+  "POST /files/{id}/tex-project/compile",
+]
+tests = [
+  "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",
+  "server/tests/tex_projects.rs::tex_compile_requires_enabled_plugin_and_authorized_project",
+]
+[feature.ui]
+route = "/files/{id}/edit/{plugin}"
+control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"

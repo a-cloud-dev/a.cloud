@@ -8,6 +8,7 @@ import { Dialog } from '@/ui/Dialog'
 import { Switch, TextField } from '@/ui/Fields'
 import { Select, StatusChip, type SelectOption } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { initialPluginValues } from './pluginConfigValues'
 
 type State = {
   detail: PluginDetailView
@@ -24,7 +25,7 @@ type State = {
 function initial(detail: PluginDetailView): State {
   return {
     detail,
-    values: { ...detail.configValues },
+    values: initialPluginValues(detail.plugin.configFields, detail.configValues),
     clearSecrets: [],
     minZoneId: detail.minZoneId,
     outsideUi: detail.outsideUi === 'hide' ? 'hide' : 'lock',
@@ -73,7 +74,7 @@ export function PluginConfigDialog({
         outsideUi: state.outsideUi,
         maskMetadata: state.maskMetadata,
       })
-      patch({ detail: updated, values: { ...updated.configValues }, clearSecrets: [], saving: false })
+      patch({ detail: updated, values: initialPluginValues(updated.plugin.configFields, updated.configValues), clearSecrets: [], saving: false })
       notify(t('admin.store.configSaved'))
       onSaved()
     } catch {
@@ -124,21 +125,31 @@ export function PluginConfigDialog({
             label={`${state.probe.message} (${state.probe.latencyMs} ms)`}
           />
         ) : null}
-        {state.detail.plugin.configFields.map((field) => (
-          <TextField
-            key={field.key}
-            type={field.fieldType === 'secret' ? 'password' : 'text'}
-            label={field.label}
-            helper={field.fieldType === 'secret' && field.hasValue ? t('admin.store.secretStored') : undefined}
-            value={state.values[field.key] ?? ''}
-            onChange={(event) =>
-              patch({
-                values: { ...state.values, [field.key]: event.target.value },
-                clearSecrets: state.clearSecrets.filter((k) => k !== field.key),
-              })
-            }
-          />
-        ))}
+        {state.detail.plugin.configFields.map((field) => {
+          const value = state.values[field.key] ?? ''
+          const update = (next: string) => patch({
+            values: { ...state.values, [field.key]: next },
+            clearSecrets: state.clearSecrets.filter((key) => key !== field.key),
+          })
+          if (field.fieldType === 'boolean') {
+            return (
+              <div key={field.key} className="flex items-center gap-2">
+                <Switch label={field.label} checked={value === 'true'} onChange={(checked) => update(String(checked))} />
+                <span>{field.label}</span>
+              </div>
+            )
+          }
+          return (
+            <TextField
+              key={field.key}
+              type={field.fieldType === 'secret' ? 'password' : 'text'}
+              label={field.label}
+              helper={field.fieldType === 'secret' && field.hasValue ? t('admin.store.secretStored') : undefined}
+              value={value}
+              onChange={(event) => update(event.target.value)}
+            />
+          )
+        })}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
             label={t('admin.network.minZone')}

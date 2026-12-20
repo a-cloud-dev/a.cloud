@@ -8,7 +8,7 @@ export default function Editor({ view }: { view: PluginEditorPageView }) {
   return (
     <>
       <Head title={`${view.file.name} — ${view.editor.title}`} />
-      <PluginEditorPage view={view} />
+      <PluginEditorPage key={view.file.id} view={view} />
     </>
   )
 }

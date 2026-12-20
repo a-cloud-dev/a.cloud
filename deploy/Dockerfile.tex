@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1.7
+
+ARG RUST_VERSION=1.99
+ARG PROFILE=release
+ARG JOBS=2
+
+FROM rust:${RUST_VERSION}-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS builder
+ARG PROFILE
+ARG JOBS
+ENV CARGO_BUILD_JOBS=${JOBS}
+WORKDIR /src
+COPY Cargo.toml Cargo.lock clippy.toml ./
+COPY crates crates
+COPY server server
+COPY xtask xtask
+RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=acloud-cargo-git,target=/usr/local/cargo/git \
+    cargo build --profile ${PROFILE} --locked -p acloud-tex-compiler --bin acloud-tex-compiler \
+    && mkdir -p /out && cp target/${PROFILE}/acloud-tex-compiler /out/acloud-tex-compiler
+
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends texlive-full biber fonts-lmodern fonts-dejavu-core libgcc-s1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/acloud-tex \
+    && touch /run/acloud-tex/.volume-init \
+    && chown 65532:65532 /run/acloud-tex
+COPY --from=builder /out/acloud-tex-compiler /usr/local/bin/acloud-tex-compiler
+ENV TEX_COMPILER_SOCKET=/run/acloud-tex/compile.sock
+USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/acloud-tex-compiler"]

@@ -1,22 +1,38 @@
-import { useReducer, useRef } from 'react'
-import { router } from '@inertiajs/react'
-import { ArrowLeftIcon, SaveIcon } from 'lucide-react'
-import type { FileEntry, PluginActionResponse, PluginEditorPageView } from '@/types/api'
+import { lazy, Suspense, useReducer, useRef, useState } from 'react'
+import { router, usePage } from '@inertiajs/react'
+import { ArrowLeftIcon, SaveIcon, UsersIcon } from 'lucide-react'
+import type {
+  FileEntry,
+  PluginActionResponse,
+  PluginEditorPageView,
+  TexCollaborator,
+  TexProjectView,
+} from '@/types/api'
 import { getBytes } from '@/http/bytes'
 import { call } from '@/http/client'
 import { urls, withQuery } from '@/http/url'
 import { putBinary } from '@/http/xsrf'
 import { useT } from '@/i18n'
+import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
-import { StatusChip } from '@/ui/kit'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
-import { usePluginEditorBridge } from '@/ui/hooks/usePluginEditorBridge'
+import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
+import { StatusChip } from '@/ui/kit'
+import { projectAction, projectPayload } from './texProject'
+
+const ShareDialog = lazy(() => import('@/features/share/ShareDialog'))
 
 type State = {
   revision: string
   dirty: boolean
   saving: boolean
   loaded: boolean
+  shareOpen: boolean
+  collaborators: TexCollaborator[]
+  projectName: string
+  projectEntry: FileEntry | null
 }
 
 function merge(state: State, patch: Partial<State>): State {
@@ -30,19 +46,31 @@ function isTextMime(mime: string, name: string): boolean {
 
 export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const t = useT()
+  const { props } = usePage()
+  const aiEnabled = props.aiEnabled === true
+  const currentUser = props.me ? { id: props.me.id, name: props.me.displayName } : undefined
+
+  const [pending, setPending] = useState<EditorExport | null>(null)
+  const project = useRef<TexProjectView | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [state, patch] = useReducer(merge, {
     revision: view.revision,
     dirty: false,
     saving: false,
     loaded: false,
+    shareOpen: false,
+    collaborators: [],
+    projectName: '',
+    projectEntry: null,
   })
 
+  const { shareOpen, collaborators, projectName } = state
+  const shareTarget = state.projectEntry ?? view.file
   const backHref = view.parentId ? urls.folder(view.parentId) : '/files'
   const assetSrc = `/plugin-assets/${encodeURIComponent(view.editor.pluginId)}/${encodeURIComponent(view.editor.pluginVersion)}/${view.editor.entry.replace(/^\/+/, '')}`
 
   const persist = (data: ArrayBuffer | string, contentType: string) => {
-    if (!view.canEdit || state.saving) return
+    if (!view.canEdit || state.saving || project.current) return
     patch({ saving: true })
     const url = withQuery(`/files/${view.file.id}/plugin-bytes`, { revision: state.revision })
     void putBinary<FileEntry>(url, data, contentType)
@@ -53,19 +81,31 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
       })
       .catch(() => {
         patch({ saving: false })
+        bridge.notifySaveFailed()
         notifyError(t('admin.store.editor.saveFailed'))
       })
   }
 
   const bridge = usePluginEditorBridge(iframeRef, {
     onReady: () => {
-      void getBytes(`/files/${view.file.id}/content`)
-        .then((u8) => {
+      const tex = view.editor.pluginId === 'tex'
+      void (tex ? call<TexProjectView>('get', `/files/${view.file.id}/tex-project`) : Promise.resolve(null))
+        .then(async (result) => {
+          const workspace = result && projectPayload(result, view.file.id)
+          project.current = workspace ? result : null
+          patch({ projectName: workspace?.name ?? '', projectEntry: result?.projectEntry ?? null })
+          const active = result?.files.find((file) => file.id === view.file.id)
+          const u8 = workspace && active ? new TextEncoder().encode(active.text) : await getBytes(`/files/${view.file.id}/content`)
           const bytes = u8.slice().buffer
           const text = isTextMime(view.file.mime, view.file.name)
             ? new TextDecoder('utf-8').decode(u8)
             : undefined
           bridge.sendInit({
+            project: workspace ?? undefined,
+            exportFormat: view.editor.pluginId === 'tex' ? 'overleaf' : view.editor.pluginId === 'diagrams' ? 'png' : undefined,
+            aiEnabled,
+            serverTex: view.serverTex,
+            currentUser,
             name: view.file.name,
             mime: view.file.mime,
             canEdit: view.canEdit,
@@ -78,33 +118,67 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
           notifyError(t('admin.store.editor.loadFailed'))
         })
     },
+    onExport: (request) => {
+      if (acceptsExport(view.editor.pluginId, request)) setPending((current) => current ?? request)
+      else notifyError(t('admin.store.editor.exportFailed'))
+    },
     onDirty: (dirty) => patch({ dirty }),
     onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
     onSaveBytes: (bytes) => persist(bytes, view.file.mime || 'application/octet-stream'),
-    onRpc: (action, payload) =>
-      call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(view.editor.pluginId)}/action`, {
+    onRpc: (action, payload) => {
+      if (view.editor.pluginId === 'tex' && action.startsWith('tex:')) {
+        return projectAction(
+          {
+            project: project.current,
+            fileId: view.file.id,
+            fileName: view.file.name,
+            aiEnabled,
+            onCollaborators: (people) => patch({ collaborators: people }),
+          },
+          action,
+          payload,
+        )
+      }
+      return call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(view.editor.pluginId)}/action`, {
         action,
         payload,
-      }),
+      })
+    },
     onToast: (message) => notify(message),
     onNavigate: (href) => router.visit(href),
   })
 
+  const others = collaborators.filter((person) => person.userId !== currentUser?.id)
+
   return (
     <div data-full-page-editor="" className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-3">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="text" compact icon={ArrowLeftIcon} href={backHref}>
-            {t('admin.store.editor.back')}
+            <span className="sr-only sm:not-sr-only">{t('admin.store.editor.back')}</span>
           </Button>
-          {view.editor.iconUrl ? (
-            <img src={view.editor.iconUrl} alt="" width={20} height={20} className="size-5 shrink-0 object-contain" />
-          ) : null}
-          <span className="truncate text-sm font-medium text-foreground">{view.file.name}</span>
-          <StatusChip tone="neutral" label={view.editor.title} />
+          <span className="truncate text-sm font-medium text-foreground">{projectName || view.file.name}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {others.length > 0 ? (
+            <div className="hidden items-center -space-x-1.5 pr-1 sm:flex" aria-label={t('nav.shared.short')}>
+              {others.slice(0, 4).map((person) => (
+                <span
+                  key={person.userId}
+                  title={`${person.displayName} · ${person.activePath}:${person.line}`}
+                  className="inline-flex rounded-full ring-2 ring-background"
+                >
+                  <Avatar name={person.displayName} label={person.displayName} size={28} />
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {shareTarget.canShare ? (
+            <Button variant="tonal" compact icon={UsersIcon} onClick={() => patch({ shareOpen: true })}>
+              <span className="sr-only sm:not-sr-only">{t('files.action.share')}</span>
+            </Button>
+          ) : null}
           {view.canEdit ? (
             <>
               <StatusChip
@@ -118,7 +192,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
                 disabled={!state.loaded || state.saving || !state.dirty}
                 onClick={() => bridge.requestSave()}
               >
-                {t('admin.store.editor.save')}
+                <span className="sr-only sm:not-sr-only">{t('admin.store.editor.save')}</span>
               </Button>
             </>
           ) : (
@@ -127,6 +201,26 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         </div>
       </header>
 
+      {shareOpen ? (
+        <Suspense fallback={null}>
+          <ShareDialog entry={shareTarget} onClose={() => patch({ shareOpen: false })} />
+        </Suspense>
+      ) : null}
+
+      {pending && (
+        <ConfirmDialog
+          title={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfTitle' : 'admin.store.editor.pngTitle')}
+          description={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfBody' : 'admin.store.editor.pngBody')}
+          confirmLabel={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfSubmit' : 'admin.store.editor.pngSubmit')}
+          cancelLabel={t('office.common.cancel')}
+          danger={false}
+          onCancel={() => setPending(null)}
+          onConfirm={() => {
+            runExport(pending, projectName ? `${projectName}.tex` : view.file.name)
+            setPending(null)
+          }}
+        />
+      )}
       <iframe
         ref={iframeRef}
         src={assetSrc}

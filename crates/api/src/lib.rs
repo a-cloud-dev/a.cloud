@@ -15,6 +15,13 @@ mod deletion;
 mod editing;
 mod error;
 mod files;
+mod tex_projects;
+pub use tex_projects::{
+    AddTexProjectFileRequest, CreateTexProjectRequest, CreateTexProjectResponse,
+    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexCompileFile,
+    TexCompileRequest, TexCompileResponse, TexEngine, TexFileRevision, TexPresenceRequest,
+    TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
+};
 mod health;
 mod home;
 mod iam;

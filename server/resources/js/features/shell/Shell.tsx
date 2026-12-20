@@ -56,6 +56,7 @@ export function Shell({ app, apps, nav, contribute, search, bottomItems, childre
       <TopBar busy={navigating}>
         <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (wide ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={wide ? !collapsed : drawerOpen} tipAlign="start" />
         <InstanceMark />
+        {phone && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
         {phone ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
         {me ? <BarSearch>{search}</BarSearch> : null}
         <BarEnd>

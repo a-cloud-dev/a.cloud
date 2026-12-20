@@ -1,0 +1,46 @@
+services:
+  acloud:
+    depends_on:
+      tex:
+        condition: service_started
+        required: false
+    environment:
+      TEX_COMPILER_SOCKET: /run/acloud-tex/compile.sock
+    volumes:
+      - tex-socket:/run/acloud-tex:ro
+
+  tex:
+    image: ${ACLOUD_TEX_IMAGE:-acloud-tex:local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.tex
+      args:
+        PROFILE: ${ACLOUD_PROFILE:-release}
+        JOBS: ${ACLOUD_BUILD_JOBS:-2}
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TEX_COMPILER_SOCKET: /run/acloud-tex/compile.sock
+    volumes:
+      - tex-socket:/run/acloud-tex
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    healthcheck:
+      test: [CMD, "/usr/local/bin/acloud-tex-compiler", "--health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          cpus: ${TEX_CPUS:-2}
+          memory: ${TEX_MEMORY:-2g}
+          pids: 128
+
+volumes:
+  tex-socket:

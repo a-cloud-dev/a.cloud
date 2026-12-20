@@ -15,6 +15,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/engines/deck` | wasm size and build probe for the deckcraft engine | nothing of ours |
 | `crates/engines/pdf` | wasm size and build probe for the pdfcraft engine | nothing of ours |
 | `crates/office` | Models of documents, workbooks and presentations, package-preserving DOCX and XLSX reading and writing, and the converter binary that runs on untrusted files in a sandboxed child process. No HTTP, no database. | `api` (the model types are the contract with the web), `sandbox`, `protocol` |
+| `crates/tex-compiler` | Optional isolated TeX Live worker and Unix socket client. No database or HTTP. | nothing of ours |
 | `crates/sandbox` | Landlock confinement, resource limits and running a child process with a timeout and an output cap, shared by `render` and `office`. No HTTP, no database. | nothing of ours |
 | `crates/editor` | One editing interface for every file type (open, run command, commands, view, undo, save) with one adapter per ArtCraft engine, and in `wasm` its browser build outside the workspace (the bindgen output needs unsafe). No HTTP, no database. | `api`, `sandbox`, `host`, `protocol`, `child` |
 | `crates/editor/host` | The native side of the editor interface: the engine adapters and the command surface the sandboxed child and the wasm build share. No HTTP, no database. | `api`, `sandbox`, `protocol` |
@@ -29,7 +30,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/mail/fuzz` | cargo-fuzz targets for the SMTP and IMAP parsing paths, run on nightly and outside the workspace | `mail` |
 | `crates/matrix` | Matrix client-server API under `/_matrix` for chat, on Ruma types | `core` |
 | `crates/plugins` | Signed `.acpkg` packages, Ed25519 verification, Wasmtime AOT runtime, HTTP sidecar adapter, capability guard, registry sync | `core`, `api` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render`, `tex-compiler` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |
 | `deploy` | Docker, Traefik | |
