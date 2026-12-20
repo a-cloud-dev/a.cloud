@@ -108,3 +108,40 @@ pub struct TexPresenceResponse {
     pub collaborators: Vec<TexCollaborator>,
     pub revisions: Vec<TexFileRevision>,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "lowercase")]
+pub enum TexEngine {
+    Pdflatex,
+    Xelatex,
+    Lualatex,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+pub struct TexCompileFile {
+    pub path: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexCompileRequest {
+    pub engine: TexEngine,
+    pub main_file: String,
+    pub files: Vec<TexCompileFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TexCompileResponse {
+    pub ok: bool,
+    pub log: String,
+    pub pdf_base64: Option<String>,
+    pub cached: bool,
+    #[ts(type = "number")]
+    pub duration_ms: u64,
+}

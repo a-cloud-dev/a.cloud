@@ -64,7 +64,7 @@ pub struct PresenceInput {
     line: u32,
 }
 
-fn require_plugin(manager: &PluginManager, zone: &ResolvedZone) -> Result<()> {
+pub(super) fn require_plugin(manager: &PluginManager, zone: &ResolvedZone) -> Result<()> {
     let available = manager
         .active_editors(&zone.snapshot, &zone.trust)
         .into_iter()

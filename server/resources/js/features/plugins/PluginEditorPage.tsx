@@ -104,6 +104,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
             project: workspace ?? undefined,
             exportFormat: view.editor.pluginId === 'tex' ? 'overleaf' : view.editor.pluginId === 'diagrams' ? 'png' : undefined,
             aiEnabled,
+            serverTex: view.serverTex,
             currentUser,
             name: view.file.name,
             mime: view.file.mime,

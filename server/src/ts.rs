@@ -106,6 +106,10 @@ fn export_tex_types(config: &Config) -> Result<(), ExportError> {
     acloud_api::CreateTexProjectRequest::export_all(config)?;
     acloud_api::CreateTexProjectResponse::export_all(config)?;
     acloud_api::TexProjectView::export_all(config)?;
+    acloud_api::TexEngine::export_all(config)?;
+    acloud_api::TexCompileFile::export_all(config)?;
+    acloud_api::TexCompileRequest::export_all(config)?;
+    acloud_api::TexCompileResponse::export_all(config)?;
     acloud_api::AddTexProjectFileRequest::export_all(config)?;
     acloud_api::RenameTexProjectFileRequest::export_all(config)?;
     acloud_api::DeleteTexProjectFileRequest::export_all(config)?;

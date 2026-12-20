@@ -25,6 +25,7 @@ acloud-mcp.workspace = true
 acloud-office.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
+acloud-tex-compiler.workspace = true
 axum.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

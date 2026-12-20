@@ -135,6 +135,7 @@ pub mod team_folders;
 mod tex_presence;
 mod tex_project_tree;
 pub mod tex_projects;
+pub mod tex_compile;
 mod tex_templates;
 pub mod trashed_files;
 pub mod user_deletions;

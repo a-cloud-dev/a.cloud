@@ -106,6 +106,7 @@ export function usePluginEditorBridge(
     sendInit(payload: {
       project?: { name: string; active: string; files: { path: string; text: string; canEdit: boolean }[] }
       exportFormat?: 'overleaf' | 'png'
+      serverTex?: boolean
       aiEnabled?: boolean
       currentUser?: { id: number; name: string }
       name: string

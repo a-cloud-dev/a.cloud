@@ -32,6 +32,7 @@ dependencies = [
  "acloud-office",
  "acloud-plugins",
  "acloud-render",
+ "acloud-tex-compiler",
  "axum",
  "base64 0.23.1",
  "bytes",
@@ -317,6 +318,20 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "acloud-tex-compiler"
+version = "0.5.3"
+dependencies = [
+ "base64 0.23.1",
+ "landlock",
+ "rlimit",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

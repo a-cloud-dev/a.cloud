@@ -3625,9 +3625,11 @@ endpoints = [
   "PATCH /files/{id}/tex-project",
   "DELETE /files/{id}/tex-project",
   "POST /files/{id}/tex-project/presence",
+  "POST /files/{id}/tex-project/compile",
 ]
 tests = [
   "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",
+  "server/tests/tex_projects.rs::tex_compile_requires_enabled_plugin_and_authorized_project",
 ]
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"

@@ -155,6 +155,13 @@ fn file_actions(route: &mut Router) {
         "/files/{id}/tex-project",
         crate::http::handlers::tex_projects::destroy,
     );
+    route
+        .post(
+            "/files/{id}/tex-project/compile",
+            crate::http::handlers::tex_compile::compile,
+        )
+        .middleware(laravel::http::middleware::LimitBody::megabytes(9))
+        .middleware(Throttle::per_minute(12).bucket("tex-compile"));
     route.post(
         "/files/{id}/tex-project/presence",
         crate::http::handlers::tex_projects::presence,

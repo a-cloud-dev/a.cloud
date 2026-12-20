@@ -4,6 +4,7 @@ import type {
   FileEntry,
   FileVersion,
   TexCollaborator,
+  TexCompileResponse,
   TexPresenceResponse,
   TexProjectView,
 } from '@/types/api'
@@ -49,6 +50,10 @@ function resolveFileId(ctx: TexActionContext, path?: string): number {
 async function handleCollabAction(ctx: TexActionContext, action: string, data: Record<string, unknown>) {
   const path = typeof data.path === 'string' ? data.path : undefined
   const targetId = resolveFileId(ctx, path)
+
+  if (action === 'tex:compile') {
+    return call<TexCompileResponse>('post', `/files/${ctx.fileId}/tex-project/compile`, data)
+  }
 
   if (action === 'tex:presence') {
     if (!ctx.project) return { collaborators: [], changedPaths: [] }

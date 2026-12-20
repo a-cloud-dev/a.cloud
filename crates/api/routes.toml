@@ -167,6 +167,7 @@ instance = "InstanceInfo"
 "POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", access = "session" }
 "PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", access = "session" }
 "DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", access = "session" }
+"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", access = "session" }
 "POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }

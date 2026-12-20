@@ -760,7 +760,7 @@ export type PluginConfigFieldView = { key: string, label: string, fieldType: Plu
 
 export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<PluginGrantView>, configValues: { [key in string]: string }, zones: Array<NetworkZoneView>, minZoneId: string, outsideUi: string, maskMetadata: boolean, };
 
-export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, revision: string, };
+export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, serverTex: boolean, revision: string, };
 
 export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
 
@@ -1013,6 +1013,14 @@ export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 export type TestMailRelayRequest = { to: string | null, };
 
 export type TexCollaborator = { userId: number, displayName: string, activePath: string, line: number, };
+
+export type TexCompileFile = { path: string, text: string, };
+
+export type TexCompileRequest = { engine: TexEngine, mainFile: string, files: Array<TexCompileFile>, };
+
+export type TexCompileResponse = { ok: boolean, log: string, pdfBase64: string | null, cached: boolean, durationMs: number, };
+
+export type TexEngine = "pdflatex" | "xelatex" | "lualatex";
 
 export type TexFileRevision = { path: string, revision: string, };
 

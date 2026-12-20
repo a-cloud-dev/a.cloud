@@ -232,3 +232,42 @@ async fn assert_package_and_presence(app: &Application, admin: &Account, main_id
             .any(|r| r.path == "packages/siunitx.sty")
     );
 }
+
+#[laravel::test(app = plugin_app)]
+async fn tex_compile_requires_enabled_plugin_and_authorized_project(app: Application) {
+    let admin = support::member(&app, "compileowner", true).await;
+    let other = support::member(&app, "compileother", false).await;
+    let request = json!({
+        "engine": "pdflatex",
+        "mainFile": "main.tex",
+        "files": [{ "path": "main.tex", "text": "test" }]
+    });
+    app.post("/files/1/tex-project/compile")
+        .header("accept", "application/json")
+        .json(request.clone())
+        .await
+        .assert_status(401);
+    app.post("/files/1/tex-project/compile")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(request.clone())
+        .await
+        .assert_status(404);
+    install_tex_plugin(&app, &admin).await;
+    let created = app
+        .post("/files/tex-projects")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({ "name": "Private", "template": "blank" }))
+        .await;
+    created.assert_ok();
+    let project: CreateTexProjectResponse =
+        serde_json::from_value(created.json()).expect("parse project");
+    let denied = app
+        .post(format!("/files/{}/tex-project/compile", project.main_id))
+        .acting_as(&other)
+        .header("x-acloud-zone", "public")
+        .json(request)
+        .await;
+    assert!(matches!(denied.status().as_u16(), 403 | 404));
+}
