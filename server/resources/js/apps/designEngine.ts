@@ -8,3 +8,9 @@ export function isHeadlessDesign(editor: EngineContribution | undefined): boolea
     && editor.mode === 'engine'
     && editor.capabilities?.includes('acloud-design-engine-v1') === true
 }
+
+export function canAuthorDesignTextAndFrames(editor: EngineContribution | undefined): boolean {
+  return isHeadlessDesign(editor)
+    && editor?.capabilities?.includes('acloud-design-authoring-v1') === true
+    && !editor.capabilities.some((capability) => /^acloud-design-(?:native-)?live(?:-|$)/.test(capability))
+}

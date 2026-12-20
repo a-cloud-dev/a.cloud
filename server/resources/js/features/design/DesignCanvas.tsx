@@ -2,7 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from '
 import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { CanvasViewport } from '@/ui/editor/CanvasViewport'
-import { boxFrom, layerAt, rectEditable, viewportBox, visibleLayer } from './geometry'
+import { boxFrom, layerAt, boxEditable, viewportBox, visibleLayer } from './geometry'
 import type { DesignAction, DesignBounds, DesignLayer, DesignPoint, DesignRender, DesignSnapshot, DesignTool } from './model'
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   selected: DesignLayer | undefined
   tool: DesignTool
   editable: boolean
+  authoring: boolean
+  onText: (point: DesignPoint, returnFocus: SVGSVGElement) => void
   zoom: number
   pan: DesignPoint
   fitBounds: DesignBounds
@@ -20,7 +22,7 @@ type Props = {
 }
 
 type Gesture =
-  | { kind: 'draw'; origin: DesignPoint; current: DesignPoint; view: DesignBounds }
+  | { kind: 'draw'; shape: 'rectangle' | 'frame'; origin: DesignPoint; current: DesignPoint; view: DesignBounds }
   | { kind: 'move'; origin: DesignPoint; current: DesignPoint; layer: DesignLayer; view: DesignBounds }
   | { kind: 'resize'; anchor: DesignPoint; current: DesignPoint; layer: DesignLayer; view: DesignBounds }
   | { kind: 'pan'; origin: DesignPoint; before: DesignPoint; unit: number }
@@ -45,7 +47,7 @@ function preview(gesture: Gesture | null, selected: DesignLayer | undefined): De
   return selected?.bounds
 }
 
-export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom, pan, fitBounds, onPan, onSelect, onAction }: Props) {
+export function DesignCanvas({ snapshot, render, selected, tool, editable, authoring, onText, zoom, pan, fitBounds, onPan, onSelect, onAction }: Props) {
   const t = useT()
   const pattern = useId()
   const drag = useRef<Gesture | null>(null)
@@ -53,7 +55,7 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
   const box = viewportBox(fitBounds, zoom, pan)
   const view = active && active.kind !== 'pan' ? active.view : box
   const drawn = preview(active, selected && visibleLayer(selected, snapshot.layers) ? selected : undefined)
-  const selectedRect = rectEditable(selected, snapshot.layers)
+  const selectedRect = boxEditable(selected, snapshot.layers, authoring)
   const handles = editable && (active?.kind === 'draw' || (selectedRect && !selected.rotation && Math.abs(selected.bounds.width - selected.width) < 0.1 && Math.abs(selected.bounds.height - selected.height) < 0.1))
   const corner = 7 / zoom
 
@@ -76,8 +78,11 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
       const matrix = event.currentTarget.getScreenCTM()
       const unit = matrix ? Math.hypot(matrix.a, matrix.b) : 1
       if (unit) begin({ kind: 'pan', origin: { x: event.clientX, y: event.clientY }, before: pan, unit })
-    } else if (tool === 'rectangle' && editable) {
-      begin({ kind: 'draw', origin: here, current: here, view: box })
+    } else if ((tool === 'rectangle' || tool === 'frame') && editable) {
+      begin({ kind: 'draw', shape: tool, origin: here, current: here, view: box })
+    } else if (tool === 'text' && editable) {
+      event.preventDefault()
+      onText(here, event.currentTarget)
     } else {
       if (editable && selectedRect && !selected.rotation && visibleLayer(selected, snapshot.layers)) {
         const { bounds } = selected
@@ -100,7 +105,7 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
       }
       const found = layerAt(snapshot.layers, here)
       onSelect(found?.id ?? null)
-      if (editable && rectEditable(found, snapshot.layers)) begin({ kind: 'move', origin: here, current: here, layer: found, view: box })
+      if (editable && boxEditable(found, snapshot.layers, authoring)) begin({ kind: 'move', origin: here, current: here, layer: found, view: box })
     }
   }
 
@@ -125,19 +130,19 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
     if (!gesture || !here || gesture.kind === 'pan' || !editable) return
     if (gesture.kind === 'draw') {
       const shape = boxFrom(gesture.origin, here)
-      if (shape.width > 2 && shape.height > 2) onAction({ op: 'rectangle.create', args: shape })
+      if (shape.width > 2 && shape.height > 2) onAction({ op: gesture.shape === 'frame' ? 'frame.create' : 'rectangle.create', args: shape })
     } else if (gesture.kind === 'resize') {
       const shape = boxFrom(gesture.anchor, here)
       const { layer } = gesture
       if (shape.width > 2 && shape.height > 2) onAction({
-        op: 'rectangle.update',
+        op: layer.kind === 'frame' ? 'frame.update' : 'rectangle.update',
         args: { id: layer.id, x: layer.x + shape.x - layer.bounds.x, y: layer.y + shape.y - layer.bounds.y, width: shape.width, height: shape.height },
       })
     } else {
       const { layer, origin } = gesture
       const dx = here.x - origin.x
       const dy = here.y - origin.y
-      if (Math.hypot(dx, dy) > 1) onAction({ op: 'rectangle.update', args: { id: layer.id, x: layer.x + dx, y: layer.y + dy } })
+      if (Math.hypot(dx, dy) > 1) onAction({ op: layer.kind === 'frame' ? 'frame.update' : 'rectangle.update', args: { id: layer.id, x: layer.x + dx, y: layer.y + dy } })
     }
   }
 
@@ -151,19 +156,31 @@ export function DesignCanvas({ snapshot, render, selected, tool, editable, zoom,
       else onSelect(null)
       return
     }
+    if (event.key === 'Enter' && editable && (tool === 'text' || tool === 'frame')) {
+      event.preventDefault()
+      const x = view.x + view.width / 2
+      const y = view.y + view.height / 2
+      if (tool === 'text') onText({ x, y }, event.currentTarget)
+      else {
+        const width = Math.min(320, view.width * 0.65)
+        const height = Math.min(220, view.height * 0.65)
+        onAction({ op: 'frame.create', args: { x: x - width / 2, y: y - height / 2, width, height } })
+      }
+      return
+    }
     const step = event.shiftKey ? 10 : 1
     const moves: Record<string, DesignPoint> = { ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step } }
     const delta = moves[event.key]
     if (!delta || !editable || !selectedRect) return
     event.preventDefault()
-    onAction({ op: 'rectangle.update', args: { id: selected.id, x: selected.x + delta.x, y: selected.y + delta.y } })
+    onAction({ op: selected.kind === 'frame' ? 'frame.update' : 'rectangle.update', args: { id: selected.id, x: selected.x + delta.x, y: selected.y + delta.y } })
   }
 
   return (
     <CanvasViewport
       label={t('design.workspace.canvas')}
       viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
-      className={cn('touch-none', tool === 'pan' ? active ? 'cursor-grabbing' : 'cursor-grab' : tool === 'rectangle' && 'cursor-crosshair')}
+      className={cn('touch-none', tool === 'pan' ? active ? 'cursor-grabbing' : 'cursor-grab' : tool === 'text' ? 'cursor-text' : (tool === 'rectangle' || tool === 'frame') && 'cursor-crosshair')}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerUp={pointerUp}

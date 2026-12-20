@@ -1,17 +1,19 @@
 import type { KeyboardEvent } from 'react'
 import { BoxSelectIcon, EyeIcon, EyeOffIcon, LockKeyholeIcon, MoveHorizontalIcon, MoveVerticalIcon, RotateCwIcon, UnlockKeyholeIcon } from 'lucide-react'
 import { useT } from '@/i18n'
-import { IconButton } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { PropertyField, PropertySection } from '@/ui/editor/PropertyPanel'
 import { InlineInput } from '@/ui/kit'
-import type { DesignAction, DesignLayer, RectangleProperties } from './model'
+import type { DesignAction, DesignLayer, RectangleProperties, TextProperties } from './model'
 
 type Props = {
   layer: DesignLayer | undefined
   canManage: boolean
   canRename: boolean
   canTransform: boolean
+  authoring: boolean
+  onEditText: (returnFocus: HTMLButtonElement) => void
   onAction: (action: DesignAction) => void
 }
 
@@ -26,7 +28,7 @@ function fieldKey(event: KeyboardEvent<HTMLElement>, saved: string) {
   } else if (event.key === 'Enter') event.currentTarget.blur()
 }
 
-export function DesignInspector({ layer, canManage, canRename, canTransform, onAction }: Props) {
+export function DesignInspector({ layer, canManage, canRename, canTransform, authoring, onEditText, onAction }: Props) {
   const t = useT()
   if (!layer) return (
     <div className="grid gap-2 p-4 text-sm">
@@ -35,7 +37,9 @@ export function DesignInspector({ layer, canManage, canRename, canTransform, onA
       <p className="text-muted-foreground">{t('design.workspace.inspectHint')}</p>
     </div>
   )
-  const update = (props: RectangleProperties) => onAction({ op: 'rectangle.update', args: { id: layer.id, ...props } })
+  const text = authoring && layer.kind === 'text' ? layer.text : undefined
+  const transformOp = authoring && layer.kind === 'frame' ? 'frame.update' : text ? 'text.update' : 'rectangle.update'
+  const update = (props: RectangleProperties | TextProperties) => onAction({ op: transformOp, args: { id: layer.id, ...props } })
   const paint = layer.fill ?? ''
   const target = [
     { field: 'x', label: t('design.workspace.x'), symbol: 'X' },
@@ -92,7 +96,7 @@ export function DesignInspector({ layer, canManage, canRename, canTransform, onA
                 key={`${layer.id}:${layer[field]}`}
                 label={label}
                 defaultValue={rounded(layer[field])}
-                readOnly={!canTransform}
+                readOnly={!canTransform || (Boolean(text) && (field === 'width' || field === 'height'))}
                 selectOnFocus
                 startIcon={'icon' in symbol ? <Icon icon={symbol.icon} size={14} /> : <span aria-hidden className="text-xs text-muted-foreground">{symbol.symbol}</span>}
                 onKeyDown={(event) => fieldKey(event, rounded(layer[field]))}
@@ -102,7 +106,7 @@ export function DesignInspector({ layer, canManage, canRename, canTransform, onA
                   const raw = input.value.trim()
                   if (raw === rounded(layer[field])) return
                   const value = Number(raw.replace(',', '.'))
-                  if (canTransform && raw && Number.isFinite(value) && (field !== 'width' && field !== 'height' || value > 0) && value !== layer[field]) update({ [field]: value })
+                  if (canTransform && (!text || (field !== 'width' && field !== 'height')) && raw && Number.isFinite(value) && (field !== 'width' && field !== 'height' || value > 0) && value !== layer[field]) update({ [field]: value })
                   else input.value = rounded(layer[field])
                 }}
                 inputProps={{ inputMode: 'decimal' }}
@@ -111,7 +115,37 @@ export function DesignInspector({ layer, canManage, canRename, canTransform, onA
           ))}
         </div>
       </PropertySection>
-      {layer.kind.toLowerCase() === 'rectangle' ? (
+      {text ? (
+        <PropertySection title={t('design.workspace.textTool')}>
+          <p className="max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-sm">{text.characters === null ? t('design.workspace.textTooLong') : text.characters || t('design.workspace.emptyText')}</p>
+          <Button compact variant="outlined" disabled={!canTransform || text.characters === null} onClick={(event) => onEditText(event.currentTarget)}>{t('design.workspace.editText')}</Button>
+          <PropertyField label={t('design.workspace.fontFamily')}>
+            <InlineInput key={`${layer.id}:${text.fontFamily}`} label={t('design.workspace.fontFamily')} defaultValue={text.fontFamily}
+              readOnly={!canTransform} selectOnFocus
+              onKeyDown={(event) => fieldKey(event, text.fontFamily)}
+              onBlur={(event) => {
+                const input = event.currentTarget
+                if (!(input instanceof HTMLInputElement)) return
+                const fontFamily = input.value.trim()
+                if (canTransform && fontFamily && fontFamily !== text.fontFamily) update({ fontFamily })
+                else input.value = text.fontFamily
+              }} />
+          </PropertyField>
+          <PropertyField label={t('design.workspace.fontSize')}>
+            <InlineInput key={`${layer.id}:${text.fontSize}`} label={t('design.workspace.fontSize')} defaultValue={rounded(text.fontSize)}
+              readOnly={!canTransform} selectOnFocus inputProps={{ inputMode: 'decimal' }}
+              onKeyDown={(event) => fieldKey(event, rounded(text.fontSize))}
+              onBlur={(event) => {
+                const input = event.currentTarget
+                if (!(input instanceof HTMLInputElement)) return
+                const value = Number(input.value.trim().replace(',', '.'))
+                if (canTransform && Number.isFinite(value) && value >= 1 && value <= 512 && value !== text.fontSize) update({ fontSize: value })
+                else input.value = rounded(text.fontSize)
+              }} />
+          </PropertyField>
+        </PropertySection>
+      ) : null}
+      {layer.kind.toLowerCase() === 'rectangle' || (authoring && (layer.kind === 'frame' || text)) ? (
         <PropertySection title={t('design.workspace.appearance')}>
           <PropertyField label={t('design.workspace.fill')}>
             <InlineInput

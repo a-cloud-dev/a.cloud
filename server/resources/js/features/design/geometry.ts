@@ -51,3 +51,13 @@ export function rectEditable(layer: DesignLayer | undefined, layers: readonly De
   if (!layer || layer.kind.toLowerCase() !== 'rectangle') return false
   return ancestorsAllow(layer, indexLayers(layers), (item) => item.locked)
 }
+
+
+export function editableLayer(layer: DesignLayer | undefined, layers: readonly DesignLayer[]): layer is DesignLayer {
+  return Boolean(layer && ancestorsAllow(layer, indexLayers(layers), (item) => item.locked))
+}
+
+export function boxEditable(layer: DesignLayer | undefined, layers: readonly DesignLayer[], authoring: boolean): layer is DesignLayer {
+  if (!layer || (layer.kind.toLowerCase() !== 'rectangle' && !(authoring && layer.kind === 'frame'))) return false
+  return editableLayer(layer, layers)
+}

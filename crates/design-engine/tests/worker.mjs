@@ -76,6 +76,40 @@ test("real Chromium module worker edits, renders and saves FigCraft; parses two 
     const reopened = await call("open", { name: "Proof.figcraft", format: "figcraft" }, saved);
     const renderLimits = await rejects(call("render", { ...geometry, width: 16000 }));
     const fakeDesign = await rejects(call("open", { name: "bad.fig", format: "fig" }, new TextEncoder().encode("not Figma").buffer));
+
+    const createdFrame = await call("frame.create", { x: 200, y: 180, width: 340, height: 190, name: "Authoring frame", fill: "#f4f7ff" });
+    const frameId = createdFrame.createdId;
+    await call("frame.update", { id: frameId, width: 400, height: 240 });
+    const createdText = await call("text.create", {
+      parentId: frameId, x: 18, y: 20, characters: "Editable original", fontFamily: "Inter", fontSize: 24, fill: "#004070",
+    });
+    const textId = createdText.createdId;
+    const updatedText = await call("text.update", { id: textId, characters: "Real Design text\nTwo lines", fontSize: 36, x: 24 });
+    const wrongKindRefused = await rejects(call("text.update", { id: frameId, characters: "Not text" }));
+    const oversizedRefused = await rejects(call("text.update", { id: textId, characters: "x".repeat(16_385) }));
+    const emptyCreateRefused = await rejects(call("text.create", { characters: "  " }));
+    const frameRender = await call("render", { x: 200, y: 180, width: 400, height: 240, scale: 1 });
+    const frameBitmap = await createImageBitmap(new Blob([frameRender.bytes], { type: frameRender.mime }));
+    const frameCanvas = new OffscreenCanvas(frameBitmap.width, frameBitmap.height);
+    const frameCtx = frameCanvas.getContext("2d");
+    frameCtx.drawImage(frameBitmap, 0, 0);
+    const pixels = frameCtx.getImageData(0, 0, 400, 240).data;
+    let glyphPixels = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      // Only text ink uses this dark blue; the frame behind it has an almost white fill.
+      if (pixels[i] < 30 && pixels[i + 1] < 95 && pixels[i + 2] > 80 && pixels[i + 2] < 145 && pixels[i + 3] === 255) glyphPixels++;
+    }
+    const frameBackgroundPixel = [...frameCtx.getImageData(390, 230, 1, 1).data];
+    const authoredBytes = await call("save");
+    const authoredAgain = await call("open", { name: "Authoring.figcraft", format: "figcraft" }, authoredBytes);
+    const textProof = {
+      frameId, textId, glyphPixels, frameBackgroundPixel, wrongKindRefused, oversizedRefused, emptyCreateRefused,
+      initial: createdText.layers.find(layer => layer.id === textId),
+      ended: updatedText.layers.find(layer => layer.id === textId),
+      saved: authoredAgain.layers.find(layer => layer.id === textId),
+      frame: authoredAgain.layers.find(layer => layer.id === frameId),
+    };
+
     const fig = await load("northstar.fig", "fig");
     let real = await load("Feather.Icons.v4.29.0.fig", "fig");
     const genuineIssues = real.issues;
@@ -93,7 +127,7 @@ test("real Chromium module worker edits, renders and saves FigCraft; parses two 
     if (nativeCopy.pageId !== real.pageId) nativeCopy = await call("page.select", { id: real.pageId });
     worker.terminate();
     return {
-      blank, authored, renamed, unlocked, undone, redone, reopened, png, pixel, renderLimits, fakeDesign,
+      blank, authored, renamed, unlocked, undone, redone, reopened, png, pixel, renderLimits, fakeDesign, textProof,
       rendered: { x: rendered.x, width: rendered.width, mime: rendered.mime },
       synthetic: { layers: fig.layers.length, issues: fig.issues, source: fig.sourceFormat },
       genuine: {
@@ -116,6 +150,24 @@ test("real Chromium module worker edits, renders and saves FigCraft; parses two 
   assert.deepEqual(observed.rendered, { x: 0, width: 128, mime: "image/png" });
   assert.equal(observed.reopened.layers[0].name, "Headless proof");
   assert(observed.renderLimits && observed.fakeDesign);
+  const proof = observed.textProof;
+  assert.match(proof.frameId, /^\d+$/);
+  assert.match(proof.textId, /^\d+$/);
+  assert(proof.glyphPixels > 200, "expected actual rasterized text glyph pixels");
+  assert.deepEqual(proof.frameBackgroundPixel, [244, 247, 255, 255]);
+  assert.equal(proof.initial.text.characters, "Editable original");
+  assert.equal(proof.initial.text.fontSize, 24);
+  assert.equal(proof.ended.text.characters, "Real Design text\nTwo lines");
+  assert.equal(proof.ended.text.fontSize, 36);
+  assert.equal(proof.ended.x, 24);
+  assert.equal(proof.saved.kind, "text");
+  assert.equal(proof.saved.parentId, proof.frameId);
+  assert.deepEqual(proof.saved.text, proof.ended.text);
+  assert.equal(proof.frame.kind, "frame");
+  assert.equal(proof.frame.width, 400);
+  assert.equal(proof.frame.height, 240);
+  assert.equal(proof.frame.fill, "#F4F7FF");
+  assert(proof.wrongKindRefused && proof.oversizedRefused && proof.emptyCreateRefused);
   assert(observed.synthetic.layers >= 3);
   assert(Array.isArray(observed.synthetic.issues));
   assert.equal(observed.synthetic.source, "fig");

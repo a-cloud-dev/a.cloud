@@ -6,8 +6,8 @@ FigCraft `engine`, `format`, `doc` and CPU `render` crates at v0.21.0
 HTML app, iframe, WebGL requirement, remote server connection, or second UI to embed.
 
 Initial scope: re-open FigCraft archives, import compatible Figma archives as separate native
-copies, traverse page/layer trees, rename and hide/lock layers, create/edit rectangles, undo/redo,
-render real PNGs and save FigCraft archives. Complex imported geometry is preserved and rendered
+copies, traverse page/layer trees, rename and hide/lock layers, create/edit rectangles, frames
+and editable text, undo/redo, render real PNGs and save FigCraft archives. Complex imported geometry is preserved and rendered
 by FigCraft, not recreated with HTML/SVG shapes in React. Imported content and any parser repairs
 or warnings remain visible to the caller. This is not a Figma full-fidelity or real-time parity claim.
 
@@ -38,10 +38,23 @@ Load `design-worker.js` as a module worker. One worker owns one session. Request
 - `open` args `{format:"figcraft"|"fig", name?:string}`, transfers original `bytes:ArrayBuffer`.
 - `new`, `snapshot`, `page.select {id}`, `layer.update {id,name?,visible?,locked?}`,
   `rectangle.create {parentId?,name?,x?,y?,width?,height?,fill?}`,
-  `rectangle.update {id,name?,x?,y?,width?,height?,rotation?,fill?}`, `undo`, `redo` return
+  `rectangle.update {id,name?,x?,y?,width?,height?,rotation?,fill?}`,
+  `frame.create {parentId?,name?,x?,y?,width?,height?,rotation?,fill?}`,
+  `frame.update {id,name?,x?,y?,width?,height?,rotation?,fill?}`,
+  `text.create {parentId?,name?,characters,x?,y?,rotation?,fontFamily?,fontSize?,fill?}`,
+  `text.update {id,name?,characters?,x?,y?,rotation?,fontFamily?,fontSize?,fill?}`,
+  `undo`, `redo` return
   `{name,pageId,pages,layers,issues,sourceFormat,canUndo,canRedo,createdId?}`.
   Layer IDs are decimal strings; IDs stay stable for native saves. A top-level layer has
   `parentId:null`. Layer geometry contains local coordinates and measured world `bounds`.
+  Text layers additionally return `text:{characters:string|null,fontFamily:string,fontSize:number}`.
+  A null value means the snapshot limit omitted that layer's characters, not that the source text
+  is empty. The snapshot can expose up to 512 KiB of text; direct editing accepts up to 16 KiB per
+  layer without replacing oversized imported content. New point text is auto-sized, defaults to
+  Inter at size 24, and accepts Unicode, tabs and line breaks. Its text box dimensions are not an
+  editable property in this version. Frames can contain other layers via their returned ID.
+  The local-authoring RPCs must be explicitly permitted and tested in a live worker before a host
+  exposes the tools during shared sessions.
 - `render` with no arguments fits the page. Explicit `{x,y,width,height,scale}` uses world origin,
   pixel dimensions and pixels per world unit. Output `{x,y,width,height,scale,pixelWidth,pixelHeight,
   mime:"image/png",bytes:ArrayBuffer}` uses world dimensions and transferred PNG bytes.

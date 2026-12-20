@@ -1,6 +1,7 @@
 import { lazy, Suspense, useReducer, useRef, useState, type KeyboardEvent } from 'react'
 import { router } from '@inertiajs/react'
 import { ArrowDownToLineIcon, ArrowLeftIcon, RefreshCwIcon, SaveIcon, UsersIcon } from 'lucide-react'
+import { canAuthorDesignTextAndFrames } from '@/apps/designEngine'
 import { PluginLogo } from '@/apps/icons'
 import { getBytes } from '@/http/bytes'
 import { urls, withQuery } from '@/http/url'
@@ -167,7 +168,7 @@ function ReadyWorkspace({ view, resource }: { view: PluginEditorPageView; resour
         <Callout tone="warning" title={t('design.importWarnings')}>{state.snapshot.issues.slice(0, 5).join(' · ')}</Callout>
       ) : null}
       <main id="main" className="flex min-h-0 min-w-0 flex-1">
-        <NativeDesignEditor snapshot={state.snapshot} render={state.render} readOnly={!canEdit} busy={state.busy || state.saving} selectedId={state.selection} onSelect={(selection) => patch({ selection })} run={run} />
+        <NativeDesignEditor snapshot={state.snapshot} render={state.render} readOnly={!canEdit} authoring={canAuthorDesignTextAndFrames(view.editor)} busy={state.busy || state.saving} selectedId={state.selection} onSelect={(selection) => patch({ selection })} run={run} />
       </main>
       {state.share ? <Suspense fallback={null}><ShareDialog entry={file} onClose={() => patch({ share: false })} /></Suspense> : null}
       {state.leave ? (

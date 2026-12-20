@@ -6,6 +6,7 @@ import { Button, IconButton } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Drawer } from '@/ui/Drawer'
 import { Icon } from '@/ui/Icon'
+import { Menu } from '@/ui/Menu'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { SegmentedControl } from '@/ui/SegmentedControl'
 import { LayersTree } from '@/ui/editor/LayersTree'
@@ -13,14 +14,16 @@ import { RowButton } from '@/ui/kit'
 import { isTypingTarget } from '@/ui/hooks/useHotkeys'
 import { EditorStatusBar, EditorToolBar, EditorWorkArea, EditorWorkspace } from '@/ui/editor/chrome/WorkspaceLayout'
 import { DesignCanvas } from './DesignCanvas'
+import { DesignTextDialog } from './DesignTextDialog'
 import { DesignInspector } from './DesignInspector'
-import { paintBox, rectEditable } from './geometry'
+import { paintBox, editableLayer, rectEditable } from './geometry'
 import type { DesignAction, DesignBounds, DesignPoint, DesignRender, DesignSnapshot, DesignTool, RunDesignAction } from './model'
 
 export type NativeDesignEditorProps = {
   snapshot: DesignSnapshot
   render: DesignRender | null
   readOnly: boolean
+  authoring?: boolean
   busy?: boolean
   selectedId: string | null
   onSelect: (id: string | null) => void
@@ -39,7 +42,10 @@ function glyph(kind: string) {
 const zoomSteps = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
 const origin = { x: 0, y: 0 }
 
+type TextDraft = { point: DesignPoint } | { id: string; characters: string }
+
 type UiState = {
+  draft: TextDraft | null
   tool: DesignTool
   panel: 'layers' | 'inspector' | null
   zoom: number
@@ -47,15 +53,16 @@ type UiState = {
   camera: DesignBounds | null
   failed: DesignAction['op'] | null
 }
-const initial: UiState = { tool: 'select', panel: null, zoom: 1, pan: origin, camera: null, failed: null }
+const initial: UiState = { tool: 'select', panel: null, zoom: 1, pan: origin, camera: null, failed: null, draft: null }
 function mergeUi(state: UiState, update: Partial<UiState>): UiState {
   return { ...state, ...update }
 }
 
-export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedId, onSelect, run }: NativeDesignEditorProps) {
+export function NativeDesignEditor({ snapshot, render, readOnly, authoring = false, busy, selectedId, onSelect, run }: NativeDesignEditorProps) {
   const t = useT()
-  const [{ tool, panel, zoom, pan, camera, failed }, patch] = useReducer(mergeUi, initial)
+  const [{ tool, panel, zoom, pan, camera, failed, draft }, patch] = useReducer(mergeUi, initial)
   const layersTrigger = useRef<HTMLButtonElement>(null)
+  const textTrigger = useRef<HTMLElement | SVGElement | null>(null)
   const inspectorTrigger = useRef<HTMLButtonElement>(null)
   const setTool = (tool: DesignTool) => patch({ tool })
   const setPanel = (panel: UiState['panel']) => patch({ panel })
@@ -76,18 +83,22 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
     patch({ zoom: direction === 1 ? zoomSteps.find((n) => n > zoom) ?? zoom : zoomSteps.findLast((n) => n < zoom) ?? zoom, camera: camera ?? paintBox(render) })
   }
 
-  function action(command: DesignAction) {
+  async function action(command: DesignAction) {
     if (busy || (readOnly && command.op !== 'page.select')) return
     patch({ failed: null, camera: camera ?? paintBox(render) })
-    void run(command).then((next) => {
+    try {
+      const next = await run(command)
       if (command.op === 'page.select') {
         onSelect(null)
         fit()
-      } else if (command.op === 'rectangle.create' && next?.createdId) {
+      } else if ((command.op === 'rectangle.create' || command.op === 'frame.create' || command.op === 'text.create') && next?.createdId) {
         onSelect(next.createdId)
         setTool('select')
       }
-    }).catch(() => patch({ failed: command.op }))
+      return next
+    } catch {
+      patch({ failed: command.op })
+    }
   }
 
   function keys(event: KeyboardEvent) {
@@ -105,9 +116,9 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
       else adjustZoom(key === '-' ? -1 : 1)
       return
     }
-    if (!panel && (key === 'v' || key === 'h' || (key === 'r' && editable))) {
+    if (!panel && (key === 'v' || key === 'h' || (key === 'r' && editable) || (authoring && editable && (key === 't' || key === 'f')))) {
       event.preventDefault()
-      setTool(key === 'v' ? 'select' : key === 'h' ? 'pan' : 'rectangle')
+      setTool(key === 'v' ? 'select' : key === 'h' ? 'pan' : key === 't' ? 'text' : key === 'f' ? 'frame' : 'rectangle')
     }
   }
 
@@ -154,9 +165,15 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
       </section>
     </div>
   )
-  const inspector = <DesignInspector layer={layer} canManage={editable} canRename={editable && !layer?.locked} canTransform={editable && rectEditable(layer, snapshot.layers)} onAction={action} />
+  const typedAuthoring = authoring && (layer?.kind === 'frame' || layer?.kind === 'text')
+  const inspector = <DesignInspector layer={layer} canManage={editable} canRename={editable && !layer?.locked}
+    canTransform={editable && (typedAuthoring ? editableLayer(layer, snapshot.layers) : rectEditable(layer, snapshot.layers))}
+    authoring={authoring} onAction={action} onEditText={(returnFocus) => {
+      textTrigger.current = returnFocus
+      if (layer?.text && layer.text.characters !== null) patch({ draft: { id: layer.id, characters: layer.text.characters } })
+    }} />
   const empty = !snapshot.layers.length && !busy
-  const selectedTool = readOnly && tool === 'rectangle' ? 'select' : tool
+  const selectedTool = (readOnly && tool !== 'pan') || (!authoring && (tool === 'text' || tool === 'frame')) ? 'select' : tool
 
   const toolbar = (
     <EditorToolBar label={t('design.workspace.tools')} className="gap-1 border-b border-border lg:grid lg:grid-cols-3">
@@ -178,6 +195,12 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
             { id: 'pan', label: t('design.workspace.pan'), icon: HandIcon, shortcut: 'H' },
           ]}
         />
+        {authoring && !readOnly ? <Menu align="center"
+          trigger={<IconButton small disabled={busy} icon={selectedTool === 'text' ? TypeIcon : selectedTool === 'frame' ? FrameIcon : PlusIcon} label={t('design.workspace.authoringTools')} />}
+          entries={[
+            { id: 'text', label: t('design.workspace.textTool'), icon: TypeIcon, shortcut: 'T', checked: selectedTool === 'text', onSelect: () => setTool('text') },
+            { id: 'frame', label: t('design.workspace.frameTool'), icon: FrameIcon, shortcut: 'F', checked: selectedTool === 'frame', onSelect: () => setTool('frame') },
+          ]} /> : null}
         <span aria-hidden className="mx-1 h-5 w-px bg-border" />
         <IconButton small icon={Undo2Icon} label={t('design.workspace.undo')} disabled={!editable || !snapshot.canUndo} onClick={() => action({ op: 'undo' })} />
         <IconButton small icon={Redo2Icon} label={t('design.workspace.redo')} disabled={!editable || !snapshot.canRedo} onClick={() => action({ op: 'redo' })} />
@@ -225,9 +248,9 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <DesignCanvas
             key={snapshot.pageId} snapshot={snapshot} render={render} selected={layer} tool={selectedTool}
-            editable={editable} zoom={zoom} pan={pan} fitBounds={camera ?? paintBox(render)} onPan={setPan} onSelect={onSelect} onAction={action}
+            editable={editable} authoring={authoring} onText={(point, returnFocus) => { textTrigger.current = returnFocus; patch({ draft: { point } }) }} zoom={zoom} pan={pan} fitBounds={camera ?? paintBox(render)} onPan={setPan} onSelect={onSelect} onAction={action}
           />
-          {empty && selectedTool !== 'rectangle' && selectedTool !== 'pan' ? (
+          {empty && selectedTool === 'select' ? (
             <div className="pointer-events-none absolute inset-0 grid place-items-center p-4">
               <div className="grid max-w-xs justify-items-center gap-2 text-center">
                 <Icon icon={FrameIcon} size={30} className="text-muted-foreground" />
@@ -242,6 +265,16 @@ export function NativeDesignEditor({ snapshot, render, readOnly, busy, selectedI
           ) : null}
         </div>
       </EditorWorkArea>
+      {draft && authoring && !readOnly ? (
+        <DesignTextDialog original={'id' in draft ? draft.characters : undefined} busy={busy}
+          onCloseAutoFocus={(event) => { event.preventDefault(); textTrigger.current?.focus(); textTrigger.current = null }}
+          onCancel={() => patch({ draft: null })} onSubmit={(characters) => {
+            const op = 'id' in draft
+              ? { op: 'text.update' as const, args: { id: draft.id, characters } }
+              : { op: 'text.create' as const, args: { ...draft.point, characters } }
+            void action(op).then((next) => { if (next) patch({ draft: null }) })
+          }} />
+      ) : null}
       {panel ? (
         <Drawer open onOpenChange={(open) => { if (!open) setPanel(null) }} title={panel === 'layers' ? layersLabel : propertiesLabel}
           side={panel === 'layers' ? 'left' : 'right'} className="gap-0 overflow-hidden p-0"

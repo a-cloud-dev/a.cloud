@@ -12,6 +12,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
+const MAX_AUTHORED_TEXT: usize = 16 * 1024;
+const MAX_SNAPSHOT_TEXT: usize = 512 * 1024;
 const MAX_FILE: usize = 32 * 1024 * 1024;
 const MAX_ARCHIVE_TOTAL: u64 = 128 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES: usize = 8_192;
@@ -99,6 +101,9 @@ struct LayerArgs {
     fill: Option<String>,
     visible: Option<bool>,
     locked: Option<bool>,
+    characters: Option<String>,
+    font_family: Option<String>,
+    font_size: Option<f64>,
 }
 
 impl LayerArgs {
@@ -136,6 +141,25 @@ impl LayerArgs {
         }
         if let Some(locked) = self.locked {
             values.insert("locked".into(), json!(locked));
+        }
+        if let Some(characters) = &self.characters {
+            if characters.len() > MAX_AUTHORED_TEXT
+                || characters
+                    .chars()
+                    .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+            {
+                return Err("Text must fit within 16 KiB and contain no control characters except tabs and line breaks.".into());
+            }
+            values.insert("characters".into(), json!(characters));
+        }
+        if let Some(family) = self.font_family.as_deref() {
+            values.insert("fontFamily".into(), json!(clean_name(family)?));
+        }
+        if let Some(size) = self.font_size {
+            if !(1.0..=512.0).contains(&size) {
+                return Err("Text size must be between 1 and 512.".into());
+            }
+            values.insert("fontSize".into(), json!(size));
         }
         Ok(values)
     }
@@ -236,6 +260,7 @@ impl Design {
             })
             .collect();
         let mut layers = Vec::new();
+        let mut text_left = MAX_SNAPSHOT_TEXT;
         let mut stack: Vec<_> = tree.paint_order().rev().collect();
         while let Some(id) = stack.pop() {
             let Some(node) = doc.node(id) else { continue };
@@ -250,14 +275,30 @@ impl Design {
                 PaintKind::Solid { color } => Some(color.with_alpha(paint.opacity).to_css_hex()),
                 _ => None,
             });
-            layers.push(json!({
+            let mut item = json!({
                 "id": id.to_string(), "parentId": node.parent.filter(|parent| *parent != page).map(|p| p.to_string()),
                 "kind": node.kind.type_name().to_ascii_lowercase(), "name": node.name,
                 "x": x, "y": y, "width": node.width, "height": node.height,
                 "visible": node.visible, "locked": node.locked,
                 "rotation": rotation_degrees(node.transform), "fill": fill,
                 "bounds": {"x": world.x0, "y": world.y0, "width": world.width(), "height": world.height()}
-            }));
+            });
+            if let NodeKind::Text(text) = &node.kind {
+                let characters = if text.characters.len() <= MAX_AUTHORED_TEXT
+                    && text.characters.len() <= text_left
+                {
+                    text_left -= text.characters.len();
+                    Some(text.characters.as_str())
+                } else {
+                    None
+                };
+                item["text"] = json!({
+                    "characters": characters,
+                    "fontFamily": text.style.font_family,
+                    "fontSize": text.style.font_size
+                });
+            }
+            layers.push(item);
             stack.extend(node.paint_order().rev());
         }
         let (undo, redo) = self.session.undo_depth();
@@ -290,71 +331,19 @@ impl Design {
                 };
             }
             "snapshot" => {}
-            "rectangle.create" => {
+            "rectangle.create" | "frame.create" | "text.create" => {
+                let kind = op
+                    .strip_suffix(".create")
+                    .ok_or("Unsupported layer type.")?;
                 let layer: LayerArgs = serde_json::from_value(args).map_err(|e| e.to_string())?;
-                if layer.id.is_some() {
-                    return Err("New rectangles cannot specify an ID.".into());
-                }
-                let doc = self.session.doc().map_err(|e| e.to_string())?;
-                if doc.node_count() >= MAX_NODES {
-                    return Err("This design has reached the layer limit.".into());
-                }
-                let page = self.session.page().map_err(|e| e.to_string())?;
-                let parent = layer
-                    .parent_id
-                    .as_deref()
-                    .map(node_id)
-                    .transpose()?
-                    .unwrap_or(page);
-                if parent != page && !self.layer_on_page(parent)?.kind.is_container() {
-                    return Err("The chosen parent cannot contain layers.".into());
-                }
-                let props = layer.props()?;
-                let created = run(
-                    &mut self.session,
-                    "node.create",
-                    &json!({
-                        "type": "rectangle", "parent": parent,
-                        "x": layer.x.unwrap_or(0.0), "y": layer.y.unwrap_or(0.0),
-                        "width": layer.width.unwrap_or(160.0), "height": layer.height.unwrap_or(96.0),
-                        "name": layer.name.as_deref().unwrap_or("Rectangle"), "props": props
-                    }),
-                )?;
-                let mut snapshot = self.snapshot()?;
-                snapshot["createdId"] = json!(created["id"].as_u64().map(|id| id.to_string()));
-                return Ok(snapshot);
+                return self.create_layer(kind, &layer);
             }
-            "rectangle.update" | "layer.update" => {
+            "rectangle.update" | "frame.update" | "text.update" | "layer.update" => {
+                let kind = op
+                    .strip_suffix(".update")
+                    .ok_or("Unsupported layer type.")?;
                 let layer: LayerArgs = serde_json::from_value(args).map_err(|e| e.to_string())?;
-                if layer.parent_id.is_some() {
-                    return Err("This action cannot reparent a layer.".into());
-                }
-                let id = node_id(layer.id.as_deref().ok_or("No layer selected.")?)?;
-                let node = self.layer_on_page(id)?;
-                let props = layer.props()?;
-                if op == "rectangle.update" {
-                    if !matches!(node.kind, NodeKind::Rectangle) {
-                        return Err(
-                            "Geometry editing is only available for rectangles in this version."
-                                .into(),
-                        );
-                    }
-                    if node.locked {
-                        return Err("Unlock the rectangle before changing its geometry.".into());
-                    }
-                }
-                if op == "layer.update"
-                    && props
-                        .keys()
-                        .any(|key| !matches!(key.as_str(), "name" | "visible" | "locked"))
-                {
-                    return Err("Use rectangle.update to edit rectangle geometry or fill.".into());
-                }
-                run(
-                    &mut self.session,
-                    "node.set",
-                    &json!({"id": id, "props": props}),
-                )?;
+                self.update_layer(kind, &layer)?;
             }
             "page.select" => {
                 let id = node_id(args["id"].as_str().ok_or("No page selected.")?)?;
@@ -369,6 +358,129 @@ impl Design {
             _ => return Err("Unsupported Design operation.".into()),
         }
         self.snapshot()
+    }
+
+    fn create_layer(&mut self, kind: &str, layer: &LayerArgs) -> Reply<Value> {
+        if layer.id.is_some() {
+            return Err("A new layer cannot specify an ID.".into());
+        }
+        let doc = self.session.doc().map_err(|e| e.to_string())?;
+        if doc.node_count() >= MAX_NODES {
+            return Err("This design has reached the layer limit.".into());
+        }
+        let page = self.session.page().map_err(|e| e.to_string())?;
+        let parent = layer
+            .parent_id
+            .as_deref()
+            .map(node_id)
+            .transpose()?
+            .unwrap_or(page);
+        if parent != page {
+            let node = self.layer_on_page(parent)?;
+            if !node.kind.is_container() || node.locked {
+                return Err("The chosen parent cannot accept new layers.".into());
+            }
+        }
+        let mut props = layer.props()?;
+        let mut params = json!({
+            "type": kind, "parent": parent,
+            "x": layer.x.unwrap_or(0.0), "y": layer.y.unwrap_or(0.0),
+        });
+        if let Some(name) = layer.name.as_deref() {
+            params["name"] = json!(clean_name(name)?);
+        }
+        if kind == "text" {
+            if layer.width.is_some() || layer.height.is_some() {
+                return Err("This text tool sizes the layer to its contents.".into());
+            }
+            let characters = props
+                .remove("characters")
+                .ok_or("Enter text for the new layer.")?;
+            if !characters.as_str().is_some_and(|s| !s.trim().is_empty()) {
+                return Err("Enter text for the new layer.".into());
+            }
+            params["characters"] = characters;
+            props.entry("fontFamily").or_insert_with(|| json!("Inter"));
+            props.entry("fontSize").or_insert_with(|| json!(24));
+        } else {
+            if props
+                .keys()
+                .any(|k| matches!(k.as_str(), "characters" | "fontFamily" | "fontSize"))
+            {
+                return Err("Text properties apply only to text layers.".into());
+            }
+            let (width, height) = if kind == "frame" {
+                (480.0, 320.0)
+            } else {
+                (160.0, 96.0)
+            };
+            params["width"] = json!(layer.width.unwrap_or(width));
+            params["height"] = json!(layer.height.unwrap_or(height));
+            params["name"] = json!(layer.name.as_deref().unwrap_or(if kind == "frame" {
+                "Frame"
+            } else {
+                "Rectangle"
+            }));
+        }
+        params["props"] = json!(props);
+        let created = run(&mut self.session, "node.create", &params)?;
+        let mut snapshot = self.snapshot()?;
+        snapshot["createdId"] = json!(created["id"].as_u64().map(|id| id.to_string()));
+        Ok(snapshot)
+    }
+
+    fn update_layer(&mut self, kind: &str, layer: &LayerArgs) -> Reply<()> {
+        if layer.parent_id.is_some() {
+            return Err("This action cannot reparent a layer.".into());
+        }
+        let id = node_id(layer.id.as_deref().ok_or("No layer selected.")?)?;
+        let node = self.layer_on_page(id)?;
+        let props = layer.props()?;
+        let text_props = props
+            .keys()
+            .any(|k| matches!(k.as_str(), "characters" | "fontFamily" | "fontSize"));
+        let kind_matches = matches!(
+            (kind, &node.kind),
+            ("rectangle", NodeKind::Rectangle)
+                | ("frame", NodeKind::Frame)
+                | ("text", NodeKind::Text(_))
+        );
+        if kind == "layer" {
+            if props
+                .keys()
+                .any(|k| !matches!(k.as_str(), "name" | "visible" | "locked"))
+            {
+                return Err(
+                    "Use the layer's type-specific command to change its authoring properties."
+                        .into(),
+                );
+            }
+        } else {
+            if !kind_matches {
+                return Err("The selected layer does not match this authoring tool.".into());
+            }
+            if node.locked {
+                return Err("Unlock this layer before changing its authoring properties.".into());
+            }
+            if kind != "text" && text_props {
+                return Err("Text properties apply only to text layers.".into());
+            }
+            if kind == "text" && (layer.width.is_some() || layer.height.is_some()) {
+                return Err("This text tool does not edit the text box dimensions.".into());
+            }
+            if let NodeKind::Text(text) = &node.kind
+                && layer.characters.is_some()
+                && text.characters.len() > MAX_AUTHORED_TEXT
+            {
+                return Err("This imported text is larger than the direct editor limit; its original content is kept.".into());
+            }
+        }
+        run(
+            &mut self.session,
+            "node.set",
+            &json!({"id": id, "props": props}),
+        )?;
+        Ok(())
     }
 
     fn save(&self) -> Reply<Vec<u8>> {

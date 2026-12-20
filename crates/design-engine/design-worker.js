@@ -1,7 +1,7 @@
 import init, { DesignEngine } from "./acloud_design_engine.js";
 
 const maxFile = 32 * 1024 * 1024;
-const operations = new Set(["new", "snapshot", "rectangle.create", "rectangle.update", "layer.update", "page.select", "undo", "redo"]);
+const operations = new Set(["new", "snapshot", "rectangle.create", "rectangle.update", "frame.create", "frame.update", "text.create", "text.update", "layer.update", "page.select", "undo", "redo"]);
 let engine;
 let initializing;
 

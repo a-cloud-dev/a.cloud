@@ -24,6 +24,13 @@ function hasBounds(value: Record<string, unknown>): boolean {
   return [value.x, value.y, value.width, value.height].every((part) => typeof part === 'number' && Number.isFinite(part))
 }
 
+function isText(value: unknown): boolean {
+  return isRecord(value)
+    && (value.characters === null || (typeof value.characters === 'string' && value.characters.length <= 16_384))
+    && typeof value.fontFamily === 'string'
+    && typeof value.fontSize === 'number' && Number.isFinite(value.fontSize)
+}
+
 function isLayer(value: unknown): boolean {
   return isRecord(value) && hasBounds(value) && typeof value.id === 'string'
     && (typeof value.parentId === 'string' || value.parentId === null)
@@ -31,6 +38,7 @@ function isLayer(value: unknown): boolean {
     && typeof value.visible === 'boolean' && typeof value.locked === 'boolean'
     && typeof value.rotation === 'number' && Number.isFinite(value.rotation)
     && isRecord(value.bounds) && hasBounds(value.bounds)
+    && (value.text === undefined || isText(value.text))
     && (value.fill === undefined || value.fill === null || typeof value.fill === 'string')
 }
 
