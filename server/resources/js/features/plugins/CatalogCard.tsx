@@ -6,6 +6,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Icon } from '@/ui/Icon'
 import { StatusChip } from '@/ui/kit'
+import { ExtensionMark, extensionMarkUrl } from './ExtensionMark'
 
 type Props = {
   item: PluginCatalogItemView
@@ -29,7 +30,7 @@ export function CatalogCard({ item, busy, onInstall, onPreview }: Props) {
         ) : null}
         <header className="flex items-start gap-3 p-3">
           <Frame className="flex size-10 shrink-0 items-center justify-center text-muted-foreground">
-            {item.iconUrl ? <img src={item.iconUrl} alt="" width={24} height={24} className="size-6 object-contain" /> : <Icon icon={PuzzleIcon} size={20} />}
+            {extensionMarkUrl(item) ? <ExtensionMark item={item} size={24} /> : <Icon icon={PuzzleIcon} size={20} />}
           </Frame>
           <div className="min-w-0">
             <h2 className="break-words text-base font-semibold">{item.name}</h2>

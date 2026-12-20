@@ -1,0 +1,314 @@
+{
+  "registry": "https://github.com/a-cloud-dev/registry/blob/159e30bc3d7e617a9a96d4dbffbbf380e8eb62cc/index.json",
+  "registryDate": "2026-12-20",
+  "plugins": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins",
+  "extensions": [
+    {
+      "id": "docs-editor",
+      "name": "Docs Engine (.docx)",
+      "version": "2.0.0",
+      "description": "Full Rust/WASM Word Processor Engine for DOCX & DOCM — live collaboration, tracked changes, comments, tables, styles, and AI Companion.",
+      "descriptions": {
+        "en": "Edit DOCX and DOCM right in Drive. Work together on drafts, follow changes and comments, and format documents with tables and styles.",
+        "de": "Bearbeite DOCX und DOCM direkt in Drive. Arbeitet gemeinsam an Entwürfen, verfolgt Änderungen und Kommentare und formatiert Dokumente mit Tabellen und Stilen."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/docs-editor/icon-0.svg",
+      "screenshots": [
+        "media/docs-editor/screenshots-0.webp",
+        "media/docs-editor/screenshots-1.webp"
+      ],
+      "video": "media/docs-editor/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/docs-editor/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/docs-editor"
+    },
+    {
+      "id": "forms",
+      "name": "Forms & Surveys",
+      "version": "1.0.0",
+      "description": "Publicly shareable forms with one-way diode sync into Drive & Projects plus AI chart summaries.",
+      "descriptions": {},
+      "category": "productivity",
+      "author": "a.cloud",
+      "icon": "media/forms/icon-0.svg",
+      "screenshots": [],
+      "video": null,
+      "previewFromSource": false,
+      "notes": [],
+      "notesUrl": null,
+      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/forms"
+    },
+    {
+      "id": "github-projects",
+      "name": "GitHub for Projects",
+      "version": "1.0.0",
+      "description": "Sync GitHub pull requests, CI statuses and smart commits directly onto a.cloud Projects boards.",
+      "descriptions": {},
+      "category": "developer",
+      "author": "a.cloud",
+      "icon": "media/github-projects/icon-0.svg",
+      "screenshots": [],
+      "video": null,
+      "previewFromSource": false,
+      "notes": [],
+      "notesUrl": null,
+      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/github-projects"
+    },
+    {
+      "id": "diagrams",
+      "name": "Graphviz Diagrams",
+      "version": "1.1.0",
+      "description": "Edit Graphviz DOT diagrams with a live local preview and PNG export.",
+      "descriptions": {
+        "en": "Write Graphviz DOT and see the diagram update as you edit. Export a PNG for documents and presentations without sending the source to a rendering service.",
+        "de": "Schreibe Graphviz DOT und sieh beim Bearbeiten, wie sich das Diagramm verändert. Exportiere ein PNG für Dokumente und Präsentationen, ohne den Quelltext an einen Renderdienst zu senden."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/diagrams/icon-0.svg",
+      "screenshots": [
+        "media/diagrams/screenshots-0.webp",
+        "media/diagrams/screenshots-1.webp"
+      ],
+      "video": "media/diagrams/video-0.mp4",
+      "previewFromSource": false,
+      "notes": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-20",
+          "entries": {
+            "en": [
+              "Aligned the diagram editor controls with the shared a.cloud UI."
+            ],
+            "de": [
+              "Die Bedienelemente des Diagramm-Editors wurden an die gemeinsame a.cloud-Oberfläche angepasst."
+            ]
+          }
+        }
+      ],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/diagrams/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/diagrams"
+    },
+    {
+      "id": "markdown-pro",
+      "name": "Markdown Pro",
+      "version": "1.1.0",
+      "description": "React + TypeScript + Rust WASM split-pane Markdown editor plugin with outline, interactive tasklists, GFM tables, and persistent preferences.",
+      "descriptions": {
+        "en": "Write Markdown beside its live preview. Navigate by heading, tick task-list items, and edit tables without leaving Drive.",
+        "de": "Schreibe Markdown neben der Live-Vorschau. Springe zu Überschriften, hake Aufgaben ab und bearbeite Tabellen direkt in Drive."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/markdown-pro/icon-0.svg",
+      "screenshots": [
+        "media/markdown-pro/screenshots-0.webp",
+        "media/markdown-pro/screenshots-1.webp"
+      ],
+      "video": "media/markdown-pro/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/markdown-pro/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/markdown-pro"
+    },
+    {
+      "id": "paperless-ngx",
+      "name": "Paperless-ngx",
+      "version": "1.0.0",
+      "description": "Document archiving, OCR indexing, Drive virtual inbox mount and AI invoice lookup.",
+      "descriptions": {},
+      "category": "documents",
+      "author": "a.cloud",
+      "icon": "media/paperless-ngx/icon-0.svg",
+      "screenshots": [],
+      "video": null,
+      "previewFromSource": false,
+      "notes": [],
+      "notesUrl": null,
+      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/paperless-ngx"
+    },
+    {
+      "id": "pdf-editor",
+      "name": "PDF Engine (.pdf)",
+      "version": "1.0.0",
+      "description": "Full Rust/WASM PDF Viewer & Annotator Engine — fast page tiling, highlights, comments, form viewing, and instant Drive integration.",
+      "descriptions": {
+        "en": "Read PDFs in Drive, find passages, highlight text and leave comments. Browse thumbnails to reach a page without scrolling through the full file.",
+        "de": "Lies PDFs in Drive, finde Textstellen, markiere sie und hinterlasse Kommentare. Springe über Seitenminiaturen direkt zur richtigen Seite."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/pdf-editor/icon-0.svg",
+      "screenshots": [
+        "media/pdf-editor/screenshots-0.webp",
+        "media/pdf-editor/screenshots-1.webp"
+      ],
+      "video": "media/pdf-editor/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/pdf-editor/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/pdf-editor"
+    },
+    {
+      "id": "projects",
+      "name": "Projects",
+      "version": "2.1.0",
+      "description": "Kanban boards, backlogs, sprint roadmaps, team assignees, and Drive links — installable with 1 click.",
+      "descriptions": {
+        "en": "Track work from backlog to delivery. Organize issues on boards, plan sprints and roadmaps, and connect tasks to files in Drive.",
+        "de": "Verfolgt Arbeit vom Backlog bis zum Abschluss. Organisiert Tickets auf Boards, plant Sprints und Roadmaps und verknüpft Aufgaben mit Dateien in Drive."
+      },
+      "category": "engineering",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/projects/icon-0.svg",
+      "screenshots": [
+        "media/projects/screenshots-0.webp",
+        "media/projects/screenshots-1.webp"
+      ],
+      "video": "media/projects/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/projects/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/projects"
+    },
+    {
+      "id": "references",
+      "name": "References",
+      "version": "1.1.0",
+      "description": "A BibTeX literature library with source-preserving editing and citation tools.",
+      "descriptions": {
+        "en": "Keep a BibTeX library in Drive. Find and edit references, preserve the original source format, and copy citation keys into your work.",
+        "de": "Pflege deine BibTeX-Literaturdatenbank in Drive. Finde und bearbeite Quellen, behalte das ursprüngliche Dateiformat und kopiere Zitierschlüssel in deine Arbeit."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/references/icon-0.svg",
+      "screenshots": [
+        "media/references/screenshots-0.webp",
+        "media/references/screenshots-1.webp"
+      ],
+      "video": "media/references/video-0.mp4",
+      "previewFromSource": false,
+      "notes": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-20",
+          "entries": {
+            "en": [
+              "Aligned library editor controls with the shared a.cloud UI."
+            ],
+            "de": [
+              "Die Bedienelemente der Literaturdatenbank wurden an die gemeinsame a.cloud-Oberfläche angepasst."
+            ]
+          }
+        }
+      ],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/references/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/references"
+    },
+    {
+      "id": "sheets-editor",
+      "name": "Sheets Engine (.xlsx)",
+      "version": "2.0.0",
+      "description": "Full Rust/WASM Spreadsheet Engine for XLSX & XLSM — live collaboration, full formula engine, multi-sheet formatting, and AI Companion.",
+      "descriptions": {
+        "en": "Open XLSX and XLSM in Drive. Calculate with formulas, work across several sheets, and format tables together in the browser.",
+        "de": "Öffne XLSX und XLSM in Drive. Rechne mit Formeln, arbeite über mehrere Tabellenblätter hinweg und formatiere Tabellen gemeinsam im Browser."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/sheets-editor/icon-0.svg",
+      "screenshots": [
+        "media/sheets-editor/screenshots-0.webp",
+        "media/sheets-editor/screenshots-1.webp"
+      ],
+      "video": "media/sheets-editor/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/sheets-editor/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/sheets-editor"
+    },
+    {
+      "id": "slides-editor",
+      "name": "Slides Engine (.pptx)",
+      "version": "2.0.0",
+      "description": "Full Rust/WASM Presentation Engine for PPTX & PPTM — live collaboration, shapes, images, master layouts, SlideShow, and AI Companion.",
+      "descriptions": {
+        "en": "Build and edit PPTX and PPTM presentations in Drive. Arrange text, shapes and images, use master layouts, and present directly in the browser.",
+        "de": "Erstelle und bearbeite PPTX- und PPTM-Präsentationen in Drive. Ordne Texte, Formen und Bilder an, nutze Masterlayouts und präsentiere direkt im Browser."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/slides-editor/icon-0.svg",
+      "screenshots": [
+        "media/slides-editor/screenshots-0.webp",
+        "media/slides-editor/screenshots-1.webp"
+      ],
+      "video": "media/slides-editor/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/slides-editor/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/slides-editor"
+    },
+    {
+      "id": "tex",
+      "name": "TeX",
+      "version": "1.1.0",
+      "description": "Multi-file LaTeX projects in Drive with chapter tabs, project search, BibTeX and local PDF compilation.",
+      "descriptions": {
+        "en": "Write multi-file LaTeX projects in Drive. Switch between chapters, search your source, work with BibTeX, and compile a local PDF preview.",
+        "de": "Schreibe LaTeX-Projekte mit mehreren Dateien in Drive. Wechsle zwischen Kapiteln, durchsuche den Quelltext, nutze BibTeX und kompiliere eine lokale PDF-Vorschau."
+      },
+      "category": "editors",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/tex/icon-0.svg",
+      "screenshots": [
+        "media/tex/screenshots-0.webp",
+        "media/tex/screenshots-1.webp"
+      ],
+      "video": "media/tex/video-0.mp4",
+      "previewFromSource": false,
+      "notes": [
+        {
+          "version": "1.1.0",
+          "date": "2026-12-20",
+          "entries": {
+            "en": [
+              "Aligned LaTeX editor controls with the shared a.cloud UI."
+            ],
+            "de": [
+              "Die Bedienelemente des LaTeX-Editors wurden an die gemeinsame a.cloud-Oberfläche angepasst."
+            ]
+          }
+        }
+      ],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/tex/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/tex"
+    },
+    {
+      "id": "wiki",
+      "name": "Wiki",
+      "version": "2.1.0",
+      "description": "Spaces, collaborative Markdown pages, revision history, stars, and Drive attachments — installable with 1 click.",
+      "descriptions": {
+        "en": "Write a team handbook in shared spaces. Edit pages together, discuss decisions in comments, and revisit earlier versions when plans change.",
+        "de": "Schreibt euer Team-Handbuch in gemeinsamen Bereichen. Bearbeitet Seiten zusammen, besprecht Entscheidungen in Kommentaren und schaut bei Bedarf frühere Versionen nach."
+      },
+      "category": "knowledge",
+      "author": "a-cloud-dev/plugins",
+      "icon": "media/wiki/icon-0.svg",
+      "screenshots": [
+        "media/wiki/screenshots-0.webp",
+        "media/wiki/screenshots-1.webp"
+      ],
+      "video": "media/wiki/video-0.mp4",
+      "previewFromSource": true,
+      "notes": [],
+      "notesUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/wiki/CHANGELOG.md",
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/a167c0cc7ff23aeeaa199f2c5728eac5faf95038/plugins/wiki"
+    }
+  ]
+}

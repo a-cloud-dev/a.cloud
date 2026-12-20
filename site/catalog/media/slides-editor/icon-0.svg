@@ -1,0 +1,8 @@
+<ns0:svg xmlns:ns0="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <ns0:rect x="2" y="2" width="60" height="60" rx="17" fill="#FFF1DF" />
+  <ns0:rect x="11" y="14" width="42" height="32" rx="8" fill="#BA5B16" />
+  <ns0:rect x="17" y="20" width="30" height="19" rx="3" fill="#F0A459" />
+  <ns0:circle cx="25" cy="27" r="3" fill="#FFEACB" />
+  <ns0:path d="m18 38 9-7 5 4 7-7 7 10Z" fill="#FFE5BD" />
+  <ns0:path d="M25 51h14" stroke="#C56D2F" stroke-width="3.5" stroke-linecap="round" />
+</ns0:svg>

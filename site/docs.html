@@ -17,14 +17,14 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar">
 <a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">a.cloud</a>
-<button type="button" class="btn" id="lookup">Search docs <kbd>⌘ K</kbd></button><nav aria-label="Main"><a href="./#apps" class="hide-s">Apps</a><a href="docs.html" aria-current="page">Docs</a><a href="https://github.com/a-cloud-dev/a.cloud">GitHub</a></nav>
+<button type="button" class="btn" id="lookup">Search docs <kbd>⌘ K</kbd></button><nav aria-label="Main"><a href="./#apps" class="hide-s">Apps</a><a href="catalog/">App Store</a><a href="docs.html" aria-current="page">Docs</a><a href="https://github.com/a-cloud-dev/a.cloud">GitHub</a></nav>
 <button class="btn" type="button" data-theme-toggle>Theme</button>
 </header>
 <dialog id="doc-search" aria-labelledby="search-title">
 <form method="dialog"><strong id="search-title">Search the guide</strong><button class="btn" aria-label="Close search">Close</button></form>
 <input type="search" id="doc-query" aria-label="Search documentation" placeholder="Try Ollama, backup or WebDAV" autocomplete="off">
 <div id="matches" aria-live="polite"></div></dialog>
-<div class="docs"><aside><button id="contents" class="btn" aria-expanded="false" aria-controls="chapters">On this page ↓</button><nav id="chapters" aria-label="Documentation"><b>Start</b><a href="#start">Quick start</a><a href="#verify">Check your setup</a><a href="#traefik">Behind Traefik</a><a href="#settings">Settings</a><b>Use</b><a href="#clients">Connect your devices</a><a href="#nextcloud">Bring data from Nextcloud</a><a href="#search">How search works</a><a href="#office">Files and editors</a><a href="#agents">Assistant and MCP</a><b>Run</b><a href="#backup">Backup and restore</a><a href="#upgrade">Upgrade</a><a href="#mail">Mail</a><a href="#chat">Matrix chat</a><a href="#calls">Calls</a><a href="#sso">Single sign-on</a><a href="#storage">Where files live</a><b>Project</b><a href="#arch">How it is built</a><a href="#dev">Develop</a><a href="#limits">Known limits</a></nav></aside>
+<div class="docs"><aside><button id="contents" class="btn" aria-expanded="false" aria-controls="chapters">On this page ↓</button><nav id="chapters" aria-label="Documentation"><b>Start</b><a href="#start">Quick start</a><a href="#verify">Check your setup</a><a href="#traefik">Behind Traefik</a><a href="#settings">Settings</a><b>Use</b><a href="#clients">Connect your devices</a><a href="#nextcloud">Bring data from Nextcloud</a><a href="#search">How search works</a><a href="#office">Files and editors</a><a href="#extensions">Extensions</a><a href="#agents">Assistant and MCP</a><b>Run</b><a href="#backup">Backup and restore</a><a href="#upgrade">Upgrade</a><a href="#mail">Mail</a><a href="#chat">Matrix chat</a><a href="#calls">Calls</a><a href="#sso">Single sign-on</a><a href="#storage">Where files live</a><b>Project</b><a href="#arch">How it is built</a><a href="#dev">Develop</a><a href="#limits">Known limits</a></nav></aside>
 <main id="main">
 <div class="guide-intro">
 <span>Documentation / v0.5.1</span>
@@ -66,7 +66,10 @@ rclone copy nextcloud: acloud: --progress</code></pre>
 <p>Drive’s <strong>New</strong> menu only shows formats with an available editor. If a format is missing, ask an administrator to open the <strong>App Store</strong> from the app launcher and install the matching editor. Uploads do not depend on editor availability.</p>
 <p>In a folder, choose <strong>New → Template gallery</strong> when available. Pick a document, spreadsheet or presentation to make your own editable copy. You can also <a href="media/pitch-en.pptx" download>download the sample slide deck</a> and upload it to Files. Click a file name to open the editor. Back to Files returns to its folder.</p>
 <p>Use Ctrl K on Windows and Linux or ⌘ K on macOS to search for actions. In the editor this opens the command search. Companion keeps notes, tasks and your calendar close at hand.</p>
-<img loading="lazy" src="media/editor.webp" width="1440" height="900" alt="Example presentation open in the browser editor"><h2 id="agents">Assistant and MCP</h2>
+<img loading="lazy" src="media/editor.webp" width="1440" height="900" alt="Example presentation open in the browser editor"><h2 id="extensions">Extensions</h2>
+<p>Explore the <a href="catalog/">public App Store catalog</a> for extension details, demos and release notes. The catalog cannot install anything on your server.</p>
+<p>Sign in as an administrator on your own a.cloud instance, open <strong>App Store</strong> from the app launcher, and choose the extension to install. If your version does not have a launcher entry yet, use <strong>Admin → Store</strong>. The server verifies package signatures from the configured registry.</p>
+<h2 id="agents">Assistant and MCP</h2>
 <p>External providers can receive your prompts and workspace context. To keep model requests on your infrastructure, choose a local model and an endpoint you control.</p>
 <ol><li>Open <strong>Admin → AI &amp; MCP</strong> and enable the built-in assistant.</li>
 <li>Choose local Ollama, Ollama Cloud, an OpenAI-compatible API, Anthropic or Gemini. Enter the endpoint, model and credentials required by the provider.</li>
