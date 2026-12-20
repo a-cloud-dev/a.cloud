@@ -6,13 +6,12 @@ import { devicePixelRatio } from '@/ui/hooks/usePageRaster'
 import { useScrollBox, useScrollTo } from '@/ui/hooks/useScrollBox'
 import { useSubscription } from '@/ui/hooks/useSubscription'
 import { PAGE_GAP, layoutPages, pageAtOffset, visibleSlots } from '@/ui/editor/viewport/layout'
-import { useNarrow } from '@/ui/editor/chrome/SidePanel'
 import { PageFrame } from '@/ui/editor/viewport/PageFrame'
 import { TilePainter } from '@/ui/editor/viewport/TilePainter'
 import { ContentTextHint, ContentTextListFallback, ContentTextTargets, useContentTextMode } from './ContentTextMode'
 import { lineViewRect, type SourceLines } from './contentText'
 import { CropDragLayer } from './CropDragLayer'
-import { useCropDrag } from './cropDrag'
+import { setCompactCropHost, useCropDrag } from './cropDrag'
 import { FieldLayer } from './FieldLayer'
 import { editableTabStops, widgetsInReadingOrder, type NamedWidget } from './formWidgets'
 import { FindBar } from './FindBar'
@@ -62,9 +61,8 @@ export function PdfCanvas(context: AdapterContext) {
   const formScope = useId()
   const view = usePdfView(session)
   const contentText = useContentTextMode(context)
-  const narrow = useNarrow()
   const cropMode = useCropDrag(session)
-  const cropDrag = !narrow && !readOnly && cropMode?.revision === view.revision ? cropMode : null
+  const cropDrag = !readOnly && cropMode?.revision === view.revision ? cropMode : null
   const [{ listTicket, chosen }, pick] = useState<{ listTicket: SourceLines | null; chosen: string | null }>({ listTicket: null, chosen: null })
   const openList = (next: SourceLines | null) => pick((state) => ({ ...state, listTicket: next }))
   const setChosen = (next: string | null) => pick((state) => ({ ...state, chosen: next }))
@@ -166,6 +164,7 @@ export function PdfCanvas(context: AdapterContext) {
           ))}
         </div>
       </div>
+      <div ref={(element) => { setCompactCropHost(session, element) }} />
       {pending ? <TextPrompt title={t(pending.command === 'annot.note' ? 'office.pdf.noteTitle' : 'office.pdf.freeTextTitle')} label={t('office.pdf.text')} onSubmit={submit} onCancel={() => setPending(null)} /> : null}
     </div>
   )

@@ -8,8 +8,8 @@
     "**/ui/hooks/csp.ts"
   ],
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/prepare-pdf-ocr.mjs && vite",
+    "build": "node scripts/prepare-pdf-ocr.mjs && vite build",
     "typecheck": "tsc --noEmit",
     "test:wasm": "vitest run --config vitest.wasm.config.ts",
     "lint": "eslint . --max-warnings 0",
@@ -57,6 +57,8 @@
     "@inertiajs/core": "^3.11.0",
     "@inertiajs/react": "^3.11.0",
     "@tanstack/react-virtual": "^3.15.0",
+    "@tesseract.js-data/deu": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
     "chrono-node": "^2.10.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -83,7 +85,9 @@
     "rrule": "^2.8.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
-    "temporal-polyfill": "^1.0.9"
+    "temporal-polyfill": "^1.0.9",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

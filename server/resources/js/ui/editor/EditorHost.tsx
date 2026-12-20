@@ -75,7 +75,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const css = PX_PER_PT * zoom
   const layout = layoutPages(view.pages, css, box.width)
   const page = pageAtOffset(layout, box.top + box.height / 3) + 1
-  const context = { session, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel }
+  const context = { session, fileName: label, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel }
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="engine-editor">
       {trapped ? (

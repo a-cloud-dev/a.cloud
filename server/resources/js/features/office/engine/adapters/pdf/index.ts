@@ -1,7 +1,7 @@
 import type { EditorAdapter } from '@/ui/editor/adapter'
 import { Redo2Icon, Undo2Icon } from 'lucide-react'
 import { ICONS } from './icons'
-import { ContentTextTool } from './ContentTextDialog'
+import { PdfRibbonActions } from './PdfRibbonActions'
 import { PdfCanvas } from './PdfCanvas'
 import { Rail } from './Rail'
 import { Status } from './Status'
@@ -31,7 +31,7 @@ export const pdfAdapter: EditorAdapter = {
   extraWidth: 0,
   context: ['edit.copy', 'annot.highlight', 'annot.underline', 'annot.strikeout'],
   Canvas: PdfCanvas,
-  RibbonActions: ContentTextTool,
+  RibbonActions: PdfRibbonActions,
   Rail,
   Status,
 }

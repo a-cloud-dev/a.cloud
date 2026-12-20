@@ -9,6 +9,7 @@ export type ToolSpec = { id: string; icon: LucideIcon }
 
 export type AdapterContext = {
   session: EngineSession
+  fileName?: string
   readOnly: boolean
   collab: boolean
   format: FormatState

@@ -27,6 +27,8 @@ mod pdf_exec;
 #[cfg(feature = "pdf")]
 mod pdf_ids;
 #[cfg(feature = "pdf")]
+mod pdf_ocr_copy;
+#[cfg(feature = "pdf")]
 mod pdf_pages;
 #[cfg(feature = "pdf")]
 mod pdf_text;

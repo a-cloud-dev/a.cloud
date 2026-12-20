@@ -66,7 +66,7 @@ ENV PNPM_HOME=/pnpm
 ENV PATH=${PNPM_HOME}:${PATH}
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /src/server
-COPY server/package.json server/pnpm-lock.yaml ./
+COPY server/package.json server/pnpm-lock.yaml server/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=acloud-pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY server/ ./

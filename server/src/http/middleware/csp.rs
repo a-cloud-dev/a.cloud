@@ -6,6 +6,7 @@ use crate::config::CallsConfig;
 
 const NONCE_LENGTH: usize = 32;
 pub(super) const ASSET_PREFIX: &str = "/build/assets/";
+const PDF_OCR_PREFIX: &str = "/ocr/pdf/6.0.1/";
 const FONTS_PREFIX: &str = "/engine-fonts/";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const HSTS: &str = "max-age=31536000; includeSubDomains";
@@ -113,11 +114,16 @@ fn page_policy(nonce: &str, path: &str) -> String {
 }
 
 fn is_script_asset(path: &str) -> bool {
-    path.starts_with(ASSET_PREFIX) && path.ends_with(".js")
+    (path.starts_with(ASSET_PREFIX) && path.ends_with(".js"))
+        || matches!(
+            path.strip_prefix(PDF_OCR_PREFIX),
+            Some("worker.min.js" | "tesseract-core-lstm.wasm.js")
+        )
 }
 
 fn is_wasm_asset(path: &str) -> bool {
-    path.starts_with(ASSET_PREFIX) && path.ends_with(".wasm")
+    (path.starts_with(ASSET_PREFIX) && path.ends_with(".wasm"))
+        || path.strip_prefix(PDF_OCR_PREFIX) == Some("tesseract-core-lstm.wasm")
 }
 
 #[middleware]
@@ -157,7 +163,9 @@ pub async fn csp_headers(request: Request, next: Next) -> Response {
 #[middleware]
 pub async fn cache_build_assets(request: Request, next: Next) -> Response {
     let path = request.path();
-    let is_immutable = path.starts_with(ASSET_PREFIX) || path.starts_with(FONTS_PREFIX);
+    let is_immutable = path.starts_with(ASSET_PREFIX)
+        || path.starts_with(PDF_OCR_PREFIX)
+        || path.starts_with(FONTS_PREFIX);
     if let Some(response) = super::precompressed::answer(&request).await {
         return response;
     }
@@ -188,6 +196,16 @@ fn set_default(response: &mut Response, name: &'static str, value: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn versioned_ocr_worker_uses_the_self_only_asset_policy() {
+        assert!(is_script_asset("/ocr/pdf/6.0.1/worker.min.js"));
+        assert!(is_script_asset("/ocr/pdf/6.0.1/tesseract-core-lstm.wasm.js"));
+        assert!(is_wasm_asset("/ocr/pdf/6.0.1/tesseract-core-lstm.wasm"));
+        assert!(!is_script_asset("/ocr/other/worker.min.js"));
+        assert!(!is_script_asset("/ocr/pdf/6.0.1/other.js"));
+        assert!(!is_wasm_asset("/ocr/pdf/6.0.1/other.wasm"));
+    }
 
     #[test]
     fn only_tex_editor_can_submit_to_overleaf() {

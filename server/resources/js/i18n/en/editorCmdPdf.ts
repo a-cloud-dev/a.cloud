@@ -13,6 +13,8 @@ export const enEditorCmdPdf = {
   'editor.tab.Redact': 'Redact',
   'editor.cmd.contentText.lines': 'Read editable PDF lines',
   'editor.cmd.contentText.replaceLine': 'Edit existing PDF text',
+  'editor.cmd.ocr.scanRaster': 'Prepare scan for text recognition',
+  'editor.cmd.ocr.searchableCopy': 'Create searchable copy',
   'editor.cmd.select.text': 'Select Text',
   'editor.cmd.select.clear': 'Clear Selection',
   'editor.cmd.select.word': 'Select Word',

@@ -41,6 +41,7 @@ export function previewRect(page: NonNullable<ReturnType<typeof visualPage>>, ma
 }
 
 type DragMode = {
+  owner: string
   index: number
   revision: number
   page: NonNullable<ReturnType<typeof visualPage>>
@@ -79,4 +80,14 @@ export function cropChannel(session: EngineSession) {
 export function useCropDrag(session: EngineSession) {
   const { read, subscribe } = cropChannel(session)
   return useSyncExternalStore(subscribe, read, read)
+}
+
+
+const compactHosts = new WeakMap<EngineSession, HTMLDivElement>()
+export function setCompactCropHost(session: EngineSession, element: HTMLDivElement | null) {
+  if (element) compactHosts.set(session, element)
+  else compactHosts.delete(session)
+}
+export function compactCropHost(session: EngineSession) {
+  return compactHosts.get(session)
 }

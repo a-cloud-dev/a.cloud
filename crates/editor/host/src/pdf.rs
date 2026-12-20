@@ -182,7 +182,9 @@ impl Editor for PdfEditor {
     }
 
     fn run_remote(&mut self, id: &str, params: Value) -> Result<Outcome, EditorError> {
-        if crate::pdf_content_text::is_local_command(id) {
+        if crate::pdf_content_text::is_local_command(id)
+            || matches!(id, crate::pdf_ocr_copy::RASTER | crate::pdf_ocr_copy::COPY)
+        {
             return Err(EditorError::Refused(
                 "native PDF content commands are local only".into(),
             ));

@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Disclosure } from '@/ui/Disclosure'
 import { TextField } from '@/ui/Fields'
+import { later } from '@/ui/timers'
 import { ToolbarButton } from '@/ui/kit'
 import type { EngineSession } from '@/ui/editor/engine/session'
 import { runCommand } from '@/ui/editor/model/run'
@@ -71,7 +72,7 @@ function focusHeading(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true })
 }
 
-function CropPanel({ session, selection, state, dispatch, canCrop, canReset, allowDrag, close, panelId }: {
+function CropPanel({ session, selection, state, dispatch, canCrop, canReset, allowDrag, compact, close, panelId }: {
   session: EngineSession
   selection: Selection
   state: EditorState
@@ -79,6 +80,7 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
   canCrop: boolean
   canReset: boolean
   allowDrag: boolean
+  compact: boolean
   close: () => void
   panelId: string
 }) {
@@ -120,7 +122,7 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
       aria-labelledby={headingId}
       aria-busy={busy}
       data-testid="pdf-crop-panel"
-      className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
+      className={compact ? "max-h-56 shrink-0 space-y-2 overflow-y-auto border-t border-border bg-sidebar px-3 py-2" : "min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"}
       onSubmit={(event) => {
         event.preventDefault()
         void run()
@@ -138,7 +140,7 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
       </div>
       <p className="text-xs text-muted-foreground">{t(drawable ? 'office.pdf.cropDrag' : 'office.pdf.cropDragFallback')}</p>
       {!drawable ? <>
-        <Preview page={first} margins={fits && margins ? margins : ZERO} />
+        {!compact ? <Preview page={first} margins={fits && margins ? margins : ZERO} /> : null}
         {marginFields}
       </> : null}
       {!fits ? <Callout tone="warning">{t('office.pdf.cropInvalid')}</Callout> : null}
@@ -154,19 +156,26 @@ function CropPanel({ session, selection, state, dispatch, canCrop, canReset, all
   )
 }
 
-export function useCropMode({ session, view, readOnly, selected, narrow }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[]; narrow: boolean }) {
+export function useCropMode({ session, view, readOnly, selected, narrow, compact = false }: { session: EngineSession; view: PdfView; readOnly: boolean; selected: number[]; narrow: boolean; compact?: boolean }) {
   const t = useT()
   const panelId = useId()
-  const trigger = useRef<HTMLButtonElement>(null)
   const [selection, select] = useState<Selection | null>(null)
   const [loading, setLoading] = useState(false)
   const [state, dispatch] = useReducer(reduce, EMPTY)
   const channel = cropChannel(session)
-  const active = useCropDrag(session)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const attachTrigger = (element: HTMLButtonElement | null) => {
+    trigger.current = element
+    if (!element) later(() => {
+      if (!trigger.current && channel.read()?.owner === panelId) channel.set(null)
+    }, 0)
+  }
+  const drag = useCropDrag(session)
+  const active = drag?.owner === panelId
   const change = (next: Change) => {
     dispatch(next)
     const current = channel.read()
-    if (!current) return
+    if (current?.owner !== panelId) return
     if (next.type === 'edit') {
       const insets = marginsOf(next.draft)
       const rect = insets ? previewRect(current.page, insets) : null
@@ -176,7 +185,7 @@ export function useCropMode({ session, view, readOnly, selected, narrow }: { ses
     }
   }
   const close = () => {
-    channel.set(null)
+    if (channel.read()?.owner === panelId) channel.set(null)
     dispatch({ type: 'clear' })
     select(null)
     trigger.current?.focus({ preventScroll: true })
@@ -186,18 +195,18 @@ export function useCropMode({ session, view, readOnly, selected, narrow }: { ses
   const reset = commands.find((command) => command.id === 'page.resetCrop')
   if (readOnly || !crop?.enabled) return { action: null, panel: null }
   const open = async () => {
-    if (selection || loading || selected.length === 0) return
+    if (selection || loading || selected.length === 0 || channel.read()) return
     const revision = session.state().revision
     setLoading(true)
     try {
       const geometry = await session.window(GEOMETRY).catch(() => null)
-      if (revision !== session.state().revision) return
+      if (!trigger.current || revision !== session.state().revision || channel.read()) return
       const pages = isPdfView(geometry) ? geometry.pages : view.pages
       const metrics = selected.map((index) => pages[index] ?? view.pages[index])
-      const drawable = !narrow && selected.length === 1 ? visualPage(metrics[0]) : null
+      const drawable = (!narrow || compact) && selected.length === 1 ? visualPage(metrics[0]) : null
       if (drawable) {
         goToPage(session, selected[0])
-        channel.set({ index: selected[0], page: drawable, revision, rect: null, busy: false, close,
+        channel.set({ owner: panelId, index: selected[0], page: drawable, revision, rect: null, busy: false, close,
           stage: (insets) => change({ type: 'edit', draft: draftOf(insets) }) })
       }
       select({ pages: selected, metrics, revision })
@@ -207,7 +216,7 @@ export function useCropMode({ session, view, readOnly, selected, narrow }: { ses
     }
   }
   return {
-    action: <ToolbarButton ref={trigger} label={t('editor.cmd.page.crop')} text={t('office.pdf.cropShort')} icon={CropIcon} disabled={selected.length === 0} pressed={selection !== null} aria-expanded={selection !== null} aria-controls={selection ? panelId : undefined} aria-busy={loading} onClick={() => void open()} />,
-    panel: selection ? <CropPanel session={session} selection={selection} state={state} dispatch={change} canCrop={crop.enabled} canReset={reset?.enabled === true} allowDrag={!narrow && active !== null} close={close} panelId={panelId} /> : null,
+    action: <ToolbarButton ref={attachTrigger} label={t('editor.cmd.page.crop')} text={t('office.pdf.cropShort')} icon={CropIcon} disabled={selected.length === 0 || (drag !== null && !active)} pressed={selection !== null} aria-expanded={selection !== null} aria-controls={selection ? panelId : undefined} aria-busy={loading} onClick={() => void open()} />,
+    panel: selection ? <CropPanel session={session} selection={selection} state={state} dispatch={change} canCrop={crop.enabled} canReset={reset?.enabled === true} allowDrag={(!narrow || compact) && active} compact={compact} close={close} panelId={panelId} /> : null,
   }
 }
