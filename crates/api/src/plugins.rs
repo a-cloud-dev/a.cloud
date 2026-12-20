@@ -135,11 +135,26 @@ pub struct PluginEntityLinkView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PluginReleaseView {
+    pub version: String,
+    pub date: Option<String>,
+    pub entries: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct PluginCatalogItemView {
     pub id: String,
     pub name: String,
     pub version: String,
     pub description: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub descriptions: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub changelog: Option<Vec<PluginReleaseView>>,
     pub category: String,
     pub runtime: PluginRuntime,
     pub icon_url: Option<String>,
@@ -333,6 +348,7 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     PluginEntityLinksResponse::export_all(config)?;
     PluginMountsResponse::export_all(config)?;
     PluginEntityLinkView::export_all(config)?;
+    PluginReleaseView::export_all(config)?;
     PluginCatalogItemView::export_all(config)?;
     PluginRegistryView::export_all(config)?;
     PluginStoreView::export_all(config)?;

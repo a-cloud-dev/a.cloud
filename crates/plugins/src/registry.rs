@@ -1,4 +1,8 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+use crate::showcase::{PluginRelease, RegistryMedia};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8,6 +12,12 @@ pub struct RegistryPackageEntry {
     pub version: String,
     #[serde(default)]
     pub description: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub descriptions: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changelog: Vec<PluginRelease>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<RegistryMedia>,
     #[serde(default)]
     pub author: String,
     #[serde(default = "default_cat")]
@@ -55,7 +65,10 @@ pub use client::{FetchIndexResult, RegistryClient};
 #[cfg(feature = "runtime")]
 mod client {
     use super::RegistryPackageEntry;
+    use std::sync::Arc;
     use std::time::Duration;
+
+    use crate::catalog_media::CatalogMediaCache;
 
     use reqwest::StatusCode;
     use serde::Deserialize;
@@ -87,6 +100,7 @@ mod client {
     #[derive(Clone, Debug)]
     pub struct RegistryClient {
         client: reqwest::Client,
+        media: Arc<CatalogMediaCache>,
     }
 
     impl RegistryClient {
@@ -97,7 +111,10 @@ mod client {
                 .user_agent("a.cloud-store")
                 .build()
                 .map_err(|error| PluginError::Runtime(error.to_string()))?;
-            Ok(Self { client })
+            Ok(Self {
+                client,
+                media: Arc::new(CatalogMediaCache::default()),
+            })
         }
 
         pub async fn fetch_index(
@@ -218,8 +235,20 @@ mod client {
                 .map_err(|error| PluginError::InvalidPackage(error.to_string()))
         }
 
+        pub async fn catalog_media(
+            &self,
+            registry_id: &str,
+            public_key: &str,
+            entry: &RegistryPackageEntry,
+            asset: &str,
+        ) -> Result<Option<(&'static str, bytes::Bytes)>> {
+            self.media
+                .get(self, registry_id, public_key, entry, asset)
+                .await
+        }
+
         pub async fn download_package(&self, url: &str) -> Result<Vec<u8>> {
-            let response = self
+            let mut response = self
                 .client
                 .get(url)
                 .send()
@@ -231,16 +260,27 @@ mod client {
                     response.status()
                 )));
             }
-            let bytes = response
-                .bytes()
-                .await
-                .map_err(|error| PluginError::Runtime(error.to_string()))?;
-            if bytes.len() > MAX_PACKAGE_BYTES {
-                return Err(PluginError::InvalidPackage(
-                    "downloaded package exceeds 16 MiB limit".to_owned(),
-                ));
+            let too_large = || {
+                PluginError::InvalidPackage("downloaded package exceeds 16 MiB limit".to_owned())
+            };
+            if response
+                .content_length()
+                .is_some_and(|len| len > MAX_PACKAGE_BYTES as u64)
+            {
+                return Err(too_large());
             }
-            Ok(bytes.to_vec())
+            let mut bytes = Vec::new();
+            while let Some(chunk) = response
+                .chunk()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?
+            {
+                if chunk.len() > MAX_PACKAGE_BYTES.saturating_sub(bytes.len()) {
+                    return Err(too_large());
+                }
+                bytes.extend_from_slice(&chunk);
+            }
+            Ok(bytes)
         }
     }
 }

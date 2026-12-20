@@ -165,9 +165,9 @@ pub use plugins::{
     PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginDetailView,
     PluginEditorPageView, PluginEditorView, PluginEntityLinkView, PluginEntityLinksResponse,
     PluginGrantView, PluginMountView, PluginMountsResponse, PluginNavItem, PluginRegistryView,
-    PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse, PluginStatus,
-    PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
-    export_plugin_types,
+    PluginReleaseView, PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse,
+    PluginStatus, PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest,
+    UpdatePluginConfigRequest, export_plugin_types,
 };
 pub use projects::*;
 pub use projects_issue_requests::*;

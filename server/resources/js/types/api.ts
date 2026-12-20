@@ -752,7 +752,7 @@ export type PluginActionRequest = { action: string, payload: unknown, };
 
 export type PluginActionResponse = { ok: boolean, message: string | null, data: unknown, ui: unknown | null, };
 
-export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, category: string, runtime: PluginRuntime, iconUrl: string | null, screenshots: Array<string>, videoUrl: string | null, readmeUrl: string | null, homeUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
+export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, descriptions?: { [key in string]: string }, changelog?: Array<PluginReleaseView>, category: string, runtime: PluginRuntime, iconUrl: string | null, screenshots: Array<string>, videoUrl: string | null, readmeUrl: string | null, homeUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
 
 export type PluginConfigFieldType = "text" | "url" | "secret" | "boolean" | "folder_picker" | "select";
 
@@ -777,6 +777,8 @@ export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
 export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
+
+export type PluginReleaseView = { version: string, date: string | null, entries: { [key in string]: Array<string> }, };
 
 export type PluginRuntime = "wasm" | "http" | "builtin";
 

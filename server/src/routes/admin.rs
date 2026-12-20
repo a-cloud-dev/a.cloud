@@ -131,6 +131,10 @@ fn administration_system(route: &mut Router) {
         admin_store_registry::sync_registry,
     );
     route.get(
+        "/store/catalog/{registry}/{plugin}/media/{media}",
+        admin_store_registry::catalog_media,
+    );
+    route.get(
         "/store/catalog/{id}/readme",
         admin_store_registry::catalog_readme,
     );

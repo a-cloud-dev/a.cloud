@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { SearchAnswer, SearchHit } from '@/types/api'
 import { visibleApps } from '@/apps/registry'
-import { APP_GLYPHS } from '@/apps/icons'
+import { AppIcon } from '@/apps/icons'
 import { startIn } from '@/features/connect/light'
 import { call } from '@/http/client'
 import { withQuery } from '@/http/url'
@@ -64,7 +64,7 @@ export function Palette() {
   const apps: PaletteItem[] = matching(
     visibleApps(props.me?.isAdmin === true, props.calls, props.instance?.disabledApps, props.access)
       .filter((app) => accessStateFor(props.access, app.id).allowed)
-      .map((app) => ({ id: app.id, label: t(app.label), icon: APP_GLYPHS[app.id], onSelect: go(app.home) })),
+      .map((app) => ({ id: app.id, label: t(app.label), brand: <AppIcon app={app.id} size={16} />, onSelect: go(app.home) })),
     query,
   )
   const disabled = props.instance?.disabledApps ?? []

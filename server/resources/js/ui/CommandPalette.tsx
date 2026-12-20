@@ -5,7 +5,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './shadcn/dialog'
 
 export type PaletteAction = { id: string; label: string; icon: LucideIcon; onSelect: () => void }
-export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
+export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon; brand?: ReactNode; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
 export type PaletteGroup = { id: string; heading: string; items: readonly PaletteItem[] }
 
 type Props = {
@@ -43,7 +43,7 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
                       item.onSelect()
                     }}
                   >
-                    {item.icon ? glyph(item.icon, 16) : null}
+                    {item.brand ?? (item.icon ? glyph(item.icon, 16) : null)}
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.hint ? <span className="shrink-0 truncate text-xs text-muted-foreground">{item.hint}</span> : null}
                     {item.actions && item.actions.length > 0 ? (

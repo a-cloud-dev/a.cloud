@@ -1,32 +1,77 @@
-import { Icon, type LucideIcon } from '@/ui/Icon'
 import { cn } from '@/ui/cn'
-import { BlocksIcon, CalendarDaysIcon, FileTextIcon, FolderIcon, HouseIcon, LayoutDashboardIcon, MailIcon, SearchIcon, ShieldIcon, UserCogIcon, UsersIcon, MessagesSquareIcon, VideoIcon } from 'lucide-react'
-
-export const APP_GLYPHS = { home: HouseIcon, files: FolderIcon, calendar: CalendarDaysIcon, contacts: UsersIcon, meet: VideoIcon, chat: MessagesSquareIcon, wiki: FileTextIcon, projects: LayoutDashboardIcon, mail: MailIcon, store: BlocksIcon, admin: ShieldIcon, account: UserCogIcon, search: SearchIcon } as const satisfies Record<string, LucideIcon>
-
-export type AppId = keyof typeof APP_GLYPHS
+import accountLogo from './logos/account.svg'
+import adminLogo from './logos/admin.svg'
+import calendarLogo from './logos/calendar.svg'
+import chatLogo from './logos/chat.svg'
+import contactsLogo from './logos/contacts.svg'
+import filesLogo from './logos/files.svg'
+import homeLogo from './logos/home.svg'
+import mailLogo from './logos/mail.svg'
+import meetLogo from './logos/meet.svg'
+import searchLogo from './logos/search.svg'
+import storeLogo from './logos/store.svg'
 
 export function markUrl(): string {
   return '/favicon.svg?v=3'
 }
 
-const SUITE_PLUGIN_ICONS: Partial<Record<AppId, string>> = {
-  wiki: '/suite-plugins/wiki/assets/icon.svg',
+export const APP_LOGOS = {
+  account: accountLogo,
+  admin: adminLogo,
+  calendar: calendarLogo,
+  chat: chatLogo,
+  contacts: contactsLogo,
+  files: filesLogo,
+  home: homeLogo,
+  mail: mailLogo,
+  meet: meetLogo,
   projects: '/suite-plugins/projects/assets/icon.svg',
+  search: searchLogo,
+  store: storeLogo,
+  wiki: '/suite-plugins/wiki/assets/icon.svg',
+} as const
+
+export type AppId = keyof typeof APP_LOGOS
+
+const logoByApp = new Map<string, string>(Object.entries(APP_LOGOS))
+
+export function appLogoUrl(id: string): string | undefined {
+  return logoByApp.get(id)
+}
+
+export function pluginLogoUrl(id: string, provided?: string | null, builtin = false): string | undefined {
+  return provided || (builtin ? appLogoUrl(id) : undefined)
+}
+
+function BrandImage({ src, size, className }: { src: string; size: number; className?: string }) {
+  return (
+    <img src={src} alt="" width={size} height={size} className={cn('block flex-none object-contain', className)} />
+  )
 }
 
 export function AppIcon({ app, size = 24, className }: { app: AppId; size?: number; className?: string }) {
-  const asset = SUITE_PLUGIN_ICONS[app]
-  if (asset) {
-    return (
-      <span className={cn('inline-flex flex-none items-center justify-center', className)}>
-        <img src={asset} alt="" width={size} height={size} className="block object-contain" />
-      </span>
-    )
-  }
+  return <BrandImage src={APP_LOGOS[app]} size={size} className={className} />
+}
+
+export function PluginLogo({
+  id,
+  name,
+  iconUrl,
+  builtin,
+  size = 24,
+  className,
+}: { id: string; name: string; iconUrl?: string | null; builtin?: boolean; size?: number; className?: string }) {
+  const logo = pluginLogoUrl(id, iconUrl, builtin)
+  if (logo) return <BrandImage src={logo} size={size} className={className} />
+  const initial = name.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? '·'
   return (
-    <span className={cn('inline-flex flex-none text-primary', className)}>
-      <Icon icon={APP_GLYPHS[app]} size={size} />
+    <span
+      aria-hidden
+      data-logo-kind="placeholder"
+      className={cn('inline-grid flex-none place-items-center rounded-md bg-muted font-semibold leading-none text-muted-foreground', className)}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
+    >
+      {initial}
     </span>
   )
 }

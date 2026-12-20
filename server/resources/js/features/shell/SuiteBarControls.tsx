@@ -4,11 +4,9 @@ import { APPS, pluginSwitcherApps, visibleApps } from '@/apps/registry'
 import { AppIcon } from '@/apps/icons'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
-import { cn } from '@/ui/cn'
 import { accessStateFor } from '@/ui/useAccess'
 import { useAccountTheme } from '@/ui/hooks/theme'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
-import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 import { AppSwitcher, type SwitcherApp } from './AppSwitcher'
 import { toggleCompanion, toggleCompanionAi, useCompanionLast, useCompanionTab } from './companionState'
 import { Notifications } from './Notifications'
@@ -32,11 +30,7 @@ export function SuiteBarControls({ current }: { current: string }) {
         href: entry.home,
         label: t(entry.label),
         locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-        icon: (
-          <span className={cn('inline-flex *:text-inherit', SIGNAL_TEXT[APP_SIGNALS[entry.id] ?? 'indigo'])}>
-            <AppIcon app={entry.id} />
-          </span>
-        ),
+        icon: <AppIcon app={entry.id} />,
       }
     }),
     ...pluginSwitcherApps(props.pluginApps, props.access),

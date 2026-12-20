@@ -2,16 +2,18 @@ import { useReducer, useRef } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import { RefreshCwIcon, UploadIcon } from 'lucide-react'
 import type { PluginCatalogItemView, PluginStoreView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useLocale, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
+import { SelectField } from '@/ui/Fields'
 import { FilePicker } from '@/ui/FilePicker'
 import { Page } from '@/ui/Page'
 import { SearchField } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { CatalogCard } from './CatalogCard'
 import { PluginConfigDialog } from './PluginConfigDialog'
-import { PluginPreviewDialog } from './PluginPreviewDialog'
+import { PluginDetails } from './PluginDetails'
+import { categoryLabel, pluginDetailsUrl, pluginFromUrl } from './pluginShowcase'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
 import { StoreNav, storeSection } from './StoreNav'
@@ -21,40 +23,18 @@ import { currentSnapshot, initial, matches, merge, type State } from './storeSta
 
 export function ShopPage({ store }: { store: PluginStoreView }) {
   const t = useT()
-  const section = storeSection(usePage().url)
+  const locale = useLocale()
+  const { url } = usePage()
+  const section = storeSection(url)
   const [local, dispatch] = useReducer(merge, store, initial)
   const state = currentSnapshot(local, store)
   const patch = (values: Partial<State>) => dispatch({ values, store })
   const fileRef = useRef<HTMLInputElement>(null)
-  const previewAbort = useRef<AbortController | null>(null)
 
   const refresh = () => router.reload({ only: ['store', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
 
-  const closePreview = () => {
-    previewAbort.current?.abort()
-    previewAbort.current = null
-    patch({ preview: null, readme: null, readmeLoading: false, readmeFailed: false })
-  }
-
-  const openPreview = async (item: PluginCatalogItemView) => {
-    previewAbort.current?.abort()
-    if (!item.readmeUrl && !item.registryId) {
-      patch({ preview: item, readme: null, readmeLoading: false, readmeFailed: false })
-      return
-    }
-    const controller = new AbortController()
-    previewAbort.current = controller
-    patch({ preview: item, readme: null, readmeLoading: true, readmeFailed: false })
-    try {
-      const text = item.readmeUrl
-        ? await storeApi.fetchReadme(item.readmeUrl, controller.signal)
-        : await storeApi.catalogReadme(item.id, controller.signal)
-      patch({ readme: text, readmeLoading: false, readmeFailed: false })
-    } catch {
-      if (!controller.signal.aborted) {
-        patch({ readme: null, readmeLoading: false, readmeFailed: true })
-      }
-    }
+  const openPreview = (item: PluginCatalogItemView) => {
+    router.visit(pluginDetailsUrl(section.href, item), { preserveState: true })
   }
 
   const syncRegistry = async (registryId: string) => {
@@ -151,8 +131,10 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const collections = new Map(state.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
   const query = state.query.trim().toLocaleLowerCase()
   const cards = state.installed.filter((item) => item.builtin || !collections.has(item.id))
-  const installed = cards.filter((item) => matches(item, query))
-  const catalog = state.catalog.filter((item) => matches(item, query))
+  const installed = cards.filter((item) => matches(item, query, locale))
+  const categories = [...new Set(state.catalog.map((item) => item.category).filter(Boolean))]
+  const catalog = state.catalog.filter((item) => (!state.category || item.category === state.category) && matches(item, query, locale))
+  const detail = pluginFromUrl(url, state.installed, state.catalog)
   const firstParty = catalog.filter((item) => item.builtin)
   const registry = catalog.filter((item) => !item.builtin)
   const primaryRegistry = state.registries[0] ?? null
@@ -172,6 +154,28 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       {t('admin.store.syncCatalog')}
     </Button>
   ) : null
+
+  if (detail.requested) {
+    return (
+      <Page title={t('admin.store.title')}>
+        <div className="mx-auto w-full max-w-7xl">
+          <StoreNav compact />
+          {detail.item ? (
+            <PluginDetails
+              key={url}
+              item={detail.item}
+              backHref={section.href}
+              busy={state.busyId === detail.item.id}
+              canInstall={!detail.item.installed || detail.item.hasUpdate}
+              onInstall={(item) => void installFromCatalog(item)}
+            />
+          ) : (
+            <Card title={t('admin.store.details.unavailable')} actions={<Button href={section.href} variant="outlined">{t('admin.store.details.back')}</Button>} />
+          )}
+        </div>
+      </Page>
+    )
+  }
 
   return (
     <Page
@@ -193,7 +197,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
             <p className="mt-1 text-sm text-muted-foreground">{t('admin.store.lead')}</p>
           </div>
           {section.id !== 'registries' ? (
-            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
+            <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
               <SearchField
                 label={t('admin.store.search')}
                 placeholder={t('admin.store.search')}
@@ -202,6 +206,15 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
                 onChange={(value) => patch({ query: value })}
                 onClear={() => patch({ query: '' })}
               />
+              {section.id === 'catalog' && categories.length > 1 ? (
+                <SelectField label={t('admin.store.details.category')} value={state.category} onChange={(event) => patch({ category: event.target.value })}>
+                  <option value="">{t('admin.store.uncategorized')}</option>
+                  {categories.map((category) => {
+                    const label = categoryLabel(category)
+                    return <option key={category} value={category}>{label ? t(label) : category}</option>
+                  })}
+                </SelectField>
+              ) : null}
               {section.id === 'catalog' && state.catalog.length > 0 ? syncButton : null}
             </div>
           ) : null}
@@ -261,17 +274,6 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
           />
         ) : null}
       </div>
-
-      {state.preview ? (
-        <PluginPreviewDialog
-          key={state.preview.id}
-          item={state.preview}
-          readme={state.readme}
-          readmeLoading={state.readmeLoading}
-          readmeFailed={state.readmeFailed}
-          onClose={closePreview}
-        />
-      ) : null}
 
       {state.editing ? (
         <PluginConfigDialog

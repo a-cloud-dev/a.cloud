@@ -129,6 +129,9 @@ impl PluginManifest {
             name: self.name.clone(),
             version: self.version.clone(),
             description: self.description.clone(),
+            descriptions: (!self.descriptions.is_empty()).then(|| self.descriptions.clone()),
+            changelog: (!self.changelog.is_empty())
+                .then(|| self.changelog.iter().cloned().map(Into::into).collect()),
             category: self.category.clone(),
             runtime: self.runtime_enum(),
             icon_url,

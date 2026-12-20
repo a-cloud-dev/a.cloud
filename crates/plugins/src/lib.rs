@@ -1,5 +1,7 @@
 #[cfg(feature = "runtime")]
 pub mod capability;
+#[cfg(feature = "runtime")]
+mod catalog_media;
 pub mod error;
 #[cfg(feature = "runtime")]
 pub mod host_api;
@@ -15,6 +17,7 @@ mod manifest_views;
 pub mod package;
 pub mod registry;
 pub mod sdk;
+pub mod showcase;
 #[cfg(feature = "runtime")]
 mod slots;
 #[cfg(feature = "runtime")]

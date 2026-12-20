@@ -1,11 +1,12 @@
-import { BookOpenIcon, DownloadIcon, ExternalLinkIcon, PuzzleIcon, RefreshCwIcon } from 'lucide-react'
+import { DownloadIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 import type { PluginCatalogItemView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useLocale, useT } from '@/i18n'
 import { Frame, MediaFrame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { Icon } from '@/ui/Icon'
 import { StatusChip } from '@/ui/kit'
+import { categoryLabel, pluginDescription } from './pluginShowcase'
+import { PluginBrand } from './PluginBrand'
 
 type Props = {
   item: PluginCatalogItemView
@@ -16,56 +17,41 @@ type Props = {
 
 export function CatalogCard({ item, busy, onInstall, onPreview }: Props) {
   const t = useT()
+  const locale = useLocale()
   const hero = item.screenshots[0] ?? null
-  const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
+  const category = categoryLabel(item.category)
 
   return (
     <Card label={item.name} flush className="flex flex-col overflow-hidden *:grow">
       <div className="flex h-full flex-col">
-        {hero ? (
-          <Frame tone="muted" className="mx-3 mt-1 overflow-hidden">
-            <MediaFrame src={hero} alt="" className="aspect-video max-h-44 w-full rounded-none border-0 object-cover object-top" />
-          </Frame>
-        ) : null}
-        <header className="flex items-start gap-3 p-3">
-          <Frame className="flex size-10 shrink-0 items-center justify-center text-muted-foreground">
-            {item.iconUrl ? <img src={item.iconUrl} alt="" width={24} height={24} className="size-6 object-contain" /> : <Icon icon={PuzzleIcon} size={20} />}
-          </Frame>
+        <header className="flex items-center gap-3 px-3 pt-1 pb-3">
+          <PluginBrand item={item} />
           <div className="min-w-0">
-            <h2 className="break-words text-base font-semibold">{item.name}</h2>
-            <p className="text-xs text-muted-foreground">{t('admin.store.byPublisher', { author: item.author || 'a.cloud' })}</p>
+            <h4 className="m-0 break-words text-base font-semibold">{item.name}</h4>
+            <p className="m-0 text-xs text-muted-foreground">{t('admin.store.byPublisher', { author: item.author || 'a.cloud' })}</p>
           </div>
         </header>
-        <p className="px-3 pb-3 text-sm text-muted-foreground">{item.description}</p>
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 px-3 pb-3">
-          {item.category ? <StatusChip tone="neutral" label={item.category} /> : null}
+        {hero ? (
+          <Frame tone="muted" className="mx-3 mb-3 overflow-hidden">
+            <MediaFrame src={hero} alt="" className="aspect-video max-h-56 w-full rounded-none border-0 object-cover object-top" />
+          </Frame>
+        ) : null}
+        <p className="line-clamp-2 px-3 text-sm text-muted-foreground">{pluginDescription(item, locale)}</p>
+        <div className="mt-auto flex flex-wrap items-center gap-1.5 px-3 py-3">
+          {item.category ? <StatusChip tone="neutral" label={category ? t(category) : item.category} /> : null}
           <StatusChip tone="neutral" label={`v${item.version}`} />
-          <StatusChip tone="neutral" label={item.builtin ? t('admin.store.suitePlugin') : item.runtime} />
-          <StatusChip tone="neutral" label={`${t('admin.network.minZone')}: ${item.minZone}`} />
           {item.installed ? <StatusChip tone={item.enabled ? 'success' : 'neutral'} label={item.enabled ? t('admin.store.installedBadge') : t('admin.store.disabled')} /> : null}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border px-3 py-2">
-            {hasShowcase ? (
-            <Button variant="outlined" compact icon={BookOpenIcon} onClick={() => onPreview(item)}>
-                {t('admin.store.preview')}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border px-3 py-2">
+          <Button variant="text" compact onClick={() => onPreview(item)}>{t('admin.store.details')}</Button>
+          {item.installed && item.enabled && item.homeUrl ? (
+            <Button variant="tonal" compact icon={ExternalLinkIcon} href={item.homeUrl}>{t('admin.store.openApp')}</Button>
+          ) : null}
+          {!item.installed || item.hasUpdate ? (
+            <Button variant="filled" compact icon={item.hasUpdate ? RefreshCwIcon : DownloadIcon} disabled={busy} onClick={() => onInstall(item)}>
+              {item.hasUpdate ? t('admin.store.update') : t('admin.store.install')}
             </Button>
-            ) : null}
-            {item.installed && item.enabled && item.homeUrl ? (
-            <Button variant="tonal" compact icon={ExternalLinkIcon} href={item.homeUrl}>
-                {t('admin.store.openApp')}
-            </Button>
-            ) : null}
-            {!item.installed || item.hasUpdate ? (
-            <Button
-                variant="filled"
-                compact
-                icon={item.hasUpdate ? RefreshCwIcon : DownloadIcon}
-                disabled={busy}
-                onClick={() => onInstall(item)}
-              >
-                {item.hasUpdate ? t('admin.store.update') : t('admin.store.install')}
-            </Button>
-            ) : null}
+          ) : null}
         </div>
       </div>
     </Card>

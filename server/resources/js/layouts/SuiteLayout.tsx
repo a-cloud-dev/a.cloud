@@ -6,9 +6,7 @@ import { APPS, appForPath, pluginSwitcherApps, suiteBottom, visibleApps } from '
 import { AppIcon, markUrl } from '@/apps/icons'
 import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
-import { cn } from '@/ui/cn'
 import { accessStateFor } from '@/ui/useAccess'
-import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
@@ -24,11 +22,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
       href: entry.home,
       label: t(entry.label),
       locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-      icon: (
-        <span className={cn('inline-flex *:text-inherit', SIGNAL_TEXT[APP_SIGNALS[entry.id] ?? 'indigo'])}>
-          <AppIcon app={entry.id} />
-        </span>
-      ),
+      icon: <AppIcon app={entry.id} />,
     }
   }
   const { Nav, Search, Contribute, Extras } = app

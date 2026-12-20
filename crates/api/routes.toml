@@ -16,13 +16,14 @@
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
 "PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
 "PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
-"GET /app-store" = { page = "plugins/Store", props = "store: PluginStoreView; ?view=installed|registries", access = "admin" }
+"GET /app-store" = { page = "plugins/Store", props = "store: PluginStoreView; ?view=installed|registries&app=&source=", access = "admin" }
 "GET /admin/store" = { redirect = "/app-store", access = "admin" }
 "GET /admin/store/{id}" = { returns = "PluginDetailView (installed plugin details, grants, config values and zone policy)", access = "admin" }
 "POST /admin/store/{id}/install" = { input = "InstallPluginRequest", returns = "PluginCatalogItemView (newly installed plugin)", access = "admin" }
 "POST /admin/store/upload" = { returns = "PluginCatalogItemView (uploaded and verified .acpkg plugin)", access = "admin" }
 "POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "PluginRegistryView (added plugin registry)", access = "admin" }
 "POST /admin/store/registries/{id}/sync" = { returns = "PluginStoreView (synced plugin store snapshot)", access = "admin" }
+"GET /admin/store/catalog/{registry}/{plugin}/media/{media}" = { returns = "verified image or video from a registry package", access = "admin" }
 "GET /admin/store/catalog/{id}/readme" = { returns = "String (cached catalog plugin README markdown)", access = "admin" }
 "PUT /admin/plugins/{id}/enabled" = { input = "TogglePluginRequest", returns = "PluginCatalogItemView (toggled plugin state)", access = "admin" }
 "PUT /admin/plugins/{id}/config" = { input = "UpdatePluginConfigRequest", returns = "PluginDetailView (updated plugin config and zone exposure policy)", access = "admin" }

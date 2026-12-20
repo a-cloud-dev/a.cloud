@@ -5,6 +5,7 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
+use acloud_plugins::showcase::validate_showcase;
 use acloud_plugins::{FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry};
 use axum::Extension;
 use laravel::http::{StatusCode, header};
@@ -148,6 +149,54 @@ pub async fn catalog_readme(
         .into_response())
 }
 
+pub async fn catalog_media(
+    Authenticated(_account): Authenticated<Account>,
+    Params((registry_id, plugin_id, media)): Params<(String, String, String)>,
+    cloud: Inject<Cloud>,
+    manager: Inject<PluginManager>,
+) -> Result<Response> {
+    let not_found = || Failure::from(laravel::abort(404));
+    let registry = cloud
+        .plugins
+        .list_registries()
+        .await?
+        .into_iter()
+        .find(|row| {
+            row.id == registry_id && row.enabled && !row.public_key_ed25519.trim().is_empty()
+        })
+        .ok_or_else(not_found)?;
+    let entries = serde_json::from_value::<Vec<RegistryPackageEntry>>(registry.cached_index_json)
+        .map_err(|_| not_found())?;
+    let item = entries
+        .into_iter()
+        .find(|item| item.id == plugin_id)
+        .ok_or_else(not_found)?;
+    let (mime, asset) = manager
+        .registry()
+        .catalog_media(&registry.id, &registry.public_key_ed25519, &item, &media)
+        .await
+        .map_err(map_error)?
+        .ok_or_else(not_found)?;
+    Ok((
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "private, no-store"),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox",
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        asset,
+    )
+        .into_response())
+}
+
+fn local_url(url: &str) -> bool {
+    url.starts_with('/') && !url.starts_with("//") && !url.contains('\\')
+}
+
 pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
     let plugin_count = row
         .cached_index_json
@@ -182,20 +231,57 @@ pub fn catalog_from_registries(
                 .readme_url
                 .as_ref()
                 .map(|_| format!("/admin/store/catalog/{}/readme", entry.id));
-            let icon_url = existing
-                .and_then(|e| e.icon_url.clone())
-                .or_else(|| entry.icon_url.filter(|u| u.starts_with('/')));
-            let screenshots = entry
-                .screenshots
-                .into_iter()
-                .filter(|u| u.starts_with('/'))
-                .collect();
-            let video_url = entry.video_url.filter(|u| u.starts_with('/'));
+            let media_url =
+                |asset: &str| format!("/admin/store/catalog/{}/{}/media/{asset}", reg.id, entry.id);
+            let safe_id = acloud_plugins::manifest::valid_plugin_id(&entry.id);
+            let media = entry
+                .media
+                .as_ref()
+                .filter(|_| safe_id && reg.enabled && !reg.public_key_ed25519.trim().is_empty());
+            let installed_is_current = existing.filter(|item| item.version == entry.version);
+            let icon_url = installed_is_current
+                .and_then(|item| item.icon_url.clone())
+                .or_else(|| {
+                    media
+                        .and_then(|set| set.icon.as_ref())
+                        .map(|_| media_url("logo"))
+                })
+                .or_else(|| entry.icon_url.filter(|url| local_url(url)));
+            let screenshots = if let Some(item) =
+                installed_is_current.filter(|item| !item.screenshots.is_empty())
+            {
+                item.screenshots.clone()
+            } else if let Some(set) = media.filter(|set| !set.screenshots.is_empty()) {
+                (0..set.screenshots.len().min(10))
+                    .map(|index| media_url(&format!("screenshot-{index}")))
+                    .collect()
+            } else {
+                entry
+                    .screenshots
+                    .into_iter()
+                    .filter(|url| local_url(url))
+                    .collect()
+            };
+            let video_url = installed_is_current
+                .and_then(|item| item.video_url.clone())
+                .or_else(|| {
+                    media
+                        .and_then(|set| set.video.as_ref())
+                        .map(|_| media_url("video"))
+                })
+                .or_else(|| entry.video_url.filter(|url| local_url(url)));
+            let valid_metadata = validate_showcase(&entry.descriptions, &entry.changelog).is_ok();
+            let descriptions =
+                (valid_metadata && !entry.descriptions.is_empty()).then_some(entry.descriptions);
+            let changelog = (valid_metadata && !entry.changelog.is_empty())
+                .then(|| entry.changelog.into_iter().map(Into::into).collect());
             catalog.push(PluginCatalogItemView {
                 id: entry.id,
                 name: entry.name,
                 version: entry.version.clone(),
                 description: entry.description,
+                descriptions,
+                changelog,
                 category: entry.category,
                 runtime: match entry.runtime.as_str() {
                     "http" => PluginRuntime::Http,

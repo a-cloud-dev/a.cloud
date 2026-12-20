@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acloud_api::{
-    NetworkZoneView, PluginCatalogItemView, PluginDetailView, PluginGrantView, PluginRuntime,
-    PluginStatus, PluginStoreView, ZoneSummary,
+    NetworkZoneView, PluginCatalogItemView, PluginDetailView, PluginGrantView, PluginReleaseView,
+    PluginRuntime, PluginStatus, PluginStoreView, ZoneSummary,
 };
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot};
@@ -11,6 +11,12 @@ use acloud_plugins::PluginManifest;
 
 use crate::http::Result;
 use crate::http::handlers::admin_store_registry::{catalog_from_registries, registry_view};
+
+type NativeRelease = (
+    &'static str,
+    Option<&'static str>,
+    &'static [(&'static str, &'static [&'static str])],
+);
 
 type SuitePluginEntry = (
     &'static str,
@@ -23,6 +29,8 @@ type SuitePluginEntry = (
     Option<&'static str>,
     Option<&'static str>,
     Option<&'static str>,
+    &'static [(&'static str, &'static str)],
+    &'static [NativeRelease],
 );
 
 const SUITE_PLUGINS: [SuitePluginEntry; 2] = include!("suite_plugins.in");
@@ -97,6 +105,8 @@ pub fn installed_view(record: &InstalledPlugin, present_keys: &[String]) -> Plug
         name: record.id.clone(),
         version: record.version.clone(),
         description: String::new(),
+        descriptions: None,
+        changelog: None,
         category: "other".to_owned(),
         runtime: PluginRuntime::Wasm,
         icon_url: None,
@@ -127,8 +137,20 @@ pub fn native_suite_view(
     enabled: Option<bool>,
     snapshot: &ZoneSnapshot,
 ) -> Option<PluginCatalogItemView> {
-    let (id, name, category, desc, version, icon, shots, video, readme, home) =
-        SUITE_PLUGINS.iter().find(|entry| entry.0 == id)?;
+    let (
+        id,
+        name,
+        category,
+        desc,
+        version,
+        icon,
+        shots,
+        video,
+        readme,
+        home,
+        descriptions,
+        changelog,
+    ) = SUITE_PLUGINS.iter().find(|entry| entry.0 == id)?;
     Some(suite_item_view(
         enabled,
         snapshot,
@@ -137,6 +159,8 @@ pub fn native_suite_view(
             name,
             category,
             desc,
+            descriptions,
+            changelog,
             version,
             author: "a-cloud-dev/plugins",
             icon_url: Some((*icon).to_owned()),
@@ -160,6 +184,8 @@ fn builtin_views(disabled_apps: &[String], snapshot: &ZoneSnapshot) -> Vec<Plugi
                     name,
                     category,
                     desc,
+                    descriptions: &[],
+                    changelog: &[],
                     version: env!("CARGO_PKG_VERSION"),
                     author: "a.cloud",
                     icon_url: None,
@@ -178,6 +204,8 @@ struct SuiteItemSpec<'a> {
     name: &'a str,
     category: &'a str,
     desc: &'a str,
+    descriptions: &'a [(&'static str, &'static str)],
+    changelog: &'a [NativeRelease],
     version: &'a str,
     author: &'a str,
     icon_url: Option<String>,
@@ -202,6 +230,30 @@ fn suite_item_view(
         name: spec.name.to_owned(),
         version: spec.version.to_owned(),
         description: spec.desc.to_owned(),
+        descriptions: (!spec.descriptions.is_empty()).then(|| {
+            spec.descriptions
+                .iter()
+                .map(|(locale, description)| ((*locale).to_owned(), (*description).to_owned()))
+                .collect()
+        }),
+        changelog: (!spec.changelog.is_empty()).then(|| {
+            spec.changelog
+                .iter()
+                .map(|(version, date, translated)| PluginReleaseView {
+                    version: (*version).to_owned(),
+                    date: date.map(str::to_owned),
+                    entries: translated
+                        .iter()
+                        .map(|(locale, entries)| {
+                            (
+                                (*locale).to_owned(),
+                                entries.iter().map(|entry| (*entry).to_owned()).collect(),
+                            )
+                        })
+                        .collect(),
+                })
+                .collect()
+        }),
         category: spec.category.to_owned(),
         runtime: PluginRuntime::Builtin,
         icon_url: spec.icon_url,

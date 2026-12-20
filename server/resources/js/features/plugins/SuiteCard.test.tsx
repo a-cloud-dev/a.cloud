@@ -2,34 +2,14 @@ import { expect, test, vi } from 'vitest'
 import type { PluginCatalogItemView } from '@/types/api'
 import { renderWithTheme } from '@/ui/iconAudit'
 import { CatalogCard } from './CatalogCard'
-import { PluginPreviewDialog } from './PluginPreviewDialog'
+import { PluginDetails } from './PluginDetails'
+import { pluginDescription, pluginDetailsUrl, pluginFromUrl, releaseNotes } from './pluginShowcase'
 import { SuiteCard } from './SuiteCard'
 
 vi.mock('@inertiajs/react', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
   router: { visit: vi.fn(), reload: vi.fn() },
   usePage: () => ({ url: '/app-store', props: { locale: 'en' } }),
-}))
-
-vi.mock('@/ui/Dialog', () => ({
-  Dialog: ({
-    title,
-    description,
-    children,
-    actions,
-  }: {
-    title: string
-    description?: string
-    children?: React.ReactNode
-    actions?: React.ReactNode
-  }) => (
-    <div>
-      <h2>{title}</h2>
-      {description ? <p>{description}</p> : null}
-      {children}
-      {actions}
-    </div>
-  ),
 }))
 
 const samplePlugin: PluginCatalogItemView = {
@@ -61,7 +41,7 @@ const samplePlugin: PluginCatalogItemView = {
   slots: [],
 }
 
-test('renders first-party plugin card with hero screenshot, video badge, and preview action', () => {
+test('renders first-party plugin card with hero screenshot, video badge, and details action', () => {
   const html = renderWithTheme(
     <SuiteCard
       item={samplePlugin}
@@ -82,46 +62,40 @@ test('renders first-party plugin card with hero screenshot, video badge, and pre
   expect(html).toContain('href="/projects"')
 })
 
-test('switches between screenshot gallery, demo video, and README in PluginPreviewDialog', () => {
-  const videoOnly: PluginCatalogItemView = { ...samplePlugin, screenshots: [] }
-  const readmeOnly: PluginCatalogItemView = { ...samplePlugin, screenshots: [], videoUrl: null }
-
-  const galleryHtml = renderWithTheme(
-    <PluginPreviewDialog
-      item={samplePlugin}
-      readme={'# Projects\n\nIntegrated boards and sprints.'}
-      readmeLoading={false}
-      readmeFailed={false}
-      onClose={vi.fn()}
-    />,
+test('renders real screenshot and video entries in a shareable plugin detail view', () => {
+  const overview = renderWithTheme(
+    <PluginDetails item={samplePlugin} backHref="/app-store" busy={false} canInstall={false} onInstall={vi.fn()} />,
   )
-  expect(galleryHtml).toContain('Projects')
-  expect(galleryHtml).toContain('1 / 2')
-  expect(galleryHtml).toContain('/suite-plugins/projects/docs/board.webp')
+  expect(overview).toContain('Projects')
+  expect(overview).toContain('1 / 2')
+  expect(overview).toContain('/suite-plugins/projects/docs/board.webp')
+  expect(overview).toContain('Demo video')
+  expect(overview).toContain('href="/app-store"')
+  expect(overview).toContain('href="/projects"')
 
-  const videoHtml = renderWithTheme(
-    <PluginPreviewDialog
-      item={videoOnly}
-      readme={null}
-      readmeLoading={false}
-      readmeFailed={false}
-      onClose={vi.fn()}
-    />,
+  const video = renderWithTheme(
+    <PluginDetails item={{ ...samplePlugin, screenshots: [] }} backHref="/app-store" busy={false} canInstall={false} onInstall={vi.fn()} />,
   )
-  expect(videoHtml).toContain('<video')
-  expect(videoHtml).toContain('/suite-plugins/projects/docs/demo.mp4')
+  expect(video).toContain('<video')
+  expect(video).toContain('/suite-plugins/projects/docs/demo.mp4')
+})
 
-  const readmeHtml = renderWithTheme(
-    <PluginPreviewDialog
-      item={readmeOnly}
-      readme={'# Projects\n\nIntegrated boards and sprints.'}
-      readmeLoading={false}
-      readmeFailed={false}
-      onClose={vi.fn()}
-    />,
-  )
-  expect(readmeHtml).toContain('Integrated boards and sprints.')
-  expect(readmeHtml).toContain('href="/projects"')
+test('localizes details and release entries, with sensible fallback', () => {
+  const description = { en: 'Track issues', de: 'Tickets verfolgen' }
+  const translations = { en: ['Track issues'], de: ['Tickets verfolgen'] }
+  expect(pluginDescription({ ...samplePlugin, descriptions: description }, 'de-DE')).toBe('Tickets verfolgen')
+  expect(pluginDescription({ ...samplePlugin, descriptions: { 'de-DE': 'Tickets verfolgen', en: 'Track issues' } }, 'de')).toBe('Tickets verfolgen')
+  expect(pluginDescription({ ...samplePlugin, descriptions: description }, 'fr')).toBe('Track issues')
+  expect(pluginDescription(samplePlugin, 'de')).toBe(samplePlugin.description)
+  expect(releaseNotes(translations, 'de-AT')).toEqual(translations.de)
+})
+
+test('keeps app links unambiguous across registry and first-party packages', () => {
+  const registry = { ...samplePlugin, builtin: false, registryId: 'legacy' }
+  const url = pluginDetailsUrl('/app-store?view=installed', samplePlugin)
+  expect(pluginFromUrl(url, [registry, samplePlugin], []).item).toBe(samplePlugin)
+  expect(pluginFromUrl(pluginDetailsUrl('/app-store', registry), [samplePlugin], [registry]).item).toBe(registry)
+  expect(pluginFromUrl('/app-store?app=missing', [samplePlugin], []).requested).toBe(true)
 })
 
 test('keeps the original project workspace and previous collections accessible on one card', () => {

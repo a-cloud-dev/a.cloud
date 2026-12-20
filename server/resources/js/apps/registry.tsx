@@ -2,11 +2,9 @@ import { Suspense, lazy, type ComponentType } from 'react'
 import type { Translator, MessageKey } from '@/i18n'
 import type { BottomItem, SwitcherApp } from '@/features/shell'
 import type { AccessContextView, PluginNavItem } from '@/types/api'
-import { Icon } from '@/ui/Icon'
 import { accessStateFor } from '@/ui/useAccess'
 import { NavSlot } from './NavSlot'
-import type { AppId } from './icons'
-import { CalendarDaysIcon, HardDriveIcon, HouseIcon, MailIcon, MessageSquareIcon, PuzzleIcon } from 'lucide-react'
+import { AppIcon, PluginLogo, type AppId } from './icons'
 
 export type SuiteApp = {
   id: AppId
@@ -47,11 +45,11 @@ const AccountNav = lazySlot(() => import('@/features/account/light').then((m) =>
 
 export function suiteBottom(path: string, t: Translator, counts: { mail?: number; chat?: number } = {}): BottomItem[] {
   return [
-    { href: '/home', icon: HouseIcon, label: t('home.title'), active: path === '/home' },
-    { href: '/files', icon: HardDriveIcon, label: t('app.files'), active: path.startsWith('/files') },
-    { href: '/calendar', icon: CalendarDaysIcon, label: t('app.calendar'), active: path.startsWith('/calendar') },
-    { href: '/mail', icon: MailIcon, label: t('app.mail'), active: path.startsWith('/mail'), count: counts.mail },
-    { href: '/chat', icon: MessageSquareIcon, label: t('app.chat'), active: path.startsWith('/chat'), count: counts.chat },
+    { href: '/home', icon: <AppIcon app="home" size={20} />, label: t('home.title'), active: path === '/home' },
+    { href: '/files', icon: <AppIcon app="files" size={20} />, label: t('app.files'), active: path.startsWith('/files') },
+    { href: '/calendar', icon: <AppIcon app="calendar" size={20} />, label: t('app.calendar'), active: path.startsWith('/calendar') },
+    { href: '/mail', icon: <AppIcon app="mail" size={20} />, label: t('app.mail'), active: path.startsWith('/mail'), count: counts.mail },
+    { href: '/chat', icon: <AppIcon app="chat" size={20} />, label: t('app.chat'), active: path.startsWith('/chat'), count: counts.chat },
   ]
 }
 
@@ -101,13 +99,7 @@ export function pluginSwitcherApps(
         href: plugin.href,
         label: plugin.name,
         locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-        icon: plugin.iconUrl ? (
-          <img src={plugin.iconUrl} alt="" width={24} height={24} className="size-6 object-contain" />
-        ) : (
-          <span className="inline-flex flex-none text-primary">
-            <Icon icon={PuzzleIcon} size={24} />
-          </span>
-        ),
+        icon: <PluginLogo id={plugin.id} name={plugin.name} iconUrl={plugin.iconUrl} />,
       }
     })
 }

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::showcase::{PluginRelease, validate_showcase};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkSection {
@@ -143,6 +144,10 @@ pub struct PluginManifest {
     #[serde(default)]
     pub description: String,
     #[serde(default)]
+    pub descriptions: BTreeMap<String, String>,
+    #[serde(default)]
+    pub changelog: Vec<PluginRelease>,
+    #[serde(default)]
     pub author: String,
     #[serde(default = "default_min_acloud")]
     pub min_acloud: String,
@@ -224,7 +229,7 @@ impl PluginManifest {
                 "http runtime requires http_endpoint".to_owned(),
             ));
         }
-        Ok(())
+        validate_showcase(&self.descriptions, &self.changelog)
     }
 }
 

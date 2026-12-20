@@ -9,6 +9,7 @@ use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
 use crate::package::{build_acpkg, sha256_hex, sign_bytes, verify_and_extract};
 use crate::registry::RegistryPackageEntry;
+use crate::showcase::{RegistryMedia, preview_mime};
 
 #[derive(Clone, Debug)]
 pub struct BuiltPackage {
@@ -163,11 +164,41 @@ pub fn build_signed_registry_index(
             .readme
             .as_ref()
             .map(|_| format!("{clean_base}/{plugin_id}/README.md"));
+        let asset = |path: &str, kind: &str| {
+            preview_mime(path).is_some_and(|mime| mime.starts_with(kind))
+                && extracted.files.contains_key(path)
+        };
+        let media = RegistryMedia {
+            icon: extracted
+                .manifest
+                .icon
+                .clone()
+                .filter(|path| asset(path, "image/")),
+            screenshots: extracted
+                .manifest
+                .screenshots
+                .iter()
+                .filter(|path| asset(path, "image/"))
+                .take(10)
+                .cloned()
+                .collect(),
+            video: extracted
+                .manifest
+                .video
+                .clone()
+                .filter(|path| asset(path, "video/")),
+        };
+        let media =
+            (media.icon.is_some() || !media.screenshots.is_empty() || media.video.is_some())
+                .then_some(media);
         packages.push(RegistryPackageEntry {
             id: extracted.manifest.id,
             name: extracted.manifest.name,
             version: extracted.manifest.version,
             description: extracted.manifest.description,
+            descriptions: extracted.manifest.descriptions,
+            changelog: extracted.manifest.changelog,
+            media,
             category: extracted.manifest.category,
             runtime: extracted.manifest.runtime,
             author: extracted.manifest.author,
@@ -255,6 +286,65 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
 mod tests {
     use super::*;
     use crate::package::verify_signature;
+
+    #[test]
+    #[expect(clippy::expect_used)]
+    fn publishes_localized_showcase_from_signed_package() {
+        let dir = tempfile::tempdir().expect("package directory");
+        let file = dir.path().join("visual-2.0.0.acpkg");
+        let manifest = r#"
+id = "visual"
+name = "Visual"
+version = "2.0.0"
+description = "Fallback"
+icon = "assets/visual.svg"
+screenshots = ["docs/board.webp", "docs/absent.webp"]
+video = "docs/demo.mp4"
+
+[descriptions]
+en = "Browse the board"
+de = "Das Board ansehen"
+
+[[changelog]]
+version = "2.0.0"
+date = "2024-02-29"
+
+[changelog.entries]
+en = ["New board"]
+de = ["Neues Board"]
+"#;
+        let bytes = build_acpkg(
+            manifest,
+            Some(b"\0asm\x01\0\0\0"),
+            &[
+                ("assets/visual.svg", b"<svg/>"),
+                ("docs/board.webp", b"picture"),
+                ("docs/demo.mp4", b"video"),
+            ],
+        )
+        .expect("package");
+        fs::write(&file, &bytes).expect("save package");
+        let key = SigningKey::from_bytes(&[13_u8; 32]);
+        let (index, json, signature) =
+            build_signed_registry_index("Test", "https://example.test/packages", &[file], &key)
+                .expect("index");
+        verify_signature(json.as_bytes(), &index.public_key_ed25519, &signature)
+            .expect("index signature");
+        let entry = &index.packages[0];
+        let media = entry.media.as_ref().expect("preview references");
+        assert_eq!(media.path("logo"), Some("assets/visual.svg"));
+        assert_eq!(media.path("screenshot-0"), Some("docs/board.webp"));
+        assert_eq!(media.path("screenshot-1"), None);
+        assert_eq!(media.path("video"), Some("docs/demo.mp4"));
+        assert_eq!(entry.descriptions["de"], "Das Board ansehen");
+        assert_eq!(entry.changelog[0].entries["de"], ["Neues Board"]);
+        verify_and_extract(
+            &bytes,
+            Some(&entry.sha256),
+            Some((&index.public_key_ed25519, &entry.signature_ed25519)),
+        )
+        .expect("package signature");
+    }
 
     #[test]
     fn scaffolds_packs_signs_and_builds_registry_index() {

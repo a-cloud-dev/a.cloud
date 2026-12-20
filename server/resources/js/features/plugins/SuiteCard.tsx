@@ -1,12 +1,14 @@
-import { BookOpenIcon, ExternalLinkIcon, PlayCircleIcon, Settings2Icon, Trash2Icon } from 'lucide-react'
+import { ExternalLinkIcon, PlayCircleIcon, Settings2Icon, Trash2Icon } from 'lucide-react'
 import type { PluginCatalogItemView } from '@/types/api'
-import { useT } from '@/i18n'
+import { useLocale, useT } from '@/i18n'
 import { Frame, MediaFrame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import { Icon } from '@/ui/Icon'
 import { StatusChip } from '@/ui/kit'
+import { PluginBrand } from './PluginBrand'
+import { pluginDescription } from './pluginShowcase'
 
 type Props = {
   item: PluginCatalogItemView
@@ -20,20 +22,16 @@ type Props = {
 
 export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview }: Props) {
   const t = useT()
+  const locale = useLocale()
   const managed = item.builtin ? collection : item
-  const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
   const hero = item.screenshots[0] ?? null
   const isFirstParty = item.builtin && item.author === 'a-cloud-dev/plugins'
 
   return (
     <Card
       title={item.name}
-      description={item.description}
-      actions={
-        item.iconUrl ? (
-          <img src={item.iconUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-sm object-contain" />
-        ) : undefined
-      }
+      description={pluginDescription(item, locale)}
+      actions={<PluginBrand item={item} />}
     >
       <div className="flex flex-col gap-3">
         {hero ? (
@@ -70,11 +68,7 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {hasShowcase ? (
-              <Button variant="outlined" compact icon={BookOpenIcon} onClick={() => onPreview(item)}>
-                {t('admin.store.preview')}
-              </Button>
-            ) : null}
+            <Button variant="outlined" compact onClick={() => onPreview(item)}>{t('admin.store.details')}</Button>
             {item.enabled && item.homeUrl ? (
               <Button variant="tonal" compact icon={ExternalLinkIcon} href={item.homeUrl}>
                 {t('admin.store.openApp')}

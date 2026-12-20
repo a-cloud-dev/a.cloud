@@ -1,6 +1,7 @@
 """Install pinned native source plugins before building a.cloud."""
 
 import argparse
+from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -31,6 +32,70 @@ def opt_rust(value):
     return "None" if value is None else f"Some({json.dumps(value, ensure_ascii=False)})"
 
 
+def localized(value, predicate):
+    return (
+        isinstance(value, dict)
+        and len(value) <= 16
+        and all(
+            re.fullmatch(r"[a-z]{2,3}(?:-[a-zA-Z0-9]{2,8})*", locale)
+            and len(locale) <= 20
+            and predicate(translation)
+            for locale, translation in value.items()
+        )
+    )
+
+
+def valid_text(value, limit):
+    return (
+        isinstance(value, str)
+        and value.strip()
+        and len(value) <= limit
+        and all(char == "\n" or char.isprintable() for char in value)
+    )
+
+
+def valid_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def showcase(manifest, name):
+    descriptions = manifest.get("descriptions", {})
+    if not localized(descriptions, lambda value: valid_text(value, 2000)):
+        raise ValueError(f"Invalid descriptions for {name}")
+    changelog = manifest.get("changelog", [])
+    if not isinstance(changelog, list) or len(changelog) > 30:
+        raise ValueError(f"Invalid changelog for {name}")
+    versions = set()
+    for release in changelog:
+        if not isinstance(release, dict):
+            raise ValueError(f"Invalid changelog release for {name}")
+        version = release.get("version")
+        released = release.get("date")
+        entries = release.get("entries")
+        if (
+            not valid_text(version, 32)
+            or any(char.isspace() for char in version)
+            or version in versions
+            or (released is not None and not valid_date(released))
+            or not entries
+            or not localized(
+                entries,
+                lambda value: isinstance(value, list)
+                and 0 < len(value) <= 25
+                and all(valid_text(entry, 500) for entry in value),
+            )
+        ):
+            raise ValueError(f"Invalid changelog release for {name}")
+        versions.add(version)
+    return descriptions, changelog
+
+
 def collect(directory, name, version):
     plugin = directory / "plugins" / name
     definition = plugin / "native.toml"
@@ -44,6 +109,7 @@ def collect(directory, name, version):
     base_meta = tuple(manifest[k] for k in ("id", "name", "category", "description", "version"))
     if not all(isinstance(v, str) and v.isprintable() for v in base_meta):
         raise ValueError(f"Invalid metadata for {name}")
+    descriptions, changelog = showcase(manifest, name)
     home = manifest.get("home")
     if home is not None and (not isinstance(home, str) or not home.startswith("/")):
         raise ValueError(f"Invalid home route for {name}: {home!r}")
@@ -105,17 +171,37 @@ def collect(directory, name, version):
         "video_url": video_url,
         "readme_url": readme_url,
         "home_url": home,
+        "descriptions": descriptions,
+        "changelog": changelog,
     }
     return files, meta
 
 
+def rust_str(value):
+    return json.dumps(value, ensure_ascii=False)
+
+
+def rust_map(items, value):
+    pairs = ", ".join(f"({rust_str(key)}, {value(item)})" for key, item in sorted(items.items()))
+    return f"&[{pairs}]"
+
+
+def rust_strings(items):
+    return "&[" + ", ".join(map(rust_str, items)) + "]"
+
+
 def format_row(meta):
-    base = ", ".join(json.dumps(s, ensure_ascii=False) for s in meta["base"])
-    icon = json.dumps(meta["icon_url"], ensure_ascii=False)
-    shots = ", ".join(json.dumps(s, ensure_ascii=False) for s in meta["screenshots"])
+    base = ", ".join(rust_str(s) for s in meta["base"])
+    descriptions = rust_map(meta["descriptions"], rust_str)
+    changelog = ", ".join(
+        f"({rust_str(release['version'])}, {opt_rust(release.get('date'))}, "
+        f"{rust_map(release['entries'], rust_strings)})"
+        for release in meta["changelog"]
+    )
     return (
-        f"({base}, {icon}, &[{shots}], "
-        f"{opt_rust(meta['video_url'])}, {opt_rust(meta['readme_url'])}, {opt_rust(meta['home_url'])})"
+        f"({base}, {rust_str(meta['icon_url'])}, {rust_strings(meta['screenshots'])}, "
+        f"{opt_rust(meta['video_url'])}, {opt_rust(meta['readme_url'])}, {opt_rust(meta['home_url'])}, "
+        f"{descriptions}, &[{changelog}])"
     )
 
 

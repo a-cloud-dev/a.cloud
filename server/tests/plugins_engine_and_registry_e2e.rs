@@ -3,9 +3,13 @@
 mod support;
 
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
+use acloud_core::plugins::PluginRegistry;
+use acloud_plugins::sdk::{build_signed_registry_index, generate_keypair_hex, parse_signing_key};
 use acloud_plugins::{build_acpkg, sign_bytes, verify_signature};
 use laravel::testing::prelude::*;
 
@@ -126,6 +130,150 @@ async fn modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_cs
     assert_collection_crud(&app, admin.user.id).await;
 }
 
+#[laravel::test(app = plugin_app)]
+async fn catalog_shows_verified_packaged_logo_before_install(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let member = support::member(&app, "member", false).await;
+    let (secret, public_key) = generate_keypair_hex();
+    let signer = parse_signing_key(&secret).expect("signer");
+    let manifest = r#"
+id = "visual"
+name = "Visual"
+version = "1.0.0"
+description = "Fallback"
+icon = "assets/visual.svg"
+screenshots = ["docs/board.webp"]
+
+[descriptions]
+de = "Visuelles Arbeiten"
+en = "Visual workspace"
+
+[[changelog]]
+version = "1.0.0"
+date = "2024-02-29"
+
+[changelog.entries]
+de = ["Erste Version"]
+en = ["First release"]
+"#;
+    let svg = b"<svg xmlns='http://www.w3.org/2000/svg'/>";
+    let screenshot = b"fixture picture";
+    let bytes = build_acpkg(
+        manifest,
+        Some(b"\0asm\x01\0\0\0"),
+        &[("assets/visual.svg", svg), ("docs/board.webp", screenshot)],
+    )
+    .expect("package");
+    let temp = tempfile::tempdir().expect("package directory");
+    let file = temp.path().join("visual.acpkg");
+    std::fs::write(&file, &bytes).expect("write package");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("listener");
+    let base = format!("http://{}", listener.local_addr().expect("address"));
+    let (index, _, _) =
+        build_signed_registry_index("Test", &base, &[file], &signer).expect("registry index");
+    let requests = Arc::new(AtomicUsize::new(0));
+    let observed = requests.clone();
+    let route = axum::Router::new().route(
+        "/visual.acpkg",
+        axum::routing::get(move || async move {
+            observed.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            bytes
+        }),
+    );
+    let upstream = tokio::spawn(async move { axum::serve(listener, route).await });
+    let cloud = app.resolve::<Cloud>().await;
+    let registry = PluginRegistry {
+        id: "fixture".to_owned(),
+        name: "Fixture".to_owned(),
+        url: format!("{base}/index.json"),
+        public_key_ed25519: public_key,
+        enabled: true,
+        etag: String::new(),
+        cached_index_json: json!(index.packages),
+        synced_at: None,
+    };
+    cloud
+        .plugins
+        .upsert_registry(&registry)
+        .await
+        .expect("registry cache");
+
+    let logo = "/admin/store/catalog/fixture/visual/media/logo";
+    app.get("/app-store")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "admin")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("store.catalog.2.descriptions.de", "Visuelles Arbeiten")
+        .equals("store.catalog.2.changelog.0.entries.de.0", "Erste Version")
+        .equals("store.catalog.2.iconUrl", logo);
+    let screen = "/admin/store/catalog/fixture/visual/media/screenshot-0";
+    let (response, picture) = tokio::join!(
+        app.get(logo).acting_as(&admin),
+        app.get(screen).acting_as(&admin),
+    );
+    response.assert_ok();
+    picture.assert_ok();
+    picture.assert_header("content-type", "image/webp");
+    assert_eq!(picture.text().as_bytes(), screenshot);
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    response.assert_header("content-type", "image/svg+xml");
+    response.assert_header("x-content-type-options", "nosniff");
+    response.assert_header("cache-control", "private, no-store");
+    assert_eq!(response.text().as_bytes(), svg);
+    app.get(logo).acting_as(&admin).await.assert_ok();
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    app.get(logo).acting_as(&member).await.assert_forbidden();
+    assert_catalog_cache_invalidation(&app, &cloud, &admin, registry, &requests).await;
+    assert!(
+        cloud
+            .plugins
+            .get_plugin("visual")
+            .await
+            .expect("store")
+            .is_none()
+    );
+    upstream.abort();
+}
+
+async fn assert_catalog_cache_invalidation(
+    app: &Application,
+    cloud: &Cloud,
+    admin: &app::support::Account,
+    mut registry: PluginRegistry,
+    requests: &AtomicUsize,
+) {
+    let logo = "/admin/store/catalog/fixture/visual/media/logo";
+    registry.enabled = false;
+    cloud
+        .plugins
+        .upsert_registry(&registry)
+        .await
+        .expect("disable registry");
+    app.get(logo).acting_as(admin).await.assert_not_found();
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    registry.enabled = true;
+    registry.public_key_ed25519 = generate_keypair_hex().1;
+    cloud
+        .plugins
+        .upsert_registry(&registry)
+        .await
+        .expect("rotate key");
+    assert!(!app.get(logo).acting_as(admin).await.status().is_success());
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
+    cloud
+        .plugins
+        .update_registry_cache("fixture", "", &json!([]))
+        .await
+        .expect("remove cached entry");
+    app.get(logo).acting_as(admin).await.assert_not_found();
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
+}
+
 async fn upload_signed_registry_pkg(
     app: &Application,
     admin: &app::support::Account,
@@ -206,6 +354,14 @@ async fn real_signed_registry_packages_install_and_execute_end_to_end(app: Appli
 
     let index: serde_json::Value = serde_json::from_slice(&index_bytes).expect("parse index");
     let admin = support::member(&app, "admin", true).await;
+    for id in ["wiki", "projects"] {
+        app.post(format!("/admin/store/{id}/install"))
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({}))
+            .await
+            .assert_ok();
+    }
     let targets = [
         "wiki",
         "projects",
