@@ -35,7 +35,7 @@ async function tab(page: Page, name: string): Promise<void> {
 }
 
 test.describe('english', () => {
-  test('a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after reopening', async ({ page }) => {
+  test('a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload', async ({ page }) => {
     const id = await upload(page)
     await open(page, id)
     await expect(page.getByTestId('engine-status-page')).toHaveText('Page 1 of 1')
@@ -67,7 +67,7 @@ test.describe('english', () => {
     const agree = page.getByRole('checkbox', { name: 'agree', exact: true })
     await field.fill('Anna Müller')
     await field.press('Enter')
-    await agree.check()
+    await agree.click()
     await expect(field).toHaveValue('Anna Müller')
     await expect(agree).toBeChecked()
 
