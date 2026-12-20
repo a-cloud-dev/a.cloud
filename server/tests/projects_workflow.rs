@@ -60,7 +60,7 @@ async fn workflow_project(app: &Application, alice: &Account, bob: &Account) -> 
     config(app, alice).await
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn only_administrators_rename_statuses_and_change_their_category(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -90,7 +90,7 @@ async fn only_administrators_rename_statuses_and_change_their_category(app: Appl
     assert_eq!(renamed["category"], "todo");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn the_matrix_of_allowed_moves_decides_which_transitions_work(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;

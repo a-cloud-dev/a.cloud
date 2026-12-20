@@ -36,7 +36,7 @@ async fn project_with_issue(
     created.json()
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn today_lists_the_open_issues_assigned_to_the_user(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let issue = project_with_issue(&app, &alice, "TODAY", "Water the plants").await;
@@ -56,7 +56,7 @@ async fn today_lists_the_open_issues_assigned_to_the_user(app: Application) {
         .equals("home.issues.0.summary", "Water the plants");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_whole_group_joins_a_project_and_its_members_gain_access(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let mia = support::member(&app, "mia", false).await;
@@ -101,7 +101,7 @@ async fn a_whole_group_joins_a_project_and_its_members_gain_access(app: Applicat
         .assert_forbidden();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn issues_import_from_csv_and_export_without_formula_injection(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -140,7 +140,7 @@ async fn issues_import_from_csv_and_export_without_formula_injection(app: Applic
     assert!(!text.contains(",=HYPERLINK"));
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn rules_act_on_created_and_moved_issues_and_only_administrators_manage_them(
     app: Application,
 ) {
@@ -247,7 +247,7 @@ async fn issue_in(
     created.json()
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_dashboard_shows_gadgets_over_the_issues_the_user_can_see(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -300,7 +300,7 @@ async fn a_dashboard_shows_gadgets_over_the_issues_the_user_can_see(app: Applica
         .assert_no_content();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_saved_filter_is_renamed_shared_and_unshared_only_by_its_owner(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;

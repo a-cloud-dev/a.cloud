@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { extname, join, normalize } from 'node:path'
+import { extname, join, normalize, sep } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { httpApi, visit, me, type Body } from './actions.ts'
@@ -13,7 +13,7 @@ import { createOfficeMock, officeApi, officePage } from './office.ts'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const buildDir = join(root, 'public', 'build')
 const port = Number(process.env.PORT ?? 4010)
-const MIME: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html' }
+const MIME: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.mp4': 'video/mp4', '.md': 'text/markdown', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html' }
 
 let store: Store = createStore(false)
 let calendarMock = createCalendarMock()
@@ -74,8 +74,15 @@ async function readJson(request: IncomingMessage): Promise<Body> {
 }
 
 function serveStatic(request: IncomingMessage, response: ServerResponse, path: string): boolean {
-  const file = path.startsWith('/build/') ? join(buildDir, normalize(path.slice(7))) : path === '/favicon.svg' ? join(root, 'public', 'favicon.svg') : null
-  if (!file || !file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) return false
+  const assetRoot = path.startsWith('/build/')
+    ? buildDir
+    : path.startsWith('/suite-plugins/')
+      ? join(root, 'public', 'suite-plugins')
+      : null
+  const file = assetRoot
+    ? join(assetRoot, normalize(path.slice(path.indexOf('/', 1) + 1)))
+    : path === '/favicon.svg' ? join(root, 'public', 'favicon.svg') : null
+  if (!file || (assetRoot && !file.startsWith(`${assetRoot}${sep}`)) || !existsSync(file) || !statSync(file).isFile()) return false
   const accepts = String(request.headers['accept-encoding'] ?? '')
   const variant = accepts.includes('br') && existsSync(`${file}.br`) ? 'br' : accepts.includes('gzip') && existsSync(`${file}.gz`) ? 'gzip' : null
   const headers: Record<string, string> = { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' }
@@ -112,6 +119,7 @@ function pageObject(result: Extract<PageResult, { component: string }>, session:
     component: result.component,
     props: { ...props, errors, product: 'a.cloud', calls: true, notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'project-4', source: 'project', kind: 'assigned', details: { key: 'WEB-12', summary: 'Fix the login redirect', actor: 'Lea Hoffmann' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }, { id: 'project-2', source: 'project', kind: 'commented', details: { key: 'WEB-9', summary: 'Dark mode contrast', actor: 'Jonas Brandt' }, at: Math.floor(Date.now() / 1000) - 90000, read: true }] } : null, me: user ? me(store, user) : null },
     url,
+    ...(result.component === 'files/Folder' ? { scrollProps: { entries: { pageName: 'after', previousPage: null, nextPage: null, currentPage: null, reset: false } } } : {}),
     version: manifest()?.version ?? 'dev',
     flash: {},
   }

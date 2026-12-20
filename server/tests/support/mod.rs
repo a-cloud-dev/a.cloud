@@ -15,6 +15,24 @@ pub fn app() -> Application {
         .create()
 }
 
+pub fn suite_app() -> Application {
+    app::testing::configure()
+        .with_services(|services| {
+            services.singleton(async |app| {
+                let cloud =
+                    isolated_cloud(app.config().section::<app::config::CloudConfig>()).await?;
+                for id in acloud_core::instance::SUITE_APPS {
+                    cloud
+                        .settings
+                        .set(&format!("suite.app.{id}"), "true")
+                        .await?;
+                }
+                Ok(cloud)
+            });
+        })
+        .create()
+}
+
 pub async fn empty_database(base: &str) -> laravel::Result<String> {
     Ok(acloud_core::testing::empty_database(base).await?)
 }

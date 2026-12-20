@@ -46,7 +46,7 @@ async fn issue(app: &Application, who: &Account, key: &str, summary: &str) -> Va
     response.json()
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_project_goes_from_creation_to_a_commented_issue_on_the_board(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let created = project(&app, &alice, "WEB", "scrum").await;
@@ -94,7 +94,7 @@ async fn a_project_goes_from_creation_to_a_commented_issue_on_the_board(app: App
         .has("projects.0");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn viewers_cannot_edit_and_strangers_never_learn_that_a_project_exists(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -145,7 +145,7 @@ async fn viewers_cannot_edit_and_strangers_never_learn_that_a_project_exists(app
         .equals("result.total", 0);
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn hostile_queries_are_answered_with_a_message_and_never_reach_sql(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     project(&app, &alice, "HOS", "kanban").await;

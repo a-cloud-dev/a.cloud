@@ -79,6 +79,30 @@ test.describe('english', () => {
     await expect(page.locator('input[data-field="name"]')).toHaveValue('Anna Müller')
   })
 
+  test('PDF canvas selection does not select browser chrome or hijack form fields', async ({ page }) => {
+    const id = await upload(page)
+    await open(page, id)
+    await page.getByRole('button', { name: 'Find', exact: true }).click()
+    await page.getByRole('searchbox').fill('Secret')
+    const hit = await page.getByTestId('pdf-match-current').boundingBox()
+    if (!hit) throw new Error('no match box')
+    await page.mouse.click(hit.x + 4, hit.y + hit.height / 2)
+    await page.keyboard.press('Control+a')
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe('')
+    await page.mouse.move(hit.x + 1, hit.y + hit.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(hit.x + hit.width - 1, hit.y + hit.height / 2, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByTestId('engine-selection').first()).toBeVisible()
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe('')
+
+    const field = page.locator('input[data-field="name"]')
+    await field.fill('Anna')
+    await field.press('Control+a')
+    const bounds = await field.evaluate((input) => input instanceof HTMLInputElement ? [input.selectionStart, input.selectionEnd] : [])
+    expect(bounds).toEqual([0, 4])
+  })
+
   test('pages are rotated, inserted and deleted from the rail and the status bar follows', async ({ page }) => {
     const id = await upload(page)
     await open(page, id)

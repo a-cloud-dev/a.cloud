@@ -7,6 +7,7 @@ import { useAppBar, type AppPrimary } from '@/ui/hooks/appBar'
 import { useContributedNewEntries } from '@/ui/hooks/newEntries'
 import { closeTemplateGallery, requestTemplateGallery, useTemplateGallery } from '@/ui/hooks/useTemplateGallery'
 import { Menu, type MenuEntry } from '@/ui/Menu'
+import { availableOfficeTemplates } from '@/features/office/light'
 import { creations } from './create'
 
 const TemplateGallery = lazy(() => import('@/features/office/TemplateGallery').then((module) => ({ default: module.TemplateGallery })))
@@ -21,10 +22,10 @@ function useCreating(): Creating {
   const contributed = useContributedNewEntries()
   const ids = new Set(contributed.map((entry) => entry.id))
   const disabled = props.instance?.disabledApps ?? []
-  const global: MenuEntry[] = creations(props.calls, disabled)
+  const global: MenuEntry[] = creations(props.calls, disabled, props.pluginEditors)
     .filter((entry) => !ids.has(entry.id) && t(entry.label) !== primary?.label)
     .map((entry) => ({ id: entry.id, label: t(entry.label), icon: entry.icon, onSelect: () => entry.run({ t, path }) }))
-  if (!ids.has('templates') && !disabled.includes('files')) global.push({ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) })
+  if (!ids.has('templates') && !disabled.includes('files') && availableOfficeTemplates(props.pluginEditors).length > 0) global.push({ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) })
   const here = contributed.filter((entry) => entry.kind !== 'separator')
   return { primary, entries: here.length > 0 ? [...here, { kind: 'separator', id: 'sep-global' }, ...global] : global }
 }

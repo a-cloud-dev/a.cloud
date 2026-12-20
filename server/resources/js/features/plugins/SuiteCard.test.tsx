@@ -1,13 +1,14 @@
 import { expect, test, vi } from 'vitest'
 import type { PluginCatalogItemView } from '@/types/api'
 import { renderWithTheme } from '@/ui/iconAudit'
+import { CatalogCard } from './CatalogCard'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { SuiteCard } from './SuiteCard'
 
 vi.mock('@inertiajs/react', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
   router: { visit: vi.fn(), reload: vi.fn() },
-  usePage: () => ({ url: '/admin/store', props: { locale: 'en' } }),
+  usePage: () => ({ url: '/app-store', props: { locale: 'en' } }),
 }))
 
 vi.mock('@/ui/Dialog', () => ({
@@ -138,4 +139,36 @@ test('keeps the original project workspace and previous collections accessible o
   expect(html).toContain('href="/projects"')
   expect(html).toContain('href="/apps/projects/collections"')
   expect(html.match(/role="switch"/g)).toHaveLength(1)
+})
+
+test('offers Install for a catalog-only native app, without an Open link', () => {
+  const html = renderWithTheme(
+    <CatalogCard
+      item={{ ...samplePlugin, installed: false, enabled: false, installedVersion: null }}
+      busy={false}
+      onInstall={vi.fn()}
+      onPreview={vi.fn()}
+    />,
+  )
+  expect(html).toContain('Install')
+  expect(html).toContain('By a-cloud-dev/plugins')
+  expect(html).not.toContain('href="/projects"')
+})
+
+test('keeps the enable switch but no Open or collections link when a native app is disabled', () => {
+  const html = renderWithTheme(
+    <SuiteCard
+      item={{ ...samplePlugin, enabled: false }}
+      collection={{ ...samplePlugin, builtin: false }}
+      busy={false}
+      onToggle={vi.fn()}
+      onConfigure={vi.fn()}
+      onRemove={vi.fn()}
+      onPreview={vi.fn()}
+    />,
+  )
+  expect(html).toContain('role="switch"')
+  expect(html).toContain('aria-checked="false"')
+  expect(html).not.toContain('href="/projects"')
+  expect(html).not.toContain('href="/apps/projects/collections"')
 })

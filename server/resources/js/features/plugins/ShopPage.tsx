@@ -1,62 +1,30 @@
 import { useReducer, useRef } from 'react'
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { RefreshCwIcon, UploadIcon } from 'lucide-react'
-import type { PluginCatalogItemView, PluginDetailView, PluginRegistryView, PluginStoreView } from '@/types/api'
+import type { PluginCatalogItemView, PluginStoreView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { FilePicker } from '@/ui/FilePicker'
 import { Page } from '@/ui/Page'
-import { PanelTabs } from '@/ui/PanelTabs'
+import { SearchField } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { CatalogCard } from './CatalogCard'
 import { PluginConfigDialog } from './PluginConfigDialog'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
+import { StoreNav, storeSection } from './StoreNav'
 import { storeApi } from './storeApi'
+import { currentSnapshot, initial, matches, merge, type State } from './storeState'
 
-type Tab = 'installed' | 'catalog' | 'registries'
-
-type State = {
-  tab: Tab
-  installed: PluginCatalogItemView[]
-  catalog: PluginCatalogItemView[]
-  registries: PluginRegistryView[]
-  editing: PluginDetailView | null
-  preview: PluginCatalogItemView | null
-  readme: string | null
-  readmeLoading: boolean
-  readmeFailed: boolean
-  uploading: boolean
-  syncingId: string | null
-  busyId: string | null
-}
-
-function initial(store: PluginStoreView): State {
-  return {
-    tab: 'installed',
-    installed: store.installed,
-    catalog: store.catalog,
-    registries: store.registries,
-    editing: null,
-    preview: null,
-    readme: null,
-    readmeLoading: false,
-    readmeFailed: false,
-    uploading: false,
-    syncingId: null,
-    busyId: null,
-  }
-}
-
-function merge(state: State, patch: Partial<State>): State {
-  return { ...state, ...patch }
-}
 
 export function ShopPage({ store }: { store: PluginStoreView }) {
   const t = useT()
-  const [state, patch] = useReducer(merge, store, initial)
+  const section = storeSection(usePage().url)
+  const [local, dispatch] = useReducer(merge, store, initial)
+  const state = currentSnapshot(local, store)
+  const patch = (values: Partial<State>) => dispatch({ values, store })
   const fileRef = useRef<HTMLInputElement>(null)
   const previewAbort = useRef<AbortController | null>(null)
 
@@ -162,10 +130,14 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       const installed = await storeApi.install(item)
       patch({
         busyId: null,
-        installed: [...state.installed.filter((p) => p.builtin || p.id !== installed.id), installed],
-        catalog: state.catalog.map((p) =>
-          p.id === installed.id ? { ...p, installed: true, enabled: true, hasUpdate: false, installedVersion: installed.version } : p,
-        ),
+        installed: [...state.installed.filter((p) => p.builtin !== installed.builtin || p.id !== installed.id), installed],
+        catalog: state.catalog
+          .filter((p) => !installed.builtin || p.id !== installed.id || !p.builtin)
+          .map((p) =>
+            p.id === installed.id && p.registryId === installed.registryId
+              ? { ...p, installed: true, enabled: installed.enabled, hasUpdate: false, installedVersion: installed.version }
+              : p,
+          ),
       })
       notify(t('admin.store.installedOk', { name: installed.name }))
       refresh()
@@ -177,86 +149,107 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
 
   const suiteIds = new Set(state.installed.filter((item) => item.builtin && item.author === 'a-cloud-dev/plugins').map((item) => item.id))
   const collections = new Map(state.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
+  const query = state.query.trim().toLocaleLowerCase()
   const cards = state.installed.filter((item) => item.builtin || !collections.has(item.id))
+  const installed = cards.filter((item) => matches(item, query))
+  const catalog = state.catalog.filter((item) => matches(item, query))
+  const firstParty = catalog.filter((item) => item.builtin)
+  const registry = catalog.filter((item) => !item.builtin)
   const primaryRegistry = state.registries[0] ?? null
+  const grid = 'grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3'
+  const renderCatalog = (item: PluginCatalogItemView) => (
+    <CatalogCard
+      key={`${item.registryId ?? ''}:${item.id}`}
+      item={item}
+      busy={state.busyId === item.id}
+      onInstall={(target) => void installFromCatalog(target)}
+      onPreview={(target) => void openPreview(target)}
+    />
+  )
+  const emptySearch = <Card title={t('admin.store.noResults')} description={t('admin.store.noResultsBody')} />
+  const syncButton = primaryRegistry ? (
+    <Button variant="outlined" icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
+      {t('admin.store.syncCatalog')}
+    </Button>
+  ) : null
 
   return (
     <Page
       title={t('admin.store.title')}
-      lead={t('admin.store.lead')}
       actions={
         <>
-          {primaryRegistry ? (
-            <Button variant="outlined" icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
-              {t('admin.store.syncCatalog')}
-            </Button>
-          ) : null}
           <FilePicker ref={fileRef} accept=".acpkg" onFiles={(files) => void onUpload(files[0])} />
-          <Button variant="filled" icon={UploadIcon} disabled={state.uploading} onClick={() => fileRef.current?.click()}>
+          <Button variant="outlined" icon={UploadIcon} disabled={state.uploading} onClick={() => fileRef.current?.click()}>
             {t('admin.store.upload')}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-5">
-        <PanelTabs
-          value={state.tab}
-          onChange={(next) => {
-            if (next === 'installed' || next === 'catalog' || next === 'registries') patch({ tab: next })
-          }}
-          tabs={[
-            { id: 'installed', label: `${t('admin.store.tab.installed')} (${cards.length})` },
-            { id: 'catalog', label: `${t('admin.store.tab.catalog')} (${state.catalog.length})` },
-            { id: 'registries', label: `${t('admin.store.tab.registries')} (${state.registries.length})` },
-          ]}
-        />
-
-        {state.tab === 'installed' ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {cards.map((item) => (
-              <SuiteCard
-                collection={collections.get(item.id)}
-                key={item.id}
-                item={item}
-                busy={state.busyId === item.id}
-                onToggle={(target, enabled) => void toggle(target, enabled)}
-                onConfigure={(id) => void openConfig(id)}
-                onRemove={(target) => void remove(target)}
-                onPreview={(target) => void openPreview(target)}
-              />
-            ))}
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-5">
+        <StoreNav compact />
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl font-semibold">{t(section.label)}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('admin.store.lead')}</p>
           </div>
-        ) : null}
-
-        {state.tab === 'catalog' ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {state.catalog.length === 0 ? (
-              <Card
-                title={t('admin.store.catalogEmpty')}
-                description={t('admin.store.catalogEmptyBody')}
-                actions={
-                  primaryRegistry ? (
-                    <Button variant="filled" compact icon={RefreshCwIcon} disabled={state.syncingId !== null} onClick={() => void syncRegistry(primaryRegistry.id)}>
-                      {t('admin.store.syncCatalog')}
-                    </Button>
-                  ) : undefined
-                }
+          {section.id !== 'registries' ? (
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
+              <SearchField
+                label={t('admin.store.search')}
+                placeholder={t('admin.store.search')}
+                clearLabel={t('search.clear')}
+                value={state.query}
+                onChange={(value) => patch({ query: value })}
+                onClear={() => patch({ query: '' })}
               />
-            ) : (
-              state.catalog.map((item) => (
-                <CatalogCard
-                  key={`${item.registryId ?? ''}:${item.id}`}
+              {section.id === 'catalog' && state.catalog.length > 0 ? syncButton : null}
+            </div>
+          ) : null}
+        </div>
+
+        {section.id === 'installed' ? (
+          installed.length > 0 ? (
+            <div className={grid}>
+              {installed.map((item) => (
+                <SuiteCard
+                  collection={collections.get(item.id)}
+                  key={`${item.builtin}:${item.id}`}
                   item={item}
                   busy={state.busyId === item.id}
-                  onInstall={(target) => void installFromCatalog(target)}
+                  onToggle={(target, enabled) => void toggle(target, enabled)}
+                  onConfigure={(id) => void openConfig(id)}
+                  onRemove={(target) => void remove(target)}
                   onPreview={(target) => void openPreview(target)}
                 />
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          ) : cards.length > 0 ? emptySearch : (
+            <Card title={t('admin.store.installedEmpty')} description={t('admin.store.installedEmptyBody')} />
+          )
         ) : null}
 
-        {state.tab === 'registries' ? (
+        {section.id === 'catalog' ? (
+          state.catalog.length === 0 ? (
+            <Card title={t('admin.store.catalogEmpty')} description={t('admin.store.catalogEmptyBody')} actions={syncButton} />
+          ) : catalog.length === 0 ? emptySearch : (
+            <div className="grid gap-6">
+              {firstParty.length > 0 ? (
+                <section aria-label={t('admin.store.fromAcloud')} className="grid gap-3">
+                  <h3 className="text-base font-semibold">{t('admin.store.fromAcloud')}</h3>
+                  <div className={grid}>{firstParty.map(renderCatalog)}</div>
+                </section>
+              ) : null}
+              {registry.length > 0 ? (
+                <section aria-label={t('admin.store.fromRegistries')} className="grid gap-3">
+                  <h3 className="text-base font-semibold">{t('admin.store.fromRegistries')}</h3>
+                  <div className={grid}>{registry.map(renderCatalog)}</div>
+                </section>
+              ) : null}
+            </div>
+          )
+        ) : null}
+
+        {section.id === 'registries' ? (
           <RegistriesPanel
             registries={state.registries}
             syncingId={state.syncingId}

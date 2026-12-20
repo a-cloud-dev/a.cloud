@@ -66,7 +66,7 @@ export function PluginPreviewDialog({ item, readme, readmeLoading, readmeFailed,
       focusFirstField={false}
       actions={
         <>
-          {item.homeUrl ? (
+          {item.enabled && item.homeUrl ? (
             <Button variant="filled" icon={ExternalLinkIcon} href={item.homeUrl}>
               {t('admin.store.openApp')}
             </Button>

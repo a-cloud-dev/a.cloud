@@ -12,6 +12,7 @@ import { accessStateFor } from '@/ui/useAccess'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
 import { toggleCompanion, toggleCompanionAi, useCompanionLast, useCompanionTab } from './companionState'
+import { availableOfficeTemplates } from '@/features/office/light'
 import { creations } from './create'
 import { openOverlay, useOverlay } from './overlayState'
 import { useRecent } from '@/ui/hooks/recentItems'
@@ -68,8 +69,8 @@ export function Palette() {
   )
   const disabled = props.instance?.disabledApps ?? []
   const createItems: PaletteItem[] = [
-    ...creations(props.calls, disabled).map((entry) => ({ id: entry.id, label: `${t('shell.new')}: ${t(entry.label)}`, icon: entry.icon, onSelect: () => entry.run({ t, path }) })),
-    ...(disabled.includes('files') ? [] : [{ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) }]),
+    ...creations(props.calls, disabled, props.pluginEditors).map((entry) => ({ id: entry.id, label: `${t('shell.new')}: ${t(entry.label)}`, icon: entry.icon, onSelect: () => entry.run({ t, path }) })),
+    ...(disabled.includes('files') || availableOfficeTemplates(props.pluginEditors).length === 0 ? [] : [{ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) }]),
     ...(props.aiEnabled === true ? [{ id: 'ai', label: t('shell.ai.open'), icon: SparklesIcon, onSelect: () => toggleCompanionAi(companionTab) }] : []),
     { id: 'companion', label: t('shell.palette.toggleCompanion'), icon: PanelRightIcon, onSelect: () => toggleCompanion(companionTab, companionLast) },
   ]

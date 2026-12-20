@@ -27,6 +27,7 @@ import { EngineHeader, kindMark } from './EngineHeader'
 import type { SaveStatus } from '../port/types'
 import type { OfficeEditorProps } from '../pageProps'
 import type { EditorAdapter } from '@/ui/editor/adapter'
+import { officeEnginePlugin } from '../light'
 import type { EngineKind } from '@/ui/editor/engine/types'
 import { SlideShow } from './adapters/presentation/SlideShow'
 import { documentAdapter } from './adapters/document'
@@ -62,9 +63,7 @@ function profileOf(editor: OfficeEditorProps): Profile {
 }
 
 function pluginEngineFor(kind: EngineKind, pluginEditors: readonly PluginEditorView[]): EngineAssetOverride | undefined {
-  const matched = pluginEditors.find(
-    (item) => item.mode === 'engine' && item.id === kind && item.access.state === 'available',
-  )
+  const matched = officeEnginePlugin(kind, pluginEditors)
   if (!matched) return undefined
   const entry = matched.entry.replace(/^\/+/, '')
   const dir = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : ''
@@ -212,7 +211,7 @@ export default function EnginePage({ editor }: { editor: OfficeEditorProps }) {
             <Callout tone="warning">{t('office.header.loadFailed')}</Callout>
             <div className="flex gap-2">
               <Button variant="filled" onClick={reopen}>{t('office.header.retry')}</Button>
-              {isAdmin ? <Button variant="tonal" href="/admin/store">{t('admin.store.title')}</Button> : null}
+              {isAdmin ? <Button variant="tonal" href="/app-store">{t('admin.store.title')}</Button> : null}
               <Button onClick={() => triggerDownload(`/files/${editor.file.id}/content?download=1`)}>{t('office.cmd.download')}</Button>
             </div>
           </div>

@@ -40,7 +40,7 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
           <Frame tone="muted" className="relative overflow-hidden">
             <MediaFrame src={hero} alt={item.name} className="aspect-video w-full border-0 object-cover object-top" />
             {item.videoUrl ? (
-              <div className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium text-foreground shadow-xs">
+              <div className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-sm bg-background/90 px-2 py-1 text-xs font-medium text-foreground shadow-xs">
                 <Icon icon={PlayCircleIcon} size={14} />
                 <span>{t('admin.store.preview.video')}</span>
               </div>
@@ -58,12 +58,15 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
           {item.builtin && !isFirstParty ? (
             <StatusChip tone="neutral" label={t('admin.store.builtin')} />
           ) : (
-            <Switch
-              label={t('admin.sso.enabled')}
-              checked={item.enabled}
-              disabled={busy}
-              onChange={(enabled) => onToggle(item, enabled)}
-            />
+            <div className="inline-flex items-center gap-2">
+              <Switch
+                label={t('admin.sso.enabled')}
+                checked={item.enabled}
+                disabled={busy}
+                onChange={(enabled) => onToggle(item, enabled)}
+              />
+              <span className="text-xs font-medium text-muted-foreground">{item.enabled ? t('admin.store.enabled') : t('admin.store.disabled')}</span>
+            </div>
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -72,7 +75,7 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
                 {t('admin.store.preview')}
               </Button>
             ) : null}
-            {item.homeUrl ? (
+            {item.enabled && item.homeUrl ? (
               <Button variant="tonal" compact icon={ExternalLinkIcon} href={item.homeUrl}>
                 {t('admin.store.openApp')}
               </Button>

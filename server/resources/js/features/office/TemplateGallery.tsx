@@ -1,33 +1,35 @@
 import { useState } from 'react'
-import { router } from '@inertiajs/react'
-import { FileTextIcon, PresentationIcon, SheetIcon } from 'lucide-react'
+import { router, usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { useLocale } from '@/i18n/locale'
 import { Dialog } from '@/ui/Dialog'
 import { PanelTabs } from '@/ui/PanelTabs'
 import { Tile } from '@/ui/Tile'
 import { templateGroups, templateImage, templateLabel, type TemplateId, type TemplateKind } from './templateCatalog'
-import { officeTemplates } from './light'
+import { availableOfficeTemplates } from './light'
 
 type Props = { parentId: number | null; onClose: () => void }
 
 export function TemplateGallery({ parentId, onClose }: Props) {
   const t = useT()
   const locale = useLocale()
-  const [kind, setKind] = useState<TemplateKind>('document')
-  const tabs = officeTemplates.map((entry) => ({ id: entry.id, label: t(entry.label) }))
-  const current = officeTemplates.find((entry) => entry.id === kind)
-  const Icon = kind === 'document' ? FileTextIcon : kind === 'spreadsheet' ? SheetIcon : PresentationIcon
+  const { props } = usePage()
+  const [selected, setSelected] = useState<TemplateKind>('document')
+  const templates = availableOfficeTemplates(props.pluginEditors)
+  const current = templates.find((entry) => entry.id === selected) ?? templates[0]
+  if (!current) return null
+  const { id: kind, icon: Icon } = current
+  const tabs = templates.map((entry) => ({ id: entry.id, label: t(entry.label) }))
 
   const create = (id?: TemplateId) => {
-    const name = id ? t(templateLabel(id)) : current ? t(current.title) : t('shell.new.document')
+    const name = id ? t(templateLabel(id)) : t(current.title)
     router.post('/office', { parentId, kind, name, ...(id ? { template: `${id}-${locale}` } : {}) }, { onSuccess: onClose })
   }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }} title={t('shell.template.title')} closeLabel={t('common.close')} width={960}>
       <div className="flex min-h-0 flex-col gap-4">
-        <PanelTabs value={kind} tabs={tabs} onChange={(value) => { if (value === 'document' || value === 'spreadsheet' || value === 'presentation') setKind(value) }} />
+        <PanelTabs value={kind} tabs={tabs} onChange={(value) => { const next = templates.find((entry) => entry.id === value); if (next) setSelected(next.id) }} />
         <div className="grid grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3 lg:grid-cols-4">
           <Tile flush onClick={() => create()} title={t('shell.template.blank')} className="hover:border-primary">
             <span className="grid aspect-4/3 place-items-center bg-muted text-muted-foreground"><Icon className="size-8" /></span>

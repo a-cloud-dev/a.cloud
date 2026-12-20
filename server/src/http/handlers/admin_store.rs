@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acloud_api::{PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::instance::InstanceChange;
+use acloud_core::instance::SUITE_APPS;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{
     InstallOptions, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
@@ -17,7 +17,7 @@ use laravel::validation::Valid;
 use serde_json::{Value, json};
 
 use crate::http::handlers::admin_store_views::{
-    build_detail_view, build_store_view, builtin_views, installed_view,
+    build_detail_view, build_store_view, installed_view, native_suite_view,
 };
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -81,7 +81,7 @@ pub async fn index(
     Extension(resolved): Extension<ResolvedZone>,
 ) -> Result<Page> {
     let store = build_store_view(&cloud, &resolved.snapshot, &resolved.trust).await?;
-    Ok(inertia::render("admin/Store", props! { store }))
+    Ok(inertia::render("plugins/Store", props! { store }))
 }
 
 pub async fn show(
@@ -104,8 +104,23 @@ pub async fn install(
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
+    Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<InstallInput>,
 ) -> Result<Json<PluginCatalogItemView>> {
+    if SUITE_APPS.contains(&id.as_str()) {
+        if input.registry_id.is_none() {
+            let enabled = cloud
+                .instance
+                .install_suite_app(account.user.id, &id)
+                .await?;
+            let view = native_suite_view(&id, Some(enabled), &resolved.snapshot)
+                .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+            return Ok(Json(view));
+        }
+        if !cloud.instance.suite_app_enabled(&id).await? {
+            return Err(Failure::from(laravel::abort(404)));
+        }
+    }
     let registries = cloud.plugins.list_registries().await?;
     let (reg, entry) = find_registry_entry(&registries, &id, input.registry_id.as_deref())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
@@ -191,31 +206,12 @@ pub async fn toggle(
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ToggleInput>,
 ) -> Result<Json<PluginCatalogItemView>> {
-    if matches!(id.as_str(), "wiki" | "projects") {
-        let current = cloud.instance.read().await?;
-        let mut disabled = current.disabled_apps;
-        disabled.retain(|entry| entry != &id);
-        if !input.enabled {
-            disabled.push(id.clone());
-        }
-        let updated = cloud
+    if SUITE_APPS.contains(&id.as_str()) {
+        cloud
             .instance
-            .update(
-                account.user.id,
-                &InstanceChange {
-                    name: current.name,
-                    language: current.language,
-                    start_page: current.start_page,
-                    disabled_apps: disabled,
-                    links_enabled: current.links_enabled,
-                    link_expiry_days: current.link_expiry_days,
-                    link_password_required: current.link_password_required,
-                },
-            )
+            .set_suite_app_enabled(account.user.id, &id, input.enabled)
             .await?;
-        let view = builtin_views(&updated.disabled_apps, &resolved.snapshot)
-            .into_iter()
-            .find(|item| item.id == id)
+        let view = native_suite_view(&id, Some(input.enabled), &resolved.snapshot)
             .ok_or_else(|| Failure::from(laravel::abort(404)))?;
         return Ok(Json(view));
     }

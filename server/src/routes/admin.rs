@@ -13,6 +13,11 @@ use crate::http::middleware::ensure_admin;
 use crate::identity::guard::bound_session;
 
 pub fn routes(route: &mut Router) {
+    route.get("/app-store", admin_store::index).middleware((
+        Authenticate,
+        bound_session,
+        ensure_admin,
+    ));
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
@@ -114,7 +119,7 @@ fn administration_system(route: &mut Router) {
     route.get("/network", admin_network::show);
     route.put("/network/zones", admin_network::update_zones);
     route.put("/network/policies", admin_network::update_policies);
-    route.get("/store", admin_store::index);
+    route.redirect("/store", "/app-store");
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
     route

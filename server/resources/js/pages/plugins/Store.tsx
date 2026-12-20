@@ -9,7 +9,7 @@ export default function Store({ store }: { store: PluginStoreView }) {
   const t = useT()
   return (
     <>
-      <Head title={t('admin.nav.store')} />
+      <Head title={t('admin.store.title')} />
       <ShopPage store={store} />
     </>
   )

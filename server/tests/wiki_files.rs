@@ -57,7 +57,7 @@ async fn upload(
         .await
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn attachments_upload_serve_safely_and_stay_behind_the_page_rights(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let setup = page_with_text(&app, &alice, "ATT").await;
@@ -95,7 +95,7 @@ async fn attachments_upload_serve_safely_and_stay_behind_the_page_rights(app: Ap
         .assert_header_contains("content-disposition", "attachment");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn strangers_cannot_list_read_add_or_remove_attachments(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -136,7 +136,7 @@ async fn strangers_cannot_list_read_add_or_remove_attachments(app: Application) 
         .assert_not_found();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn viewers_read_attachments_but_cannot_add_or_remove_them(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let vera = support::member(&app, "vera", false).await;
@@ -176,7 +176,7 @@ async fn viewers_read_attachments_but_cannot_add_or_remove_them(app: Application
         .assert_forbidden();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn pages_export_as_pdf_and_docx_for_readers_only(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -238,7 +238,7 @@ async fn publish_images(app: &Application, owner: &Account, page: i64, ids: &[i6
         .expect("publish");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn pdf_exports_keep_unicode_text_and_embed_only_images_of_the_same_page(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -270,7 +270,7 @@ async fn pdf_exports_keep_unicode_text_and_embed_only_images_of_the_same_page(ap
         .assert_not_found();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn the_start_page_lists_recent_wiki_pages_the_person_may_see(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;

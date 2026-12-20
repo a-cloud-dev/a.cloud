@@ -21,6 +21,24 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install 1.99 --profile minimal
+          rustup default 1.99
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            .
+            crates/editor
+          key: release-lockfiles
+      - name: Validate committed lockfiles before tagging
+        run: |
+          cargo metadata --locked --format-version 1 >/dev/null
+          cargo metadata --locked --format-version 1 --manifest-path crates/editor/Cargo.toml >/dev/null
+
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
@@ -34,12 +52,6 @@ jobs:
         with:
           ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Install Rust toolchain for lockfile sync
-        if: ${{ steps.release.outputs.pr != '' }}
-        run: |
-          rustup toolchain install 1.99 --profile minimal
-          rustup default 1.99
 
       - name: Update workspace lockfiles
         if: ${{ steps.release.outputs.pr != '' }}
@@ -63,3 +75,52 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+  db-image:
+    needs: release
+    if: ${{ needs.release.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/db-image.yml
+    with:
+      tag: ${{ needs.release.outputs.tag_name }}
+    permissions:
+      contents: read
+      packages: write
+
+  compose-smoke:
+    needs: [release, image, db-image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag_name }}
+          persist-credentials: false
+      - name: Pull and boot the versioned images using the documented quick start
+        run: |
+          deploy/setup.sh http://localhost:8080
+          export ACLOUD_VERSION="${RELEASE_TAG#v}" MAIL_HOSTNAME=localhost
+          compose=(docker compose --env-file deploy/.env -f deploy/compose.yml)
+          trap '"${compose[@]}" down -v' EXIT
+          "${compose[@]}" pull
+          "${compose[@]}" up -d --wait --wait-timeout 180
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/
+
+  publish:
+    needs: [release, compose-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.release.outputs.tag_name }}
+    steps:
+      - name: Publish the tested release
+        run: |
+          [ "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true ]
+          gh release edit "$RELEASE_TAG" --draft=false --latest

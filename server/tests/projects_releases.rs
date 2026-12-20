@@ -69,7 +69,7 @@ async fn version_with_two_issues(app: &Application, who: &Account) -> i64 {
     version
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn releases_track_progress_dates_and_archiving_and_stay_inside_the_project(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -128,7 +128,7 @@ async fn create(
     made.json()["id"].as_i64().expect("id")
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn the_roadmap_counts_finished_children_per_epic(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;

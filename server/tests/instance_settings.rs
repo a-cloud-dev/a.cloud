@@ -86,20 +86,23 @@ async fn a_switched_off_app_answers_not_found_for_members_but_not_for_administra
 ) {
     let admin = support::member(&app, "root", true).await;
     let member = support::member(&app, "mia", false).await;
-    app.get("/wiki").acting_as(&member).await.assert_ok();
+    app.get("/calendar").acting_as(&member).await.assert_ok();
     app.put("/admin/settings")
         .acting_as(&admin)
-        .json(settings(json!({"disabledApps": ["wiki"]})))
+        .json(settings(json!({"disabledApps": ["calendar"]})))
         .await
         .assert_redirect();
-    app.get("/wiki").acting_as(&member).await.assert_not_found();
-    app.get("/wiki").acting_as(&admin).await.assert_ok();
+    app.get("/calendar")
+        .acting_as(&member)
+        .await
+        .assert_not_found();
+    app.get("/calendar").acting_as(&admin).await.assert_ok();
     app.get("/files").acting_as(&member).await.assert_ok();
     app.get("/account")
         .acting_as(&member)
         .await
         .assert_inertia()
-        .contains("instance.disabledApps", "wiki");
+        .contains("instance.disabledApps", "calendar");
 }
 
 async fn shared_folder_path(cloud: &Cloud, owner: i64) -> String {

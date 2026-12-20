@@ -56,7 +56,7 @@ async fn space_with_pages(app: &Application, owner: i64, key: &str) -> (i64, i64
     (space.id, open, secret)
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn watching_a_space_is_a_toggle_only_members_can_use(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -82,7 +82,7 @@ async fn watching_a_space_is_a_toggle_only_members_can_use(app: Application) {
     );
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_space_exports_as_one_pdf_for_readers_without_restricted_pages(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -132,7 +132,7 @@ async fn a_space_exports_as_one_pdf_for_readers_without_restricted_pages(app: Ap
         .assert_not_found();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn templates_are_renamed_over_http_by_editors_only(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;

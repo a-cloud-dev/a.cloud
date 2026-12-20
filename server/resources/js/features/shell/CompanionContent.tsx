@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { Link } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react'
 import { BookOpenIcon, CalendarPlusIcon, CheckCircle2Icon, MailIcon, PlusIcon, Trash2Icon, VideoIcon, XIcon } from 'lucide-react'
 import type { CompanionView, HomeEvent, HomeIssue } from '@/types/api'
 import { AiPanel } from '@/features/ai/light'
@@ -119,7 +119,7 @@ function TasksPanel({ issues, loading }: { issues: readonly HomeIssue[]; loading
   )
 }
 
-function NotesPanel({ userId }: { userId: number }) {
+function NotesPanel({ userId, wikiEnabled }: { userId: number; wikiEnabled: boolean }) {
   const t = useT()
   const note = useCompanionNote(userId)
   const trimmed = note.trim()
@@ -147,9 +147,11 @@ function NotesPanel({ userId }: { userId: number }) {
         <Button variant="quiet" compact icon={MailIcon} disabled={trimmed === ''} onClick={() => startIn('mail', { text: trimmed })}>
           {t('shell.companion.noteToMail')}
         </Button>
-        <Button variant="quiet" compact icon={BookOpenIcon} disabled={trimmed === ''} onClick={() => startIn('wiki', { text: trimmed })}>
-          {t('shell.companion.noteToWiki')}
-        </Button>
+        {wikiEnabled ? (
+          <Button variant="quiet" compact icon={BookOpenIcon} disabled={trimmed === ''} onClick={() => startIn('wiki', { text: trimmed })}>
+            {t('shell.companion.noteToWiki')}
+          </Button>
+        ) : null}
       </div>
     </div>
   )
@@ -157,7 +159,10 @@ function NotesPanel({ userId }: { userId: number }) {
 
 function CompanionBody({ tab, userId, aiEnabled }: { tab: CompanionTab; userId: number; aiEnabled: boolean }) {
   const t = useT()
-  const activeTab: CompanionTab = tab === 'ai' && !aiEnabled ? 'today' : tab
+  const disabledApps = usePage().props.instance?.disabledApps ?? []
+  const projectsEnabled = !disabledApps.includes('projects')
+  const wikiEnabled = !disabledApps.includes('wiki')
+  const activeTab: CompanionTab = (tab === 'ai' && !aiEnabled) || (tab === 'tasks' && !projectsEnabled) ? 'today' : tab
   const data = useAsyncResult<CompanionView | null>(
     activeTab === 'notes' || activeTab === 'ai' ? null : 'companion',
     (_, signal) => call<CompanionView>('get', '/companion', undefined, signal),
@@ -167,7 +172,7 @@ function CompanionBody({ tab, userId, aiEnabled }: { tab: CompanionTab; userId: 
   const tabs = [
     ...(aiEnabled ? [{ id: 'ai', label: t('shell.ai.tab') }] : []),
     { id: 'today', label: t('shell.companion.today') },
-    { id: 'tasks', label: t('shell.companion.tasks') },
+    ...(projectsEnabled ? [{ id: 'tasks', label: t('shell.companion.tasks') }] : []),
     { id: 'notes', label: t('shell.companion.notes') },
   ]
   const loading = activeTab !== 'notes' && activeTab !== 'ai' && data === null
@@ -192,7 +197,7 @@ function CompanionBody({ tab, userId, aiEnabled }: { tab: CompanionTab; userId: 
       ) : null}
       {activeTab === 'today' ? <TodayPanel events={data?.events} loading={loading} /> : null}
       {activeTab === 'tasks' ? <TasksPanel issues={data?.issues ?? []} loading={loading} /> : null}
-      {activeTab === 'notes' ? <NotesPanel userId={userId} /> : null}
+      {activeTab === 'notes' ? <NotesPanel userId={userId} wikiEnabled={wikiEnabled} /> : null}
     </div>
   )
 }

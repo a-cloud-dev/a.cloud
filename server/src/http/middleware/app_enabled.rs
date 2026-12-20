@@ -1,10 +1,10 @@
-use acloud_core::Cloud;
+use acloud_core::{Cloud, instance::SUITE_APPS};
 use laravel::auth::Auth;
 use laravel::http::{Next, Request, Response, middleware};
 
 use crate::support::Account;
 
-const APPS: [(&str, &str); 7] = [
+const APPS: [(&str, &str); 11] = [
     ("calendar", "/calendar"),
     ("chat", "/chat"),
     ("contacts", "/contacts"),
@@ -12,6 +12,10 @@ const APPS: [(&str, &str); 7] = [
     ("meet", "/meet"),
     ("projects", "/projects"),
     ("wiki", "/wiki"),
+    ("projects", "/apps/projects"),
+    ("wiki", "/apps/wiki"),
+    ("projects", "/plugins/projects"),
+    ("wiki", "/plugins/wiki"),
 ];
 
 fn app_of(path: &str) -> Option<&'static str> {
@@ -32,6 +36,16 @@ pub async fn ensure_app_enabled(
     let Some(app) = app_of(request.path()) else {
         return Ok(next.run(request).await);
     };
+    if SUITE_APPS.contains(&app) {
+        let cloud = laravel::resolve::<Cloud>().await?;
+        let enabled = cloud
+            .instance
+            .suite_app_enabled(app)
+            .await
+            .map_err(|error| laravel::Error::new(500, error))?;
+        laravel::abort_if(!enabled, 404)?;
+        return Ok(next.run(request).await);
+    }
     let is_admin = auth
         .user()
         .await?

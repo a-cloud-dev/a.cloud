@@ -61,7 +61,7 @@ async fn running_sprint(app: &Application, who: &Account) -> (i64, Value) {
     (sprint, config)
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn the_sprint_report_counts_done_and_open_issues_and_completion_moves_the_rest(
     app: Application,
 ) {
@@ -95,7 +95,7 @@ async fn the_sprint_report_counts_done_and_open_issues_and_completion_moves_the_
         .equals("backlog.issues.0.sprintId", Value::Null);
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn bulk_edit_assigns_labels_and_moves_sprints_only_where_the_user_may_edit(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -128,7 +128,7 @@ async fn bulk_edit_assigns_labels_and_moves_sprints_only_where_the_user_may_edit
     assert_eq!(refused.json()["failed"], 1);
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn logged_work_adds_up_lowers_the_remaining_estimate_and_is_deleted_by_its_author(
     app: Application,
 ) {
@@ -194,7 +194,7 @@ async fn logged_work_adds_up_lowers_the_remaining_estimate_and_is_deleted_by_its
         .assert_no_content();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn work_logged_without_an_estimate_leaves_the_remaining_estimate_empty(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     running_sprint(&app, &alice).await;

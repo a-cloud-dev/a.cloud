@@ -9,8 +9,8 @@ const SETTINGS: InstanceSettingsView = {
   name: 'Acme Cloud',
   language: 'de',
   startPage: 'home',
-  disabledApps: ['wiki'],
-  switchableApps: ['calendar', 'chat', 'contacts', 'mail', 'meet', 'projects', 'wiki'],
+  disabledApps: ['calendar'],
+  switchableApps: ['calendar', 'chat', 'contacts', 'mail', 'meet'],
   linksEnabled: false,
   linkExpiryDays: 14,
   linkPasswordRequired: true,
@@ -24,7 +24,8 @@ test('the settings page edits name, logo, apps and the sharing policy, and track
   expect(html).toContain('/instance/logo?v=5')
   expect(html).toContain('Allow public links')
   expect(html).not.toContain('Expire new links after')
-  expect(html).toContain('Wiki is on')
+  expect(html).toContain('Calendar is on')
+  expect(html).not.toContain('Wiki is on')
 
   expect(toggled(['wiki'], 'chat', false)).toEqual(['chat', 'wiki'])
   expect(toggled(['chat', 'wiki'], 'wiki', true)).toEqual(['chat'])

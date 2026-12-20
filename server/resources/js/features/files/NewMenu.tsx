@@ -1,6 +1,6 @@
 import { Suspense, lazy, useRef, useState } from 'react'
 import { requestTemplateGallery } from '@/ui/hooks/useTemplateGallery'
-import { createOffice, officeTemplates } from '@/features/office/light'
+import { availableOfficeTemplates, createOffice } from '@/features/office/light'
 import { usePage } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
@@ -26,12 +26,13 @@ export function NewMenu() {
   const [texDialog, setTexDialog] = useState(false)
   const filesRef = useRef<HTMLInputElement>(null)
   const folderRef = useRef<HTMLInputElement>(null)
+  const officeTemplates = availableOfficeTemplates(props.pluginEditors)
   const entries: MenuEntry[] = canWrite
     ? [
         { id: 'folder', label: t('files.new.folder'), icon: FolderPlusIcon, onSelect: () => setFolderDialog(true) },
         ...(canCreateTexProject(props.pluginEditors) ? [{ id: 'tex', label: t('files.new.tex'), icon: FileCodeIcon, onSelect: () => setTexDialog(true) }] : []),
         ...officeTemplates.map((template) => ({ id: template.id, label: t(template.label), icon: template.icon, onSelect: () => createOffice(template, t, parentId) })),
-        { id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(parentId) },
+        ...(officeTemplates.length ? [{ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(parentId) }] : []),
         { id: 'files', label: t('files.new.upload'), icon: FileUpIcon, onSelect: () => filesRef.current?.click() },
         { id: 'dir', label: t('files.new.uploadFolder'), icon: FolderUpIcon, onSelect: () => folderRef.current?.click() },
       ]

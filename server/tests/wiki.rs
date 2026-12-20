@@ -37,7 +37,7 @@ fn document(text: &str) -> Value {
     model
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn members_browse_spaces_and_read_pages_as_inertia_pages(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let wiki = team_space(&app, alice.user.id, "ENG").await;
@@ -64,7 +64,7 @@ async fn members_browse_spaces_and_read_pages_as_inertia_pages(app: Application)
         .assert_redirect_to(format!("/wiki/pages/{}", wiki.home));
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn strangers_get_no_page_no_search_hit_and_no_tree(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -101,7 +101,7 @@ async fn strangers_get_no_page_no_search_hit_and_no_tree(app: Application) {
     assert_eq!(mine.json()["pages"].as_array().expect("pages").len(), 1);
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn drafts_save_over_json_and_a_stale_publish_is_refused_with_412(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let wiki = team_space(&app, alice.user.id, "DOC").await;
@@ -130,7 +130,7 @@ async fn drafts_save_over_json_and_a_stale_publish_is_refused_with_412(app: Appl
         .has("versions.0.number");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn viewers_cannot_write_or_comment(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let bob = support::member(&app, "bob", false).await;
@@ -162,7 +162,7 @@ async fn viewers_cannot_write_or_comment(app: Application) {
         .assert_forbidden();
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_space_with_its_optional_fields_left_empty_is_created(app: Application) {
     let alice = support::member(&app, "alice", false).await;
 
@@ -173,7 +173,7 @@ async fn a_space_with_its_optional_fields_left_empty_is_created(app: Application
         .assert_redirect_to("/wiki/spaces/PROD");
 }
 
-#[laravel::test(app = support::app)]
+#[laravel::test(app = support::suite_app)]
 async fn a_document_sent_as_text_keeps_the_spaces_around_its_inline_nodes(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let wiki = team_space(&app, alice.user.id, "SPC").await;

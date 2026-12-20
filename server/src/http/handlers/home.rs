@@ -35,15 +35,25 @@ pub async fn show(
     } else {
         Some(stored.as_str())
     };
+    let suite_apps = cloud.instance.suite_app_states().await?;
     let (parts, work) = tokio::join!(
         cloud.home.read(Reader {
             id: user.id,
             is_admin: user.is_admin,
             time_zone,
         }),
-        cloud.projects.work(user.id),
+        async {
+            if suite_apps.get("projects") == Some(&true) {
+                cloud.projects.work(user.id).await.ok()
+            } else {
+                None
+            }
+        },
     );
     let mut home = home_views::home(parts, user.start_page.clone());
+    if suite_apps.get("wiki") != Some(&true) {
+        home.wiki = None;
+    }
     if let Some(recent) = home.recent.as_mut() {
         places::fill(&cloud, user.id, recent).await;
     }
@@ -96,7 +106,18 @@ pub async fn companion(
             is_admin: user.is_admin,
             time_zone,
         }),
-        cloud.projects.assigned_issues(user.id, ISSUES as i64),
+        async {
+            if cloud
+                .instance
+                .suite_app_enabled("projects")
+                .await
+                .unwrap_or(false)
+            {
+                cloud.projects.assigned_issues(user.id, ISSUES as i64).await
+            } else {
+                Ok(Vec::new())
+            }
+        },
     );
     let events = events.ok().map(home_views::events);
     let issues = assigned

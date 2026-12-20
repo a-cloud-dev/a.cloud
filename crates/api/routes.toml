@@ -16,7 +16,8 @@
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
 "PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
 "PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
-"GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView", access = "admin" }
+"GET /app-store" = { page = "plugins/Store", props = "store: PluginStoreView; ?view=installed|registries", access = "admin" }
+"GET /admin/store" = { redirect = "/app-store", access = "admin" }
 "GET /admin/store/{id}" = { returns = "PluginDetailView (installed plugin details, grants, config values and zone policy)", access = "admin" }
 "POST /admin/store/{id}/install" = { input = "InstallPluginRequest", returns = "PluginCatalogItemView (newly installed plugin)", access = "admin" }
 "POST /admin/store/upload" = { returns = "PluginCatalogItemView (uploaded and verified .acpkg plugin)", access = "admin" }

@@ -1,3 +1,4 @@
+import { appStore } from './appStore.ts'
 import { iamProps } from './iam.ts'
 import { searchProps } from './search.ts'
 import { folderView, rootOf, roleOf, toEntry, ancestors, visibleTo } from './entries.ts'
@@ -14,6 +15,11 @@ const MAIL_DOMAINS = [
   { id: 1, name: 'example.org', isEnabled: true, dkimSelector: 'acloud', createdAt: 1_700_000_000 },
   { id: 2, name: 'example.net', isEnabled: false, dkimSelector: null, createdAt: 1_700_100_000 },
 ]
+
+function folderPage(store: Store, user: User, node: Node): PageResult {
+  const { folder, crumbs, entries } = folderView(store, user, node, null)
+  return { component: 'files/Folder', props: { folder, crumbs, entries: { data: entries } } }
+}
 
 export function userOf(store: Store, session: Session): User | null {
   return store.users.find((candidate) => candidate.id === session.userId && !candidate.isDisabled) ?? null
@@ -106,18 +112,18 @@ export function resolvePage(store: Store, session: Session, path: string, query:
   }
   if (!user) return { redirect: store.needsSetup ? '/setup' : '/login' }
   if (path === '/') return { redirect: '/files' }
-  if (path.startsWith('/admin') && !user.isAdmin) return { status: 403, message: 'Forbidden' }
+  if ((path === '/app-store' || path.startsWith('/admin')) && !user.isAdmin) return { status: 403, message: 'Forbidden' }
   const flow = path.match(/^\/login\/flow\/([^/]+)$/)
   if (flow) {
     const client = store.flows.get(flow[1] ?? '')
     return client ? { component: 'auth/ConnectClient', props: { flow: { clientName: client } } } : { status: 404, message: 'Not found' }
   }
-  if (path === '/files') return { component: 'files/Folder', props: { view: folderView(store, user, rootOf(store, user), null) } }
+  if (path === '/files') return folderPage(store, user, rootOf(store, user))
   const folder = path.match(/^\/files\/folders\/(\d+)$/)
   if (folder) {
     const node = store.nodes.get(Number(folder[1]))
     if (!node || !node.isDir || roleOf(store, user, node) === null) return { status: 404, message: 'Not found' }
-    return { component: 'files/Folder', props: { view: folderView(store, user, node, null) } }
+    return folderPage(store, user, node)
   }
   if (path === '/calendar') return calendarPage()
   if (path === '/home') return { component: 'home/Home', props: { home: suiteHome(store, user, query.get('state') ?? 'day', Date.now()) } }
@@ -145,6 +151,10 @@ function resolveAccountAdmin(store: Store, user: User, path: string, query: URLS
       return { component: 'account/Sessions', props: { sessions: [{ id: 1, device: 'Chrome on Linux', ip: '10.0.0.4', method: 'password', createdAt: 1_765_000_000, lastSeenAt: 1_765_100_000, isCurrent: true }, { id: 2, device: 'Firefox on macOS', ip: '10.0.0.9', method: 'passkey', createdAt: 1_764_000_000, lastSeenAt: 1_764_500_000, isCurrent: false }], apps: [{ id: 1, name: 'Phone sync', createdAt: 1_763_000_000, lastUsedAt: 1_765_000_000, lastIp: '10.0.0.7' }] } }
     case '/account/apps':
       return { component: 'account/Apps', props: { tokens: store.tokens.filter((token) => token.userId === user.id) } }
+    case '/app-store':
+      return { component: 'plugins/Store', props: { store: appStore } }
+    case '/admin/store':
+      return { redirect: '/app-store' }
     case '/admin': {
       const stored = [...store.nodes.values()].reduce((total, node) => total + nodeSize(node), 0)
       return { component: 'admin/Home', props: { stats: { users: store.users.length, files: store.nodes.size, storedBytes: stored, admins: store.users.filter((candidate) => candidate.isAdmin).length, groups: store.groups.length, teamFolders: 0, sessions: 1, mailDomains: 2, providers: 0, eventsToday: 12, failuresToday: 1, version: '0.1.0' } } }

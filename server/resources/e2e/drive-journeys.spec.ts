@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { row, seedWorkspace, signIn } from './helpers'
 
@@ -19,6 +20,29 @@ for (const layout of ['list', 'grid']) {
     await expect(target).toBeVisible()
   })
 }
+
+test('New and the command palette hide unavailable Office formats without hiding upload', async ({ page }) => {
+  const someBundled = ['document', 'spreadsheet', 'presentation'].some((kind) =>
+    ['worker.js', 'acloud_editor_wasm_bg.wasm'].every((name) =>
+      existsSync(new URL(`../js/generated/editor/${kind}/${name}`, import.meta.url)),
+    ),
+  )
+  test.skip(process.env.E2E_REAL === '1' || someBundled, 'Requires the mock server and a web build without bundled Office engines')
+  await signIn(page)
+  const { folderId } = await seedWorkspace(page, 'Without editors')
+  await page.goto(`/files/folders/${folderId}`)
+  await page.getByRole('button', { name: 'New', exact: true }).first().click()
+  await expect(page.getByRole('menuitem', { name: 'New folder', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'File upload', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /^(Document|Spreadsheet|Presentation|Template gallery)$/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog')
+  await expect(palette).toBeVisible()
+  await expect(palette.getByText('New: Contact', { exact: true })).toBeVisible()
+  await expect(palette.getByText(/^(New: (Document|Spreadsheet|Presentation)|Template gallery)$/)).toHaveCount(0)
+})
 
 test('create a presentation, return to its folder and reopen by name', async ({ page }) => {
   test.skip(process.env.E2E_REAL !== '1', 'Requires the Office converter and browser engine')

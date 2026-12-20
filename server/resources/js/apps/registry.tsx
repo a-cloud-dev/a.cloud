@@ -42,6 +42,7 @@ const WikiSearch = lazySlot(() => import('@/features/wiki/light').then((m) => ({
 const MeetNav = lazySlot(() => import('@/features/meet/light').then((m) => ({ default: m.MeetNav })))
 const ContactsContribute = lazySlot(() => import('@/features/contacts/light').then((m) => ({ default: m.ContactsCreateButton })))
 const AdminNav = lazySlot(() => import('@/features/admin/light').then((m) => ({ default: m.AdminNav })))
+const StoreNav = lazySlot(() => import('@/features/plugins/StoreNav').then((m) => ({ default: m.StoreNav })))
 const AccountNav = lazySlot(() => import('@/features/account/light').then((m) => ({ default: m.AccountNav })))
 
 export function suiteBottom(path: string, t: Translator, counts: { mail?: number; chat?: number } = {}): BottomItem[] {
@@ -64,6 +65,7 @@ export const APPS: readonly SuiteApp[] = [
   { id: 'wiki', label: 'app.wiki', home: '/wiki', prefix: '/wiki', adminOnly: false, Nav: NavSlot, Search: WikiSearch, Contribute: WikiCreate },
   { id: 'mail', label: 'app.mail', home: '/mail', prefix: '/mail', adminOnly: false, Nav: NavSlot },
   { id: 'projects', label: 'app.projects', home: '/projects', prefix: '/projects', adminOnly: false, Nav: NavSlot },
+  { id: 'store', label: 'admin.store.title', home: '/app-store', prefix: '/app-store', adminOnly: true, Nav: StoreNav },
   { id: 'admin', label: 'app.admin', home: '/admin', prefix: '/admin', adminOnly: true, Nav: AdminNav },
   { id: 'search', label: 'search.page.title', home: '/search/results', prefix: '/search', adminOnly: false, hidden: true, Nav: NavSlot },
   { id: 'account', label: 'app.account', home: '/account', prefix: '/account', adminOnly: false, Nav: AccountNav },
@@ -80,7 +82,7 @@ export function visibleApps(
       app.hidden !== true &&
       (!app.adminOnly || isAdmin) &&
       (!app.needsCalls || calls) &&
-      (isAdmin || !disabled.includes(app.id)) &&
+      (!disabled.includes(app.id) || (isAdmin && app.id !== 'wiki' && app.id !== 'projects')) &&
       !accessStateFor(access, app.id).hidden,
   )
 }

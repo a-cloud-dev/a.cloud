@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react'
 import type { LucideIcon } from '@/ui/Icon'
 import type { MessageKey, Translator } from '@/i18n'
 import { startIn } from '@/features/connect/light'
-import { createOffice, officeTemplates } from '@/features/office/light'
+import { availableOfficeTemplates, createOffice, type OfficeEngineEditor } from '@/features/office/light'
 import { openCreate } from '@/features/projects/light'
 import { BookOpenIcon, CalendarPlusIcon, MailIcon, MessageSquarePlusIcon, SquareCheckBigIcon, UserPlusIcon, VideoIcon } from 'lucide-react'
 
@@ -11,7 +11,6 @@ type Context = { t: Translator; path: string }
 export type Creation = { id: string; label: MessageKey; icon: LucideIcon; run: (context: Context) => void }
 
 const ALL: readonly (Creation & { app?: string; calls?: boolean })[] = [
-  ...officeTemplates.map((template) => ({ id: template.id, app: 'files', label: template.label, icon: template.icon, run: ({ t }: Context) => createOffice(template, t) })),
   { id: 'mail', app: 'mail', label: 'shell.new.mail', icon: MailIcon, run: () => startIn('mail', {}) },
   { id: 'chat', app: 'chat', label: 'shell.new.chat', icon: MessageSquarePlusIcon, run: () => startIn('chat', {}) },
   { id: 'meeting', app: 'meet', label: 'shell.new.meeting', icon: VideoIcon, calls: true, run: () => router.post('/meet', { title: '', lobby: true }) },
@@ -30,6 +29,10 @@ const ALL: readonly (Creation & { app?: string; calls?: boolean })[] = [
   },
 ]
 
-export function creations(calls: boolean, disabled: readonly string[] = []): Creation[] {
-  return ALL.filter((entry) => (calls || entry.calls !== true) && (!entry.app || !disabled.includes(entry.app)))
+export function creations(calls: boolean, disabled: readonly string[] = [], editors: readonly OfficeEngineEditor[] = []): Creation[] {
+  const office = disabled.includes('files') ? [] : availableOfficeTemplates(editors)
+  return [
+    ...office.map((template) => ({ id: template.id, label: template.label, icon: template.icon, run: ({ t }: Context) => createOffice(template, t) })),
+    ...ALL.filter((entry) => (calls || entry.calls !== true) && (!entry.app || !disabled.includes(entry.app))),
+  ]
 }

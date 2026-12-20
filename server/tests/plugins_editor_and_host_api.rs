@@ -174,48 +174,138 @@ async fn markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files(app: App
 }
 
 #[laravel::test(app = plugin_app)]
-async fn wiki_and_projects_suite_plugins_toggle_in_store_with_one_click(app: Application) {
+async fn wiki_and_projects_suite_plugins_install_and_toggle_in_store(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let member = support::member(&app, "alice", false).await;
+    let cloud = app.resolve::<Cloud>().await;
 
-    let off = app
-        .put("/admin/plugins/wiki/enabled")
+    app.get("/app-store").await.assert_redirect_to("/login");
+    for path in ["/app-store", "/app-store?view=installed", "/admin/store"] {
+        app.get(path).acting_as(&member).await.assert_forbidden();
+    }
+    app.get("/admin/store")
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/app-store");
+
+    app.get("/app-store")
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
-        .json(json!({ "enabled": false }))
-        .await;
-    off.assert_ok();
-    let off_json: serde_json::Value = off.json();
-    assert_eq!(off_json["enabled"], json!(false));
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("plugins/Store")
+        .equals("store.catalog.0.installed", false)
+        .equals("store.catalog.1.installed", false);
 
-    let blocked = app
-        .get("/wiki")
-        .acting_as(&member)
-        .header("x-acloud-zone", "public")
-        .await;
-    blocked.assert_status(404);
+    for id in ["wiki", "projects"] {
+        let home = format!("/{id}");
+        let alias = format!("/apps/{id}");
+        let install = format!("/admin/store/{id}/install");
+        let toggle = format!("/admin/plugins/{id}/enabled");
 
-    let on = app
-        .put("/admin/plugins/wiki/enabled")
-        .acting_as(&admin)
-        .header("x-acloud-zone", "admin")
-        .json(json!({ "enabled": true }))
-        .await;
-    on.assert_ok();
-    let on_json: serde_json::Value = on.json();
-    assert_eq!(on_json["enabled"], json!(true));
+        for actor in [&admin, &member] {
+            app.get(&home).acting_as(actor).await.assert_not_found();
+            app.get(&alias).acting_as(actor).await.assert_not_found();
+        }
+        app.put(&toggle)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({ "enabled": true }))
+            .await
+            .assert_not_found();
+        app.post(&install)
+            .acting_as(&member)
+            .header("x-acloud-zone", "admin")
+            .json(json!({}))
+            .await
+            .assert_forbidden();
 
-    let restored = app
-        .get("/wiki")
-        .acting_as(&member)
-        .header("x-acloud-zone", "public")
-        .await;
-    restored.assert_ok();
-    for (url, home) in [("/apps/wiki", "/wiki"), ("/apps/projects", "/projects")] {
-        app.get(url)
+        let installed = app
+            .post(&install)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({}))
+            .await;
+        installed.assert_ok();
+        assert_eq!(installed.json()["installed"], json!(true));
+        assert_eq!(installed.json()["enabled"], json!(true));
+        app.get(&home).acting_as(&member).await.assert_ok();
+        let data_url = if id == "projects" {
+            app.post("/projects")
+                .acting_as(&member)
+                .from("/projects")
+                .json(json!({ "key": "KEEP", "name": "Keep me", "kind": "scrum" }))
+                .await
+                .assert_created();
+            "/projects/KEEP/board".to_owned()
+        } else {
+            use acloud_core::wiki::{SpaceFields, SpaceStarter};
+            let fields = SpaceFields {
+                name: "Keep me".to_owned(),
+                key: "KEEP".to_owned(),
+                ..SpaceFields::default()
+            };
+            let space = cloud
+                .wiki
+                .create_space(member.user.id, &fields, SpaceStarter::Blank, "en")
+                .await
+                .expect("wiki space");
+            format!("/wiki/pages/{}", space.home_page_id.expect("wiki home"))
+        };
+        app.get(&data_url).acting_as(&member).await.assert_ok();
+        app.get(&alias)
             .acting_as(&member)
             .header("x-acloud-zone", "admin")
             .await
-            .assert_redirect_to(home);
+            .assert_redirect_to(&home);
+
+        let off = app
+            .put(&toggle)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({ "enabled": false }))
+            .await;
+        off.assert_ok();
+        assert_eq!(off.json()["installed"], json!(true));
+        assert_eq!(off.json()["enabled"], json!(false));
+        assert_eq!(
+            cloud
+                .instance
+                .suite_app_states()
+                .await
+                .expect("stored state")
+                .get(id),
+            Some(&false)
+        );
+        for actor in [&admin, &member] {
+            app.get(&home).acting_as(actor).await.assert_not_found();
+            app.get(&alias).acting_as(actor).await.assert_not_found();
+            app.get("/account")
+                .acting_as(actor)
+                .await
+                .assert_inertia()
+                .contains("instance.disabledApps", id);
+        }
+
+        let reinstall = app
+            .post(&install)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({}))
+            .await;
+        reinstall.assert_ok();
+        assert_eq!(reinstall.json()["enabled"], json!(false));
+
+        let on = app
+            .put(&toggle)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({ "enabled": true }))
+            .await;
+        on.assert_ok();
+        assert_eq!(on.json()["enabled"], json!(true));
+        app.get(&home).acting_as(&member).await.assert_ok();
+        app.get(&data_url).acting_as(&member).await.assert_ok();
     }
 }

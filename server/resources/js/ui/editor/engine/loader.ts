@@ -1,3 +1,4 @@
+import { bundledEngine } from './assets'
 import { WorkerBackend } from './worker'
 import type { EngineBackend, EngineKind } from './types'
 
@@ -8,15 +9,13 @@ export type EngineAssetOverride = {
   wasmUrl: string
 }
 
-const WORKERS = import.meta.glob('../../../generated/editor/*/worker.js', { query: '?worker&url', import: 'default' })
-
-const WASMS = import.meta.glob('../../../generated/editor/*/acloud_editor_wasm_bg.wasm', { query: '?url', import: 'default' })
-
-async function urlFor(table: Record<string, () => Promise<unknown>>, kind: EngineKind, file: string): Promise<string> {
-  const load = table[`../../../generated/editor/${kind}/${file}`]
-  const url = load ? await load() : null
-  if (typeof url !== 'string') throw new Error(`The ${kind} engine is not installed`)
-  return url
+async function bundledUrls(kind: EngineKind): Promise<[string, string]> {
+  const bundled = bundledEngine(kind)
+  if (bundled) {
+    const [worker, wasm] = await Promise.all([bundled.worker(), bundled.wasm()])
+    if (typeof worker === 'string' && typeof wasm === 'string') return [worker, wasm]
+  }
+  throw new Error(`The ${kind} engine is not installed`)
 }
 
 export async function openBackend(
@@ -28,7 +27,7 @@ export async function openBackend(
 ): Promise<Opened> {
   const [worker, wasm] = override
     ? [override.workerUrl, override.wasmUrl]
-    : await Promise.all([urlFor(WORKERS, kind, 'worker.js'), urlFor(WASMS, kind, 'acloud_editor_wasm_bg.wasm')])
+    : await bundledUrls(kind)
   const backend = new WorkerBackend(new Worker(worker, { type: 'module' }))
   await backend.init(wasm, fonts)
   await backend.open(kind, name, bytes)

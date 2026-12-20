@@ -26,8 +26,6 @@ const APP_LABELS: Record<string, MessageKey> = {
   contacts: 'app.contacts',
   mail: 'app.mail',
   meet: 'app.meet',
-  projects: 'app.projects',
-  wiki: 'app.wiki',
 }
 
 function Form({ settings }: { settings: InstanceSettingsView }) {

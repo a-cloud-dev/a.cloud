@@ -10,9 +10,12 @@ use crate::secret::unix_now;
 use crate::settings::Settings;
 use crate::{Error, Result};
 
-pub const SWITCHABLE_APPS: [&str; 7] = [
-    "calendar", "chat", "contacts", "mail", "meet", "projects", "wiki",
-];
+pub const SWITCHABLE_APPS: [&str; 5] = ["calendar", "chat", "contacts", "mail", "meet"];
+pub const SUITE_APPS: [&str; 2] = ["projects", "wiki"];
+
+fn suite_app_key(id: &str) -> Option<String> {
+    SUITE_APPS.contains(&id).then(|| format!("suite.app.{id}"))
+}
 pub const LANGUAGES: [&str; 2] = ["en", "de"];
 pub const MAX_LOGO_BYTES: usize = 256 * 1024;
 const MAX_EXPIRY_DAYS: i64 = 3650;
@@ -191,6 +194,59 @@ impl Instance {
         self.record(actor, "instance.settings.update", name).await;
         self.invalidate();
         self.read().await
+    }
+
+    pub async fn suite_app_states(&self) -> Result<BTreeMap<String, bool>> {
+        let keys = SUITE_APPS.map(|id| format!("suite.app.{id}"));
+        let states = sqlx::query_as::<_, (String, String)>(
+            "SELECT key, value FROM settings WHERE key = ANY($1)",
+        )
+        .bind(&keys[..])
+        .fetch_all(&self.db)
+        .await?;
+        Ok(states
+            .into_iter()
+            .filter_map(|(key, value)| {
+                Some((key.strip_prefix("suite.app.")?.to_owned(), value == "true"))
+            })
+            .collect())
+    }
+
+    pub async fn suite_app_enabled(&self, id: &str) -> Result<bool> {
+        let key = suite_app_key(id).ok_or(Error::NotFound)?;
+        Ok(self.settings.get(&key).await?.as_deref() == Some("true"))
+    }
+
+    pub async fn install_suite_app(&self, actor: i64, id: &str) -> Result<bool> {
+        self.iam
+            .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
+            .await?;
+        let key = suite_app_key(id).ok_or(Error::NotFound)?;
+        let value = self.settings.insert_if_absent(&key, "true").await?;
+        self.record(actor, "instance.suite.install", id).await;
+        Ok(value == "true")
+    }
+
+    pub async fn set_suite_app_enabled(&self, actor: i64, id: &str, enabled: bool) -> Result<()> {
+        self.iam
+            .require(actor, crate::iam::catalogue::MANAGE, Resource::SYSTEM)
+            .await?;
+        let key = suite_app_key(id).ok_or(Error::NotFound)?;
+        let updated = sqlx::query("UPDATE settings SET value = $2 WHERE key = $1")
+            .bind(key)
+            .bind(if enabled { "true" } else { "false" })
+            .execute(&self.db)
+            .await?;
+        if updated.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
+        let action = if enabled {
+            "instance.suite.enable"
+        } else {
+            "instance.suite.disable"
+        };
+        self.record(actor, action, id).await;
+        Ok(())
     }
 
     async fn apply_links_rule(&self, actor: i64, links_enabled: bool) -> Result<()> {

@@ -122,54 +122,55 @@ pub fn installed_view(record: &InstalledPlugin, present_keys: &[String]) -> Plug
     }
 }
 
-pub fn builtin_views(
-    disabled_apps: &[String],
+pub fn native_suite_view(
+    id: &str,
+    enabled: Option<bool>,
     snapshot: &ZoneSnapshot,
-) -> Vec<PluginCatalogItemView> {
-    let mut views: Vec<PluginCatalogItemView> = SUITE_PLUGINS
+) -> Option<PluginCatalogItemView> {
+    let (id, name, category, desc, version, icon, shots, video, readme, home) =
+        SUITE_PLUGINS.iter().find(|entry| entry.0 == id)?;
+    Some(suite_item_view(
+        enabled,
+        snapshot,
+        SuiteItemSpec {
+            id,
+            name,
+            category,
+            desc,
+            version,
+            author: "a-cloud-dev/plugins",
+            icon_url: Some((*icon).to_owned()),
+            screenshots: shots.iter().map(|shot| (*shot).to_owned()).collect(),
+            video_url: video.map(str::to_owned),
+            readme_url: readme.map(str::to_owned),
+            home_url: home.map(str::to_owned),
+        },
+    ))
+}
+
+fn builtin_views(disabled_apps: &[String], snapshot: &ZoneSnapshot) -> Vec<PluginCatalogItemView> {
+    BUILTINS
         .iter()
-        .map(
-            |(id, name, category, desc, version, icon, shots, video, readme, home)| {
-                suite_item_view(
-                    disabled_apps,
-                    snapshot,
-                    SuiteItemSpec {
-                        id,
-                        name,
-                        category,
-                        desc,
-                        version,
-                        author: "a-cloud-dev/plugins",
-                        icon_url: Some((*icon).to_owned()),
-                        screenshots: shots.iter().map(|shot| (*shot).to_owned()).collect(),
-                        video_url: video.map(str::to_owned),
-                        readme_url: readme.map(str::to_owned),
-                        home_url: home.map(str::to_owned),
-                    },
-                )
-            },
-        )
-        .collect();
-    views.extend(BUILTINS.iter().map(|(id, name, category, desc)| {
-        suite_item_view(
-            disabled_apps,
-            snapshot,
-            SuiteItemSpec {
-                id,
-                name,
-                category,
-                desc,
-                version: env!("CARGO_PKG_VERSION"),
-                author: "a.cloud",
-                icon_url: None,
-                screenshots: Vec::new(),
-                video_url: None,
-                readme_url: None,
-                home_url: Some(format!("/{id}")),
-            },
-        )
-    }));
-    views
+        .map(|(id, name, category, desc)| {
+            suite_item_view(
+                Some(!disabled_apps.iter().any(|off| off == id)),
+                snapshot,
+                SuiteItemSpec {
+                    id,
+                    name,
+                    category,
+                    desc,
+                    version: env!("CARGO_PKG_VERSION"),
+                    author: "a.cloud",
+                    icon_url: None,
+                    screenshots: Vec::new(),
+                    video_url: None,
+                    readme_url: None,
+                    home_url: Some(format!("/{id}")),
+                },
+            )
+        })
+        .collect()
 }
 
 struct SuiteItemSpec<'a> {
@@ -187,11 +188,11 @@ struct SuiteItemSpec<'a> {
 }
 
 fn suite_item_view(
-    disabled_apps: &[String],
+    state: Option<bool>,
     snapshot: &ZoneSnapshot,
     spec: SuiteItemSpec<'_>,
 ) -> PluginCatalogItemView {
-    let enabled = !disabled_apps.iter().any(|off| off == spec.id);
+    let enabled = state.unwrap_or(false);
     let min_zone = snapshot
         .policies
         .get(&(TargetKind::App, spec.id.to_owned()))
@@ -214,9 +215,9 @@ fn suite_item_view(
         depends_on: Vec::new(),
         scopes: Vec::new(),
         http_hosts: Vec::new(),
-        installed: true,
+        installed: state.is_some(),
         enabled,
-        installed_version: Some(spec.version.to_owned()),
+        installed_version: state.map(|_| spec.version.to_owned()),
         builtin: true,
         has_update: false,
         status: if enabled {
@@ -235,10 +236,11 @@ pub async fn build_store_view(
     snapshot: &ZoneSnapshot,
     trust: &TrustContext,
 ) -> Result<PluginStoreView> {
-    let (records, registries, settings) = tokio::try_join!(
+    let (records, registries, settings, suite_apps) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),
         cloud.instance.read(),
+        cloud.instance.suite_app_states(),
     )?;
     let mut installed = builtin_views(&settings.disabled_apps, snapshot);
     let mut installed_map = BTreeMap::new();
@@ -252,7 +254,26 @@ pub async fn build_store_view(
         installed_map.insert(record.id.clone(), view.clone());
         installed.push(view);
     }
-    let catalog = catalog_from_registries(&registries, &installed_map);
+    let mut catalog = Vec::new();
+    for (id, ..) in &SUITE_PLUGINS {
+        if let Some(view) = native_suite_view(id, suite_apps.get(*id).copied(), snapshot) {
+            if view.installed {
+                installed.push(view);
+            } else {
+                catalog.push(view);
+            }
+        }
+    }
+    catalog.extend(
+        catalog_from_registries(&registries, &installed_map)
+            .into_iter()
+            .filter(|item| {
+                suite_home(&item.id).is_none() || suite_apps.get(&item.id) == Some(&true)
+            }),
+    );
+    installed.retain(|item| {
+        item.builtin || suite_home(&item.id).is_none() || suite_apps.contains_key(&item.id)
+    });
     let zones = zone_views(snapshot);
     Ok(PluginStoreView {
         installed,

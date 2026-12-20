@@ -1,4 +1,4 @@
-use acloud_core::Cloud;
+use acloud_core::{Cloud, instance::SUITE_APPS};
 use acloud_plugins::PluginManager;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
@@ -115,16 +115,21 @@ async fn plugin_and_access(
 }
 
 async fn instance_info(cloud: &Cloud) -> laravel::Result<acloud_api::InstanceInfo> {
-    let found = cloud
-        .instance
-        .read()
-        .await
-        .map_err(|error| laravel::Error::new(500, error))?;
+    let (found, suite_apps) =
+        tokio::try_join!(cloud.instance.read(), cloud.instance.suite_app_states())
+            .map_err(|error| laravel::Error::new(500, error))?;
+    let mut disabled_apps = found.disabled_apps;
+    disabled_apps.extend(
+        SUITE_APPS
+            .into_iter()
+            .filter(|app| suite_apps.get(*app) != Some(&true))
+            .map(str::to_owned),
+    );
 
     Ok(acloud_api::InstanceInfo {
         name: found.name,
         language: found.language,
         logo_version: found.logo_version,
-        disabled_apps: found.disabled_apps,
+        disabled_apps,
     })
 }

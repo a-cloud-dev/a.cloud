@@ -54,9 +54,14 @@ export function useGestures({ session, layout, css, tool, readOnly, disarm, ask 
     return { page: slot.index, at }
   }
   const down = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest('[data-pdf-control]'))) return
+    if (event.button !== 0 || (event.target instanceof Element && event.target.closest('[data-pdf-control]'))) return
     const hit = locate(event)
     if (!hit) return
+    if (event.pointerType === 'mouse') {
+      event.preventDefault()
+      event.currentTarget.ownerDocument.getSelection()?.removeAllRanges()
+      event.currentTarget.focus({ preventScroll: true })
+    }
     event.currentTarget.setPointerCapture(event.pointerId)
     if (tool === null) {
       put({ kind: 'select', page: hit.page, from: hit.at, to: hit.at })
