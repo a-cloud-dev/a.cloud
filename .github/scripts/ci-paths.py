@@ -80,8 +80,70 @@ def select(event, base, head):
         return GROUPS
 
 
+PDF_FILES = frozenset({
+    ".github/scripts/ci-paths.py", ".github/scripts/test-ci-paths.py",
+    ".github/workflows/editor-glue.yml", ".github/workflows/pdf-drive.yml",
+    "Cargo.lock", "Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml",
+    "deploy/Dockerfile", "deploy/Dockerfile.db",
+    "scripts/suite_plugins.py", "plugins/native.lock",
+    "crates/api/src/editing.rs", "crates/api/src/files.rs",
+    "crates/editor/host/src/host.rs", "crates/editor/host/src/kind.rs",
+    "crates/editor/host/src/lib.rs", "crates/editor/host/src/classify.rs",
+    "crates/office/src/lib.rs", "server/src/routes/editing.rs", "server/src/routes/web.rs",
+    "server/src/routes/identity.rs", "server/src/routes/plugins.rs",
+    "server/src/app.rs", "server/src/http/mod.rs", "server/src/routes/mod.rs",
+    "server/src/http/handlers/setup.rs", "server/src/http/handlers/files.rs",
+    "server/src/http/handlers/file_content.rs", "server/src/http/handlers/file_relocations.rs",
+    "server/src/http/handlers/office_bytes.rs", "server/src/http/handlers/office_editors.rs",
+    "server/src/support/file_save.rs", "server/src/support/office_save.rs",
+    "server/resources/e2e/editor-pdf-drive.spec.ts", "server/resources/e2e/00-setup.spec.ts",
+    "server/resources/e2e/helpers.ts", "server/playwright.config.ts",
+    "server/resources/js/features/shell/SuiteBarControls.tsx",
+    "server/resources/js/ui/PresenceStack.tsx",
+    "server/scripts/engineStub.ts", "server/scripts/real-server.ts", "server/vite.config.ts",
+    "server/Cargo.toml", "server/package.json", "server/pnpm-lock.yaml",
+})
+
+PDF_PREFIXES = (
+    "crates/api/src/office/", "crates/core/migrations/", "crates/core/src/editing/",
+    "crates/core/src/files/", "crates/core/src/iam/", "crates/core/src/identity/",
+    "crates/editor/wasm/", "crates/editor/protocol/", "crates/editor/host/src/pdf",
+    "crates/editor/host/tests/pdf", "crates/engines/pdf/", "crates/office/src/pdf/",
+    "server/resources/css/", "server/resources/views/", "server/resources/js/features/files/",
+    "server/resources/js/features/office/", "server/resources/js/ui/editor/",
+    "server/resources/js/i18n/en/office", "server/resources/js/i18n/de/office",
+    "server/resources/js/i18n/en/editorCmdPdf", "server/resources/js/i18n/de/editorCmdPdf",
+    "server/tests/fixtures/pdf/", "server/src/http/server/", "server/src/config/",
+)
+
+
+def concerns_pdf_drive(path):
+    parts = PurePosixPath(path).parts
+    if not parts or path != "/".join(parts) or ".." in parts:
+        return True
+    if parts[:2] in {("crates", "editor"), ("crates", "engines")} and parts[-1] in SHARED_NAMES:
+        return True
+    return path in PDF_FILES or path.startswith(PDF_PREFIXES)
+
+
+def select_pdf_drive(event, base, head):
+    if event != "pull_request":
+        return True
+    try:
+        paths = discover(base, head)
+        return not paths or any(concerns_pdf_drive(path) for path in paths)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return True
+
+
 if __name__ == "__main__":
-    selected = select(os.environ["EVENT_NAME"], os.environ.get("BASE_SHA", ""), os.environ.get("HEAD_SHA", ""))
+    args = os.environ["EVENT_NAME"], os.environ.get("BASE_SHA", ""), os.environ.get("HEAD_SHA", "")
+    if sys.argv[1:] == ["--pdf-drive"]:
+        print(f"pdf={str(select_pdf_drive(*args)).lower()}")
+        sys.exit(0)
+    if sys.argv[1:]:
+        sys.exit("Unrecognized CI planner option")
+    selected = select(*args)
     for group in sorted(GROUPS):
         print(f"{group}={str(group in selected).lower()}")
     print("Selected checks:", ", ".join(sorted(selected)) or "documentation only", file=sys.stderr)

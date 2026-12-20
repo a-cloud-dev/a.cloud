@@ -53,6 +53,62 @@ class PlanTests(unittest.TestCase):
         with patch.object(ci, "git", return_value=b"0" * 40 + b"\n" + b"1" * 40 + b"\n"):
             self.assertEqual(ci.select("pull_request", "0" * 40, "1" * 40), ci.GROUPS)
 
+    def test_pdf_drive_selection(self):
+        for path in [
+            ".github/workflows/pdf-drive.yml", ".github/workflows/editor-glue.yml",
+            "crates/editor/host/src/pdf_pages.rs", "crates/editor/host/src/lib.rs",
+            "crates/editor/wasm/build.sh", "crates/engines/pdf/src/lib.rs",
+            "crates/core/migrations/0001_core.sql", "crates/core/src/files/mod.rs",
+            "server/src/http/handlers/office_bytes.rs", "server/src/http/handlers/files.rs",
+            "server/resources/js/features/files/officePath.ts",
+            "server/resources/js/features/office/engine/adapters/pdf/Rail.tsx",
+            "server/resources/e2e/editor-pdf-drive.spec.ts", "server/resources/e2e/helpers.ts",
+            "server/tests/fixtures/pdf/form.pdf", "server/pnpm-lock.yaml", "Cargo.lock",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(ci.concerns_pdf_drive(path))
+        for path in [
+            "site/catalog/index.html", "site/package-lock.json", "docs/pdf-notes.md",
+            "server/src/http/handlers/calendar.rs", "crates/engines/deck/src/lib.rs",
+            "crates/editor/host/src/spreadsheet_view.rs", "server/resources/e2e/mail.spec.ts",
+        ]:
+            with self.subTest(path=path):
+                self.assertFalse(ci.concerns_pdf_drive(path))
+        self.assertTrue(ci.select_pdf_drive("workflow_dispatch", "", ""))
+        self.assertTrue(ci.select_pdf_drive("pull_request", "unsafe", ""))
+
+    def test_pdf_drive_uses_complete_diff_and_rename_sources(self):
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as temp:
+            try:
+                os.chdir(temp)
+                ci.git("init", "--quiet")
+                ci.git("config", "user.name", "CI Test")
+                ci.git("config", "user.email", "test@example.invalid")
+                root = Path("server/tests/fixtures/pdf")
+                root.mkdir(parents=True)
+                fixture = root / "synthetic.pdf"
+                fixture.write_text("unchanged")
+                ci.git("add", "--all")
+                ci.git("commit", "--quiet", "-m", "base")
+                base = ci.git("rev-parse", "HEAD").decode().strip()
+                docs = Path("docs")
+                docs.mkdir()
+                for i in range(310):
+                    (docs / f"{i:03}.md").touch()
+                ci.git("add", "--all")
+                ci.git("commit", "--quiet", "-m", "unrelated changes")
+                head = ci.git("rev-parse", "HEAD").decode().strip()
+                self.assertFalse(ci.select_pdf_drive("pull_request", base, head))
+                fixture.rename(docs / "former-fixture.md")
+                ci.git("add", "--all")
+                ci.git("commit", "--quiet", "-m", "rename fixture out of PDF directory")
+                head = ci.git("rev-parse", "HEAD").decode().strip()
+                self.assertGreater(ci.discover(base, head).index(str(fixture)), 300)
+                self.assertTrue(ci.select_pdf_drive("pull_request", base, head))
+            finally:
+                os.chdir(previous)
+
     def test_complete_real_diff_and_both_sides_of_rename(self):
         previous = Path.cwd()
         with tempfile.TemporaryDirectory() as temp:
@@ -93,8 +149,8 @@ class PlanTests(unittest.TestCase):
 
 
 class WorkflowShellTests(unittest.TestCase):
-    def shell(self, first_line, environment):
-        workflow = Path(__file__).resolve().parents[1] / "workflows/ci.yml"
+    def shell(self, first_line, environment, filename="ci.yml"):
+        workflow = Path(__file__).resolve().parents[1] / "workflows" / filename
         lines = workflow.read_text().splitlines()
         at = lines.index("          " + first_line)
         commands = []
@@ -121,6 +177,36 @@ class WorkflowShellTests(unittest.TestCase):
             })
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(set(path.read_text().splitlines()), {f"{group}=true" for group in ci.GROUPS})
+
+    def test_pdf_drive_workflow_fails_open_without_trusted_policy(self):
+        for event in ["pull_request", "workflow_dispatch"]:
+            with self.subTest(event=event), tempfile.TemporaryDirectory() as temp:
+                path = Path(temp, "outputs")
+                result = self.shell('classifier="$RUNNER_TEMP/acloud-pdf-paths.py"', {
+                    "RUNNER_TEMP": temp,
+                    "GITHUB_OUTPUT": str(path),
+                    "EVENT_NAME": event,
+                    "BASE_SHA": "0" * 40,
+                    "HEAD_SHA": "1" * 40,
+                }, "pdf-drive.yml")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(path.read_text().strip(), "pdf=true")
+
+    def test_pdf_drive_summary_requires_selected_wasm_and_browser_jobs(self):
+        for result, plan, selected, glue, browser in [
+            (0, "success", "false", "skipped", "skipped"),
+            (0, "success", "true", "success", "success"),
+            (1, "success", "true", "failure", "skipped"),
+            (1, "success", "true", "success", "failure"),
+            (1, "success", "true", "success", "cancelled"),
+            (1, "success", "", "skipped", "skipped"),
+            (1, "failure", "false", "skipped", "skipped"),
+        ]:
+            with self.subTest(plan=plan, selected=selected, glue=glue, browser=browser):
+                command = self.shell('case "$PLAN:$SELECTED:$GLUE:$BROWSER" in', {
+                    "PLAN": plan, "SELECTED": selected, "GLUE": glue, "BROWSER": browser,
+                }, "pdf-drive.yml")
+                self.assertEqual(command.returncode, result, command.stderr)
 
     def test_required_summary_handles_skips_and_failures(self):
         environment = {

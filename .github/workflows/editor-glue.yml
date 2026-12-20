@@ -7,6 +7,10 @@ on:
         description: Build and upload the WASM editor artifacts
         type: boolean
         default: true
+      pdf-only:
+        description: Build only the PDF WASM artifact instead of all four editor engines
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +24,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        kind: [document, spreadsheet, presentation, pdf]
+        kind: ${{ fromJSON(inputs.pdf-only && '["pdf"]' || '["document","spreadsheet","presentation","pdf"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

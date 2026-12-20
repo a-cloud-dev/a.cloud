@@ -1,0 +1,163 @@
+name: PDF in Drive
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pdf-drive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      pdf: ${{ steps.paths.outputs.pdf }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        name: Detect PDF Drive changes from the complete Git diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          classifier="$RUNNER_TEMP/acloud-pdf-paths.py"
+          if [[ "$EVENT_NAME" == pull_request && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             git show "$BASE_SHA:.github/scripts/ci-paths.py" > "$classifier" &&
+             result="$(python3 "$classifier" --pdf-drive)" &&
+             [[ "$result" =~ ^pdf=(true|false)$ ]]; then
+            printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+          else
+            echo "Manual run or no trusted path plan available; running PDF acceptance."
+            echo "pdf=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  pdf-glue:
+    needs: plan
+    if: needs.plan.outputs.pdf == 'true'
+    uses: ./.github/workflows/editor-glue.yml
+    with:
+      pdf-only: true
+
+  browser:
+    name: Authenticated Chromium acceptance
+    needs: [plan, pdf-glue]
+    if: needs.plan.outputs.pdf == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: "1"
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      E2E_DB: acloud_pdf_drive_e2e
+      E2E_DB_ADMIN: postgres://acloud@127.0.0.1:5499/postgres
+      E2E_PORT: "4020"
+      E2E_REAL: "1"
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: acloud
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - "127.0.0.1:5499:5432"
+        options: >-
+          --health-cmd "pg_isready -U acloud -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned native suite plugins
+        run: python3 scripts/suite_plugins.py
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99 --profile minimal
+          rustup default 1.99
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: pdf-drive-app
+          cache-on-failure: true
+      - name: Build only the native application binary
+        run: cargo build --locked -p acloud --bin acloud
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: editor-glue-pdf
+          path: ${{ runner.temp }}/pdf-glue
+      - name: Install the real PDF worker and WASM for the production frontend
+        run: |
+          pdf="$RUNNER_TEMP/pdf-glue/out/glue/pdf"
+          test -s "$pdf/acloud_editor_wasm_bg.wasm"
+          test -s "$pdf/worker.js"
+          test -s "$pdf/worker-handler.js"
+          test -s "$pdf/acloud_editor_wasm.js"
+          mkdir -p server/resources/js/generated/editor
+          cp -R "$pdf" server/resources/js/generated/editor/pdf
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.6.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - name: Prepare the PostgreSQL client
+        run: |
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          psql "$E2E_DB_ADMIN" -v ON_ERROR_STOP=1 -c 'SELECT 1'
+      - name: Install frontend dependencies and Chromium
+        working-directory: server
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install chromium --only-shell --with-deps
+      - name: Start a fresh instance, sign in, and verify PDF persistence from Drive
+        working-directory: server
+        env:
+          ACLOUD_BIN: ${{ github.workspace }}/target/debug/acloud
+          LARAVEL_BYPASS_ENV_CHECK: "1"
+        run: |
+          test -x "$ACLOUD_BIN"
+          pnpm run build
+          pnpm exec playwright test --project=chromium editor-pdf-drive.spec.ts
+
+  gate:
+    name: PDF Drive acceptance
+    if: always()
+    needs: [plan, pdf-glue, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require each selected job to succeed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SELECTED: ${{ needs.plan.outputs.pdf }}
+          GLUE: ${{ needs.pdf-glue.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          case "$PLAN:$SELECTED:$GLUE:$BROWSER" in
+            success:false:skipped:skipped)
+              echo "No PDF Drive inputs changed."
+              ;;
+            success:true:success:success)
+              echo "Authenticated PDF Drive acceptance passed."
+              ;;
+            *)
+              echo "::error::PDF Drive gate did not complete as expected. Plan: $PLAN; selected: $SELECTED; WASM: $GLUE; acceptance: $BROWSER."
+              exit 1
+              ;;
+          esac
