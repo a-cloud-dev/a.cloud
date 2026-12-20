@@ -52,7 +52,17 @@ try {
   await page.getByRole("heading", { name: "App Store", exact: true }).waitFor();
   const snapshot = JSON.parse(await readFile(resolve(site, "catalog/data.json")));
   await waitResults(`${snapshot.extensions.length} extensions`);
-  assert.equal(await page.locator("#catalog-grid li").count(), snapshot.extensions.length);
+  assert.equal(await page.locator("#catalog-grid li > [data-slot=card].store-card").count(), snapshot.extensions.length);
+  const alignment = await page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const card = rect(".store-card");
+    return [
+      Math.abs(rect("#categories").left - card.left),
+      Math.abs(rect("#categories").top - rect(".catalog-search").top),
+      Math.abs(rect(".store-card-actions").top - document.querySelectorAll(".store-card-actions")[1].getBoundingClientRect().top),
+    ];
+  });
+  assert.ok(alignment.every(delta => delta <= 1), `desktop browse alignment: ${alignment}`);
   await checkAccessibility("Catalog filters and cards accessibility", "main");
   for (const entry of snapshot.extensions) {
     for (const media of [entry.icon, ...entry.screenshots, entry.video].filter(Boolean)) {
@@ -71,13 +81,13 @@ try {
   await page.getByText("No extensions match.", { exact: false }).waitFor();
   await page.getByRole("button", { name: "All", exact: true }).click();
   await page.getByLabel("Description language").selectOption("de");
-  assert.equal(await page.locator("#catalog-grid p").first().getAttribute("lang"), "de");
+  assert.equal(await page.locator("#catalog-grid .store-card-description").first().getAttribute("lang"), "de");
   await page.getByRole("link", { name: "View details for Graphviz Diagrams" }).click();
   await page.waitForURL(url => url.searchParams.get("extension") === "diagrams" && url.searchParams.get("lang") === "de");
   const detail = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Graphviz Diagrams", level: 1 }) });
   await detail.getByRole("heading", { name: "Changelog" }).waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.id), "extension-title");
-  assert.equal(await detail.locator(".product-pitch").getAttribute("lang"), "de");
+  assert.equal(await detail.locator(".store-description").getAttribute("lang"), "de");
   await checkAccessibility("Extension details accessibility", "#extension-body");
   assert.ok((await detail.locator(".catalog-notes li").count()) > 0);
   assert.match(await detail.getByRole("link", { name: "Registry signature ↗" }).getAttribute("href"), /index\.json\.sig$/);
@@ -89,7 +99,9 @@ try {
   await gallery.getByRole("img", { name: "Graphviz Diagrams · Screenshot 2" }).waitFor();
   assert.equal(await detail.getByRole("button", { name: "Screenshot 2" }).getAttribute("aria-pressed"), "true");
   assert.match(await detail.getByRole("link", { name: /Full-size image/ }).getAttribute("href"), /screenshots-1\.webp$/);
-  await detail.getByRole("button", { name: "Demo video" }).click();
+  await detail.getByRole("button", { name: "Screenshot 2" }).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Demo video");
   const player = gallery.locator("video");
   await player.waitFor();
   await player.evaluate(element => element.readyState >= 1 ? undefined : new Promise((resolve, reject) => {
@@ -121,12 +133,35 @@ try {
   await page.goto(base + "catalog/?extension=wiki", { waitUntil: "domcontentloaded" });
   const wikiPage = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Wiki", level: 1 }) });
   await wikiPage.waitFor();
+  const componentEdges = await wikiPage.evaluate(article => {
+    const hero = article.querySelector(".store-hero").getBoundingClientRect();
+    const media = article.querySelector(".store-media-frame").getBoundingClientRect();
+    const links = [...article.querySelectorAll(".store-hero [data-slot=button]")].map(link => link.getBoundingClientRect());
+    const logo = article.querySelector(".store-hero .store-logo").getBoundingClientRect();
+    const gallery = article.querySelector(".store-media").getBoundingClientRect();
+    return [Math.abs(hero.left - media.left), Math.abs(hero.right - media.right),
+      Math.abs(links[0].top - links[1].top), Math.abs(links[0].top - logo.top),
+      Math.abs(gallery.top - hero.bottom - 32)];
+
+  });
+  assert.ok(componentEdges.every(delta => delta <= 1), `desktop detail alignment: ${componentEdges}`);
+  console.log(`Alignment: browse ${alignment} px; detail ${componentEdges} px.`);
   const wikiGallery = wikiPage.getByRole("region", { name: "Wiki gallery" });
   await wikiGallery.getByRole("img").evaluate(img => img.decode());
   if (process.env.CATALOG_SCREENSHOTS) {
     await page.screenshot({ path: process.env.CATALOG_SCREENSHOTS + "/after-desktop.png" });
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileEdges = await wikiPage.evaluate(article => {
+    const hero = article.querySelector(".store-hero").getBoundingClientRect();
+    const media = article.querySelector(".store-media-frame").getBoundingClientRect();
+    return [Math.abs(hero.left - media.left), Math.abs(hero.right - media.right)];
+  });
+  mobileEdges.push(await wikiPage.evaluate(article => Math.abs(
+    article.querySelector(".store-media").getBoundingClientRect().top -
+    article.querySelector(".store-hero").getBoundingClientRect().bottom - 24)));
+  assert.ok(mobileEdges.every(delta => delta <= 1), `mobile detail alignment: ${mobileEdges}`);
+  console.log(`Mobile detail alignment: ${mobileEdges} px.`);
   await checkAccessibility("Mobile extension details accessibility", "#extension-body");
   await page.getByRole("button", { name: "Theme" }).click();
   await checkAccessibility("Dark extension details accessibility", "#extension-body");
@@ -147,11 +182,13 @@ try {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await wikiGallery.getByRole("img", { name: "Wiki · Screenshot 2" }).waitFor();
   await cdp.detach();
+  await page.setViewportSize({ width: 320, height: 780 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "320px detail overflow");
   await wikiPage.getByRole("link", { name: "All extensions" }).click();
   await page.waitForURL(base + "catalog/");
   await page.goto(base + "catalog/?extension=forms", { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Forms & Surveys", level: 1 }).waitFor();
-  assert.equal(await page.locator(".product-media").count(), 0, "apps without published previews omit the gallery");
+  assert.equal(await page.locator(".store-media").count(), 0, "apps without published previews omit the gallery");
   await page.getByRole("link", { name: "All extensions" }).click();
   await page.waitForURL(base + "catalog/");
   await page.setViewportSize({ width: 320, height: 780 });

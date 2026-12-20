@@ -239,6 +239,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: server/pnpm-lock.yaml
       - run: pnpm --dir server install --frozen-lockfile
+      - run: pnpm --dir server run build:catalog
       - run: pnpm --dir server exec playwright install --with-deps chromium
       - name: Check Pages catalog, assets and accessibility
         env:

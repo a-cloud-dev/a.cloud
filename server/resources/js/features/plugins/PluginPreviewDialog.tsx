@@ -1,9 +1,10 @@
 import { useReducer } from 'react'
-import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon } from 'lucide-react'
+import { ExternalLinkIcon } from 'lucide-react'
 import type { PluginCatalogItemView } from '@/types/api'
-import { useT } from '@/i18n'
-import { Frame, MediaFrame } from '@/ui/Box'
-import { Button, IconButton } from '@/ui/Button'
+import { useLocale, useT } from '@/i18n'
+import { Frame } from '@/ui/Box'
+import { StoreMediaFrame, StoreMediaGallery } from '@/store-ui/StorePresentation'
+import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { Markdown } from '@/ui/Markdown'
 import { PanelTabs } from '@/ui/PanelTabs'
@@ -23,7 +24,6 @@ type Props = {
 
 type State = {
   tab: PreviewTab
-  index: number
 }
 
 function initialTab(item: PluginCatalogItemView): PreviewTab {
@@ -38,7 +38,8 @@ function merge(state: State, patch: Partial<State>): State {
 
 export function PluginPreviewDialog({ item, readme, readmeLoading, readmeFailed, onClose }: Props) {
   const t = useT()
-  const [state, patch] = useReducer(merge, item, (current) => ({ tab: initialTab(current), index: 0 }))
+  const locale = useLocale()
+  const [state, patch] = useReducer(merge, item, (current) => ({ tab: initialTab(current) }))
   const tabs: { id: PreviewTab; label: string }[] = []
   if (item.screenshots.length > 0) {
     tabs.push({ id: 'gallery', label: `${t('admin.store.preview.gallery')} (${item.screenshots.length})` })
@@ -49,10 +50,6 @@ export function PluginPreviewDialog({ item, readme, readmeLoading, readmeFailed,
   if (item.readmeUrl) {
     tabs.push({ id: 'readme', label: t('admin.store.preview.readme') })
   }
-
-  const total = item.screenshots.length
-  const safeIndex = total > 0 ? Math.min(state.index, total - 1) : 0
-  const activeShot = item.screenshots[safeIndex] ?? null
 
   return (
     <Dialog
@@ -98,52 +95,27 @@ export function PluginPreviewDialog({ item, readme, readmeLoading, readmeFailed,
           />
         ) : null}
 
-        {state.tab === 'gallery' && activeShot ? (
-          <div className="flex flex-col gap-3">
-            <Frame tone="muted" className="relative overflow-hidden">
-              <MediaFrame src={activeShot} alt={`${item.name} ${safeIndex + 1}`} className="aspect-video w-full border-0 object-contain" />
-              {total > 1 ? (
-                <div className="flex items-center justify-between border-t border-border bg-background px-3 py-1.5">
-                  <IconButton
-                    icon={ChevronLeftIcon}
-                    label={t('admin.store.preview.previous')}
-                    small
-                    onClick={() => patch({ index: (safeIndex - 1 + total) % total })}
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    {safeIndex + 1} / {total}
-                  </span>
-                  <IconButton
-                    icon={ChevronRightIcon}
-                    label={t('admin.store.preview.next')}
-                    small
-                    onClick={() => patch({ index: (safeIndex + 1) % total })}
-                  />
-                </div>
-              ) : null}
-            </Frame>
-            {total > 1 ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {item.screenshots.map((shot, idx) => (
-                  <Button
-                    key={shot}
-                    variant={idx === safeIndex ? 'tonal' : 'outlined'}
-                    compact
-                    className="h-auto p-1"
-                    onClick={() => patch({ index: idx })}
-                  >
-                    <MediaFrame src={shot} alt={`${item.name} ${idx + 1}`} className="aspect-video w-full border-0 object-cover object-top" />
-                  </Button>
-                ))}
-              </div>
-            ) : null}
+        {item.screenshots.length > 0 ? (
+          <div hidden={state.tab !== 'gallery'}>
+            <StoreMediaGallery name={item.name} screenshots={item.screenshots}
+              labels={{
+                region: `${item.name} · ${t('admin.store.preview.gallery')}`,
+                choose: t('admin.store.preview.gallery'),
+                screenshot: (index) => `${t('admin.store.preview.gallery')} ${index + 1}`,
+                screenshotAlt: (index) => `${item.name} · ${index + 1}`,
+                demo: t('admin.store.preview.video'),
+                play: t('admin.store.preview.video'),
+                previous: t('admin.store.preview.previous'),
+                next: t('admin.store.preview.next'),
+                unavailable: locale === 'de' ? 'Diese Vorschau konnte nicht geladen werden.' : 'This preview could not be loaded.',
+              }} />
           </div>
         ) : null}
 
         {state.tab === 'video' && item.videoUrl ? (
-          <Frame tone="muted" className="overflow-hidden">
-            <video src={item.videoUrl} controls muted loop playsInline className="aspect-video w-full bg-background" />
-          </Frame>
+          <StoreMediaFrame>
+            <video src={item.videoUrl} controls muted loop playsInline />
+          </StoreMediaFrame>
         ) : null}
 
         {state.tab === 'readme' ? (

@@ -3,7 +3,16 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths:
+      - site/**
+      - server/resources/js/store-ui/**
+      - server/resources/js/ui/Card.tsx
+      - server/resources/js/ui/shadcn/button.tsx
+      - server/resources/js/ui/shadcn/utils.ts
+      - server/package.json
+      - server/pnpm-lock.yaml
+      - server/vite.catalog.config.ts
+      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:
@@ -28,6 +37,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.6.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm --dir server install --frozen-lockfile
+      - run: pnpm --dir server run build:catalog
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

@@ -54,3 +54,22 @@ directory for optional screenshots. The test serves the actual site under the
 GitHub project path /a.cloud/, follows the original landing navigation, and
 exercises search, category filters, German descriptions, media and changelog
 markup, deep links, keyboard close, and 320 px viewport fit.
+
+## Shared Store UI
+
+The Pages catalog and the signed-in Store import the same React presentation
+components in server/resources/js/store-ui. The real application Card and
+Button primitives are used; application authorization, routing, upload,
+installation and updates stay in the signed-in adapter. Pages has only links
+to public documentation and source, not a local install action.
+
+The Pages workflow bundles the standalone entry using the existing server
+lockfile and Vite. Its output is site/catalog/ui (ignored); it does not fetch
+a CDN script, start a server, or build the application/Office bundles.
+
+    pnpm --dir server install --frozen-lockfile
+    pnpm --dir server run build:catalog
+
+Then run the browser check or serve the site directory normally. Rebuild when
+editing the shared components. The checked-in signed catalog snapshot and
+media do not depend on the React build.

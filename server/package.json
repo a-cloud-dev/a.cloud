@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:catalog": "vite build --config vite.catalog.config.ts",
     "typecheck": "tsc --noEmit",
     "test:wasm": "vitest run --config vitest.wasm.config.ts",
     "lint": "eslint . --max-warnings 0",

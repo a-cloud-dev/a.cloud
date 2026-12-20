@@ -1,4 +1,4 @@
-"use strict";
+import { clearView, renderPublicCards, renderPublicCategories, renderPublicGallery, renderPublicHero } from "./ui/store.js";
 
 const grid = document.querySelector("#catalog-grid");
 const filters = document.querySelector("#categories");
@@ -8,7 +8,7 @@ const locale = document.querySelector("#locale");
 const browse = document.querySelector("#catalog-browse");
 const detail = document.querySelector("#extension-body");
 const showcase = document.querySelector("#showcase");
-const current = { extensions: [], category: "all", selected: null, focusId: null, scroll: 0, registry: "" };
+const current = { extensions: [], category: "all", selected: null, focusId: null, scroll: 0, registry: "", categories: [] };
 const categoryNames = new Map([
   ["all", "All"], ["editors", "Editors"], ["knowledge", "Knowledge"], ["projects", "Projects"],
   ["productivity", "Productivity"], ["integrations", "Integrations"], ["automation", "Automation"],
@@ -44,23 +44,6 @@ function catalogUrl(id, language = locale.value) {
 locale.value = localeAtUrl() ?? "en";
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
-function logo(entry) {
-  const wrapper = text("span", "", "catalog-logo");
-  wrapper.setAttribute("aria-hidden", "true");
-  const fallback = () => { wrapper.textContent = entry.name.split(/\s+/).slice(0, 2).map(s => s[0]).join(""); };
-  if (!entry.icon) {
-    fallback();
-  } else {
-    const img = text("img", "");
-    img.alt = "";
-    img.loading = "lazy";
-    img.addEventListener("error", fallback, { once: true });
-    img.src = entry.icon;
-    wrapper.append(img);
-  }
-  return wrapper;
-}
-
 function detailsLink(entry, label, className) {
   const node = link(label, catalogUrl(entry.id), className);
   node.dataset.extension = entry.id;
@@ -92,24 +75,23 @@ function renderShowcase() {
 }
 
 function renderFilters() {
-  const categories = [...new Set(current.extensions.map(p => p.category))]
-    .sort((a, b) => categoryName(a).localeCompare(categoryName(b)));
-  for (const id of ["all", ...categories]) {
-    const button = text("button", categoryName(id));
-    button.type = "button";
-    button.dataset.category = id;
-    button.addEventListener("click", () => {
-      current.category = id;
-      renderEntries();
-    });
-    filters.append(button);
-  }
+  renderPublicCategories(filters, current.categories, current.category, category => {
+    current.category = category;
+    renderEntries();
+  });
+}
+
+function presentEntry(entry) {
+  return {
+    entry,
+    category: categoryName(entry.category),
+    description: readable(entry),
+    language: entry.descriptions[locale.value] ? locale.value : "en",
+  };
 }
 
 function renderEntries() {
-  for (const button of filters.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.category === current.category));
-  }
+  renderFilters();
   const tokens = normalized(query.value.trim()).split(/\s+/).filter(Boolean);
   const items = current.extensions.filter(entry => {
     const searchable = normalized([entry.id, entry.name, entry.author, categoryName(entry.category),
@@ -120,34 +102,19 @@ function renderEntries() {
   const result = items.length;
   count.textContent = result === 0 ? "No extensions match. Try another term or choose All."
     : `${result} ${result === 1 ? "extension" : "extensions"}`;
-  const fragment = document.createDocumentFragment();
-  for (const entry of items) {
-    const li = text("li");
-    const article = text("article", "", "catalog-card");
-    const heading = text("div", "", "catalog-card-heading");
-    const name = text("div");
-    name.append(text("h3", entry.name), text("small", `Registry v${entry.version}`));
-    heading.append(logo(entry), name);
-    const footer = text("div", "", "catalog-card-footer");
-    const action = detailsLink(entry, "View details");
-    action.setAttribute("aria-label", `View details for ${entry.name}`);
-    footer.append(text("span", categoryName(entry.category)), action);
-    const description = text("p", readable(entry));
-    if (locale.value !== "en" && entry.descriptions[locale.value]) description.lang = locale.value;
-    article.append(heading, description, footer);
-    li.append(article);
-    fragment.append(li);
-  }
-  grid.replaceChildren(fragment);
+  renderPublicCards(grid, items.map(entry => ({
+    ...presentEntry(entry),
+    href: catalogUrl(entry.id).href,
+    onNavigate: event => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      current.focusId = entry.id;
+      current.scroll = window.scrollY;
+      history.pushState({ fromCatalog: true }, "", catalogUrl(entry.id));
+      syncDetail(true);
+    },
+  })));
 }
-
-
-const arrow = (direction) => direction === "prev" ? "←" : "→";
-const button = (label, className) => {
-  const node = text("button", label, className);
-  node.type = "button";
-  return node;
-};
 
 function backLink() {
   const node = link("← All extensions", catalogUrl(null), "product-back");
@@ -165,128 +132,6 @@ function goBack() {
     history.replaceState(null, "", catalogUrl(null));
     syncDetail(true);
   }
-}
-
-function gallery(entry) {
-  const items = entry.screenshots.map((url, index) => ({ url, name: `Screenshot ${index + 1}`, type: "image" }));
-  if (entry.video) items.push({ url: entry.video, name: "Demo video", type: "video" });
-  if (!items.length) return null;
-  const section = text("section", "", "product-media");
-  section.setAttribute("aria-labelledby", "product-media-title");
-  const heading = text("div", "", "product-section-heading");
-  const title = text("h2", "Take a look");
-  title.id = "product-media-title";
-  const fullImage = link("Full-size image", "#", "product-full-image");
-  fullImage.hidden = true;
-  fullImage.target = "_blank";
-  fullImage.rel = "noopener";
-  fullImage.setAttribute("aria-label", "Full-size image (opens in a new tab)");
-  heading.append(title, fullImage);
-
-  const frame = text("div", "", "product-frame");
-  frame.setAttribute("role", "region");
-  frame.setAttribute("aria-label", `${entry.name} gallery`);
-  frame.tabIndex = 0;
-  const tray = text("div", "", "product-tray");
-  const thumbs = text("div", "", "product-thumbs");
-  thumbs.setAttribute("role", "group");
-  thumbs.setAttribute("aria-label", "Choose a preview");
-  const status = text("p", "", "product-position");
-  status.setAttribute("role", "status");
-  const nav = text("div", "", "product-gallery-nav");
-  const prev = button(arrow("prev"), "product-arrow");
-  const next = button(arrow("next"), "product-arrow");
-  prev.setAttribute("aria-label", "Previous preview");
-  next.setAttribute("aria-label", "Next preview");
-  nav.append(prev, status, next);
-  tray.append(thumbs, nav);
-  if (items.length > 1) section.append(heading, frame, tray);
-  else section.append(heading, frame, status);
-  if (entry.previewFromSource) {
-    section.append(text("p", "Preview from the public source; it may differ from the registry release.", "product-media-note"));
-  }
-
-  let selected = 0;
-  let swipe;
-  function paint(index) {
-    selected = (index + items.length) % items.length;
-    const item = items[selected];
-    fullImage.hidden = item.type !== "image";
-    if (!fullImage.hidden) fullImage.href = item.url;
-    const player = frame.querySelector("video");
-    if (player) player.pause();
-    frame.replaceChildren();
-    if (item.type === "video") {
-      const video = text("video");
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = "metadata";
-      video.setAttribute("aria-label", `${entry.name} demo`);
-      if (entry.screenshots[0]) video.poster = entry.screenshots[0];
-      video.src = item.url;
-      video.addEventListener("error", () => {
-        frame.replaceChildren(link("Open the demo video", item.url, "btn"));
-      }, { once: true });
-      frame.append(video);
-    } else {
-      const image = text("img");
-      image.alt = `${entry.name} · ${item.name}`;
-      image.draggable = false;
-      image.decoding = "async";
-      image.addEventListener("error", () => {
-        frame.replaceChildren(text("p", "This preview could not be loaded."));
-      }, { once: true });
-      image.src = item.url;
-      frame.append(image);
-    }
-    status.textContent = items.length > 1 ? `${selected + 1} / ${items.length}` : item.name;
-    status.setAttribute("aria-label", `${item.name}, ${selected + 1} of ${items.length}`);
-    [...thumbs.children].forEach((thumb, i) => thumb.setAttribute("aria-pressed", String(i === selected)));
-  }
-
-  for (const [i, item] of items.entries()) {
-    const thumb = button("", "product-thumb");
-    thumb.setAttribute("aria-label", item.name);
-    if (item.type === "image") {
-      const img = text("img");
-      img.alt = "";
-      img.src = item.url;
-      img.loading = "lazy";
-      thumb.append(img);
-    } else {
-      const play = text("span", "", "product-play");
-      play.setAttribute("aria-hidden", "true");
-      thumb.append(play, text("span", "Demo", "product-play-label"));
-    }
-    thumb.addEventListener("click", () => paint(i));
-    thumbs.append(thumb);
-  }
-  prev.addEventListener("click", () => paint(selected - 1));
-  next.addEventListener("click", () => paint(selected + 1));
-  section.addEventListener("keydown", event => {
-    if (items.length < 2 || event.target.closest("video") || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    if (!frame.contains(event.target) && !tray.contains(event.target)) return;
-    event.preventDefault();
-    paint(selected + (event.key === "ArrowRight" ? 1 : -1));
-    if (thumbs.contains(event.target)) thumbs.children[selected].focus();
-  });
-  frame.addEventListener("pointerdown", event => {
-    if ((event.pointerType === "touch" || event.pointerType === "pen") && !event.target.closest("video")) {
-      swipe = { x: event.clientX, y: event.clientY, id: event.pointerId };
-    }
-  });
-  frame.addEventListener("pointerup", event => {
-    if (!swipe || event.pointerId !== swipe.id) return;
-    const dx = event.clientX - swipe.x;
-    const dy = event.clientY - swipe.y;
-    swipe = null;
-    if (items.length > 1 && Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      paint(selected + (dx < 0 ? 1 : -1));
-    }
-  });
-  frame.addEventListener("pointercancel", () => { swipe = null; });
-  paint(0);
-  return section;
 }
 
 function releaseNotes(entry) {
@@ -350,37 +195,30 @@ function showDetails(entry) {
     locale.value = select.value;
     history.replaceState(history.state, "", catalogUrl(entry.id));
     renderEntries();
-    const pitch = detail.querySelector(".product-pitch");
-    pitch.textContent = readable(entry);
-    pitch.lang = entry.descriptions[locale.value] ? locale.value : "en";
+    renderPublicHero(hero, presentEntry(entry));
     detail.querySelector(".product-release").replaceWith(releaseNotes(entry));
   });
   language.append(select);
   breadcrumbs.append(backLink(), language);
 
-  const header = text("header", "", "product-hero");
-  const identity = text("div", "", "product-identity");
-  const title = text("div", "", "product-title");
-  const eyebrow = text("p", categoryName(entry.category), "catalog-kicker");
-  const heading = text("h1", entry.name);
-  heading.id = "extension-title";
-  heading.tabIndex = -1;
-  const pitch = text("p", readable(entry), "product-pitch");
-  pitch.lang = entry.descriptions[locale.value] ? locale.value : "en";
-  title.append(eyebrow, heading, pitch);
-  identity.append(logo(entry), title);
-  const actions = text("div", "", "product-actions");
-  actions.append(link("Installation guide ↗", "../docs.html#extensions", "btn main"),
-    link("View on GitHub ↗", entry.docsUrl, "btn"));
-  header.append(identity, actions);
-
+  clearDetail();
+  const hero = text("div", "", "product-hero-root");
   const extras = text("div", "", "product-extras");
   extras.append(releaseNotes(entry), technicalDetails(entry));
-  detail.replaceChildren(breadcrumbs, header);
-  const media = gallery(entry);
-  if (media) detail.append(media);
+  detail.append(breadcrumbs, hero);
+  renderPublicHero(hero, presentEntry(entry));
+  if (entry.screenshots.length || entry.video) {
+    const media = text("div", "", "product-media-root");
+    detail.append(media);
+    renderPublicGallery(media, entry);
+  }
   detail.append(extras);
   document.title = `${entry.name} · a.cloud App Store`;
+}
+
+function clearDetail() {
+  for (const node of detail.querySelectorAll(".product-hero-root,.product-media-root")) clearView(node);
+  detail.replaceChildren();
 }
 
 function syncDetail(shouldFocus = false) {
@@ -394,7 +232,7 @@ function syncDetail(shouldFocus = false) {
   if (!entry) {
     const existing = current.selected;
     detail.hidden = true;
-    detail.replaceChildren();
+    clearDetail();
     browse.hidden = false;
     current.selected = null;
     document.title = "App Store · a.cloud";
@@ -431,11 +269,13 @@ fetch("data.json").then(response => {
 }).then(snapshot => {
   current.extensions = snapshot.extensions;
   current.registry = snapshot.registry;
+  current.categories = ["all", ...new Set(snapshot.extensions.map(entry => entry.category))]
+    .map(id => ({ id, label: categoryName(id) }))
+    .sort((a, b) => a.id === "all" ? -1 : b.id === "all" ? 1 : a.label.localeCompare(b.label));
   document.querySelector("#registry-link").href = snapshot.registry;
   document.querySelector("#registry-link").textContent = `Official registry · ${snapshot.registryDate}`;
   document.querySelector("#plugins-link").href = snapshot.plugins;
   renderShowcase();
-  renderFilters();
   renderEntries();
   syncDetail();
 }).catch(() => {
