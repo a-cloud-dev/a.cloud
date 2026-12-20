@@ -41,4 +41,6 @@ export const enEditorCmdPdf = {
   'editor.cmd.redact.mark': 'Mark for Redaction',
   'editor.cmd.redact.apply': 'Apply Redactions',
   'editor.cmd.redact.clear': 'Remove Redaction Marks',
+  'editor.cmd.page.crop': 'Crop pages',
+  'editor.cmd.page.resetCrop': 'Reset crop',
 }

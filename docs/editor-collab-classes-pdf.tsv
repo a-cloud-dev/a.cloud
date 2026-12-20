@@ -18,11 +18,13 @@ find.previous	local	no edit
 find.search	local	no edit
 form.fill	anchored	edits
 form.reset	exclusive	edits
+page.crop	exclusive	edits
 page.delete	exclusive	edits
 page.extract	local	no edit
 page.insertBlank	exclusive	edits
 page.insertFrom	exclusive	edits
 page.move	exclusive	edits
+page.resetCrop	exclusive	edits
 page.rotate	exclusive	edits
 page.select	local	no edit
 redact.apply	exclusive	edits

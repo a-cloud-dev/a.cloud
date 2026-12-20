@@ -123,15 +123,40 @@ impl PdfEditor {
         }
     }
 
-    pub(crate) fn view_info(&mut self, _query: &Value) -> Result<Value, EditorError> {
+    pub(crate) fn view_info(&mut self, query: &Value) -> Result<Value, EditorError> {
         let doc = self.document()?;
-        let pages: Vec<Value> = doc
+        let geometry = (query["includeCropGeometry"].as_bool() == Some(true))
+            .then(|| (doc.page_boxes(), doc.page_user_units()));
+        let mut pages: Vec<Value> = doc
             .info
             .pages
             .iter()
             .enumerate()
             .map(|(i, p)| json!({ "w": p.width, "h": p.height, "number": i + 1, "rotation": p.rotation, "label": p.label }))
             .collect();
+        if let Some((boxes, units)) = geometry {
+            for ((page, boxes), unit) in pages.iter_mut().zip(boxes).zip(units) {
+                let [x0, y0, x1, y1] = boxes[0];
+                let [left, bottom, right, top] = boxes[1];
+                let w = (x1 - x0) * unit;
+                let h = (y1 - y0) * unit;
+                let insets = [left - x0, bottom - y0, x1 - right, y1 - top]
+                    .map(|inset| inset.max(0.0) * unit);
+                if w.is_finite()
+                    && w > 0.0
+                    && h.is_finite()
+                    && h > 0.0
+                    && insets.iter().all(|n| n.is_finite())
+                {
+                    page["mediaW"] = json!(w);
+                    page["mediaH"] = json!(h);
+                    page["cropInsets"] = json!({
+                        "left": insets[0], "bottom": insets[1],
+                        "right": insets[2], "top": insets[3],
+                    });
+                }
+            }
+        }
         let selection = self
             .text
             .selection

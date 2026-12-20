@@ -299,6 +299,24 @@ static COMMANDS: &[Spec] = &[
         "exclusive",
     ),
     spec(
+        "page.crop",
+        "Crop Pages",
+        "Pages › Arrange",
+        "",
+        r#"{ "pages"?: number[], "margins": { "left": number, "bottom": number, "right": number, "top": number } }"#,
+        true,
+        "exclusive",
+    ),
+    spec(
+        "page.resetCrop",
+        "Reset Crop",
+        "Pages › Arrange",
+        "",
+        PAGES_ONLY,
+        true,
+        "exclusive",
+    ),
+    spec(
         "page.extract",
         "Extract Pages",
         "Pages › Extract",
@@ -344,6 +362,16 @@ pub(crate) fn find(id: &str) -> Option<&'static Spec> {
     COMMANDS.iter().find(|s| s.id == id)
 }
 
+pub(crate) fn crop_refusal(doc: &Document) -> Option<&'static str> {
+    if doc.is_signed() {
+        Some("cropping is unavailable for signed PDFs")
+    } else if !doc.allows_assembly() {
+        Some("the document does not allow page changes")
+    } else {
+        None
+    }
+}
+
 fn disabled(spec: &Spec, doc: Option<&Document>, text: &TextState) -> Option<&'static str> {
     let Some(doc) = doc else {
         return Some("no document");
@@ -361,6 +389,7 @@ fn disabled(spec: &Spec, doc: Option<&Document>, text: &TextState) -> Option<&'s
         "form.fill" | "form.reset" if doc.form.is_empty() => {
             Some("the document has no form fields")
         }
+        "page.crop" | "page.resetCrop" => crop_refusal(doc),
         "page.rotate" | "page.delete" | "page.move" | "page.insertBlank" | "page.insertFrom"
             if !doc.allows_assembly() =>
         {

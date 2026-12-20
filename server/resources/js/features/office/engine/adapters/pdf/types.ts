@@ -1,4 +1,6 @@
-export type PdfPage = { w: number; h: number; number: number; rotation: number; label: string }
+export type CropInsets = { left: number; bottom: number; right: number; top: number }
+
+export type PdfPage = { w: number; h: number; number: number; rotation: number; label: string; mediaW?: number; mediaH?: number; cropInsets?: CropInsets }
 
 export type Box = { page: number; x: number; y: number; w: number; h: number }
 

@@ -1,9 +1,11 @@
 use crate::EditorError;
 use crate::pdf::{PdfEditor, command_error};
+use crate::pdf_commands::crop_refusal;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use pdfcraft_engine::{Edit, FieldValue, FormFieldKind};
+use pdfcraft_engine::{BoxSpec, Edit, FieldValue, FormFieldKind, PageBox};
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 const DEFAULT_WIDTH: f64 = 595.0;
@@ -19,6 +21,37 @@ fn pages_of(params: &Value) -> Vec<usize> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+fn crop_pages(params: &Value, count: usize) -> Result<Vec<usize>, EditorError> {
+    let bad = || EditorError::Command("Select valid page indices to crop.".into());
+    let pages = params["pages"].as_array().ok_or_else(bad)?;
+    if pages.is_empty() || pages.len() > count {
+        return Err(bad());
+    }
+    let indices: BTreeSet<_> = pages
+        .iter()
+        .map(|page| {
+            page.as_u64()
+                .and_then(|index| usize::try_from(index).ok())
+                .filter(|index| *index < count)
+                .ok_or_else(bad)
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(indices.into_iter().collect())
+}
+
+fn physical_margins(params: &Value) -> Result<[f64; 4], EditorError> {
+    let mut margins = [0.0; 4];
+    for (margin, edge) in margins.iter_mut().zip(["left", "bottom", "right", "top"]) {
+        *margin = params["margins"][edge]
+            .as_f64()
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .ok_or_else(|| {
+                EditorError::Command(format!("Supply a non-negative crop margin for {edge}."))
+            })?;
+    }
+    Ok(margins)
 }
 
 fn field_value(value: &Value) -> FieldValue {
@@ -128,6 +161,7 @@ impl PdfEditor {
                 height: params["height"].as_f64().unwrap_or(DEFAULT_HEIGHT),
             },
             "page.insertFrom" => self.insert_from(params)?,
+            "page.crop" | "page.resetCrop" => self.crop_edit(id, params)?,
             "form.fill" => Edit::SetFieldValue {
                 name: params["name"].as_str().unwrap_or_default().to_string(),
                 value: field_value(&params["value"]),
@@ -148,6 +182,51 @@ impl PdfEditor {
         };
         self.session.apply(self.doc, edit).map_err(command_error)?;
         Ok(Value::Null)
+    }
+
+    fn crop_edit(&self, id: &str, params: &Value) -> Result<Edit, EditorError> {
+        let doc = self.document()?;
+        if let Some(reason) = crop_refusal(doc) {
+            return Err(EditorError::Refused(reason.into()));
+        }
+        let pages = crop_pages(params, doc.info.pages.len())?;
+        if id == "page.resetCrop" {
+            return Ok(Edit::SetPageBox {
+                pages,
+                which: PageBox::Crop,
+                spec: BoxSpec::Remove,
+            });
+        }
+        let margins = physical_margins(params)?;
+        let units = doc.page_user_units();
+        let mut by_unit = BTreeMap::<u64, Vec<usize>>::new();
+        for page in pages {
+            let unit = units
+                .get(page)
+                .copied()
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .ok_or_else(|| {
+                    EditorError::Command("PDF page dimensions could not be read.".into())
+                })?;
+            by_unit.entry(unit.to_bits()).or_default().push(page);
+        }
+        let mut edits: Vec<_> = by_unit
+            .into_iter()
+            .map(|(unit, pages)| Edit::SetPageBox {
+                pages,
+                which: PageBox::Crop,
+                spec: BoxSpec::Margins(margins.map(|value| value / f64::from_bits(unit))),
+            })
+            .collect();
+        if edits.len() == 1
+            && let Some(edit) = edits.pop()
+        {
+            return Ok(edit);
+        }
+        Ok(Edit::Batch {
+            label: "Crop pages".into(),
+            edits,
+        })
     }
 
     fn insert_from(&self, params: &Value) -> Result<Edit, EditorError> {

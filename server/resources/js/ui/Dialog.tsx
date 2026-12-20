@@ -14,9 +14,10 @@ type Props = {
   width?: number
   fullOnPhone?: boolean
   focusFirstField?: boolean
+  returnFocus?: () => void
 }
 
-export function Dialog({ open, onOpenChange, title, description, closeLabel, children, actions, width, fullOnPhone, focusFirstField = true }: Props) {
+export function Dialog({ open, onOpenChange, title, description, closeLabel, children, actions, width, fullOnPhone, focusFirstField = true, returnFocus }: Props) {
   const full = useIsPhone() && fullOnPhone === true
   return (
     <Root open={open} onOpenChange={onOpenChange}>
@@ -24,6 +25,7 @@ export function Dialog({ open, onOpenChange, title, description, closeLabel, chi
         closeLabel={closeLabel}
         className={full ? 'top-0 left-0 h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 content-start rounded-none border-0' : undefined}
         style={full ? undefined : { maxWidth: `min(calc(100vw - 2rem), ${width ?? 560}px)` }} onInteractOutside={keepLegacyPopups}
+        onCloseAutoFocus={returnFocus ? (event) => { event.preventDefault(); returnFocus() } : undefined}
         onOpenAutoFocus={focusFirstField ? undefined : (event) => event.preventDefault()} {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

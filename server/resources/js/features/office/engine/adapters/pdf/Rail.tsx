@@ -13,6 +13,7 @@ import { useNarrow } from '@/ui/editor/chrome/SidePanel'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { RowCheck } from '@/ui/RowCheck'
 import { devicePixelRatio } from '@/ui/hooks/usePageRaster'
+import { CropTools } from './CropDialog'
 import { bytesToBase64 } from './files'
 import { goToPage, useCurrentPage, usePdfView } from './usePdfView'
 
@@ -84,6 +85,7 @@ export function Rail({ session, readOnly }: AdapterContext) {
             <ToolbarButton label={t('office.pdf.moveDown')} icon={<ArrowDownIcon className="size-4" />} disabled={single === undefined || single >= view.pages.length - 1} onClick={() => single !== undefined && void move(single, single + 1)} />
             <ToolbarButton label={t('office.pdf.rotate')} icon={<RotateCwIcon className="size-4" />} disabled={selected.length === 0} onClick={() => void runCommand(session, 'page.rotate', { pages: selected, degrees: 90 })} />
             <FileButton icon={FileInputIcon} label={t('office.pdf.insertFile')} accept=".pdf,application/pdf" disabled={view.pages.length === 0} onPick={(picked) => void insert(picked)} />
+            <CropTools session={session} view={view} readOnly={readOnly} selected={selected} />
             <ToolbarButton label={t('office.pdf.deletePage')} icon={<Trash2Icon className="size-4" />} disabled={!canDelete} onClick={() => setDelete({ pages: selected, revision: view.revision })} />
           </div>
         ) : null}

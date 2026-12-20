@@ -133,7 +133,7 @@ jobs:
         run: |
           test -x "$ACLOUD_BIN"
           pnpm run build
-          pnpm exec playwright test --project=chromium editor-pdf-drive.spec.ts
+          pnpm exec playwright test --project=chromium editor-pdf-drive.spec.ts editor-pdf-real.spec.ts
 
   gate:
     name: PDF Drive acceptance
