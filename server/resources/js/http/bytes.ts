@@ -6,8 +6,8 @@ export class BytesFailure extends Error {
   }
 }
 
-export async function getBytes(url: string): Promise<Uint8Array> {
-  const response = await fetch(url, { credentials: 'same-origin' })
+export async function getBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
+  const response = await fetch(url, { credentials: 'same-origin', signal })
   if (!response.ok) throw new BytesFailure(response.status)
   return new Uint8Array(await response.arrayBuffer())
 }

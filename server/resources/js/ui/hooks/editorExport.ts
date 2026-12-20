@@ -1,11 +1,15 @@
 import { later } from '../timers'
 import type { EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 
+type NativeDesignExport = { type: 'acloud:design-download'; name: string; bytes: ArrayBuffer; requestId?: string }
+type Export = EditorExport | NativeDesignExport
+
+
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
 
 const MAX_DESIGN_EXPORT = 32 * 1024 * 1024
 
-function validDesignExport(request: Extract<EditorExport, { type: 'acloud:design-download' }>): boolean {
+function validDesignExport(request: NativeDesignExport): boolean {
   const { name, requestId } = request
   const hasControl = [...name].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)
   if (hasControl || name.length > 200 || name.trim() !== name || name.startsWith('.') || /[\\/\u202a-\u202e\u2066-\u2069]/u.test(name)) return false
@@ -26,7 +30,7 @@ function validDesignExport(request: Extract<EditorExport, { type: 'acloud:design
   }
 }
 
-export function acceptsExport(pluginId: string, request: EditorExport): boolean {
+export function acceptsExport(pluginId: string, request: Export): boolean {
   if (request.type === 'acloud:design-download') return pluginId === 'design' && validDesignExport(request)
   if (request.type === 'acloud:overleaf') {
     return pluginId === 'tex' && request.text.length > 0 && request.text.length <= 2_000_000
@@ -39,7 +43,7 @@ export function acceptsExport(pluginId: string, request: EditorExport): boolean 
   return pluginId === 'diagrams' && bytes.length <= 16_777_216 && pngSignature.every((v, i) => bytes[i] === v)
 }
 
-export function runExport(request: EditorExport, filename: string) {
+export function runExport(request: Export, filename: string) {
   if (request.type === 'acloud:overleaf') {
     const form = document.createElement('form')
     form.method = 'post'

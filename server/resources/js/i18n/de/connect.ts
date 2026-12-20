@@ -30,7 +30,7 @@ export const deConnect: Record<keyof typeof enConnect, string> = {
   'connect.design.wiki': 'Wiki-Seite',
   'connect.design.wiki.search': 'Wiki-Seite suchen',
   'connect.design.wiki.open': 'Wiki-Editor öffnen',
-  'connect.design.wiki.help': 'Kopiere den Link oben und öffne den Editor in einem neuen Tab. Füge den Link an der passenden Stelle ein und speichere die Seite.',
+  'connect.design.wiki.help': 'Öffne den Wiki-Editor in einem neuen Tab und wähle „Design-Link einfügen“. Prüfe und veröffentliche die Seite selbst.',
   'connect.design.issue': 'Bestehendes Ticket',
   'connect.design.issue.search': 'Ticket suchen',
   'connect.design.issue.open': 'Ticket öffnen',
@@ -43,4 +43,8 @@ export const deConnect: Record<keyof typeof enConnect, string> = {
   'connect.design.noTargets': 'Keine passenden Ziele gefunden.',
   'connect.design.posted': 'Design-Link im Ticket gepostet.',
   'connect.design.postFailed': 'Der Link konnte nicht gepostet werden. Prüfe, ob du das Ticket kommentieren darfst.',
+  'connect.design.wiki.pending': 'Füge den Design-Link in deinen Entwurf ein. Der Drive-Zugriff bleibt unverändert.',
+  'connect.design.wiki.insert': 'Design-Link einfügen',
+  'connect.design.wiki.inserted': 'Der Design-Link steht im Entwurf. Die Seite wurde nicht veröffentlicht.',
+  'connect.design.wiki.unavailable': 'Die Design-Datei ist nicht verfügbar oder du hast keinen Zugriff mehr.',
 }

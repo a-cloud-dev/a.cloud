@@ -11,6 +11,7 @@ export function withQuery(path: string, query?: Query): string {
 }
 
 export const urls = {
+  designEditor: (id: number) => `/files/${id}/edit/design`,
   content: (id: number, download = false) => withQuery(`/files/${id}/content`, { download: download ? 1 : undefined }),
   thumbnail: (entry: { id: number; etag: string }, size: 256 | 1024 = 256) =>
     withQuery(`/files/${entry.id}/thumbnail`, { size, v: entry.etag }),

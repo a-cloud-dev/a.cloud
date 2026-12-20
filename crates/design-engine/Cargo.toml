@@ -1,0 +1,39 @@
+[workspace]
+[package]
+name = "acloud-design-engine"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.129"
+js-sys = "=0.3.106"
+zip = { version = "=9.8.2", default-features = false, features = ["deflate-flate2"] }
+figcraft-doc = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+figcraft-engine = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+figcraft-render = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+figcraft-color = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+figcraft-format = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+figcraft-geom = { git = "https://github.com/storytold/figcraft.git", rev = "8484515ecdaaeb1da86e4a452cad52b4d9bd5857" }
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = "debuginfo"
+
+# The monolithic commands crate is large enough to OOM small builders at -Os.
+# Keep the renderer at its size-optimized default; compile only this crate in smaller units.
+[profile.release.package.figcraft-engine]
+opt-level = 1
+codegen-units = 256
+
+# Cargo does not inherit workspace patches from a git dependency. The FigCraft headless
+# PDF stack requires the exact upstream patched Krilla revision.
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "6086036ba1adcaca4dc460da2810a870b02a837a" }

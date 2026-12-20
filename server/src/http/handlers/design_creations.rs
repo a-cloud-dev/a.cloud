@@ -11,6 +11,7 @@ use crate::support::office_new::create_file;
 
 pub(super) const PLUGIN: &str = "design";
 const EXTENSION: &str = "figcraft";
+pub(super) const ENGINE_CAPABILITY: &str = "acloud-design-engine-v1";
 const SUFFIX: &str = ".figcraft";
 const BLANK_ASSET: &str = "assets/blank.figcraft";
 const MAX_BLANK_BYTES: usize = 1024 * 1024;
@@ -32,7 +33,8 @@ pub(super) fn is_native_name(name: &str) -> bool {
 fn design_editor(editor: &PluginEditorView) -> bool {
     editor.plugin_id == PLUGIN
         && editor.id == PLUGIN
-        && matches!(editor.mode, PluginSlotMode::Canvas | PluginSlotMode::RemoteUi)
+        && matches!(editor.mode, PluginSlotMode::Engine)
+        && editor.capabilities.iter().any(|value| value == ENGINE_CAPABILITY)
         && matches!(editor.access, ResourceAccess::Available)
         && editor.capabilities.iter().any(|value| value == "edit")
         && editor.extensions.iter().any(|extension| {

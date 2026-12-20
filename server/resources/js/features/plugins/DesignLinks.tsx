@@ -119,7 +119,7 @@ function DesignLinksDialog({ file, dirty, onDone }: Props) {
             {kind === 'wiki' && wiki ? (
               <>
                 <p className="text-sm text-muted-foreground">{t('connect.design.wiki.help')}</p>
-                <div><Button compact variant="filled" icon={ExternalLinkIcon} href={designWikiEditor(selected.id)} target="_blank">{t('connect.design.wiki.open')}</Button></div>
+                <div><Button compact variant="filled" icon={ExternalLinkIcon} href={designWikiEditor(selected.id, file.id)} target="_blank">{t('connect.design.wiki.open')}</Button></div>
               </>
             ) : null}
             {kind === 'issue' && projects ? (

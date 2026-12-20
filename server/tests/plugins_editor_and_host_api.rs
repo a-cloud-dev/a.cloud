@@ -69,9 +69,9 @@ scopes = ["storage:kv"]
 id = "design"
 title = "Design"
 extensions = [".figcraft"]
-mode = "canvas"
-entry = "assets/editor.html"
-capabilities = ["view", "edit"]
+mode = "engine"
+entry = "assets/design-worker.js"
+capabilities = ["view", "edit", "acloud-design-engine-v1"]
 "#;
 
 fn plugin_app() -> Application {
@@ -397,17 +397,17 @@ id = "design"
 title = "Design"
 extensions = [".figcraft"]
 mime_types = ["application/vnd.figcraft+zip"]
-mode = "canvas"
-entry = "assets/editor.html"
-capabilities = ["view", "edit"]
+mode = "engine"
+entry = "assets/design-worker.js"
+capabilities = ["view", "edit", "acloud-design-engine-v1"]
 
 [[contributes.editors]]
 id = "figma-import"
 title = "Figma import"
 extensions = [".fig"]
-mode = "canvas"
-entry = "assets/editor.html"
-capabilities = ["view"]
+mode = "engine"
+entry = "assets/design-worker.js"
+capabilities = ["view", "acloud-design-engine-v1"]
 "#;
 
 #[laravel::test(app = plugin_app)]
@@ -436,7 +436,7 @@ async fn design_creation_uses_the_installed_blank_and_fig_originals_are_import_o
         DESIGN_MANIFEST,
         Some(&wasm),
         &[
-            ("assets/editor.html", b"<!doctype html><html></html>"),
+            ("assets/design-worker.js", b"export {};"),
             ("assets/blank.figcraft", seed),
         ],
     )

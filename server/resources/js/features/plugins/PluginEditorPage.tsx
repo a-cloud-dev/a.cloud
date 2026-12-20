@@ -20,19 +20,16 @@ import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 import { StatusChip } from '@/ui/kit'
-import { useDirtyDocumentWarning } from '@/ui/hooks/useDirtyDocumentWarning'
-import { DesignLinks } from './DesignLinks'
 import { projectAction, projectPayload } from './texProject'
 
 const ShareDialog = lazy(() => import('@/features/share/ShareDialog'))
 
 type State = {
+  revision: string
   dirty: boolean
   saving: boolean
   loaded: boolean
   shareOpen: boolean
-  leaveOpen: boolean
-  designCopyOnly: boolean
   collaborators: TexCollaborator[]
   projectName: string
   projectEntry: FileEntry | null
@@ -56,51 +53,37 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const [pending, setPending] = useState<EditorExport | null>(null)
   const project = useRef<TexProjectView | null>(null)
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const revision = useRef(view.revision)
-  const saving = useRef(false)
   const [state, patch] = useReducer(merge, {
+    revision: view.revision,
     dirty: false,
     saving: false,
     loaded: false,
     shareOpen: false,
-    leaveOpen: false,
-    designCopyOnly: false,
     collaborators: [],
     projectName: '',
     projectEntry: null,
   })
-
-  const isDesign = view.editor.pluginId === 'design'
-  const isFigmaImport = isDesign && view.editor.id === 'figma-import'
-  useDirtyDocumentWarning(isDesign && state.dirty)
 
   const { shareOpen, collaborators, projectName } = state
   const shareTarget = state.projectEntry ?? view.file
   const backHref = view.parentId ? urls.folder(view.parentId) : '/files'
   const assetSrc = `/plugin-assets/${encodeURIComponent(view.editor.pluginId)}/${encodeURIComponent(view.editor.pluginVersion)}/${view.editor.entry.replace(/^\/+/, '')}`
 
-  const persist = (data: ArrayBuffer | string, contentType: string, requestId?: string) => {
-    const wrongDesignFormat = isDesign && (!(data instanceof ArrayBuffer) || !view.file.name.toLowerCase().endsWith('.figcraft') || !requestId)
-    if (!view.canEdit || saving.current || project.current || state.designCopyOnly || wrongDesignFormat) {
-      if (requestId) bridge.notifySaveFailed(requestId)
-      return
-    }
-    saving.current = true
+  const persist = (data: ArrayBuffer | string, contentType: string) => {
+    if (!view.canEdit || state.saving || project.current) return
     patch({ saving: true })
-    const url = withQuery(`/files/${view.file.id}/plugin-bytes`, { revision: revision.current })
+    const url = withQuery(`/files/${view.file.id}/plugin-bytes`, { revision: state.revision })
     void putBinary<FileEntry>(url, data, contentType)
       .then((updated) => {
-        revision.current = updated.etag
-        patch(requestId ? { saving: false } : { saving: false, dirty: false })
-        bridge.notifySaved(updated.etag, requestId)
+        patch({ saving: false, dirty: false, revision: updated.etag })
+        bridge.notifySaved(updated.etag)
         notify(t('admin.store.editor.saved'))
       })
       .catch(() => {
         patch({ saving: false })
-        bridge.notifySaveFailed(requestId)
+        bridge.notifySaveFailed()
         notifyError(t('admin.store.editor.saveFailed'))
       })
-      .finally(() => { saving.current = false })
   }
 
   const bridge = usePluginEditorBridge(iframeRef, {
@@ -137,14 +120,11 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
     },
     onExport: (request) => {
       if (acceptsExport(view.editor.pluginId, request)) setPending((current) => current ?? request)
-      else {
-        if (request.type === 'acloud:design-download' && request.requestId) bridge.notifyDesignDownload(request.requestId, false)
-        notifyError(t('admin.store.editor.exportFailed'))
-      }
+      else notifyError(t('admin.store.editor.exportFailed'))
     },
     onDirty: (dirty) => patch({ dirty }),
     onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
-    onSaveBytes: (bytes, requestId) => persist(bytes, view.file.mime || 'application/octet-stream', requestId),
+    onSaveBytes: (bytes) => persist(bytes, view.file.mime || 'application/octet-stream'),
     onRpc: (action, payload) => {
       if (view.editor.pluginId === 'tex' && action.startsWith('tex:')) {
         return projectAction(
@@ -174,7 +154,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
     <div data-full-page-editor="" className="flex h-full min-h-0 flex-col bg-background">
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="text" compact icon={ArrowLeftIcon} {...(isDesign && state.dirty ? { onClick: () => patch({ leaveOpen: true }) } : { href: backHref })}>
+          <Button variant="text" compact icon={ArrowLeftIcon} href={backHref}>
             <span className="sr-only sm:not-sr-only">{t('admin.store.editor.back')}</span>
           </Button>
           <span className="truncate text-sm font-medium text-foreground">{projectName || view.file.name}</span>
@@ -194,24 +174,16 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
               ))}
             </div>
           ) : null}
-          {isDesign && !isFigmaImport ? <DesignLinks file={view.file} dirty={state.dirty} /> : null}
           {shareTarget.canShare ? (
             <Button variant="tonal" compact icon={UsersIcon} onClick={() => patch({ shareOpen: true })}>
               <span className="sr-only sm:not-sr-only">{t('files.action.share')}</span>
             </Button>
           ) : null}
-          {isFigmaImport ? (
-            <>
-              <StatusChip tone="neutral" label={t('admin.store.editor.figmaImport')} />
-              <Button variant="filled" compact icon={SaveIcon} disabled={!state.loaded} onClick={() => bridge.requestSave()}>
-                <span className="sr-only sm:not-sr-only">{t('admin.store.editor.figmaCopy')}</span>
-              </Button>
-            </>
-          ) : view.canEdit ? (
+          {view.canEdit ? (
             <>
               <StatusChip
                 tone={state.dirty ? 'warning' : 'success'}
-                label={state.dirty ? t('admin.store.editor.unsaved') : state.designCopyOnly ? t('admin.store.editor.designLocalCopy') : t('admin.store.editor.saved')}
+                label={state.dirty ? t('admin.store.editor.unsaved') : t('admin.store.editor.saved')}
               />
               <Button
                 variant="filled"
@@ -229,20 +201,6 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         </div>
       </header>
 
-      {state.leaveOpen ? (
-        <ConfirmDialog
-          title={t('admin.store.editor.designLeaveTitle')}
-          description={t('admin.store.editor.designLeaveBody')}
-          confirmLabel={t('admin.store.editor.designLeaveSubmit')}
-          cancelLabel={t('office.common.cancel')}
-          onCancel={() => patch({ leaveOpen: false })}
-          onConfirm={() => {
-            patch({ leaveOpen: false })
-            router.visit(backHref)
-          }}
-        />
-      ) : null}
-
       {shareOpen ? (
         <Suspense fallback={null}>
           <ShareDialog entry={shareTarget} onClose={() => patch({ shareOpen: false })} />
@@ -251,21 +209,14 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
 
       {pending && (
         <ConfirmDialog
-          title={t(pending.type === 'acloud:design-download' ? 'admin.store.editor.designDownloadTitle' : pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfTitle' : 'admin.store.editor.pngTitle')}
-          description={pending.type === 'acloud:design-download' ? t('admin.store.editor.designDownloadBody', { name: pending.name }) : t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfBody' : 'admin.store.editor.pngBody')}
-          confirmLabel={t(pending.type === 'acloud:design-download' ? 'admin.store.editor.designDownloadSubmit' : pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfSubmit' : 'admin.store.editor.pngSubmit')}
+          title={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texTitle' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfTitle' : 'admin.store.editor.pngTitle')}
+          description={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texBody' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfBody' : 'admin.store.editor.pngBody')}
+          confirmLabel={t(pending.type === 'acloud:overleaf' ? 'admin.store.editor.texSubmit' : pending.type === 'acloud:export-pdf' ? 'admin.store.editor.pdfSubmit' : 'admin.store.editor.pngSubmit')}
           cancelLabel={t('office.common.cancel')}
           danger={false}
-          onCancel={() => {
-            if (pending.type === 'acloud:design-download' && pending.requestId) bridge.notifyDesignDownload(pending.requestId, false)
-            setPending(null)
-          }}
+          onCancel={() => setPending(null)}
           onConfirm={() => {
             runExport(pending, projectName ? `${projectName}.tex` : view.file.name)
-            if (pending.type === 'acloud:design-download' && pending.requestId) {
-              patch({ designCopyOnly: true })
-              bridge.notifyDesignDownload(pending.requestId, true)
-            }
             setPending(null)
           }}
         />

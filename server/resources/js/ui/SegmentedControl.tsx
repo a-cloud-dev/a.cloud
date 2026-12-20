@@ -6,12 +6,12 @@ import { cn } from './shadcn/utils'
 
 export type SegmentedItem = { id: string; label: string; icon?: LucideIcon | ReactElement; shortcut?: string }
 
-type Props<T extends string> = { items: readonly (SegmentedItem & { id: T })[]; value: T; onChange: (id: T) => void; label: string; block?: boolean; className?: string }
+type Props<T extends string> = { items: readonly (SegmentedItem & { id: T })[]; value: T; onChange: (id: T) => void; label: string; block?: boolean; compactOnPhone?: boolean; className?: string }
 
 const itemClass =
   'inline-flex h-dense cursor-pointer items-center gap-1.5 rounded-sm border border-transparent px-2 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-checked:border-border aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs'
 
-export function SegmentedControl<T extends string>({ items, value, onChange, label, block, className }: Props<T>) {
+export function SegmentedControl<T extends string>({ items, value, onChange, label, block, compactOnPhone, className }: Props<T>) {
   return (
     <ToggleGroup.Root
       type="single"
@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({ items, value, onChange, lab
         const segment = (
           <ToggleGroup.Item value={item.id} aria-label={item.label} className={cn(itemClass, block && 'flex-1 justify-center')}>
             {glyph(item.icon, 16)}
-            <span>{item.label}</span>
+            <span className={compactOnPhone && item.icon ? 'sr-only sm:not-sr-only' : undefined}>{item.label}</span>
           </ToggleGroup.Item>
         )
         return item.shortcut ? (

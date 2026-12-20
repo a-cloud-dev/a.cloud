@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react'
 import { Head, usePage } from '@inertiajs/react'
 import type { PluginEditorPageView } from '@/types/api'
 import { urls } from '@/http/url'
+import { isHeadlessDesign } from '@/apps/designEngine'
 import { APPS, appForPath, pluginSwitcherApps, suiteBottom, visibleApps } from '@/apps/registry'
 import { AppIcon, markUrl } from '@/apps/icons'
 import { Shell, type SwitcherApp } from '@/features/shell'
@@ -12,6 +13,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
   const { url, props, component } = usePage<{ view?: PluginEditorPageView }>()
   const view = component === 'plugins/Editor' ? props.view : undefined
+  if (isHeadlessDesign(view?.editor)) return <>{children}</>
   const path = new URL(url, 'http://local').pathname
   const app = appForPath(path)
   const isAdmin = props.me?.isAdmin === true

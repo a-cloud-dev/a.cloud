@@ -4,9 +4,9 @@ The single-user FigCraft editor must not advertise collaboration until the tests
 
 ## Browser boundary
 
-Ship one first-party adapter that opens a same-origin WebSocket from the a.cloud parent document, proposed path `/design/{id}/collaboration`. Keep the plugin iframe opaque with its existing sandbox; the child gets no cookies, credentials, reusable grants or direct network privilege. If a parent bridge is needed, bind a private MessageChannel to that exact iframe and editor instance after mount, with binary frame exchange only; do not make a generic fetch/WebSocket proxy and do not accept paths, headers, origins or file IDs from the child. Close the bridge on navigation, plugin disable and logout. Treat a child frame as untrusted even after bootstrap.
+The native a.cloud design feature owns the same-origin `/files/{id}/design-live` WebSocket. The licensed FigCraft engine runs headlessly in a module worker. The UI passes only operation arguments and the protocol's binary buffers into that worker; no cookies, credentials, reusable grants, generic network proxy, or caller-selected destination. Closing the workspace stops its worker and socket. The canvas, dialogs, sharing, and document toolbar are native React components.
 
-Validate the browser upgrade's exact Origin against configured app origin and require a current authenticated, bound session. Never grant upgrades to the opaque `null` origin. Do not put credentials in the WebSocket URL. The parent's socket requires no change to the iframe's same-origin sandbox policy.
+Validate the browser upgrade's exact Origin against the configured app origin and require a current authenticated, bound session. Never grant upgrades to the opaque `null` origin. Do not put credentials in the WebSocket URL. The transport stays off until a real pair of browsers verifies Drive persistence and permission revocation through the native editor.
 
 ## Authority and access
 

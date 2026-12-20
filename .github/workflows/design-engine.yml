@@ -1,0 +1,61 @@
+name: Headless Design engine
+
+on:
+  pull_request:
+    paths:
+      - 'crates/design-engine/**'
+      - 'server/resources/js/features/design/**'
+      - 'server/resources/js/ui/editor/**'
+      - 'server/resources/e2e/design-native-worker.spec.ts'
+      - '.github/workflows/design-engine.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/design-engine/**'
+      - 'server/resources/js/features/design/**'
+      - 'server/resources/js/ui/editor/**'
+      - 'server/resources/e2e/design-native-worker.spec.ts'
+      - '.github/workflows/design-engine.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install 1.99 --profile minimal --target wasm32-unknown-unknown
+          echo "RUSTUP_TOOLCHAIN=1.99" >> "$GITHUB_ENV"
+          NODE=$(compgen -G '/opt/hostedtoolcache/node/24.*/x64/bin/node' | sort -V | tail -n 1)
+          echo "$(dirname "$NODE")" >> "$GITHUB_PATH"
+      - run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 2 -o bindgen.tar.gz https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.129/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl.tar.gz
+          echo '82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  bindgen.tar.gz' | sha256sum --check
+          tar xzf bindgen.tar.gz
+          echo "$RUNNER_TEMP/wasm-bindgen-0.2.129-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+          git init craft-fonts
+          git -C craft-fonts fetch --depth 1 https://github.com/storytold/craft-fonts.git 24784f1552471dad877558495d2f3acfc50430c5
+          git -C craft-fonts checkout FETCH_HEAD
+          echo "CRAFT_FONTS_DIR=$RUNNER_TEMP/craft-fonts" >> "$GITHUB_ENV"
+      - run: crates/design-engine/build.sh
+      - run: |
+          mkdir -p "$RUNNER_TEMP/design-browser"
+          npm --prefix "$RUNNER_TEMP/design-browser" install --ignore-scripts --no-save playwright@1.66.0
+          "$RUNNER_TEMP/design-browser/node_modules/.bin/playwright" install chromium --only-shell --with-deps
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/design-browser/node_modules/playwright/index.mjs" node --test crates/design-engine/tests/worker.mjs
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.6.3
+      - run: python3 scripts/suite_plugins.py
+      - working-directory: server
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          E2E_DESIGN_ENGINE_DIST="$GITHUB_WORKSPACE/crates/design-engine/dist" pnpm exec playwright test design-native-worker.spec.ts design-create.spec.ts

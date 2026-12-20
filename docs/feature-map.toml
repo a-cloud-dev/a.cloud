@@ -3586,13 +3586,13 @@ control = "Catalog artwork and localized extension detail with release notes and
 [[feature]]
 id = "plugins.design-links"
 area = "plugins"
-title = "Share an authenticated Drive design link in a Projects draft or comment and copy it to a Wiki page without granting access to the design"
+title = "Share an authenticated Drive design link in a Projects draft or comment and insert it into an existing Wiki draft without granting access or publishing the page"
 status = "done"
-endpoints = ["GET /files/{id}/edit/{plugin}", "GET /search/full", "POST /projects/issue/{id}/comments", "GET /wiki/pages/{id}/edit"]
-tests = ["server/resources/js/features/plugins/DesignLinks.test.tsx::the design editor exposes an explicit link workflow", "server/resources/js/features/plugins/DesignLinks.test.tsx::creates an authenticated stable design link without filename or public token", "server/resources/js/features/plugins/DesignLinks.test.tsx::rejects a locked or disabled destination and unrelated search hits", "server/tests/plugins_editor_and_host_api.rs::a_design_editor_link_respects_current_drive_access"]
+endpoints = ["GET /files/{id}/edit/{plugin}", "GET /files/{id}", "GET /search/full", "POST /projects/issue/{id}/comments", "GET /wiki/pages/{id}/edit", "PUT /wiki/pages/{id}/draft"]
+tests = ["server/resources/js/features/plugins/DesignLinks.test.tsx::the design editor exposes an explicit link workflow", "server/resources/js/features/plugins/DesignLinks.test.tsx::creates an authenticated stable design link without filename or public token", "server/resources/js/features/plugins/DesignLinks.test.tsx::rejects a locked or disabled destination and unrelated search hits", "server/tests/plugins_editor_and_host_api.rs::a_design_editor_link_respects_current_drive_access", "server/resources/js/features/richtext/WikiDesignLinkPrompt.test.tsx::only a single positive Drive file ID is accepted on a Wiki edit page", "server/resources/js/features/richtext/WikiDesignLinkPrompt.test.tsx::inserts a generic Design link into a separate draft paragraph without replacing selected text"]
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
-control = "Design link dialog with manual copy, Projects draft and comment, and a Wiki editor handoff"
+control = "Design link dialog with manual copy, Projects draft and comment, and explicit insertion into a Wiki draft"
 
 [[feature]]
 id = "plugins.editor-exports"

@@ -1,0 +1,245 @@
+{
+  "name": "Northstar synthetic compatibility fixture",
+  "schemaVersion": 0,
+  "document": {
+    "id": "0:0",
+    "name": "Document",
+    "type": "DOCUMENT",
+    "children": [
+      {
+        "id": "0:1",
+        "name": "Design",
+        "type": "CANVAS",
+        "children": [
+          {
+            "id": "1:1",
+            "name": "Northstar login",
+            "type": "FRAME",
+            "visible": true,
+            "relativeTransform": [
+              [
+                1,
+                0,
+                40
+              ],
+              [
+                0,
+                1,
+                56
+              ]
+            ],
+            "size": {
+              "x": 320,
+              "y": 220
+            },
+            "layoutMode": "VERTICAL",
+            "itemSpacing": 12,
+            "paddingTop": 16,
+            "paddingRight": 16,
+            "paddingBottom": 16,
+            "paddingLeft": 16,
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.94,
+                  "g": 0.96,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "1:2",
+                "name": "Editable greeting",
+                "type": "TEXT",
+                "visible": true,
+                "relativeTransform": [
+                  [
+                    1,
+                    0,
+                    16
+                  ],
+                  [
+                    0,
+                    1,
+                    16
+                  ]
+                ],
+                "size": {
+                  "x": 180,
+                  "y": 28
+                },
+                "characters": "Hallo, Northstar!",
+                "style": {
+                  "fontFamily": "Inter",
+                  "fontWeight": 400,
+                  "fontSize": 18
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.1,
+                      "g": 0.14,
+                      "b": 0.25,
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "1:3",
+                "name": "Logo vector",
+                "type": "VECTOR",
+                "visible": true,
+                "relativeTransform": [
+                  [
+                    1,
+                    0,
+                    16
+                  ],
+                  [
+                    0,
+                    1,
+                    60
+                  ]
+                ],
+                "size": {
+                  "x": 32,
+                  "y": 32
+                },
+                "fillGeometry": [
+                  {
+                    "path": "M0 0 L32 0 L16 32 Z",
+                    "windingRule": "NONZERO"
+                  }
+                ],
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.13,
+                      "g": 0.25,
+                      "b": 0.68,
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "1:4",
+                "name": "Button instance",
+                "type": "INSTANCE",
+                "visible": true,
+                "relativeTransform": [
+                  [
+                    1,
+                    0,
+                    16
+                  ],
+                  [
+                    0,
+                    1,
+                    100
+                  ]
+                ],
+                "size": {
+                  "x": 200,
+                  "y": 40
+                },
+                "componentId": "2:1"
+              }
+            ]
+          },
+          {
+            "id": "2:1",
+            "name": "Primary button",
+            "type": "COMPONENT",
+            "visible": true,
+            "relativeTransform": [
+              [
+                1,
+                0,
+                400
+              ],
+              [
+                0,
+                1,
+                56
+              ]
+            ],
+            "size": {
+              "x": 200,
+              "y": 40
+            },
+            "children": [
+              {
+                "id": "2:2",
+                "name": "Button label",
+                "type": "TEXT",
+                "visible": true,
+                "relativeTransform": [
+                  [
+                    1,
+                    0,
+                    10
+                  ],
+                  [
+                    0,
+                    1,
+                    8
+                  ]
+                ],
+                "size": {
+                  "x": 180,
+                  "y": 28
+                },
+                "characters": "Continue",
+                "style": {
+                  "fontFamily": "Inter",
+                  "fontWeight": 400,
+                  "fontSize": 18
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.1,
+                      "g": 0.14,
+                      "b": 0.25,
+                      "a": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.3,
+                  "g": 0.4,
+                  "b": 0.7,
+                  "a": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components": {
+    "2:1": {
+      "key": "synthetic-primary-button",
+      "name": "Primary button"
+    },
+    "9:8": {
+      "key": "synthetic-remote-button",
+      "name": "Unavailable library component",
+      "remote": true
+    }
+  }
+}

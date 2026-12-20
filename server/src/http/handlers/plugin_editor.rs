@@ -1,4 +1,4 @@
-use acloud_api::{FileEntry, PluginEditorPageView, ResourceAccess};
+use acloud_api::{FileEntry, PluginEditorPageView, PluginSlotMode, ResourceAccess};
 use acloud_core::Cloud;
 use acloud_core::iam::catalogue::{OFFICE_EDIT, OFFICE_VIEW};
 use acloud_core::iam::{Kind as IamKind, Resource};
@@ -9,7 +9,7 @@ use axum::body::Bytes;
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use super::design_creations::{PLUGIN as DESIGN_PLUGIN, is_native_name as is_native_design};
+use super::design_creations::{ENGINE_CAPABILITY, PLUGIN as DESIGN_PLUGIN, is_native_name as is_native_design};
 use super::file_content::client_of;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::http::{Failure, Result};
@@ -67,6 +67,9 @@ pub async fn show(
         .into_iter()
         .find(|item| {
             item.plugin_id == plugin_id
+                && (plugin_id != DESIGN_PLUGIN
+                    || (matches!(item.mode, PluginSlotMode::Engine)
+                        && item.capabilities.iter().any(|value| value == ENGINE_CAPABILITY)))
                 && (plugin_id != DESIGN_PLUGIN
                     || match item.id.as_str() {
                         "design" => is_native_design(&entry.node.name),

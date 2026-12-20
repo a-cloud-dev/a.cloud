@@ -12,6 +12,7 @@ import { TriggerMenus } from './TriggerMenus'
 import { insertDue, insertEmbed, insertPageLink, insertStatus, typeText } from './blocks'
 import { DueDialog } from './DueDialog'
 import { EmbedDialog } from './EmbedDialog'
+import { WikiDesignLinkPrompt } from './WikiDesignLinkPrompt'
 import type { RichEngine } from './engine'
 import type { SlashActions } from './slash'
 import styles from './richtext.module.css'
@@ -69,6 +70,7 @@ export function RichEditor({ rich, editable, compact = false, mentions = true, o
           <Toolbar engine={engine} actions={actions} compact={compact} onLink={() => setDialog('link')} />
         </div>
       ) : null}
+      {editable && !compact ? <WikiDesignLinkPrompt engine={engine} /> : null}
       <div className="relative">
         <div ref={(element: HTMLElement | null) => engine.attach(element)} />
         {editable ? <TableControls engine={engine} zoom={1} /> : null}

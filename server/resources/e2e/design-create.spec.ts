@@ -17,8 +17,8 @@ test('Drive New and the palette offer Design only when its plugin can edit figcr
       const current = JSON.parse(raw)
       current.props.pluginEditors = [{
         pluginId: 'design', pluginVersion: '1.0.0', id: 'design', title: 'Design',
-        mode: 'canvas', entry: 'assets/editor.html', iconUrl: null, extensions: ['.figcraft'],
-        mimeTypes: [], capabilities: ['view', 'edit'], access: { state: 'available' },
+        mode: 'engine', entry: 'assets/design-worker.js', iconUrl: null, extensions: ['.figcraft'],
+        mimeTypes: [], capabilities: ['view', 'edit', 'acloud-design-engine-v1'], access: { state: 'available' },
       }]
       return open + JSON.stringify(current) + close
     })

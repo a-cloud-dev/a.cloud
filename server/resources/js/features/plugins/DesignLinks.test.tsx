@@ -32,7 +32,7 @@ test('creates an authenticated stable design link without filename or public tok
       content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Open design', marks: [{ type: 'link', attrs: { href: 'https://cloud.example/files/21/edit/design' } }] }] }],
     },
   })
-  expect(designWikiEditor(4)).toBe('/wiki/pages/4/edit')
+  expect(designWikiEditor(4, 21)).toBe('/wiki/pages/4/edit?designLink=21')
 })
 
 test('rejects a locked or disabled destination and unrelated search hits', () => {

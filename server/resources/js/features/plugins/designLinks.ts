@@ -1,5 +1,5 @@
 import type { AccessContextView, CommentRequest, SearchAnswer, SearchHit } from '@/types/api'
-import { withQuery } from '@/http/url'
+import { urls, withQuery } from '@/http/url'
 import { accessStateFor } from '@/ui/useAccess'
 
 export type DesignDestination = 'wiki' | 'issue'
@@ -8,9 +8,7 @@ function validId(id: number): boolean {
   return Number.isSafeInteger(id) && id > 0
 }
 
-export function designLinkPath(fileId: number): string {
-  return `/files/${fileId}/edit/design`
-}
+export const designLinkPath = urls.designEditor
 
 export function designDestinationAvailable(kind: DesignDestination, disabled: readonly string[], access?: AccessContextView): boolean {
   const app = kind === 'issue' ? 'projects' : 'wiki'
@@ -26,8 +24,8 @@ export function designTargets(answer: SearchAnswer, kind: DesignDestination): Se
     .filter((hit) => hit.kind === kind && validId(hit.id))
 }
 
-export function designWikiEditor(pageId: number): string {
-  return `/wiki/pages/${pageId}/edit`
+export function designWikiEditor(pageId: number, fileId: number): string {
+  return withQuery(`/wiki/pages/${pageId}/edit`, { designLink: fileId })
 }
 
 export function designIssueHref(hit: SearchHit): string | undefined {

@@ -114,6 +114,22 @@ export function insertMention(userId: number, label: string, range: { from: numb
   }
 }
 
+export function insertLinkParagraph(href: string, label: string): Command {
+  return (state, dispatch) => {
+    const link = state.schema.marks.link
+    const type = node(state.schema, 'paragraph')
+    if (!link || !type || !label || !/^\/files\/[1-9]\d*\/edit\/design$/.test(href)) return false
+    const next = type.create(null, state.schema.text(label, [link.create({ href })]))
+    if (dispatch) {
+      const { $to } = state.selection
+      const at = $to.depth > 0 ? $to.after(1) : $to.pos
+      const tr = state.tr.insert(at, next)
+      dispatch(tr.setSelection(TextSelection.create(tr.doc, at + next.nodeSize - 1)).scrollIntoView())
+    }
+    return true
+  }
+}
+
 export function insertPageLink(href: string, title: string, range: { from: number; to: number }): Command {
   return (state, dispatch) => {
     const link = state.schema.marks.link

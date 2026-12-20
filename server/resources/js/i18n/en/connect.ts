@@ -28,7 +28,7 @@ export const enConnect = {
   'connect.design.wiki': 'Wiki page',
   'connect.design.wiki.search': 'Find a Wiki page',
   'connect.design.wiki.open': 'Open Wiki editor',
-  'connect.design.wiki.help': 'Copy the link above, then open the editor in a new tab. Paste the link where it belongs and save the page.',
+  'connect.design.wiki.help': 'Open the Wiki editor in a new tab, then choose Insert design link. Review and publish the page yourself.',
   'connect.design.issue': 'Existing issue',
   'connect.design.issue.search': 'Find an issue',
   'connect.design.issue.open': 'Open issue',
@@ -41,4 +41,8 @@ export const enConnect = {
   'connect.design.noTargets': 'No matching destinations found.',
   'connect.design.posted': 'Design link posted to the issue.',
   'connect.design.postFailed': 'The link could not be posted. Check that you can comment on this issue.',
+  'connect.design.wiki.pending': 'Insert this Design link into your draft. It does not change Drive access.',
+  'connect.design.wiki.insert': 'Insert design link',
+  'connect.design.wiki.inserted': 'Design link added to your draft. The page has not been published.',
+  'connect.design.wiki.unavailable': 'This Design file is unavailable or you no longer have permission to link to it.',
 } as const

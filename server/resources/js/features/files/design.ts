@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 import type { CreateDesignRequest, PluginEditorView } from '@/types/api'
+import { isHeadlessDesign } from '@/apps/designEngine'
 import type { Translator } from '@/i18n'
 
 export type DesignEditor = Pick<PluginEditorView, 'pluginId' | 'id' | 'mode' | 'access' | 'extensions' | 'capabilities'>
@@ -18,7 +19,7 @@ export function canCreateDesign(editors: readonly Partial<DesignEditor>[] = []):
   return editors.some((editor) =>
     editor.pluginId === DESIGN_PLUGIN
     && editor.id === DESIGN_PLUGIN
-    && (editor.mode === 'canvas' || editor.mode === 'remote-ui')
+    && isHeadlessDesign(editor)
     && editor.access?.state === 'available'
     && editor.capabilities?.includes('edit')
     && editor.extensions?.some((extension) => extension.replace(/^\./, '').toLowerCase() === 'figcraft'),
