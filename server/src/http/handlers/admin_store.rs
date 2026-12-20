@@ -310,11 +310,23 @@ pub async fn test(
     Authenticated(_account): Authenticated<Account>,
     Params(id): Params<String>,
     manager: Inject<PluginManager>,
+    cloud: Inject<Cloud>,
 ) -> Result<Json<PluginTestConnectionResponse>> {
-    let outcome = manager
+    let started = std::time::Instant::now();
+    let mut outcome = manager
         .test_connection(&id)
         .await
         .map_err(map_plugin_error)?;
+    if id == "tex" && outcome.ok && super::tex_compile::enabled(&cloud).await? {
+        let available = super::tex_compile::available(&cloud).await?;
+        outcome.ok = available;
+        outcome.latency_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(0);
+        outcome.message = if available {
+            "TeX compiler worker is available".to_owned()
+        } else {
+            "TeX compiler worker is unavailable".to_owned()
+        };
+    }
     Ok(Json(outcome))
 }
 

@@ -39,7 +39,9 @@ fn safe(path: &str) -> bool {
                     .all(|c| c.is_alphanumeric() || " _-.".contains(c))
         })
         && matches!(
-            path.to_lowercase().rsplit('.').next(),
+            Path::new(&path.to_lowercase())
+                .extension()
+                .and_then(|ext| ext.to_str()),
             Some("tex" | "ltx" | "cls" | "sty" | "txt" | "bib" | "bst" | "def")
         )
 }
@@ -118,7 +120,7 @@ impl Request {
                 inputs.extend([source.path.as_bytes(), source.text.as_bytes()]);
             }
         }
-        let id = key(scope, &inputs.join(&0u8));
+        let id = key(scope, &inputs);
         let bbl = dir.join("acloud.bbl");
         if let Some(hit) = cache.get(id) {
             fs::write(bbl, hit)?;
@@ -183,6 +185,7 @@ mod tests {
             assert!(safe(name));
         }
         for name in [
+            "tex",
             "../a.tex",
             "/x.tex",
             "./x.tex",

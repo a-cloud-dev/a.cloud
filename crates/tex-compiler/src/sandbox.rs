@@ -20,7 +20,10 @@ pub async fn probe() -> io::Result<()> {
     if run(dir.path(), "pdflatex", &["--version"]).await? {
         Ok(())
     } else {
-        Err(io::Error::other("TeX sandbox unavailable"))
+        Err(io::Error::other(format!(
+            "TeX sandbox unavailable: {}",
+            std::fs::read_to_string(dir.path().join("compiler.log"))?
+        )))
     }
 }
 
@@ -61,11 +64,25 @@ pub fn execute(_: &str) -> io::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
+const READ_PATHS: &[&str] = &[
+    "/usr",
+    "/lib",
+    "/lib64",
+    "/etc/texmf",
+    "/etc/fonts",
+    "/var/lib/texmf",
+    "/var/cache/fontconfig",
+    "/etc/alternatives",
+    "/etc/perl",
+    "/etc/ld.so.cache",
+    "/etc/localtime",
+    "/etc/papersize",
+    "/dev/urandom",
+    "/dev/null",
+];
+
+#[cfg(target_os = "linux")]
 pub fn execute(tool: &str) -> io::Result<()> {
-    use landlock::{
-        ABI, Access, AccessFs, AccessNet, PathBeneath, PathFd, Ruleset, RulesetAttr,
-        RulesetCreatedAttr, RulesetStatus, Scope,
-    };
     use std::os::unix::process::CommandExt;
 
     if !TOOLS.contains(&tool) {
@@ -80,6 +97,20 @@ pub fn execute(tool: &str) -> io::Result<()> {
         rlimit::setrlimit(resource, limit, limit)?;
     }
     let executable = Path::new("/usr/bin").join(tool);
+    restrict(&executable, tool)?;
+    Err(std::process::Command::new(executable)
+        .args(std::env::args_os().skip(2))
+        .exec())
+}
+
+#[cfg(target_os = "linux")]
+use landlock::{
+    ABI, Access, AccessFs, AccessNet, PathBeneath, PathFd, Ruleset, RulesetAttr,
+    RulesetCreatedAttr, RulesetStatus, Scope,
+};
+
+#[cfg(target_os = "linux")]
+fn restrict(executable: &Path, tool: &str) -> io::Result<()> {
     let abi = ABI::V10;
     let read = AccessFs::ReadFile | AccessFs::ReadDir;
     let scratch = read
@@ -96,22 +127,8 @@ pub fn execute(tool: &str) -> io::Result<()> {
         .and_then(|r| r.scope(Scope::from_all(abi)))
         .and_then(Ruleset::create)
         .map_err(io::Error::other)?;
-    for path in [
-        "/usr",
-        "/lib",
-        "/lib64",
-        "/etc/texmf",
-        "/etc/fonts",
-        "/var/lib/texmf",
-        "/var/cache/fontconfig",
-        "/etc/alternatives",
-        "/etc/perl",
-        "/etc/ld.so.cache",
-        "/etc/localtime",
-        "/etc/papersize",
-        "/dev/urandom",
-        "/dev/null",
-    ] {
+    for path in READ_PATHS {
+        let path = *path;
         let p = Path::new(path);
         if !p.exists() {
             continue;
@@ -136,8 +153,27 @@ pub fn execute(tool: &str) -> io::Result<()> {
             scratch,
         ))
         .map_err(io::Error::other)?;
+    let rules = permit_tools(rules, executable, tool)?;
+    let status = rules.restrict_self().map_err(io::Error::other)?;
+    if status.ruleset == RulesetStatus::NotEnforced {
+        return Err(io::Error::other("Landlock not enforced"));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn permit_tools(
+    mut rules: landlock::RulesetCreated,
+    executable: &Path,
+    tool: &str,
+) -> io::Result<landlock::RulesetCreated> {
     for path in [
-        Some(executable.as_path()),
+        Some(executable),
+        #[cfg(target_arch = "x86_64")]
+        Some(Path::new("/lib64/ld-linux-x86-64.so.2")),
+        #[cfg(target_arch = "aarch64")]
+        Some(Path::new("/lib/ld-linux-aarch64.so.1")),
+        (tool == "biber").then_some(Path::new("/usr/bin/kpsewhich")),
         (tool == "biber").then_some(Path::new("/usr/bin/perl")),
     ]
     .into_iter()
@@ -150,11 +186,5 @@ pub fn execute(tool: &str) -> io::Result<()> {
             ))
             .map_err(io::Error::other)?;
     }
-    let status = rules.restrict_self().map_err(io::Error::other)?;
-    if status.ruleset == RulesetStatus::NotEnforced {
-        return Err(io::Error::other("Landlock not enforced"));
-    }
-    Err(std::process::Command::new(executable)
-        .args(std::env::args_os().skip(2))
-        .exec())
+    Ok(rules)
 }

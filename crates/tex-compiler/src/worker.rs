@@ -19,11 +19,14 @@ use tokio::{
 const MB: usize = 1024 * 1024;
 type Key = [u8; 32];
 
-pub fn key(scope: &str, data: &[u8]) -> Key {
+pub fn key(scope: &str, data: &[&[u8]]) -> Key {
     let mut hash = Sha256::new();
     hash.update(scope.len().to_be_bytes());
     hash.update(scope);
-    hash.update(data);
+    for input in data {
+        hash.update(input.len().to_be_bytes());
+        hash.update(input);
+    }
     hash.finalize().into()
 }
 
@@ -74,7 +77,7 @@ async fn process(cache: &Mutex<Cache>, packet: Value) -> io::Result<Value> {
         return Ok(failure("The TeX compiler is busy. Please retry shortly."));
     };
     let start = Instant::now();
-    let id = key(scope, &serde_json::to_vec(&packet["request"])?);
+    let id = key(scope, &[&serde_json::to_vec(&packet["request"])?]);
     let mut response = if let Some(hit) = cache.get(id) {
         let mut value: Value = serde_json::from_slice(hit)?;
         value["cached"] = json!(true);
@@ -134,5 +137,22 @@ pub async fn serve() -> io::Result<()> {
             let _slot = slot;
             let _ = respond(stream, cache).await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_separates_projects_and_inputs() {
+        assert_ne!(key("a", &[b"x"]), key("b", &[b"x"]));
+        assert_ne!(key("a", &[b"x", b"y"]), key("a", &[b"xy"]));
+        let mut cache = Cache::default();
+        for n in 0..65 {
+            cache.put([n; 32], vec![n]);
+        }
+        assert!(cache.get([0; 32]).is_none());
+        assert_eq!(cache.get([64; 32]), Some([64].as_slice()));
     }
 }

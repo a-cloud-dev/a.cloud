@@ -92,9 +92,7 @@ pub async fn show(
         parent_id: entry.node.parent_id,
         editor,
         can_edit,
-        server_tex: plugin_id == "tex"
-            && super::tex_compile::socket().is_some()
-            && super::tex_compile::enabled(&cloud).await?,
+        server_tex: plugin_id == "tex" && super::tex_compile::available(&cloud).await?,
         revision: entry.node.etag.clone(),
     };
     Ok(inertia::render("plugins/Editor", props! { view }).into_response())

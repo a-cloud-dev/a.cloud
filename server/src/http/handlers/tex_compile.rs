@@ -35,6 +35,16 @@ pub(super) fn socket() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+pub(super) async fn available(cloud: &Cloud) -> Result<bool> {
+    let Some(socket) = socket() else {
+        return Ok(false);
+    };
+    if !enabled(cloud).await? {
+        return Ok(false);
+    }
+    Ok(acloud_tex_compiler::available(&socket).await)
+}
+
 pub(super) async fn enabled(cloud: &Cloud) -> Result<bool> {
     let Some(plugin) = cloud.plugins.get_plugin("tex").await? else {
         return Ok(false);
@@ -55,16 +65,7 @@ pub(super) async fn enabled(cloud: &Cloud) -> Result<bool> {
         .any(|entry| entry.key == "server_tex_enabled" && entry.value_ciphertext == "true"))
 }
 
-pub async fn compile(
-    Authenticated(account): Authenticated<Account>,
-    Params(id): Params<i64>,
-    cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
-    Valid(input): Valid<CompileInput>,
-) -> Result<Json<TexCompileResponse>> {
-    require_plugin(&manager, &zone)?;
-    let user = account.user.id;
+async fn authorize_project(cloud: &Cloud, user: i64, id: i64, input: &CompileInput) -> Result<()> {
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;
     if input.files.is_empty() || input.files.len() > 128 {
@@ -86,12 +87,12 @@ pub async fn compile(
     {
         return Err(Failure::invalid("mainFile", "invalid_path"));
     }
-    match project_of(&cloud, user, &entry).await? {
+    match project_of(cloud, user, &entry).await? {
         Some(project) => {
             for path in &paths {
                 let parts =
                     segments(path).ok_or_else(|| Failure::invalid("files", "invalid_path"))?;
-                let file = resolve_file(&cloud, user, project.id, &parts).await?;
+                let file = resolve_file(cloud, user, project.id, &parts).await?;
                 cloud
                     .iam
                     .require(user, OFFICE_VIEW, resource(file.node.id))
@@ -109,6 +110,20 @@ pub async fn compile(
             }
         }
     }
+    Ok(())
+}
+
+pub async fn compile(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    manager: Inject<PluginManager>,
+    Extension(zone): Extension<ResolvedZone>,
+    Valid(input): Valid<CompileInput>,
+) -> Result<Json<TexCompileResponse>> {
+    require_plugin(&manager, &zone)?;
+    let user = account.user.id;
+    authorize_project(&cloud, user, id, &input).await?;
     if !enabled(&cloud).await? {
         return Err(laravel::abort(503).into());
     }
