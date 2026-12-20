@@ -7,6 +7,7 @@ import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import { Icon } from '@/ui/Icon'
 import { StatusChip } from '@/ui/kit'
+import { ExtensionMark, extensionMarkUrl } from './ExtensionMark'
 
 type Props = {
   item: PluginCatalogItemView
@@ -29,11 +30,7 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
     <Card
       title={item.name}
       description={item.description}
-      actions={
-        item.iconUrl ? (
-          <img src={item.iconUrl} alt="" width={32} height={32} className="size-8 shrink-0 rounded-sm object-contain" />
-        ) : undefined
-      }
+      actions={extensionMarkUrl(item) ? <ExtensionMark item={item} /> : undefined}
     >
       <div className="flex flex-col gap-3">
         {hero ? (
