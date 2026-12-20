@@ -35,7 +35,7 @@ async function tab(page: Page, name: string): Promise<void> {
 }
 
 test.describe('english', () => {
-  test('a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload', async ({ page }) => {
+  test('a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after reopening', async ({ page }) => {
     const id = await upload(page)
     await open(page, id)
     await expect(page.getByTestId('engine-status-page')).toHaveText('Page 1 of 1')
@@ -63,20 +63,24 @@ test.describe('english', () => {
     await dialog.getByRole('button', { name: 'OK' }).click()
     await expect(page.locator('[data-testid="pdf-annotation"][data-subtype="Text"]')).toHaveCount(1)
 
-    const field = page.locator('input[data-field="name"]')
+    const field = page.getByRole('textbox', { name: 'name', exact: true })
+    const agree = page.getByRole('checkbox', { name: 'agree', exact: true })
     await field.fill('Anna Müller')
     await field.press('Enter')
-    await page.locator('[data-field="agree"]').click()
+    await agree.check()
     await expect(field).toHaveValue('Anna Müller')
+    await expect(agree).toBeChecked()
 
+    await page.getByRole('button', { name: 'Back to Files' }).click()
+    await expect(page).toHaveURL((url) => url.pathname === '/files' || url.pathname.startsWith('/files/folders/'))
     await expect.poll(async () => stored(page, id), { timeout: 30_000 }).toContain('/Highlight')
     await expect.poll(async () => stored(page, id)).toContain('Please check')
 
-    await page.reload()
     await open(page, id)
     await expect(page.locator('[data-testid="pdf-annotation"][data-subtype="Highlight"]')).toHaveCount(1)
     await expect(page.locator('[data-testid="pdf-annotation"][data-subtype="Text"]')).toHaveCount(1)
-    await expect(page.locator('input[data-field="name"]')).toHaveValue('Anna Müller')
+    await expect(field).toHaveValue('Anna Müller')
+    await expect(agree).toBeChecked()
   })
 
   test('pages are rotated, inserted and deleted from the rail and the status bar follows', async ({ page }) => {
