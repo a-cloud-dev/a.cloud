@@ -38,7 +38,7 @@ function sourceLine(dialog: Locator, number: number, text: string): Locator {
   return dialog.getByRole('option', { name: `${number}. ${text}`, exact: true })
 }
 
-test('Drive saves replacement of existing PDF page text without losing a neighboring line', async ({ page }) => {
+test('Drive saves replacement of existing PDF page text without losing a neighboring line', async ({ page }, testInfo) => {
   test.skip(process.env.E2E_REAL !== '1', 'Requires the real a.cloud server and PDF WASM with source-text editing')
   await signIn(page)
   const { folderId } = await seedWorkspace(page, 'PDF source text')
@@ -62,6 +62,7 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
   await replacement.fill(updatedText)
   const apply = dialog.getByRole('button', { name: 'Apply text change', exact: true })
   await expect(apply).toBeEnabled()
+  await page.getByTestId('engine-editor').screenshot({ path: testInfo.outputPath('pdf-direct-text.png'), animations: 'disabled' })
   const [saved] = await Promise.all([
     page.waitForResponse((response) =>
       new URL(response.url()).pathname === `${office}/bytes` && response.request().method() === 'PUT',
