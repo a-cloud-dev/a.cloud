@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CommandDescriptor } from '@/ui/editor/engine/types'
-import { type SourceLine, canEditContentText, lineViewRect, LIST_TEXT_LINES, parseSourceLines, replacementOf, REPLACE_TEXT_LINE, validReplacement } from './contentText'
+import { type SourceLine, canEditContentText, inlineLineBox, lineViewRect, LIST_TEXT_LINES, parseSourceLines, replacementOf, REPLACE_TEXT_LINE, validReplacement } from './contentText'
 
 const command = (id: string, enabled = true): CommandDescriptor => ({
   id, enabled, label: '', location: '', params: '', shortcut: '', disabledReason: null, replayable: false, localOnly: true,
@@ -50,4 +50,10 @@ describe('guarded PDF source text', () => {
       expect(validReplacement('State: OPEN', draft)).toBe(false)
     }
   })
+  it('keeps the input centered exactly inside the rendered text rectangle at different rotations and zooms', () => {
+    expect(inlineLineBox([18, 30, 52, 12], 1, 0)).toEqual({ left: 18, top: 30, width: 52, height: 12, turn: 0 })
+    expect(inlineLineBox([18, 30, 12, 52], 2, 90)).toEqual({ left: -4, top: 100, width: 104, height: 24, turn: 90 })
+    expect(inlineLineBox([18, 30, 12, 52], 2, -90).turn).toBe(270)
+  })
+
 })

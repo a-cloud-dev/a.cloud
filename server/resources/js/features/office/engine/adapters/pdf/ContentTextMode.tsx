@@ -1,11 +1,12 @@
-import { useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from 'react'
+import { useId, useState, useSyncExternalStore, type MouseEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { Popover } from '@/ui/Popover'
-import { ContentTextList, TextReplacementActions, TextReplacementField, focusTextTool, useTextEditAvailable, useTextReplacement } from './ContentTextDialog'
-import { CONTENT_TEXT_PANEL, lineViewRect, LIST_TEXT_LINES, parseSourceLines, type SourceLine, type SourceLines } from './contentText'
+import { PlainInput } from '@/ui/Fields'
+import { ContentTextList, TextReplacementActions, focusTextTool, useTextEditAvailable, useTextReplacement } from './ContentTextDialog'
+import { CONTENT_TEXT_PANEL, inlineLineBox, lineViewRect, LIST_TEXT_LINES, parseSourceLines, type SourceLine, type SourceLines } from './contentText'
 import { useCurrentPage } from './usePdfView'
 
 type Lookup = { page: number; revision: number; ticket: SourceLines | null }
@@ -21,9 +22,12 @@ export function useContentTextMode(context: AdapterContext) {
     const raw = display ?? (signal.aborted ? null : await session.query(LIST_TEXT_LINES, { page }))
     return { page, revision, ticket: parseSourceLines(raw, page, revision) }
   }, null, 0)
+  const [actions, setActions] = useState<HTMLDivElement | null>(null)
   const ready = active && lookup?.page === page && lookup.revision === revision
   return {
     active,
+    actions,
+    setActions,
     page,
     pending: active && !ready,
     ticket: ready ? lookup.ticket : null,
@@ -36,27 +40,29 @@ type LineTarget = { line: SourceLine; trigger: HTMLButtonElement }
 
 export function ContentTextHint({ mode, openList }: { mode: Mode; openList: () => void }) {
   const t = useT()
-  const hasLines = Boolean(mode.ticket?.lines.length)
+  const { close, setActions, pending, ticket } = mode
+  const hasLines = Boolean(ticket?.lines.length)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-sidebar px-3 py-1 text-sm text-muted-foreground" data-testid="pdf-text-mode">
-      <span className="min-w-24 flex-1" role="status">
-        {t(mode.pending ? 'office.pdf.contentText.loading' : hasLines ? 'office.pdf.contentText.pickOnPage' : mode.ticket ? 'office.pdf.contentText.empty' : 'office.pdf.contentText.unavailable')}
-      </span>
-      {hasLines ? <Button compact variant="quiet" onClick={openList}>{t('office.pdf.contentText.openList')}</Button> : null}
-      <Button compact variant="quiet" onClick={mode.close}>{t('office.pdf.contentText.done')}</Button>
+    <div className="flex h-row shrink-0 items-center gap-2 border-b border-border bg-sidebar px-3 text-sm text-muted-foreground" data-testid="pdf-text-mode">
+      <div ref={setActions} className="peer contents" />
+      <div className="hidden min-w-0 flex-1 items-center gap-2 peer-empty:flex">
+        <span className="min-w-0 flex-1 truncate" role="status">
+          {t(pending ? 'office.pdf.contentText.loading' : hasLines ? 'office.pdf.contentText.pickOnPage' : ticket ? 'office.pdf.contentText.empty' : 'office.pdf.contentText.unavailable')}
+        </span>
+        {hasLines ? <Button compact variant="quiet" onClick={openList}>{t('office.pdf.contentText.openList')}</Button> : null}
+        <Button compact variant="quiet" onClick={close}>{t('office.pdf.contentText.done')}</Button>
+      </div>
     </div>
+
   )
 }
 
-export function ContentTextTargets({ context, ticket, width, height, css }: {
-  context: AdapterContext; ticket: SourceLines; width: number; height: number; css: number
+export function ContentTextTargets({ context, ticket, width, height, css, rotation, actions }: {
+  context: AdapterContext; ticket: SourceLines; width: number; height: number; css: number; rotation: number; actions: HTMLDivElement | null
 }) {
   const t = useT()
   const [target, choose] = useState<LineTarget | null>(null)
-  const close = () => choose(null)
-  const hit = useRef<HTMLButtonElement | null>(null)
   const show = (event: MouseEvent<HTMLButtonElement>, line: SourceLine) => {
-    hit.current = event.currentTarget
     choose({ line, trigger: event.currentTarget })
   }
   return (
@@ -65,44 +71,66 @@ export function ContentTextTargets({ context, ticket, width, height, css }: {
         const rect = lineViewRect(line, width, height)
         if (!rect) return null
         const [x, y, w, h] = rect
+        const editing = target?.line.line === line.line
         return (
           <Button variant="quiet" key={line.line} type="button" data-pdf-control data-pdf-source-line={line.line}
-            aria-label={t('office.pdf.contentText.editLine', { text: line.text })} aria-haspopup="dialog"
+            aria-label={t('office.pdf.contentText.editLine', { text: line.text })} tabIndex={editing ? -1 : undefined} disabled={target !== null && !editing}
             onClick={(event) => show(event, line)} onDoubleClick={(event) => event.stopPropagation()}
             className="absolute cursor-text rounded-sm bg-primary/10 outline-1 outline-primary/60 hover:bg-primary/25 focus-visible:outline-2 focus-visible:outline-primary"
             style={{ left: x * css, top: y * css, width: w * css, height: h * css, padding: 0 }} />
         )
       })}
-      {target ? <LinePopover key={target.line.line} context={context} ticket={ticket} target={target} close={close} anchor={hit} /> : null}
+      {target && actions ? <InlineLine key={target.line.line} context={context} ticket={ticket} target={target}
+        css={css} rotation={rotation} actions={actions}
+        discard={() => { choose(null); target.trigger.focus({ preventScroll: true }) }}
+        committed={() => { choose(null); focusTextTool(context.session) }} /> : null}
     </>
   )
 }
 
-function LinePopover({ context, ticket, target, close, anchor }: {
-  context: AdapterContext; ticket: SourceLines; target: LineTarget; close: () => void; anchor: RefObject<HTMLButtonElement | null>
+function InlineLine({ context, ticket, target, css, rotation, actions, discard, committed }: {
+  context: AdapterContext; ticket: SourceLines; target: LineTarget; css: number; rotation: number; actions: HTMLDivElement;
+  discard: () => void; committed: () => void
 }) {
   const t = useT()
-  const replacement = useTextReplacement(context, ticket, target.line, close)
+  const details = useId()
+  const replacement = useTextReplacement(context, ticket, target.line, committed)
+  const focus = (input: HTMLInputElement | null) => {
+    input?.focus({ preventScroll: true })
+    input?.select()
+  }
+  const rect = target.line.viewRect
+  if (!rect) return null
+  const { left, top, width, height, turn } = inlineLineBox(rect, css, rotation)
+  const rejected = replacement.phase === 'rejected'
+  const explanation = t(rejected ? 'office.pdf.contentText.rejected' : 'office.pdf.contentText.inlineKeys', { n: target.line.text.length })
   return (
-    <Popover open onOpenChange={(open) => { if (!open && !replacement.busy) close() }} anchorRef={anchor}
-      label={t('office.pdf.contentText.title')} side="bottom" size="menu"
-      returnFocus={() => target.trigger.isConnected ? target.trigger.focus({ preventScroll: true }) : focusTextTool(context.session)}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          if (!replacement.busy) close()
-        }
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing) {
-          event.preventDefault()
-          void replacement.apply()
-        }
-      }}>
-        <div className="grid gap-2">
-          <TextReplacementField line={target.line} replacement={replacement} initialFocus />
-          <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
-          <div className="flex flex-wrap justify-end gap-1"><TextReplacementActions replacement={replacement} cancel={close} /></div>
-        </div>
-    </Popover>
+    <>
+      <PlainInput ref={focus} type="text" data-pdf-control data-pdf-inline-replacement
+        aria-label={t('office.pdf.contentText.replacement')} aria-describedby={details} aria-invalid={rejected || undefined}
+        value={replacement.draft} readOnly={replacement.busy || replacement.stale} autoComplete="off" spellCheck={false} enterKeyHint="done"
+        className="absolute z-10 rounded-none border-0 bg-white text-black shadow-none ring-1 ring-primary focus-visible:ring-2"
+        style={{ left, top, width, height, fontSize: height * .88, lineHeight: `${height}px`, padding: 0, transform: `rotate(${turn}deg)` }}
+        onChange={(event) => replacement.setDraft(event.target.value)}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.stopPropagation()
+            if (!replacement.busy) discard()
+          }
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            void replacement.apply()
+          }
+        }} />
+      {createPortal(
+        <>
+          <span id={details} role={rejected ? 'alert' : 'status'} className="min-w-0 flex-1 truncate text-xs" title={explanation}>{explanation}</span>
+          <div className="flex shrink-0 items-center gap-1"><TextReplacementActions replacement={replacement} cancel={discard} /></div>
+        </>,
+        actions,
+      )}
+    </>
   )
 }
 

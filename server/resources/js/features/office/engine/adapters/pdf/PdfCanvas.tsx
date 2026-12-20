@@ -149,9 +149,9 @@ export function PdfCanvas(context: AdapterContext) {
               />
               <FieldLayer widgets={widgetsByPage.get(slot.index) ?? []} page={slot.index} css={css} session={session} readOnly={readOnly}
                 target={wantedField?.key ?? null} scope={formScope} move={moveField} setFocusedPage={fieldFocused} />
-              {contentText.active && contentText.ticket && hasTargets && editingPage && slot.index === contentText.page ? (
+              {contentText.active && !openTextList && contentText.ticket && hasTargets && editingPage && slot.index === contentText.page ? (
                 <ContentTextTargets key={`${slot.index}:${contentText.ticket.revision}`} context={context} ticket={contentText.ticket}
-                  width={editingPage.w} height={editingPage.h} css={css} />
+                  width={editingPage.w} height={editingPage.h} css={css} rotation={editingPage.rotation} actions={contentText.actions} />
               ) : null}
               <DraftLayer draft={draft} css={css} page={slot.index} />
             </PageFrame>

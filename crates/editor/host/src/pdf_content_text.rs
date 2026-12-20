@@ -1,4 +1,3 @@
-//! Bounded PDF source-line editing. This is not a redaction or a collaboration operation.
 use crate::EditorError;
 use crate::pdf::{PdfEditor, command_error};
 use pdfcraft_engine::{Document, Edit, Session, TextLine};
@@ -84,8 +83,6 @@ fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-/// Verify current-row changes in an isolated no-script/no-password session before live mutation.
-/// A standard incremental save may retain previous revisions; this is not redaction.
 fn verify_replacement(
     bytes: Arc<Vec<u8>>,
     source: SourceRow<'_>,
@@ -143,21 +140,30 @@ fn verify_replacement(
         return Err("edited PDF exceeds size limit".into());
     }
 
-    // Do not trust a successful in-memory edit alone. Inspect the actual output after reopening.
+    let mut expected = before;
+    expected[source.line].text = replacement.to_owned();
+    verify_reopened(bytes, source.page, page_count, annotation_count, &expected)
+}
+
+fn verify_reopened(
+    bytes: Arc<Vec<u8>>,
+    page: usize,
+    page_count: usize,
+    annotation_count: usize,
+    expected: &[TextLine],
+) -> Result<(), String> {
     let mut check = Session::new();
     check.set_javascript(false);
     let id = check
         .open_new("content-check.pdf", Arc::clone(&bytes))
         .map_err(|error| error.to_string())?;
     let pdf = check.get(id).ok_or("edited PDF unavailable")?;
-    let mut expected = before;
-    expected[source.line].text = replacement.to_owned();
-    let after = pdf.text_lines(source.page);
+    let after = pdf.text_lines(page);
     if !eligible(pdf)
         || pdf.info.pages.len() != page_count
         || pdf.info.annotations.len() != annotation_count
         || after.len() != expected.len()
-        || after.iter().zip(&expected).any(|(new, old)| {
+        || after.iter().zip(expected).any(|(new, old)| {
             new.text != old.text
                 || new.base_font != old.base_font
                 || new.font != old.font
@@ -290,8 +296,6 @@ impl PdfEditor {
             text: &input.expected_text,
             baseline: input.baseline,
         };
-        // Same immutable working bytes, target and operation as the preview. Neither session is
-        // edited on a failing preview; after it passes, the normal host change/undo path applies.
         verify_replacement(Arc::clone(&live.bytes), source, &input.text)
             .map_err(EditorError::Refused)?;
         self.session

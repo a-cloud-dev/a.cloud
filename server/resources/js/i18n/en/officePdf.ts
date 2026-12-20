@@ -35,7 +35,7 @@ export const enOfficePdf = {
   'office.pdf.cropShort': 'Crop',
   'office.pdf.cropSelection': 'Pages: {pages}',
   'office.pdf.cropUnits': 'Enter insets from the original, unrotated page edges in PDF points (72 pt = 1 in).',
-  'office.pdf.cropPreview': 'Crop preview · first selected page',
+  'office.pdf.cropPreview': 'Preview only · first selected page',
   'office.pdf.cropIllustration': 'Illustration · not to scale',
   'office.pdf.cropEdge.top': 'Top (pt)',
   'office.pdf.cropEdge.bottom': 'Bottom (pt)',
@@ -43,7 +43,7 @@ export const enOfficePdf = {
   'office.pdf.cropEdge.right': 'Right (pt)',
   'office.pdf.applyCrop': 'Apply crop',
   'office.pdf.cropInvalid': 'Enter positive or zero insets that leave part of every page visible.',
-  'office.pdf.cropFailed': 'Could not update the crop. Check the insets or reopen this dialog if the document has changed.',
+  'office.pdf.cropFailed': 'Could not update the crop. Check the insets or reopen the crop panel if the document has changed.',
   'office.pdf.cropNotRedaction': 'Cropping only hides content outside the page edges. It does not remove that content from the PDF.',
   'office.pdf.contentText.title': 'Edit text',
   'office.pdf.contentText.description': 'Choose existing text on page {n}. Only simple, compatible lines are available.',
@@ -65,4 +65,5 @@ export const enOfficePdf = {
   'office.pdf.contentText.openList': 'List of lines',
   'office.pdf.contentText.done': 'Done',
   'office.pdf.contentText.editLine': 'Edit: {text}',
+  'office.pdf.contentText.inlineKeys': 'Keep {n} characters · Enter applies · Esc cancels',
 }

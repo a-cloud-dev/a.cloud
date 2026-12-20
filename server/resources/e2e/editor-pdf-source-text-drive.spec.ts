@@ -26,12 +26,12 @@ async function openFromDrive(page: Page): Promise<string> {
   return new URL(page.url()).pathname
 }
 
-async function editTextDialog(page: Page): Promise<Locator> {
+async function editTextList(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Edit text', exact: true }).click()
   await page.getByRole('button', { name: 'List of lines', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Edit text' })
-  await expect(dialog.getByRole('combobox', { name: 'Editable line' })).toBeVisible()
-  return dialog
+  const list = page.getByRole('region', { name: 'List of lines' })
+  await expect(list.getByRole('combobox', { name: 'Editable line' })).toBeVisible()
+  return list
 }
 
 function sourceLine(dialog: Locator, number: number, text: string): Locator {
@@ -54,15 +54,29 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
   await toolbar.click()
   const original = page.getByRole('button', { name: `Edit: ${oldText}`, exact: true })
   await expect(page.getByRole('button', { name: `Edit: ${unaffectedText}`, exact: true })).toBeVisible()
+  const before = await original.boundingBox()
+  expect(before).not.toBeNull()
   await original.focus()
   await original.press('Enter')
-  const dialog = page.getByRole('dialog', { name: 'Edit text' })
-  const replacement = dialog.getByRole('textbox', { name: 'Replacement text' })
+  const replacement = page.getByRole('textbox', { name: 'Replacement text' })
+  await expect(replacement).toBeFocused()
+  await expect(replacement).toHaveValue(oldText)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const location = await replacement.boundingBox()
+  expect(location).not.toBeNull()
+  if (!before || !location) throw new Error('Editor and source bounds must be visible')
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    expect(Math.abs(location[key] - before[key])).toBeLessThan(1)
+  }
+  await replacement.fill('Ref: 0000')
+  await replacement.press('Escape')
+  await expect(replacement).toHaveCount(0)
+  await expect(original).toBeFocused()
+  await original.press('Enter')
   await expect(replacement).toHaveValue(oldText)
   await replacement.fill(updatedText)
-  const apply = dialog.getByRole('button', { name: 'Apply text change', exact: true })
-  await expect(apply).toBeEnabled()
-  await page.getByTestId('engine-editor').screenshot({ path: testInfo.outputPath('pdf-direct-text.png'), animations: 'disabled' })
+  await expect(page.getByRole('button', { name: 'Apply text change', exact: true })).toBeEnabled()
+  await page.getByTestId('engine-editor').screenshot({ path: testInfo.outputPath('pdf-in-place-text.png'), animations: 'disabled' })
   const [saved] = await Promise.all([
     page.waitForResponse((response) =>
       new URL(response.url()).pathname === `${office}/bytes` && response.request().method() === 'PUT',
@@ -70,14 +84,14 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
     replacement.press('Enter'),
   ])
   expect(saved.ok(), `PDF bytes save returned HTTP ${saved.status()}`).toBe(true)
-  await expect(dialog).not.toBeVisible()
+  await expect(replacement).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Back to Files' }).click()
   await expect(page).toHaveURL((url) => url.pathname === folder)
   expect(await openFromDrive(page)).toBe(office)
   await expect(page.getByTestId('pdf-annotation')).toHaveCount(0)
 
-  const reopened = await editTextDialog(page)
+  const reopened = await editTextList(page)
   await expect(sourceLine(reopened, 1, updatedText)).toHaveCount(1)
   await expect(sourceLine(reopened, 2, unaffectedText)).toHaveCount(1)
   await expect(sourceLine(reopened, 1, oldText)).toHaveCount(0)

@@ -47,6 +47,14 @@ export function lineViewRect(line: SourceLine, width: number, height: number) {
   return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height ? box : null
 }
 
+export function inlineLineBox([x, y, w, h]: NonNullable<SourceLine['viewRect']>, css: number, rotation: number) {
+  const turn = ((rotation % 360) + 360) % 360
+  const sideways = turn === 90 || turn === 270
+  const width = (sideways ? h : w) * css
+  const height = (sideways ? w : h) * css
+  return { left: (x + w / 2) * css - width / 2, top: (y + h / 2) * css - height / 2, width, height, turn }
+}
+
 export function replacementOf(ticket: SourceLines, line: SourceLine, text: string) {
   return { page: ticket.page, line: line.line, expectedRevision: ticket.revision, expectedText: line.text, baseline: line.baseline, text }
 }

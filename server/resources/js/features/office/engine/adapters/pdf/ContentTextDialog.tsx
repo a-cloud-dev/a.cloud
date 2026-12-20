@@ -3,7 +3,6 @@ import { FilePenLineIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
-import { Dialog } from '@/ui/Dialog'
 import { PlainSelect, TextField } from '@/ui/Fields'
 import { ToolbarButton } from '@/ui/kit'
 import type { EngineSession } from '@/ui/editor/engine/session'
@@ -65,12 +64,12 @@ export function useTextReplacement({ session, readOnly, collab }: Pick<AdapterCo
 
 type Replacement = ReturnType<typeof useTextReplacement>
 
-export function TextReplacementField({ line, replacement, initialFocus }: { line: SourceLine; replacement: Replacement; initialFocus?: boolean }) {
+function TextReplacementField({ line, replacement }: { line: SourceLine; replacement: Replacement }) {
   const t = useT()
   return (
     <>
       <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules', { n: line.text.length })}
-        value={replacement.draft} disabled={replacement.busy || replacement.stale} onFocus={initialFocus ? (event) => event.currentTarget.select() : undefined} autoComplete="off" spellCheck={false}
+        value={replacement.draft} disabled={replacement.busy || replacement.stale} autoComplete="off" spellCheck={false}
         onChange={(event) => replacement.setDraft(event.target.value)} />
       {replacement.stale ? <Callout tone="warning">{t('office.pdf.contentText.stale')}</Callout> : null}
       {!replacement.stale && replacement.phase === 'rejected' ? <Callout tone="warning">{t('office.pdf.contentText.rejected')}</Callout> : null}
@@ -94,22 +93,30 @@ function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
   const t = useT()
   const replacement = useTextReplacement(context, ticket, line, close)
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !replacement.busy) close() }}
-      title={t('office.pdf.contentText.title')} description={t('office.pdf.contentText.description', { n: ticket.page + 1 })}
-      closeLabel={t('common.close')} returnFocus={returnFocus} width={480}
-      actions={<TextReplacementActions replacement={replacement} cancel={close} />}>
-      <div className="grid gap-3">
+    <section aria-label={t('office.pdf.contentText.openList')} data-pdf-text-list
+      className="shrink-0 border-b border-border bg-sidebar px-3 py-2"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          if (!replacement.busy) { close(); returnFocus() }
+        }
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          void replacement.apply()
+        }
+      }}>
+      <div className="grid gap-2 sm:grid-cols-2 sm:items-start">
         {picker(replacement.busy)}
-        {line ? <>
-          <div className="grid gap-1">
-            <p className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.source')}</p>
-            <p dir="auto" className="text-sm whitespace-pre-wrap wrap-anywhere">{line.text}</p>
-          </div>
-          <TextReplacementField line={line} replacement={replacement} />
-        </> : null}
-        <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
+        {line ? <TextReplacementField line={line} replacement={replacement} /> : null}
       </div>
-    </Dialog>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
+        <div className="flex items-center gap-1">
+          <TextReplacementActions replacement={replacement} cancel={() => { close(); returnFocus() }} />
+        </div>
+      </div>
+    </section>
+
   )
 }
 
@@ -117,13 +124,14 @@ export function ContentTextList({ context, ticket, close, restore }: { context: 
   const t = useT()
   const id = useId()
   const [selected, choose] = useState('')
+  const focusPicker = (element: HTMLSelectElement | null) => element?.focus({ preventScroll: true })
   const line = selected === '' ? undefined : ticket.lines.find((candidate) => candidate.line === Number(selected))
   return (
     <ListEditor context={context} ticket={ticket} line={line} close={close} returnFocus={restore}
       picker={(busy) => (
         <div className="grid min-w-0 gap-1">
           <label htmlFor={id} className="text-xs font-medium text-muted-foreground">{t('office.pdf.contentText.pick')}</label>
-          <PlainSelect id={id} className="w-full min-w-0" value={selected} disabled={busy} onChange={(event) => choose(event.target.value)}>
+          <PlainSelect ref={focusPicker} id={id} className="w-full min-w-0" value={selected} disabled={busy} onChange={(event) => choose(event.target.value)}>
             <option value="">{t('office.pdf.contentText.choose')}</option>
             {ticket.lines.map((entry) => <option key={entry.line} value={entry.line}>{t('office.pdf.contentText.line', { n: entry.line + 1, text: entry.text })}</option>)}
           </PlainSelect>

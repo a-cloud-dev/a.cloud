@@ -13,7 +13,7 @@ import { useNarrow } from '@/ui/editor/chrome/SidePanel'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { RowCheck } from '@/ui/RowCheck'
 import { devicePixelRatio } from '@/ui/hooks/usePageRaster'
-import { CropTools } from './CropDialog'
+import { useCropMode } from './CropPanel'
 import { bytesToBase64 } from './files'
 import { goToPage, useCurrentPage, usePdfView } from './usePdfView'
 
@@ -50,6 +50,7 @@ export function Rail({ session, readOnly }: AdapterContext) {
   const [dragging, setDragging] = useState<number | null>(null)
   const [del, setDelete] = useState<{ pages: number[]; revision: number } | null>(null)
   const selected = view.selectedPages.filter((index) => index >= 0 && index < view.pages.length)
+  const crop = useCropMode({ session, view, readOnly, selected })
   const single = selected.length === 1 ? selected[0] : undefined
   const canDelete = !readOnly && selected.length > 0 && selected.length < view.pages.length
   const pick = (page: number) => {
@@ -81,16 +82,20 @@ export function Rail({ session, readOnly }: AdapterContext) {
         {!readOnly ? <div className="mt-1 text-xs text-muted-foreground" aria-live="polite">{t('office.pdf.pagesSelected', { n: selected.length })}</div> : null}
         {!readOnly ? (
           <div className="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label={t('office.pdf.pageActions')}>
-            <ToolbarButton label={t('office.pdf.moveUp')} icon={<ArrowUpIcon className="size-4" />} disabled={single === undefined || single === 0} onClick={() => single !== undefined && void move(single, single - 1)} />
-            <ToolbarButton label={t('office.pdf.moveDown')} icon={<ArrowDownIcon className="size-4" />} disabled={single === undefined || single >= view.pages.length - 1} onClick={() => single !== undefined && void move(single, single + 1)} />
-            <ToolbarButton label={t('office.pdf.rotate')} icon={<RotateCwIcon className="size-4" />} disabled={selected.length === 0} onClick={() => void runCommand(session, 'page.rotate', { pages: selected, degrees: 90 })} />
-            <FileButton icon={FileInputIcon} label={t('office.pdf.insertFile')} accept=".pdf,application/pdf" disabled={view.pages.length === 0} onPick={(picked) => void insert(picked)} />
-            <CropTools session={session} view={view} readOnly={readOnly} selected={selected} />
-            <ToolbarButton label={t('office.pdf.deletePage')} icon={<Trash2Icon className="size-4" />} disabled={!canDelete} onClick={() => setDelete({ pages: selected, revision: view.revision })} />
+            {crop.panel ? null : (
+              <>
+                <ToolbarButton label={t('office.pdf.moveUp')} icon={<ArrowUpIcon className="size-4" />} disabled={single === undefined || single === 0} onClick={() => single !== undefined && void move(single, single - 1)} />
+                <ToolbarButton label={t('office.pdf.moveDown')} icon={<ArrowDownIcon className="size-4" />} disabled={single === undefined || single >= view.pages.length - 1} onClick={() => single !== undefined && void move(single, single + 1)} />
+                <ToolbarButton label={t('office.pdf.rotate')} icon={<RotateCwIcon className="size-4" />} disabled={selected.length === 0} onClick={() => void runCommand(session, 'page.rotate', { pages: selected, degrees: 90 })} />
+                <FileButton icon={FileInputIcon} label={t('office.pdf.insertFile')} accept=".pdf,application/pdf" disabled={view.pages.length === 0} onPick={(picked) => void insert(picked)} />
+                <ToolbarButton label={t('office.pdf.deletePage')} icon={<Trash2Icon className="size-4" />} disabled={!canDelete} onClick={() => setDelete({ pages: selected, revision: view.revision })} />
+              </>
+            )}
+            {crop.action}
           </div>
         ) : null}
       </div>
-      <ol className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-2">
+      {crop.panel ?? <ol className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-2">
         {view.pages.map((page, index) => {
           const checked = selected.includes(index)
           const pageName = t('office.pdf.pageN', { n: index + 1 })
@@ -117,7 +122,7 @@ export function Rail({ session, readOnly }: AdapterContext) {
             </li>
           )
         })}
-      </ol>
+      </ol>}
       {del ? <ConfirmDialog title={t('office.pdf.deletePagesTitle')} description={t('office.pdf.deletePagesDescription', { pages: del.pages.map((index) => index + 1).join(', ') })} confirmLabel={t('office.pdf.deletePage')} cancelLabel={t('office.pdf.cancel')} onConfirm={() => void confirmDelete()} onCancel={() => setDelete(null)} /> : null}
     </ResizablePane>
   )

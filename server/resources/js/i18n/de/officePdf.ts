@@ -37,7 +37,7 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.cropShort': 'Zuschneiden',
   'office.pdf.cropSelection': 'Seiten: {pages}',
   'office.pdf.cropUnits': 'Gib die Abstände von den ursprünglichen, ungedrehten Seitenkanten in PDF-Punkten ein (72 pt = 1 Zoll).',
-  'office.pdf.cropPreview': 'Vorschau · erste ausgewählte Seite',
+  'office.pdf.cropPreview': 'Nur Vorschau · erste ausgewählte Seite',
   'office.pdf.cropIllustration': 'Schematische Ansicht · nicht maßstabsgetreu',
   'office.pdf.cropEdge.top': 'Oben (pt)',
   'office.pdf.cropEdge.bottom': 'Unten (pt)',
@@ -45,7 +45,7 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.cropEdge.right': 'Rechts (pt)',
   'office.pdf.applyCrop': 'Zuschnitt anwenden',
   'office.pdf.cropInvalid': 'Gib Abstände ab null ein, die auf jeder Seite einen sichtbaren Bereich belassen.',
-  'office.pdf.cropFailed': 'Der Zuschnitt konnte nicht geändert werden. Prüfe die Abstände oder öffne den Dialog erneut, falls sich das Dokument geändert hat.',
+  'office.pdf.cropFailed': 'Der Zuschnitt konnte nicht geändert werden. Prüfe die Abstände oder öffne den Zuschnitt erneut, falls sich das Dokument geändert hat.',
   'office.pdf.cropNotRedaction': 'Der Zuschnitt blendet Inhalte außerhalb der Seitenkanten nur aus. Diese Inhalte bleiben in der PDF-Datei erhalten.',
   'office.pdf.contentText.title': 'Text bearbeiten',
   'office.pdf.contentText.description': 'Wähle vorhandenen Text auf Seite {n}. Nur einfache, kompatible Zeilen sind verfügbar.',
@@ -67,4 +67,5 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.contentText.openList': 'Zeilenliste',
   'office.pdf.contentText.done': 'Fertig',
   'office.pdf.contentText.editLine': 'Bearbeiten: {text}',
+  'office.pdf.contentText.inlineKeys': '{n} Zeichen beibehalten · Enter übernimmt · Esc verwirft',
 }
