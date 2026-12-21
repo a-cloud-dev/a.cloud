@@ -29,6 +29,10 @@ export function isPlain(command: CommandDescriptor): boolean {
   return !needsParams(command) && !SILENT.test(command.id)
 }
 
+export function isActionable(command: CommandDescriptor, adapter: EditorAdapter): boolean {
+  return isPlain(command) || (adapter.parameterPanels?.includes(command.id) === true && adapter.panelCommands[command.id] !== undefined)
+}
+
 export function isBlocked(command: CommandDescriptor, readOnly: boolean, collab = false): boolean {
   return !command.enabled || (readOnly && command.replayable) || (collab && command.replayable && command.collab === 'local')
 }
@@ -59,7 +63,7 @@ export function entryFor(command: CommandDescriptor, runner: Runner, apple: bool
 }
 
 function groupEntry(group: MenuGroup, tab: string, runner: Runner, apple: boolean): MenuEntry | null {
-  const items = group.commands.filter(isPlain)
+  const items = group.commands.filter((command) => isActionable(command, runner.adapter))
   if (items.length === 0) return null
   return {
     id: `${tab}:${group.name}`,
@@ -102,7 +106,7 @@ export function paletteGroups(commands: readonly CommandDescriptor[], query: str
   const words = text.split(/\s+/).filter(Boolean)
   const tabs = runner.adapter.tabs
   const found = commands
-    .filter((command) => isPlain(command) && tabs.includes(command.location.split('›')[0]?.trim() ?? ''))
+    .filter((command) => isActionable(command, runner.adapter) && tabs.includes(command.location.split('›')[0]?.trim() ?? ''))
     .filter((command) => !isBlocked(command, runner.readOnly, runner.collab) && matches(command, shownOf(command, runner), words))
     .sort((a, b) => score(shownOf(a, runner), text) - score(shownOf(b, runner), text) || shownOf(a, runner).localeCompare(shownOf(b, runner)))
     .slice(0, LIMIT)

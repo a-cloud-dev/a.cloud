@@ -144,7 +144,7 @@ export const deEditorCmdSheet: Record<keyof typeof enEditorCmdSheet, string> = {
   'editor.group.SortFilter': 'Sortieren und Filtern',
   'editor.tab.Data': 'Daten',
   'editor.cmd.data.sortDescending': 'Absteigend sortieren',
-  'editor.cmd.data.sort': 'Sortieren …',
+  'editor.cmd.data.sort': 'Benutzerdefiniert sortieren',
   'editor.cmd.data.filter': 'Filtern',
   'editor.cmd.data.clearFilter': 'Löschen',
   'editor.cmd.data.reapply': 'Erneut anwenden',

@@ -1,6 +1,7 @@
-import { AArrowDownIcon, AArrowUpIcon, AlignCenterIcon, AlignVerticalJustifyCenterIcon, AlignVerticalJustifyEndIcon, AlignVerticalJustifyStartIcon, BetweenHorizontalStartIcon, BetweenVerticalStartIcon, Columns3Icon, DecimalsArrowLeftIcon, DecimalsArrowRightIcon, IndentDecreaseIcon, IndentIncreaseIcon, PaintbrushIcon, Rows3Icon, TextCursorInputIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, ClipboardPasteIcon, CopyIcon, ItalicIcon, MergeIcon, PercentIcon, Redo2Icon, ScissorsIcon, StrikethroughIcon, Undo2Icon, UnderlineIcon, WrapTextIcon, type LucideIcon } from 'lucide-react'
+import { ArrowDownUpIcon, AArrowDownIcon, AArrowUpIcon, AlignCenterIcon, AlignVerticalJustifyCenterIcon, AlignVerticalJustifyEndIcon, AlignVerticalJustifyStartIcon, BetweenHorizontalStartIcon, BetweenVerticalStartIcon, Columns3Icon, DecimalsArrowLeftIcon, DecimalsArrowRightIcon, IndentDecreaseIcon, IndentIncreaseIcon, PaintbrushIcon, Rows3Icon, TextCursorInputIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, ClipboardPasteIcon, CopyIcon, ItalicIcon, MergeIcon, PercentIcon, Redo2Icon, ScissorsIcon, StrikethroughIcon, Undo2Icon, UnderlineIcon, WrapTextIcon, type LucideIcon } from 'lucide-react'
 
 export const ICONS: Readonly<Record<string, LucideIcon>> = {
+  'data.sort': ArrowDownUpIcon,
   'edit.undo': Undo2Icon,
   'edit.redo': Redo2Icon,
   'edit.cut': ScissorsIcon,

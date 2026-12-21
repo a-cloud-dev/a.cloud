@@ -1,6 +1,22 @@
 import type { enOfficeGrid } from '../en/officeGrid'
 
 export const deOfficeGrid: Record<keyof typeof enOfficeGrid, string> = {
+  'office.grid.customSort.title': "Benutzerdefiniert sortieren",
+  'office.grid.customSort.description': "Zeilen in {sheet} sortieren. Die erste Ebene hat Vorrang.",
+  'office.grid.customSort.range': "Zellbereich",
+  'office.grid.customSort.rangeHint': "Rechteck auf diesem Blatt eingeben, etwa A1:D20. Eine vorhandene Kopfzeile einschließen.",
+  'office.grid.customSort.header': "Bereich hat eine Kopfzeile",
+  'office.grid.customSort.case': "Groß- und Kleinschreibung beachten",
+  'office.grid.customSort.column': "Spalte für Ebene {n}",
+  'office.grid.customSort.order': "Reihenfolge für Ebene {n}",
+  'office.grid.customSort.asc': "Aufsteigend",
+  'office.grid.customSort.desc': "Absteigend",
+  'office.grid.customSort.remove': "Ebene {n} entfernen",
+  'office.grid.customSort.add': "Sortierebene hinzufügen",
+  'office.grid.customSort.apply': "Zeilen sortieren",
+  'office.grid.customSort.cancel': "Abbrechen",
+  'office.grid.customSort.locked': "Benutzerdefiniertes Sortieren ist nur beim direkten Bearbeiten verfügbar.",
+  'office.grid.customSort.failed': "Der Bereich konnte nicht sortiert werden. Prüfe verbundene oder geschützte Zellen.",
   'office.grid.count': 'Anzahl: {n}',
   'office.grid.sum': 'Summe: {n}',
   'office.grid.average': 'Mittelwert: {n}',

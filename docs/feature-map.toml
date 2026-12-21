@@ -3645,3 +3645,29 @@ tests = ["server/resources/js/features/office/engine/adapters/document/contents.
 [feature.ui]
 route = "/office/{id}"
 control = "References: Table of Contents"
+
+[[feature]]
+id = "office.slides-transitions"
+area = "office"
+title = "Edit one slide's native PowerPoint transition and retain the effect on reopen"
+status = "done"
+tests = ["server/resources/js/features/office/engine/adapters/presentation/transitionModel.wasm.test.ts::saved DeckCraft PPTX retains only the selected slide transition and supports undo"]
+endpoints = []
+
+[feature.ui]
+route = "/office/{id}"
+control = "Slide transition in the presentation status bar"
+
+[[feature]]
+id = "editor.spreadsheet-custom-sort"
+area = "editing"
+title = "Sort an explicit spreadsheet rectangle by multiple ordered columns without moving its header or neighboring cells"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/office/engine/adapters/spreadsheet/customSort.test.ts::validates ordered distinct keys inside the rectangle",
+  "server/resources/e2e/editor-sheet-sort-drive.spec.ts::Drive saves a two-level sort without shifting headers or adjacent columns",
+]
+[feature.ui]
+route = "/office/{id}"
+control = "Spreadsheet Custom Sort in the ribbon"

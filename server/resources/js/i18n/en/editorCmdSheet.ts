@@ -142,7 +142,7 @@ export const enEditorCmdSheet = {
   'editor.group.SortFilter': 'Sort & Filter',
   'editor.tab.Data': 'Data',
   'editor.cmd.data.sortDescending': 'Sort Z to A',
-  'editor.cmd.data.sort': 'Sort…',
+  'editor.cmd.data.sort': 'Custom Sort',
   'editor.cmd.data.filter': 'Filter',
   'editor.cmd.data.clearFilter': 'Clear',
   'editor.cmd.data.reapply': 'Reapply',

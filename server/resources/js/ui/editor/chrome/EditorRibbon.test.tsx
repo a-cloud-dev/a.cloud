@@ -4,7 +4,7 @@ import type { EditorAdapter } from '../adapter'
 import type { MenuGroup } from '../engine/commands'
 import type { CommandDescriptor } from '../engine/types'
 import type { EditorLabels } from '../labels'
-import type { Runner } from '../model/commandModel'
+import { execute, isActionable, type Runner } from '../model/commandModel'
 import { overflowEntries } from './EditorRibbon'
 
 function command(id: string, label: string, location: string): CommandDescriptor {
@@ -97,4 +97,17 @@ describe('EditorRibbon overflow consolidation', () => {
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({ id: 'format.smallCaps', label: 'Small caps' })
   })
+})
+
+test('routes only explicitly mapped parameter commands to their panel', () => {
+  const runner = makeRunner()
+  const sort = { ...command('data.sort', 'Custom Sort', 'Data › Sort'), params: '{"keys":[]}' }
+  expect(isActionable(sort, runner.adapter)).toBe(false)
+  const adapter = { ...runner.adapter, panelCommands: { 'data.sort': 'sort-panel' } }
+  expect(isActionable(sort, adapter)).toBe(false)
+  const optedIn = { ...adapter, parameterPanels: ['data.sort'] }
+  expect(isActionable(sort, optedIn)).toBe(true)
+  execute({ ...runner, adapter: optedIn }, sort)()
+  expect(runner.openPanel).toHaveBeenCalledWith('sort-panel')
+  expect(runner.run).not.toHaveBeenCalled()
 })

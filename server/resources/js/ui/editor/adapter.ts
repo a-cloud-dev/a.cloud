@@ -37,6 +37,7 @@ export type EditorAdapter = {
   tabExtras: Readonly<Record<string, ComponentType<AdapterContext>>>
   extraWidth: number
   panelCommands: Readonly<Record<string, string>>
+  parameterPanels?: readonly string[]
   context: readonly string[]
 }
 

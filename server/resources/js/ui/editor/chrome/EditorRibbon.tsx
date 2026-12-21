@@ -9,7 +9,7 @@ import { cn } from '@/ui/shadcn/utils'
 import type { MenuGroup } from '../engine/commands'
 import type { EngineSession } from '../engine/session'
 import type { CommandDescriptor } from '../engine/types'
-import { entryFor, execute, isBlocked, isPlain, menuTabs, shortcutLabel, type Runner } from '../model/commandModel'
+import { entryFor, execute, isBlocked, isActionable, menuTabs, shortcutLabel, type Runner } from '../model/commandModel'
 
 type Props = { session: EngineSession; runner: Runner; apple: boolean; extras: Readonly<Record<string, ReactNode>>; extraWidth: number; trailing?: ReactNode }
 
@@ -23,7 +23,7 @@ const PAD_PX = 28
 
 function splitGroup(group: MenuGroup, runner: Runner) {
   const quick = new Set(runner.adapter.quick.map((tool) => tool.id))
-  const plain = group.commands.filter((command) => isPlain(command) && !quick.has(command.id))
+  const plain = group.commands.filter((command) => isActionable(command, runner.adapter) && !quick.has(command.id))
   const shown = plain.filter((command) => runner.adapter.icons[command.id] !== undefined)
   const rest = plain.filter((command) => runner.adapter.icons[command.id] === undefined)
   return { plain, shown, rest }
