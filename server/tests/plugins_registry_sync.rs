@@ -96,7 +96,7 @@ async fn start_signed_registry() -> RegistryFixture {
     let addr = listener.local_addr().expect("local addr");
     let base_url = format!("http://{addr}");
 
-    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
     let plugin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()

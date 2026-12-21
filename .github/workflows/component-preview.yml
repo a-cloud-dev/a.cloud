@@ -62,7 +62,6 @@ jobs:
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
-      CARGO_TARGET_DIR: ${{ runner.temp }}/component-preview-target
       CARGO_TERM_COLOR: never
       DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
       LARAVEL_BYPASS_ENV_CHECK: '1'
@@ -75,3 +74,5 @@ jobs:
       - run: python3 scripts/suite_plugins.py
       - name: Verify signed registry install, activation, invocation and revoke
         run: bash .github/scripts/test-component-preview.sh
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/component-preview-target

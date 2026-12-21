@@ -25,10 +25,10 @@ runtime = [
 acloud-api = { workspace = true, optional = true }
 acloud-core = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "rand_core"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 futures-util = { workspace = true, optional = true }
 hex = "0.4"
-rand_core = { version = "0.6", features = ["getrandom"] }
+getrandom = "0.4"
 reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -43,6 +43,7 @@ url = { version = "2", optional = true }
 wasmparser = { version = "0.258", default-features = false, features = ["std", "validate", "simd"] }
 wasmtime = { optional = true, version = "51", default-features = false, features = ["cranelift", "runtime", "cache", "pooling-allocator"] }
 wat = "1"
+zeroize = "1"
 zstd = "0.14"
 
 [[bin]]

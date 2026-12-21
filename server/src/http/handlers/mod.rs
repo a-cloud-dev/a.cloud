@@ -1,5 +1,3 @@
-#[cfg(feature = "component-runtime")]
-pub(crate) mod component_execution;
 pub mod account_passkeys;
 pub mod account_passwords;
 pub mod account_profile;
@@ -48,6 +46,8 @@ pub mod chat_rooms;
 pub mod chat_settings;
 pub mod chat_thumbnails;
 pub mod collection_shares;
+#[cfg(feature = "component-runtime")]
+pub(crate) mod component_execution;
 pub mod confirmations;
 pub mod contact_birthdays;
 pub mod contact_shares;

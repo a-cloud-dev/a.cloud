@@ -81,7 +81,7 @@ async fn modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_cs
     app: Application,
 ) {
     let admin = support::member(&app, "admin", true).await;
-    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
     let wasm = wat::parse_str(ENGINE_PLUGIN_WAT).expect("compile wat");
     let fake_engine_wasm = b"\x00asm\x01\x00\x00\x00";

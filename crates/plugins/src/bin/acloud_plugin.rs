@@ -64,7 +64,7 @@ fn cmd_init(args: &[String]) -> Result<(), String> {
 }
 
 fn cmd_keygen(args: &[String]) -> Result<(), String> {
-    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let (priv_hex, pub_hex) = generate_keypair_hex().map_err(|error| error.to_string())?;
     if let Some(dir) = flag(args, "--out") {
         let base = Path::new(dir);
         fs::create_dir_all(base).map_err(|e| e.to_string())?;
