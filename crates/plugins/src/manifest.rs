@@ -196,7 +196,28 @@ impl PluginManifest {
         Ok(parsed)
     }
 
+    #[cfg(feature = "component-preview")]
+    pub(crate) fn parse_component_toml(raw: &str) -> Result<Self> {
+        let table = raw
+            .parse::<toml::Table>()
+            .map_err(|error| PluginError::InvalidManifest(error.to_string()))?;
+        if !matches!(table.get("entry"), Some(toml::Value::String(_))) {
+            return Err(PluginError::InvalidManifest(
+                "component runtime requires an explicit entry".to_owned(),
+            ));
+        }
+        let manifest: Self = toml::Value::Table(table)
+            .try_into()
+            .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
+        manifest.validate_for_runtime(true)?;
+        Ok(manifest)
+    }
+
     pub fn validate(&self) -> Result<()> {
+        self.validate_for_runtime(false)
+    }
+
+    fn validate_for_runtime(&self, component_admission: bool) -> Result<()> {
         if !valid_plugin_id(&self.id) {
             return Err(PluginError::InvalidManifest(format!(
                 "invalid plugin id `{}`",
@@ -213,7 +234,12 @@ impl PluginManifest {
                 "plugin version must be 1..=32 characters".to_owned(),
             ));
         }
-        if !matches!(self.runtime.as_str(), "wasm" | "http" | "builtin") {
+        let runtime_supported = if component_admission {
+            self.runtime == "component" && self.http_endpoint.is_none()
+        } else {
+            matches!(self.runtime.as_str(), "wasm" | "http" | "builtin")
+        };
+        if !runtime_supported {
             return Err(PluginError::InvalidManifest(format!(
                 "unsupported runtime `{}`",
                 self.runtime

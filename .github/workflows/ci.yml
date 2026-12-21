@@ -101,6 +101,7 @@ jobs:
       - name: Test the standalone plugin CLI
         run: |
           cargo test --locked -p acloud-plugins --no-default-features
+          cargo test --locked -p acloud-plugins --no-default-features --features component-preview
           cargo tree --locked -p acloud-plugins --no-default-features -e normal,build --prefix none > "$RUNNER_TEMP/plugin-deps"
           if grep -E '^(acloud-core|acloud-api|wasmtime|sqlx|reqwest) ' "$RUNNER_TEMP/plugin-deps"; then
             echo "Plugin CLI pulled in server dependencies"
