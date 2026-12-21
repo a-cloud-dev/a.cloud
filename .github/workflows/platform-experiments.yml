@@ -5,12 +5,14 @@ on:
     paths:
       - 'experiments/component-bindings/**'
       - 'experiments/embedded-runtime/**'
+      - 'experiments/ui-extension-resolution/**'
       - '.github/workflows/platform-experiments.yml'
   push:
     branches: [main]
     paths:
       - 'experiments/component-bindings/**'
       - 'experiments/embedded-runtime/**'
+      - 'experiments/ui-extension-resolution/**'
       - '.github/workflows/platform-experiments.yml'
 
 permissions:
@@ -62,3 +64,15 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: '1.99.0'
       - run: cargo +1.99.0 run --locked --bin resource-bounds
+
+  ui-extension-resolution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: node --test experiments/ui-extension-resolution/resolve.test.mjs
