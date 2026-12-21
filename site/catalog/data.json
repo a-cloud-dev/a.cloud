@@ -39,7 +39,7 @@
       "previewFromSource": false,
       "notes": [],
       "notesUrl": null,
-      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/forms"
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/30a1a18ea13c6cbc8a675abfba27b820923d0a17/plugins/forms"
     },
     {
       "id": "github-projects",
@@ -55,7 +55,7 @@
       "previewFromSource": false,
       "notes": [],
       "notesUrl": null,
-      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/github-projects"
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/30a1a18ea13c6cbc8a675abfba27b820923d0a17/plugins/github-projects"
     },
     {
       "id": "diagrams",
@@ -128,7 +128,7 @@
       "previewFromSource": false,
       "notes": [],
       "notesUrl": null,
-      "docsUrl": "https://github.com/a-cloud-dev/a.cloud/tree/7339f669f5d2a2d484e724711ee44ea9b13fed2a/plugins/paperless-ngx"
+      "docsUrl": "https://github.com/a-cloud-dev/plugins/tree/30a1a18ea13c6cbc8a675abfba27b820923d0a17/plugins/paperless-ngx"
     },
     {
       "id": "pdf-editor",

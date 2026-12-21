@@ -98,10 +98,8 @@ async fn start_signed_registry() -> RegistryFixture {
 
     let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
-    let plugin_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("workspace root")
-        .join("plugins/forms");
+    let plugin_dir =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lighthouse/forms");
     let built = pack_plugin_dir(&plugin_dir, Some(&signing_key)).expect("pack forms");
     let tmp = tempfile::tempdir().expect("tempdir");
     let pkg_path = tmp.path().join("forms-1.0.0.acpkg");

@@ -10,7 +10,7 @@ For local iteration, use [the plugin watcher](../README.md).
 cargo plugin keygen --out ./registry-keys
 
 mkdir -p ./dist/packages
-for dir in plugins/paperless-ngx plugins/github-projects plugins/forms; do
+for dir in ../plugins/plugins/paperless-ngx ../plugins/plugins/github-projects ../plugins/plugins/forms; do
   id=$(basename "$dir")
   cargo plugin build "$dir" \
     --out "./dist/packages/${id}-1.0.0.acpkg" \
