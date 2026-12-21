@@ -64,7 +64,7 @@ fn plugin_app() -> Application {
 }
 
 async fn install_markdown_editor_plugin(app: &Application, admin: &Account) {
-    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
     let wasm = wat::parse_str(KV_EDITOR_WAT).expect("compile wat");
     let pkg = build_acpkg(
