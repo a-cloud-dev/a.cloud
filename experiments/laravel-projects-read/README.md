@@ -1,0 +1,28 @@
+# Opt-in Laravel Projects authorization seam
+
+Standalone experiment only. No listener, production route, suite pin change, or default application enablement. The temporary Laravel app injects the narrow Projects service, instance settings, zone policy and plugin-grant repository. The route takes its actor from Laravel's `Authenticated` extractor; `acting_as` provides fixture identities tied to real PostgreSQL users. The test uses an explicit fixed ingress zone, never a request-supplied zone/header. Real Projects SQL resolves the authorized issue and rechecks membership. The adapter checks the current app flag, both Projects and caller-plugin zone policy, plugin activation and current local capability approval on each call.
+
+## Reproduce in a disposable core checkout
+
+The experiment needs a newer native Projects source than the production lock. Materialize the exact merged source snapshot without editing `plugins/native.lock`, the workspace manifest or root Cargo lock. From a disposable checkout of this a.cloud branch:
+
+```sh
+plugins_dir="$(mktemp -d)"
+plugins_rev=63ed3b2a8b2a005779979e96b86f355f2595ac55
+git -C "$plugins_dir" init -q
+git -C "$plugins_dir" fetch -q --depth=1 --no-tags https://github.com/a-cloud-dev/plugins.git "$plugins_rev"
+git -C "$plugins_dir" checkout -q --detach FETCH_HEAD
+test "$(git -C "$plugins_dir" rev-parse HEAD)" = "$plugins_rev"
+python3 scripts/suite_plugins.py --source "$plugins_dir"
+git diff --exit-code -- plugins/native.lock Cargo.toml Cargo.lock
+
+# Set DATABASE_URL to disposable PostgreSQL; the harness creates test databases.
+cargo test --locked --manifest-path experiments/laravel-projects-read/Cargo.toml --test authorized_read
+./experiments/laravel-projects-read/smoke-wasm.sh
+```
+
+Use Rust 1.99 with the `wasm32-wasip2` target. Both versions ran locally against disposable PostgreSQL 17.12: the direct native route passed one test (4.35 s), and the combined Laravel/Wasm/Projects route passed the same test (10.36 s). These are elapsed test times including fixture setup and live database checks, not latency benchmarks. The local verification used an isolated core-only build overlay containing the same merged Projects read source; the commands above keep that override out of the committed production workspace.
+
+Run `./smoke-wasm.sh` (with the `wasm32-wasip2` Rust target installed) to opt into the same authorization sequence through a real Wasm consumer. That route uses the pinned embedded wasmCloud library (started by the Laravel fixture’s boot hook) and `NullServer`, with one fresh store per call and a scoped authority lease. The same loaded workload and compiled guest are reused across approval revocation, project-membership revocation and disabling the application. Neither account, zone nor plugin identity is a WIT parameter. The WASI HTTP entry point is used only as an in-process request adapter with no listener. The guest imports only a typed issue-summary contract from a trusted native host callback whose narrow services recheck authorization against PostgreSQL.
+
+The fixture does not exercise production cookie login, proxy forwarding, pooled stores, signed-package admission or actual tenant isolation. Database statement cancellation is not proved by dropping Rust futures. A default-off production candidate should construct its opaque context in the real Laravel auth and resolved-zone layer and invoke the adapter without passing user or zone identity through any guest argument. Production enabling requires a separate review, per-call resource limits and a verified authorization policy for installed artifacts.

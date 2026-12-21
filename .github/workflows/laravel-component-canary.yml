@@ -1,0 +1,69 @@
+name: Laravel component canary
+
+on:
+  pull_request:
+    paths:
+      - 'experiments/laravel-projects-read/**'
+      - '.github/workflows/laravel-component-canary.yml'
+      - 'scripts/suite_plugins.py'
+      - 'crates/core/**'
+  push:
+    branches: [main]
+    paths:
+      - 'experiments/laravel-projects-read/**'
+      - '.github/workflows/laravel-component-canary.yml'
+      - 'scripts/suite_plugins.py'
+      - 'crates/core/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laravel-component-canary-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+  DATABASE_URL: postgres://acloud@127.0.0.1:5499/postgres
+
+jobs:
+  projects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: acloud
+          POSTGRES_DB: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5499:5432
+        options: >-
+          --health-cmd "pg_isready -U acloud -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt --target wasm32-wasip2
+      - name: Materialize immutable Projects canary provider
+        run: |
+          source_dir="$RUNNER_TEMP/acloud-projects-source"
+          git init "$source_dir"
+          git -C "$source_dir" fetch --depth=1 https://github.com/a-cloud-dev/plugins.git 63ed3b2a8b2a005779979e96b86f355f2595ac55
+          git -C "$source_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$source_dir" rev-parse HEAD)" = 63ed3b2a8b2a005779979e96b86f355f2595ac55
+          python3 scripts/suite_plugins.py --source "$source_dir"
+          git diff --exit-code -- plugins/native.lock Cargo.toml Cargo.lock
+      - name: Test direct Laravel and typed Wasm reads with PostgreSQL
+        working-directory: experiments/laravel-projects-read
+        env:
+          RUSTUP_TOOLCHAIN: '1.99.0'
+        run: |
+          find src guest/src tests -name '*.rs' -print0 | xargs -0 rustfmt --edition 2024 --check
+          cargo test --locked --test authorized_read
+          ./smoke-wasm.sh

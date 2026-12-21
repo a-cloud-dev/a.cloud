@@ -1,0 +1,31 @@
+[workspace]
+members = ["guest"]
+resolver = "3"
+
+[package]
+name = "acloud-laravel-projects-read-canary"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[features]
+wasm-canary = ["dep:anyhow", "dep:async-trait", "dep:bytes", "dep:http", "dep:http-body-util", "dep:wash-runtime", "dep:wasmtime"]
+
+[dependencies]
+anyhow = { version = "1", optional = true }
+async-trait = { version = "0.1", optional = true }
+bytes = { version = "1", optional = true }
+http = { version = "1", optional = true }
+http-body-util = { version = "0.1", optional = true }
+wash-runtime = { version = "=2.14.0", default-features = false, optional = true }
+wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model", "async"], optional = true }
+acloud-core = { path = "../../crates/core" }
+
+[dev-dependencies]
+anyhow = "1"
+acloud-core = { path = "../../crates/core", features = ["testing"] }
+laravel-rust = "=0.3.0"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

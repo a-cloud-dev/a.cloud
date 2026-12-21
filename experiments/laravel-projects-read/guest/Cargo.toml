@@ -1,0 +1,10 @@
+[package]
+name = "acloud-laravel-projects-guest"
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[dependencies]
+serde_json = "1"
+wit-bindgen = "=0.60.0"
+wstd = "0.6"
