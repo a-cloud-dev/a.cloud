@@ -3634,3 +3634,14 @@ tests = [
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
 control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"
+
+[[feature]]
+id = "office.word-table-of-contents"
+area = "office"
+title = "Configure a native Word table of contents and replace it without creating a duplicate"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/features/office/engine/adapters/document/contents.wasm.test.ts::saved DOCX keeps one native configurable table of contents after reopen and replacement"]
+[feature.ui]
+route = "/office/{id}"
+control = "References: Table of Contents"

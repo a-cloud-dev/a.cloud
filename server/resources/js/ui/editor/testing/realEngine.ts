@@ -42,9 +42,13 @@ function inProcessWorker(handle: Handler): WorkerLike {
 }
 
 export async function openCorpus(name = 'lo-report.docx'): Promise<EngineSession> {
+  return openWordBytes(name, await corpusBytes(name))
+}
+
+export async function openWordBytes(name: string, bytes: Uint8Array): Promise<EngineSession> {
   const module = await glue()
   const { createHandler } = await import('@/generated/editor/document/worker-handler.js')
   const worker = new WorkerBackend(inProcessWorker(createHandler(module)))
-  await worker.open('document', name, readFileSync(`${CORPUS}/${name}`))
+  await worker.open('document', name, bytes)
   return EngineSession.fromBackend(worker.backend(), 'document')
 }
