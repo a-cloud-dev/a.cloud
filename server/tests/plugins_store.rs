@@ -293,3 +293,70 @@ async fn hot_reload_and_capability_guard_work_across_second_instance_via_event_b
         .expect("allowed scope on manager b");
     assert_eq!(ok.data, json!({ "status": "pong" }));
 }
+
+#[laravel::test(app = plugin_app)]
+async fn install_updates_preserve_state_and_reject_invalid_changes(app: Application) {
+    let cloud = (*app.resolve::<Cloud>().await).clone();
+    let manager = PluginManager::new(cloud.clone(), None, BTreeMap::new()).expect("manager");
+    let (pkg, _, _) = build_signed("lifecycle-demo", "public", ECHO_WAT);
+    let options = InstallOptions {
+        granted_scopes: Some(vec!["files:read".to_owned()]),
+        ..InstallOptions::default()
+    };
+    manager.install_acpkg(&pkg, options).await.expect("install");
+    cloud
+        .plugins
+        .set_enabled("lifecycle-demo", false)
+        .await
+        .expect("disable");
+    let updated = manager
+        .install_acpkg(&pkg, InstallOptions::default())
+        .await
+        .expect("update");
+    assert!(!updated.enabled);
+    assert_eq!(updated.status, "disabled");
+    assert_eq!(
+        cloud
+            .plugins
+            .list_grants("lifecycle-demo")
+            .await
+            .expect("grants")
+            .len(),
+        1
+    );
+    let invalid = InstallOptions {
+        granted_scopes: Some(vec!["mail:send".to_owned()]),
+        ..InstallOptions::default()
+    };
+    assert!(manager.install_acpkg(&pkg, invalid).await.is_err());
+    let invalid_zone = InstallOptions {
+        min_zone_override: Some("missing-zone".to_owned()),
+        ..InstallOptions::default()
+    };
+    assert!(manager.install_acpkg(&pkg, invalid_zone).await.is_err());
+    assert_eq!(
+        cloud
+            .plugins
+            .list_grants("lifecycle-demo")
+            .await
+            .expect("grants")
+            .len(),
+        1
+    );
+    let empty = InstallOptions {
+        granted_scopes: Some(Vec::new()),
+        ..InstallOptions::default()
+    };
+    manager
+        .install_acpkg(&pkg, empty)
+        .await
+        .expect("clear grants");
+    assert!(
+        cloud
+            .plugins
+            .list_grants("lifecycle-demo")
+            .await
+            .expect("grants")
+            .is_empty()
+    );
+}

@@ -90,7 +90,13 @@ async fn seed_paperless(app: &Application) {
     )
     .expect("pkg");
     manager
-        .install_acpkg(&pkg, InstallOptions::default())
+        .install_acpkg(
+            &pkg,
+            InstallOptions {
+                granted_scopes: Some(vec!["files:read".to_owned(), "ai:tools".to_owned()]),
+                ..InstallOptions::default()
+            },
+        )
         .await
         .expect("install");
     save_policy(

@@ -148,14 +148,24 @@ fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
         entry
             .read_to_end(&mut content)
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        files.insert(clean, content);
+        if files.insert(clean, content).is_some() {
+            return Err(PluginError::InvalidPackage(
+                "duplicate archive path".to_owned(),
+            ));
+        }
     }
+    read_package(files, sha256)
+}
+
+fn read_package(files: BTreeMap<String, Vec<u8>>, sha256: String) -> Result<ExtractedPackage> {
     let manifest_bytes = files
         .get("manifest.toml")
         .ok_or_else(|| PluginError::InvalidPackage("missing manifest.toml".to_owned()))?;
     let manifest_str = std::str::from_utf8(manifest_bytes)
         .map_err(|_| PluginError::InvalidManifest("manifest.toml must be UTF-8".to_owned()))?;
     let manifest = PluginManifest::parse_toml(manifest_str)?;
+    crate::templates::validate(&manifest, &files)?;
+    validate_engines(&manifest, &files)?;
     let wasm = files.get(&manifest.entry).cloned();
     if manifest.runtime == "wasm" && wasm.is_none() {
         return Err(PluginError::InvalidPackage(format!(
@@ -169,6 +179,30 @@ fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
         wasm,
         files,
     })
+}
+
+fn validate_engines(manifest: &PluginManifest, files: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+    for editor in manifest
+        .contributes
+        .editors
+        .iter()
+        .filter(|e| e.mode == "engine")
+    {
+        let (dir, _) = editor.entry.rsplit_once('/').unwrap_or(("", ""));
+        if !editor.entry.starts_with("assets/")
+            || sanitize_entry_path(&editor.entry)? != editor.entry
+            || files.get(&editor.entry).is_none_or(Vec::is_empty)
+            || !files
+                .get(&format!("{dir}/acloud_editor_wasm_bg.wasm"))
+                .is_some_and(|wasm| wasm.starts_with(b"\0asm\x01\0\0\0"))
+        {
+            return Err(PluginError::InvalidPackage(format!(
+                "Missing worker or invalid WASM for {}",
+                editor.id
+            )));
+        }
+    }
+    Ok(())
 }
 
 pub fn sanitize_entry_path(raw: &str) -> Result<String> {

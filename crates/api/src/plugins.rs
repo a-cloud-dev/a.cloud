@@ -215,10 +215,19 @@ pub struct PluginDetailView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PluginUploadInspection {
+    pub id: String,
+    pub name: String,
+    pub scopes: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct InstallPluginRequest {
     pub registry_id: Option<String>,
     pub min_zone_id: Option<String>,
-    pub granted_scopes: Vec<String>,
+    pub granted_scopes: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -284,7 +293,27 @@ pub struct PluginNavItem {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct PluginProjectTemplate {
+    pub id: String,
+    pub label: String,
+    pub folder: String,
+    pub main: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct CreatePluginProjectRequest {
+    pub name: String,
+    pub template: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct PluginEditorView {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub templates: Vec<PluginProjectTemplate>,
     pub plugin_id: String,
     pub plugin_version: String,
     pub id: String,
@@ -339,12 +368,14 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     PluginGrantView::export_all(config)?;
     PluginDetailView::export_all(config)?;
     InstallPluginRequest::export_all(config)?;
+    PluginUploadInspection::export_all(config)?;
     TogglePluginRequest::export_all(config)?;
     UpdatePluginConfigRequest::export_all(config)?;
     CreateRegistryRequest::export_all(config)?;
     PluginActionRequest::export_all(config)?;
     PluginActionResponse::export_all(config)?;
     PluginNavItem::export_all(config)?;
+    CreatePluginProjectRequest::export_all(config)?;
     PluginEditorView::export_all(config)?;
     PluginEditorPageView::export_all(config)?;
     PluginTestConnectionResponse::export_all(config)?;

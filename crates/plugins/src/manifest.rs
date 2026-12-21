@@ -81,7 +81,17 @@ fn default_slot_mode() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectTemplate {
+    pub id: String,
+    pub label: String,
+    pub folder: String,
+    pub main: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EditorContribution {
+    #[serde(default)]
+    pub templates: Vec<ProjectTemplate>,
     #[serde(default)]
     pub id: String,
     #[serde(default)]
@@ -189,6 +199,20 @@ fn default_entry() -> String {
 }
 
 impl PluginManifest {
+    pub fn check_server_version(&self) -> Result<()> {
+        let required = semver::Version::parse(&self.min_acloud).map_err(|error| {
+            PluginError::InvalidManifest(format!("invalid min_acloud: {error}"))
+        })?;
+        let current = semver::Version::parse(env!("CARGO_PKG_VERSION"))
+            .map_err(|error| PluginError::InvalidManifest(error.to_string()))?;
+        if required > current {
+            return Err(PluginError::InvalidManifest(format!(
+                "requires a.cloud {required} or later"
+            )));
+        }
+        Ok(())
+    }
+
     pub fn parse_toml(raw: &str) -> Result<Self> {
         let parsed: Self =
             toml::from_str(raw).map_err(|error| PluginError::InvalidManifest(error.to_string()))?;

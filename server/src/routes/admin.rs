@@ -118,6 +118,9 @@ fn administration_system(route: &mut Router) {
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
     route
+        .post("/store/upload/inspect", admin_store::inspect_upload)
+        .middleware(LimitBody::megabytes(16));
+    route
         .post("/store/upload", admin_store::upload)
         .middleware(LimitBody::megabytes(16));
     route.post("/store/registries", admin_store_registry::add_registry);

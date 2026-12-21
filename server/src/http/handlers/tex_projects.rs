@@ -24,9 +24,9 @@ use crate::support::Account;
 #[serde(rename_all = "camelCase")]
 pub struct NewProject {
     #[validate(required.message("required"), max_length(250).message("max_length::max"))]
-    name: String,
+    pub(super) name: String,
     #[validate(required.message("required"))]
-    template: String,
+    pub(super) template: String,
 }
 
 #[laravel::input]
@@ -64,12 +64,18 @@ pub struct PresenceInput {
     line: u32,
 }
 
-pub(super) fn require_plugin(manager: &PluginManager, zone: &ResolvedZone) -> Result<()> {
+pub(super) fn require_plugin(
+    manager: &PluginManager,
+    zone: &ResolvedZone,
+    write: bool,
+) -> Result<()> {
     let available = manager
         .active_editors(&zone.snapshot, &zone.trust)
         .into_iter()
         .any(|editor| {
-            editor.plugin_id == "tex" && matches!(editor.access, ResourceAccess::Available)
+            editor.plugin_id == "tex"
+                && (!write || editor.capabilities.iter().any(|c| c == "edit"))
+                && matches!(editor.access, ResourceAccess::Available)
         });
     if available {
         Ok(())
@@ -85,7 +91,7 @@ pub async fn store(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<NewProject>,
 ) -> Result<Json<CreateTexProjectResponse>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, true)?;
     let user = account.user.id;
     let name = input.name.trim();
     if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
@@ -129,7 +135,7 @@ pub async fn show(
     manager: Inject<PluginManager>,
     Extension(zone): Extension<ResolvedZone>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, false)?;
     let user = account.user.id;
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;
@@ -151,7 +157,7 @@ pub async fn add(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<AddProjectFile>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, true)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     let parts = segments(&input.path).ok_or_else(|| Failure::invalid("path", "invalid_path"))?;
@@ -176,7 +182,7 @@ pub async fn rename(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<RenameProjectFile>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, true)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     if input.path == "main.tex" || input.next_path == "main.tex" {
@@ -221,7 +227,7 @@ pub async fn destroy(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<ProjectPathInput>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, true)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     if input.path == "main.tex" {
@@ -245,7 +251,7 @@ pub async fn presence(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<PresenceInput>,
 ) -> Result<Json<TexPresenceResponse>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, false)?;
     let user = account.user.id;
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;

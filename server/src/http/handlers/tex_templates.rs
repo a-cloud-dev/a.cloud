@@ -107,7 +107,7 @@ fn thesis_template(title: &str) -> Vec<(&'static str, String)> {
     ]
 }
 
-fn escape_tex(value: &str) -> String {
+pub(super) fn escape_tex(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for ch in value.chars() {
         match ch {

@@ -16,7 +16,7 @@ import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
+import { acceptsExport, exportFormat, runExport } from '@/ui/hooks/editorExport'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 import { StatusChip } from '@/ui/kit'
@@ -87,10 +87,14 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   }
 
   const bridge = usePluginEditorBridge(iframeRef, {
+    onProtocolError: () => notifyError(t('admin.store.editor.incompatible')),
     onReady: () => {
       const tex = view.editor.pluginId === 'tex'
       void (tex ? call<TexProjectView>('get', `/files/${view.file.id}/tex-project`) : Promise.resolve(null))
         .then(async (result) => {
+          if (result && !view.canEdit) {
+            for (const file of result.files) file.canEdit = false
+          }
           const workspace = result && projectPayload(result, view.file.id)
           project.current = workspace ? result : null
           patch({ projectName: workspace?.name ?? '', projectEntry: result?.projectEntry ?? null })
@@ -102,7 +106,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
             : undefined
           bridge.sendInit({
             project: workspace ?? undefined,
-            exportFormat: view.editor.pluginId === 'tex' ? 'overleaf' : view.editor.pluginId === 'diagrams' ? 'png' : undefined,
+            exportFormat: exportFormat(view.editor),
             aiEnabled,
             serverTex: view.serverTex,
             currentUser,
@@ -119,14 +123,17 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
         })
     },
     onExport: (request) => {
-      if (acceptsExport(view.editor.pluginId, request)) setPending((current) => current ?? request)
+      if (acceptsExport(view.editor.pluginId, request, view.editor.capabilities)) setPending((current) => current ?? request)
       else notifyError(t('admin.store.editor.exportFailed'))
     },
     onDirty: (dirty) => patch({ dirty }),
     onSaveText: (text) => persist(text, view.file.mime || 'text/plain; charset=utf-8'),
     onSaveBytes: (bytes) => persist(bytes, view.file.mime || 'application/octet-stream'),
-    onRpc: (action, payload) => {
+    onRpc: async (action, payload) => {
       if (view.editor.pluginId === 'tex' && action.startsWith('tex:')) {
+        if (!view.canEdit && !['tex:presence', 'tex:compile', 'tex:comments.list', 'tex:versions.list', 'tex:versions.content'].includes(action)) {
+          throw new Error(t('admin.store.editor.readOnly'))
+        }
         return projectAction(
           {
             project: project.current,

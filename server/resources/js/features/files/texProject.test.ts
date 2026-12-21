@@ -1,12 +1,21 @@
 import { describe, expect, test } from 'vitest'
 import { translatorFor } from '@/i18n'
-import { canCreateTexProject, texTemplates } from './texProject'
+import { projectEditors, texTemplates } from './texProject'
 
 describe('TeX project creation', () => {
-  test('is offered only when the TeX editor is installed', () => {
-    expect(canCreateTexProject()).toBe(false)
-    expect(canCreateTexProject([{ pluginId: 'other' }])).toBe(false)
-    expect(canCreateTexProject([{ pluginId: 'other' }, { pluginId: 'tex' }])).toBe(true)
+  test('offers writable, available project editors and supports older TeX packages', () => {
+    const editor = {
+      pluginId: 'diagram', pluginVersion: '1', id: 'dot', title: 'Dot', extensions: ['.dot'],
+      mimeTypes: [], mode: 'canvas' as const, entry: 'editor.html', iconUrl: null,
+      capabilities: ['edit'], access: { state: 'available' as const },
+    }
+    const project = { ...editor, templates: [{ id: 'new', label: 'New', folder: 'Graphs', main: 'main.dot' }] }
+    const legacy = { ...editor, pluginId: 'tex' }
+    expect(projectEditors()).toEqual([])
+    expect(projectEditors([
+      editor, legacy, project, { ...project, capabilities: ['view'] },
+      { ...project, access: { state: 'zoneRestricted', requiredZone: 'corp', zoneLabel: 'Corp' } },
+    ])).toEqual([legacy, project])
   })
 
   test('offers localized templates in both supported languages', () => {

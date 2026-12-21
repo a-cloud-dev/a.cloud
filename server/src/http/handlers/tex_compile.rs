@@ -18,15 +18,19 @@ use crate::support::Account;
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub struct CompileInput {
+    #[validate(required.message("required"))]
     engine: String,
+    #[validate(required.message("required"))]
     main_file: String,
     files: Vec<CompileFileInput>,
 }
 
 #[laravel::input]
 pub struct CompileFileInput {
+    #[validate(required.message("required"))]
     path: String,
-    text: String,
+    #[serde(default)]
+    text: Option<String>,
 }
 
 pub(super) fn socket() -> Option<PathBuf> {
@@ -79,11 +83,11 @@ async fn authorize_project(cloud: &Cloud, user: i64, id: i64, input: &CompileInp
     let mut paths = HashSet::new();
     let mut total = 0usize;
     for file in &input.files {
-        total = total.saturating_add(file.text.len());
+        total = total.saturating_add(file.text.as_deref().unwrap_or_default().len());
         if segments(&file.path).is_none() || !paths.insert(file.path.as_str()) {
             return Err(Failure::invalid("files", "invalid_path"));
         }
-        if file.text.len() > 1_048_576 || total > 8_388_608 {
+        if file.text.as_deref().unwrap_or_default().len() > 1_048_576 || total > 8_388_608 {
             return Err(Failure::invalid("files", "project_too_large"));
         }
     }
@@ -120,7 +124,7 @@ pub async fn compile(
     Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<CompileInput>,
 ) -> Result<Json<TexCompileResponse>> {
-    require_plugin(&manager, &zone)?;
+    require_plugin(&manager, &zone, false)?;
     let user = account.user.id;
     authorize_project(&cloud, user, id, &input).await?;
     if !enabled(&cloud).await? {
@@ -140,7 +144,7 @@ pub async fn compile(
             .into_iter()
             .map(|file| acloud_api::TexCompileFile {
                 path: file.path,
-                text: file.text,
+                text: file.text.unwrap_or_default(),
             })
             .collect(),
     };

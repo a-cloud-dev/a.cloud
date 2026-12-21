@@ -3,16 +3,22 @@ import type { EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 
 const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10]
 
-export function acceptsExport(pluginId: string, request: EditorExport): boolean {
+export function exportFormat(editor: { pluginId: string; capabilities: readonly string[] }) {
+  if (editor.capabilities.includes('export:overleaf') || editor.pluginId === 'tex') return 'overleaf'
+  if (editor.capabilities.includes('export:png') || editor.pluginId === 'diagrams') return 'png'
+  return undefined
+}
+
+export function acceptsExport(pluginId: string, request: EditorExport, capabilities: readonly string[] = []): boolean {
   if (request.type === 'acloud:overleaf') {
-    return pluginId === 'tex' && request.text.length > 0 && request.text.length <= 2_000_000
+    return (capabilities.includes('export:overleaf') || pluginId === 'tex') && request.text.length > 0 && request.text.length <= 2_000_000
   }
   if (request.type === 'acloud:export-pdf') {
     const bytes = new Uint8Array(request.bytes)
-    return pluginId === 'tex' && bytes.length <= 16_777_216 && [37, 80, 68, 70, 45].every((v, i) => bytes[i] === v)
+    return (capabilities.includes('export:pdf') || pluginId === 'tex') && bytes.length <= 16_777_216 && [37, 80, 68, 70, 45].every((v, i) => bytes[i] === v)
   }
   const bytes = new Uint8Array(request.bytes)
-  return pluginId === 'diagrams' && bytes.length <= 16_777_216 && pngSignature.every((v, i) => bytes[i] === v)
+  return (capabilities.includes('export:png') || pluginId === 'diagrams') && bytes.length <= 16_777_216 && pngSignature.every((v, i) => bytes[i] === v)
 }
 
 export function runExport(request: EditorExport, filename: string) {

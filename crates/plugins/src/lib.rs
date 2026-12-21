@@ -17,6 +17,7 @@ pub mod registry;
 pub mod sdk;
 #[cfg(feature = "runtime")]
 mod slots;
+mod templates;
 #[cfg(feature = "runtime")]
 pub mod wasm;
 

@@ -3485,6 +3485,7 @@ endpoints = [
   "GET /admin/store/{id}",
   "POST /admin/store/{id}/install",
   "POST /admin/store/upload",
+  "POST /admin/store/upload/inspect",
   "POST /admin/store/registries",
   "POST /admin/store/registries/{id}/sync",
   "GET /admin/store/catalog/{id}/readme",
@@ -3501,6 +3502,8 @@ endpoints = [
   "GET /plugin-assets/{plugin}/{version}/{*file}",
 ]
 tests = [
+  "server/tests/plugins_store.rs::install_updates_preserve_state_and_reject_invalid_changes",
+  "server/resources/js/features/plugins/bundleDefinitions.test.ts::university bundles collaboration and academic writing",
   "crates/plugins/src/package.rs::signed_acpkg_verifies_and_rejects_tampering",
   "crates/plugins/src/capability.rs::enforces_scopes_and_http_allowlist",
   "crates/plugins/src/wasm.rs::executes_valid_wasm_and_kills_infinite_loop_by_fuel",
@@ -3634,3 +3637,19 @@ tests = [
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
 control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"
+
+[[feature]]
+id = "plugins.editor-projects"
+area = "plugins"
+title = "Installed editors contribute multi-file project templates to Drive"
+status = "done"
+endpoints = [
+  "POST /files/plugin-projects/{plugin}/{editor}",
+]
+tests = [
+  "server/tests/tex_projects.rs::installed_editor_creates_a_project_from_its_own_template",
+  "server/resources/js/features/plugins/editorExport.test.ts::new editors declare their own compatible export formats",
+]
+[feature.ui]
+route = "/files"
+control = "Drive New menu, project template selection and editor exports"

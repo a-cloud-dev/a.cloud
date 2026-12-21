@@ -38,6 +38,12 @@ mime_types = ["application/x-tex", "text/x-tex"]
 mode = "canvas"
 entry = "assets/editor.html"
 capabilities = ["view", "edit"]
+
+[[contributes.editors.templates]]
+id = "paper"
+label = "Paper"
+folder = "TeX"
+main = "main.tex"
 "#;
 
 fn plugin_app() -> Application {
@@ -59,6 +65,8 @@ async fn install_tex_plugin(app: &Application, admin: &Account) {
         TEX_MANIFEST,
         Some(&wasm),
         &[
+            ("assets/templates/latex/paper/main.tex", b"{{title:latex}}"),
+            ("assets/templates/latex/paper/sections/a.tex", b"Chapter"),
             ("assets/icon.svg", b"<svg/>"),
             ("assets/editor.html", b"<!doctype html><html></html>"),
         ],
@@ -69,6 +77,7 @@ async fn install_tex_plugin(app: &Application, admin: &Account) {
         .acting_as(admin)
         .header("x-acloud-zone", "admin")
         .header("x-acloud-public-key", &pub_hex)
+        .header("x-acloud-granted-scopes", r#"["files:read","files:write"]"#)
         .header("x-acloud-signature", &sig_hex)
         .body(pkg)
         .await
@@ -270,4 +279,45 @@ async fn tex_compile_requires_enabled_plugin_and_authorized_project(app: Applica
         .json(request)
         .await;
     assert!(matches!(denied.status().as_u16(), 403 | 404));
+}
+
+#[laravel::test(app = plugin_app)]
+async fn installed_editor_creates_a_project_from_its_own_template(app: Application) {
+    let admin = support::member(&app, "templatemember", true).await;
+    install_tex_plugin(&app, &admin).await;
+    let url = "/files/plugin-projects/tex/latex";
+    let created = app
+        .post(url)
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({"name":"A&B", "template":"paper"}))
+        .await;
+    created.assert_ok();
+    let result: CreateTexProjectResponse =
+        serde_json::from_value(created.json()).expect("template result");
+    let response = app
+        .get(format!("/files/{}/tex-project", result.main_id))
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .await;
+    response.assert_ok();
+    let project: TexProjectView = serde_json::from_value(response.json()).expect("project files");
+    assert!(
+        project
+            .files
+            .iter()
+            .any(|f| f.path == "sections/a.tex" && f.text == "Chapter")
+    );
+    assert!(
+        project
+            .files
+            .iter()
+            .any(|f| f.path == "main.tex" && f.text == r"A\&B")
+    );
+    app.post(url)
+        .acting_as(&admin)
+        .header("x-acloud-zone", "public")
+        .json(json!({"name":"Other", "template":"../paper"}))
+        .await
+        .assert_status(422);
 }

@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use acloud_api::{PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse};
+use acloud_api::{
+    PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse, PluginUploadInspection,
+};
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::instance::InstanceChange;
@@ -33,7 +35,7 @@ pub struct InstallInput {
     #[serde(default)]
     min_zone_id: Option<String>,
     #[serde(default)]
-    granted_scopes: Vec<String>,
+    granted_scopes: Option<Vec<String>>,
 }
 
 #[laravel::input]
@@ -120,7 +122,18 @@ pub async fn install(
             entry.signature_ed25519.clone(),
         )
     });
-    let scopes = (!input.granted_scopes.is_empty()).then_some(input.granted_scopes);
+    let signature_ref = signature
+        .as_ref()
+        .map(|(key, sig)| (key.as_str(), sig.as_str()));
+    let package = acloud_plugins::verify_and_extract(&bytes, Some(&entry.sha256), signature_ref)
+        .map_err(map_plugin_error)?;
+    if package.manifest.id != id || package.manifest.version != entry.version {
+        return Err(Failure::invalid(
+            "plugin",
+            "package identity does not match the catalog entry",
+        ));
+    }
+    let scopes = input.granted_scopes;
     let record = manager
         .install_acpkg(
             &bytes,
@@ -136,6 +149,23 @@ pub async fn install(
         .await
         .map_err(map_plugin_error)?;
     Ok(Json(installed_view(&record, &[])))
+}
+
+pub async fn inspect_upload(
+    Authenticated(_account): Authenticated<Account>,
+    bytes: Bytes,
+) -> Result<Json<PluginUploadInspection>> {
+    let package =
+        acloud_plugins::verify_and_extract(&bytes, None, None).map_err(map_plugin_error)?;
+    package
+        .manifest
+        .check_server_version()
+        .map_err(map_plugin_error)?;
+    Ok(Json(PluginUploadInspection {
+        id: package.manifest.id,
+        name: package.manifest.name,
+        scopes: package.manifest.capabilities.scopes,
+    }))
 }
 
 pub async fn upload(
@@ -156,6 +186,10 @@ pub async fn upload(
     let sig = header_str("x-acloud-signature");
     let expected_sha = header_str("x-acloud-sha256");
     let min_zone = header_str("x-acloud-min-zone");
+    let scopes: Option<Vec<String>> = header_str("x-acloud-granted-scopes")
+        .map(|value| serde_json::from_str(&value))
+        .transpose()
+        .map_err(|_| Failure::invalid("scopes", "expected a JSON array of scopes"))?;
     let signature = match (pub_key, sig) {
         (Some(k), Some(s)) => Some((k, s)),
         (Some(_), None) | (None, Some(_)) => {
@@ -174,7 +208,7 @@ pub async fn upload(
                 signature,
                 source_registry_id: None,
                 installed_by: Some(account.user.id),
-                granted_scopes: None,
+                granted_scopes: scopes,
                 min_zone_override: min_zone,
             },
         )

@@ -282,6 +282,8 @@ export type CreateMeetingRequest = { title: string, lobby: boolean, eventUid: st
 
 export type CreateOfficeRequest = { parentId: number | null, kind: OfficeKind, name: string | null, template?: string, };
 
+export type CreatePluginProjectRequest = { name: string, template: string, };
+
 export type CreateProjectRequest = { key: string, name: string, kind: string, color?: string, leadId?: number, description?: string, };
 
 export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
@@ -490,7 +492,7 @@ export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: b
 
 export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, };
 
-export type InstallPluginRequest = { registryId: string | null, minZoneId: string | null, grantedScopes: Array<string>, };
+export type InstallPluginRequest = { registryId: string | null, minZoneId: string | null, grantedScopes: Array<string> | null, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
@@ -762,7 +764,7 @@ export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<Pl
 
 export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, serverTex: boolean, revision: string, };
 
-export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
+export type PluginEditorView = { templates?: Array<PluginProjectTemplate>, pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
 
 export type PluginEntityLinkView = { id: number, pluginId: string, targetKind: string, targetId: string, externalKind: string, externalId: string, title: string, status: string, tone: string, url: string | null, meta: unknown, access: ResourceAccess, };
 
@@ -775,6 +777,8 @@ export type PluginMountView = { id: number, pluginId: string, mountKey: string, 
 export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
 
 export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
+
+export type PluginProjectTemplate = { id: string, label: string, folder: string, main: string, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
 
@@ -791,6 +795,8 @@ export type PluginStatus = "active" | "disabled" | "error";
 export type PluginStoreView = { installed: Array<PluginCatalogItemView>, catalog: Array<PluginCatalogItemView>, registries: Array<PluginRegistryView>, currentZone: ZoneSummary, zones: Array<NetworkZoneView>, };
 
 export type PluginTestConnectionResponse = { ok: boolean, latencyMs: number, message: string, };
+
+export type PluginUploadInspection = { id: string, name: string, scopes: Array<string>, };
 
 export type Point = { x: number, y: number, };
 

@@ -136,6 +136,10 @@ fn streams(route: &mut Router) {
 
 fn file_actions(route: &mut Router) {
     route.post(
+        "/files/plugin-projects/{plugin}/{editor}",
+        crate::http::handlers::plugin_projects::store,
+    );
+    route.post(
         "/files/tex-projects",
         crate::http::handlers::tex_projects::store,
     );

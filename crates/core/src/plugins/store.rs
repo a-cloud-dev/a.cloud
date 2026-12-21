@@ -1,13 +1,71 @@
 use serde_json::Value;
 
 use crate::error::{Error, Result};
-use crate::events::CHANNEL_PLUGINS_CHANGED;
+use crate::events::{CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED};
 use crate::secret::unix_now;
 
 use super::Plugins;
 use super::model::{
     InstalledPlugin, NewInstalledPlugin, PluginConfigEntry, PluginGrant, PluginRegistry,
 };
+
+fn validate_grants(declared_scopes: &[String], confirmed_scopes: Option<&[String]>) -> Result<()> {
+    if confirmed_scopes
+        .is_some_and(|scopes| scopes.iter().any(|scope| !declared_scopes.contains(scope)))
+    {
+        return Err(Error::invalid(
+            "scopes",
+            "a granted scope is not declared by the package",
+        ));
+    }
+    if let Some(scopes) = confirmed_scopes {
+        let unique: std::collections::BTreeSet<_> = scopes.iter().collect();
+        if unique.len() != scopes.len() {
+            return Err(Error::invalid("scopes", "duplicate granted scope"));
+        }
+    }
+    Ok(())
+}
+
+async fn save_package(
+    tx: &mut sqlx::PgConnection,
+    plugin: &NewInstalledPlugin,
+    now: i64,
+) -> Result<InstalledPlugin> {
+    let status = if plugin.enabled { "active" } else { "disabled" };
+    let row = sqlx::query_as::<_, InstalledPlugin>(
+        "INSERT INTO plugins \
+             (id, version, source_registry_id, runtime, manifest_json, package_blob_hash, \
+              package_sha256, enabled, status, last_error, installed_by, installed_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $11) \
+             ON CONFLICT (id) DO UPDATE SET \
+                 version = excluded.version, \
+                 source_registry_id = excluded.source_registry_id, \
+                 runtime = excluded.runtime, \
+                 manifest_json = excluded.manifest_json, \
+                 package_blob_hash = excluded.package_blob_hash, \
+                 package_sha256 = excluded.package_sha256, \
+                 last_error = NULL, \
+                 updated_at = excluded.updated_at \
+             RETURNING id, version, source_registry_id, runtime, manifest_json, \
+                       package_blob_hash, package_sha256, enabled, status, last_error, \
+                       installed_by, installed_at, updated_at",
+    )
+    .bind(&plugin.id)
+    .bind(&plugin.version)
+    .bind(&plugin.source_registry_id)
+    .bind(&plugin.runtime)
+    .bind(&plugin.manifest_json)
+    .bind(&plugin.package_blob_hash)
+    .bind(&plugin.package_sha256)
+    .bind(plugin.enabled)
+    .bind(status)
+    .bind(plugin.installed_by)
+    .bind(now)
+    .fetch_one(&mut *tx)
+    .await?;
+    Ok(row)
+}
 
 impl Plugins {
     pub async fn list_registries(&self) -> Result<Vec<PluginRegistry>> {
@@ -90,42 +148,56 @@ impl Plugins {
         Ok(row)
     }
 
-    pub async fn upsert_plugin(&self, plugin: &NewInstalledPlugin) -> Result<InstalledPlugin> {
+    pub async fn install_plugin(
+        &self,
+        plugin: &NewInstalledPlugin,
+        declared_scopes: &[String],
+        confirmed_scopes: Option<&[String]>,
+        policy: &crate::access::ExposurePolicy,
+        override_zone: bool,
+    ) -> Result<InstalledPlugin> {
+        validate_grants(declared_scopes, confirmed_scopes)?;
+        let mut tx = self.db.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)")
+            .bind(&plugin.id)
+            .execute(&mut *tx)
+            .await?;
+        let zone_exists: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM network_zones WHERE id = $1)")
+                .bind(&policy.min_zone_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !zone_exists {
+            return Err(Error::invalid("min_zone_id", "unknown network zone"));
+        }
         let now = unix_now();
-        let status = if plugin.enabled { "active" } else { "disabled" };
-        let row = sqlx::query_as::<_, InstalledPlugin>(
-            "INSERT INTO plugins \
-             (id, version, source_registry_id, runtime, manifest_json, package_blob_hash, \
-              package_sha256, enabled, status, last_error, installed_by, installed_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $11) \
-             ON CONFLICT (id) DO UPDATE SET \
-                 version = excluded.version, \
-                 source_registry_id = excluded.source_registry_id, \
-                 runtime = excluded.runtime, \
-                 manifest_json = excluded.manifest_json, \
-                 package_blob_hash = excluded.package_blob_hash, \
-                 package_sha256 = excluded.package_sha256, \
-                 enabled = excluded.enabled, \
-                 status = excluded.status, \
-                 last_error = NULL, \
-                 updated_at = excluded.updated_at \
-             RETURNING id, version, source_registry_id, runtime, manifest_json, \
-                       package_blob_hash, package_sha256, enabled, status, last_error, \
-                       installed_by, installed_at, updated_at",
-        )
-        .bind(&plugin.id)
-        .bind(&plugin.version)
-        .bind(&plugin.source_registry_id)
-        .bind(&plugin.runtime)
-        .bind(&plugin.manifest_json)
-        .bind(&plugin.package_blob_hash)
-        .bind(&plugin.package_sha256)
-        .bind(plugin.enabled)
-        .bind(status)
-        .bind(plugin.installed_by)
-        .bind(now)
-        .fetch_one(&self.db)
-        .await?;
+        let row = save_package(&mut tx, plugin, now).await?;
+        if let Some(scopes) = confirmed_scopes {
+            sqlx::query("DELETE FROM plugin_grants WHERE plugin_id = $1")
+                .bind(&plugin.id)
+                .execute(&mut *tx)
+                .await?;
+            for scope in scopes {
+                sqlx::query("INSERT INTO plugin_grants (plugin_id, scope, resource, granted_by, granted_at) VALUES ($1, $2, '*', $3, $4) ON CONFLICT DO NOTHING")
+                    .bind(&plugin.id).bind(scope).bind(plugin.installed_by).bind(now)
+                    .execute(&mut *tx).await?;
+            }
+        } else {
+            sqlx::query("DELETE FROM plugin_grants WHERE plugin_id = $1 AND NOT (scope = ANY($2))")
+                .bind(&plugin.id)
+                .bind(declared_scopes)
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("INSERT INTO exposure_policies (target_kind, target_id, min_zone_id, outside_ui, mask_metadata, allow_cross_zone_write_only) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (target_kind, target_id) DO UPDATE SET min_zone_id = excluded.min_zone_id WHERE $7")
+            .bind(policy.target_kind.as_str()).bind(&policy.target_id).bind(&policy.min_zone_id)
+            .bind(policy.outside_ui.as_str()).bind(policy.mask_metadata)
+            .bind(policy.allow_cross_zone_write_only).bind(override_zone).execute(&mut *tx).await?;
+        tx.commit().await?;
+        let _ = self
+            .events
+            .publish(CHANNEL_ACCESS_CHANGED, "policies")
+            .await;
         let _ = self
             .events
             .publish(CHANNEL_PLUGINS_CHANGED, &format!("install:{}", row.id))

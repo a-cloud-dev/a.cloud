@@ -87,7 +87,20 @@ impl PluginManager {
                     zone_label,
                 },
             };
-            editors.extend(loaded.manifest.editor_views(&access));
+            let has = |scope: &str| loaded.grants.iter().any(|grant| grant == scope);
+            if !has("files:read") {
+                continue;
+            }
+            for mut editor in loaded.manifest.editor_views(&access) {
+                if !has("files:write") {
+                    if matches!(editor.mode, acloud_api::PluginSlotMode::Engine) {
+                        continue;
+                    }
+                    editor.capabilities.retain(|cap| cap != "edit");
+                    editor.templates.clear();
+                }
+                editors.push(editor);
+            }
         }
         editors.sort_by(|a, b| a.title.cmp(&b.title));
         editors

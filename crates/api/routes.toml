@@ -19,6 +19,7 @@
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView", access = "admin" }
 "GET /admin/store/{id}" = { returns = "PluginDetailView (installed plugin details, grants, config values and zone policy)", access = "admin" }
 "POST /admin/store/{id}/install" = { input = "InstallPluginRequest", returns = "PluginCatalogItemView (newly installed plugin)", access = "admin" }
+"POST /admin/store/upload/inspect" = { returns = "PluginUploadInspection (name and requested scopes of an uploaded .acpkg)", access = "admin" }
 "POST /admin/store/upload" = { returns = "PluginCatalogItemView (uploaded and verified .acpkg plugin)", access = "admin" }
 "POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "PluginRegistryView (added plugin registry)", access = "admin" }
 "POST /admin/store/registries/{id}/sync" = { returns = "PluginStoreView (synced plugin store snapshot)", access = "admin" }
@@ -162,6 +163,7 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
+"POST /files/plugin-projects/{plugin}/{editor}" = { input = "CreatePluginProjectRequest", output = "CreateTexProjectResponse", access = "session" }
 "POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", access = "session" }
 "GET /files/{id}/tex-project" = { output = "TexProjectView", access = "session" }
 "POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", access = "session" }

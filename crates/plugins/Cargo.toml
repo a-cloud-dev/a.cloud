@@ -29,6 +29,7 @@ futures-util = { workspace = true, optional = true }
 hex = "0.4"
 rand_core = { version = "0.6", features = ["getrandom"] }
 reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }
+semver = "1"
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"

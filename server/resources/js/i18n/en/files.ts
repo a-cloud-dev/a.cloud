@@ -1,5 +1,8 @@
 export const enFiles = {
   'files.new.tex': 'New TeX project',
+  'files.project.menu': '{editor} project',
+  'files.project.title': 'New {editor} project',
+  'files.project.path': 'Creates Drive/{path}.',
   'files.tex.title': 'New TeX project',
   'files.tex.name': 'Project name',
   'files.tex.template': 'Template',

@@ -2,6 +2,9 @@ import type { enFiles } from '../en/files'
 
 export const deFiles: Record<keyof typeof enFiles, string> = {
   'files.new.tex': 'Neues TeX-Projekt',
+  'files.project.menu': '{editor}-Projekt',
+  'files.project.title': 'Neues {editor}-Projekt',
+  'files.project.path': 'Erstellt Drive/{path}.',
   'files.tex.title': 'Neues TeX-Projekt',
   'files.tex.name': 'Projektname',
   'files.tex.template': 'Vorlage',

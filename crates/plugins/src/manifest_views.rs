@@ -70,6 +70,16 @@ impl PluginManifest {
             .iter()
             .enumerate()
             .map(|(index, editor)| PluginEditorView {
+                templates: editor
+                    .templates
+                    .iter()
+                    .map(|item| acloud_api::PluginProjectTemplate {
+                        id: item.id.clone(),
+                        label: item.label.clone(),
+                        folder: item.folder.clone(),
+                        main: item.main.clone(),
+                    })
+                    .collect(),
                 plugin_id: self.id.clone(),
                 plugin_version: self.version.clone(),
                 id: if editor.id.is_empty() {

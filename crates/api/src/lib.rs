@@ -161,13 +161,14 @@ pub use notifications::{
 };
 pub use office::*;
 pub use plugins::{
-    CreateRegistryRequest, InstallPluginRequest, PluginActionRequest, PluginActionResponse,
-    PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginDetailView,
-    PluginEditorPageView, PluginEditorView, PluginEntityLinkView, PluginEntityLinksResponse,
-    PluginGrantView, PluginMountView, PluginMountsResponse, PluginNavItem, PluginRegistryView,
-    PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse, PluginStatus,
-    PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
-    export_plugin_types,
+    CreatePluginProjectRequest, CreateRegistryRequest, InstallPluginRequest, PluginActionRequest,
+    PluginActionResponse, PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView,
+    PluginDetailView, PluginEditorPageView, PluginEditorView, PluginEntityLinkView,
+    PluginEntityLinksResponse, PluginGrantView, PluginMountView, PluginMountsResponse,
+    PluginNavItem, PluginProjectTemplate, PluginRegistryView, PluginRuntime, PluginSlotMode,
+    PluginSlotView, PluginSlotsResponse, PluginStatus, PluginStoreView,
+    PluginTestConnectionResponse, PluginUploadInspection, TogglePluginRequest,
+    UpdatePluginConfigRequest, export_plugin_types,
 };
 pub use projects::*;
 pub use projects_issue_requests::*;

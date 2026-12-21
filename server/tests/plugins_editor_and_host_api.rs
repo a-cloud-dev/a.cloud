@@ -83,6 +83,10 @@ async fn install_markdown_editor_plugin(app: &Application, admin: &Account) {
         .header("x-acloud-zone", "admin")
         .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
+        .header(
+            "x-acloud-granted-scopes",
+            r#"["storage:kv","files:read","files:write"]"#,
+        )
         .body(pkg)
         .await
         .assert_ok();

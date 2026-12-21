@@ -90,8 +90,8 @@ pub async fn show(
     let view = PluginEditorPageView {
         file: views::file_entry(&entry),
         parent_id: entry.node.parent_id,
+        can_edit: can_edit && editor.capabilities.iter().any(|cap| cap == "edit"),
         editor,
-        can_edit,
         server_tex: plugin_id == "tex" && super::tex_compile::available(&cloud).await?,
         revision: entry.node.etag.clone(),
     };

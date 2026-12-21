@@ -23,3 +23,9 @@ test('PDF export requires the TeX editor and a bounded PDF payload', () => {
   oversized.set(new Uint8Array(pdf.bytes))
   expect(acceptsExport('tex', { ...pdf, bytes: oversized.buffer })).toBe(false)
 })
+
+test('new editors declare their own compatible export formats', () => {
+  const request = { type: 'acloud:export-pdf', bytes: new Uint8Array([37, 80, 68, 70, 45]).buffer } as const
+  expect(acceptsExport('research', request, ['export:pdf'])).toBe(true)
+  expect(acceptsExport('research', request, ['export:png'])).toBe(false)
+})

@@ -36,6 +36,7 @@ pub struct LoadedPlugin {
     pub manifest: PluginManifest,
     pub wasm: Option<Vec<u8>>,
     pub files: BTreeMap<String, Vec<u8>>,
+    pub(crate) grants: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -80,6 +81,8 @@ impl PluginManager {
             .as_ref()
             .map(|(pub_key, sig)| (pub_key.as_str(), sig.as_str()));
         let extracted = verify_and_extract(bytes, options.expected_sha256.as_deref(), sig_ref)?;
+        extracted.manifest.check_server_version()?;
+        let policy = installation_policy(&extracted.manifest, &options);
         if let Some(wasm_bytes) = &extracted.wasm {
             self.wasm
                 .warm(&extracted.manifest.id, &extracted.sha256, wasm_bytes)?;
@@ -97,55 +100,31 @@ impl PluginManager {
         let record = self
             .cloud
             .plugins
-            .upsert_plugin(&NewInstalledPlugin {
-                id: extracted.manifest.id.clone(),
-                version: extracted.manifest.version.clone(),
-                source_registry_id: options.source_registry_id,
-                runtime: extracted.manifest.runtime.clone(),
-                manifest_json,
-                package_blob_hash: stored.hash,
-                package_sha256: extracted.sha256.clone(),
-                enabled: true,
-                installed_by: options.installed_by,
-            })
+            .install_plugin(
+                &NewInstalledPlugin {
+                    id: extracted.manifest.id.clone(),
+                    version: extracted.manifest.version.clone(),
+                    source_registry_id: options.source_registry_id,
+                    runtime: extracted.manifest.runtime.clone(),
+                    manifest_json,
+                    package_blob_hash: stored.hash,
+                    package_sha256: extracted.sha256.clone(),
+                    enabled: true,
+                    installed_by: options.installed_by,
+                },
+                &extracted.manifest.capabilities.scopes,
+                options.granted_scopes.as_deref(),
+                &policy,
+                options.min_zone_override.is_some(),
+            )
             .await?;
-        let scopes = options
-            .granted_scopes
-            .unwrap_or_else(|| extracted.manifest.capabilities.scopes.clone());
-        self.cloud
-            .plugins
-            .replace_grants(&record.id, &scopes, options.installed_by)
-            .await?;
-        self.ensure_default_zone_policy(&extracted.manifest, options.min_zone_override)
-            .await?;
-        self.put_loaded(record.clone(), extracted);
-        Ok(record)
-    }
-
-    async fn ensure_default_zone_policy(
-        &self,
-        manifest: &PluginManifest,
-        min_zone_override: Option<String>,
-    ) -> Result<()> {
-        let snapshot = self.cloud.access.snapshot().await?;
-        let mut policies: Vec<ExposurePolicy> = snapshot.policies.values().cloned().collect();
-        let min_zone =
-            min_zone_override.unwrap_or_else(|| manifest.network.default_min_zone.clone());
-        if !snapshot.zones.iter().any(|z| z.id == min_zone) {
-            return Ok(());
+        self.cloud.access.invalidate();
+        if record.enabled {
+            self.put_loaded(record.clone(), extracted).await?;
+        } else {
+            self.evict_local(&record.id);
         }
-        let key = (TargetKind::Plugin, manifest.id.clone());
-        policies.retain(|p| (p.target_kind, p.target_id.clone()) != key);
-        policies.push(ExposurePolicy {
-            target_kind: TargetKind::Plugin,
-            target_id: manifest.id.clone(),
-            min_zone_id: min_zone,
-            outside_ui: OutsideUi::Lock,
-            mask_metadata: false,
-            allow_cross_zone_write_only: manifest.network.allow_cross_zone_write_only,
-        });
-        let _ = self.cloud.access.save_policies(&policies).await?;
-        Ok(())
+        Ok(record)
     }
 
     pub async fn reload_all(&self) -> Result<usize> {
@@ -155,8 +134,12 @@ impl PluginManager {
         for record in records {
             active_ids.push(record.id.clone());
             if record.enabled && !record.package_blob_hash.is_empty() {
-                if self.reload_one(&record).await.is_ok() {
-                    count += 1;
+                match self.reload_one(&record).await {
+                    Ok(()) => count += 1,
+                    Err(error) => {
+                        self.evict_local(&record.id);
+                        tracing::warn!(plugin = %record.id, %error, "Plugin reload failed");
+                    }
                 }
             } else {
                 self.evict_local(&record.id);
@@ -177,7 +160,10 @@ impl PluginManager {
             self.evict_local(plugin_id);
             return Ok(false);
         }
-        self.reload_one(&record).await?;
+        if let Err(error) = self.reload_one(&record).await {
+            self.evict_local(plugin_id);
+            return Err(error);
+        }
         Ok(true)
     }
 
@@ -197,7 +183,7 @@ impl PluginManager {
         if let Some(wasm_bytes) = &extracted.wasm {
             self.wasm.warm(&record.id, &extracted.sha256, wasm_bytes)?;
         }
-        self.put_loaded(record.clone(), extracted);
+        self.put_loaded(record.clone(), extracted).await?;
         Ok(())
     }
 
@@ -360,10 +346,19 @@ impl PluginManager {
         })
     }
 
-    fn put_loaded(&self, record: InstalledPlugin, extracted: ExtractedPackage) {
+    async fn put_loaded(&self, record: InstalledPlugin, extracted: ExtractedPackage) -> Result<()> {
+        let grants = self
+            .cloud
+            .plugins
+            .list_grants(&record.id)
+            .await?
+            .into_iter()
+            .map(|g| g.scope)
+            .collect();
         let id = record.id.clone();
         let item = Arc::new(LoadedPlugin {
             record,
+            grants,
             manifest: extracted.manifest,
             wasm: extracted.wasm,
             files: extracted.files,
@@ -371,6 +366,7 @@ impl PluginManager {
         if let Ok(mut guard) = self.loaded.write() {
             guard.insert(id, item);
         }
+        Ok(())
     }
 
     fn evict_local(&self, plugin_id: &str) {
@@ -378,5 +374,19 @@ impl PluginManager {
         if let Ok(mut guard) = self.loaded.write() {
             guard.remove(plugin_id);
         }
+    }
+}
+
+fn installation_policy(manifest: &PluginManifest, options: &InstallOptions) -> ExposurePolicy {
+    ExposurePolicy {
+        target_kind: TargetKind::Plugin,
+        target_id: manifest.id.clone(),
+        min_zone_id: options
+            .min_zone_override
+            .clone()
+            .unwrap_or_else(|| manifest.network.default_min_zone.clone()),
+        outside_ui: OutsideUi::Lock,
+        mask_metadata: false,
+        allow_cross_zone_write_only: manifest.network.allow_cross_zone_write_only,
     }
 }
