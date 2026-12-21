@@ -16,8 +16,8 @@ from xml.etree import ElementTree
 
 REGISTRY = "159e30bc3d7e617a9a96d4dbffbbf380e8eb62cc"
 PLUGINS = "a167c0cc7ff23aeeaa199f2c5728eac5faf95038"
-CORE_PLUGINS = "7339f669f5d2a2d484e724711ee44ea9b13fed2a"
-CORE_IDS = {"forms", "github-projects", "paperless-ngx"}
+LIGHTHOUSE_PLUGINS = tomllib.loads((Path(__file__).resolve().parents[1] / "plugins/lighthouse.lock").read_text())["commit"]
+LIGHTHOUSE_IDS = {"forms", "github-projects", "paperless-ngx"}
 # Match the official registry trust root in migration 1018. Never trust a key
 # solely because it is advertised by a downloaded index.
 ED25519_KEY = "4fbe307623e688eea1a533d7ec78e674064e54e0e3ce5c3a33103e1392fcad57"
@@ -31,12 +31,11 @@ MEDIA = re.compile(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+\.(?:png|webp|svg|jpe?g|
 def get(url, *, optional=False):
     local_checkout = os.environ.get("CATALOG_PLUGINS_CHECKOUT")
     plugin_prefix = f"{RAW}plugins/{PLUGINS}/"
-    core_prefix = f"{RAW}a.cloud/{CORE_PLUGINS}/"
+    lighthouse_prefix = f"{RAW}plugins/{LIGHTHOUSE_PLUGINS}/"
     revision = PLUGINS
-    if url.startswith(core_prefix):
-        local_checkout = str(Path(__file__).resolve().parents[1])
-        plugin_prefix = core_prefix
-        revision = CORE_PLUGINS
+    if url.startswith(lighthouse_prefix):
+        plugin_prefix = lighthouse_prefix
+        revision = LIGHTHOUSE_PLUGINS
     if local_checkout and url.startswith(plugin_prefix):
         relative = url.removeprefix(plugin_prefix)
         process = subprocess.run(["git", "-C", local_checkout, "show", f"{revision}:{relative}"],
@@ -88,10 +87,10 @@ def entry(package):
         raise ValueError(f"Invalid extension id: {plugin}")
     source_raw = f"{RAW}plugins/{PLUGINS}/plugins/{plugin}/"
     source_web = f"{CODE}plugins/tree/{PLUGINS}/plugins/{plugin}"
-    from_core = plugin in CORE_IDS
-    if from_core:
-        source_raw = f"{RAW}a.cloud/{CORE_PLUGINS}/plugins/{plugin}/"
-        source_web = f"{CODE}a.cloud/tree/{CORE_PLUGINS}/plugins/{plugin}"
+    lighthouse = plugin in LIGHTHOUSE_IDS
+    if lighthouse:
+        source_raw = f"{RAW}plugins/{LIGHTHOUSE_PLUGINS}/plugins/{plugin}/"
+        source_web = f"{CODE}plugins/tree/{LIGHTHOUSE_PLUGINS}/plugins/{plugin}"
     manifest_content = get(source_raw + "plugin.toml", optional=True)
     manifest = tomllib.loads(manifest_content.decode("utf-8")) if manifest_content else {}
     if manifest and manifest.get("id") != plugin:
@@ -121,7 +120,7 @@ def entry(package):
         "video": video,
         "previewFromSource": bool(manifest and manifest.get("version") != package["version"]),
         "notes": notes,
-        "notesUrl": f"{source_web}/CHANGELOG.md" if manifest and not from_core else None,
+        "notesUrl": f"{source_web}/CHANGELOG.md" if manifest and not lighthouse else None,
         "docsUrl": docs,
     }
 

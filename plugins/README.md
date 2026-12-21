@@ -1,11 +1,15 @@
 # Develop a plugin
 
-The runtime and CLI live in this repository. Maintained extension source belongs in the [plugins repository](https://github.com/a-cloud-dev/plugins); the published catalog and package artifacts belong in the [registry repository](https://github.com/a-cloud-dev/registry). The source fixtures and native dependency pins below remain until their build and test paths have migrated.
-
-From the a.cloud checkout, start with an existing plugin.
+Forms, GitHub Projects and Paperless sources live in [a-cloud-dev/plugins](https://github.com/a-cloud-dev/plugins). Build and edit plugins in that checkout. To run the core's plugin integration tests, first materialize the pinned native suite and offline test fixtures from the core root:
 
 ```sh
-cargo plugin dev plugins/forms
+python3 scripts/suite_plugins.py --test-fixtures
+```
+
+The preparation command fetches the commits in the lock files. Individual tests read only the generated fixtures and do not fetch package sources.
+
+```sh
+acloud-plugin dev ../plugins/plugins/forms
 ```
 
 Or scaffold a plugin in a fresh directory and start the watcher.
