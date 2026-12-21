@@ -14,6 +14,9 @@ LOCK = ROOT / "plugins/native.lock"
 STATE = ROOT / ".suite-plugins.json"
 REPOSITORY = "https://github.com/a-cloud-dev/plugins.git"
 NAMES = ("wiki", "projects")
+LIGHTHOUSE = ("forms", "github-projects", "paperless-ngx")
+FIXTURES = Path("server/tests/fixtures/lighthouse")
+FIXTURE_LOCK = ROOT / "plugins/lighthouse.lock"
 
 
 def checkout(repo, revision):
@@ -123,8 +126,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def install(files):
-    previous = json.loads(STATE.read_text()) if STATE.exists() else {}
+def install(files, state=STATE):
+    previous = json.loads(state.read_text()) if state.exists() else {}
     desired = {str(path): digest(data) for path, data in files.items()}
     managed = set(previous) | set(desired)
     ignored = subprocess.run(
@@ -144,12 +147,27 @@ def install(files):
             path.write_bytes(data)
     for rel in set(previous) - set(desired):
         (ROOT / rel).unlink(missing_ok=True)
-    STATE.write_text(json.dumps(desired, sort_keys=True, indent=2) + "\n")
+    state.write_text(json.dumps(desired, sort_keys=True, indent=2) + "\n")
+
+
+def lighthouse_fixtures(repo):
+    files = {}
+    for name in LIGHTHOUSE:
+        source = repo / "plugins" / name
+        paths = [source / filename for filename in ("plugin.toml", "plugin.wat", "README.md")]
+        paths.extend(sorted((source / "assets").rglob("*")))
+        for path in paths:
+            if path.is_symlink() or path.resolve() != path:
+                raise ValueError(f"Unsupported fixture path {path}")
+            if not path.is_dir():
+                files[FIXTURES / name / path.relative_to(source)] = path.read_bytes()
+    install(files, ROOT / FIXTURES / ".installed.json")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, help="Local development checkout of a-cloud-dev/plugins")
+    parser.add_argument("--test-fixtures", action="store_true", help="Install pinned lighthouse integration-test sources")
     args = parser.parse_args()
     lock = tomllib.loads(LOCK.read_text())
     files, rows = {}, []
@@ -166,6 +184,13 @@ def main():
             files.update(sources)
             rows.append(format_row(meta))
             print(f"{name} {meta['base'][-1]} ({len(sources)} files)")
+        if args.test_fixtures:
+            revision = tomllib.loads(FIXTURE_LOCK.read_text())["commit"]
+            repo = Path(tmp) / revision
+            if not repo.exists():
+                repo.mkdir()
+                checkout(repo, revision)
+            lighthouse_fixtures(repo)
     files[Path("server/src/http/handlers/suite_plugins.in")] = ("[\n" + ",\n".join(rows) + "\n]\n").encode()
     install(files)
 
