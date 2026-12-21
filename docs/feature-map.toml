@@ -2638,7 +2638,7 @@ area = "office"
 title = "Comment on text in a side panel with replies, resolve and delete, author is the current user, stored in the DOCX comments parts and readable by Word"
 status = "done"
 endpoints = []
-tests = ["crates/editor/host/tests/ported_comments.rs::a_comment_a_reply_and_its_resolution_are_saved_in_the_comments_parts_and_read_back", "crates/editor/host/tests/ported_comments.rs::existing_comments_stay_byte_for_byte_and_can_be_replied_to", "crates/editor/host/tests/ported_comments.rs::comment_anchors_of_a_file_are_listed_with_their_ids", "crates/editor/host/tests/ported_comments.rs::comments_carry_the_display_name_of_the_user_who_made_them", "server/tests/editing/saves.rs::comments_of_two_users_are_saved_under_their_display_names"]
+tests = ["crates/editor/host/tests/ported_comments.rs::a_comment_a_reply_and_its_resolution_are_saved_in_the_comments_parts_and_read_back", "crates/editor/host/tests/ported_comments.rs::existing_comments_stay_byte_for_byte_and_can_be_replied_to", "crates/editor/host/tests/ported_comments.rs::comment_anchors_of_a_file_are_listed_with_their_ids", "crates/editor/host/tests/ported_comments.rs::comments_carry_the_display_name_of_the_user_who_made_them", "server/tests/editing/saves.rs::comments_of_two_users_are_saved_under_their_display_names", "server/resources/e2e/editor-word-comments-drive.spec.ts::Drive stores a native Word comment and the Review pane reopens it"]
 [feature.ui]
 route = "/office/{id}"
 control = "Insert menu: Comment; View menu: Comments"
@@ -2902,7 +2902,7 @@ area = "office"
 title = "Click, shift click, drag, double click for a word and triple click for a paragraph place the caret and paint the selection on the page"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/editor/input/inputController.wasm.test.ts::click places the caret, double click selects a word, triple click a paragraph, drag extends", "server/resources/e2e/editor.spec.ts::double and triple click select a word and a paragraph, shift+arrows extend, the toolbar shows bold"]
+tests = ["server/resources/js/ui/editor/input/inputController.wasm.test.ts::click places the caret, double click selects a word, triple click a paragraph, drag extends", "server/resources/e2e/editor.spec.ts::format selected text from the mini toolbar and dismiss it without losing selection"]
 [feature.ui]
 route = "/office/{id}"
 control = "Caret and selection on the page canvas"
@@ -3243,7 +3243,7 @@ area = "editing"
 title = "Spreadsheet edits are collaboration operations: every command is classed anchored, exclusive or local, anchors follow concurrent row, column and sheet changes, and replicas replaying the same log save identical bytes"
 status = "done"
 endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["crates/editor/host/tests/spreadsheet_collab.rs::two_replicas_replaying_the_same_ops_save_identical_bytes", "crates/editor/host/tests/spreadsheet_collab.rs::an_edit_follows_its_row_when_another_author_inserts_a_row_above", "crates/editor/host/tests/spreadsheet_collab.rs::a_selection_anchored_format_follows_a_column_insert_before_it", "crates/editor/host/tests/spreadsheet_collab.rs::deleting_the_row_another_author_edits_makes_the_edit_land_where_the_row_was", "crates/editor/host/tests/spreadsheet_collab.rs::a_rename_by_another_author_redirects_later_ops_on_the_old_name", "crates/editor/host/tests/spreadsheet_collab.rs::an_op_on_a_sheet_another_author_deleted_is_dropped_on_every_replica", "crates/editor/host/tests/spreadsheet.rs::the_registry_classes_every_command"]
+tests = ["server/resources/e2e/editor-sheet-real.spec.ts::two browsers edit one workbook: a typed cell reaches the other, a row inserted by one moves the cells of the other, and both end with the same stored file", "crates/editor/host/tests/spreadsheet_collab.rs::two_replicas_replaying_the_same_ops_save_identical_bytes", "crates/editor/host/tests/spreadsheet_collab.rs::an_edit_follows_its_row_when_another_author_inserts_a_row_above", "crates/editor/host/tests/spreadsheet_collab.rs::a_selection_anchored_format_follows_a_column_insert_before_it", "crates/editor/host/tests/spreadsheet_collab.rs::deleting_the_row_another_author_edits_makes_the_edit_land_where_the_row_was", "crates/editor/host/tests/spreadsheet_collab.rs::a_rename_by_another_author_redirects_later_ops_on_the_old_name", "crates/editor/host/tests/spreadsheet_collab.rs::an_op_on_a_sheet_another_author_deleted_is_dropped_on_every_replica", "crates/editor/host/tests/spreadsheet.rs::the_registry_classes_every_command"]
 [feature.ui]
 route = "/office/{id}"
 control = "No control, driven by the editor session"
@@ -3298,7 +3298,7 @@ area = "editing"
 title = "Presentations open on the deckcraft engine in the browser: slide rail with thumbnails, slide canvas drawn by the engine, selecting, moving and deleting shapes, editing a shape's text and the speaker notes, adding, duplicating and deleting slides"
 status = "done"
 endpoints = ["GET /office/{id}"]
-tests = ["crates/editor/host/tests/presentation.rs::opens_a_deck_and_the_view_lists_slides_shapes_and_notes", "crates/editor/host/tests/presentation.rs::a_slide_renders_to_pixels_at_the_requested_scale", "crates/editor/host/tests/presentation.rs::editing_text_changes_the_revision_and_undo_restores_it", "crates/editor/host/tests/presentation.rs::selecting_shapes_by_id_shows_their_boxes_in_the_view", "crates/editor/host/tests/presentation.rs::the_pptx_corpus_opens_renders_edits_saves_and_merges_without_losing_a_part", "server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::every command the menus and the palette show has an english and a german label", "server/resources/js/features/office/engine/adapters/presentation/model.test.ts::the topmost visible shape under the point wins and empty space hits nothing", "server/resources/e2e/editor-deck.spec.ts::a real deck opens with its slides in the rail, adds a slide, edits notes and a shape, and saves bytes that open again", "server/resources/e2e/editor-deck.spec.ts::clicking a shape selects it, double click edits its text, arrow keys move it and delete removes it", "server/resources/e2e/editor-deck-real.spec.ts::a deck opens through /office/{id}?core=1, a new slide is saved through PUT /office/{id}/bytes and is there after a reload", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::slides are reordered by drag in the rail and the context menu hides and deletes a slide", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::below 768 px the slide rail moves into a sheet opened from the ribbon", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a pptx opens in the presentation editor by default, a slide text is edited in place, saved and still there after a reload", "server/resources/js/features/office/engine/adapters/presentation/showModel.test.ts::hidden slides are skipped in both directions and the ends stay put", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::the slide show runs from the View tab, arrow keys move through the slides and escape leaves", "server/resources/js/features/office/engine/adapters/presentation/resizeModel.test.ts::the west and north handles keep the opposite edge where it is", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a selected shape is resized from its handles and rotated by a quarter turn", "server/resources/js/features/office/engine/adapters/presentation/drawModel.test.ts::any drag direction gives the same positive rectangle", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a text box is drawn on the slide after arming the tool in the Insert tab"]
+tests = ["crates/editor/host/tests/presentation.rs::opens_a_deck_and_the_view_lists_slides_shapes_and_notes", "crates/editor/host/tests/presentation.rs::a_slide_renders_to_pixels_at_the_requested_scale", "crates/editor/host/tests/presentation.rs::editing_text_changes_the_revision_and_undo_restores_it", "crates/editor/host/tests/presentation.rs::selecting_shapes_by_id_shows_their_boxes_in_the_view", "crates/editor/host/tests/presentation.rs::the_pptx_corpus_opens_renders_edits_saves_and_merges_without_losing_a_part", "server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::every command the menus and the palette show has an english and a german label", "server/resources/js/features/office/engine/adapters/presentation/model.test.ts::the topmost visible shape under the point wins and empty space hits nothing", "server/resources/e2e/editor-deck.spec.ts::a real deck opens with its slides in the rail, adds a slide, edits notes and a shape, and saves bytes that open again", "server/resources/e2e/editor-deck.spec.ts::clicking a shape selects it, double click edits its text, arrow keys move it and delete removes it", "server/resources/e2e/editor-deck-real.spec.ts::a deck opens through /office/{id}?core=1, a new slide is saved through PUT /office/{id}/bytes and is there after a reload", "server/resources/e2e/editor-deck-real.spec.ts::keyboard navigation keeps slide focus and canvas selection in sync", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::slides are reordered by drag in the rail and the context menu hides and deletes a slide", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::below 768 px the slide rail moves into a sheet opened from the ribbon", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a pptx opens in the presentation editor by default, a slide text is edited in place, saved and still there after a reload", "server/resources/js/features/office/engine/adapters/presentation/showModel.test.ts::hidden slides are skipped in both directions and the ends stay put", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::the slide show runs from the View tab, arrow keys move through the slides and escape leaves", "server/resources/js/features/office/engine/adapters/presentation/resizeModel.test.ts::the west and north handles keep the opposite edge where it is", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a selected shape is resized from its handles and rotated by a quarter turn", "server/resources/js/features/office/engine/adapters/presentation/drawModel.test.ts::any drag direction gives the same positive rectangle", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a text box is drawn on the slide after arming the tool in the Insert tab"]
 [feature.ui]
 route = "/office/{id}"
 control = "Slide rail and slide canvas of the presentation editor"
@@ -3671,3 +3671,27 @@ tests = [
 [feature.ui]
 route = "/office/{id}"
 control = "Spreadsheet Custom Sort in the ribbon"
+
+[[feature]]
+id = "editor.spreadsheet-find-replace"
+area = "editing"
+title = "Find and replace worksheet cell values with case and whole-cell options in the native editor"
+status = "done"
+tests = ["server/resources/e2e/editor-sheet-find-drive.spec.ts::Drive finds and replaces text in XLSX cells without modifying adjacent data"]
+endpoints = []
+
+[feature.ui]
+route = "/office/{id}"
+control = "Spreadsheet Find and Replace panel"
+
+[[feature]]
+id = "office.slides-sorter"
+area = "office"
+title = "Organize native PowerPoint slides in an in-editor thumbnail view while retaining their transitions"
+status = "done"
+tests = ["server/resources/e2e/editor-deck-transitions-drive.spec.ts::Drive preserves a native slide transition after sorting and reopening"]
+endpoints = []
+
+[feature.ui]
+route = "/office/{id}"
+control = "Slide Sorter view in the presentation status bar"

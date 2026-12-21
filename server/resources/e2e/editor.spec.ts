@@ -100,16 +100,29 @@ test.describe.serial('the editor on the document engine', () => {
     await page.keyboard.press('ControlOrMeta+z')
   })
 
-  test('double and triple click select a word and a paragraph, shift+arrows extend, the toolbar shows bold', async ({ page }) => {
+  test('format selected text from the mini toolbar and dismiss it without losing selection', async ({ page }) => {
     await openEditor(page, id)
-    await clickText(page, 90, 100)
-    await page.mouse.dblclick((await page.getByTestId('engine-page').first().boundingBox())?.x ?? 0 + 90, 0)
     await clickText(page, 90, 100)
     await page.keyboard.press('Home')
     await page.keyboard.press('Shift+End')
-    await expect(page.getByTestId('engine-selection').first()).toBeVisible()
-    await page.keyboard.press('ControlOrMeta+b')
-    await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', /true|false/)
+    const selection = page.getByTestId('engine-selection').first()
+    await expect(selection).toBeVisible()
+    const miniToolbar = page.getByRole('toolbar', { name: 'Selection formatting', exact: true })
+    const ribbon = page.getByRole('toolbar', { name: 'Formatting', exact: true })
+    const bold = miniToolbar.getByRole('button', { name: 'Bold', exact: true })
+    await expect(bold).toBeVisible()
+    const before = await bold.getAttribute('aria-pressed')
+    const after = before === 'true' ? 'false' : 'true'
+    await bold.click()
+    await expect(bold).toHaveAttribute('aria-pressed', after)
+    await expect(ribbon.getByRole('button', { name: 'Bold', exact: true })).toHaveAttribute('aria-pressed', after)
+    await page.keyboard.press('Escape')
+    await expect(miniToolbar).toHaveCount(0)
+    await expect(selection).toBeVisible()
+    await expect(page.getByTestId('engine-input')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Shift+ArrowRight')
+    await expect(miniToolbar).toBeVisible()
   })
 
   test('drag selects text, copy gives text and html, cut removes it and paste inserts text and html', async ({ page }) => {

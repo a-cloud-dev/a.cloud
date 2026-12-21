@@ -9,6 +9,7 @@ import { accept, editOf } from './edit'
 import { GridBody, HEADER_HEIGHT, HEADER_WIDTH } from './GridBody'
 import { SheetTabs } from './SheetTabs'
 import { cellName, clampScroll, scaled, dragTarget, isTyping, navigation, offsets, parseCell, positionAt, rangeName, revealed, visibleCount } from './model'
+import { GRID_FIND, GRID_REPLACE } from './FindReplacePanel'
 import { EMPTY_GRID } from './empty'
 import type { GridView, Scroll } from './types'
 
@@ -24,7 +25,7 @@ function reducePosition(_: Position, next: Position): Position {
   return next
 }
 
-export function GridCanvas({ session, readOnly, viewport }: AdapterContext) {
+export function GridCanvas({ session, readOnly, collab, viewport, setPanel }: AdapterContext) {
   const t = useT()
   const frame = useRef<HTMLDivElement>(null)
   const box = useScrollBox(frame)
@@ -82,6 +83,12 @@ export function GridCanvas({ session, readOnly, viewport }: AdapterContext) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (edit.active) return
     const mod = event.ctrlKey || event.metaKey
+    const key = event.key.toLowerCase()
+    if (setPanel && (key === 'f' || key === 'h') && mod && !event.altKey && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      setPanel(key === 'h' && !readOnly && !collab ? GRID_REPLACE : GRID_FIND)
+      return
+    }
     const shortcut = [mod ? 'Mod' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : '', event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join('+')
     const known = session.commandForShortcut(shortcut)
     if (known && mod) {

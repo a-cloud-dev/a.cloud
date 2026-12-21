@@ -86,6 +86,8 @@ export const deOfficeGrid: Record<keyof typeof enOfficeGrid, string> = {
   'office.grid.cancel': 'Abbrechen',
   'office.grid.accept': 'Übernehmen',
   'office.grid.insertFunction': 'Funktion einfügen',
+  'office.grid.findScope': 'Aktuelles Tabellenblatt durchsuchen',
+  'office.grid.findFailed': 'Die Treffer konnten nicht ersetzt werden.',
   'office.grid.findFunction': 'Funktion suchen',
   'office.grid.noFunction': 'Keine Funktion gefunden',
   'office.grid.expand': 'Formelfeld erweitern',

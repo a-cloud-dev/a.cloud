@@ -2,6 +2,7 @@ export type EditorLabels = {
   menus: string
   quickAccess: string
   formatting: string
+  selectionFormatting: string
   paletteTitle: string
   palettePlaceholder: string
   paletteEmpty: string

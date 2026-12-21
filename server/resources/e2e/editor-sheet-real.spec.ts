@@ -133,6 +133,23 @@ test('two browsers edit one workbook: a typed cell reaches the other, a row inse
   await expect.poll(() => column(a, 0)).toContain('3=Salaries')
   await typeInto(a, 'A14', 'after the insert')
   await expect.poll(() => column(b, 0), { timeout: 30_000 }).toContain('13=after the insert')
+
+  await a.getByRole('button', { name: 'Back to Files' }).click()
+  await expect(a).toHaveURL(/\/files(?:[/?#]|$)/, { timeout: 30_000 })
   await a.context().close()
   await b.context().close()
+  const stored = await sharedStrings(page, id)
+  expect(stored).toContain('typed by a')
+  expect(stored).toContain('after the insert')
+
+  const reopened = await openFile(browser, id)
+  try {
+    await expect.poll(() => column(reopened, 0)).toEqual(expect.arrayContaining([
+      '3=Salaries',
+      '12=typed by a',
+      '13=after the insert',
+    ]))
+  } finally {
+    await reopened.context().close()
+  }
 })

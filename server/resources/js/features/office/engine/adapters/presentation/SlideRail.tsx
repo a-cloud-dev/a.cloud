@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { CopyIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
@@ -24,6 +24,7 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
   const railWidth = usePaneWidth('slides-rail', DEFAULT_RAIL, MIN_RAIL, MAX_RAIL)
   const view = useDeckView(session)
   const scale = thumbScale(Math.max(120, (narrow ? DEFAULT_RAIL : railWidth) - CHROME_PX), view.slideSize)
+  const thumbnails = useRef(new Map<number, HTMLButtonElement>())
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const run = (id: string, params: Record<string, unknown> = {}) => runCommand(session, id, params)
   const entries = (index: number): MenuEntry[] => [
@@ -33,6 +34,20 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
     { kind: 'separator', id: 'sep' },
     { id: 'delete', label: t('office.deck.deleteSlide'), icon: Trash2Icon, danger: true, disabled: readOnly || view.slides.length < 2, onSelect: () => run('slide.delete', { index }) },
   ]
+  const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const last = view.slides.length - 1
+    const target = event.key === 'ArrowUp' ? Math.max(0, index - 1)
+      : event.key === 'ArrowDown' ? Math.min(last, index + 1)
+        : event.key === 'Home' ? 0
+          : event.key === 'End' ? last : null
+    if (target === null) return
+    event.preventDefault()
+    if (target === index) return
+    void run('slide.go', { index: target }).then((changed) => {
+      if (changed) thumbnails.current.get(target)?.focus()
+    })
+  }
   const drop = (to: number) => {
     if (dragFrom !== null && dragFrom !== to && !readOnly) run('slide.move', { from: dragFrom, to })
     setDragFrom(null)
@@ -51,7 +66,10 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
       className="w-full border-r border-border bg-sidebar md:w-52"
     >
       <div className="flex h-dense items-center gap-1 border-b border-border px-3">
-        <ToolbarButton label={t('office.deck.newSlide')} icon={<PlusIcon className="size-4" />} disabled={readOnly} onClick={() => run('slide.new')} />
+        <Button compact variant="quiet" className="min-w-0 justify-start gap-1 px-1.5" title={t('office.deck.newSlide')} disabled={readOnly} onClick={() => run('slide.new')}>
+          <PlusIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{t('office.deck.newSlide')}</span>
+        </Button>
         <ToolbarButton label={t('office.deck.duplicateSlide')} icon={<CopyIcon className="size-4" />} disabled={readOnly} onClick={() => run('slide.duplicate')} />
         <ToolbarButton label={t('office.deck.deleteSlide')} icon={<Trash2Icon className="size-4" />} disabled={readOnly || view.slides.length < 2} onClick={() => run('slide.delete')} />
       </div>
@@ -60,9 +78,15 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
           <li key={slide.id} data-testid={`slide-item-${index}`} draggable={!readOnly} onDragStart={() => setDragFrom(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => drop(index)} onDragEnd={() => setDragFrom(null)}>
             <ContextMenu entries={entries(index)} onOpen={() => run('slide.go', { index })}>
               <Button
+                ref={(element) => {
+                  if (element) thumbnails.current.set(index, element)
+                  else thumbnails.current.delete(index)
+                }}
                 variant="quiet"
                 data-testid={`slide-thumb-${index}`}
                 aria-current={index === view.current}
+                tabIndex={index === view.current ? 0 : -1}
+                onKeyDown={(event) => navigate(event, index)}
                 aria-label={t('office.deck.slideN', { n: index + 1 })}
                 className={cn('h-auto! w-full items-start justify-start gap-2 p-1', index === view.current && 'bg-selected')}
                 onClick={() => run('slide.go', { index })}

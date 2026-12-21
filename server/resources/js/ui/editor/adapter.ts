@@ -30,6 +30,7 @@ export type EditorAdapter = {
   zoom: Zoom
   checked: (format: FormatState, id: string) => boolean | undefined
   Canvas?: ComponentType<AdapterContext>
+  CanvasPanel?: { id: string; Component: ComponentType<AdapterContext & { onClose: () => void }> }
   Status?: ComponentType<AdapterContext>
   Header?: ComponentType<AdapterContext>
   Rail?: ComponentType<AdapterContext>

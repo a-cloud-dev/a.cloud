@@ -23,6 +23,7 @@ function editorLabels(t: Translator): EditorLabels {
     menus: t('editor.menus'),
     quickAccess: t('editor.quickAccess'),
     formatting: t('editor.formatting'),
+    selectionFormatting: t('editor.selectionFormatting'),
     paletteTitle: t('editor.palette.title'),
     palettePlaceholder: t('editor.palette.placeholder'),
     paletteEmpty: t('editor.palette.empty'),

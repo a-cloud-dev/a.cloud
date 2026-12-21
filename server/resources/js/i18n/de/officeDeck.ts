@@ -2,6 +2,14 @@ import type { enOfficeDeck } from '../en/officeDeck'
 
 export const deOfficeDeck: Record<keyof typeof enOfficeDeck, string> = {
   'office.deck.slides': 'Folien',
+  'office.deck.sorter': 'Foliensortierung',
+  'office.deck.sorter.description': 'Wähle eine Folie aus, um sie zu verschieben oder im Editor zu öffnen.',
+  'office.deck.sorter.close': 'Foliensortierung schließen',
+  'office.deck.sorter.earlier': 'Nach vorne',
+  'office.deck.sorter.later': 'Nach hinten',
+  'office.deck.sorter.open': 'Folie öffnen',
+  'office.deck.sorter.error': 'Die Folie konnte nicht verschoben werden.',
+  'office.deck.sorter.hidden': 'Ausgeblendete Folie',
   'office.deck.transition.settings': 'Folienübergang',
   'office.deck.transition.effect': 'Effekt',
   'office.deck.transition.option': 'Effektoption',

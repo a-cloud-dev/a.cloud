@@ -56,7 +56,7 @@ export function SelectionBar({ session, runner, apple, selection, layout, css }:
   return (
     <div
       role="toolbar"
-      aria-label={runner.labels.formatting}
+      aria-label={runner.labels.selectionFormatting}
       data-testid="selection-toolbar"
       className="absolute z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-md bg-popover px-1 py-0.5 text-popover-foreground shadow-md ring-1 ring-border print:hidden"
       style={{ left: anchor.left, top: anchor.top }}

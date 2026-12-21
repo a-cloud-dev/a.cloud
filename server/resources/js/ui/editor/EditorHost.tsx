@@ -61,6 +61,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const setPanel = (panel: string | null) => patch({ panel })
   const palette = paletteOpen
   const { panel } = ui
+  const CanvasPanel = adapter.CanvasPanel && panel === adapter.CanvasPanel.id ? adapter.CanvasPanel.Component : null
   const zoom = ui.zoom ?? (phone ? adapter.zoom.phone : adapter.zoom.initial)
   useSubscription(session.subscribe, () => input.prefetch())
   const trapped = useSyncExternalStore(session.subscribe, () => session.trapped)
@@ -83,23 +84,25 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
           <Button variant="filled" compact onClick={() => void session.recover()}>{labels.recover}</Button>
         </div>
       ) : null}
-      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{narrow && adapter.Rail ? <SidePanelToggle label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen} /> : null}{actions}</>} />
+      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{!CanvasPanel && narrow && adapter.Rail ? <SidePanelToggle label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen} /> : null}{actions}</>} />
       {adapter.Header ? <adapter.Header {...context} /> : null}
       <div className="flex min-h-0 flex-1">
-        {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
-        {adapter.Rail && narrow ? <SidePanelSheet label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen}><adapter.Rail {...context} /></SidePanelSheet> : null}
-        {adapter.Canvas ? (
-          <div data-testid="engine-canvas" aria-label={labels.context} className="flex min-w-0 flex-1 flex-col">
-            <adapter.Canvas {...context} />
-          </div>
-        ) : (
-          <EditorContextMenu session={session} runner={runner} input={input} apple={apple}>
-            <div ref={scroller} data-testid="engine-pages" aria-label={labels.context} className="scroll-thin min-w-0 flex-1 overflow-auto bg-muted dark:bg-sidebar">
-              <PageViewport session={session} scroller={scroller} inputRef={inputRef} box={box} zoom={zoom} readOnly={readOnly} label={label} painter={painter} input={input} pointer={pointer} remotes={remotes} runner={runner} apple={apple} onPalette={() => setPalette(true)} />
+        {CanvasPanel ? <CanvasPanel {...context} onClose={() => setPanel(null)} /> : <>
+          {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
+          {adapter.Rail && narrow ? <SidePanelSheet label={labels.sidePanel} open={side.open} onOpenChange={side.setOpen}><adapter.Rail {...context} /></SidePanelSheet> : null}
+          {adapter.Canvas ? (
+            <div data-testid="engine-canvas" aria-label={labels.context} className="flex min-w-0 flex-1 flex-col">
+              <adapter.Canvas {...context} />
             </div>
-          </EditorContextMenu>
-        )}
-        {panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
+          ) : (
+            <EditorContextMenu session={session} runner={runner} input={input} apple={apple}>
+              <div ref={scroller} data-testid="engine-pages" aria-label={labels.context} className="scroll-thin min-w-0 flex-1 overflow-auto bg-muted dark:bg-sidebar">
+                <PageViewport session={session} scroller={scroller} inputRef={inputRef} box={box} zoom={zoom} readOnly={readOnly} label={label} painter={painter} input={input} pointer={pointer} remotes={remotes} runner={runner} apple={apple} onPalette={() => setPalette(true)} />
+              </div>
+            </EditorContextMenu>
+          )}
+          {panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
+        </>}
       </div>
       <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
       <EditorPalette session={session} runner={runner} labels={labels} apple={apple} open={palette} onOpenChange={(next) => { setPalette(next); if (!next) inputRef.current?.focus() }} />

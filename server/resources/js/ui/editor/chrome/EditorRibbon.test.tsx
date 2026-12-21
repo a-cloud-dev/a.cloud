@@ -15,6 +15,7 @@ const LABELS: EditorLabels = {
   menus: 'Menus',
   quickAccess: 'Quick access',
   formatting: 'Formatting',
+  selectionFormatting: 'Selection formatting',
   paletteTitle: 'Commands',
   palettePlaceholder: 'Search',
   paletteEmpty: 'Empty',

@@ -2,6 +2,7 @@ import { Redo2Icon, Undo2Icon } from 'lucide-react'
 import type { EditorAdapter } from '@/ui/editor/adapter'
 import { ICONS } from './icons'
 import { SlideCanvas } from './SlideCanvas'
+import { SlideSorter, SLIDE_SORTER } from './SlideSorter'
 import { SlideRail } from './SlideRail'
 import { DrawControls } from './DrawControls'
 import { PresentControls } from './PresentControls'
@@ -23,6 +24,7 @@ export const presentationAdapter: EditorAdapter = {
   panelCommands: {},
   context: ['edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete'],
   Canvas: SlideCanvas,
+  CanvasPanel: { id: SLIDE_SORTER, Component: SlideSorter },
   Rail: SlideRail,
   Status,
 }

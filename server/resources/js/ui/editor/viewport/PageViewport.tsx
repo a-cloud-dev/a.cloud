@@ -41,6 +41,9 @@ function contentPoint(event: MouseEvent<HTMLElement>) {
 export function PageViewport({ session, scroller, inputRef, box, zoom, readOnly, label, painter, input, pointer, remotes, runner, apple, onPalette }: Props) {
   const [dragging, setDragging] = useState(false)
   const view = useSyncExternalStore(session.subscribe, session.view)
+  const [dismissedSelection, setDismissedSelection] = useState<string | null>(null)
+  const selectionKey = view.selection.map(({ page, x, y, w, h }) => [page, x, y, w, h].join(':')).join(';')
+  const showSelectionBar = !dragging && runner.adapter.floating?.length && !readOnly && selectionKey !== '' && selectionKey !== dismissedSelection
   const version = useSyncExternalStore(session.subscribe, session.getVersion)
   useSubscription(session.subscribe, () => painter.invalidate(session.view().caret))
   const css = PX_PER_PT * zoom
@@ -76,7 +79,17 @@ export function PageViewport({ session, scroller, inputRef, box, zoom, readOnly,
       data-testid="engine-content"
       className="relative"
       style={{ width: layout.width, height: layout.height }}
-      onMouseDown={press}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented || !showSelectionBar) return
+        event.preventDefault()
+        event.stopPropagation()
+        setDismissedSelection(selectionKey)
+        inputRef.current?.focus({ preventScroll: true })
+      }}
+      onMouseDown={(event) => {
+        setDismissedSelection(null)
+        press(event)
+      }}
       onPointerDown={capture}
       onPointerMove={move}
       onPointerUp={() => {
@@ -102,7 +115,7 @@ export function PageViewport({ session, scroller, inputRef, box, zoom, readOnly,
           readOnly={readOnly}
         />
       ))}
-      {!dragging && view.selection.length > 0 ? (
+      {showSelectionBar ? (
         <SelectionBar session={session} runner={runner} apple={apple} selection={view.selection} layout={layout} css={css} />
       ) : null}
       <InputSurface controller={input} label={label} readOnly={readOnly} caret={view.caret} selected={view.selection.length > 0} version={version} left={caretSlot?.left ?? 0} top={caretSlot?.top ?? 0} css={css} onPalette={onPalette} inputRef={inputRef} />

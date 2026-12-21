@@ -265,10 +265,15 @@ jobs:
           rustup default 1.99
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          workspaces: |
+            .
+            crates/editor
           key: office-drive-app
           cache-on-failure: true
       - name: Build the application and Office converter
         run: cargo build --locked -p acloud -p acloud-office --bin acloud --bin acloud-office
+      - name: Build the editor replay worker
+        run: cargo build --locked --manifest-path crates/editor/Cargo.toml --bin acloud-editor
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: editor-glue-*
@@ -307,9 +312,11 @@ jobs:
         env:
           ACLOUD_BIN: ${{ github.workspace }}/target/debug/acloud
           OFFICE_BINARY: ${{ github.workspace }}/target/debug/acloud-office
+          EDITOR_BINARY: ${{ github.workspace }}/crates/editor/target/debug/acloud-editor
         run: |
           test -x "$ACLOUD_BIN"
           test -x "$OFFICE_BINARY"
+          test -x "$EDITOR_BINARY"
           pnpm run build
           bash scripts/office-drive-tests.sh
 

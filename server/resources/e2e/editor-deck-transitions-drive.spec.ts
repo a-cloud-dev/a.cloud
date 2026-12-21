@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { putFile, row, seedWorkspace, signIn, unique } from './helpers'
 
-test('Drive saves and reopens the selected slide’s native transition', async ({ page }) => {
+test('Drive preserves a native slide transition after sorting and reopening', async ({ page }) => {
   test.skip(process.env.E2E_REAL !== '1', 'Requires authenticated Drive and DeckCraft')
   await signIn(page)
   const { folderId } = await seedWorkspace(page, 'Transitions')
@@ -39,4 +39,32 @@ test('Drive saves and reopens the selected slide’s native transition', async (
   await expect(control('Effect')).toHaveText('Push')
   await expect(control('Effect option')).toHaveText('Right')
   await expect(panel.getByLabel('Duration (ms)')).toHaveValue('1370')
+
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Slide sorter', exact: true }).click()
+  const sorter = page.getByRole('region', { name: 'Slide sorter' })
+  await expect(sorter).toBeVisible()
+  await expect(page.getByTestId('engine-canvas')).toHaveCount(0)
+  const second = sorter.getByRole('button', { name: 'Slide 2', exact: true })
+  await second.focus()
+  await second.press('Space')
+  await expect(second).toHaveAttribute('aria-pressed', 'true')
+  const [reordered] = await Promise.all([
+    page.waitForResponse((response) => /\/office\/\d+\/bytes$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT'),
+    sorter.getByRole('button', { name: 'Move earlier', exact: true }).click(),
+  ])
+  expect(reordered.ok()).toBe(true)
+  await expect(sorter.getByRole('button', { name: 'Slide 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await sorter.getByRole('button', { name: 'Open slide', exact: true }).click()
+  await expect(sorter).toBeHidden()
+  await expect(page.getByTestId('engine-canvas')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to Files' }).click()
+  await page.waitForURL((url) => url.pathname === folder)
+  await row(page, name).getByRole('button', { name, exact: true }).click()
+  await page.getByTestId('slide-thumb-0').click()
+  await page.getByRole('button', { name: 'Slide transition', exact: true }).click()
+  await expect(control('Effect')).toHaveText('Push')
+  await expect(panel.getByLabel('Duration (ms)')).toHaveValue('1370')
+
 })

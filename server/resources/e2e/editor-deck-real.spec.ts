@@ -25,16 +25,33 @@ test('a deck opens through /office/{id}?core=1, a new slide is saved through PUT
   await expect(page.getByTestId('slide-rail')).toBeVisible()
   const slides = await page.locator('[data-testid^=slide-thumb-]').count()
   expect(slides).toBeGreaterThan(0)
-  await page.getByTestId('slide-rail').getByRole('button', { name: 'New slide' }).click()
+  const rail = page.getByTestId('slide-rail')
+  const add = rail.getByRole('button', { name: 'New slide', exact: true })
+  const [saved] = await Promise.all([
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === `/office/${id}/bytes` && response.request().method() === 'PUT'),
+    add.click(),
+  ])
+  expect(saved.ok()).toBe(true)
   await expect(page.locator('[data-testid^=slide-thumb-]')).toHaveCount(slides + 1)
   await page.screenshot({ path: `${SHOTS}/presentation-real-1440.png` })
-  await expect
-    .poll(async () => {
-      const model = await page.request.get(`/office/${id}/model`, { headers: { Accept: 'application/json' } })
-      const body: { slides: unknown[] } = await model.json()
-      return body.slides.length
-    }, { timeout: 30_000 })
-    .toBe(slides + 1)
   await page.reload()
   await expect(page.locator('[data-testid^=slide-thumb-]')).toHaveCount(slides + 1, { timeout: 90_000 })
+})
+
+test('keyboard navigation keeps slide focus and canvas selection in sync', async ({ page }) => {
+  const id = await upload(page)
+  await page.goto(`/office/${id}?core=1`)
+  const first = page.getByTestId('slide-thumb-0')
+  await expect(first).toBeVisible({ timeout: 90_000 })
+  await page.getByTestId('slide-rail').getByRole('button', { name: 'New slide', exact: true }).click()
+  const second = page.getByTestId('slide-thumb-1')
+  await first.click()
+  await first.press('ArrowDown')
+  await expect(second).toBeFocused()
+  await expect(second).toHaveAttribute('aria-current', 'true')
+  await expect(first).toHaveAttribute('tabindex', '-1')
+  await second.press('Home')
+  await expect(first).toBeFocused()
+  await expect(first).toHaveAttribute('aria-current', 'true')
 })

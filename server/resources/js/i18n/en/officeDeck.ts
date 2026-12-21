@@ -1,5 +1,13 @@
 export const enOfficeDeck = {
   'office.deck.slides': 'Slides',
+  'office.deck.sorter': 'Slide sorter',
+  'office.deck.sorter.description': 'Select a slide to reorder it or open it in the editor.',
+  'office.deck.sorter.close': 'Close slide sorter',
+  'office.deck.sorter.earlier': 'Move earlier',
+  'office.deck.sorter.later': 'Move later',
+  'office.deck.sorter.open': 'Open slide',
+  'office.deck.sorter.error': 'Could not move this slide.',
+  'office.deck.sorter.hidden': 'Hidden slide',
   'office.deck.transition.settings': 'Slide transition',
   'office.deck.transition.effect': 'Effect',
   'office.deck.transition.option': 'Effect option',

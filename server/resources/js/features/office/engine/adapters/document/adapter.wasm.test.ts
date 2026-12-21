@@ -7,7 +7,7 @@ import { FormatStore } from '@/ui/editor/model/formatState'
 import { documentAdapter } from '.'
 
 const ENGLISH: EditorLabels = {
-  menus: '', quickAccess: '', formatting: '', paletteTitle: '', palettePlaceholder: '', paletteEmpty: '', paletteOpen: '', sidePanel: '', zoom: '', zoomIn: '', zoomOut: '', context: '', loading: '', more: '', trapped: '', recover: '', undoShared: '',
+  menus: '', quickAccess: '', formatting: '', selectionFormatting: '', paletteTitle: '', palettePlaceholder: '', paletteEmpty: '', paletteOpen: '', sidePanel: '', zoom: '', zoomIn: '', zoomOut: '', context: '', loading: '', more: '', trapped: '', recover: '', undoShared: '',
   pageOf: (page, total) => `${page}/${total}`,
   words: (count) => String(count),
   command: (_id, fallback) => fallback,

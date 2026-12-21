@@ -84,6 +84,8 @@ export const enOfficeGrid = {
   'office.grid.cancel': 'Cancel',
   'office.grid.accept': 'Accept',
   'office.grid.insertFunction': 'Insert function',
+  'office.grid.findScope': 'Search the current sheet',
+  'office.grid.findFailed': 'Could not replace the matches.',
   'office.grid.findFunction': 'Find a function',
   'office.grid.noFunction': 'No function found',
   'office.grid.expand': 'Expand formula field',
