@@ -64,6 +64,9 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: '1.99.0'
       - run: cargo +1.99.0 run --locked --bin resource-bounds
+      - run: python3 smoke-frozen.py
+        env:
+          RUSTUP_TOOLCHAIN: '1.99.0'
 
   ui-extension-resolution:
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
 [workspace]
-members = ["provider", "consumer", "native-consumer"]
+members = ["provider", "consumer", "native-consumer", "frozen-fixture/provider", "frozen-fixture/consumer"]
 default-members = ["."]
 resolver = "3"
 

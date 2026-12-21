@@ -21,3 +21,32 @@ A production candidate would be default-off and owned by Laravel's boot/shutdown
 Run `./smoke-types.sh` to compile the actual provider, consumer, and an independently rebuilt provider using the same interface name with a different parameter type. The check inspects Wasmtime's compiled component instance/function types, not manifest text, and rejects `u64` in place of `u32`. The real linker remains the final link check. This fixture verifies one specific contract; it is not a generic package admission API.
 
 Run `cargo run --locked --bin resource-bounds` to check a small deterministic guest against an embedder-owned store from the wash engine. It proves that explicit fuel traps unfinished execution, a 128 KiB per-store guest linear memory cap prevents further growth, a fresh store starts at its own memory size, and explicit epoch cancellation or deadline interrupts an already executing guest without completing its callback. The nominal timing is scheduler-dependent, not a hard real-time SLA. This does not yet prove the stock workload or Laravel path uses those settings, nor cancellation of an already-dispatched native service call.
+
+## Frozen generic host (opt-in)
+
+Run `python3 smoke-frozen.py` with Rust 1.99 and `wasm32-wasip2`.
+The driver builds only the host binary, starts it, then independently builds
+and attaches two pairs of real Wasm components from test-only source. The binary
+does not embed fixture business WIT, contract version names, generated business
+bindings or component bytes. One host PID serves both workloads, and its binary
+hash is checked before and after the additions.
+
+Fixture metadata supplies provider/consumer IDs, exact versioned interface IDs
+and artifact locations. Independent local operator commands grant a single
+(provider, consumer, interface) tuple. The host checks real component type
+names before handing the linkage to wasmCloud/Wasmtime, and rechecks the grant
+before dispatch. Disable removes the runtime workload and its captured trigger.
+The test grants a wrong-version tuple (which still cannot bind), exercises a
+same-name but incompatible record shape, revokes one active workload without
+revoking the other, and disables one while the other remains live.
+
+This is a serialized acceptance fixture, not a package format or deployment
+service. Manifest inputs and stdin control are local test-driver inputs, not
+untrusted tenant inputs. It does not check signatures or bind package identity
+to artifact bytes, share a provider across workloads, prove revocation of
+calls already in progress, persist policy, or prove production resource limits.
+Its internal WASI HTTP trigger delegates all egress/lifecycle behavior to
+`NullServer`; it does not listen on a socket. The competing production design
+should use verified packages plus persisted tenant/install authorization and
+business contracts maintained separately by their plugins, not these fixture
+manifests or business test doubles.
