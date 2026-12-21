@@ -92,11 +92,21 @@ impl RuntimeLifecycle {
     }
 }
 
+#[cfg(feature = "wasm-canary")]
+type LatestSample = std::sync::Arc<std::sync::Mutex<Option<([u128; 7], u128)>>>;
+
+#[cfg(feature = "wasm-canary")]
+#[derive(Clone, Default)]
+struct ProfileSink {
+    latest: Option<LatestSample>,
+}
+
 async fn probe(
     Authenticated(account): Authenticated<FixtureAccount>,
     Params(key): Params<String>,
     service: Inject<Backend>,
     zone: Inject<IngressZone>,
+    #[cfg(feature = "wasm-canary")] profile: Inject<ProfileSink>,
 ) -> laravel::Result<Response> {
     let found = match &*service {
         Backend::Native(service) => {
@@ -107,10 +117,28 @@ async fn probe(
         #[cfg(feature = "wasm-canary")]
         Backend::Wasm(runtime) => {
             let runtime = runtime.instance.get().ok_or_else(|| laravel::abort(500))?;
-            let (status, body) = runtime
-                .read(account.auth_id(), zone.0, &key)
-                .await
-                .map_err(|error| laravel::Error::new(500, error))?;
+            use acloud_laravel_projects_read_canary::wasm::{CallBudget, CallProgress};
+            let profile_call = profile
+                .latest
+                .as_ref()
+                .map(|_| std::sync::Arc::new(CallProgress::profiled()));
+            let outcome = if let Some(progress) = &profile_call {
+                runtime
+                    .read_bounded(
+                        account.auth_id(),
+                        zone.0,
+                        &key,
+                        CallBudget {
+                            progress: progress.clone(),
+                            ..CallBudget::default()
+                        },
+                    )
+                    .await
+            } else {
+                runtime.read(account.auth_id(), zone.0, &key).await
+            };
+            let output_started = profile_call.as_ref().map(|_| std::time::Instant::now());
+            let (status, body) = outcome.map_err(|error| laravel::Error::new(500, error))?;
             let status = laravel::http::StatusCode::from_u16(status)
                 .map_err(|error| laravel::Error::new(500, error))?;
             if !status.is_success() {
@@ -118,7 +146,19 @@ async fn probe(
             }
             let json: serde_json::Value =
                 serde_json::from_slice(&body).map_err(|error| laravel::Error::new(500, error))?;
-            return Ok(Json(json).into_response());
+            let response = Json(json).into_response();
+            if let (Some(sink), Some(progress), Some(started)) =
+                (&profile.latest, profile_call, output_started)
+            {
+                let elapsed = started.elapsed().as_nanos();
+                let timings = progress
+                    .timings()
+                    .filter(|_| progress.read_completed() && progress.released())
+                    .ok_or_else(|| laravel::abort(500))?;
+                let mut sample = sink.lock().map_err(|_| laravel::abort(500))?;
+                *sample = Some((timings, elapsed));
+            }
+            return Ok(response);
         }
     };
     match found {
@@ -133,6 +173,21 @@ async fn probe(
 }
 
 fn app(reader: Backend, users: acloud_core::users::Users, zone: &'static str) -> Application {
+    build_app(
+        reader,
+        users,
+        zone,
+        #[cfg(feature = "wasm-canary")]
+        ProfileSink::default(),
+    )
+}
+
+fn build_app(
+    reader: Backend,
+    users: acloud_core::users::Users,
+    zone: &'static str,
+    #[cfg(feature = "wasm-canary")] profile: ProfileSink,
+) -> Application {
     #[cfg(feature = "wasm-canary")]
     let startup = reader.clone();
     let app = Application::configure()
@@ -151,6 +206,8 @@ fn app(reader: Backend, users: acloud_core::users::Users, zone: &'static str) ->
             services.instance(reader);
             services.instance(IngressZone(zone));
             services.instance(FixtureUsers(users));
+            #[cfg(feature = "wasm-canary")]
+            services.instance(profile);
         })
         .with_auth(|auth, _| {
             auth.session::<FixtureUsers>();
@@ -325,6 +382,9 @@ async fn authenticated_projects_read_rechecks_scope_membership_zone_and_app() ->
         let result = async {
             if std::env::var_os("PROJECTS_CANARY_BENCH").as_deref() == Some("1".as_ref()) {
                 matched_benchmark(&cloud, &runtime, &viewer, &key).await;
+            }
+            if std::env::var_os("PROJECTS_CANARY_PHASES").as_deref() == Some("1".as_ref()) {
+                phase_benchmark(&cloud, &runtime, &viewer, &key).await?;
             }
             check_requests(
                 &cloud,
@@ -503,6 +563,90 @@ async fn matched_benchmark(
             pct(99),
         );
     }
+}
+
+#[cfg(feature = "wasm-canary")]
+async fn phase_benchmark(
+    cloud: &Cloud,
+    runtime: &std::sync::Arc<RuntimeLifecycle>,
+    viewer: &FixtureAccount,
+    key: &str,
+) -> Result<()> {
+    const WARM: usize = 12;
+    const TIMED: usize = 100;
+    let sink = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let app = build_app(
+        Backend::Wasm(runtime.clone()),
+        cloud.users.clone(),
+        "vpn",
+        ProfileSink {
+            latest: Some(sink.clone()),
+        },
+    );
+    let path = format!("/_canary/issues/{key}");
+    let expected = json!({"key": key, "summary": "Visible generated issue", "resolved": false});
+    let labels = [
+        "linked lookup",
+        "fresh store + scoped lease",
+        "instantiate + typed lookup",
+        "guest turn without host read",
+        "authorized host read",
+        "result translation",
+        "request remainder",
+    ];
+    let mut totals = Vec::with_capacity(TIMED);
+    let mut nanos: [Vec<u128>; 7] = std::array::from_fn(|_| Vec::with_capacity(TIMED));
+    let mut basis_points: [Vec<u128>; 7] = std::array::from_fn(|_| Vec::with_capacity(TIMED));
+    for round in 0..(WARM + TIMED) {
+        let start = std::time::Instant::now();
+        let response = app.get(&path).acting_as(viewer).await;
+        let total = start.elapsed().as_nanos();
+        response.assert_ok().assert_exact_json(&expected);
+        let ([linked, store, instantiate, lookup, typed, host, bytes], response) = sink
+            .lock()
+            .map_err(|_| anyhow::anyhow!("phase sample unavailable"))?
+            .take()
+            .context("missing phase sample")?;
+        anyhow::ensure!(host > 0 && typed >= host, "invalid nested host timing");
+        let sum = linked + store + instantiate + lookup + typed + bytes + response;
+        anyhow::ensure!(total >= sum, "overlapping phase timers");
+        let parts = [
+            linked,
+            store,
+            instantiate + lookup,
+            typed - host,
+            host,
+            bytes + response,
+            total - sum,
+        ];
+        if round >= WARM {
+            totals.push(total);
+            for (i, phase) in parts.into_iter().enumerate() {
+                nanos[i].push(phase);
+                basis_points[i].push(10_000 * phase / total);
+            }
+        }
+    }
+    let rank = |percent: usize| (percent * TIMED).div_ceil(100) - 1;
+    totals.sort_unstable();
+    println!(
+        "profiled total: n={TIMED} p50={}ns p95={}ns p99={}ns",
+        totals[rank(50)],
+        totals[rank(95)],
+        totals[rank(99)],
+    );
+    for (i, label) in labels.into_iter().enumerate() {
+        nanos[i].sort_unstable();
+        basis_points[i].sort_unstable();
+        println!(
+            "phase {label}: n={TIMED} p50={}ns p95={}ns p99={}ns median-per-request-share={:.2}%",
+            nanos[i][rank(50)],
+            nanos[i][rank(95)],
+            nanos[i][rank(99)],
+            basis_points[i][rank(50)] as f64 / 100.0,
+        );
+    }
+    Ok(())
 }
 
 #[cfg(feature = "wasm-canary")]

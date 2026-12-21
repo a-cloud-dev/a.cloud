@@ -85,3 +85,45 @@ logical CPUs):
 The aggregate median difference was 3.682 ms in this one run. These figures
 do not establish production latency, scalability, guest-language overhead, or
 release-build parity.
+
+## Warm request phase timing (opt-in)
+
+`PROJECTS_CANARY_PHASES=1` runs an additional 12 warm-up and 100 timed
+embedded reads with the same actor, issue, PostgreSQL fixture, authorization,
+fresh store, budgets and exact response checks. Use both opt-ins together to
+print the unprofiled native/embedded comparison before the instrumented run:
+
+```sh
+PROJECTS_CANARY_BENCH=1 PROJECTS_CANARY_PHASES=1 cargo test --locked \
+  --features wasm-canary --test authorized_read -- --nocapture
+```
+
+The phase probe reports nearest-rank p50/p95/p99 and the median share of the
+end-to-end envelope, computed from each request's own timings. It subtracts
+the authorized host read from the typed turn per request before aggregation.
+That host phase is the bounded service read, including SQL and policy;
+the remainder of the typed turn is not a pure interpreter benchmark. Result
+translation covers Wasm output wrapping and the fixture handler's JSON and
+response mapping. Unaccounted time includes Laravel and instrumentation.
+The probe checks successful responses and that their call leases are released;
+it does not report failing-response timing or claim to isolate database time.
+
+One local run (same compact Rust 1.99 dev/test profiles and hardware as
+above, PostgreSQL 17.12 loopback, bounded+memory canary `5bba7089` plus this
+probe) produced:
+
+| Phase | p50 ms | p95 ms | p99 ms | Median sample share |
+| --- | ---: | ---: | ---: | ---: |
+| Linked lookup | 0.014 | 0.020 | 0.064 | 0.23% |
+| Fresh store and scoped lease | 0.231 | 0.410 | 0.577 | 3.75% |
+| Instantiate and typed lookup | 0.723 | 1.245 | 2.207 | 11.74% |
+| Typed guest turn less authorized host read | 0.502 | 0.776 | 0.970 | 7.75% |
+| Authorized host read | 2.841 | 4.033 | 7.106 | 47.89% |
+| Result translation | 0.053 | 0.117 | 0.154 | 0.85% |
+| Request remainder | 1.625 | 2.078 | 2.547 | 26.36% |
+
+The unprofiled comparison in this run was native 4.422/12.675/34.071 ms
+versus embedded 7.309/16.881/71.957 ms (p50/p95/p99); the later profiled block
+was 6.043/8.337/13.127 ms. The two blocks run sequentially, so the difference
+is not an estimate of instrumentation overhead or evidence of any speedup.
+Phase medians and median shares are not additive.

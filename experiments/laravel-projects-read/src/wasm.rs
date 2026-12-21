@@ -35,8 +35,20 @@ use bindings::acloud::projects_read::lookup::{IssueSummary, ReadError};
 const ID: &str = "acloud-projects-typed-read";
 const INTERFACE: &str = "acloud:projects-read/lookup@0.2.0";
 
+#[derive(Clone, Copy)]
+enum Timing {
+    LinkedLookup,
+    StoreAndLease,
+    Instantiate,
+    ExportLookup,
+    TypedTurn,
+    AuthorizedRead,
+    BytesOutput,
+}
+
 #[derive(Default)]
 pub struct CallProgress {
+    timings: Option<Mutex<[u128; 7]>>,
     cancelled: AtomicBool,
     read_completed: AtomicBool,
     released: AtomicBool,
@@ -44,6 +56,30 @@ pub struct CallProgress {
 }
 
 impl CallProgress {
+    pub fn profiled() -> Self {
+        Self {
+            timings: Some(Mutex::default()),
+            ..Self::default()
+        }
+    }
+
+    pub fn timings(&self) -> Option<[u128; 7]> {
+        self.timings.as_ref()?.lock().ok().map(|values| *values)
+    }
+
+    fn timestamp(&self) -> Option<Instant> {
+        self.timings.as_ref().map(|_| Instant::now())
+    }
+
+    fn record(&self, phase: Timing, start: Option<Instant>) {
+        if let (Some(timings), Some(start)) = (&self.timings, start) {
+            let elapsed = start.elapsed().as_nanos();
+            if let Ok(mut values) = timings.lock() {
+                values[phase as usize] += elapsed;
+            }
+        }
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
         self.wake.notify_one();
@@ -186,6 +222,7 @@ impl bindings::acloud::projects_read::lookup::Host for ActiveCtx<'_> {
             None,
             &key,
         );
+        let started = caller.progress.timestamp();
         let answer = tokio::select! {
             biased;
             () = caller.progress.wake.notified() => {
@@ -195,6 +232,7 @@ impl bindings::acloud::projects_read::lookup::Host for ActiveCtx<'_> {
                 outcome.map_err(|_| wasmtime::format_err!("Projects service deadline elapsed"))?
             }
         };
+        caller.progress.record(Timing::AuthorizedRead, started);
         caller
             .progress
             .read_completed
@@ -274,17 +312,40 @@ struct ScopedGuest<'a> {
     store: wasmtime::Store<SharedCtx>,
     instance: wasmtime::component::Instance,
     _caller: ScopedCaller<'a>,
+    timings: Option<Arc<CallProgress>>,
 }
 
 impl ScopedGuest<'_> {
     async fn summarize(&mut self, key: &str, rounds: u32) -> Result<(u16, Bytes)> {
+        let started = self
+            .timings
+            .as_ref()
+            .and_then(|progress| progress.timestamp());
         let read = self
             .instance
             .get_typed_func::<(String, u32), ((u16, String),)>(&mut self.store, "summarize")?;
+        if let Some(progress) = &self.timings {
+            progress.record(Timing::ExportLookup, started);
+        }
+        let started = self
+            .timings
+            .as_ref()
+            .and_then(|progress| progress.timestamp());
         let ((status, body),) = read
             .call_async(&mut self.store, (key.to_owned(), rounds))
             .await?;
-        Ok((status, Bytes::from(body)))
+        if let Some(progress) = &self.timings {
+            progress.record(Timing::TypedTurn, started);
+        }
+        let started = self
+            .timings
+            .as_ref()
+            .and_then(|progress| progress.timestamp());
+        let response = (status, Bytes::from(body));
+        if let Some(progress) = &self.timings {
+            progress.record(Timing::BytesOutput, started);
+        }
+        Ok(response)
     }
 
     async fn pages(&mut self) -> Result<u32> {
@@ -337,6 +398,7 @@ impl WasmProjects {
         zone: &'static str,
         budget: CallBudget,
     ) -> Result<ScopedGuest<'_>> {
+        let started = budget.progress.timestamp();
         let (workload, component_id) = &self.target;
         let component_map = workload.components();
         let pre = component_map
@@ -345,6 +407,8 @@ impl WasmProjects {
             .get(component_id.as_str())
             .context("bound component not found")?
             .pre_instantiate_ref()?;
+        budget.progress.record(Timing::LinkedLookup, started);
+        let started = budget.progress.timestamp();
         let deadline = Instant::now() + budget.duration;
         let mut store = workload.new_store(component_id).await?;
         store.set_fuel(budget.fuel)?;
@@ -357,6 +421,11 @@ impl WasmProjects {
                 wasmtime::UpdateDeadline::Yield(1)
             })
         });
+        let timings = budget
+            .progress
+            .timings
+            .as_ref()
+            .map(|_| Arc::clone(&budget.progress));
         let _authorized = self.plugin.enter(
             CallKey::from(&store.data().active_ctx),
             Actor {
@@ -366,11 +435,19 @@ impl WasmProjects {
                 progress: budget.progress,
             },
         )?;
+        if let Some(progress) = &timings {
+            progress.record(Timing::StoreAndLease, started);
+        }
+        let started = timings.as_ref().and_then(|progress| progress.timestamp());
         let instance = pre.instantiate_async(&mut store).await?;
+        if let Some(progress) = &timings {
+            progress.record(Timing::Instantiate, started);
+        }
         Ok(ScopedGuest {
             store,
             instance,
             _caller: _authorized,
+            timings,
         })
     }
 
