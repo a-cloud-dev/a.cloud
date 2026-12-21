@@ -1,0 +1,19 @@
+package acloud:projects-read@0.1.0;
+
+interface lookup {
+    record issue-summary {
+        id: u32,
+        title: string,
+    }
+
+    enum read-error {
+        denied,
+        not-found,
+    }
+
+    read-issue: func(id: u32) -> result<issue-summary, read-error>;
+}
+
+world native-consumer {
+    import lookup;
+}

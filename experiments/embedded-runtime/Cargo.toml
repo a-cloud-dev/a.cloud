@@ -1,10 +1,11 @@
 [workspace]
-members = ["provider", "consumer"]
+members = ["provider", "consumer", "native-consumer"]
 default-members = ["."]
 resolver = "3"
 
 [package]
 name = "acloud-embedded-runtime-canary"
+default-run = "acloud-embedded-runtime-canary"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -15,3 +16,8 @@ anyhow = "1"
 reqwest = { version = "0.13", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 wash-runtime = { version = "=2.14.0", default-features = false }
+async-trait = "0.1"
+bytes = "1"
+http = "1"
+http-body-util = "0.1"
+wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model", "async"] }

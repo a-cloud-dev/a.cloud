@@ -55,3 +55,6 @@ jobs:
       - run: ./smoke.sh
         env:
           RUSTUP_TOOLCHAIN: '1.99.0'
+      - run: ./smoke-native.sh
+        env:
+          RUSTUP_TOOLCHAIN: '1.99.0'
