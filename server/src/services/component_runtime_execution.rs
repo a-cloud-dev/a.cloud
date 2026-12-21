@@ -257,7 +257,7 @@ impl RuntimeHost {
     fn next_id(&self) -> Result<String> {
         let id = self
             .sequence
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .map_err(|_| anyhow::anyhow!("workload sequence exhausted"))?;
         Ok(format!("request-{id}"))
     }
@@ -355,11 +355,7 @@ impl RuntimeHost {
                     .path_and_query(request.path)
                     .build()?,
             )
-            .body(
-                Full::new(request.body)
-                    .map_err(|never| match never {})
-                    .boxed_unsync(),
-            )?;
+            .body(Full::new(request.body))?;
         let (sender, receiver) = tokio::sync::oneshot::channel();
         let request = store
             .data_mut()
