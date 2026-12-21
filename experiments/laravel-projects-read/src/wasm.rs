@@ -13,6 +13,8 @@ use wash_runtime::{
     engine::{
         Engine,
         ctx::{ActiveCtx, SharedCtx, extract_active_ctx},
+        guest_memory::GuestMemoryMode,
+        host_memory::HostMemoryBudgets,
         workload::{ResolvedWorkload, WorkloadItem},
     },
     host::{Host, HostApi, HostBuilder, http::NullServer},
@@ -258,9 +260,48 @@ impl HostPlugin for ProjectHost {
 
 #[derive(Clone)]
 pub struct WasmProjects {
+    engine: Engine,
     host: Arc<Host>,
     plugin: Arc<ProjectHost>,
     target: Target,
+}
+
+const PAGE_BYTES: u64 = 65_536;
+const HEAP_PAGES: u32 = 64;
+const HOST_PAGES: u64 = 96;
+
+struct ScopedGuest<'a> {
+    store: wasmtime::Store<SharedCtx>,
+    instance: wasmtime::component::Instance,
+    _caller: ScopedCaller<'a>,
+}
+
+impl ScopedGuest<'_> {
+    async fn summarize(&mut self, key: &str, rounds: u32) -> Result<(u16, Bytes)> {
+        let read = self
+            .instance
+            .get_typed_func::<(String, u32), ((u16, String),)>(&mut self.store, "summarize")?;
+        let ((status, body),) = read
+            .call_async(&mut self.store, (key.to_owned(), rounds))
+            .await?;
+        Ok((status, Bytes::from(body)))
+    }
+
+    async fn pages(&mut self) -> Result<u32> {
+        let size = self
+            .instance
+            .get_typed_func::<(), (u32,)>(&mut self.store, "allocated-pages")?;
+        let (pages,) = size.call_async(&mut self.store, ()).await?;
+        Ok(pages)
+    }
+
+    async fn grow(&mut self, pages: u32) -> Result<i32> {
+        let grow = self
+            .instance
+            .get_typed_func::<(u32,), (i32,)>(&mut self.store, "sample-grow")?;
+        let (previous,) = grow.call_async(&mut self.store, (pages,)).await?;
+        Ok(previous)
+    }
 }
 
 impl WasmProjects {
@@ -283,6 +324,19 @@ impl WasmProjects {
         {
             return Ok((404, Bytes::new()));
         }
+        let rounds = budget.sample_rounds;
+        self.open_guest(account, zone, budget)
+            .await?
+            .summarize(key, rounds)
+            .await
+    }
+
+    async fn open_guest(
+        &self,
+        account: i64,
+        zone: &'static str,
+        budget: CallBudget,
+    ) -> Result<ScopedGuest<'_>> {
         let (workload, component_id) = &self.target;
         let component_map = workload.components();
         let pre = component_map
@@ -313,12 +367,56 @@ impl WasmProjects {
             },
         )?;
         let instance = pre.instantiate_async(&mut store).await?;
-        let read =
-            instance.get_typed_func::<(String, u32), ((u16, String),)>(&mut store, "summarize")?;
-        let ((status, body),) = read
-            .call_async(&mut store, (key.to_owned(), budget.sample_rounds))
+        Ok(ScopedGuest {
+            store,
+            instance,
+            _caller: _authorized,
+        })
+    }
+
+    pub async fn verify_memory(&self, account: i64, key: &str) -> Result<()> {
+        let budget = self.engine.guest_memory();
+        ensure!(
+            budget.in_use() == 0,
+            "memory fixture starts with a live guest"
+        );
+        let mut first = self
+            .open_guest(account, "vpn", CallBudget::default())
             .await?;
-        Ok((status, Bytes::from(body)))
+        ensure!(first.summarize(key, 0).await?.0 == 200);
+        let first_pages = first.pages().await?;
+        let to_ceiling = HEAP_PAGES
+            .checked_sub(first_pages)
+            .context("initial memory exceeds configured heap")?;
+        ensure!(to_ceiling > 0 && first.grow(to_ceiling).await? == i32::try_from(first_pages)?);
+        ensure!(first.grow(1).await? == -1 && first.pages().await? == HEAP_PAGES);
+        ensure!(budget.in_use() == u64::from(HEAP_PAGES) * PAGE_BYTES);
+
+        let mut second = self
+            .open_guest(account, "vpn", CallBudget::default())
+            .await?;
+        ensure!(second.summarize(key, 0).await?.0 == 200);
+        let second_pages = second.pages().await?;
+        ensure!(second_pages < HEAP_PAGES);
+        ensure!(budget.in_use() == u64::from(HEAP_PAGES + second_pages) * PAGE_BYTES);
+        let second_growth = HEAP_PAGES - second_pages;
+        let refused = budget.refused();
+        ensure!(second.grow(second_growth).await? == -1 && second.pages().await? == second_pages);
+        ensure!(
+            budget.refused() > refused,
+            "aggregate limiter did not record refusal"
+        );
+
+        drop(first);
+        ensure!(budget.in_use() == u64::from(second_pages) * PAGE_BYTES);
+        ensure!(second.grow(second_growth).await? == i32::try_from(second_pages)?);
+        ensure!(second.pages().await? == HEAP_PAGES);
+        drop(second);
+        ensure!(
+            budget.in_use() == 0,
+            "wash budget still charged after store drop"
+        );
+        Ok(())
     }
 
     pub async fn start(reader: crate::ProjectsRead, consumer: Vec<u8>) -> Result<Self> {
@@ -327,8 +425,19 @@ impl WasmProjects {
             callers: Mutex::default(),
             target: Mutex::default(),
         });
+        let engine = Engine::builder()
+            .with_fuel_consumption(true)
+            .with_pooling_allocator(true)
+            .with_guest_memory_mode(GuestMemoryMode::Enforce)
+            .with_host_memory(HostMemoryBudgets {
+                max_guest_memory: HOST_PAGES * PAGE_BYTES,
+                default_heap_memory: u64::from(HEAP_PAGES) * PAGE_BYTES,
+                max_memories: 4,
+                core_instances: 16,
+            })
+            .build()?;
         let host = HostBuilder::new()
-            .with_engine(Engine::builder().with_fuel_consumption(true).build()?)
+            .with_engine(engine.clone())
             .with_http_handler(Arc::new(NullServer::default()))
             .with_plugin(plugin.clone())?
             .build()?
@@ -373,6 +482,7 @@ impl WasmProjects {
         .await;
         match result {
             Ok(target) => Ok(Self {
+                engine,
                 host,
                 plugin,
                 target,

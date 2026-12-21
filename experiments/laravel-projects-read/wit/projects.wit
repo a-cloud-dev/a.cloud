@@ -18,4 +18,6 @@ interface lookup {
 world native-consumer {
     import lookup;
     export summarize: func(key: string, sample-rounds: u32) -> tuple<u16, string>;
+    export allocated-pages: func() -> u32;
+    export sample-grow: func(pages: u32) -> s32;
 }

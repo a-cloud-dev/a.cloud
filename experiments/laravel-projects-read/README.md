@@ -37,8 +37,12 @@ awaited invocation. The PostgreSQL-backed fixture checks actual out-of-fuel
 and interrupt traps after the native read, caller cleanup, and a fresh
 successful read.
 
-Wash's aggregate guest memory limiter remains installed; this does not add
-a whole-store total memory cap or a process RSS limit. The native callback
+Wash's stock aggregate guest memory limiter remains installed. This
+fixture tests a 4 MiB pooled ceiling per linear memory and a 6 MiB
+aggregate guest budget across two fresh stores using the same Projects
+consumer. It checks refusal at each limit, that each store's memory size is
+independent, and that dropping a store returns its charge. Neither setting
+is a whole-store total memory cap or a process RSS limit. The native callback
 also has an async timeout and cancel wake. Those drop the local operation
 future, but the test does not prove that PostgreSQL has stopped an already
 dispatched statement. There are no linked guest providers in this fixture;

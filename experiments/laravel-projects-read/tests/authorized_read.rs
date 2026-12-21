@@ -529,5 +529,6 @@ async fn check_store_budgets(runtime: &RuntimeLifecycle, viewer: i64, key: &str)
     anyhow::ensure!(track.released(), "cancelled guest retained caller context");
     let (status, body) = wasm.read(viewer, "vpn", key).await?;
     anyhow::ensure!(status == 200 && body.windows(7).any(|s| s == b"Visible"));
+    wasm.verify_memory(viewer, key).await?;
     Ok(())
 }

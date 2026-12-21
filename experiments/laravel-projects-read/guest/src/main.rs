@@ -19,6 +19,16 @@ impl Guest for Consumer {
             Err(ReadError::NotFound) => (404, String::new()),
         }
     }
+    fn allocated_pages() -> u32 {
+        u32::try_from(core::arch::wasm32::memory_size::<0>()).unwrap_or_default()
+    }
+
+    fn sample_grow(pages: u32) -> i32 {
+        usize::try_from(pages)
+            .ok()
+            .and_then(|pages| i32::try_from(core::arch::wasm32::memory_grow::<0>(pages)).ok())
+            .unwrap_or(-1)
+    }
 }
 
 export!(Consumer);
