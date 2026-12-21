@@ -154,7 +154,7 @@ impl HostPlugin for ProjectsRead {
         interfaces: WitInterfaces<'_>,
     ) -> Result<()> {
         ensure!(
-            interfaces.contains("acloud", "projects-read", &["lookup"]),
+            interfaces.contains("suite-fixture", "projects-read", &["lookup"]),
             "wrong Projects interface"
         );
         bindings::suite_fixture::projects_read::lookup::add_to_linker::<_, SharedCtx>(
