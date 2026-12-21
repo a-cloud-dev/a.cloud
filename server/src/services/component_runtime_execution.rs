@@ -22,8 +22,7 @@ use wash_runtime::{
         http::{HostEgress, HostHandler, NullServer},
     },
     types::{
-        Component, LocalResources, Workload, WorkloadStartRequest, WorkloadState,
-        WorkloadStatusRequest, WorkloadStopRequest,
+        Workload, WorkloadStartRequest, WorkloadState, WorkloadStatusRequest, WorkloadStopRequest,
     },
     wit::WitInterface,
 };
@@ -36,7 +35,10 @@ use wasmtime_wasi_http::{
 #[path = "component_runtime_shape.rs"]
 mod shape;
 
-const MAX_COMPONENT_BYTES: usize = 8 * 1024 * 1024;
+#[path = "component_runtime_admission.rs"]
+mod admission;
+
+use admission::{inspect, part, standard_name};
 const MAX_BODY_BYTES: usize = 256 * 1024;
 const GUEST_FUEL: u64 = 20_000_000;
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
@@ -389,170 +391,6 @@ impl RuntimeHost {
     }
 }
 
-fn part(name: &str, bytes: Bytes) -> Component {
-    Component {
-        name: name.into(),
-        bytes,
-        local_resources: LocalResources {
-            memory_limit_mb: 64,
-            ..Default::default()
-        },
-        max_concurrency: 1,
-        max_invocations: 1,
-        pool_size: 0,
-        ..Default::default()
-    }
-}
-
-fn inspect(
-    engine: &wasmtime::Engine,
-    bytes: &Bytes,
-    edge: Option<&str>,
-) -> Result<wasmtime::component::Component> {
-    ensure!(
-        bytes.len() <= MAX_COMPONENT_BYTES,
-        "component exceeds byte limit"
-    );
-    for payload in wasmparser::Parser::new(0).parse_all(bytes) {
-        ensure!(
-            !matches!(
-                payload?,
-                wasmparser::Payload::StartSection { .. }
-                    | wasmparser::Payload::ComponentStartSection { .. }
-            ),
-            "component initialization code is not allowed"
-        );
-    }
-    let component = wasmtime::component::Component::new(engine, bytes)?;
-    for (name, imported) in component.component_type().imports(engine) {
-        ensure!(
-            imported.implements.is_none() && imported.external_id.is_none(),
-            "import aliases are not allowed"
-        );
-        ensure!(
-            Some(name) == edge || allowed_standard_import(name),
-            "unsupported component import: {name}"
-        );
-    }
-    Ok(component)
-}
-
-fn standard_name(name: &str) -> Option<&str> {
-    let (interface, version) = name.split_once('@')?;
-    let patch = version.strip_prefix("0.2.")?;
-    (!patch.is_empty() && patch.bytes().all(|byte| byte.is_ascii_digit())).then_some(interface)
-}
-
-fn allowed_standard_import(name: &str) -> bool {
-    matches!(
-        standard_name(name),
-        Some(
-            "wasi:cli/environment"
-                | "wasi:cli/exit"
-                | "wasi:cli/stdin"
-                | "wasi:cli/stdout"
-                | "wasi:cli/stderr"
-                | "wasi:cli/terminal-input"
-                | "wasi:cli/terminal-output"
-                | "wasi:cli/terminal-stdin"
-                | "wasi:cli/terminal-stdout"
-                | "wasi:cli/terminal-stderr"
-                | "wasi:clocks/monotonic-clock"
-                | "wasi:clocks/wall-clock"
-                | "wasi:io/error"
-                | "wasi:io/poll"
-                | "wasi:io/streams"
-                | "wasi:http/types"
-                | "wasi:random/random"
-                | "wasi:random/insecure"
-                | "wasi:random/insecure-seed"
-                | "wasi:filesystem/types"
-                | "wasi:filesystem/preopens"
-        )
-    )
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::AtomicUsize;
-
-    fn fixture(name: &str) -> Bytes {
-        std::fs::read(std::env::var_os(name).expect("run smoke-execute.sh to set fixture paths"))
-            .expect("fixture cannot be read")
-            .into()
-    }
-
-    fn request() -> ComponentRequest {
-        ComponentRequest {
-            method: http::Method::GET,
-            path: "/lamp".parse().unwrap(),
-            body: Bytes::new(),
-        }
-    }
-
-    #[tokio::test]
-    #[ignore = "requires separately built vendor WASI components; run smoke-execute.sh"]
-    async fn external_vendor_pair_is_dispatched_only_under_current_authority() -> Result<()> {
-        let runtime = RuntimeHost::start().await?;
-        let p = fixture("VENDOR_PROVIDER");
-        let c = fixture("VENDOR_CONSUMER");
-        let wrong = fixture("VENDOR_WRONG_PROVIDER");
-        let interface = "vendor:catalog/inventory@2.3.1";
-        assert!(
-            runtime
-                .prepare(p.clone(), c.clone(), "vendor:catalog/inventory@2.3.0")
-                .is_err()
-        );
-        assert!(runtime.prepare(wrong, c.clone(), interface).is_err());
-        let pair = runtime.prepare(p, c, interface)?;
-        let calls = AtomicUsize::new(0);
-        let (_alive, cancelled) = tokio::sync::oneshot::channel();
-        let revoked = runtime
-            .invoke(
-                &pair,
-                request(),
-                || async {
-                    ensure!(
-                        calls.fetch_add(1, Ordering::SeqCst) == 0,
-                        "approval revoked before dispatch"
-                    );
-                    Ok(())
-                },
-                cancelled,
-            )
-            .await;
-        assert!(revoked.err().unwrap().to_string().contains("revoked"));
-        assert!(runtime.trigger.targets.lock().unwrap().is_empty());
-        let (_alive, cancelled) = tokio::sync::oneshot::channel();
-        let start = std::time::Instant::now();
-        let response = runtime
-            .invoke(&pair, request(), || async { Ok(()) }, cancelled)
-            .await?;
-        eprintln!(
-            "synthetic per-call admission/load/invoke/unbind: {:?}",
-            start.elapsed()
-        );
-        assert_eq!(response.status, http::StatusCode::OK);
-        assert_eq!(response.body, "lamp:1599");
-        let (drop_caller, cancelled) = tokio::sync::oneshot::channel();
-        drop(drop_caller);
-        let dropped = runtime
-            .invoke(&pair, request(), || async { Ok(()) }, cancelled)
-            .await;
-        assert!(dropped.err().unwrap().to_string().contains("cancelled"));
-        assert!(runtime.trigger.targets.lock().unwrap().is_empty());
-        runtime.host.stop().await
-    }
-
-    #[test]
-    fn standard_imports_do_not_allow_ambient_egress() {
-        assert!(allowed_standard_import("wasi:http/types@0.2.12"));
-        assert!(!allowed_standard_import(
-            "wasi:http/outgoing-handler@0.2.12"
-        ));
-        assert!(!allowed_standard_import("wasi:sockets/tcp@0.2.12"));
-        assert!(!allowed_standard_import("wasi:config/store@0.2.0"));
-        assert!(!allowed_standard_import("wasi:io/streams@0.3.0"));
-    }
-}
+#[path = "component_runtime_execution_tests.rs"]
+mod tests;

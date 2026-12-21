@@ -10,7 +10,7 @@ async fn main(request: Request<Body>) -> Result<Response<Body>, Error> {
         .trim_start_matches('/')
         .parse::<u32>()
         .ok()
-        .and_then(acloud::projects::lookup::title);
+        .and_then(suite_fixture::projects::lookup::title);
     let status = if title.is_some() { 200 } else { 404 };
     Ok(Response::builder()
         .status(status)

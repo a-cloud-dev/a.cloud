@@ -24,10 +24,15 @@ use crate::{
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivateInput {
+    #[validate(required)]
     consumer: String,
+    #[validate(required)]
     consumer_digest: String,
+    #[validate(required)]
     provider: String,
+    #[validate(required)]
     provider_digest: String,
+    #[validate(required)]
     interface_id: String,
 }
 
@@ -35,11 +40,14 @@ pub struct ActivateInput {
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub struct InvokeInput {
+    #[validate(required)]
     consumer: String,
+    #[validate(required)]
     interface_id: String,
+    #[validate(required)]
     path: String,
     #[serde(default)]
-    payload: String,
+    payload: Option<String>,
 }
 
 pub async fn activate(
@@ -143,7 +151,7 @@ pub async fn invoke(
     let request = ComponentRequest {
         method: http::Method::POST,
         path,
-        body: Bytes::from(input.payload),
+        body: Bytes::from(input.payload.unwrap_or_default()),
     };
     let response = runtime
         .invoke(binding, request, move || {

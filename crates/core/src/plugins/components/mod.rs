@@ -81,7 +81,6 @@ impl Plugins {
         Ok(())
     }
 
-    /// Desired operator enablement only. Actual readiness requires an active binding epoch.
     pub async fn set_component_desired_enabled(&self, plugin: &str, desired: bool) -> Result<()> {
         let done = sqlx::query(
             "UPDATE plugins SET enabled = $2, status = $3, updated_at = $4
@@ -141,8 +140,9 @@ impl Plugins {
         .execute(&mut *tx)
         .await?;
         let staged = sqlx::query(
-            "INSERT INTO plugin_component_artifacts (plugin_id, digest, version, blob_hash, authority)
-             SELECT p.id, $2, $3, $4, a.id FROM plugins p
+            "INSERT INTO plugin_component_artifacts
+             (plugin_id, digest, version, blob_hash, authority, manifest_json)
+             SELECT p.id, $2, $3, $4, a.id, $6 FROM plugins p
              JOIN plugin_component_authorities a ON a.id = $5 AND a.trusted
              WHERE p.id = $1 AND p.runtime = 'component'
              FOR SHARE OF p, a",
@@ -152,9 +152,11 @@ impl Plugins {
         .bind(artifact.version)
         .bind(artifact.blob_hash)
         .bind(artifact.authority)
+        .bind(manifest)
         .execute(&mut *tx)
         .await?
-        .rows_affected() == 1;
+        .rows_affected()
+            == 1;
         if staged {
             tx.commit().await?;
         } else {

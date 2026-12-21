@@ -188,3 +188,73 @@ async fn disable_trust_change_and_approval_revocation_require_reactivation(
     assert_ne!(previous.activation_epoch, restored.activation_epoch);
     Ok(())
 }
+
+#[sqlx::test]
+async fn active_manifest_is_bound_to_digest_and_epoch(db: PgPool) -> TestResult<()> {
+    let (plugins, _dir) = setup(db.clone()).await?;
+    activate_approved(&plugins).await?;
+    let old = plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
+        .ok_or("missing first binding")?;
+    let next_digest = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    let next_manifest = serde_json::json!({"contributes": {"component_actions": ["refresh"]}});
+    let next = ComponentBinding {
+        consumer_digest: next_digest,
+        ..BINDING
+    };
+    assert!(
+        plugins
+            .stage_component_artifact_with_manifest(
+                ComponentArtifact {
+                    plugin_id: CONSUMER,
+                    version: "2.0.0",
+                    digest: next_digest,
+                    blob_hash: CONSUMER_BLOB,
+                    authority: "authority-c",
+                },
+                &next_manifest,
+                None,
+                None,
+            )
+            .await?
+    );
+    assert_eq!(
+        plugins.active_component_manifest(&old).await?,
+        Some(serde_json::json!({}))
+    );
+    plugins.set_component_approval(next, true).await?;
+    assert!(
+        plugins
+            .activate_component_binding(next, revision(&plugins).await?)
+            .await?
+    );
+    assert_eq!(plugins.active_component_manifest(&old).await?, None);
+    let current = plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
+        .ok_or("missing upgrade")?;
+    assert_eq!(
+        plugins.active_component_manifest(&current).await?,
+        Some(next_manifest.clone())
+    );
+
+    plugins.set_component_approval(next, false).await?;
+    plugins.set_component_approval(next, true).await?;
+    assert_eq!(plugins.active_component_manifest(&current).await?, None);
+    assert!(
+        plugins
+            .activate_component_binding(next, revision(&plugins).await?)
+            .await?
+    );
+    let reactivated = plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
+        .ok_or("missing reactivation")?;
+    assert_eq!(plugins.active_component_manifest(&current).await?, None);
+    assert_eq!(
+        plugins.active_component_manifest(&reactivated).await?,
+        Some(next_manifest)
+    );
+    Ok(())
+}

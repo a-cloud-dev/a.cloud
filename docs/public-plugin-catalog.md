@@ -7,7 +7,11 @@ App Store and cannot discover, install or modify anything on a user's server.
 ## Refreshing the catalog
 
 1. Review the public main commits of a-cloud-dev/registry and a-cloud-dev/plugins.
-2. Update the two commit pins in scripts/refresh-public-catalog.py. A registry
+2. In `scripts/refresh-public-catalog.py`, pin the signed registry snapshot
+   and the general plugin source revision separately. Forms, GitHub Projects
+   and Paperless use the independent source revision in
+   `plugins/lighthouse.lock`, also used for their core integration fixtures.
+   Change that pin only when intentionally updating those sources. A registry
    key rotation must be reviewed together with the a.cloud registry migration;
    do not copy the advertised public key from the registry response.
 3. Run Python 3.11+ with OpenSSL 3 available:
@@ -15,7 +19,9 @@ App Store and cannot discover, install or modify anything on a user's server.
        python3 scripts/refresh-public-catalog.py
 
    To reuse an existing public plugin clone, set CATALOG_PLUGINS_CHECKOUT to
-   its path. Only the exact pinned commit is read from it.
+   its path. That clone must contain both exact plugin source commits: the
+   general revision from the script and the lighthouse revision from the lock
+   file. The signed registry snapshot is still fetched from the registry.
 
 4. Review the generated site/catalog/data.json and media/ diff. Commit both.
    The Pages upload workflow does not contact the registry at deployment time.

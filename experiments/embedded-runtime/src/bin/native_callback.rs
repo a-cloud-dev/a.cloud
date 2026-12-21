@@ -30,10 +30,10 @@ mod bindings {
         imports: { default: async | trappable },
     });
 }
-use bindings::acloud::projects_read::lookup::{IssueSummary, ReadError};
+use bindings::suite_fixture::projects_read::lookup::{IssueSummary, ReadError};
 
 const ID: &str = "acloud-projects-typed-read";
-const INTERFACE: &str = "acloud:projects-read/lookup@0.1.0";
+const INTERFACE: &str = "suite-fixture:projects-read/lookup@0.1.0";
 
 #[derive(Clone, Copy)]
 struct Caller {
@@ -109,7 +109,7 @@ impl ProjectsRead {
     }
 }
 
-impl bindings::acloud::projects_read::lookup::Host for ActiveCtx<'_> {
+impl bindings::suite_fixture::projects_read::lookup::Host for ActiveCtx<'_> {
     async fn read_issue(&mut self, id: u32) -> wasmtime::Result<Result<IssueSummary, ReadError>> {
         let plugin = self.try_get_plugin::<ProjectsRead>(ID)?;
         let caller = plugin
@@ -143,7 +143,7 @@ impl HostPlugin for ProjectsRead {
 
     fn world(&self) -> WitWorld {
         WitWorld {
-            imports: HashSet::from([WitInterface::from("acloud:projects-read/lookup")]),
+            imports: HashSet::from([WitInterface::from("suite-fixture:projects-read/lookup")]),
             ..Default::default()
         }
     }
@@ -157,7 +157,7 @@ impl HostPlugin for ProjectsRead {
             interfaces.contains("acloud", "projects-read", &["lookup"]),
             "wrong Projects interface"
         );
-        bindings::acloud::projects_read::lookup::add_to_linker::<_, SharedCtx>(
+        bindings::suite_fixture::projects_read::lookup::add_to_linker::<_, SharedCtx>(
             item.linker()?,
             extract_active_ctx,
         )?;

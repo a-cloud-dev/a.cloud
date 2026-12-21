@@ -71,6 +71,32 @@ async fn signed_install_link_and_invoke_obey_current_binding(app: Application) {
         })
     };
     let approval_path = format!("/admin/plugins/{CONSUMER}/component-binding");
+    for field in ["consumerDigest", "provider", "providerDigest", "interface"] {
+        let mut invalid = policy(true);
+        invalid[field] = json!("");
+        app.put(&approval_path)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(invalid)
+            .await
+            .assert_status(422);
+    }
+    for field in [
+        "consumer",
+        "consumerDigest",
+        "provider",
+        "providerDigest",
+        "interfaceId",
+    ] {
+        let mut invalid = activate.clone();
+        invalid[field] = json!("");
+        app.post(ACTIVATE)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(invalid)
+            .await
+            .assert_status(422);
+    }
     app.put(&approval_path)
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
@@ -92,6 +118,26 @@ async fn signed_install_link_and_invoke_obey_current_binding(app: Application) {
         .assert_ok()
         .assert_json_path("status", 200)
         .assert_json_path("bodyBase64", STANDARD.encode("lamp:1599"));
+    let mut empty_payload = call.clone();
+    empty_payload["payload"] = json!("");
+    app.post(INVOKE)
+        .acting_as(&admin)
+        .header("x-acloud-zone", "admin")
+        .json(empty_payload)
+        .await
+        .assert_ok()
+        .assert_json_path("status", 200)
+        .assert_json_path("bodyBase64", STANDARD.encode("lamp:1599"));
+    for field in ["consumer", "interfaceId", "path"] {
+        let mut invalid = call.clone();
+        invalid[field] = json!("");
+        app.post(INVOKE)
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(invalid)
+            .await
+            .assert_status(422);
+    }
 
     app.put(&approval_path)
         .acting_as(&admin)

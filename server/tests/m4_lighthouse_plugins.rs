@@ -22,7 +22,7 @@ fn test_app() -> Application {
 
 fn plugin_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../plugins")
+        .join("tests/fixtures/lighthouse")
         .join(name)
 }
 

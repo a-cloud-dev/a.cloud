@@ -28,16 +28,18 @@ pub struct DesiredInput {
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BindingInput {
+    #[validate(required)]
     consumer_digest: String,
+    #[validate(required)]
     provider: String,
+    #[validate(required)]
     provider_digest: String,
+    #[validate(required)]
     interface: String,
     approved: bool,
 }
 
 fn require_operator(operator: &Account, zone: &ResolvedZone) -> Result<()> {
-    // These are installation-wide tables. Their only allowed operator is the
-    // installation administrator resolved from Laravel's bound session.
     if !operator.user.is_admin
         || decide(&zone.snapshot, &zone.trust, TargetKind::App, "admin")
             .restriction()

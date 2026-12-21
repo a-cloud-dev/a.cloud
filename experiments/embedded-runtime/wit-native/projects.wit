@@ -1,4 +1,4 @@
-package acloud:projects-read@0.1.0;
+package suite-fixture:projects-read@0.1.0;
 
 interface lookup {
     record issue-summary {

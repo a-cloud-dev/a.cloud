@@ -32,8 +32,6 @@ pub(crate) async fn trusted_authority(
     Ok(TrustedAuthority(candidate))
 }
 
-/// Operator-side install: the key always comes from the registered source, never the request
-/// body or manifest. Trust is rechecked in the staging transaction, after cryptographic verification.
 pub(crate) async fn stage_registry_package(
     cloud: &Cloud,
     registry: &PluginRegistry,
@@ -98,8 +96,6 @@ pub(crate) async fn stage_registry_package(
         .ok_or_else(|| PluginError::NotFound(manifest.id.clone()))
 }
 
-/// The first read authorizes preparation of this exact pair, but does not publish an active
-/// binding. The runtime must prove actual Wasmtime type compatibility before committing the CAS.
 pub(crate) async fn approved_pair(
     cloud: &Cloud,
     binding: ComponentBinding<'_>,
@@ -119,8 +115,6 @@ pub(crate) async fn approved_pair(
         .map(|pair| (revision, pair))
 }
 
-/// For restart recovery only. Every new invocation must also match a fresh database snapshot,
-/// with actor/tenant/resource access decided independently by the Laravel request entry point.
 pub(crate) async fn active_pair(
     cloud: &Cloud,
     consumer: &str,
@@ -177,8 +171,6 @@ fn denied_binding() -> PluginError {
     PluginError::CapabilityDenied("component binding is not authorized".to_owned())
 }
 
-/// Compare the exact selected generation immediately before the runtime enters a fresh Store.
-/// Actor/tenant/resource access is not conveyed by a binding and must also be authorized.
 pub(crate) async fn require_active(cloud: &Cloud, expected: &ActiveComponentBinding) -> Result<()> {
     let actual = cloud
         .plugins

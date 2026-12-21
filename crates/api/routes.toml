@@ -22,6 +22,11 @@
 "POST /admin/store/upload" = { returns = "PluginCatalogItemView (uploaded and verified .acpkg plugin)", access = "admin" }
 "POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "PluginRegistryView (added plugin registry)", access = "admin" }
 "POST /admin/store/registries/{id}/sync" = { returns = "PluginStoreView (synced plugin store snapshot)", access = "admin" }
+"PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "204 after updating component registry trust", access = "admin" }
+"PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "204 after updating desired component state", access = "admin" }
+"PUT /admin/plugins/{id}/component-binding" = { input = "{consumerDigest, provider, providerDigest, interface, approved: boolean}", returns = "204 after updating component binding approval", access = "admin" }
+"POST /admin/plugins/components/activate" = { input = "{consumer, consumerDigest, provider, providerDigest, interfaceId}", returns = "{active: boolean}", access = "admin" }
+"POST /admin/plugins/components/invoke" = { input = "{consumer, interfaceId, path, payload?: string}", returns = "{status: number, bodyBase64: string}", access = "admin" }
 "GET /admin/store/catalog/{id}/readme" = { returns = "String (cached catalog plugin README markdown)", access = "admin" }
 "PUT /admin/plugins/{id}/enabled" = { input = "TogglePluginRequest", returns = "PluginCatalogItemView (toggled plugin state)", access = "admin" }
 "PUT /admin/plugins/{id}/config" = { input = "UpdatePluginConfigRequest", returns = "PluginDetailView (updated plugin config and zone exposure policy)", access = "admin" }

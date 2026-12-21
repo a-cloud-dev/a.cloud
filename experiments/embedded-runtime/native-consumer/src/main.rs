@@ -2,7 +2,7 @@ use wstd::http::{Body, Error, Request, Response};
 
 wit_bindgen::generate!({ path: "../wit-native", world: "native-consumer", generate_all });
 
-use acloud::projects_read::lookup::{self, ReadError};
+use suite_fixture::projects_read::lookup::{self, ReadError};
 
 #[wstd::http_server]
 async fn main(request: Request<Body>) -> Result<Response<Body>, Error> {

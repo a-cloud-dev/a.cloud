@@ -99,6 +99,28 @@ pub async fn show(
     Ok(Json(detail))
 }
 
+#[cfg(feature = "component-packages")]
+async fn component_install_authority(
+    cloud: &Cloud,
+    registry: &PluginRegistry,
+    entry: &RegistryPackageEntry,
+    input: &InstallInput,
+) -> Result<Option<crate::services::component_packages::TrustedAuthority>> {
+    if entry.runtime != "component" {
+        return Ok(None);
+    }
+    if input.min_zone_id.is_some() || !input.granted_scopes.is_empty() {
+        return Err(Failure::invalid(
+            "plugin",
+            "component installation does not grant capabilities or change zones",
+        ));
+    }
+    crate::services::component_packages::trusted_authority(cloud, registry)
+        .await
+        .map(Some)
+        .map_err(map_plugin_error)
+}
+
 pub async fn install(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
@@ -110,21 +132,7 @@ pub async fn install(
     let (reg, entry) = find_registry_entry(&registries, &id, input.registry_id.as_deref())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     #[cfg(feature = "component-packages")]
-    let component_authority = if entry.runtime == "component" {
-        if input.min_zone_id.is_some() || !input.granted_scopes.is_empty() {
-            return Err(Failure::invalid(
-                "plugin",
-                "component installation does not grant capabilities or change zones",
-            ));
-        }
-        Some(
-            crate::services::component_packages::trusted_authority(&cloud, reg)
-                .await
-                .map_err(map_plugin_error)?,
-        )
-    } else {
-        None
-    };
+    let component_authority = component_install_authority(&cloud, reg, &entry, &input).await?;
     let bytes = manager
         .registry()
         .download_package(&entry.download_url)

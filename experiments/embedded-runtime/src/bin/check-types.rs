@@ -9,7 +9,7 @@ use wasmtime::{
     },
 };
 
-const LOOKUP: &str = "acloud:projects/lookup@0.1.0";
+const LOOKUP: &str = "suite-fixture:projects/lookup@0.1.0";
 
 #[derive(Clone, Copy)]
 enum Side {

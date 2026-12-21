@@ -29,6 +29,11 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(administration_system);
+    #[cfg(feature = "component-packages")]
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(component_routes);
 }
 
 fn administration(route: &mut Router) {
@@ -117,7 +122,32 @@ fn administration_system(route: &mut Router) {
     route.get("/store", admin_store::index);
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
-    #[cfg(feature = "component-packages")]
+    route
+        .post("/store/upload", admin_store::upload)
+        .middleware(LimitBody::megabytes(16));
+    route.post("/store/registries", admin_store_registry::add_registry);
+    route.post(
+        "/store/registries/{id}/sync",
+        admin_store_registry::sync_registry,
+    );
+    route.get(
+        "/store/catalog/{id}/readme",
+        admin_store_registry::catalog_readme,
+    );
+    route.put("/plugins/{id}/enabled", admin_store::toggle);
+    route.put("/plugins/{id}/config", admin_store::update_config);
+    route.post("/plugins/{id}/test", admin_store::test);
+    route.delete("/plugins/{id}", admin_store::destroy);
+    route.get("/health", admin_health::show);
+    route.put("/security/password-policy", admin_security::password_policy);
+    route.delete("/security/sessions", admin_security::end_sessions);
+    route.delete("/security/users/{id}/tokens", admin_security::revoke_tokens);
+    route.put("/search/settings", admin_search::update);
+    route.post("/search/backfill", admin_search::backfill);
+}
+
+#[cfg(feature = "component-packages")]
+fn component_routes(route: &mut Router) {
     {
         use crate::http::handlers::admin_component_policy;
         route
@@ -152,26 +182,4 @@ fn administration_system(route: &mut Router) {
             .post("/plugins/components/invoke", component_execution::invoke)
             .middleware(LimitBody::bytes(256 * 1024));
     }
-    route
-        .post("/store/upload", admin_store::upload)
-        .middleware(LimitBody::megabytes(16));
-    route.post("/store/registries", admin_store_registry::add_registry);
-    route.post(
-        "/store/registries/{id}/sync",
-        admin_store_registry::sync_registry,
-    );
-    route.get(
-        "/store/catalog/{id}/readme",
-        admin_store_registry::catalog_readme,
-    );
-    route.put("/plugins/{id}/enabled", admin_store::toggle);
-    route.put("/plugins/{id}/config", admin_store::update_config);
-    route.post("/plugins/{id}/test", admin_store::test);
-    route.delete("/plugins/{id}", admin_store::destroy);
-    route.get("/health", admin_health::show);
-    route.put("/security/password-policy", admin_security::password_policy);
-    route.delete("/security/sessions", admin_security::end_sessions);
-    route.delete("/security/users/{id}/tokens", admin_security::revoke_tokens);
-    route.put("/search/settings", admin_search::update);
-    route.post("/search/backfill", admin_search::backfill);
 }

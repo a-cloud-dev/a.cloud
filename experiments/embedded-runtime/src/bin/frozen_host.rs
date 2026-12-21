@@ -66,8 +66,6 @@ impl HostHandler for InternalTrigger {
     }
 }
 
-// These are operator rights held exclusively by this in-process fixture driver.
-// Package metadata can request a particular tuple but cannot grant that tuple.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct Edge {
     provider: String,

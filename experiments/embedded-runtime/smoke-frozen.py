@@ -52,7 +52,7 @@ def expect(process, expected, *args):
 
 
 def run(process, root):
-    first = ("first-provider", "first-consumer", "acloud:projects/lookup@0.1.0")
+    first = ("first-provider", "first-consumer", "suite-fixture:projects/lookup@0.1.0")
     second = ("second-provider", "second-consumer", "vendor:catalog/inventory@2.3.1")
     guest("-p", "acloud-projects-provider-canary", "-p", "acloud-projects-consumer-canary")
     one = manifest(
@@ -104,7 +104,7 @@ def run(process, root):
 def main():
     cargo("--bin", "frozen_host")
     host_bytes = HOST.read_bytes()
-    for literal in (b"acloud:projects/lookup", b"vendor:catalog/inventory", b"Projects provider canary", b"lamp:1599"):
+    for literal in (b"suite-fixture:projects/lookup", b"vendor:catalog/inventory", b"Projects provider canary", b"lamp:1599"):
         assert literal not in host_bytes, f"business fixture leaked into host: {literal!r}"
     before = hashlib.sha256(host_bytes).hexdigest()
     del host_bytes

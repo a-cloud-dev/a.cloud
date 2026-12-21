@@ -107,6 +107,23 @@ impl Plugins {
         Ok(row)
     }
 
+    pub async fn active_component_manifest(
+        &self,
+        selected: &ActiveComponentBinding,
+    ) -> Result<Option<serde_json::Value>> {
+        Ok(sqlx::query_scalar(include_str!(
+            "../../../sql/plugins/active_component_manifest.sql"
+        ))
+        .bind(&selected.consumer)
+        .bind(&selected.consumer_digest)
+        .bind(&selected.provider)
+        .bind(&selected.provider_digest)
+        .bind(&selected.interface_id)
+        .bind(selected.activation_epoch)
+        .fetch_optional(&self.db)
+        .await?)
+    }
+
     pub async fn active_component_binding(
         &self,
         consumer: &str,
