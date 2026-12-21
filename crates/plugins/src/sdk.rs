@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
@@ -28,11 +29,15 @@ pub struct SignedRegistryIndex {
     pub packages: Vec<RegistryPackageEntry>,
 }
 
-pub fn generate_keypair_hex() -> (String, String) {
-    let key = SigningKey::generate(&mut rand_core::OsRng);
-    let priv_hex = hex::encode(key.to_bytes());
+pub fn generate_keypair_hex() -> Result<(String, String)> {
+    let mut secret = Zeroizing::new([0_u8; 32]);
+    getrandom::fill(secret.as_mut()).map_err(|error| {
+        PluginError::InvalidPackage(format!("could not generate signing key: {error}"))
+    })?;
+    let key = SigningKey::from_bytes(&secret);
+    let priv_hex = hex::encode(&secret[..]);
     let pub_hex = hex::encode(key.verifying_key().to_bytes());
-    (priv_hex, pub_hex)
+    Ok((priv_hex, pub_hex))
 }
 
 pub fn parse_signing_key(secret_hex: &str) -> Result<SigningKey> {
@@ -263,7 +268,7 @@ mod tests {
         if let Some(dir) = tmp {
             let plugin_dir = dir.path().join("demo");
             assert!(init_plugin_dir(&plugin_dir, "demo-sdk", "Demo SDK", "vpn").is_ok());
-            let (priv_hex, pub_hex) = generate_keypair_hex();
+            let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
             let key = parse_signing_key(&priv_hex);
             assert!(key.is_ok());
             if let Ok(signing_key) = key {

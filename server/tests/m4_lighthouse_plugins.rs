@@ -27,7 +27,7 @@ fn plugin_dir(name: &str) -> PathBuf {
 }
 
 async fn upload_signed_lighthouse(app: &Application, admin: &app::support::Account, name: &str) {
-    let (priv_hex, pub_hex) = generate_keypair_hex();
+    let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let key = parse_signing_key(&priv_hex).expect("signing key");
     let built = pack_plugin_dir(&plugin_dir(name), Some(&key)).expect("pack plugin");
     let sig_hex = built.signature.expect("signature");
