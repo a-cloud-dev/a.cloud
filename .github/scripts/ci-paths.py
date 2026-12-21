@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import PurePosixPath
 
-GROUPS = frozenset({"app", "editor", "engines", "wasm", "pages"})
+GROUPS = frozenset({"app", "editor", "engines", "office", "wasm", "pages"})
 DOCS = frozenset({"README.md", "CHANGELOG.md"})
 SHARED_NAMES = frozenset({
     "Cargo.lock", "Cargo.toml", "deny.toml", "clippy.toml", "rust-toolchain",
@@ -35,16 +35,26 @@ def for_path(path):
     if len(parts) > 3 and parts[:2] == ("crates", "engines") and parts[2] in PROBES and parts[3] in {"src", "tests"}:
         return {"engines"}
     if len(parts) > 2 and parts[:2] in {("crates", "editor"), ("crates", "engines")}:
-        return {"app", "editor", "engines", "wasm"}
+        selected = {"app", "editor", "engines", "wasm"}
+        return selected if "pdf" in parts or PurePosixPath(path).stem == "pdf" or parts[-1].startswith("pdf_") else selected | {"office"}
     if len(parts) > 2 and parts[0] == "crates" and parts[1] in APP_CRATES and parts[2] in {"src", "tests"}:
         return {"app"}
     if len(parts) > 2 and parts[0] == "server" and parts[1] in {"src", "resources", "tests", "public"}:
         if parts[:3] in {("server", "resources", "views"), ("server", "public", "engine-fonts"), ("server", "src", "config")}:
             return GROUPS
+        office = {"app", "wasm", "office"}
+        if parts[:3] in {("server", "resources", "e2e"), ("server", "resources", "dev")}:
+            name = parts[-1]
+            if name in {"helpers.ts", "00-setup.spec.ts", "drive-journeys.spec.ts"} or name.startswith(
+                ("editor-", "sheet-", "word-", "deck-")
+            ):
+                return {"app", "wasm"} if name.startswith("editor-pdf-") else office
         if any(any(name == region or name.startswith((region + "_", region + "-", region + ".")) for region in EDITOR_REGIONS) for name in parts):
-            return {"app", "wasm"}
-        if parts[:4] in {("server", "resources", "js", "ui"), ("server", "resources", "js", "generated")} or parts[:3] == ("server", "resources", "css"):
-            return {"app", "wasm"}
+            return {"app", "wasm"} if "pdf" in parts or parts[-1].startswith(("pdf_", "pdf-")) else office
+        if parts[:4] in {("server", "resources", "js", "ui"), ("server", "resources", "js", "generated")} or parts[:3] == ("server", "resources", "css") or parts[:5] in {
+            ("server", "resources", "js", "features", "files"), ("server", "resources", "js", "features", "shell"),
+        }:
+            return office
         return {"app"}
     return GROUPS
 

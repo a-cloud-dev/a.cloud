@@ -28,7 +28,27 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(ci.classify([
             "crates/editor/host/src/document.rs", "site/catalog/app.js",
         ]), ci.GROUPS)
-        self.assertEqual(ci.classify(["server/resources/js/features/office/editor.ts"]), {"app", "wasm"})
+        self.assertEqual(ci.classify(["server/resources/js/features/office/editor.ts"]), {"app", "wasm", "office"})
+
+    def test_office_paths_and_pdf_only(self):
+        for path in [
+            "server/resources/e2e/editor-word-comments-drive.spec.ts",
+            "server/resources/e2e/editor-sheet-real.spec.ts",
+            "server/resources/e2e/editor-deck-real.spec.ts",
+            "server/resources/e2e/fixtures/sheet-budget.xlsx",
+            "server/resources/js/features/office/engine/adapters/document/index.ts",
+            "server/resources/js/features/files/BrowserSurface.tsx",
+            "server/resources/js/ui/editor/EditorHost.tsx",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue({"office", "wasm"}.issubset(ci.classify([path])))
+        for path in [
+            "server/resources/e2e/editor-pdf-source-text-drive.spec.ts",
+            "server/resources/js/features/office/engine/adapters/pdf/index.ts",
+            "crates/editor/host/src/pdf.rs",
+        ]:
+            with self.subTest(path=path):
+                self.assertNotIn("office", ci.classify([path]))
 
     def test_lock_shared_and_unknown(self):
         for path in [
@@ -126,6 +146,7 @@ class WorkflowShellTests(unittest.TestCase):
         environment = {
             "PLAN_RESULT": "success", "POLICY_RESULT": "success",
             "PAGES_SELECTED": "true", "PAGES_RESULT": "success",
+            "OFFICE_SELECTED": "false", "OFFICE_RESULT": "skipped",
             "APP_SELECTED": "false", "APP_RESULT": "skipped",
             "EDITOR_SELECTED": "false", "EDITOR_RESULT": "skipped",
             "ENGINES_SELECTED": "false", "ENGINES_RESULT": "skipped",
@@ -137,6 +158,7 @@ class WorkflowShellTests(unittest.TestCase):
             {"PAGES_RESULT": "failure"}, {"PAGES_RESULT": "skipped"}, {"PAGES_RESULT": "cancelled"},
             {"APP_SELECTED": ""}, {"PLAN_RESULT": "failure"}, {"POLICY_RESULT": "failure"},
             {"WASM_SELECTED": "true", "GLUE_RESULT": "failure"},
+            {"OFFICE_SELECTED": "true", "OFFICE_RESULT": "skipped"},
         ]:
             with self.subTest(override=override):
                 self.assertEqual(self.shell("status=0", {**environment, **override}).returncode, 1)
