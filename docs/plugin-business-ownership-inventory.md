@@ -14,7 +14,7 @@ The first property does not imply the second.
 | Calendar / Contacts | Core owns `crates/core/src/{calendar,contacts}/`, `crates/api/src/{calendar,contacts}*.rs`, Laravel handlers and routes in `server/src/routes/web.rs`. CalDAV/CardDAV discovery, collection/resource and scheduling HTTP live in `crates/dav`. | Existing browser routes and DAV clients use the same domain and storage. Shares/notifications, external subscriptions, reminders and database upgrades are attached to core. Removing website routes would leave sync and dependency paths behind. |
 | Mail | Core owns `crates/core/src/mail/`, `crates/api/src/mail*.rs`, `server/src/routes/mail.rs`, web/admin/attachment handlers, and `crates/mail` (SMTP, IMAP, outbound worker and WebMail). `server/src/console/mail_serve.rs` assembles the protocol streams. | Protocol listeners, queue/storage, auth and relay configuration, AI and webmail use native Core. An in-app plugin can't replace SMTP/IMAP startup/lifecycle merely by taking over the browser routes. |
 | Chat / Meet | Core owns `crates/core/src/{chat,calls}/`, DTOs `crates/api/src/{chat,calls}.rs`, `server/src/routes/{chat,meet,rtc}.rs`, and `crates/matrix`. | Matrix compatibility, push and file sharing, HTTP streams, live rooms/guest access and RTC remain native dependencies. Existing integrations must survive moving business ownership, not just the front-end menu. |
-| Forms / GitHub Projects / Paperless | Plugin source moved to plugins main, but exact Core main also still tracks `plugins/{forms,github-projects,paperless-ngx}` (WAT and manifests) with a legacy runtime. | Verify which bundled, installed and CI fixture sources consume the duplicates before removal. Preserve installed ABI and separately migrate signed GitHub Projects capabilities; no silent grants. |
+| Forms / GitHub Projects / Paperless | Plugin source moved to plugins main, but exact Core main also still tracks `plugins/{forms,github-projects,paperless-ngx}` (WAT and manifests) with a legacy runtime. | Verify which bundled, installed and CI fixture sources consume the duplicates before removal. Port useful workflows to the new signed component model; reject obsolete formats and never carry grants forward implicitly. |
 
 There are no tracked WIT files on audited core main and exactly one tracked
 WIT file on audited plugins main. This count excludes experimental branches,
@@ -39,48 +39,37 @@ A shared protocol front door (DAV/SMTP/IMAP/Matrix) may remain platform
 plumbing, but a Calendar policy or Mailbox implementation is not promoted
 to a generic runtime API solely because existing clients need it.
 
-## First compatibility slice: Projects read-only summary
+## First complete cutover slice: independently installed Projects
 
-1. Keep the existing authenticated `GET /projects/{project}/issues/{key}`
-   and its full element/page response, URLs, redirects and status semantics.
-   The summary contract is not a replacement for the issue page. Do not
-   add a public endpoint for the canary.
-2. Upgrade the pinned source in a separately tested native compatibility
-   change. Implement exact-version binding through a generic runtime
-   provider registry: keys are owner, package/interface version and
-   approved artifact/contract identity. Start with one production-shaped
-   statically linked native provider registered outside the generic host,
-   or an approved separately packaged provider only after the actual runtime
-   limit gates pass. Keep Projects-owned WIT and bindings outside Core's
-   generic runtime. Native registration is still not independent deployment.
-3. Exercise an authenticated existing issue-page context with a single
-   same-SDK component consumer. Resolve actor and tenant from the
-   authenticated host and check caller grant and enabled provider at call
-   time; the provider checks current issue/project permissions. The payload
-   remains only key, summary and resolved state, with no supplied actor
-   override or file metadata.
-4. To establish independent deployment, release and test the separately
-   admitted provider against an unchanged host binary. Require activation,
-   disable, reinstall, upgrade/rollback and explicit data-preservation
-   behavior, with deterministic absence/version mismatch, request/host
-   cancellation and bounded execution on the production runtime.
+1. Preserve the authenticated issue-page workflow and access rules. Keep the
+   narrow read-only summary separate from the full issue page. No public
+   canary endpoint and no new server alongside Laravel.
+2. Build the Projects provider and an unrelated consumer independently from
+   plugin-owned contracts. Use the same signed ACPKG admission, exact compiled
+   type checks, scoped explicit approvals and per-call IAM used by third-party
+   plugins. The provider owns its issue-level policy and persistence.
+3. Prove the existing user workflow through the generic integrated runtime on
+   real PostgreSQL, including missing/denied/disabled, grant revocation,
+   tenant isolation, activation with an unchanged Core process, versioned
+   upgrade and rollback, cancellation and hard resource limits. A static
+   native link or a separate experiment is not this proof.
+4. Remove the obsolete corresponding build-time coupling and transition code
+   once the test passes. The global legacy plugin runtime is removed when its
+   required product functions are represented in the supported path; no
+   production-shaped release depends on both engines.
 
-## Compatibility gates
+## Product regression gates
 
-- Actual Laravel HTTP + PostgreSQL: existing issue page success, same
-  response shape/URL, member/outsider and no-change for denied or disabled
-  cases. Run `projects`, `projects_surfaces` and `projects_workflow` suites.
-- Authorized native provider: member, missing/nonmember indistinguishable as
-  applicable, revoke during installation, no out-of-scope fields or side
-  effects; run the Projects `issue_summary_test.rs` provider test.
-- Feature-gated same-path component check: exact signed contract binding,
-  wrong version, inactive provider, deny caller, tenant mismatch, revocation
-  after registration. Verify no per-app contracts are embedded in generic
-  host and no default runtime/admission widening.
-- For later Calendar/Contacts work, keep DAV method semantics, iCal/vCard
-  bytes, ETags, sync tokens, sharing and data migrations under old/new
-  compatibility tests. For Mail, independently gate web, SMTP/IMAP login
-  and delivery/queue retry across upgrade/rollback; an HTTP-only test is
-  insufficient.
+- Actual Laravel HTTP + PostgreSQL: Projects issue page and workflows retain
+  their user-visible capabilities and access semantics. Move coverage from
+  `projects`, `projects_surfaces` and `projects_workflow` onto the new path
+  rather than deleting assertions.
+- Signed provider and consumer: unknown or incompatible signatures and
+  versions, missing/disabled endpoints, actor/tenant mismatch and revocation
+  after registration fail closed, without exposing extra fields or file data.
+- Calendar/Contacts: preserve DAV method, sync and sharing behavior. Mail:
+  verify web, SMTP/IMAP login, queue/delivery retry and state retention across
+  supported releases. Those are product protocol requirements, not an
+  obligation to retain the experimental internal plugin ABI.
 
 Inventory evidence is static source inspection, not a production/deploy test.
