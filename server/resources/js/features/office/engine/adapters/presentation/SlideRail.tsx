@@ -1,8 +1,7 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
 import { CopyIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { ToolbarButton } from '@/ui/kit'
 import { ContextMenu, type MenuEntry } from '@/ui/Menu'
 import { cn } from '@/ui/cn'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
@@ -18,6 +17,16 @@ const DEFAULT_RAIL = 208
 const MAX_RAIL = 340
 const CHROME_PX = 40
 
+type InsertSide = 'before' | 'after'
+type Marker = { slide: number; side: InsertSide }
+
+function insertion(event: DragEvent<HTMLElement>, from: number, over: number): { side: InsertSide; to: number } {
+  const box = event.currentTarget.getBoundingClientRect()
+  const side = event.clientY < box.top + box.height / 2 ? 'before' : 'after'
+  const gap = over + (side === 'after' ? 1 : 0)
+  return { side, to: gap > from ? gap - 1 : gap }
+}
+
 export function SlideRail({ session, readOnly }: AdapterContext) {
   const t = useT()
   const narrow = useIsPhone()
@@ -25,7 +34,8 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
   const view = useDeckView(session)
   const scale = thumbScale(Math.max(120, (narrow ? DEFAULT_RAIL : railWidth) - CHROME_PX), view.slideSize)
   const thumbnails = useRef(new Map<number, HTMLButtonElement>())
-  const [dragFrom, setDragFrom] = useState<number | null>(null)
+  const dragged = useRef<number | null>(null)
+  const [marker, setMarker] = useState<Marker | null>(null)
   const run = (id: string, params: Record<string, unknown> = {}) => runCommand(session, id, params)
   const entries = (index: number): MenuEntry[] => [
     { id: 'new', label: t('office.deck.newSlide'), icon: PlusIcon, disabled: readOnly, onSelect: () => run('slide.new') },
@@ -35,22 +45,42 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
     { id: 'delete', label: t('office.deck.deleteSlide'), icon: Trash2Icon, danger: true, disabled: readOnly || view.slides.length < 2, onSelect: () => run('slide.delete', { index }) },
   ]
   const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.altKey || event.nativeEvent.isComposing) return
+    const direction = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
     const last = view.slides.length - 1
-    const target = event.key === 'ArrowUp' ? Math.max(0, index - 1)
-      : event.key === 'ArrowDown' ? Math.min(last, index + 1)
-        : event.key === 'Home' ? 0
-          : event.key === 'End' ? last : null
+    if ((event.ctrlKey || event.metaKey) && direction !== 0) {
+      event.preventDefault()
+      const target = event.shiftKey ? (direction < 0 ? 0 : last) : Math.max(0, Math.min(last, index + direction))
+      const id = view.slides[index]?.id
+      if (!readOnly && target !== index && id !== undefined) void run('slide.move', { from: index, to: target }).then((ok) => {
+        if (ok) thumbnails.current.get(id)?.focus()
+      })
+      return
+    }
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    const target = direction ? Math.max(0, Math.min(last, index + direction)) : event.key === 'Home' ? 0 : event.key === 'End' ? last : null
     if (target === null) return
     event.preventDefault()
     if (target === index) return
-    void run('slide.go', { index: target }).then((changed) => {
-      if (changed) thumbnails.current.get(target)?.focus()
+    const id = view.slides[target]?.id
+    if (id !== undefined) void run('slide.go', { index: target }).then((ok) => {
+      if (ok) thumbnails.current.get(id)?.focus()
     })
   }
-  const drop = (to: number) => {
-    if (dragFrom !== null && dragFrom !== to && !readOnly) run('slide.move', { from: dragFrom, to })
-    setDragFrom(null)
+  const clearDrag = () => {
+    dragged.current = null
+    setMarker(null)
+  }
+  const handleDrop = (event: DragEvent<HTMLElement>, over: number) => {
+    const id = dragged.current
+    if (id === null || readOnly) return
+    event.preventDefault()
+    const from = view.slides.findIndex((slide) => slide.id === id)
+    if (from >= 0) {
+      const { to } = insertion(event, from, over)
+      if (from !== to) void run('slide.move', { from, to })
+    }
+    clearDrag()
   }
   return (
     <ResizablePane
@@ -70,17 +100,43 @@ export function SlideRail({ session, readOnly }: AdapterContext) {
           <PlusIcon className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{t('office.deck.newSlide')}</span>
         </Button>
-        <ToolbarButton label={t('office.deck.duplicateSlide')} icon={<CopyIcon className="size-4" />} disabled={readOnly} onClick={() => run('slide.duplicate')} />
-        <ToolbarButton label={t('office.deck.deleteSlide')} icon={<Trash2Icon className="size-4" />} disabled={readOnly || view.slides.length < 2} onClick={() => run('slide.delete')} />
       </div>
-      <ol className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-2">
+      <ol role="list" className="min-h-0 flex-1 list-none space-y-2 overflow-y-auto p-2" onDragLeave={(event) => {
+        const to = event.relatedTarget
+        if (!(to instanceof Node) || !event.currentTarget.contains(to)) setMarker(null)
+      }}>
         {view.slides.map((slide, index) => (
-          <li key={slide.id} data-testid={`slide-item-${index}`} draggable={!readOnly} onDragStart={() => setDragFrom(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => drop(index)} onDragEnd={() => setDragFrom(null)}>
+          <li
+            key={slide.id}
+            data-testid={`slide-item-${index}`}
+            data-slide-id={slide.id}
+            data-drop-side={marker?.slide === slide.id ? marker.side : undefined}
+            className="relative select-none"
+            draggable={!readOnly}
+            onDragStart={(event) => {
+              if (readOnly) return
+              dragged.current = slide.id
+              event.dataTransfer.effectAllowed = 'move'
+              event.dataTransfer.setData('text/plain', String(slide.id))
+            }}
+            onDragOver={(event) => {
+              if (dragged.current === null || readOnly) return
+              const from = view.slides.findIndex((candidate) => candidate.id === dragged.current)
+              if (from < 0) return
+              const { side, to } = insertion(event, from, index)
+              event.preventDefault()
+              event.dataTransfer.dropEffect = from === to ? 'none' : 'move'
+              setMarker((current) => from === to ? null : current?.slide === slide.id && current.side === side ? current : { slide: slide.id, side })
+            }}
+            onDrop={(event) => handleDrop(event, index)}
+            onDragEnd={clearDrag}
+          >
+            {marker?.slide === slide.id ? <span aria-hidden className={cn('pointer-events-none absolute inset-x-1 z-10 h-0.5 bg-primary', marker.side === 'before' ? '-top-1' : '-bottom-1')} /> : null}
             <ContextMenu entries={entries(index)} onOpen={() => run('slide.go', { index })}>
               <Button
                 ref={(element) => {
-                  if (element) thumbnails.current.set(index, element)
-                  else thumbnails.current.delete(index)
+                  if (element) thumbnails.current.set(slide.id, element)
+                  else thumbnails.current.delete(slide.id)
                 }}
                 variant="quiet"
                 data-testid={`slide-thumb-${index}`}
