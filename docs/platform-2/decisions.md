@@ -45,3 +45,5 @@ Validate from outside the deployment: HTTPS status and authenticated route, WebS
 | Laravel only | Authenticated traffic enters through Laravel Rust; no second production HTTP listener. Run a deployed standalone integration test without extra orchestration. |
 
 Current experiments demonstrate same-workload WIT linking and a typed no-listener callback through a fresh scoped store. They do not yet demonstrate independent installation, real Projects data, hard resource parity or Laravel adoption.
+
+The verified v2.14 local component linker resolves imports from the components of one workload. The first independent-package trial will use separately verified and installed provider and consumer records, then assemble them into an internal generation-bound execution group. Changing one package rebuilds a candidate group without repackaging the other. Reject missing or ambiguous providers, verify real types before switching authority, keep a previously approved working generation on incompatible upgrade, and invalidate bindings before disable/removal; queued work does not retain authorization. Direct cross-workload automatic linking is not established by this design.

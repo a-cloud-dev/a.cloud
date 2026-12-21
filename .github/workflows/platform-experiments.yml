@@ -58,3 +58,7 @@ jobs:
       - run: ./smoke-native.sh
         env:
           RUSTUP_TOOLCHAIN: '1.99.0'
+      - run: ./smoke-types.sh
+        env:
+          RUSTUP_TOOLCHAIN: '1.99.0'
+      - run: cargo +1.99.0 run --locked --bin resource-bounds
