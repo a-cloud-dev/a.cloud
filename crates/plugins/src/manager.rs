@@ -313,8 +313,10 @@ impl PluginManager {
                 .invoke(worker_url, plugin_id, action, payload, &trust.zone_id)
                 .await;
         }
-        let bridge = HostBridge::new(
-            self.cloud.clone(),
+        let bridge = HostBridge::from_services(
+            self.cloud.plugins.clone(),
+            self.cloud.users.clone(),
+            self.cloud.files.clone(),
             plugin_id.to_owned(),
             actor_user_id,
             guard,

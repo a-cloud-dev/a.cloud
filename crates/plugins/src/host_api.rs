@@ -1,4 +1,4 @@
-use acloud_core::Cloud;
+use acloud_core::{Cloud, files::Files, plugins::Plugins, users::Users};
 use serde_json::{Value, json};
 use wasmtime::{Caller, Extern};
 
@@ -6,7 +6,9 @@ use crate::capability::CapabilityGuard;
 
 #[derive(Clone)]
 pub struct HostBridge {
-    pub(crate) cloud: Cloud,
+    pub(crate) plugins: Plugins,
+    pub(crate) users: Users,
+    pub(crate) files: Files,
     pub(crate) plugin_id: String,
     pub(crate) actor_user_id: Option<i64>,
     pub(crate) guard: CapabilityGuard,
@@ -14,14 +16,35 @@ pub struct HostBridge {
 }
 
 impl HostBridge {
+    /// Legacy Rust construction adapter. The bridge does not retain `cloud`.
     pub fn new(
         cloud: Cloud,
         plugin_id: String,
         actor_user_id: Option<i64>,
         guard: CapabilityGuard,
     ) -> Self {
+        Self::from_services(
+            cloud.plugins.clone(),
+            cloud.users.clone(),
+            cloud.files.clone(),
+            plugin_id,
+            actor_user_id,
+            guard,
+        )
+    }
+
+    pub(crate) fn from_services(
+        plugins: Plugins,
+        users: Users,
+        files: Files,
+        plugin_id: String,
+        actor_user_id: Option<i64>,
+        guard: CapabilityGuard,
+    ) -> Self {
         Self {
-            cloud,
+            plugins,
+            users,
+            files,
             plugin_id,
             actor_user_id,
             guard,
@@ -101,7 +124,7 @@ impl HostBridge {
         let Some(key) = req.get("key").and_then(Value::as_str) else {
             return json!({ "ok": false, "error": "missing key" });
         };
-        match self.cloud.plugins.kv_get(&self.plugin_id, ns, key).await {
+        match self.plugins.kv_get(&self.plugin_id, ns, key).await {
             Ok(value) => json!({ "ok": true, "value": value }),
             Err(error) => json!({ "ok": false, "error": error.to_string() }),
         }
@@ -121,7 +144,6 @@ impl HostBridge {
         let value = req.get("value").cloned().unwrap_or(Value::Null);
         let ttl = req.get("ttlSeconds").and_then(Value::as_i64);
         match self
-            .cloud
             .plugins
             .kv_set(&self.plugin_id, ns, key, &value, ttl)
             .await
@@ -142,7 +164,7 @@ impl HostBridge {
         let Some(key) = req.get("key").and_then(Value::as_str) else {
             return json!({ "ok": false, "error": "missing key" });
         };
-        match self.cloud.plugins.kv_delete(&self.plugin_id, ns, key).await {
+        match self.plugins.kv_delete(&self.plugin_id, ns, key).await {
             Ok(()) => json!({ "ok": true }),
             Err(error) => json!({ "ok": false, "error": error.to_string() }),
         }

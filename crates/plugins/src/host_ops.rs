@@ -23,7 +23,6 @@ impl HostBridge {
         };
         let data = req.get("data").cloned().unwrap_or_else(|| json!({}));
         match self
-            .cloud
             .plugins
             .collection_insert(&self.plugin_id, collection, self.actor_user_id, &data)
             .await
@@ -44,7 +43,6 @@ impl HostBridge {
             return json!({ "ok": false, "error": "missing id" });
         };
         match self
-            .cloud
             .plugins
             .collection_get(&self.plugin_id, collection, id)
             .await
@@ -66,7 +64,6 @@ impl HostBridge {
         };
         let data = req.get("data").cloned().unwrap_or_else(|| json!({}));
         match self
-            .cloud
             .plugins
             .collection_update(&self.plugin_id, collection, id, &data)
             .await
@@ -88,7 +85,6 @@ impl HostBridge {
             return json!({ "ok": false, "error": "missing id" });
         };
         match self
-            .cloud
             .plugins
             .collection_delete(&self.plugin_id, collection, id)
             .await
@@ -107,7 +103,6 @@ impl HostBridge {
         };
         let limit = req.get("limit").and_then(Value::as_i64).unwrap_or(200);
         match self
-            .cloud
             .plugins
             .collection_list(&self.plugin_id, collection, None, limit)
             .await
@@ -139,7 +134,7 @@ impl HostBridge {
             url: req.get("url").and_then(Value::as_str).map(str::to_owned),
             meta_json: req.get("meta").cloned().unwrap_or_else(|| json!({})),
         };
-        match self.cloud.plugins.upsert_entity_link(&link).await {
+        match self.plugins.upsert_entity_link(&link).await {
             Ok(saved) => json!({ "ok": true, "id": saved.id }),
             Err(error) => json!({ "ok": false, "error": error.to_string() }),
         }
@@ -160,7 +155,7 @@ impl HostBridge {
                     .collect()
             })
             .unwrap_or_default();
-        match self.cloud.plugins.list_entity_links(kind, &ids).await {
+        match self.plugins.list_entity_links(kind, &ids).await {
             Ok(rows) => {
                 let links: Vec<Value> = rows
                     .into_iter()
@@ -193,12 +188,7 @@ impl HostBridge {
         let Some(id) = req.get("id").and_then(Value::as_i64) else {
             return json!({ "ok": false, "error": "missing id" });
         };
-        match self
-            .cloud
-            .plugins
-            .delete_entity_link(&self.plugin_id, id)
-            .await
-        {
+        match self.plugins.delete_entity_link(&self.plugin_id, id).await {
             Ok(deleted) => json!({ "ok": true, "deleted": deleted }),
             Err(error) => json!({ "ok": false, "error": error.to_string() }),
         }
@@ -211,7 +201,7 @@ impl HostBridge {
         let Some(user_id) = self.actor_user_id else {
             return json!({ "ok": true, "user": Value::Null });
         };
-        match self.cloud.users.find(user_id).await {
+        match self.users.find(user_id).await {
             Ok(user) => json!({
                 "ok": true,
                 "user": {
@@ -229,7 +219,7 @@ impl HostBridge {
         if self.guard.require_scope("users:read").is_err() {
             return json!({ "ok": false, "error": "missing scope users:read" });
         }
-        match self.cloud.users.list("", 100, 0).await {
+        match self.users.list("", 100, 0).await {
             Ok(rows) => {
                 let users: Vec<Value> = rows
                     .into_iter()
@@ -257,12 +247,12 @@ impl HostBridge {
         };
         let parent_id = match req.get("parentId").and_then(Value::as_i64) {
             Some(id) => id,
-            None => match self.cloud.files.root(user_id).await {
+            None => match self.files.root(user_id).await {
                 Ok(root) => root.node.id,
                 Err(error) => return json!({ "ok": false, "error": error.to_string() }),
             },
         };
-        match self.cloud.files.children(user_id, parent_id).await {
+        match self.files.children(user_id, parent_id).await {
             Ok(entries) => {
                 let files: Vec<Value> = entries
                     .into_iter()
@@ -297,7 +287,6 @@ impl HostBridge {
             .unwrap_or("public");
         let payload = req.get("payload").cloned().unwrap_or_else(|| json!({}));
         match self
-            .cloud
             .plugins
             .enqueue_outbox(&self.plugin_id, zone, event_type, &payload)
             .await
