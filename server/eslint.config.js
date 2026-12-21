@@ -151,6 +151,13 @@ export default tseslint.config(
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   ...[js.configs.recommended, ...tseslint.configs.recommended].map((config) => ({ files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ...config })),
   {
+    files: [
+      'tests/fixtures/lighthouse/github-projects/assets/issue_sidebar.mjs',
+      'tests/fixtures/lighthouse/paperless-ngx/assets/inspector.mjs',
+    ],
+    languageOptions: { globals: { self: 'readonly' } },
+  },
+  {
     files: ['**/*.css'],
     language: 'css/css',
     languageOptions: { tolerant: true },
