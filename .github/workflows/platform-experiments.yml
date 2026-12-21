@@ -78,4 +78,4 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
-      - run: node --test experiments/ui-extension-resolution/resolve.test.mjs
+      - run: node --test experiments/ui-extension-resolution/resolve.test.mjs experiments/ui-extension-resolution/lifecycle.test.mjs
