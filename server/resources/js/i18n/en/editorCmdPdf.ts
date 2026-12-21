@@ -47,4 +47,5 @@ export const enEditorCmdPdf = {
   'editor.cmd.redact.clear': 'Remove Redaction Marks',
   'editor.cmd.page.crop': 'Crop pages',
   'editor.cmd.page.resetCrop': 'Reset crop',
+  'editor.cmd.ocr.scanPlan': 'Plan OCR scan',
 }

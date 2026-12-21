@@ -3,30 +3,42 @@ import { row, seedWorkspace, signIn } from './helpers'
 
 const name = 'ocr-source.pdf'
 const searchable = 'ocr-source-searchable.pdf'
-const phrase = 'HELLO WORLD'
+const phrases = ['HELLO WORLD', 'EXISTING TEXT', 'SECOND PAGE'] as const
 
 async function scan(page: Page) {
-  const jpeg64 = await page.evaluate((text) => {
+  const scans = await page.evaluate((texts) => {
     const canvas = document.createElement('canvas')
     canvas.width = 750
     canvas.height = 225
     const context = canvas.getContext('2d')
     if (!context) throw Error('Canvas unavailable')
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, 750, 225)
-    context.fillStyle = '#000'
-    context.font = '56px sans-serif'
-    context.fillText(text, 60, 110)
-    return canvas.toDataURL('image/jpeg').split(',')[1]
-  }, phrase)
-  const jpeg = Buffer.from(jpeg64, 'base64')
-  const drawing = 'q 250 0 0 75 0 0 cm /Image Do Q'
+    return texts.map((text) => {
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, 750, 225)
+      context.fillStyle = '#000'
+      context.font = '56px sans-serif'
+      context.fillText(text, 60, 110)
+      return canvas.toDataURL('image/jpeg').split(',')[1]
+    })
+  }, [phrases[0], phrases[2]])
+  const imagePage = (contentId: number, imageId: number, encoded: string) => {
+    const jpeg = Buffer.from(encoded, 'base64')
+    const drawing = 'q 250 0 0 75 0 0 cm /Image Do Q'
+    return [
+      Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 75] /Contents ${contentId} 0 R /Resources << /XObject << /Image ${imageId} 0 R >> >> >>`),
+      Buffer.from(`<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`),
+      Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width 750 /Height 225 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`), jpeg, Buffer.from('\nendstream')]),
+    ]
+  }
+  const text = `BT /F1 14 Tf 20 40 Td (${phrases[1]}) Tj ET`
   const objects = [
     Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
-    Buffer.from('<< /Type /Pages /Count 1 /Kids [3 0 R] >>'),
-    Buffer.from('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 75] /Contents 4 0 R /Resources << /XObject << /Image 5 0 R >> >> >>'),
-    Buffer.from(`<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`),
-    Buffer.concat([Buffer.from(`<< /Type /XObject /Subtype /Image /Width 750 /Height 225 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`), jpeg, Buffer.from('\nendstream')]),
+    Buffer.from('<< /Type /Pages /Count 3 /Kids [3 0 R 6 0 R 9 0 R] >>'),
+    ...imagePage(4, 5, scans[0]),
+    Buffer.from('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 75] /Contents 7 0 R /Resources << /Font << /F1 8 0 R >> >> >>'),
+    Buffer.from(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`),
+    Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'),
+    ...imagePage(10, 11, scans[1]),
   ]
   let pdf = Buffer.from('%PDF-1.6\n')
   const xrefs = objects.map((object, index) => {
@@ -34,7 +46,8 @@ async function scan(page: Page) {
     pdf = Buffer.concat([pdf, Buffer.from(`${index + 1} 0 obj\n`), object, Buffer.from('\nendobj\n')])
     return `${String(offset).padStart(10, '0')} 00000 n \n`
   })
-  return Buffer.concat([pdf, Buffer.from(`xref\n0 6\n0000000000 65535 f \n${xrefs.join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`)])
+  const size = objects.length + 1
+  return Buffer.concat([pdf, Buffer.from(`xref\n0 ${size}\n0000000000 65535 f \n${xrefs.join('')}trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`)])
 }
 
 async function upload(page: Page, name: string, buffer: Buffer) {
@@ -77,13 +90,15 @@ test('Drive makes a searchable copy locally without writing the source PDF', asy
   for await (const chunk of stream) chunks.push(chunk)
   expect(writes).toEqual([])
   expect(outbound).toEqual([])
-  await expect(page.getByRole('status').filter({ hasText: 'Downloaded searchable copy' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Downloaded searchable copy' })).toContainText('on 2 pages')
   await page.getByRole('button', { name: 'Back to Files' }).click()
   await page.waitForURL((url) => url.pathname === folder)
   await upload(page, searchable, Buffer.concat(chunks))
   await open(page, searchable)
   await expect(ocr).toHaveCount(0)
   await page.getByRole('button', { name: 'Find', exact: true }).click()
-  await page.getByRole('searchbox', { name: 'Find in document' }).fill(phrase)
-  await expect(page.getByTestId('pdf-find-count')).toHaveText('Match 1 of 1')
+  for (const phrase of phrases) {
+    await page.getByRole('searchbox', { name: 'Find in document' }).fill(phrase)
+    await expect(page.getByTestId('pdf-find-count')).toHaveText('Match 1 of 1')
+  }
 })

@@ -31,7 +31,7 @@ fn disabled(spec: &Spec, doc: Option<&Document>, text: &TextState) -> Option<&'s
         "form.fill" | "form.reset" if doc.form.is_empty() => {
             Some("the document has no form fields")
         }
-        crate::pdf_ocr_copy::RASTER | crate::pdf_ocr_copy::COPY => {
+        crate::pdf_ocr_copy::PLAN | crate::pdf_ocr_copy::RASTER | crate::pdf_ocr_copy::COPY => {
             crate::pdf_ocr_copy::refusal(doc)
         }
         LIST | REPLACE => content_text_refusal(doc),

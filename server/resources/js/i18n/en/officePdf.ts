@@ -74,10 +74,11 @@ export const enOfficePdf = {
   'office.pdf.contentText.inlineKeys': 'Must fit the original line · Enter applies · Esc cancels',
   'office.pdf.ocr.title': 'Make searchable copy',
   'office.pdf.ocr.preparing': 'Preparing scan…',
-  'office.pdf.ocr.recognizing': 'Recognizing text… {progress}%',
+  'office.pdf.ocr.recognizing': 'Page {page}/{total} · {progress}%',
   'office.pdf.ocr.finishing': 'Creating copy…',
-  'office.pdf.ocr.done': 'Downloaded searchable copy ({n} words).',
+  'office.pdf.ocr.done': 'Downloaded searchable copy ({n} words on {pages} pages).',
   'office.pdf.ocr.empty': 'No text recognized. No copy created.',
   'office.pdf.ocr.stale': 'PDF changed. Run recognition again.',
   'office.pdf.ocr.failed': 'Could not create a searchable copy.',
+  'office.pdf.ocr.doneOne': 'Downloaded searchable copy ({n} recognized on 1 page).',
 }
