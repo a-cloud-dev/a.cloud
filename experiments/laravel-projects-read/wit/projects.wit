@@ -1,20 +1,5 @@
 package acloud:projects-read@0.2.0;
 
-interface lookup {
-    record issue-summary {
-        key: string,
-        summary: string,
-        resolved: bool,
-    }
-
-    enum read-error {
-        denied,
-        not-found,
-    }
-
-    read-issue: func(key: string) -> result<issue-summary, read-error>;
-}
-
 world native-consumer {
     import lookup;
     export summarize: func(key: string, sample-rounds: u32) -> tuple<u16, string>;

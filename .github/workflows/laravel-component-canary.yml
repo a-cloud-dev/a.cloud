@@ -54,10 +54,11 @@ jobs:
         run: |
           source_dir="$RUNNER_TEMP/acloud-projects-source"
           git init "$source_dir"
-          git -C "$source_dir" fetch --depth=1 https://github.com/a-cloud-dev/plugins.git 63ed3b2a8b2a005779979e96b86f355f2595ac55
+          git -C "$source_dir" fetch --depth=1 https://github.com/a-cloud-dev/plugins.git 03be5f514e0cab99a5c59805eb07d12e5d0da5e1
           git -C "$source_dir" checkout --detach FETCH_HEAD
-          test "$(git -C "$source_dir" rev-parse HEAD)" = 63ed3b2a8b2a005779979e96b86f355f2595ac55
+          test "$(git -C "$source_dir" rev-parse HEAD)" = 03be5f514e0cab99a5c59805eb07d12e5d0da5e1
           python3 scripts/suite_plugins.py --source "$source_dir"
+          ./experiments/laravel-projects-read/materialize-contract.sh "$source_dir"
           git diff --exit-code -- plugins/native.lock Cargo.toml Cargo.lock
       - name: Test direct Laravel and typed Wasm reads with PostgreSQL
         working-directory: experiments/laravel-projects-read

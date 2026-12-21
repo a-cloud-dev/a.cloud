@@ -4,16 +4,17 @@ Standalone experiment only. No listener, production route, suite pin change, or 
 
 ## Reproduce in a disposable core checkout
 
-The experiment needs a newer native Projects source than the production lock. Materialize the exact merged source snapshot without editing `plugins/native.lock`, the workspace manifest or root Cargo lock. From a disposable checkout of this a.cloud branch:
+The business WIT belongs to the Projects plugin. The Core experiment keeps only the consumer world and its test-only exports. Materialize the exact merged Projects source and the canonical WIT from that source without editing `plugins/native.lock`, the workspace manifest or root Cargo lock. From a disposable checkout of this a.cloud branch:
 
 ```sh
 plugins_dir="$(mktemp -d)"
-plugins_rev=63ed3b2a8b2a005779979e96b86f355f2595ac55
+plugins_rev=03be5f514e0cab99a5c59805eb07d12e5d0da5e1
 git -C "$plugins_dir" init -q
 git -C "$plugins_dir" fetch -q --depth=1 --no-tags https://github.com/a-cloud-dev/plugins.git "$plugins_rev"
 git -C "$plugins_dir" checkout -q --detach FETCH_HEAD
 test "$(git -C "$plugins_dir" rev-parse HEAD)" = "$plugins_rev"
 python3 scripts/suite_plugins.py --source "$plugins_dir"
+./experiments/laravel-projects-read/materialize-contract.sh "$plugins_dir"
 git diff --exit-code -- plugins/native.lock Cargo.toml Cargo.lock
 
 # Set DATABASE_URL to disposable PostgreSQL; the harness creates test databases.
