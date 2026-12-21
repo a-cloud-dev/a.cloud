@@ -5,6 +5,12 @@ on:
     paths:
       - 'experiments/component-bindings/**'
       - 'experiments/embedded-runtime/**'
+      - 'experiments/laravel-runtime-lifecycle/**'
+      - 'server/src/services/component_runtime.rs'
+      - 'crates/core/migrations/1020_component_activation.sql'
+      - 'crates/core/sql/plugins/activate_component.sql'
+      - 'crates/core/src/plugins/components/**'
+      - 'crates/core/tests/component_activation.rs'
       - 'experiments/ui-extension-resolution/**'
       - '.github/workflows/platform-experiments.yml'
   push:
@@ -12,6 +18,12 @@ on:
     paths:
       - 'experiments/component-bindings/**'
       - 'experiments/embedded-runtime/**'
+      - 'experiments/laravel-runtime-lifecycle/**'
+      - 'server/src/services/component_runtime.rs'
+      - 'crates/core/migrations/1020_component_activation.sql'
+      - 'crates/core/sql/plugins/activate_component.sql'
+      - 'crates/core/src/plugins/components/**'
+      - 'crates/core/tests/component_activation.rs'
       - 'experiments/ui-extension-resolution/**'
       - '.github/workflows/platform-experiments.yml'
 
@@ -79,3 +91,41 @@ jobs:
         with:
           node-version: 24
       - run: node --test experiments/ui-extension-resolution/resolve.test.mjs experiments/ui-extension-resolution/lifecycle.test.mjs
+
+  laravel-runtime-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt
+      - run: cargo +1.99.0 fmt --manifest-path experiments/laravel-runtime-lifecycle/Cargo.toml --all -- --check
+      - run: cargo +1.99.0 test --locked --manifest-path experiments/laravel-runtime-lifecycle/Cargo.toml
+
+  component-activation-repository:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: acloud
+          POSTGRES_DB: acloud
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5499:5432
+        options: >-
+          --health-cmd "pg_isready -U acloud -d acloud"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal --component rustfmt
+      - run: python3 scripts/suite_plugins.py
+      - run: cargo +1.99.0 test --locked -p acloud-core --test component_activation
