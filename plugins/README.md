@@ -1,5 +1,7 @@
 # Develop a plugin
 
+The runtime and CLI live in this repository. Maintained extension source belongs in the [plugins repository](https://github.com/a-cloud-dev/plugins); the published catalog and package artifacts belong in the [registry repository](https://github.com/a-cloud-dev/registry). The source fixtures and native dependency pins below remain until their build and test paths have migrated.
+
 From the a.cloud checkout, start with an existing plugin.
 
 ```sh
@@ -21,7 +23,7 @@ The watcher checks the modification time and size of files every 200 ms. It watc
 
 The CLI assembles WAT, checks the package and validates the WebAssembly binary. A successful build replaces `target/dev.acpkg` inside the plugin directory. If a build fails, the previous package stays in place. Correct the error and save again. Stop the watcher with Ctrl+C.
 
-Development packages are unsigned. To run one, upload it to **Admin → Plugin Store** on a local test instance. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](registry/README.md).
+Development packages are unsigned. To run one, upload it to **Admin → Plugin Store** on a local test instance. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](../docs/plugin-registry.md).
 
 ## Work from another repository
 
