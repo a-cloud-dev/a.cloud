@@ -23,6 +23,7 @@ export type EditorAdapter = {
   kind: EngineKind
   queries: Queries
   tabs: readonly string[]
+  ribbonSubgroups?: readonly string[]
   groupOrder?: Readonly<Record<string, readonly string[]>>
   quick: readonly ToolSpec[]
   floating?: readonly string[]
@@ -39,6 +40,7 @@ export type EditorAdapter = {
   extraWidth: number
   panelCommands: Readonly<Record<string, string>>
   parameterPanels?: readonly string[]
+  inputPanelShortcut?: (event: KeyboardEvent, apple: boolean) => string | undefined
   context: readonly string[]
 }
 

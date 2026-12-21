@@ -80,7 +80,12 @@ export function tabEntries(tab: MenuTab, runner: Runner, apple: boolean): MenuEn
 }
 
 export function menuTabs(commands: readonly CommandDescriptor[], adapter: EditorAdapter): MenuTab[] {
-  return buildMenu(commands, adapter.tabs, adapter.groupOrder)
+  const subgroups = adapter.ribbonSubgroups
+  const ribbonCommands = subgroups ? commands.map((command) => {
+    const [tab, , subgroup] = command.location.split('›').map((part) => part.trim())
+    return subgroup && subgroups.includes(subgroup) ? { ...command, location: `${tab} › ${subgroup}` } : command
+  }) : commands
+  return buildMenu(ribbonCommands, adapter.tabs, adapter.groupOrder)
 }
 
 function shownOf(command: CommandDescriptor, runner: Runner): string {

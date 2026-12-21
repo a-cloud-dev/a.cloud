@@ -38,4 +38,20 @@ describe.skipIf(!sheetWasmBuilt)('spreadsheet find and replace', () => {
     expect(await session.query('edit.find', options)).toMatchObject({ count: 1 })
   })
 
+  test('Replace All works without scanning, but rejects a worksheet switch already queued', async () => {
+    const session = await openSheet('sample.csv', 'Alpha')
+    await session.run('home.insertSheet', { name: 'Other' })
+    await session.run('cell.set', { cell: 'A1', input: 'Alpha' })
+    await session.run('sheet.activate', { sheet: 0 })
+    const submitted = findScope(session)
+    const options = { what: 'Alpha', wholeCell: true, matchCase: true, within: 'sheet', all: true } as const
+    const switchPending = session.run('sheet.activate', { sheet: 1 })
+    expect(await replaceInScope(session, submitted, options, 'Omega')).toBeNull()
+    await switchPending
+    expect(await replaceInScope(session, findScope(session), options, 'Omega')).toBe(1)
+    expect(await windowOf<{ formula: string }>(session, {})).toMatchObject({ formula: 'Omega' })
+    await session.run('sheet.activate', { sheet: 0 })
+    expect(await windowOf<{ formula: string }>(session, {})).toMatchObject({ formula: 'Alpha' })
+  })
+
 })

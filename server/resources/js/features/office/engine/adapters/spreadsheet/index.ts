@@ -14,7 +14,8 @@ export const spreadsheetAdapter: EditorAdapter = {
   kind: 'spreadsheet',
   queries: { cell: 'cell.get' },
   tabs: ['Home', 'Insert', 'Formulas', 'Data', 'Review', 'View'],
-  groupOrder: { Home: ['Font', 'Alignment', 'Number', 'Cells', 'Clipboard', 'Editing'] },
+  ribbonSubgroups: ['Find & Select'],
+  groupOrder: { Home: ['Find & Select', 'Font', 'Alignment', 'Number', 'Cells', 'Clipboard', 'Editing'] },
   quick: [
     { id: 'edit.undo', icon: Undo2Icon },
     { id: 'edit.redo', icon: Redo2Icon },

@@ -1,6 +1,7 @@
 import { useReducer, useSyncExternalStore } from 'react'
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react'
 import { Button, IconButton } from '@/ui/Button'
+import { Tabs, TabsList, TabsTrigger } from '@/ui/PanelTabs'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { SidePanelSheet } from '@/ui/editor/chrome/SidePanel'
@@ -21,6 +22,7 @@ type Form = {
   replacement: string
   matchCase: boolean
   wholeCell: boolean
+  showOptions: boolean
   scope: ReturnType<typeof findScope>
   hits: string[] | null
   index: number
@@ -29,20 +31,21 @@ type Form = {
 }
 
 const EMPTY_RESULTS = { scope: null, hits: null, index: -1, feedback: '' }
-const INITIAL: Form = { what: '', replacement: '', matchCase: false, wholeCell: false, busy: false, ...EMPTY_RESULTS }
+const INITIAL: Form = { what: '', replacement: '', matchCase: false, wholeCell: false, showOptions: false, busy: false, ...EMPTY_RESULTS }
 
 function merge(state: Form, change: Partial<Form>): Form {
   return { ...state, ...change }
 }
 
-export function FindReplacePanel({ session, panel, readOnly, collab, onClose }: Props) {
+export function FindReplacePanel({ session, panel, readOnly, collab, setPanel, onClose }: Props) {
   const t = useT()
   const narrow = useIsPhone()
   useSyncExternalStore(session.subscribe, session.getVersion, session.getVersion)
-  const [{ what, replacement, matchCase, wholeCell, hits, scope, index, busy, feedback }, patch] = useReducer(merge, INITIAL)
-  const replaceMode = panel === GRID_REPLACE && !readOnly && !collab
+  const [{ what, replacement, matchCase, wholeCell, showOptions, hits, scope, index, busy, feedback }, patch] = useReducer(merge, INITIAL)
+  const canReplace = !readOnly && !collab
+  const replaceMode = panel === GRID_REPLACE && canReplace
   const options = { what, matchCase, wholeCell, within: 'sheet', all: true } as const
-  const title = t(replaceMode ? 'sheets.find.title' : 'editor.find.title')
+  const title = t(canReplace ? 'sheets.find.title' : 'editor.find.title')
   const current = sameFindScope(scope, findScope(session))
   const count = current ? hits?.length ?? 0 : 0
 
@@ -65,11 +68,12 @@ export function FindReplacePanel({ session, panel, readOnly, collab, onClose }: 
   }
 
   const perform = async (direction: 1 | -1, replace = false) => {
-    if (!what || busy || (replace && (!replaceMode || !count))) return
+    if (!what || busy || (replace && !replaceMode)) return
+    const submitted = findScope(session)
     patch({ busy: true, feedback: '' })
     try {
       if (replace) {
-        const replaced = await replaceInScope(session, scope, options, replacement)
+        const replaced = await replaceInScope(session, submitted, options, replacement)
         if (replaced === null) {
           patch({ ...EMPTY_RESULTS, feedback: t('office.grid.findFailed') })
           return
@@ -101,6 +105,14 @@ export function FindReplacePanel({ session, panel, readOnly, collab, onClose }: 
         <h2 className="text-base font-semibold">{title}</h2>
         <IconButton small icon={XIcon} label={t('sheets.find.close')} onClick={onClose} />
       </div>
+      {canReplace ? (
+        <Tabs value={replaceMode ? GRID_REPLACE : GRID_FIND} onValueChange={(value) => setPanel?.(value)}>
+          <TabsList aria-label={title} className="w-full">
+            <TabsTrigger className="flex-1" value={GRID_FIND}>{t('sheets.find.find')}</TabsTrigger>
+            <TabsTrigger className="flex-1" value={GRID_REPLACE}>{t('sheets.find.replaceOne')}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      ) : null}
       <p className="text-sm text-muted-foreground">{t('office.grid.findScope')}</p>
       <TextField autoFocus label={t('sheets.find.find')} value={what} readOnly={busy} onChange={(event) => {
         patch({ what: event.target.value, ...EMPTY_RESULTS })
@@ -110,14 +122,18 @@ export function FindReplacePanel({ session, panel, readOnly, collab, onClose }: 
       {replaceMode ? <TextField label={t('sheets.find.replace')} value={replacement} readOnly={busy} onChange={(event) => {
         patch({ replacement: event.target.value, feedback: '' })
       }} /> : null}
-      <Checkbox label={t('sheets.find.matchCase')} checked={matchCase} disabled={busy} onChange={(event) => { patch({ matchCase: event.target.checked, ...EMPTY_RESULTS }) }} />
-      <Checkbox label={t('sheets.find.whole')} checked={wholeCell} disabled={busy} onChange={(event) => { patch({ wholeCell: event.target.checked, ...EMPTY_RESULTS }) }} />
-      <div className="flex items-center gap-1">
-        <IconButton small icon={ArrowUpIcon} label={t('sheets.find.previous')} disabled={!what || busy} onClick={() => void perform(-1)} />
-        <IconButton small icon={ArrowDownIcon} label={t('sheets.find.next')} disabled={!what || busy} onClick={() => void perform(1)} />
-        <p role="status" className="ml-1 text-sm text-muted-foreground">{feedback || (!current || hits === null ? '' : count === 0 ? t('sheets.find.noMatch') : t('sheets.find.count', { n: count }))}</p>
+      <Button variant="text" compact icon={showOptions ? ChevronUpIcon : ChevronDownIcon} className="self-start" aria-expanded={showOptions} disabled={busy} onClick={() => patch({ showOptions: !showOptions })}>{t('office.grid.findOptions')}</Button>
+      {showOptions ? (
+        <div className="flex flex-col gap-2">
+          <Checkbox label={t('sheets.find.matchCase')} checked={matchCase} disabled={busy} onChange={(event) => { patch({ matchCase: event.target.checked, ...EMPTY_RESULTS }) }} />
+          <Checkbox label={t('sheets.find.whole')} checked={wholeCell} disabled={busy} onChange={(event) => { patch({ wholeCell: event.target.checked, ...EMPTY_RESULTS }) }} />
+        </div>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button variant={replaceMode ? 'outlined' : 'filled'} compact disabled={!what || busy} onClick={() => void perform(1)}>{t('editor.cmd.edit.findNext')}</Button>
+        {replaceMode ? <Button variant="filled" compact disabled={!what || busy} onClick={() => void perform(1, true)}>{t('sheets.find.replaceAll')}</Button> : null}
       </div>
-      {replaceMode ? <Button variant="outlined" compact disabled={busy || count === 0} onClick={() => void perform(1, true)}>{t('sheets.find.replaceAll')}</Button> : null}
+      <p role="status" className="text-sm text-muted-foreground">{feedback || (!current || hits === null ? '' : count === 0 ? t('sheets.find.noMatch') : t('sheets.find.count', { n: count }))}</p>
     </ResizablePane>
   )
   return narrow ? <SidePanelSheet label={title} open onOpenChange={(open) => { if (!open) onClose() }}>{pane}</SidePanelSheet> : pane

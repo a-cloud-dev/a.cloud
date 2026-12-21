@@ -48,6 +48,13 @@ describe.skipIf(!sheetWasmBuilt)('the grid adapter on the real gridcraft engine'
     entryFor(bold, runner(false), false)
   })
 
+  test('Home groups the native Find and Replace commands under Find & Select', () => {
+    const home = menuTabs(session.commands(), spreadsheetAdapter).find(({ name }) => name === 'Home')
+    const find = home?.groups.find(({ name }) => name === 'Find & Select')
+    expect(find?.commands.map(({ id }) => id)).toEqual(expect.arrayContaining(['edit.find', 'edit.replace']))
+    expect(home?.groups[0]).toBe(find)
+  })
+
   test('read only blocks commands that change the workbook and keeps the rest', () => {
     const commands = session.commands()
     const bold = commands.find((c) => c.id === 'home.bold')

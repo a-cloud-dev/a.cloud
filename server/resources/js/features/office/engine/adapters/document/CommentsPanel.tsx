@@ -6,6 +6,7 @@ import { Drawer } from '@/ui/Drawer'
 import { TextareaField } from '@/ui/Fields'
 import { ResizablePane } from '@/ui/ResizablePane'
 import type { AdapterContext } from '@/ui/editor/adapter'
+import { isApplePlatform } from '@/ui/hooks/platform'
 import { useNarrow } from '@/ui/editor/chrome/SidePanel'
 import { useEngineQuery } from '@/ui/hooks/useEngineQuery'
 import { recordOf } from '@/ui/editor/model/formatState'
@@ -28,13 +29,15 @@ function update(state: State, patch: Partial<State>): State {
   return { ...state, ...patch }
 }
 
-export function CommentsPanel({ session, readOnly, collab, onClose }: AdapterContext & { onClose: () => void }) {
+export function CommentsPanel({ session, readOnly, collab, panel, setPanel, onClose }: AdapterContext & { onClose: () => void }) {
   const t = useT()
   const narrow = useNarrow()
   const view = useSyncExternalStore(session.subscribe, session.view, session.view)
   const { revision } = useSyncExternalStore(session.subscribe, session.state, session.state)
   const [{ text, write, listing }, patch] = useReducer(update, { text: '', write: 'idle', listing: { kind: 'loading' } })
   const writable = !readOnly && !collab
+  const composing = writable && panel === 'comments-compose'
+  const apple = isApplePlatform()
   const canWrite = writable && write !== 'posting' && view.selection.length > 0
   useEngineQuery(session, 'review.comments', revision, (result) => {
     patch({ listing: Array.isArray(result) ? { kind: 'ready', comments: readComments(result) } : { kind: 'failed' } })
@@ -49,6 +52,7 @@ export function CommentsPanel({ session, readOnly, collab, onClose }: AdapterCon
         return
       }
       patch({ text: '', write: 'idle' })
+      setPanel?.('comments')
     } catch {
       patch({ write: 'failed' })
     }
@@ -60,12 +64,32 @@ export function CommentsPanel({ session, readOnly, collab, onClose }: AdapterCon
         <h2 className="text-base font-semibold">{title}</h2>
         {!narrow ? <IconButton small icon={XIcon} label={t('editor.find.close')} onClick={onClose} /> : null}
       </div>
-      {writable ? (
+      {composing ? (
         <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-          <TextareaField label={t('editor.comments.compose')} rows={3} maxLength={4000} value={text} disabled={!canWrite} onChange={(event) => patch({ text: event.target.value })} />
+          <TextareaField
+            label={t('editor.comments.compose')}
+            helper={t(apple ? 'editor.comments.postMac' : 'editor.comments.postCtrl')}
+            rows={3}
+            maxLength={4000}
+            autoFocus={canWrite}
+            value={text}
+            disabled={!canWrite}
+            onChange={(event) => patch({ text: event.target.value })}
+            onKeyDown={(event) => {
+              const mod = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+              if (!mod || event.altKey || event.shiftKey || event.key !== 'Enter' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+              event.preventDefault()
+              if (!event.repeat) void submit()
+            }}
+          />
           {view.selection.length === 0 ? <p className="text-sm text-muted-foreground">{t('editor.comments.select')}</p> : null}
-          <Button type="submit" variant="filled" compact disabled={!canWrite || !text.trim()}>{t('editor.comments.post')}</Button>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outlined" compact disabled={write === 'posting'} onClick={() => { patch({ text: '', write: 'idle' }); setPanel?.('comments') }}>{t('editor.comments.cancel')}</Button>
+            <Button type="submit" variant="filled" compact disabled={!canWrite || !text.trim()}>{t('editor.comments.post')}</Button>
+          </div>
         </form>
+      ) : writable ? (
+        <Button type="button" variant="outlined" compact onClick={() => setPanel?.('comments-compose')}>{t('editor.cmd.review.newComment')}</Button>
       ) : <p className="text-sm text-muted-foreground">{t('editor.comments.readOnly')}</p>}
       {listing.kind === 'failed' || write === 'failed' ? <p role="alert" className="text-sm text-muted-foreground">{t('editor.comments.error')}</p> : null}
       {listing.kind === 'loading' ? <p role="status" className="text-sm text-muted-foreground">{t('editor.comments.loading')}</p> : null}

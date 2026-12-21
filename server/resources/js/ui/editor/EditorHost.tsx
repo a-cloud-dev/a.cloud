@@ -77,7 +77,19 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const page = pageAtOffset(layout, box.top + box.height / 3) + 1
   const context = { session, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel }
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="engine-editor">
+    <div
+      className="flex h-full min-h-0 flex-col bg-background text-foreground"
+      data-testid="engine-editor"
+      onKeyDownCapture={(event) => {
+        if (event.target !== inputRef.current || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !adapter.inputPanelShortcut) return
+        const command = adapter.inputPanelShortcut(event.nativeEvent, apple)
+        const target = command === undefined ? undefined : adapter.panelCommands[command]
+        if (target === undefined) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!readOnly && !collab && session.commands().some((candidate) => candidate.id === command && candidate.enabled)) setPanel(target)
+      }}
+    >
       {trapped ? (
         <div className="flex items-center gap-3 px-3 py-2">
           <div className="min-w-0 flex-1"><Callout tone="warning">{labels.trapped}</Callout></div>

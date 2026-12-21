@@ -1,7 +1,8 @@
 export const enOfficeDeck = {
   'office.deck.slides': 'Slides',
   'office.deck.sorter': 'Slide sorter',
-  'office.deck.sorter.description': 'Select a slide to reorder it or open it in the editor.',
+  'office.deck.sorter.description': 'Drag slides to reorder them. Double-click a slide to return to editing.',
+  'office.deck.normalView': 'Normal',
   'office.deck.sorter.close': 'Close slide sorter',
   'office.deck.sorter.earlier': 'Move earlier',
   'office.deck.sorter.later': 'Move later',

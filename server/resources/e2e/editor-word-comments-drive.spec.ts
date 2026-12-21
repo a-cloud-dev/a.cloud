@@ -25,18 +25,37 @@ test('Drive stores a native Word comment and the Review pane reopens it', async 
   await page.keyboard.press('Home')
   await page.keyboard.press('Shift+End')
   await expect(page.getByTestId('engine-selection').first()).toBeVisible()
-  await page.getByRole('tab', { name: 'Review', exact: true }).click()
+  const review = page.getByRole('tab', { name: 'Review', exact: true })
+  const composer = page.getByRole('textbox', { name: 'Write a comment' })
+  const close = page.getByRole('button', { name: 'Close', exact: true })
+  await review.click()
   await page.getByRole('button', { name: 'New Comment', exact: true }).click()
+  await expect(composer).toBeFocused()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(composer).toHaveCount(0)
+  await close.click()
+  await expect(page.getByTestId('engine-input')).toBeFocused()
+
+  await page.mouse.click(frame.x + 90, frame.y + 100, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'New Comment', exact: true }).click()
+  await expect(composer).toBeFocused()
+  await close.click()
+  const mac = await page.evaluate(() => /Mac/i.test(navigator.platform))
+  await page.keyboard.press(mac ? 'Meta+Alt+a' : 'Control+Alt+m')
+  await expect(composer).toBeFocused()
   const comment = 'Please check the wording.'
-  await page.getByRole('textbox', { name: 'Write a comment' }).fill(comment)
+  await composer.fill(comment)
+  await composer.press('Enter')
+  await expect(composer).toHaveValue(comment + '\n')
   const [saved] = await Promise.all([
     page.waitForResponse((response) =>
       new URL(response.url()).pathname === `${office}/bytes` && response.request().method() === 'PUT',
       { timeout: 30_000 },
     ),
-    page.getByRole('button', { name: 'Post comment', exact: true }).click(),
+    composer.press(mac ? 'Meta+Enter' : 'Control+Enter'),
   ])
   expect(saved.ok()).toBe(true)
+  await expect(composer).toHaveCount(0)
   const response = await page.request.get(`/files/${office.split('/').pop()}/content`)
   expect(response.ok()).toBe(true)
   const path = testInfo.outputPath('word-comments.docx')
@@ -49,4 +68,5 @@ test('Drive stores a native Word comment and the Review pane reopens it', async 
   await page.getByRole('tab', { name: 'Review', exact: true }).click()
   await page.getByRole('button', { name: 'Show Comments', exact: true }).click()
   await expect(page.getByText(comment, { exact: true })).toBeVisible()
+  await expect(composer).toHaveCount(0)
 })

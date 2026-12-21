@@ -41,7 +41,8 @@ test('Drive preserves a native slide transition after sorting and reopening', as
   await expect(panel.getByLabel('Duration (ms)')).toHaveValue('1370')
 
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Slide sorter', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
+  await page.getByRole('toolbar').getByRole('button', { name: 'Slide sorter', exact: true }).click()
   const sorter = page.getByRole('region', { name: 'Slide sorter' })
   await expect(sorter).toBeVisible()
   await expect(page.getByTestId('engine-canvas')).toHaveCount(0)
@@ -55,14 +56,22 @@ test('Drive preserves a native slide transition after sorting and reopening', as
   ])
   expect(reordered.ok()).toBe(true)
   await expect(sorter.getByRole('button', { name: 'Slide 1', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await sorter.getByRole('button', { name: 'Open slide', exact: true }).click()
+  const third = sorter.getByRole('button', { name: 'Slide 3', exact: true })
+  const [dragSaved] = await Promise.all([
+    page.waitForResponse((response) => /\/office\/\d+\/bytes$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT'),
+    sorter.getByRole('button', { name: 'Slide 1', exact: true }).dragTo(third),
+  ])
+  expect(dragSaved.ok()).toBe(true)
+  await expect(third).toHaveAttribute('aria-pressed', 'true')
+  await third.dblclick()
   await expect(sorter).toBeHidden()
   await expect(page.getByTestId('engine-canvas')).toBeVisible()
+  await expect(page.getByTestId('engine-status-slide')).toContainText('Slide 3 of')
 
   await page.getByRole('button', { name: 'Back to Files' }).click()
   await page.waitForURL((url) => url.pathname === folder)
   await row(page, name).getByRole('button', { name, exact: true }).click()
-  await page.getByTestId('slide-thumb-0').click()
+  await page.getByTestId('slide-thumb-2').click()
   await page.getByRole('button', { name: 'Slide transition', exact: true }).click()
   await expect(control('Effect')).toHaveText('Push')
   await expect(panel.getByLabel('Duration (ms)')).toHaveValue('1370')

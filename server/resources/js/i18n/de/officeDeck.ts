@@ -3,7 +3,8 @@ import type { enOfficeDeck } from '../en/officeDeck'
 export const deOfficeDeck: Record<keyof typeof enOfficeDeck, string> = {
   'office.deck.slides': 'Folien',
   'office.deck.sorter': 'Foliensortierung',
-  'office.deck.sorter.description': 'Wähle eine Folie aus, um sie zu verschieben oder im Editor zu öffnen.',
+  'office.deck.sorter.description': 'Ziehe Folien an die gewünschte Position. Doppelklick öffnet die Folie im Editor.',
+  'office.deck.normalView': 'Normalansicht',
   'office.deck.sorter.close': 'Foliensortierung schließen',
   'office.deck.sorter.earlier': 'Nach vorne',
   'office.deck.sorter.later': 'Nach hinten',

@@ -25,10 +25,14 @@ export const documentAdapter: EditorAdapter = {
   zoom: { min: 0.25, max: 3, steps: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3], initial: 1, phone: 0.5 },
   checked,
   parameterPanels: ['review.newComment'],
-  panelCommands: { 'review.newComment': 'comments', 'review.comments': 'comments', 'references.toc': 'contents', 'edit.findReplace': 'replace', 'edit.find': 'find', 'edit.advancedFind': 'find' },
-  context: ['format.bold', 'format.italic', 'format.underline', 'edit.findReplace'],
+  panelCommands: { 'review.newComment': 'comments-compose', 'review.comments': 'comments', 'references.toc': 'contents', 'edit.findReplace': 'replace', 'edit.find': 'find', 'edit.advancedFind': 'find' },
+  inputPanelShortcut: (event, apple) => {
+    const mod = apple ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+    return mod && event.altKey && !event.shiftKey && event.code === (apple ? 'KeyA' : 'KeyM') ? 'review.newComment' : undefined
+  },
+  context: ['format.bold', 'format.italic', 'format.underline', 'edit.findReplace', 'review.newComment'],
   Header: Ruler,
   tabExtras: { Home: StylesControls, View: ViewControls },
   extraWidth: 416,
-  Panel: (props) => props.panel === 'contents' ? createElement(ContentsPanel, props) : props.panel === 'comments' ? createElement(CommentsPanel, props) : createElement(FindReplacePanel, props),
+  Panel: (props) => props.panel === 'contents' ? createElement(ContentsPanel, props) : props.panel.startsWith('comments') ? createElement(CommentsPanel, props) : createElement(FindReplacePanel, props),
 }

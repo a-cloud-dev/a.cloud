@@ -1,8 +1,19 @@
 import { describe, expect, test } from 'vitest'
 import { corpusBytes, openWordBytes, wasmBuilt } from '@/ui/editor/testing/realEngine'
 import { readComments } from './CommentsPanel'
+import { documentAdapter } from './index'
 
 describe.skipIf(!wasmBuilt)('native Word comments', () => {
+  test('only the platform-specific Word shortcut enters comment compose', () => {
+    const chord = (code: string, ctrlKey: boolean, metaKey: boolean, shiftKey = false) => ({ code, ctrlKey, metaKey, altKey: true, shiftKey }) as KeyboardEvent
+    const action = documentAdapter.inputPanelShortcut
+    expect(action?.(chord('KeyM', true, false), false)).toBe('review.newComment')
+    expect(action?.(chord('KeyA', false, true), true)).toBe('review.newComment')
+    expect(action?.(chord('KeyM', false, true), true)).toBeUndefined()
+    expect(action?.(chord('KeyM', true, false, true), false)).toBeUndefined()
+    expect(documentAdapter.panelCommands['review.comments']).not.toBe(documentAdapter.panelCommands['review.newComment'])
+  })
+
   test('adds a comment to selected text and reopens it from DOCX bytes', async () => {
     const name = 'doc-default.docx'
     const session = await openWordBytes(name, await corpusBytes(name))

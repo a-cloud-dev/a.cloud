@@ -20,7 +20,7 @@ export const presentationAdapter: EditorAdapter = {
   zoom: { min: 0.5, max: 2, steps: [0.5, 0.75, 1, 1.25, 1.5, 2], initial: 1, phone: 1 },
   checked: () => undefined,
   tabExtras: { Insert: DrawControls, View: PresentControls },
-  extraWidth: 160,
+  extraWidth: 232,
   panelCommands: {},
   context: ['edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete'],
   Canvas: SlideCanvas,

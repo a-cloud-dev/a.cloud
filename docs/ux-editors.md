@@ -12,6 +12,18 @@ Open a workbook from Files, navigate cells and sheets, enter values or formulas,
 
 Open a presentation from Files, select and edit slides, discover presentation controls, save changes and return to Files. Presenting should provide a clear way back to editing.
 
+## Office workflow references
+
+Match the action sequence and entry points from Microsoft Office using a.cloud controls. Do not copy Office branding or introduce a second workflow for the same action.
+
+| Workflow | Reference path | What the Drive test should prove |
+| --- | --- | --- |
+| Review a document | Select text, then Review → New Comment or the comment shortcut. Focus the draft and post explicitly; Enter alone inserts a newline. [Word reference](https://support.microsoft.com/en-us/word/using-modern-comments-in-word) | The reopened DOCX contains the comment and its text anchor. |
+| Find and replace cell values | Home → Find & Select, or Ctrl+F / Ctrl+H. Enter the search and replacement, then apply directly; advanced options are initially collapsed. [Excel reference](https://support.microsoft.com/en-us/excel/get-started/find-or-replace-text-and-numbers-on-a-worksheet) | The reopened XLSX has the replacements in the intended worksheet and no changes to adjacent data. |
+| Reorder slides | View → Slide Sorter. Move a thumbnail directly and return to the slide for editing. [PowerPoint reference](https://support.microsoft.com/en-us/powerpoint/training/choose-the-right-view-for-the-task-in-powerpoint) | The reopened PPTX has the new slide order, and transitions remain with their slides. |
+
+For each workflow the test starts in Drive, persists the native file, and reopens it. Browser-only engine fixtures are useful for fast checks but do not replace authenticated Drive tests.
+
 ## PDF editor
 
 Open a PDF from Files, navigate pages, discover available tools and save changes. Returning to Files should preserve edits and make save failures visible.
