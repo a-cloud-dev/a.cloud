@@ -1,8 +1,8 @@
-# a.cloud Signed Plugin Registry
+# Publishing a signed plugin registry
 
 A plugin registry is a static HTTPS directory serving signed `.acpkg` archives alongside `index.json` and `index.json.sig` (detached hex-encoded Ed25519 signature).
 
-For local iteration, use [the plugin watcher](../README.md).
+The [official catalog](https://github.com/a-cloud-dev/registry) is hosted and maintained separately from a.cloud. The application contains the consumer, trust checks and CLI, not a local mirror. The index contract used by this release is implemented in [the registry client](../crates/plugins/src/registry.rs). For local iteration, use [the plugin watcher](../plugins/README.md).
 
 ## Build and Publish
 
@@ -10,12 +10,9 @@ For local iteration, use [the plugin watcher](../README.md).
 cargo plugin keygen --out ./registry-keys
 
 mkdir -p ./dist/packages
-for dir in ../plugins/plugins/paperless-ngx ../plugins/plugins/github-projects ../plugins/plugins/forms; do
-  id=$(basename "$dir")
-  cargo plugin build "$dir" \
-    --out "./dist/packages/${id}-1.0.0.acpkg" \
-    --key ./registry-keys/signing.key
-done
+cargo plugin build /path/to/your/plugin \
+  --out ./dist/packages/your-plugin-1.0.0.acpkg \
+  --key ./registry-keys/signing.key
 
 cargo plugin publish ./dist/packages \
   --out ./dist/index.json \
