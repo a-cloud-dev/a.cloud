@@ -47,3 +47,40 @@ also has an async timeout and cancel wake. Those drop the local operation
 future, but the test does not prove that PostgreSQL has stopped an already
 dispatched statement. There are no linked guest providers in this fixture;
 the bound is not yet demonstrated during wash's linked-provider startup.
+
+## Matched warm read timings (opt-in)
+
+After materializing the same suite source and building the exact guest with
+`smoke-wasm.sh`, run the existing authorized-read test with captured output
+disabled:
+
+```sh
+export PROJECTS_CANARY_COMPONENT=/absolute/path/to/acloud-laravel-projects-guest.wasm
+PROJECTS_CANARY_BENCH=1 cargo test --locked --features wasm-canary \
+  --test authorized_read -- --nocapture
+```
+
+The timing mode shares the disposable PostgreSQL database, issue, viewer, RPC
+contract, and bounded Wasm invocation with the authorization test. It runs
+12 warm-up pairs then 100 timed requests for each backend, serialized, with
+alternating backend order. Each response must be HTTP 200 with exactly the same
+JSON; the assertion happens after timing. Nearest-rank p50, p95 and p99 cover the
+in-process Laravel test request, native IAM/database read, and response
+production; the Wasm case includes the typed bridge and a fresh bounded store.
+They exclude database provisioning, guest compilation, network listening, and
+the real deployment login flow. This is a local matched microbenchmark, not a
+production or concurrent-load measurement.
+
+Initial local run on bounded canary `e549761d` (Rust 1.99.0, unoptimized
+test and Wasm dev profiles with debug info disabled, PostgreSQL 17.12 loopback
+with 16 MB shared buffers, Linux 6.18.64 x86_64, AMD EPYC 7763 and nine visible
+logical CPUs):
+
+| Backend | Samples | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 100 | 6.904 ms | 18.416 ms | 23.862 ms |
+| Bounded embedded WIT | 100 | 10.586 ms | 35.330 ms | 48.550 ms |
+
+The aggregate median difference was 3.682 ms in this one run. These figures
+do not establish production latency, scalability, guest-language overhead, or
+release-build parity.

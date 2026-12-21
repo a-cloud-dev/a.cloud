@@ -322,15 +322,21 @@ async fn authenticated_projects_read_rechecks_scope_membership_zone_and_app() ->
             guest,
             instance: tokio::sync::OnceCell::new(),
         });
-        let result = check_requests(
-            &cloud,
-            Backend::Wasm(runtime.clone()),
-            &owner,
-            &viewer,
-            &outsider,
-            project_id,
-            &key,
-        )
+        let result = async {
+            if std::env::var_os("PROJECTS_CANARY_BENCH").as_deref() == Some("1".as_ref()) {
+                matched_benchmark(&cloud, &runtime, &viewer, &key).await;
+            }
+            check_requests(
+                &cloud,
+                Backend::Wasm(runtime.clone()),
+                &owner,
+                &viewer,
+                &outsider,
+                project_id,
+                &key,
+            )
+            .await
+        }
         .await;
         let result = if result.is_ok() {
             check_store_budgets(&runtime, viewer.0, &key).await
@@ -453,6 +459,50 @@ async fn check_requests(
         )
         .await?;
     Ok(())
+}
+
+#[cfg(feature = "wasm-canary")]
+async fn matched_benchmark(
+    cloud: &Cloud,
+    runtime: &std::sync::Arc<RuntimeLifecycle>,
+    viewer: &FixtureAccount,
+    key: &str,
+) {
+    const WARM: usize = 12;
+    const TIMED: usize = 100;
+    let native = app(
+        Backend::Native(runtime.reader.clone()),
+        cloud.users.clone(),
+        "vpn",
+    );
+    let wasm = app(Backend::Wasm(runtime.clone()), cloud.users.clone(), "vpn");
+    let path = format!("/_canary/issues/{key}");
+    let expected = json!({"key": key, "summary": "Visible generated issue", "resolved": false});
+    let mut samples = [Vec::with_capacity(TIMED), Vec::with_capacity(TIMED)];
+    for round in 0..(WARM + TIMED) {
+        for offset in 0..2 {
+            let mode = (round + offset) % 2;
+            let selected = if mode == 0 { &native } else { &wasm };
+            let started = std::time::Instant::now();
+            let response = selected.get(&path).acting_as(viewer).await;
+            let nanos = started.elapsed().as_nanos();
+            response.assert_ok().assert_exact_json(&expected);
+            if round >= WARM {
+                samples[mode].push(nanos);
+            }
+        }
+    }
+    for (name, values) in ["native", "embedded-typed"].into_iter().zip(&mut samples) {
+        values.sort_unstable();
+        let pct = |percent: usize| values[(percent * values.len()).div_ceil(100) - 1];
+        println!(
+            "matched warm {name}: n={} p50={}ns p95={}ns p99={}ns",
+            values.len(),
+            pct(50),
+            pct(95),
+            pct(99),
+        );
+    }
 }
 
 #[cfg(feature = "wasm-canary")]
