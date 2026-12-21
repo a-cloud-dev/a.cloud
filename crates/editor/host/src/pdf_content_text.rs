@@ -79,6 +79,16 @@ fn same_coordinates<const N: usize>(a: [f64; N], b: [f64; N]) -> bool {
         .all(|(a, b)| a.is_finite() && b.is_finite() && (a - b).abs() <= 0.02)
 }
 
+fn fits_source_rect(inner: [f64; 4], outer: [f64; 4]) -> bool {
+    inner.into_iter().all(f64::is_finite)
+        && inner[0] < inner[2]
+        && inner[1] < inner[3]
+        && inner[0] >= outer[0] - 0.02
+        && inner[1] >= outer[1] - 0.02
+        && inner[2] <= outer[2] + 0.02
+        && inner[3] <= outer[3] + 0.02
+}
+
 fn overlaps(a: [f64; 4], b: [f64; 4]) -> bool {
     a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
@@ -91,12 +101,8 @@ fn verify_replacement(
     if bytes.len() > MAX_BYTES || !bytes.starts_with(b"%PDF-") {
         return Err("unsupported PDF input".into());
     }
-    if !simple_text(source.text)
-        || !simple_text(replacement)
-        || source.text.len() != replacement.len()
-        || source.text == replacement
-    {
-        return Err("only a changed, equal-length printable ASCII line is supported".into());
+    if !simple_text(source.text) || !simple_text(replacement) || source.text == replacement {
+        return Err("only a changed, printable ASCII line is supported".into());
     }
     let mut session = Session::new();
     session.set_javascript(false);
@@ -142,7 +148,14 @@ fn verify_replacement(
 
     let mut expected = before;
     expected[source.line].text = replacement.to_owned();
-    verify_reopened(bytes, source.page, page_count, annotation_count, &expected)
+    verify_reopened(
+        bytes,
+        source.page,
+        page_count,
+        annotation_count,
+        source.line,
+        &expected,
+    )
 }
 
 fn verify_reopened(
@@ -150,6 +163,7 @@ fn verify_reopened(
     page: usize,
     page_count: usize,
     annotation_count: usize,
+    edited_line: usize,
     expected: &[TextLine],
 ) -> Result<(), String> {
     let mut check = Session::new();
@@ -163,16 +177,26 @@ fn verify_reopened(
         || pdf.info.pages.len() != page_count
         || pdf.info.annotations.len() != annotation_count
         || after.len() != expected.len()
-        || after.iter().zip(expected).any(|(new, old)| {
-            new.text != old.text
-                || new.base_font != old.base_font
-                || new.font != old.font
-                || new.decodable != old.decodable
-                || new.color != old.color
-                || (new.size - old.size).abs() > 0.02
-                || !same_coordinates(new.rect, old.rect)
-                || !same_coordinates(new.baseline(), old.baseline())
-        })
+        || after
+            .iter()
+            .zip(expected)
+            .enumerate()
+            .any(|(index, (new, old))| {
+                new.text != old.text
+                    || new.base_font != old.base_font
+                    || new.font != old.font
+                    || new.decodable != old.decodable
+                    || new.color != old.color
+                    || (new.size - old.size).abs() > 0.02
+                    || if index == edited_line {
+                        !compatible(new)
+                            || !fits_source_rect(new.rect, old.rect)
+                            || !clear_of_neighbors(new, index, &after)
+                    } else {
+                        !same_coordinates(new.rect, old.rect)
+                    }
+                    || !same_coordinates(new.baseline(), old.baseline())
+            })
     {
         return Err("edited PDF changed source layout, fonts, or surrounding content".into());
     }

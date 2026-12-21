@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { PlainSelect, TextField } from '@/ui/Fields'
 import { ToolbarButton } from '@/ui/kit'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import type { EngineSession } from '@/ui/editor/engine/session'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { runCommand } from '@/ui/editor/model/run'
@@ -23,10 +24,11 @@ export function focusTextTool(session: EngineSession) {
 
 export function ContentTextTool(props: AdapterContext) {
   const t = useT()
+  const phone = useIsPhone()
   const available = useTextEditAvailable(props)
   const active = props.panel === CONTENT_TEXT_PANEL
   return available ? (
-    <ToolbarButton ref={(button) => { if (button) tools.set(props.session, button); else tools.delete(props.session) }} data-pdf-edit-text label={t('office.pdf.contentText.title')} text={t('office.pdf.contentText.title')}
+    <ToolbarButton ref={(button) => { if (button) tools.set(props.session, button); else tools.delete(props.session) }} data-pdf-edit-text label={t('office.pdf.contentText.title')} text={phone ? undefined : t('office.pdf.contentText.title')}
       icon={FilePenLineIcon} pressed={active} disabled={props.session.view().pages.length === 0}
       onClick={() => props.setPanel?.(active ? null : CONTENT_TEXT_PANEL)}
       onKeyDown={(event) => { if (active && event.key === 'Escape') props.setPanel?.(null) }} />
@@ -64,11 +66,11 @@ export function useTextReplacement({ session, readOnly, collab }: Pick<AdapterCo
 
 type Replacement = ReturnType<typeof useTextReplacement>
 
-function TextReplacementField({ line, replacement }: { line: SourceLine; replacement: Replacement }) {
+function TextReplacementField({ replacement }: { replacement: Replacement }) {
   const t = useT()
   return (
     <>
-      <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules', { n: line.text.length })}
+      <TextField data-pdf-replacement label={t('office.pdf.contentText.replacement')} helper={t('office.pdf.contentText.rules')}
         value={replacement.draft} disabled={replacement.busy || replacement.stale} autoComplete="off" spellCheck={false}
         onChange={(event) => replacement.setDraft(event.target.value)} />
       {replacement.stale ? <Callout tone="warning">{t('office.pdf.contentText.stale')}</Callout> : null}
@@ -107,7 +109,7 @@ function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
       }}>
       <div className="grid gap-2 sm:grid-cols-2 sm:items-start">
         {picker(replacement.busy)}
-        {line ? <TextReplacementField line={line} replacement={replacement} /> : null}
+        {line ? <TextReplacementField replacement={replacement} /> : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>

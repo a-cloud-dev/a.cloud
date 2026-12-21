@@ -18,7 +18,7 @@ function printable(text: string): boolean {
 }
 
 export function validReplacement(before: string, text: string): boolean {
-  return text !== before && text.length === before.length && printable(text)
+  return text !== before && printable(text)
 }
 
 function coordinatePair(input: unknown): input is [number, number] {

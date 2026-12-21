@@ -14,7 +14,7 @@ const helveticaSourcePdf = Buffer.from([
 ].join(''), 'base64')
 const name = 'helvetica-source.pdf'
 const oldText = 'Ref: 1234'
-const updatedText = 'Ref: 5678'
+const updatedText = 'Ref: 567'
 const unaffectedText = 'Do not touch.'
 
 async function openFromDrive(page: Page): Promise<string> {

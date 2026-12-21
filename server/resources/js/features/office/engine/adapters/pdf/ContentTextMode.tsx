@@ -103,7 +103,7 @@ function InlineLine({ context, ticket, target, css, rotation, actions, discard, 
   if (!rect) return null
   const { left, top, width, height, turn } = inlineLineBox(rect, css, rotation)
   const rejected = replacement.phase === 'rejected'
-  const explanation = t(rejected ? 'office.pdf.contentText.rejected' : 'office.pdf.contentText.inlineKeys', { n: target.line.text.length })
+  const explanation = t(rejected ? 'office.pdf.contentText.rejected' : 'office.pdf.contentText.inlineKeys')
   return (
     <>
       <PlainInput ref={focus} type="text" data-pdf-control data-pdf-inline-replacement

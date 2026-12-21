@@ -142,6 +142,12 @@ fn helvetica_number_content_edit_preserves_width_and_saves() -> Check {
 }
 
 #[test]
+fn different_character_counts_fit_without_moving_neighboring_text() -> Check {
+    persisted_fixture("Courier", "State: OPEN", "State: OK", "shorter-courier")?;
+    persisted_fixture("Helvetica", "Ref: WWWW", "Ref: iiiii", "longer-helvetica")
+}
+
+#[test]
 fn refuses_unsupported_fonts_forged_target_unsized_replacement_and_non_ascii() -> Check {
     let plain = with_rows("Courier", "State: OPEN");
     let mut editor = PdfEditor::open("plain.pdf", &plain)?;
