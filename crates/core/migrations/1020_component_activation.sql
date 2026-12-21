@@ -40,6 +40,8 @@ CREATE TABLE plugin_component_artifacts (
     UNIQUE (plugin_id, version)
 );
 
+CREATE INDEX plugin_component_artifacts_blob_hash ON plugin_component_artifacts(blob_hash);
+
 CREATE TABLE plugin_component_approvals (
     consumer text NOT NULL,
     consumer_digest text NOT NULL,
@@ -53,6 +55,7 @@ CREATE TABLE plugin_component_approvals (
 );
 
 CREATE TABLE plugin_component_active (
+    activation_epoch bigint GENERATED ALWAYS AS IDENTITY,
     consumer text NOT NULL,
     consumer_digest text NOT NULL,
     provider text NOT NULL,
@@ -69,7 +72,7 @@ CREATE TABLE plugin_component_active (
 
 CREATE VIEW plugin_component_current AS
 SELECT a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface_id,
-       ca.blob_hash AS consumer_blob_hash, pa.blob_hash AS provider_blob_hash
+       ca.blob_hash AS consumer_blob_hash, pa.blob_hash AS provider_blob_hash, a.activation_epoch
 FROM plugin_component_active a
 JOIN plugins c ON c.id = a.consumer
 JOIN plugins p ON p.id = a.provider

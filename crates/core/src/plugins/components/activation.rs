@@ -31,7 +31,8 @@ impl Plugins {
             .bind(binding.interface_id)
             .execute(&mut *tx)
             .await?
-            .rows_affected() != 0;
+            .rows_affected()
+            != 0;
         if changed {
             bump_revision(&mut tx, binding.consumer).await?;
         }
@@ -69,12 +70,41 @@ impl Plugins {
             .bind(expected_revision)
             .execute(&mut *tx)
             .await?
-            .rows_affected() == 1;
+            .rows_affected()
+            == 1;
         if active {
             bump_revision(&mut tx, binding.consumer).await?;
         }
         tx.commit().await?;
         Ok(active)
+    }
+
+    pub async fn approved_component_binding(
+        &self,
+        binding: ComponentBinding<'_>,
+    ) -> Result<Option<ActiveComponentBinding>> {
+        let row = sqlx::query_as(
+            "SELECT a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface_id,
+                    ca.blob_hash AS consumer_blob_hash, pa.blob_hash AS provider_blob_hash,
+                    0::bigint AS activation_epoch
+             FROM plugin_component_approvals a
+             JOIN plugins c ON c.id = a.consumer AND c.runtime = 'component' AND c.enabled
+             JOIN plugins p ON p.id = a.provider AND p.runtime = 'component' AND p.enabled
+             JOIN plugin_component_artifacts ca ON (ca.plugin_id, ca.digest) = (a.consumer, a.consumer_digest)
+             JOIN plugin_component_artifacts pa ON (pa.plugin_id, pa.digest) = (a.provider, a.provider_digest)
+             JOIN plugin_component_authorities ct ON ct.id = ca.authority AND ct.trusted
+             JOIN plugin_component_authorities pt ON pt.id = pa.authority AND pt.trusted
+             WHERE (a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface_id)
+                 = ($1, $2, $3, $4, $5)",
+        )
+        .bind(binding.consumer)
+        .bind(binding.consumer_digest)
+        .bind(binding.provider)
+        .bind(binding.provider_digest)
+        .bind(binding.interface_id)
+        .fetch_optional(&self.db)
+        .await?;
+        Ok(row)
     }
 
     pub async fn active_component_binding(
@@ -84,7 +114,7 @@ impl Plugins {
     ) -> Result<Option<ActiveComponentBinding>> {
         let row = sqlx::query_as(
             "SELECT consumer, consumer_digest, provider, provider_digest, interface_id,
-                    consumer_blob_hash, provider_blob_hash
+                    consumer_blob_hash, provider_blob_hash, activation_epoch
              FROM plugin_component_current WHERE consumer = $1 AND interface_id = $2",
         )
         .bind(consumer)

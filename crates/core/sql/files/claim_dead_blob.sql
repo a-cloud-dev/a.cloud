@@ -3,4 +3,5 @@ WHERE blob = $1 AND dead_since < $2
 RETURNING (
     EXISTS (SELECT 1 FROM nodes n WHERE n.blob = $1)
     OR EXISTS (SELECT 1 FROM versions v WHERE v.blob = $1)
+    OR EXISTS (SELECT 1 FROM plugin_component_artifacts a WHERE a.blob_hash = $1)
 ) AS is_used

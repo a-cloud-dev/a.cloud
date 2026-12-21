@@ -7,9 +7,16 @@ name = "acloud-laravel-runtime-lifecycle"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
+ "bytes",
+ "http",
+ "http-body-util",
  "laravel-rust",
  "tokio",
  "wash-runtime",
+ "wasmparser",
+ "wasmtime",
+ "wasmtime-wasi-http",
 ]
 
 [[package]]

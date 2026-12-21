@@ -1,0 +1,77 @@
+name: Component preview
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/component-preview.yml'
+      - '.github/scripts/test-component-preview.sh'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'crates/api/**'
+      - 'crates/core/Cargo.toml'
+      - 'crates/core/migrations/**'
+      - 'crates/core/sql/plugins/**'
+      - 'crates/core/sql/files/claim_dead_blob.sql'
+      - 'crates/core/src/plugins/**'
+      - 'crates/plugins/**'
+      - 'experiments/embedded-runtime/**'
+      - 'plugins/native.lock'
+      - 'scripts/suite_plugins.py'
+      - 'server/Cargo.toml'
+      - 'server/src/app.rs'
+      - 'server/src/console/serve.rs'
+      - 'server/src/config/**'
+      - 'server/src/http/middleware/**'
+      - 'server/src/http/handlers/admin_component_policy.rs'
+      - 'server/src/http/handlers/mod.rs'
+      - 'server/src/http/handlers/admin_store.rs'
+      - 'server/src/http/handlers/component*.rs'
+      - 'server/src/routes/**'
+      - 'server/src/services/**'
+      - 'server/src/testing.rs'
+      - 'server/tests/component_registry_install.rs'
+      - 'server/tests/component_vertical.rs'
+      - 'server/tests/support/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: component-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  signed-component-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: acloud
+          POSTGRES_DB: acloud
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5499:5432
+        options: >-
+          --health-cmd "pg_isready -U acloud -d acloud"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TARGET_DIR: ${{ runner.temp }}/component-preview-target
+      CARGO_TERM_COLOR: never
+      DATABASE_URL: postgres://acloud@127.0.0.1:5499/acloud
+      LARAVEL_BYPASS_ENV_CHECK: '1'
+      RUSTUP_TOOLCHAIN: '1.99.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.99.0 --profile minimal --target wasm32-wasip2
+      - run: python3 scripts/suite_plugins.py
+      - name: Verify signed registry install, activation, invocation and revoke
+        run: bash .github/scripts/test-component-preview.sh

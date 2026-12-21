@@ -11,6 +11,11 @@ const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
 const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
+#[cfg(feature = "component-preview")]
+mod component_admission;
+#[cfg(feature = "component-preview")]
+pub use component_admission::{ComponentAdmission, verify_component_package};
+
 #[derive(Clone, Debug)]
 pub struct ExtractedPackage {
     pub manifest: PluginManifest,
@@ -90,6 +95,15 @@ pub fn verify_and_extract(
     expected_sha256: Option<&str>,
     signature: Option<(&str, &str)>,
 ) -> Result<ExtractedPackage> {
+    let actual_sha256 = verify_package_bytes(bytes, expected_sha256, signature)?;
+    extract_tar_zst(bytes, actual_sha256)
+}
+
+fn verify_package_bytes(
+    bytes: &[u8],
+    expected_sha256: Option<&str>,
+    signature: Option<(&str, &str)>,
+) -> Result<String> {
     if bytes.is_empty() || bytes.len() > MAX_PACKAGE_COMPRESSED {
         return Err(PluginError::InvalidPackage(
             "package size out of bounds".to_owned(),
@@ -106,10 +120,28 @@ pub fn verify_and_extract(
     if let Some((pub_hex, sig_hex)) = signature {
         verify_signature(bytes, pub_hex, sig_hex)?;
     }
-    extract_tar_zst(bytes, actual_sha256)
+    Ok(actual_sha256)
 }
 
 fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
+    let files = extract_files(bytes, false)?;
+    let manifest = PluginManifest::parse_toml(manifest_text(&files)?)?;
+    let wasm = files.get(&manifest.entry).cloned();
+    if manifest.runtime == "wasm" && wasm.is_none() {
+        return Err(PluginError::InvalidPackage(format!(
+            "missing wasm entry `{}`",
+            manifest.entry
+        )));
+    }
+    Ok(ExtractedPackage {
+        manifest,
+        sha256,
+        wasm,
+        files,
+    })
+}
+
+fn extract_files(bytes: &[u8], reject_duplicates: bool) -> Result<BTreeMap<String, Vec<u8>>> {
     let decoder = zstd::Decoder::new(Cursor::new(bytes))
         .map_err(|error| PluginError::InvalidPackage(format!("zstd decode failed: {error}")))?;
     let mut limited = decoder.take(MAX_PACKAGE_DECOMPRESSED + 1);
@@ -148,27 +180,21 @@ fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
         entry
             .read_to_end(&mut content)
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        files.insert(clean, content);
+        if files.insert(clean, content).is_some() && reject_duplicates {
+            return Err(PluginError::InvalidPackage(
+                "duplicate archive entry".to_owned(),
+            ));
+        }
     }
-    let manifest_bytes = files
+    Ok(files)
+}
+
+fn manifest_text(files: &BTreeMap<String, Vec<u8>>) -> Result<&str> {
+    let manifest = files
         .get("manifest.toml")
         .ok_or_else(|| PluginError::InvalidPackage("missing manifest.toml".to_owned()))?;
-    let manifest_str = std::str::from_utf8(manifest_bytes)
-        .map_err(|_| PluginError::InvalidManifest("manifest.toml must be UTF-8".to_owned()))?;
-    let manifest = PluginManifest::parse_toml(manifest_str)?;
-    let wasm = files.get(&manifest.entry).cloned();
-    if manifest.runtime == "wasm" && wasm.is_none() {
-        return Err(PluginError::InvalidPackage(format!(
-            "missing wasm entry `{}`",
-            manifest.entry
-        )));
-    }
-    Ok(ExtractedPackage {
-        manifest,
-        sha256,
-        wasm,
-        files,
-    })
+    std::str::from_utf8(manifest)
+        .map_err(|_| PluginError::InvalidManifest("manifest.toml must be UTF-8".to_owned()))
 }
 
 pub fn sanitize_entry_path(raw: &str) -> Result<String> {

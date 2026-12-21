@@ -109,11 +109,41 @@ pub async fn install(
     let registries = cloud.plugins.list_registries().await?;
     let (reg, entry) = find_registry_entry(&registries, &id, input.registry_id.as_deref())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    #[cfg(feature = "component-packages")]
+    let component_authority = if entry.runtime == "component" {
+        if input.min_zone_id.is_some() || !input.granted_scopes.is_empty() {
+            return Err(Failure::invalid(
+                "plugin",
+                "component installation does not grant capabilities or change zones",
+            ));
+        }
+        Some(
+            crate::services::component_packages::trusted_authority(&cloud, reg)
+                .await
+                .map_err(map_plugin_error)?,
+        )
+    } else {
+        None
+    };
     let bytes = manager
         .registry()
         .download_package(&entry.download_url)
         .await
         .map_err(map_plugin_error)?;
+    #[cfg(feature = "component-packages")]
+    if let Some(authority) = component_authority {
+        let record = crate::services::component_packages::stage_registry_package(
+            &cloud,
+            reg,
+            &entry,
+            &authority,
+            account.user.id,
+            &bytes,
+        )
+        .await
+        .map_err(map_plugin_error)?;
+        return Ok(Json(installed_view(&record, &[])));
+    }
     let signature = (!reg.public_key_ed25519.trim().is_empty()).then(|| {
         (
             reg.public_key_ed25519.clone(),

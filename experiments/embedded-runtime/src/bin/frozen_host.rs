@@ -21,7 +21,8 @@ use wash_runtime::{
     },
     wit::WitInterface,
 };
-use wasmtime::component::types::{ComponentItem, Type};
+#[path = "../../../../server/src/services/component_runtime_shape.rs"]
+mod shape;
 
 type Target = (ResolvedWorkload, String);
 
@@ -123,101 +124,7 @@ impl Package {
         let engine = engine.inner();
         let provider = wasmtime::component::Component::new(engine, &self.provider)?;
         let consumer = wasmtime::component::Component::new(engine, &self.consumer)?;
-        let provider_type = provider.component_type();
-        let export = provider_type
-            .get_export(engine, &self.edge.interface)
-            .context("provider does not export the approved exact interface")?;
-        let ComponentItem::ComponentInstance(export_type) = export.ty else {
-            anyhow::bail!("provider export is not a component interface");
-        };
-        ensure!(
-            export.implements.is_none() && export.external_id.is_none(),
-            "business export annotations are outside the fixture subset"
-        );
-        let ct = consumer.component_type();
-        let imports: Vec<_> = ct
-            .imports(engine)
-            .filter(|(name, _)| !name.starts_with("wasi:"))
-            .collect();
-        ensure!(
-            imports.len() == 1 && imports[0].0 == self.edge.interface,
-            "consumer does not import only the approved exact interface"
-        );
-        let import = ct
-            .get_import(engine, &self.edge.interface)
-            .context("consumer interface missing")?;
-        let ComponentItem::ComponentInstance(import_type) = import.ty else {
-            anyhow::bail!("consumer import is not a component interface");
-        };
-        ensure!(
-            import.implements.is_none() && import.external_id.is_none(),
-            "business import annotations are outside the fixture subset"
-        );
-        ensure!(
-            import_type.exports(engine).len() == export_type.exports(engine).len(),
-            "component interface shape mismatch"
-        );
-        for (name, expected) in import_type.exports(engine) {
-            let actual = export_type
-                .get_export(engine, name)
-                .context("component interface shape mismatch")?;
-            let equal = match (expected.ty, actual.ty) {
-                (ComponentItem::ComponentFunc(expected), ComponentItem::ComponentFunc(actual)) => {
-                    !expected.async_()
-                        && !actual.async_()
-                        && expected.params().all(|(_, ty)| plain_value(&ty))
-                        && expected.results().all(|ty| plain_value(&ty))
-                        && expected.params().eq(actual.params())
-                        && expected.results().eq(actual.results())
-                }
-                (ComponentItem::Type(expected), ComponentItem::Type(actual)) => {
-                    plain_value(&expected) && expected == actual
-                }
-                _ => false,
-            };
-            ensure!(equal, "component interface shape mismatch");
-        }
-        ensure!(
-            provider
-                .component_type()
-                .imports(engine)
-                .all(|(name, _)| name.starts_with("wasi:")),
-            "provider imports unapproved business interfaces"
-        );
-        // wasmCloud exposes a dynamic forwarding closure with the importer
-        // signature. Compare both artifacts before linking so an incompatible
-        // provider is refused at admission, not when that closure first runs.
-        Ok(())
-    }
-}
-
-// This narrow canary handles ordinary values only. Resource identity,
-// streams, futures and other shapes are denied pending a production policy.
-fn plain_value(ty: &Type) -> bool {
-    match ty {
-        Type::Bool
-        | Type::S8
-        | Type::S16
-        | Type::S32
-        | Type::S64
-        | Type::U8
-        | Type::U16
-        | Type::U32
-        | Type::U64
-        | Type::Float32
-        | Type::Float64
-        | Type::Char
-        | Type::String
-        | Type::Enum(_) => true,
-        Type::Record(record) => record.fields().all(|field| plain_value(&field.ty)),
-        Type::List(list) => plain_value(&list.ty()),
-        Type::Option(option) => plain_value(&option.ty()),
-        Type::Result(result) => result
-            .ok()
-            .iter()
-            .chain(result.err().iter())
-            .all(plain_value),
-        _ => false,
+        shape::verify_shape(engine, &provider, &consumer, &self.edge.interface)
     }
 }
 

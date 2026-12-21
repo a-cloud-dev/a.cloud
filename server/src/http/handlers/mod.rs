@@ -1,3 +1,5 @@
+#[cfg(feature = "component-runtime")]
+pub(crate) mod component_execution;
 pub mod account_passkeys;
 pub mod account_passwords;
 pub mod account_profile;
@@ -7,6 +9,8 @@ pub mod address_books;
 pub mod admin;
 pub mod admin_ai;
 pub mod admin_audit;
+#[cfg(feature = "component-packages")]
+pub mod admin_component_policy;
 pub mod admin_health;
 pub mod admin_invitations;
 pub mod admin_mail;

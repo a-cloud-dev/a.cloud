@@ -39,32 +39,62 @@ async fn setup(db: PgPool) -> TestResult<(Plugins, tempfile::TempDir)> {
         };
         assert!(!cloud.plugins.stage_component_artifact(artifact).await?);
         assert!(cloud.plugins.get_plugin(plugin_id).await?.is_none());
-        cloud.plugins.set_component_authority(authority, true).await?;
+        cloud
+            .plugins
+            .set_component_authority(authority, true)
+            .await?;
         assert!(cloud.plugins.stage_component_artifact(artifact).await?);
-        assert!(!cloud.plugins.get_plugin(plugin_id).await?.ok_or("identity missing")?.enabled);
+        assert!(
+            !cloud
+                .plugins
+                .get_plugin(plugin_id)
+                .await?
+                .ok_or("identity missing")?
+                .enabled
+        );
         cloud.plugins.set_enabled(plugin_id, true).await?;
     }
     Ok((cloud.plugins, dir))
 }
 
 async fn revision(plugins: &Plugins) -> TestResult<i64> {
-    Ok(plugins.component_activation_revision(CONSUMER).await?.ok_or("missing revision")?)
+    Ok(plugins
+        .component_activation_revision(CONSUMER)
+        .await?
+        .ok_or("missing revision")?)
 }
 
 async fn activate_approved(plugins: &Plugins) -> TestResult<()> {
     plugins.set_component_approval(BINDING, true).await?;
-    assert!(plugins.activate_component_binding(BINDING, revision(plugins).await?).await?);
+    assert!(
+        plugins
+            .activate_component_binding(BINDING, revision(plugins).await?)
+            .await?
+    );
     Ok(())
 }
 
 #[sqlx::test]
 async fn exact_approval_and_revision_are_required_for_activation(db: PgPool) -> TestResult<()> {
     let (plugins, dir) = setup(db.clone()).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     let unapproved = revision(&plugins).await?;
-    assert!(!plugins.activate_component_binding(BINDING, unapproved).await?);
+    assert!(
+        !plugins
+            .activate_component_binding(BINDING, unapproved)
+            .await?
+    );
     plugins.set_component_approval(BINDING, true).await?;
-    assert!(!plugins.activate_component_binding(BINDING, unapproved).await?);
+    assert!(
+        !plugins
+            .activate_component_binding(BINDING, unapproved)
+            .await?
+    );
     let observed = revision(&plugins).await?;
     let (left, right) = tokio::join!(
         plugins.activate_component_binding(BINDING, observed),
@@ -72,35 +102,89 @@ async fn exact_approval_and_revision_are_required_for_activation(db: PgPool) -> 
     );
     assert_ne!(left?, right?);
     let reloaded = Cloud::with_pool(db, dir.path())?;
-    let selected = reloaded.plugins.active_component_binding(CONSUMER, INTERFACE).await?
+    let selected = reloaded
+        .plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
         .ok_or("selection missing")?;
     assert_eq!(selected.consumer_digest, CONSUMER_DIGEST);
     assert_eq!(selected.provider_digest, PROVIDER_DIGEST);
     assert_eq!(selected.consumer_blob_hash, CONSUMER_BLOB);
     assert_eq!(selected.provider_blob_hash, PROVIDER_BLOB);
-    assert!(reloaded.plugins.active_component_binding(CONSUMER, "vendor:modules/query@0.2.0").await?.is_none());
+    assert!(
+        reloaded
+            .plugins
+            .active_component_binding(CONSUMER, "vendor:modules/query@0.2.0")
+            .await?
+            .is_none()
+    );
     Ok(())
 }
 
 #[sqlx::test]
-async fn disable_trust_change_and_approval_revocation_require_reactivation(db: PgPool) -> TestResult<()> {
+async fn disable_trust_change_and_approval_revocation_require_reactivation(
+    db: PgPool,
+) -> TestResult<()> {
     let (plugins, _dir) = setup(db).await?;
     activate_approved(&plugins).await?;
     plugins.set_enabled(PROVIDER, false).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     plugins.set_enabled(PROVIDER, true).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     activate_approved(&plugins).await?;
-    plugins.set_component_authority("authority-p", false).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    plugins
+        .set_component_authority("authority-p", false)
+        .await?;
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     plugins.set_component_authority("authority-p", true).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     activate_approved(&plugins).await?;
     let old = revision(&plugins).await?;
+    let previous = plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
+        .ok_or("selection missing before revocation")?;
     plugins.set_component_approval(BINDING, false).await?;
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
     plugins.set_component_approval(BINDING, true).await?;
     assert!(!plugins.activate_component_binding(BINDING, old).await?);
-    assert!(plugins.active_component_binding(CONSUMER, INTERFACE).await?.is_none());
+    assert!(
+        plugins
+            .active_component_binding(CONSUMER, INTERFACE)
+            .await?
+            .is_none()
+    );
+    activate_approved(&plugins).await?;
+    let restored = plugins
+        .active_component_binding(CONSUMER, INTERFACE)
+        .await?
+        .ok_or("selection missing after explicit reactivation")?;
+    assert_eq!(previous.provider_digest, restored.provider_digest);
+    assert_ne!(previous.activation_epoch, restored.activation_epoch);
     Ok(())
 }

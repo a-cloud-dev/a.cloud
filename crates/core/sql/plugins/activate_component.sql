@@ -19,6 +19,7 @@ WHERE (a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface
   AND ct.trusted AND pt.trusted
 FOR UPDATE OF a FOR SHARE OF ct, pt
 ON CONFLICT (consumer, interface_id) DO UPDATE SET
+    activation_epoch = DEFAULT,
     consumer_digest = excluded.consumer_digest,
     provider = excluded.provider,
     provider_digest = excluded.provider_digest,

@@ -1,38 +1,44 @@
 use std::{future::Future, sync::Arc};
 
 use laravel::{Application, foundation::ApplicationBuilder};
-use tokio::sync::{Mutex, watch};
-use wash_runtime::{
-    engine::Engine,
-    host::{Host, HostBuilder, http::NullServer},
-};
+use tokio::sync::{Mutex, RwLock, watch};
+
+#[path = "component_runtime_execution.rs"]
+mod execution;
+
+use execution::RuntimeHost;
+pub(crate) use execution::{ComponentRequest, ComponentResponse, PreparedComponentBinding};
 
 type StopResult = Result<(), Arc<str>>;
 
 enum State {
     Idle,
-    Running(Arc<Host>),
+    Running(Arc<RuntimeHost>),
     Stopping(watch::Receiver<Option<StopResult>>),
 }
 
 #[derive(Clone)]
-pub(crate) struct ComponentRuntime(Arc<Mutex<State>>);
+pub(crate) struct ComponentRuntime(Arc<Mutex<State>>, Arc<RwLock<()>>);
 
 impl ComponentRuntime {
     pub(crate) fn new() -> Self {
-        Self(Arc::new(Mutex::new(State::Idle)))
+        Self(Arc::new(Mutex::new(State::Idle)), Arc::new(RwLock::new(())))
     }
 
-    pub(crate) fn register(&self, builder: ApplicationBuilder) -> ApplicationBuilder {
+    pub(crate) fn register_service(&self, builder: ApplicationBuilder) -> ApplicationBuilder {
         let service = self.clone();
-        builder
-            .with_services(move |services| {
-                services.instance(service);
-            })
+        builder.with_services(move |services| {
+            services.instance(service);
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn register(&self, builder: ApplicationBuilder) -> ApplicationBuilder {
+        self.register_service(builder)
             .booted(|container| async move { container.resolve::<Self>().await?.start().await })
     }
 
-    async fn start(&self) -> laravel::Result<()> {
+    pub(crate) async fn start(&self) -> laravel::Result<()> {
         let mut state = self.0.lock().await;
         match &*state {
             State::Running(_) => return Ok(()),
@@ -41,21 +47,14 @@ impl ComponentRuntime {
             }
             State::Idle => {}
         }
-        let engine = Engine::builder().build().map_err(runtime_error)?;
-        let host = HostBuilder::new()
-            .with_engine(engine)
-            .with_http_handler(Arc::new(NullServer::default()))
-            .build()
-            .map_err(runtime_error)?
-            .start()
-            .await
-            .map_err(runtime_error)?;
-        *state = State::Running(host);
+        let host = RuntimeHost::start().await.map_err(runtime_error)?;
+        *state = State::Running(Arc::new(host));
         Ok(())
     }
 
-    async fn stop(&self) -> laravel::Result<()> {
+    pub(crate) async fn stop(&self) -> laravel::Result<()> {
         let mut result = {
+            let _drained = self.1.write().await;
             let mut state = self.0.lock().await;
             if let State::Stopping(result) = &*state {
                 result.clone()
@@ -65,15 +64,23 @@ impl ComponentRuntime {
                 match previous {
                     State::Running(host) => {
                         tokio::spawn(async move {
-                            let outcome =
-                                host.stop().await.map_err(|error| error.to_string().into());
+                            let outcome = host
+                                .host
+                                .clone()
+                                .stop()
+                                .await
+                                .map_err(|error| error.to_string().into());
                             let _ = done.send(Some(outcome));
                         });
                     }
                     State::Idle => {
                         let _ = done.send(Some(Ok(())));
                     }
-                    State::Stopping(_) => unreachable!(),
+                    State::Stopping(_) => {
+                        return Err(laravel::Error::msg(
+                            "component runtime shutdown is already owned",
+                        ));
+                    }
                 }
                 result
             }
@@ -83,9 +90,65 @@ impl ComponentRuntime {
             .await
             .map_err(|_| laravel::Error::msg("component runtime shutdown task ended early"))?
             .as_ref()
-            .expect("shutdown result was checked")
+            .ok_or_else(|| laravel::Error::msg("component runtime shutdown result is absent"))?
             .clone()
             .map_err(|error| laravel::Error::msg(error.to_string()))
+    }
+
+    pub(crate) async fn prepare(
+        &self,
+        provider: bytes::Bytes,
+        consumer: bytes::Bytes,
+        interface: String,
+    ) -> anyhow::Result<PreparedComponentBinding> {
+        let flight = self.1.clone().read_owned().await;
+        let runtime = self.running().await?;
+        tokio::task::spawn_blocking(move || {
+            let _flight = flight;
+            runtime.prepare(provider, consumer, &interface)
+        })
+        .await?
+    }
+
+    pub(crate) async fn preflight(&self, binding: PreparedComponentBinding) -> anyhow::Result<()> {
+        let flight = self.1.clone().read_owned().await;
+        let runtime = self.running().await?;
+        tokio::spawn(async move {
+            let _flight = flight;
+            runtime.preflight(&binding).await
+        })
+        .await?
+    }
+
+    pub(crate) async fn invoke<F, Fut>(
+        &self,
+        binding: PreparedComponentBinding,
+        request: ComponentRequest,
+        authorize: F,
+    ) -> anyhow::Result<ComponentResponse>
+    where
+        F: Fn() -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = anyhow::Result<()>> + Send,
+    {
+        let flight = self.1.clone().read_owned().await;
+        let runtime = self.running().await?;
+        let (alive, cancelled) = tokio::sync::oneshot::channel::<()>();
+        let result = tokio::spawn(async move {
+            let _flight = flight;
+            runtime
+                .invoke(&binding, request, authorize, cancelled)
+                .await
+        })
+        .await;
+        drop(alive);
+        result?
+    }
+
+    async fn running(&self) -> anyhow::Result<Arc<RuntimeHost>> {
+        match &*self.0.lock().await {
+            State::Running(host) => Ok(host.clone()),
+            _ => anyhow::bail!("component runtime is not running"),
+        }
     }
 
     pub(crate) async fn run<T>(
@@ -94,7 +157,10 @@ impl ComponentRuntime {
         serve_and_drain: impl Future<Output = laravel::Result<T>>,
     ) -> laravel::Result<T> {
         let outcome = match app.boot().await {
-            Ok(()) => serve_and_drain.await,
+            Ok(()) => match self.start().await {
+                Ok(()) => serve_and_drain.await,
+                Err(error) => Err(error),
+            },
             Err(error) => Err(error),
         };
         match (outcome, self.stop().await) {
@@ -115,6 +181,7 @@ fn runtime_error(error: impl Into<anyhow::Error>) -> laravel::Error {
 mod tests {
     use super::*;
     use std::{sync::Weak, time::Duration};
+    use wash_runtime::host::Host;
 
     const WAIT: Duration = Duration::from_secs(30);
 
@@ -197,7 +264,7 @@ mod tests {
 
     async fn host(runtime: &ComponentRuntime) -> Arc<Host> {
         match &*runtime.0.lock().await {
-            State::Running(host) => host.clone(),
+            State::Running(host) => host.host.clone(),
             _ => panic!("host is not running"),
         }
     }

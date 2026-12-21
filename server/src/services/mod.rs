@@ -1,6 +1,10 @@
 mod accounts;
 mod avatars;
 mod cloud;
+#[cfg(feature = "component-packages")]
+pub(crate) mod component_packages;
+#[cfg(feature = "component-runtime")]
+pub(crate) mod component_runtime;
 pub mod extract;
 pub mod office;
 pub mod s3;

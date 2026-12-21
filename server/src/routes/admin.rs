@@ -117,6 +117,41 @@ fn administration_system(route: &mut Router) {
     route.get("/store", admin_store::index);
     route.get("/store/{id}", admin_store::show);
     route.post("/store/{id}/install", admin_store::install);
+    #[cfg(feature = "component-packages")]
+    {
+        use crate::http::handlers::admin_component_policy;
+        route
+            .put(
+                "/store/registries/{id}/component-trust",
+                admin_component_policy::registry_trust,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .put(
+                "/plugins/{id}/component-desired",
+                admin_component_policy::desired_state,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .put(
+                "/plugins/{id}/component-binding",
+                admin_component_policy::binding_approval,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+    }
+    #[cfg(feature = "component-runtime")]
+    {
+        use crate::http::handlers::component_execution;
+        route
+            .post(
+                "/plugins/components/activate",
+                component_execution::activate,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .post("/plugins/components/invoke", component_execution::invoke)
+            .middleware(LimitBody::bytes(256 * 1024));
+    }
     route
         .post("/store/upload", admin_store::upload)
         .middleware(LimitBody::megabytes(16));
