@@ -1,0 +1,17 @@
+[workspace]
+members = ["provider", "consumer"]
+default-members = ["."]
+resolver = "3"
+
+[package]
+name = "acloud-embedded-runtime-canary"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+anyhow = "1"
+reqwest = { version = "0.13", default-features = false }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+wash-runtime = { version = "=2.14.0", default-features = false }

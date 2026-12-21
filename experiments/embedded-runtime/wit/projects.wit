@@ -1,0 +1,13 @@
+package acloud:projects@0.1.0;
+
+interface lookup {
+    title: func(id: u32) -> option<string>;
+}
+
+world provider {
+    export lookup;
+}
+
+world consumer {
+    import lookup;
+}
