@@ -54,4 +54,11 @@ describe.skipIf(!sheetWasmBuilt)('spreadsheet find and replace', () => {
     expect(await windowOf<{ formula: string }>(session, {})).toMatchObject({ formula: 'Alpha' })
   })
 
+  test('Replace All with no matching cells leaves undo history and dirty state alone', async () => {
+    const session = await openSheet('sample.csv', 'Alpha')
+    const options = { what: 'Omega', wholeCell: true, matchCase: true, within: 'sheet', all: true } as const
+    expect(await replaceInScope(session, findScope(session), options, 'Other')).toBe(0)
+    expect(session.state()).toMatchObject({ dirty: false, canUndo: false })
+  })
+
 })

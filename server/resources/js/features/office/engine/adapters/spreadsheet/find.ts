@@ -16,6 +16,10 @@ export function sameFindScope(a: Scope | null, b: Scope | null): boolean {
 export async function replaceInScope(session: EngineSession, scope: Scope | null, options: Options, replacement: string): Promise<number | null> {
   await session.settled()
   if (!sameFindScope(scope, findScope(session))) return null
+  const count = recordOf(await session.query('edit.find', options)).count
+  await session.settled()
+  if (!sameFindScope(scope, findScope(session))) return null
+  if (typeof count !== 'number' || count === 0) return 0
   const ok = await session.run('edit.replace', { ...options, with: replacement })
   const replaced = recordOf(session.outcome()?.result).replaced
   return ok && typeof replaced === 'number' ? replaced : null
