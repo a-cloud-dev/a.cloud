@@ -23,6 +23,23 @@ cargo test --locked --manifest-path experiments/laravel-projects-read/Cargo.toml
 
 Use Rust 1.99 with the `wasm32-wasip2` target. Both versions ran locally against disposable PostgreSQL 17.12: the direct native route passed one test (4.35 s), and the combined Laravel/Wasm/Projects route passed the same test (10.36 s). These are elapsed test times including fixture setup and live database checks, not latency benchmarks. The local verification used an isolated core-only build overlay containing the same merged Projects read source; the commands above keep that override out of the committed production workspace.
 
-Run `./smoke-wasm.sh` (with the `wasm32-wasip2` Rust target installed) to opt into the same authorization sequence through a real Wasm consumer. That route uses the pinned embedded wasmCloud library (started by the Laravel fixture’s boot hook) and `NullServer`, with one fresh store per call and a scoped authority lease. The same loaded workload and compiled guest are reused across approval revocation, project-membership revocation and disabling the application. Neither account, zone nor plugin identity is a WIT parameter. The WASI HTTP entry point is used only as an in-process request adapter with no listener. The guest imports only a typed issue-summary contract from a trusted native host callback whose narrow services recheck authorization against PostgreSQL.
+Run `./smoke-wasm.sh` (with the `wasm32-wasip2` Rust target installed) to opt into the same authorization sequence through a real Wasm consumer. That route uses the pinned embedded wasmCloud library (started by the Laravel fixture’s boot hook) and `NullServer`, with one fresh store per call and a scoped authority lease. The same loaded workload and compiled guest are reused across approval revocation, project-membership revocation and disabling the application. Neither account, zone nor plugin identity is a WIT parameter. The handler now awaits the typed WIT export directly; there is no internal HTTP dispatch task or listener. The guest imports only a typed issue-summary contract from a trusted native host callback whose narrow services recheck authorization against PostgreSQL.
 
-The fixture does not exercise production cookie login, proxy forwarding, pooled stores, signed-package admission or actual tenant isolation. Database statement cancellation is not proved by dropping Rust futures. A default-off production candidate should construct its opaque context in the real Laravel auth and resolved-zone layer and invoke the adapter without passing user or zone identity through any guest argument. Production enabling requires a separate review, per-call resource limits and a verified authorization policy for installed artifacts.
+The fixture does not exercise production cookie login, proxy forwarding, pooled stores, signed-package admission or actual tenant isolation. Database statement cancellation is not proved by dropping Rust futures. A default-off production candidate should construct its opaque context in the real Laravel auth and resolved-zone layer and invoke the adapter without passing user or zone identity through any guest argument. Production enabling requires a separate review, the remaining resource gates below and a verified authorization policy for installed artifacts.
+
+## Bounded typed invocation
+
+The opt-in Laravel fixture invokes the consumer's WIT export directly. It
+creates one fresh wash store per call, sets finite fuel before instantiating
+the consumer, and applies an epoch callback driven by the caller's deadline
+and explicit cancellation. No internal HTTP dispatch task can outlive the
+awaited invocation. The PostgreSQL-backed fixture checks actual out-of-fuel
+and interrupt traps after the native read, caller cleanup, and a fresh
+successful read.
+
+Wash's aggregate guest memory limiter remains installed; this does not add
+a whole-store total memory cap or a process RSS limit. The native callback
+also has an async timeout and cancel wake. Those drop the local operation
+future, but the test does not prove that PostgreSQL has stopped an already
+dispatched statement. There are no linked guest providers in this fixture;
+the bound is not yet demonstrated during wash's linked-provider startup.

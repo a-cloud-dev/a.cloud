@@ -1,22 +1,21 @@
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, ensure};
 use bytes::Bytes;
-use http_body_util::{BodyExt, Empty};
 use wash_runtime::{
     engine::{
         Engine,
         ctx::{ActiveCtx, SharedCtx, extract_active_ctx},
         workload::{ResolvedWorkload, WorkloadItem},
     },
-    host::{
-        Host, HostApi, HostBuilder,
-        http::{NullServer, handle_component_request},
-    },
-    observability::Meters,
+    host::{Host, HostApi, HostBuilder, http::NullServer},
     plugin::{HostPlugin, WitInterfaces},
     types::{Component, LocalResources, Workload, WorkloadStartRequest, WorkloadState},
     wit::{WitInterface, WitWorld},
@@ -34,10 +33,57 @@ use bindings::acloud::projects_read::lookup::{IssueSummary, ReadError};
 const ID: &str = "acloud-projects-typed-read";
 const INTERFACE: &str = "acloud:projects-read/lookup@0.2.0";
 
+#[derive(Default)]
+pub struct CallProgress {
+    cancelled: AtomicBool,
+    read_completed: AtomicBool,
+    released: AtomicBool,
+    wake: tokio::sync::Notify,
+}
+
+impl CallProgress {
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+        self.wake.notify_one();
+    }
+
+    pub fn read_completed(&self) -> bool {
+        self.read_completed.load(Ordering::Acquire)
+    }
+
+    pub fn released(&self) -> bool {
+        self.released.load(Ordering::Acquire)
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
+}
+
+pub struct CallBudget {
+    pub fuel: u64,
+    pub duration: Duration,
+    pub sample_rounds: u32,
+    pub progress: Arc<CallProgress>,
+}
+
+impl Default for CallBudget {
+    fn default() -> Self {
+        Self {
+            fuel: 1_000_000,
+            duration: Duration::from_secs(2),
+            sample_rounds: 0,
+            progress: Arc::default(),
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Actor {
     account: i64,
     zone: &'static str,
+    deadline: Instant,
+    progress: Arc<CallProgress>,
 }
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -72,10 +118,14 @@ struct ScopedCaller<'a> {
 
 impl Drop for ScopedCaller<'_> {
     fn drop(&mut self) {
-        self.owners
+        let actor = self
+            .owners
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(&self.key);
+        if let Some(actor) = actor {
+            actor.progress.released.store(true, Ordering::Release);
+        }
     }
 }
 
@@ -123,17 +173,31 @@ impl bindings::acloud::projects_read::lookup::Host for ActiveCtx<'_> {
         let Some(caller) = caller else {
             return Ok(Err(ReadError::Denied));
         };
-        match plugin
-            .reader
-            .read_issue_from_host(
-                caller.account,
-                "projects-read-canary",
-                Some(caller.zone),
-                None,
-                &key,
-            )
-            .await
-        {
+        let remaining = caller.deadline.saturating_duration_since(Instant::now());
+        if caller.progress.cancelled() || remaining.is_zero() {
+            return Err(wasmtime::format_err!("Projects call expired or cancelled"));
+        }
+        let query = plugin.reader.read_issue_from_host(
+            caller.account,
+            "projects-read-canary",
+            Some(caller.zone),
+            None,
+            &key,
+        );
+        let answer = tokio::select! {
+            biased;
+            () = caller.progress.wake.notified() => {
+                return Err(wasmtime::format_err!("Projects call cancelled"));
+            }
+            outcome = tokio::time::timeout(remaining, query) => {
+                outcome.map_err(|_| wasmtime::format_err!("Projects service deadline elapsed"))?
+            }
+        };
+        caller
+            .progress
+            .read_completed
+            .store(true, Ordering::Release);
+        match answer {
             Ok(issue) => Ok(Ok(IssueSummary {
                 key: issue.key,
                 summary: issue.summary,
@@ -201,6 +265,17 @@ pub struct WasmProjects {
 
 impl WasmProjects {
     pub async fn read(&self, account: i64, zone: &'static str, key: &str) -> Result<(u16, Bytes)> {
+        self.read_bounded(account, zone, key, CallBudget::default())
+            .await
+    }
+
+    pub async fn read_bounded(
+        &self,
+        account: i64,
+        zone: &'static str,
+        key: &str,
+        budget: CallBudget,
+    ) -> Result<(u16, Bytes)> {
         if key.is_empty()
             || !key
                 .bytes()
@@ -216,26 +291,34 @@ impl WasmProjects {
             .get(component_id.as_str())
             .context("bound component not found")?
             .pre_instantiate_ref()?;
-        let identity = workload.component_identity(component_id).await;
-        let store = workload.new_store(component_id).await?;
-        let authorized = self.plugin.enter(
+        let deadline = Instant::now() + budget.duration;
+        let mut store = workload.new_store(component_id).await?;
+        store.set_fuel(budget.fuel)?;
+        store.set_epoch_deadline(1);
+        let progress = Arc::clone(&budget.progress);
+        store.epoch_deadline_callback(move |_| {
+            Ok(if progress.cancelled() || Instant::now() >= deadline {
+                wasmtime::UpdateDeadline::Interrupt
+            } else {
+                wasmtime::UpdateDeadline::Yield(1)
+            })
+        });
+        let _authorized = self.plugin.enter(
             CallKey::from(&store.data().active_ctx),
-            Actor { account, zone },
+            Actor {
+                account,
+                zone,
+                deadline,
+                progress: budget.progress,
+            },
         )?;
-        let request = http::Request::builder()
-            .uri(format!("http://native-canary.invalid/{key}"))
-            .body(
-                Empty::<Bytes>::new()
-                    .map_err(|error| match error {})
-                    .boxed_unsync(),
-            )?;
-        let response =
-            handle_component_request(store, pre, request, Meters::default().guest(), &identity)
-                .await?;
-        let status = response.status().as_u16();
-        let body = response.into_body().collect().await?.to_bytes();
-        drop(authorized);
-        Ok((status, body))
+        let instance = pre.instantiate_async(&mut store).await?;
+        let read =
+            instance.get_typed_func::<(String, u32), ((u16, String),)>(&mut store, "summarize")?;
+        let ((status, body),) = read
+            .call_async(&mut store, (key.to_owned(), budget.sample_rounds))
+            .await?;
+        Ok((status, Bytes::from(body)))
     }
 
     pub async fn start(reader: crate::ProjectsRead, consumer: Vec<u8>) -> Result<Self> {
@@ -245,7 +328,7 @@ impl WasmProjects {
             target: Mutex::default(),
         });
         let host = HostBuilder::new()
-            .with_engine(Engine::builder().build()?)
+            .with_engine(Engine::builder().with_fuel_consumption(true).build()?)
             .with_http_handler(Arc::new(NullServer::default()))
             .with_plugin(plugin.clone())?
             .build()?
@@ -273,10 +356,7 @@ impl WasmProjects {
                             },
                             ..Default::default()
                         }],
-                        host_interfaces: vec![
-                            WitInterface::from(INTERFACE),
-                            WitInterface::from("wasi:http/incoming-handler"),
-                        ],
+                        host_interfaces: vec![WitInterface::from(INTERFACE)],
                         volumes: Vec::new(),
                         plugin_secrets: Vec::new(),
                     },

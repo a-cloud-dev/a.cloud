@@ -17,4 +17,5 @@ interface lookup {
 
 world native-consumer {
     import lookup;
+    export summarize: func(key: string, sample-rounds: u32) -> tuple<u16, string>;
 }

@@ -332,6 +332,11 @@ async fn authenticated_projects_read_rechecks_scope_membership_zone_and_app() ->
             &key,
         )
         .await;
+        let result = if result.is_ok() {
+            check_store_budgets(&runtime, viewer.0, &key).await
+        } else {
+            result
+        };
         let shutdown = runtime.shutdown().await;
         result.and(shutdown)?;
     }
@@ -447,5 +452,82 @@ async fn check_requests(
             },
         )
         .await?;
+    Ok(())
+}
+
+#[cfg(feature = "wasm-canary")]
+async fn check_store_budgets(runtime: &RuntimeLifecycle, viewer: i64, key: &str) -> Result<()> {
+    use acloud_laravel_projects_read_canary::wasm::{CallBudget, CallProgress};
+    use std::{
+        sync::Arc,
+        time::{Duration, Instant},
+    };
+    use wasmtime::Trap;
+
+    let wasm = runtime
+        .instance
+        .get()
+        .context("missing authenticated runtime")?;
+    let track = Arc::<CallProgress>::default();
+    let fuel = wasm
+        .read_bounded(
+            viewer,
+            "vpn",
+            key,
+            CallBudget {
+                fuel: 20_000,
+                sample_rounds: 20_000,
+                progress: Arc::clone(&track),
+                ..CallBudget::default()
+            },
+        )
+        .await
+        .err()
+        .context("expected finite fuel to trap")?;
+    anyhow::ensure!(
+        matches!(fuel.downcast_ref::<Trap>(), Some(Trap::OutOfFuel)),
+        "{fuel:#}"
+    );
+    anyhow::ensure!(
+        track.read_completed() && track.released(),
+        "fuel failed before real data read or leaked caller context"
+    );
+
+    let track = Arc::<CallProgress>::default();
+    let listener = Arc::clone(&track);
+    let cancel = std::thread::spawn(move || {
+        let start = Instant::now();
+        while !listener.read_completed() && start.elapsed() < Duration::from_secs(3) {
+            std::thread::yield_now();
+        }
+        let query_completed = listener.read_completed();
+        listener.cancel();
+        query_completed
+    });
+    let outcome = wasm
+        .read_bounded(
+            viewer,
+            "vpn",
+            key,
+            CallBudget {
+                fuel: 5_000_000_000,
+                duration: Duration::from_secs(5),
+                sample_rounds: 100_000_000,
+                progress: Arc::clone(&track),
+            },
+        )
+        .await;
+    anyhow::ensure!(
+        cancel.join().unwrap_or(false),
+        "cancel was not after real Projects data read"
+    );
+    let trap = outcome.err().context("cancelled guest completed")?;
+    anyhow::ensure!(
+        matches!(trap.downcast_ref::<Trap>(), Some(Trap::Interrupt)),
+        "{trap:#}"
+    );
+    anyhow::ensure!(track.released(), "cancelled guest retained caller context");
+    let (status, body) = wasm.read(viewer, "vpn", key).await?;
+    anyhow::ensure!(status == 200 && body.windows(7).any(|s| s == b"Visible"));
     Ok(())
 }
