@@ -103,7 +103,6 @@ fn rejects_missing_ambiguous_malformed_or_core_wasm_entries() -> Result<(), Box<
     let core = wat::parse_str("(module)")?;
     let mut malformed = component.clone();
     malformed.push(0x01);
-    let implicit = COMPONENT_MANIFEST.replace("entry = \"components/plugin.wasm\"", "");
     let duplicated = [(ENTRY, component.as_slice()), (ENTRY, component.as_slice())];
     let wrong_key = [("other.wasm", component.as_slice())];
     let invalid = [(ENTRY, malformed.as_slice())];
@@ -113,12 +112,24 @@ fn rejects_missing_ambiguous_malformed_or_core_wasm_entries() -> Result<(), Box<
         (COMPONENT_MANIFEST, duplicated.as_slice()),
         (COMPONENT_MANIFEST, invalid.as_slice()),
         (COMPONENT_MANIFEST, core_file.as_slice()),
-        (implicit.as_str(), wrong_key.as_slice()),
     ] {
         let bytes = build_acpkg(manifest, None, entries)?;
         let (digest, key, signature) = sign(&bytes, 3);
         assert!(verify_component_package(&bytes, &digest, &key, &signature).is_err());
     }
+    Ok(())
+}
+
+#[test]
+fn rejects_an_implicit_entry_even_when_default_artifact_exists() -> Result<(), Box<dyn Error>> {
+    let component = wat::parse_str(COMPONENT)?;
+    let implicit = COMPONENT_MANIFEST.replace("entry = \"components/plugin.wasm\"", "");
+    let bytes = build_acpkg(&implicit, None, &[("plugin.wasm", &component)])?;
+    let (digest, key, signature) = sign(&bytes, 3);
+    assert!(matches!(
+        verify_component_package(&bytes, &digest, &key, &signature),
+        Err(PluginError::InvalidManifest(_))
+    ));
     Ok(())
 }
 
