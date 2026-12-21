@@ -10,7 +10,6 @@ import { PageFrame } from '@/ui/editor/viewport/PageFrame'
 import { TilePainter } from '@/ui/editor/viewport/TilePainter'
 import { ContentTextHint, ContentTextListFallback, ContentTextTargets, useContentTextMode } from './ContentTextMode'
 import { lineViewRect, type SourceLines } from './contentText'
-import { PHONE_CROP_PANEL } from './CropPanel'
 import { CropDragLayer } from './CropDragLayer'
 import { useCropDrag } from './cropDrag'
 import { FieldLayer } from './FieldLayer'
@@ -76,19 +75,10 @@ export function PdfCanvas(context: AdapterContext) {
   const { wantedField, focusedFieldPage, moveField, fieldFocused } = useFormFocus(editableTabStops(widgets, readOnly))
   const css = viewport.css
   const layout = layoutPages(view.pages, css, box.width)
-  const cropPage = panel === PHONE_CROP_PANEL ? cropDrag?.index : undefined
-  const isolated = cropPage === undefined ? undefined : view.pages[cropPage]
-  const single = isolated ? layoutPages([isolated], css, box.width) : null
-  const singleSlot = single?.slots[0]
-  const focused = cropPage !== undefined && single && singleSlot ? {
-    width: single.width,
-    height: Math.max(box.height, single.height),
-    slots: [{ ...singleSlot, index: cropPage, top: Math.max(singleSlot.top, (box.height - singleSlot.height) / 2) }],
-  } : null
-  const mounted = focused?.slots ?? [...visibleSlots(layout, box.top, box.height, OVERSCAN_PX)]
+  const mounted = [...visibleSlots(layout, box.top, box.height, OVERSCAN_PX)]
   for (const page of [focusedFieldPage, wantedField?.widget.page]) {
     const slot = page == null ? undefined : layout.slots[page]
-    if (!focused && slot && !mounted.some((item) => item.index === slot.index)) mounted.push(slot)
+    if (slot && !mounted.some((item) => item.index === slot.index)) mounted.push(slot)
   }
   const slots = mounted.sort((a, b) => a.index - b.index)
   const widgetsByPage = new Map<number, NamedWidget[]>()
@@ -104,10 +94,10 @@ export function PdfCanvas(context: AdapterContext) {
   const { draft, handlers } = useGestures({ session, layout, css, tool, readOnly, disarm: () => setPanel?.(null), ask: setPending })
   const requested = useRequestedPage(session)
   const requestedSlot = layout.slots[requested.page]
-  useScrollTo(scroller, focused ? 0 : requestedSlot ? Math.max(0, requestedSlot.top - PAGE_GAP) : null, requested.token * 2 + Number(focused !== null))
+  useScrollTo(scroller, requestedSlot ? Math.max(0, requestedSlot.top - PAGE_GAP) : null, requested.token)
   const hit = view.matches.find((match) => match.current)
   const hitSlot = hit ? layout.slots[hit.page] : undefined
-  useScrollTo(scroller, !focused && hit && hitSlot ? Math.max(0, hitSlot.top + hit.y * css - 96) : null, hit ? view.matchIndex + 1 + view.matchCount * 1000 : 0)
+  useScrollTo(scroller, hit && hitSlot ? Math.max(0, hitSlot.top + hit.y * css - 96) : null, hit ? view.matchIndex + 1 + view.matchCount * 1000 : 0)
   const scale = Math.min(4, css * devicePixelRatio())
   const submit = (text: string) => {
     if (pending) runCommand(session, pending.command, { ...pending.params, text, fontSize: 12 })
@@ -149,8 +139,8 @@ export function PdfCanvas(context: AdapterContext) {
       }} /> : null}
       {panel === 'find' ? <FindBar session={session} view={view} onClose={() => setPanel?.(null)} /> : null}
       {tool ? <Hint tool={tool} /> : null}
-      <div ref={scroller} data-testid="engine-pages" aria-label={t('editor.context')} className="min-w-0 flex-1 overflow-auto bg-muted/40" onScroll={(event) => setCurrentPage(session, (focused?.slots[0]?.index ?? pageAtOffset(layout, event.currentTarget.scrollTop + event.currentTarget.clientHeight / 3)) + 1)}>
-        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: focused?.width ?? layout.width, height: focused?.height ?? layout.height }} {...(contentText.active || cropDrag ? {} : handlers)}>
+      <div ref={scroller} data-testid="engine-pages" aria-label={t('editor.context')} className="min-w-0 flex-1 overflow-auto bg-muted/40" onScroll={(event) => setCurrentPage(session, pageAtOffset(layout, event.currentTarget.scrollTop + event.currentTarget.clientHeight / 3) + 1)}>
+        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...(contentText.active || cropDrag ? {} : handlers)}>
           {slots.map((slot) => (
             <PageFrame key={slot.index} slot={slot} css={css} scale={scale} box={box} painter={painter} caret={null} selection={selectionByPage.get(slot.index) ?? []} remotes={NO_REMOTES} readOnly={readOnly}>
               <MatchLayer matches={matchesByPage.get(slot.index) ?? []} css={css} />

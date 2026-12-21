@@ -50,7 +50,7 @@ export function CropDragLayer({ mode }: { mode: Mode }) {
     >
       {rect && rect.w > 0 && rect.h > 0 ? (
         <svg data-testid="pdf-crop-rectangle" viewBox="0 0 1 1" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full">
-          <path d={`M0 0H1V1H0Z M${rect.x} ${rect.y}h${rect.w}v${rect.h}h-${rect.w}Z`} fillRule="evenodd" className="fill-black/15" />
+          <path d={`M0 0H1V1H0Z M${rect.x} ${rect.y}h${rect.w}v${rect.h}h-${rect.w}Z`} fillRule="evenodd" className="fill-black/20" />
           <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} vectorEffect="non-scaling-stroke" strokeWidth="2" className="fill-none stroke-primary" />
         </svg>
       ) : null}

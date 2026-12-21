@@ -1,41 +1,11 @@
+mod spec;
 mod state;
 
 use crate::pdf_content_text::{LIST, REPLACE};
 pub(crate) use state::{crop_refusal, descriptor};
 
-pub(crate) struct Spec {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub location: &'static str,
-    pub shortcut: &'static str,
-    pub params: &'static str,
-    pub edits: bool,
-    pub class: &'static str,
-}
-
-const fn spec(
-    id: &'static str,
-    label: &'static str,
-    location: &'static str,
-    shortcut: &'static str,
-    params: &'static str,
-    edits: bool,
-    class: &'static str,
-) -> Spec {
-    Spec {
-        id,
-        label,
-        location,
-        shortcut,
-        params,
-        edits,
-        class,
-    }
-}
-
-const PAGES_ONLY: &str = "{\"pages\": number[]}";
-const MARKUP: &str = "{ page?, quads?, color?, opacity?, time? }";
-const SHAPE: &str = "{ page, rect, color?, width?, fill?, opacity?, time? }";
+pub(crate) use spec::Spec;
+use spec::{MARKUP, PAGES_ONLY, SHAPE, spec};
 
 static COMMANDS: &[Spec] = &[
     spec(

@@ -1,7 +1,6 @@
 import type { EditorAdapter } from '@/ui/editor/adapter'
 import { Redo2Icon, Undo2Icon } from 'lucide-react'
 import { ICONS } from './icons'
-import { PHONE_CROP_PANEL } from './CropPanel'
 import { PdfRibbonActions } from './PdfRibbonActions'
 import { PdfCanvas } from './PdfCanvas'
 import { Rail } from './Rail'
@@ -31,7 +30,6 @@ export const pdfAdapter: EditorAdapter = {
   },
   tabExtras: {},
   extraWidth: 0,
-  focusedNarrowPanel: PHONE_CROP_PANEL,
   context: ['edit.copy', 'annot.highlight', 'annot.underline', 'annot.strikeout'],
   Canvas: PdfCanvas,
   RibbonActions: PdfRibbonActions,

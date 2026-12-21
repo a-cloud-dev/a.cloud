@@ -1,5 +1,5 @@
 import '@/ui/hooks/csp'
-import { useReducer, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { useSubscription } from '@/ui/hooks/useSubscription'
@@ -56,18 +56,19 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const scroller = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const box = useScrollBox(scroller)
+  const [ribbonTaskHost, setRibbonTaskHost] = useState<HTMLDivElement | null>(null)
+  const [ribbonTaskActive, setRibbonTaskActive] = useState(false)
   const [ui, patch] = useReducer(merge, { zoom: null, panel: null })
   const setZoom = (zoom: number) => patch({ zoom })
   const setPalette = onPaletteOpenChange
   const setPanel = (panel: string | null) => patch({ panel })
   const palette = paletteOpen
   const { panel } = ui
-  const focused = narrow && panel != null && panel === adapter.focusedNarrowPanel
   const zoom = ui.zoom ?? (phone ? adapter.zoom.phone : adapter.zoom.initial)
   useSubscription(session.subscribe, () => input.prefetch())
   const trapped = useSyncExternalStore(session.subscribe, () => session.trapped)
   useHotkeys((event) => {
-    if (!focused && isPaletteKey(event)) {
+    if (isPaletteKey(event)) {
       event.preventDefault()
       setPalette(true)
     }
@@ -76,7 +77,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
   const css = PX_PER_PT * zoom
   const layout = layoutPages(view.pages, css, box.width)
   const page = pageAtOffset(layout, box.top + box.height / 3) + 1
-  const context = { session, fileName: label, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel }
+  const context = { session, fileName: label, readOnly, collab, format: formatState, viewport: { zoom, css, box, page }, panel, setPanel, ribbonTask: { host: ribbonTaskHost, setActive: setRibbonTaskActive } }
   return (
     <div className="flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="engine-editor">
       {trapped ? (
@@ -85,9 +86,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
           <Button variant="filled" compact onClick={() => void session.recover()}>{labels.recover}</Button>
         </div>
       ) : null}
-      <div hidden={focused}>
-        <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} trailing={<>{adapter.RibbonActions ? <adapter.RibbonActions {...context} /> : null}{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
-      </div>
+      <EditorRibbon session={session} runner={runner} apple={apple} extras={Object.fromEntries(Object.entries(adapter.tabExtras).map(([tab, Extra]) => [tab, <Extra key={tab} {...context} />]))} extraWidth={adapter.extraWidth} compactTabs={phone && adapter.compactTabs} taskActive={ribbonTaskActive} taskHost={setRibbonTaskHost} trailing={<>{adapter.RibbonActions ? <adapter.RibbonActions {...context} /> : null}{narrow && adapter.Rail ? <SidePanelToggle label={sideLabel} open={side.open} onOpenChange={side.setOpen} trigger={side.trigger} /> : null}{actions}</>} />
       {adapter.Header ? <adapter.Header {...context} /> : null}
       <div className="flex min-h-0 flex-1">
         {adapter.Rail && !narrow ? <adapter.Rail {...context} /> : null}
@@ -105,9 +104,7 @@ function Editor({ session, adapter, readOnly, label, labels, actions, statusExtr
         )}
         {panel && adapter.Panel ? <adapter.Panel {...context} panel={panel} onClose={() => { setPanel(null); inputRef.current?.focus() }} /> : null}
       </div>
-      {focused ? null : (
-        <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
-      )}
+      <StatusBar labels={labels} page={page} pages={view.pages.length} words={state.words} zoom={zoom} min={adapter.zoom.min} max={adapter.zoom.max} steps={adapter.zoom.steps} onZoom={setZoom} readOnly={readOnly} extra={statusExtra} summary={adapter.Status ? <adapter.Status {...context} /> : undefined} />
       <EditorPalette session={session} runner={runner} labels={labels} apple={apple} open={palette} onOpenChange={(next) => { setPalette(next); if (!next) inputRef.current?.focus() }} />
     </div>
   )

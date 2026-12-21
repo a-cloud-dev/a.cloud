@@ -82,35 +82,8 @@ fn multi_page_ocr_keeps_source_and_pixels_and_rejects_bad_page_tickets()
         pdf.run("ocr.scanRaster", json!({ "page": 1, "revision": 999 }))
             .is_err()
     );
-    let mut pages = Vec::new();
-    for (page, text) in ["Seite Eins", "Page Two"].into_iter().enumerate() {
-        let raster = pdf.run(
-            "ocr.scanRaster",
-            json!({ "page": page, "revision": revision }),
-        )?;
-        assert_eq!(raster.result["page"], page);
-        assert!(!raster.changed);
-        let words: Vec<_> = text
-            .split_whitespace()
-            .enumerate()
-            .map(|(index, text)| {
-                let x = 20 + index * 100;
-                json!({ "text": text, "bbox": [x, 30, x + 55, 60] })
-            })
-            .collect();
-        pages.push(json!({ "page": page, "width": raster.result["width"], "height": raster.result["height"], "words": words }));
-    }
-    let duplicate = json!({ "revision": revision, "pages": [pages[0], pages[0]] });
-    assert!(pdf.run("ocr.searchableCopy", duplicate).is_err());
-    let mut wrong_size = pages.clone();
-    wrong_size[1]["width"] = json!(1);
-    assert!(
-        pdf.run(
-            "ocr.searchableCopy",
-            json!({ "revision": revision, "pages": wrong_size })
-        )
-        .is_err()
-    );
+    let pages = scan_pages(&mut pdf, &revision)?;
+    reject_bad_page_tickets(&mut pdf, &revision, &pages);
 
     let result = pdf.run(
         "ocr.searchableCopy",
@@ -143,4 +116,47 @@ fn multi_page_ocr_keeps_source_and_pixels_and_rejects_bad_page_tickets()
         );
     }
     Ok(())
+}
+
+fn reject_bad_page_tickets(
+    pdf: &mut PdfEditor,
+    revision: &serde_json::Value,
+    pages: &[serde_json::Value],
+) {
+    let duplicate = json!({ "revision": revision, "pages": [pages[0], pages[0]] });
+    assert!(pdf.run("ocr.searchableCopy", duplicate).is_err());
+    let mut wrong_size = pages.to_vec();
+    wrong_size[1]["width"] = json!(1);
+    assert!(
+        pdf.run(
+            "ocr.searchableCopy",
+            json!({ "revision": revision, "pages": wrong_size })
+        )
+        .is_err()
+    );
+}
+
+fn scan_pages(
+    pdf: &mut PdfEditor,
+    revision: &serde_json::Value,
+) -> Result<Vec<serde_json::Value>, Box<dyn Error>> {
+    let mut pages = Vec::new();
+    for (page, text) in ["Seite Eins", "Page Two"].into_iter().enumerate() {
+        let raster = pdf.run(
+            "ocr.scanRaster",
+            json!({ "page": page, "revision": revision }),
+        )?;
+        assert_eq!(raster.result["page"], page);
+        assert!(!raster.changed);
+        let words: Vec<_> = text
+            .split_whitespace()
+            .enumerate()
+            .map(|(index, text)| {
+                let x = 20 + index * 100;
+                json!({ "text": text, "bbox": [x, 30, x + 55, 60] })
+            })
+            .collect();
+        pages.push(json!({ "page": page, "width": raster.result["width"], "height": raster.result["height"], "words": words }));
+    }
+    Ok(pages)
 }
