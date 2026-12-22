@@ -3,6 +3,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
+import { Properties, Property } from '@/ui/kit/Properties'
 import { Item, List } from '@/ui/List'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
@@ -10,8 +11,10 @@ import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { BoardPart } from './board.tsx'
+import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
-import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
+import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
+import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import type { Session } from './session.ts'
@@ -115,11 +118,23 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'ProgressBar':
       return <ProgressBar value={node.props.value} label={node.props.label} />
     case 'TextField':
-      return <RemoteTextField session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteTextField session={session} id={id} props={node.props} events={node.events} />
     case 'Select':
-      return <RemoteSelect session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'MultiSelectField':
+      return <RemoteMultiSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'DateField':
+      return <RemoteDateField session={session} id={id} props={node.props} events={node.events} />
+    case 'Properties':
+      return <Properties label={node.props.label}>{children}</Properties>
+    case 'Property':
+      return (
+        <Property label={node.props.label}>
+          <InProperty value>{children}</InProperty>
+        </Property>
+      )
     case 'Checkbox':
-      return <RemoteCheckbox session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteCheckbox session={session} id={id} props={node.props} events={node.events} />
     case 'Button':
       return (
         <Button variant={node.props.variant ?? 'outlined'} type={node.props.type} disabled={node.props.disabled} onClick={press('press')}>

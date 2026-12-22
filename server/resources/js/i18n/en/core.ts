@@ -2,6 +2,7 @@ export const enCore = {
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
   'plugin.from': 'From {name}',
+  'plugin.date.open': 'Open calendar',
   'plugin.upload.choose': 'Choose file',
   'plugin.upload.chooseMany': 'Choose files',
   'plugin.upload.remove': 'Remove {name}',

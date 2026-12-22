@@ -16,6 +16,7 @@ type Props<T extends string> = {
   pill?: boolean
   property?: boolean
   tooltip?: boolean
+  disabled?: boolean
 }
 
 const MODES = {
@@ -23,7 +24,7 @@ const MODES = {
   property: 'w-full justify-start px-2 text-foreground [&>svg:last-child]:ml-auto [&>svg:last-child]:opacity-0 hover:[&>svg:last-child]:opacity-100 focus-visible:[&>svg:last-child]:opacity-100',
 }
 
-export function Select<T extends string>({ label, value, options, onChange, onHighlight, width, field, pill, property, tooltip }: Props<T>) {
+export function Select<T extends string>({ label, value, options, onChange, onHighlight, width, field, pill, property, tooltip, disabled }: Props<T>) {
   const [open, setOpen] = useState(false)
   const current = options.find((option) => option.value === value)
   const entries: MenuEntry[] = options.map((option) => ({
@@ -43,7 +44,7 @@ export function Select<T extends string>({ label, value, options, onChange, onHi
         open={open}
         onOpenChange={setOpen}
         restoreFocus={false}
-        trigger={<ToolbarButton label={label} tooltip={tooltip} icon={property ? current?.icon : undefined} text={current?.text ?? (typeof current?.label === 'string' ? current.label : '')} menu width={width ?? (field ? 120 : pill ? 96 : undefined)} className={cn(mode, fill && 'w-full')} style={fill ? { minWidth: 0, maxWidth: width } : undefined} />}
+        trigger={<ToolbarButton label={label} tooltip={tooltip} disabled={disabled} icon={property ? current?.icon : undefined} text={current?.text ?? (typeof current?.label === 'string' ? current.label : '')} menu width={width ?? (field ? 120 : pill ? 96 : undefined)} className={cn(mode, fill && 'w-full')} style={fill ? { minWidth: 0, maxWidth: width } : undefined} />}
         entries={entries}
       />
     </span>

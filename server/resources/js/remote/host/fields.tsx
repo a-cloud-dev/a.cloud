@@ -1,44 +1,46 @@
-import { useState, useSyncExternalStore } from 'react'
-import { Checkbox, SelectField, TextareaField, TextField } from '@/ui/Fields'
+import { use } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
-import type { Json } from '@a-cloud/ui/protocol'
+import { CommitInput, commitHandlers } from '@/ui/CommitInput'
+import { Checkbox, TextareaField, TextField } from '@/ui/Fields'
+import { useDraft } from './draft.ts'
+import { InProperty } from './property.ts'
 import type { Session } from './session.ts'
 
-type Bound<K extends 'TextField' | 'Select' | 'Checkbox'> = { session: Session; id: number; props: PropsOf<K>; listens: boolean }
+type Bound<K extends 'TextField' | 'Checkbox'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 
-function useDraft<T extends Json>(session: Session, id: number, value: T, listens: boolean): [T, (next: T) => void] {
-  const [draft, setDraft] = useState<{ value: T; seq: number } | null>(null)
-  const answered = useSyncExternalStore(session.subscribe, () => draft === null || session.state().ack >= draft.seq)
-  const change = (next: T) => {
-    if (listens) setDraft({ value: next, seq: session.emit(id, 'change', next) })
+export function RemoteTextField({ session, id, props, events }: Bound<'TextField'>) {
+  const inProperty = use(InProperty)
+  const changes = events.includes('change')
+  const commits = events.includes('commit')
+  const [value, change] = useDraft(session, id, props.value, changes)
+  const commit = (next: string) => {
+    if (changes) change(next)
+    if (commits) void session.emit(id, 'commit', next)
   }
-  return [answered ? value : (draft?.value ?? value), change]
-}
-
-export function RemoteTextField({ session, id, props, listens }: Bound<'TextField'>) {
-  const [value, change] = useDraft(session, id, props.value, listens)
-  const shared = { label: props.label, error: props.error, value, disabled: props.disabled, required: props.required, maxLength: props.maxLength }
+  if (inProperty) {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-1">
+        <CommitInput label={props.label} value={props.value} onCommit={commit} readOnly={!changes && !commits} disabled={props.disabled} multiline={props.multiline} placeholder={props.placeholder} maxLength={props.maxLength} />
+        {props.error ? (
+          <p role="alert" className="text-xs text-destructive">
+            {props.error}
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+  const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength }
+  const held = commits
+    ? { key: props.value, defaultValue: props.value, ...commitHandlers({ value: props.value, multiline: props.multiline, onCommit: commit }) }
+    : { value }
   return props.multiline ? (
-    <TextareaField {...shared} rows={6} onChange={(event) => change(event.target.value)} />
+    <TextareaField {...shared} {...held} rows={6} onChange={commits ? undefined : (event) => change(event.target.value)} />
   ) : (
-    <TextField {...shared} autoComplete="off" onChange={(event) => change(event.target.value)} />
+    <TextField {...shared} {...held} autoComplete="off" onChange={commits ? undefined : (event) => change(event.target.value)} />
   )
 }
 
-export function RemoteSelect({ session, id, props, listens }: Bound<'Select'>) {
-  const [value, change] = useDraft(session, id, props.value, listens)
-  return (
-    <SelectField label={props.label} value={value} disabled={props.disabled} onChange={(event) => change(event.target.value)}>
-      {props.options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </SelectField>
-  )
-}
-
-export function RemoteCheckbox({ session, id, props, listens }: Bound<'Checkbox'>) {
-  const [checked, change] = useDraft(session, id, props.checked, listens)
+export function RemoteCheckbox({ session, id, props, events }: Bound<'Checkbox'>) {
+  const [checked, change] = useDraft(session, id, props.checked, events.includes('change'))
   return <Checkbox label={props.label} checked={checked} disabled={props.disabled} onChange={(event) => change(event.currentTarget.checked)} />
 }
