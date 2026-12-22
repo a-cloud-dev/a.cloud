@@ -4,7 +4,7 @@ import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protoc
 import { getBytes } from '@/http/bytes'
 import { callPlugin } from '@/http/pluginCall'
 import { readRemembered, writeRemembered } from '@/http/pluginState'
-import { startRealm, type Realm } from '../realm/realm.ts'
+import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
@@ -21,7 +21,11 @@ async function verified(plugin: PluginRef): Promise<Uint8Array> {
   return bytes
 }
 
-export function createSession(plugin: PluginRef) {
+export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
+
+const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) => startRealm(bytes, listener))
+
+export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
   let state: State = { tree: emptyTree, ack: 0, failure: null }
   let realm: Realm | null = null
@@ -159,11 +163,11 @@ export function createSession(plugin: PluginRef) {
   const boot = () => {
     if (realm || booting) return
     booting = true
-    verified(plugin).then(
-      (bytes) => {
+    load(plugin).then(
+      (start) => {
         if (!booting) return
         booting = false
-        realm = startRealm(bytes, { message: receive, fail })
+        realm = start({ message: receive, fail })
       },
       (cause: unknown) => fail(cause instanceof Error ? cause.message : String(cause)),
     )
@@ -214,11 +218,11 @@ export type Session = ReturnType<typeof createSession>
 
 const sessions = new Map<string, Session>()
 
-export function sessionFor(plugin: PluginRef): Session {
+export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
   if (existing && existing.plugin.digest === plugin.digest) return existing
   existing?.destroy()
-  const created = createSession(plugin)
+  const created = createSession(plugin, load)
   sessions.set(plugin.id, created)
   return created
 }

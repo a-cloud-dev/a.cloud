@@ -5,7 +5,7 @@ import { MESSAGE_CHARS, MESSAGES_PER_SECOND, PING_EVERY_MS, READY_MS, SILENCE_MS
 
 export type Realm = { post: (message: HostMessage) => void; destroy: () => void }
 
-type Listener = { message: (message: GuestMessage) => void; fail: (reason: string) => void }
+export type Listener = { message: (message: GuestMessage) => void; fail: (reason: string) => void }
 
 export const REALM_PATH = '/plugin-realm'
 
