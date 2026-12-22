@@ -54,3 +54,5 @@ aud.log
 /server/src/support/project_views.rs
 /server/src/support/wiki_files.rs
 /server/src/support/wiki_views.rs
+
+/server/tests/fixtures/lighthouse/

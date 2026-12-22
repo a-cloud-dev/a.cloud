@@ -24,7 +24,7 @@ pub async fn isolated_cloud(config: &app::config::CloudConfig) -> laravel::Resul
     let cloud = app::services::open(CloudConfig {
         database_url: url,
         data: config.data_dir.clone(),
-        max_connections: 4,
+        max_connections: config.db_max_connections,
     })
     .await?;
 
