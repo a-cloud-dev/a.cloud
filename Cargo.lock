@@ -89,6 +89,7 @@ name = "acloud-core"
 version = "0.5.3"
 dependencies = [
  "acloud-core",
+ "acloud-ical",
  "base64 0.23.1",
  "bcrypt",
  "blake3",
@@ -170,6 +171,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "zip",
+]
+
+[[package]]
+name = "acloud-ical"
+version = "0.5.3"
+dependencies = [
+ "calcard",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

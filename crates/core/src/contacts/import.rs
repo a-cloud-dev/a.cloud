@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
-use super::card;
 use super::service::{Changed, Contacts, parse_card};
-use crate::calendar::ics::Prop;
 use crate::collections::{Action, Kind, Op};
 use crate::files::Condition;
 use crate::secret::random_token;
 use crate::{Error, Result};
+use acloud_ical::Prop;
+use acloud_ical::card;
 
 pub const MAX_IMPORT_BYTES: usize = 5 * 1024 * 1024;
 pub const MAX_IMPORT_CARDS: usize = 2_000;
@@ -161,12 +161,12 @@ fn prepare(
         if name.is_empty() {
             return Err(Error::invalid("fullName", "the contact has no name"));
         }
-        node.replace(Prop::new("FN", &[], &crate::calendar::ics::escape(&name)));
+        node.replace(Prop::new("FN", &[], &acloud_ical::escape(&name)));
     }
     let given = card::props(&node, "UID")
         .next()
         .filter(|prop| !prop.value.trim().is_empty())
-        .map(|prop| crate::calendar::ics::unescape(&prop.value));
+        .map(|prop| acloud_ical::unescape(&prop.value));
     let uid = match given {
         Some(uid) => uid,
         _ => {

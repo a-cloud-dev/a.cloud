@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use super::ics::{Node, Prop, escape};
 use super::model::{
     EventFields, EventKind, EventPatch, EventStatus, FreeBusyStatus, Participant, ParticipantKind,
     ParticipantRole, ParticipationStatus, Privacy,
@@ -12,6 +11,7 @@ use super::read::{
 use super::schedule::{full, plain};
 use super::time::{When, format_duration, local_of, parse_duration, parse_local};
 use crate::Result;
+use acloud_ical::{Node, Prop, escape};
 
 fn set_text(node: &mut Node, name: &str, value: &str) {
     if value.is_empty() && name != "SUMMARY" {
@@ -201,7 +201,7 @@ fn apply_links(node: &mut Node, wanted: &BTreeMap<String, super::model::Link>) {
 fn apply_alerts(node: &mut Node, wanted: &[super::model::AlertOffset]) {
     let mut missing: Vec<u32> = wanted.iter().map(|alert| alert.minutes_before).collect();
     node.items.retain(|item| match item {
-        super::ics::Item::Node(alarm) if alarm.name == "VALARM" => match alert_minutes(alarm) {
+        acloud_ical::Item::Node(alarm) if alarm.name == "VALARM" => match alert_minutes(alarm) {
             Some(minutes) => missing
                 .iter()
                 .position(|wanted| *wanted == minutes)
@@ -221,7 +221,7 @@ fn apply_alerts(node: &mut Node, wanted: &[super::model::AlertOffset]) {
             &[],
             &format!("-{}", format_duration(i64::from(minutes) * 60, false)),
         ));
-        node.items.push(super::ics::Item::Node(alarm));
+        node.items.push(acloud_ical::Item::Node(alarm));
     }
 }
 

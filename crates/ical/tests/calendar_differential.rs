@@ -1,31 +1,30 @@
+#![expect(clippy::unwrap_used)]
+
 use calcard::icalendar::{ICalendar, ICalendarComponent, ICalendarValue};
 
-use super::ics::{self, Node, unescape};
+use acloud_ical::{Node, parse, unescape};
 
-pub(super) const FIXTURES: [(&str, &str); 5] = [
+const FIXTURES: [(&str, &str); 5] = [
     (
         "nextcloud_weekly",
-        include_str!("../../tests/fixtures/differential/nextcloud_weekly.ics"),
+        include_str!("fixtures/nextcloud_weekly.ics"),
     ),
-    (
-        "apple_monthly",
-        include_str!("../../tests/fixtures/differential/apple_monthly.ics"),
-    ),
+    ("apple_monthly", include_str!("fixtures/apple_monthly.ics")),
     (
         "thunderbird_allday",
-        include_str!("../../tests/fixtures/differential/thunderbird_allday.ics"),
+        include_str!("fixtures/thunderbird_allday.ics"),
     ),
     (
         "google_monthday",
-        include_str!("../../tests/fixtures/differential/google_monthday.ics"),
+        include_str!("fixtures/google_monthday.ics"),
     ),
     (
         "floating_daily",
-        include_str!("../../tests/fixtures/differential/floating_daily.ics"),
+        include_str!("fixtures/floating_daily.ics"),
     ),
 ];
 
-pub(super) fn fixture(name: &str) -> &'static str {
+fn fixture(name: &str) -> &'static str {
     FIXTURES
         .iter()
         .find(|(found, _)| *found == name)
@@ -83,7 +82,7 @@ fn flatten_theirs(calendar: &ICalendar, component: &ICalendarComponent, out: &mu
 
 fn both(data: &str) -> (Flat, Flat) {
     let mut ours = Vec::new();
-    flatten_ours(&ics::parse(data).unwrap(), &mut ours);
+    flatten_ours(&parse(data).unwrap(), &mut ours);
     let calendar = ICalendar::parse(data).unwrap();
     let mut theirs = Vec::new();
     flatten_theirs(&calendar, &calendar.components[0], &mut theirs);
@@ -101,7 +100,7 @@ fn value_in(data: &str, component: &str, property: &str) -> String {
 }
 
 fn raw_value(data: &str, property: &str) -> String {
-    let root = ics::parse(data).unwrap();
+    let root = parse(data).unwrap();
     root.nodes()
         .filter(|node| node.name == "VEVENT")
         .find_map(|node| node.get(property).map(|prop| prop.value.clone()))
@@ -139,7 +138,7 @@ fn escaping_folding_and_non_ascii_read_the_same() {
         value_in(apple, "VEVENT", "SUMMARY"),
         "Book club – “Middlemarch”"
     );
-    let attendee = ics::parse(apple).unwrap();
+    let attendee = parse(apple).unwrap();
     let event = attendee.nodes().find(|node| node.name == "VEVENT").unwrap();
     assert_eq!(
         event.get("ATTENDEE").unwrap().param("CN"),
@@ -173,7 +172,7 @@ fn calcard_splits_unknown_values_at_semicolons_and_ours_keeps_the_text() {
 #[test]
 fn ours_round_trips_every_fixture_byte_for_byte() {
     for (name, data) in FIXTURES {
-        assert_eq!(ics::parse(data).unwrap().render(), data, "{name}");
+        assert_eq!(parse(data).unwrap().render(), data, "{name}");
     }
 }
 

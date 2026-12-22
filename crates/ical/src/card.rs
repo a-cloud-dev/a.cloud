@@ -1,8 +1,9 @@
 use calcard::vcard::{VCard, VCardProperty, VCardValue};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
-use super::model::{Address, ContactFields, ContactSummary, ContactView, LabeledValue};
-use crate::calendar::ics::{Item, Node, Prop, unescape};
+use crate::contact::{Address, ContactFields, LabeledValue};
+use crate::line::{Prop, unescape};
+use crate::node::{Item, Node};
 
 pub const FAVORITES_LABEL: &str = "starred";
 pub const DATE_PROPS: [&str; 2] = ["X-ABDATE", "ANNIVERSARY"];
@@ -130,11 +131,12 @@ pub fn addresses(node: &Node) -> Vec<Address> {
 }
 
 fn categories(node: &Node) -> Vec<String> {
-    let mut found: Vec<String> = Vec::new();
+    let mut found = Vec::new();
+    let mut seen = HashSet::new();
     for prop in props(node, "CATEGORIES") {
         for label in split_unescaped(&prop.value, ',') {
             let label = label.trim().to_owned();
-            if !label.is_empty() && !found.contains(&label) {
+            if !label.is_empty() && seen.insert(label.clone()) {
                 found.push(label);
             }
         }
@@ -196,7 +198,7 @@ fn birthday(node: &Node) -> Option<String> {
     Some(day_of(props(node, "BDAY").next()?.value.trim()))
 }
 
-fn first_text(node: &Node, name: &str) -> String {
+pub fn first_text(node: &Node, name: &str) -> String {
     props(node, name)
         .next()
         .map(|prop| unescape(&prop.value))
@@ -261,35 +263,4 @@ pub fn has_photo(node: &Node) -> bool {
 
 pub fn updated(node: &Node) -> String {
     first_text(node, "REV")
-}
-
-pub fn view(node: &Node, book: &str, etag: &str) -> ContactView {
-    let uid = first_text(node, "UID");
-    ContactView {
-        fields: fields(node),
-        id: format!("{book}/{uid}"),
-        uid,
-        address_book_id: book.to_owned(),
-        etag: etag.to_owned(),
-        has_photo: has_photo(node),
-        updated: updated(node),
-    }
-}
-
-pub fn summary(node: &Node, book: &str, etag: &str) -> ContactSummary {
-    let all = fields(node);
-    let uid = first_text(node, "UID");
-    ContactSummary {
-        id: format!("{book}/{uid}"),
-        uid,
-        address_book_id: book.to_owned(),
-        etag: etag.to_owned(),
-        full_name: all.full_name,
-        organization: all.organization,
-        email: all.emails.first().map(|entry| entry.value.clone()),
-        phone: all.phones.first().map(|entry| entry.value.clone()),
-        labels: all.labels,
-        is_favorite: all.is_favorite,
-        has_photo: has_photo(node),
-    }
 }

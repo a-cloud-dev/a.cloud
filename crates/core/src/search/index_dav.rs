@@ -4,8 +4,8 @@ use super::locator::{Place, locate};
 use super::store::NewDoc;
 use super::{Kind, Search};
 use crate::Result;
-use crate::calendar::ics::{self, Node};
 use crate::collections::vcard;
+use acloud_ical::Node;
 
 const MAX_BODY: usize = 8192;
 
@@ -26,7 +26,7 @@ fn event_node(root: &Node) -> Option<&Node> {
 }
 
 fn event_text(data: &str) -> (String, String) {
-    let Ok(root) = ics::parse(data) else {
+    let Ok(root) = acloud_ical::parse(data) else {
         return (String::new(), String::new());
     };
     let Some(event) = event_node(&root) else {

@@ -1,34 +1,22 @@
+#![expect(clippy::unwrap_used)]
+
 use calcard::vcard::{VCard, VCardEntry, VCardProperty, VCardValue};
 
-use super::card;
-use super::model::{ContactFields, LabeledValue};
-use crate::calendar::ics::{self, Node};
+use acloud_ical::{ContactFields, LabeledValue, Node, card, parse_root};
 
 const FIXTURES: [(&str, &str); 6] = [
-    (
-        "apple_v3",
-        include_str!("../../tests/fixtures/differential/apple_v3.vcf"),
-    ),
-    (
-        "nextcloud_v4",
-        include_str!("../../tests/fixtures/differential/nextcloud_v4.vcf"),
-    ),
-    (
-        "google_v3",
-        include_str!("../../tests/fixtures/differential/google_v3.vcf"),
-    ),
+    ("apple_v3", include_str!("fixtures/apple_v3.vcf")),
+    ("nextcloud_v4", include_str!("fixtures/nextcloud_v4.vcf")),
+    ("google_v3", include_str!("fixtures/google_v3.vcf")),
     (
         "thunderbird_v4",
-        include_str!("../../tests/fixtures/differential/thunderbird_v4.vcf"),
+        include_str!("fixtures/thunderbird_v4.vcf"),
     ),
     (
         "apple_group_v3",
-        include_str!("../../tests/fixtures/differential/apple_group_v3.vcf"),
+        include_str!("fixtures/apple_group_v3.vcf"),
     ),
-    (
-        "group_v4",
-        include_str!("../../tests/fixtures/differential/group_v4.vcf"),
-    ),
+    ("group_v4", include_str!("fixtures/group_v4.vcf")),
 ];
 
 const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -42,7 +30,7 @@ fn fixture(name: &str) -> &'static str {
 }
 
 fn node(data: &str) -> Node {
-    ics::parse_root(data, "VCARD").unwrap()
+    parse_root(data, "VCARD").unwrap()
 }
 
 fn texts(entry: &VCardEntry) -> Vec<String> {
