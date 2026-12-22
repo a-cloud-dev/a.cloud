@@ -76,7 +76,9 @@ async fn serve(
     recording: &mut Recording<Hop>,
     params: &[Val],
 ) -> std::result::Result<Option<Val>, Stop> {
-    frame.chain.take_hop(core.limits.max_hops)?;
+    frame
+        .chain
+        .take_platform_call(core.limits.max_platform_calls)?;
     spend(store, recording, core.limits.platform_call_fuel)?;
     let provider = core
         .platform

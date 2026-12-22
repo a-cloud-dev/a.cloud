@@ -1,3 +1,4 @@
+use acloud_core::plugins::{Actor, ComponentHop, Verdict, Who};
 use std::error::Error;
 
 use acloud_core::{
@@ -216,10 +217,41 @@ impl World {
         interface: &str,
     ) -> TestResult<Option<String>> {
         Ok(self
-            .plugins
-            .component_hop(SCOPE, generation, consumer, interface)
+            .hop(SCOPE, generation, consumer, interface)
             .await?
             .map(|hop| hop.provider_digest))
+    }
+
+    pub async fn hop(
+        &self,
+        scope: &str,
+        generation: i64,
+        consumer: &str,
+        interface: &str,
+    ) -> TestResult<Option<ComponentHop>> {
+        let actor = Actor {
+            scope,
+            generation,
+            who: Who::Service(consumer),
+            zone: "",
+        };
+        let rights = self.plugins.rights();
+        Ok(match rights.hop(&actor, consumer, interface).await? {
+            Verdict::Allowed(hop) => Some(hop),
+            Verdict::Refused(_) => None,
+        })
+    }
+
+    pub async fn live_blob(&self, generation: i64, plugin: &str) -> TestResult<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT blob_hash FROM plugin_component_live_members
+             WHERE scope = $1 AND generation = $2 AND plugin_id = $3",
+        )
+        .bind(SCOPE)
+        .bind(generation)
+        .bind(plugin)
+        .fetch_optional(&self.db)
+        .await?)
     }
 
     pub async fn active_generation(&self, scope: &str) -> TestResult<Option<i64>> {

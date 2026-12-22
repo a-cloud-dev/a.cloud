@@ -49,4 +49,6 @@ pub struct JobSection {
 pub struct PeersSection {
     #[serde(default)]
     pub optional: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listens: Vec<String>,
 }

@@ -1,3 +1,5 @@
+use acloud_core::Cloud;
+use acloud_core::testing::rights::{knows_node, lagging_node};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -224,4 +226,43 @@ async fn a_back_channel_logout_from_the_provider_ends_the_local_session(app: App
         ends_within_ten_seconds(&app, &done).await,
         "the back-channel logout never reached the application"
     );
+}
+
+#[laravel::test(app = keycloak::app)]
+#[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
+async fn a_callback_that_takes_the_admin_role_settles_the_rights(app: Application) {
+    add_provider(&app, json!({})).await;
+    fresh_login(&app, "bob").await.assert_authenticated();
+    let cloud = cloud(&app).await;
+    make_admin(&cloud, "bob").await;
+    lagging_node(&cloud.db, "lagging").await.expect("node");
+
+    fresh_login(&app, "bob").await.assert_authenticated();
+
+    assert!(!is_admin(&cloud, "bob").await);
+    assert!(!knows_node(&cloud.db, "lagging").await.expect("node"));
+}
+
+async fn account(cloud: &Cloud, username: &str) -> acloud_core::users::User {
+    let users = cloud.users.list("", 100, 0).await.expect("users");
+    users
+        .into_iter()
+        .find(|user| user.username == username)
+        .expect("the account")
+}
+
+async fn make_admin(cloud: &Cloud, username: &str) {
+    let user = account(cloud, username).await;
+    let update = acloud_core::users::UserUpdate {
+        display_name: user.display_name,
+        email: user.email,
+        is_admin: true,
+        is_disabled: user.is_disabled,
+        quota_bytes: user.quota_bytes,
+    };
+    cloud.users.update(user.id, &update).await.expect("promote");
+}
+
+async fn is_admin(cloud: &Cloud, username: &str) -> bool {
+    account(cloud, username).await.is_admin
 }

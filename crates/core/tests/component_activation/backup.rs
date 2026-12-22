@@ -33,7 +33,9 @@ async fn restored(source: &World) -> TestResult<World> {
     let backup = tempfile::tempdir()?;
     source.cloud.backups.create(backup.path(), KEY).await?;
     let target = empty_world(&source.db).await?;
+    let revision = rights_revision(&target).await?;
     target.cloud.backups.restore(backup.path(), KEY).await?;
+    assert!(rights_revision(&target).await? > revision);
     Ok(target)
 }
 
@@ -45,16 +47,19 @@ async fn rows_of(world: &World, table: &str) -> TestResult<String> {
     Ok(sqlx::query_scalar(&sql).fetch_one(&world.db).await?)
 }
 
+async fn rights_revision(world: &World) -> TestResult<i64> {
+    Ok(
+        sqlx::query_scalar("SELECT revision FROM plugin_rights_revision")
+            .fetch_one(&world.db)
+            .await?,
+    )
+}
+
 async fn hops(world: &World) -> TestResult<Vec<Option<ComponentHop>>> {
     let mut answers = Vec::new();
     for generation in [1, 2] {
         for (consumer, interface) in [("app", QUERY), ("middle", STORE)] {
-            answers.push(
-                world
-                    .plugins
-                    .component_hop(SCOPE, generation, consumer, interface)
-                    .await?,
-            );
+            answers.push(world.hop(SCOPE, generation, consumer, interface).await?);
         }
     }
     Ok(answers)

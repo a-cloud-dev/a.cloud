@@ -45,23 +45,11 @@ async fn disabling_and_reenabling_a_plugin_requires_a_new_activation(db: PgPool)
             .set_component_desired_enabled(plugin, true, None)
             .await?;
         assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
-        assert!(
-            world
-                .plugins
-                .live_component(SCOPE, 1, plugin)
-                .await?
-                .is_none()
-        );
+        assert!(world.live_blob(1, plugin).await?.is_none());
     }
     world.activate(&chain.all()).await?;
     assert!(world.provider_of(2, "middle", STORE).await?.is_some());
-    assert!(
-        world
-            .plugins
-            .live_component(SCOPE, 2, "base")
-            .await?
-            .is_some()
-    );
+    assert!(world.live_blob(2, "base").await?.is_some());
     Ok(())
 }
 

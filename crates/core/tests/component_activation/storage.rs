@@ -29,12 +29,7 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
     let world = world(db)?;
     let chain = chain(&world).await?;
     world.activate(&chain.all()).await?;
-    let used = world
-        .plugins
-        .live_component(crate::support::SCOPE, 1, "base")
-        .await?
-        .ok_or("base missing")?
-        .blob_hash;
+    let used = world.live_blob(1, "base").await?.ok_or("base missing")?;
     let unused = world.stage(spec("spare")).await?;
     let spare = blake3::hash(b"spare@1.0.0").to_hex().to_string();
     assert!(world.plugins.delete_plugin("base").await.is_err());

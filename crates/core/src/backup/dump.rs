@@ -14,7 +14,8 @@ use crate::{Error, Result};
 
 const TABLES: &str = "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relpersistence = 'p' \
-     AND c.relname <> '_sqlx_migrations' ORDER BY c.relname";
+     AND c.relname NOT IN ('_sqlx_migrations', 'plugin_rights_revision', 'plugin_rights_nodes') \
+     ORDER BY c.relname";
 
 const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE parent_id IS NULL \
      UNION ALL SELECT n.id, d.depth + 1 FROM nodes n JOIN d ON n.parent_id = d.id) \

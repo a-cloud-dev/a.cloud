@@ -16,7 +16,7 @@ pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{ComponentGrant, SERVICE_IDENTITY_CAPABILITY};
-pub use live::{ComponentHop, LiveComponent};
+pub use live::ComponentHop;
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,

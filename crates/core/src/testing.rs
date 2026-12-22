@@ -2,6 +2,7 @@ pub mod plugin_fill;
 pub mod plugin_sql;
 pub mod plugin_store;
 pub mod plugin_work;
+pub mod rights;
 
 use sqlx::{Connection, PgConnection};
 
