@@ -1,11 +1,11 @@
 use acloud_core::capabilities::{
-    ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member, Resource, ResourceShare,
-    SettingValue,
+    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member, Resource,
+    ResourceShare, SettingValue,
 };
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{
-    case, field, list, malformed, optional, record, string, strings, text, texts,
+    case, field, list, malformed, optional, optional_text, record, string, strings, text, texts,
 };
 use crate::fault;
 
@@ -92,6 +92,7 @@ pub(crate) async fn authorization(
         "register" | "register-shared" | "transfer" | "unregister" => {
             ownership(capabilities, invocation, function, args).await
         }
+        "accessible" | "allowed" => listing(capabilities, invocation, function, args).await,
         _ => sharing(capabilities, invocation, function, args).await,
     }
 }
@@ -174,6 +175,51 @@ async fn sharing(
                 .await
                 .map_err(fault)?;
             Ok(None)
+        }
+        _ => Err(malformed()),
+    }
+}
+
+fn resource_page(page: AccessiblePage) -> Val {
+    let resources = page
+        .resources
+        .into_iter()
+        .map(|found| {
+            record(vec![
+                ("id", string(found.id)),
+                ("actions", strings(&found.actions)),
+            ])
+        })
+        .collect();
+    record(vec![
+        ("resources", Val::List(resources)),
+        ("next", optional(page.next.map(string))),
+    ])
+}
+
+async fn listing(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    match (function, args) {
+        ("accessible", [kind, action, after, Val::U32(limit)]) => {
+            let limit = usize::try_from(*limit).map_err(|_| malformed())?;
+            let (kind, action) = (text(kind)?, text(action)?);
+            let page = capabilities
+                .accessible(invocation, kind, action, optional_text(after)?, limit)
+                .await
+                .map_err(fault)?;
+            Ok(Some(resource_page(page)))
+        }
+        ("allowed", [kind, id, action, people]) => {
+            let (kind, id, action) = (text(kind)?, text(id)?, text(action)?);
+            let people = capabilities
+                .allowed(invocation, kind, id, action, &texts(people)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(Val::List(people.into_iter().map(string).collect())))
         }
         _ => Err(malformed()),
     }

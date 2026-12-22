@@ -1,6 +1,6 @@
 # Access to plugin resources
 
-Status: shared resources, the manager guard and deny rules are implemented. Lists, questions about other people, the service identity, `directory` and the separate budgets are not. No plugin with shared data ships before they are.
+Status: shared resources, the manager guard, deny rules, lists and questions about other people are implemented; the list is not measured yet. The service identity, `directory` and the separate budgets are not. No plugin with shared data ships before they are.
 
 ## One place for membership
 
@@ -21,7 +21,15 @@ A plugin defines kinds, actions and roles in its manifest. A role is a named set
 
 A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
 
-## Lists
+## Lists and questions
+
+`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. Both decide exactly like `check`. Unknown and disabled people are never in the answer.
+
+## A resource nobody can manage
+
+Deleting the last account or group that holds `share` on a shared resource leaves it without a manager. A site administrator can then name one, `PUT /admin/iam/plugin-resources/{number}/manager`. The new manager gets every declared action of the kind, the administrator cannot name themself or a group they are in, and the change is audited. A resource that still has a manager, also a disabled one, is refused.
+
+## Using a list
 
 A list joins thousands of rows with the caller's rights. The first version passes the ids from `accessible` as one JSON parameter. They are valid for one request and are never kept longer.
 

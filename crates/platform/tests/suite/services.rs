@@ -1,4 +1,5 @@
 use acloud_core::capabilities::SettingValue;
+use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::ComponentGrant;
 use acloud_runtime::{Error, FaultKind};
 
@@ -228,4 +229,31 @@ async fn ownership_moves_with_transfer_and_ends_with_unregister() {
         .run(NOTES, env.ada, "beta", &[&["register", "page", "p2"]])
         .await;
     assert_eq!(elsewhere, ["ok:"], "each tenant owns its own {ada}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_plugins_do_can_be_read_in_the_audit_log() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    let lines = env
+        .notes(&[
+            &["register", "page", "a"],
+            &["grant", "page", "a", &bob, "read"],
+            &["transfer", "page", "a", &bob],
+        ])
+        .await;
+    assert_eq!(lines[2], "ok:", "{lines:?}");
+    let filter = AuditFilter {
+        action: Some("component.".into()),
+        ..AuditFilter::default()
+    };
+
+    let written = env.cloud.identity.audit.search(&filter, 100).await;
+
+    let written = written.unwrap();
+    let share = written
+        .iter()
+        .find(|event| event.action == "component.share")
+        .unwrap();
+    assert_eq!(share.details.0["actions"], "[\"read\"]");
 }

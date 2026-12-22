@@ -1,16 +1,17 @@
 mod declared;
 mod explain;
+mod reach;
 
 use sqlx::{PgConnection, PgPool};
 
 use super::evaluate::step;
-use super::evaluate::{Source, Step, Target, Verdict, applies_to, apply_rules, matches_subject};
+use super::evaluate::{Source, Step, Target, Verdict, applies_to, apply_rules};
 use super::model::{Kind, Resource, Rule};
-use super::store::read_rules;
 use crate::Result;
 
 pub use declared::PluginKind;
 pub(crate) use declared::declared_kinds;
+pub(crate) use reach::{PluginRules, Reach};
 
 const PREFIX: &str = "plugin:";
 
@@ -90,18 +91,16 @@ pub(crate) struct PluginLens {
 
 impl PluginLens {
     pub(crate) async fn load(db: &PgPool, user: i64) -> Result<Self> {
-        let mut rules = read_rules(db).await?;
-        rules.retain(|rule| rule.enabled && names_plugins(&rule.actions));
+        let rules = PluginRules::load(db).await?;
         if rules.is_empty() {
-            return Ok(Self { rules });
+            return Ok(rules.lens(user, &[]));
         }
         let groups: Vec<i64> =
             sqlx::query_scalar("SELECT group_id FROM group_members WHERE user_id = $1")
                 .bind(user)
                 .fetch_all(db)
                 .await?;
-        rules.retain(|rule| matches_subject(rule, user, &groups));
-        Ok(Self { rules })
+        Ok(rules.lens(user, &groups))
     }
 
     pub(super) fn verdict(&self, key: Key<'_>, action: &str, granted: bool) -> (bool, Vec<Step>) {

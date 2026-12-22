@@ -422,6 +422,7 @@ instance = "InstanceInfo"
 "POST /admin/iam/rules" = { input = "IamRuleRequest", output = "IamRuleView", access = "admin" }
 "PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest", output = "IamRuleView; built-in rules only change enabled", access = "admin" }
 "DELETE /admin/iam/rules/{id}" = { access = "admin" }
+"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet" }
 "POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin" }
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin" }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }

@@ -61,6 +61,10 @@ fn administration(route: &mut Router) {
     route.post("/iam/rules", iam::store);
     route.put("/iam/rules/{id}", iam::update);
     route.delete("/iam/rules/{id}", iam::destroy);
+    route.put(
+        "/iam/plugin-resources/{id}/manager",
+        iam::name_plugin_manager,
+    );
     route.post("/iam/check", iam::check);
     route.post("/iam/who-can", iam::who_can);
     route.get("/iam/users/{id}/access", iam::what_can);

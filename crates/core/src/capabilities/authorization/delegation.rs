@@ -52,21 +52,28 @@ pub(super) async fn require_manager_left(
     tenant: &str,
     resource: &Resource,
 ) -> CapabilityResult<()> {
-    let is_managed: bool = sqlx::query_scalar(HAS_MANAGER)
-        .bind(tenant)
-        .bind(&resource.owner)
-        .bind(&resource.kind)
-        .bind(&resource.id)
-        .bind(SHARE_ACTION)
-        .fetch_one(connection)
-        .await?;
-    if is_managed {
+    if has_manager(connection, tenant, resource).await? {
         Ok(())
     } else {
         Err(CapabilityError::Conflict(
             "a shared resource keeps at least one person who may share it".into(),
         ))
     }
+}
+
+pub(super) async fn has_manager(
+    connection: &mut PgConnection,
+    tenant: &str,
+    resource: &Resource,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(HAS_MANAGER)
+        .bind(tenant)
+        .bind(&resource.owner)
+        .bind(&resource.kind)
+        .bind(&resource.id)
+        .bind(SHARE_ACTION)
+        .fetch_one(connection)
+        .await
 }
 
 async fn current_actions(

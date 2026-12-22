@@ -8,6 +8,20 @@ pub(super) struct Declared {
 }
 
 impl Declared {
+    pub(super) fn actions(&self) -> &[String] {
+        &self.actions
+    }
+
+    pub(super) fn require_known(&self, action: &str) -> CapabilityResult<()> {
+        if self.actions.iter().any(|known| known == action) {
+            Ok(())
+        } else {
+            Err(CapabilityError::Invalid(
+                "an action that the plugin declares for this kind".into(),
+            ))
+        }
+    }
+
     pub(super) fn require(&self, actions: &[String]) -> CapabilityResult<()> {
         let is_known = |action: &String| self.actions.contains(action);
         if (1..=MAX_ACTIONS).contains(&actions.len()) && actions.iter().all(is_known) {

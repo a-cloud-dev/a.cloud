@@ -9,6 +9,10 @@ mod harness;
 #[cfg(test)]
 mod lifetime;
 #[cfg(test)]
+mod lists;
+#[cfg(test)]
+mod measure;
+#[cfg(test)]
 mod migrations;
 #[cfg(test)]
 mod recovery;
@@ -20,5 +24,7 @@ mod services;
 mod shared;
 #[cfg(test)]
 mod store;
+#[cfg(test)]
+mod unmanaged;
 #[cfg(test)]
 mod walls;

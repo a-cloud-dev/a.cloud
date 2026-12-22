@@ -3,6 +3,7 @@ use acloud_api::{
     Person,
 };
 use acloud_core::Cloud;
+use acloud_core::iam::Principal;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
@@ -187,4 +188,19 @@ pub async fn what_can(
     let found = cloud.iam.what_can(account.user.id, id).await?;
 
     Ok(Json(views::what_can(&found)))
+}
+
+pub async fn name_plugin_manager(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<PrincipalInput>,
+) -> Result<Redirect> {
+    let manager = Principal::parse(&input.kind, input.id)?;
+    cloud
+        .iam
+        .name_plugin_manager(account.user.id, id, manager)
+        .await?;
+
+    Ok(Redirect::back())
 }

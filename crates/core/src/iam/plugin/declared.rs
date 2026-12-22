@@ -31,11 +31,18 @@ const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'
 const ARTIFACT: &str = "SELECT plugin_id, manifest_json -> 'resources'
     FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2";
 
+fn declarations(plugin: &str, declared: Option<serde_json::Value>) -> Vec<Declaration> {
+    let Some(value) = declared else {
+        return Vec::new();
+    };
+    serde_json::from_value(value).unwrap_or_else(|error| {
+        tracing::error!(%plugin, %error, "the resource kinds of a plugin could not be read");
+        Vec::new()
+    })
+}
+
 fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
-    let parsed: Vec<Declaration> = declared
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default();
-    parsed
+    declarations(plugin, declared)
         .into_iter()
         .map(|found| PluginKind {
             plugin: plugin.to_owned(),

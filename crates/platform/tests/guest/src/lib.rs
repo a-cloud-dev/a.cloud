@@ -158,6 +158,35 @@ fn sharing(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
+fn accessible(kind: &str, action: &str, after: &str, limit: &str) -> Result<String, String> {
+    let after = Some(after).filter(|after| !after.is_empty());
+    let page = authorization::accessible(kind, action, after, limit.parse().unwrap_or_default())
+        .map_err(errors!(authorization))?;
+    let resources: Vec<String> = page
+        .resources
+        .iter()
+        .map(|found| format!("{}={}", found.id, found.actions.join(",")))
+        .collect();
+    Ok(format!(
+        "{}|{}",
+        resources.join(";"),
+        page.next.unwrap_or_default()
+    ))
+}
+
+fn listing(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["accessible", kind, action, after, limit] => accessible(kind, action, after, limit),
+        ["allowed", kind, id, action, people @ ..] => {
+            let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
+            authorization::allowed(kind, id, action, &people)
+                .map(|found| found.join(","))
+                .map_err(errors!(authorization))
+        }
+        _ => return None,
+    })
+}
+
 fn other(step: &[&str]) -> Result<String, String> {
     match step {
         ["whoami"] => identity::current()
@@ -201,6 +230,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                     _ => answered(
                         database(&step, all)
                             .or_else(|| sharing(&step))
+                            .or_else(|| listing(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

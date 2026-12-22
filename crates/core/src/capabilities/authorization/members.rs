@@ -57,9 +57,18 @@ impl NewShare<'_> {
         &self,
         connection: &mut PgConnection,
     ) -> CapabilityResult<ResourceShare> {
-        let (to_user, to_group) = self.grantee.columns();
         require_room(connection, self.tenant, self.resource, self.grantee).await?;
-        let id: i64 = sqlx::query_scalar(
+        let id = self.upsert(connection).await?;
+        Ok(ResourceShare {
+            id,
+            grantee: self.grantee,
+            actions: self.actions.to_vec(),
+        })
+    }
+
+    pub(super) async fn upsert(&self, connection: &mut PgConnection) -> Result<i64, sqlx::Error> {
+        let (to_user, to_group) = self.grantee.columns();
+        sqlx::query_scalar(
             "INSERT INTO plugin_resource_shares
              (tenant, plugin_id, kind, resource_id, user_id, group_id, actions, created_by,
               created_at)
@@ -77,11 +86,6 @@ impl NewShare<'_> {
         .bind(self.user)
         .bind(unix_now())
         .fetch_one(connection)
-        .await?;
-        Ok(ResourceShare {
-            id,
-            grantee: self.grantee,
-            actions: self.actions.to_vec(),
-        })
+        .await
     }
 }

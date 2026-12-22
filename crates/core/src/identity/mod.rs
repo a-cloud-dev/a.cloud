@@ -16,6 +16,7 @@ mod sso_users;
 
 use sqlx::PgPool;
 
+pub(crate) use audit::text_details;
 pub use audit::{Audit, AuditEvent, NewAuditEvent, Outcome};
 pub use audit_search::AuditFilter;
 pub use devices::Devices;

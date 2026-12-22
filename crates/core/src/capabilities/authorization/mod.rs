@@ -1,7 +1,10 @@
 mod declared;
 mod delegation;
+mod listing;
 mod members;
+mod others;
 mod ownership;
+mod recovery;
 mod standing;
 
 use serde_json::{Value, json};
@@ -12,6 +15,8 @@ use self::members::NewShare;
 use self::standing::Standing;
 use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+
+pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 
 pub const SHARE_ACTION: &str = "share";
 

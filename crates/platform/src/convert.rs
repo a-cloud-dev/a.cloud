@@ -36,6 +36,13 @@ pub(crate) fn field<'a>(value: &'a Val, name: &str) -> Result<&'a Val, Fault> {
     }
 }
 
+pub(crate) fn optional_text(value: &Val) -> Result<Option<&str>, Fault> {
+    match value {
+        Val::Option(found) => found.as_deref().map(text).transpose(),
+        _ => Err(malformed()),
+    }
+}
+
 pub(crate) fn string(value: impl Into<String>) -> Val {
     Val::String(value.into())
 }
