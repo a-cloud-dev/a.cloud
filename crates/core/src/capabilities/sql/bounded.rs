@@ -135,12 +135,7 @@ async fn copy(
     let received = AtomicUsize::new(0);
     tokio::select! {
         outcome = send(client_reads, server_writes, &received) => outcome,
-        outcome = receive(server_reads, client_writes, &received, limit) => {
-            if outcome? {
-                trips.fetch_add(1, Ordering::SeqCst);
-            }
-            Ok(())
-        }
+        outcome = receive(server_reads, client_writes, &received, limit, trips) => outcome,
     }
 }
 
@@ -165,15 +160,17 @@ async fn receive(
     mut to: impl AsyncWrite + Unpin,
     received: &AtomicUsize,
     limit: usize,
-) -> std::io::Result<bool> {
+    trips: &AtomicUsize,
+) -> std::io::Result<()> {
     let mut chunk = [0u8; CHUNK];
     loop {
         let read = from.read(&mut chunk).await?;
         if read == 0 {
-            return Ok(false);
+            return Ok(());
         }
         if received.fetch_add(read, Ordering::SeqCst) + read > limit {
-            return Ok(true);
+            trips.fetch_add(1, Ordering::SeqCst);
+            return Ok(());
         }
         to.write_all(&chunk[..read]).await?;
     }
