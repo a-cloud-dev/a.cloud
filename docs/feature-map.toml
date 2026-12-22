@@ -3411,6 +3411,9 @@ endpoints = ["PUT /office/{id}/bytes"]
 tests = [
   "crates/editor/host/tests/pdf_native_text.rs::different_character_counts_fit_without_moving_neighboring_text",
   "crates/editor/host/tests/pdf_native_text.rs::view_rect_is_opt_in_and_matches_real_raster_on_rotated_offset_crops",
+  "crates/editor/host/tests/pdf_guards.rs::signed_pdfs_refuse_text_edits_recognition_and_crop",
+  "crates/editor/host/tests/pdf_guards.rs::encrypted_pdfs_refuse_text_edits_recognition_and_crop",
+  "crates/editor/host/tests/pdf_guards.rs::text_edit_limits_hold_for_file_size_line_length_and_line_count",
   "server/resources/e2e/editor-pdf-source-text-drive.spec.ts::Drive saves replacement of existing PDF page text without losing a neighboring line",
 ]
 [feature.ui]
@@ -3658,6 +3661,11 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/e2e/editor-pdf-ocr-drive.spec.ts::Drive makes a searchable copy locally without writing the source PDF",
+  "crates/editor/host/tests/pdf_ocr_copy.rs::multi_page_ocr_keeps_source_and_pixels_and_rejects_bad_page_tickets",
+  "crates/editor/host/tests/pdf_guards.rs::signed_pdfs_refuse_text_edits_recognition_and_crop",
+  "crates/editor/host/tests/pdf_guards.rs::encrypted_pdfs_refuse_text_edits_recognition_and_crop",
+  "crates/editor/host/tests/pdf_guards.rs::recognition_limits_hold_for_file_size_pages_and_pixels",
+  "crates/editor/host/tests/pdf_guards.rs::recognition_refuses_oversized_words_and_word_lists",
 ]
 [feature.ui]
 route = "/office/{id}"

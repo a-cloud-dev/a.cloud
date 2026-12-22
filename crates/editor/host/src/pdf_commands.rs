@@ -2,7 +2,7 @@ mod spec;
 mod state;
 
 use crate::pdf_content_text::{LIST, REPLACE};
-pub(crate) use state::{crop_refusal, descriptor};
+pub(crate) use state::{crop_refusal, descriptors};
 
 pub(crate) use spec::Spec;
 use spec::{MARKUP, PAGES_ONLY, SHAPE, spec};

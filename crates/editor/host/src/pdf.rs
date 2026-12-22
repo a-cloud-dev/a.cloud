@@ -1,5 +1,5 @@
 use crate::host::{CommandDescriptor, Editor, Outcome, Raster};
-use crate::pdf_commands::{descriptor, find};
+use crate::pdf_commands::{descriptors, find};
 use crate::pdf_text::TextState;
 use crate::{EditorError, refusal};
 use pdfcraft_engine::{DocId, Session};
@@ -141,11 +141,7 @@ impl Editor for PdfEditor {
     }
 
     fn commands(&self) -> Vec<CommandDescriptor> {
-        let doc = self.document().ok();
-        crate::pdf_commands::all()
-            .iter()
-            .map(|spec| descriptor(spec, doc, &self.text))
-            .collect()
+        descriptors(self.document().ok(), &self.text)
     }
 
     fn view(&mut self, query: &Value) -> Result<Value, EditorError> {
