@@ -112,7 +112,7 @@ test.describe('english', () => {
     await expect(page.getByTestId('engine-selection').first()).toBeVisible()
     expect(await page.evaluate(() => getSelection()?.toString())).toBe('')
 
-    const field = page.locator('input[data-field="name"]')
+    const field = page.getByRole('textbox', { name: 'name', exact: true })
     await field.fill('Anna')
     await field.press('Control+a')
     const bounds = await field.evaluate((input) => input instanceof HTMLInputElement ? [input.selectionStart, input.selectionEnd] : [])
