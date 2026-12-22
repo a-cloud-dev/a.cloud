@@ -37,7 +37,12 @@ export function RemoteMenu({ session, id, props, events }: Bound<'Menu'>) {
 export function RemoteSwitch({ session, id, props, events }: Bound<'Switch'>) {
   const listens = events.includes('change')
   const [checked, change] = useDraft(session, id, props.checked, listens)
-  return <Switch label={props.label} checked={checked} disabled={props.disabled || !listens} onChange={change} />
+  return (
+    <label className="inline-flex min-h-control cursor-pointer items-center gap-2 text-sm">
+      <Switch label={props.label} checked={checked} disabled={props.disabled || !listens} onChange={change} />
+      {props.label}
+    </label>
+  )
 }
 
 export function RemoteEmpty({ props, children }: { props: PropsOf<'Empty'>; children: ReactNode[] }) {

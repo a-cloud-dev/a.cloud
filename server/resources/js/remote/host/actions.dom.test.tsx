@@ -69,6 +69,7 @@ describe('actions of a plugin page', () => {
     await click(view.container.querySelector('[role="switch"]'))
 
     expect(view.sent).toEqual([['change', true]])
+    expect(view.container.querySelector('label')?.textContent).toBe('Show archived')
     expect(view.container.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
   })
 
