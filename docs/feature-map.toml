@@ -3589,28 +3589,6 @@ route = "/admin/users"
 control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
-id = "plugins.tex-projects"
-area = "plugins"
-title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and server-side compilation"
-status = "done"
-endpoints = [
-  "POST /files/tex-projects",
-  "GET /files/{id}/tex-project",
-  "POST /files/{id}/tex-project",
-  "PATCH /files/{id}/tex-project",
-  "DELETE /files/{id}/tex-project",
-  "POST /files/{id}/tex-project/presence",
-  "POST /files/{id}/tex-project/compile",
-]
-tests = [
-  "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",
-  "server/tests/tex_projects.rs::tex_compile_requires_an_authorized_project",
-]
-[feature.ui]
-route = "/files"
-control = "A .tex file of a project opens as text in the Drive viewer"
-
-[[feature]]
 id = "admin.component-plugins"
 area = "admin"
 title = "Component plugins: trust a registry, install signed components, review what they ask for and which database migrations wait, approve bindings and grants, activate, revoke and roll back a generation, write settings, and call a plugin that uses identity, sharing, its database, settings and log over HTTP"
