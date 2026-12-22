@@ -33,6 +33,7 @@ pub struct GenerationSpec {
     pub id: GenerationId,
     pub artifacts: Vec<Artifact>,
     pub edges: Vec<Edge>,
+    pub unbound: Vec<(PluginId, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -58,6 +59,7 @@ impl GenerationData {
         id: GenerationId,
         members: HashMap<PluginId, Member>,
         edges: Vec<Edge>,
+        unbound: &[(PluginId, String)],
     ) -> Result<Self> {
         let mut linked: HashMap<PluginId, HashMap<String, Edge>> = HashMap::new();
         for edge in edges {
@@ -71,7 +73,7 @@ impl GenerationData {
                 )));
             }
         }
-        check_complete(&members, &linked)?;
+        check_complete(&members, &linked, unbound)?;
         check_acyclic(&linked)?;
         Ok(Self {
             id,
@@ -132,6 +134,7 @@ fn check_edge(members: &HashMap<PluginId, Member>, edge: &Edge) -> Result<()> {
 fn check_complete(
     members: &HashMap<PluginId, Member>,
     edges: &HashMap<PluginId, HashMap<String, Edge>>,
+    unbound: &[(PluginId, String)],
 ) -> Result<()> {
     for (plugin, member) in members {
         let missing = member.loaded.shape.imports.iter().find(|import| {
@@ -140,6 +143,9 @@ fn check_complete(
                 && edges
                     .get(plugin)
                     .is_none_or(|bound| !bound.contains_key(&import.name))
+                && !unbound
+                    .iter()
+                    .any(|(left, name)| left == plugin && *name == import.name)
         });
         if let Some(import) = missing {
             return Err(incompatible(format!(

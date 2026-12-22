@@ -11,6 +11,7 @@ use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
+use super::refusals::{self, ComponentRefusals};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
@@ -115,7 +116,8 @@ impl Plugins {
         }
         let mut approved: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
         approved.extend_from_slice(install.connections);
-        let graph = resolve_keeping(&components, &approved, &held)?;
+        let refused = refusals::load(&mut tx, install.scope).await?;
+        let graph = resolve_keeping(&components, &approved, &held, &refused)?;
         admit(&mut tx, &install.staging).await?;
         let subscriptions = declared_subscriptions(&mut tx, install.scope, &graph.order).await?;
         Ok(ComponentPlan {
@@ -154,10 +156,16 @@ impl Plugins {
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;
-        replace_grants(&mut tx, install).await?;
-        replace_approvals(&mut tx, install).await?;
+        let refused = refusals::load(&mut tx, install.scope).await?;
+        replace_grants(&mut tx, install, &refused).await?;
+        replace_approvals(&mut tx, install, &refused).await?;
         if let Some(wanted) = install.subscriptions {
-            replace_on(&mut tx, install.scope, &install.artifact(), wanted, actor).await?;
+            let kept: Vec<_> = wanted
+                .iter()
+                .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
+                .cloned()
+                .collect();
+            replace_on(&mut tx, install.scope, &install.artifact(), &kept, actor).await?;
         }
         if let Some(artwork) = install.artwork {
             replace_app_artwork(&mut tx, install.staging.artifact.plugin_id, artwork).await?;
@@ -264,6 +272,7 @@ async fn version_is_taken(
 async fn replace_grants(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
+    refused: &ComponentRefusals,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     sqlx::query("DELETE FROM plugin_component_grants WHERE scope = $1 AND plugin_id = $2")
@@ -271,7 +280,10 @@ async fn replace_grants(
         .bind(artifact.plugin_id)
         .execute(&mut *tx)
         .await?;
-    for wanted in install.capabilities {
+    let allowed = install.capabilities.iter().filter(|wanted| {
+        !refused.permission(artifact.plugin_id, wanted.capability, wanted.resource)
+    });
+    for wanted in allowed {
         let grant = ComponentGrant {
             scope: install.scope,
             plugin: artifact.plugin_id,
@@ -286,6 +298,7 @@ async fn replace_grants(
 async fn replace_approvals(
     tx: &mut PgConnection,
     install: &ComponentInstall<'_>,
+    refused: &ComponentRefusals,
 ) -> Result<(), ComponentError> {
     let artifact = install.staging.artifact;
     sqlx::query(
@@ -297,7 +310,11 @@ async fn replace_approvals(
     .bind(artifact.digest)
     .execute(&mut *tx)
     .await?;
-    for edge in install.connections {
+    let allowed = install
+        .connections
+        .iter()
+        .filter(|edge| !refused.connection(&edge.consumer, &edge.interface, &edge.provider));
+    for edge in allowed {
         approve_on(tx, install.scope, edge, install.staging.actor).await?;
     }
     Ok(())

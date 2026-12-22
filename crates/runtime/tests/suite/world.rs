@@ -247,6 +247,7 @@ impl World {
                         export: interface(name),
                     })
                     .collect(),
+                unbound: Vec::new(),
             })
             .await
     }

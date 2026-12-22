@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::held::Held;
 use super::interface::Interface;
+use super::refusals::ComponentRefusals;
 
 pub const MAX_COMPONENT_NODES: usize = 128;
 pub const MAX_COMPONENT_EDGES: usize = 1024;
@@ -73,6 +74,7 @@ pub struct BoundEdge {
 pub struct Graph {
     pub order: Vec<ArtifactRef>,
     pub edges: Vec<BoundEdge>,
+    pub unbound: BTreeSet<(String, String)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -124,21 +126,30 @@ pub fn resolve_components(
     candidates: &[ComponentCandidate],
     approved: &[ComponentEdge],
 ) -> Result<Graph, ResolveError> {
-    resolve_keeping(candidates, approved, &Held::default())
+    let none = ComponentRefusals::default();
+    resolve_keeping(candidates, approved, &Held::default(), &none)
 }
 
 pub(super) fn resolve_keeping(
     candidates: &[ComponentCandidate],
     approved: &[ComponentEdge],
     held: &Held,
+    refused: &ComponentRefusals,
 ) -> Result<Graph, ResolveError> {
     let nodes = index(candidates, held)?;
     let mut edges = Vec::new();
+    let mut unbound = BTreeSet::new();
     for node in nodes.values() {
         let mut imports: Vec<&ComponentImport> = node.candidate.imports.iter().collect();
         imports.sort_by(|a, b| a.interface.cmp(&b.interface));
         for import in imports {
-            edges.extend(bind(&nodes, approved, held, node, import)?);
+            match bind(&nodes, approved, (held, refused), node, import)? {
+                Some(edge) => edges.push(edge),
+                None => {
+                    let own = node.candidate.artifact.plugin.clone();
+                    unbound.insert((own, import.interface.clone()));
+                }
+            }
         }
     }
     if edges.len() > MAX_COMPONENT_EDGES {
@@ -154,7 +165,11 @@ pub(super) fn resolve_keeping(
         (position.get(a.consumer.as_str()), &a.interface)
             .cmp(&(position.get(b.consumer.as_str()), &b.interface))
     });
-    Ok(Graph { order, edges })
+    Ok(Graph {
+        order,
+        edges,
+        unbound,
+    })
 }
 
 fn index<'a>(
@@ -212,7 +227,7 @@ fn admit<'a>(candidate: &'a ComponentCandidate, held: &Held) -> Result<Node<'a>,
 fn bind(
     nodes: &BTreeMap<&str, Node<'_>>,
     approved: &[ComponentEdge],
-    held: &Held,
+    (held, refused): (&Held, &ComponentRefusals),
     consumer: &Node<'_>,
     import: &ComponentImport,
 ) -> Result<Option<BoundEdge>, ResolveError> {
@@ -223,7 +238,9 @@ fn bind(
             interface: import.interface.clone(),
         });
     };
-    let named = approved_providers(nodes, approved, own, &import.interface);
+    let is_refused = |provider: &str| refused.connection(&own.plugin, &import.interface, provider);
+    let mut named = approved_providers(nodes, approved, own, &import.interface);
+    named.retain(|provider| !is_refused(provider));
     let (chosen, off): (Vec<&str>, Vec<&str>) = named.into_iter().partition(|provider| {
         nodes.get(provider).is_some_and(|p| p.candidate.enabled)
             || held.has_connection(&own.plugin, &import.interface, provider)
@@ -250,12 +267,14 @@ fn bind(
         })),
         [] => match chosen.first() {
             Some(provider) => Err(failure(provider)),
-            None if import.required => Err(match off.first() {
-                Some(provider) => ResolveError::DisabledPlugin {
-                    plugin: (*provider).to_owned(),
-                },
-                None => unbound(nodes, own, &wanted, &import.interface),
-            }),
+            None if import.required && !nodes.keys().any(|found| is_refused(found)) => {
+                Err(match off.first() {
+                    Some(provider) => ResolveError::DisabledPlugin {
+                        plugin: (*provider).to_owned(),
+                    },
+                    None => unbound(nodes, own, &wanted, &import.interface),
+                })
+            }
             None => Ok(None),
         },
         several => Err(ResolveError::AmbiguousProvider {

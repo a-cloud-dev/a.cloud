@@ -107,6 +107,7 @@ impl Broker {
                 provider: PluginId::new("b"),
                 export: interface("shape"),
             }],
+            unbound: Vec::new(),
         };
         runtime.prepare(spec).await.unwrap();
         Self {
