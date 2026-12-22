@@ -154,7 +154,9 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
           align={align}
           side={side}
           sideOffset={4}
+          onFocusOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => {
+            if (event.defaultPrevented) return
             if (event.target instanceof Node && triggerRef.current?.contains(event.target)) event.preventDefault()
             else leftOutside.current = true
           }}
