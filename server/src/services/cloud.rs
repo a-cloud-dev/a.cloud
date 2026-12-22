@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
 use acloud_embed::{EndpointSource, HttpEmbedder};
-use acloud_plugins::PluginManager;
+use acloud_plugins::RegistryClient;
 use laravel::container::Registrar;
 
 use super::extract::Extract;
@@ -55,19 +55,7 @@ pub fn register(app: &mut Registrar) {
     });
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |app| Ok(AppPasswords::new(app.resolve::<Cloud>().await?)));
-    app.singleton(async |app| build_plugins(&app).await);
-}
-
-async fn build_plugins(app: &laravel::container::Container) -> laravel::Result<PluginManager> {
-    let cloud = (*app.resolve::<Cloud>().await?).clone();
-    let cloud_cfg = app.config().section::<CloudConfig>();
-    let cluster = app.config().section::<ClusterConfig>();
-    let cache_dir = cloud_cfg.data_dir.join("wasm-cache");
-    let manager = PluginManager::new(cloud, Some(&cache_dir), cluster.plugin_worker_map())
-        .map_err(|error| laravel::Error::new(500, error))?;
-    let _ = manager.reload_all().await;
-    manager.spawn_hot_reload();
-    Ok(manager)
+    app.singleton(async |_| RegistryClient::new().map_err(|error| laravel::Error::new(500, error)));
 }
 
 async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Cloud> {

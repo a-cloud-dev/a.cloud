@@ -109,15 +109,15 @@ async fn a_switched_off_app_is_updated_taken_back_and_removed() {
     assert_eq!(found["isEnabled"], false);
     assert_eq!(found["versions"][1]["isCurrent"], true);
 
-    let remove = format!("/admin/plugins/{TAIL}");
+    let remove = format!("/admin/apps/{TAIL}");
     let (status, body) = world.admin_send("DELETE", &remove, json!({})).await;
     assert_eq!(status, 409, "{body}");
     assert!(body.contains(MIDDLE), "{body}");
     switch(&world, MIDDLE, false).await;
     for id in [MIDDLE, TAIL] {
-        let remove = format!("/admin/plugins/{id}");
+        let remove = format!("/admin/apps/{id}");
         let (status, body) = world.admin_send("DELETE", &remove, json!({})).await;
-        assert_eq!(status, 200, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
     world.take_offer(TAIL).await;
 }

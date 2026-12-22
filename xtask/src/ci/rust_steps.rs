@@ -34,7 +34,7 @@ pub const STEPS: &[Step] = &[
         name: "plugins",
         groups: NATIVE,
         program: "python3",
-        args: &["scripts/suite_plugins.py", "--test-fixtures"],
+        args: &["scripts/suite_plugins.py"],
         tools: &[Tool::Python],
         ..STEP
     },

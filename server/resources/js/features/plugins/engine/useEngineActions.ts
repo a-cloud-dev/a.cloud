@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import { failureOf, type Failure } from './engine'
 
-const ONLY = ['engine', 'store', 'pluginApps']
+const ONLY = ['engine', 'store']
 
 export type Payload = Record<string, string | number | boolean | null | { plugin: string; digest: string }[]>
 

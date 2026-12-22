@@ -5,22 +5,13 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::PluginManifest;
 
 const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
 const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
 mod component_admission;
-pub use component_admission::{ComponentAdmission, verify_component_package};
-
-#[derive(Clone, Debug)]
-pub struct ExtractedPackage {
-    pub manifest: PluginManifest,
-    pub sha256: String,
-    pub wasm: Option<Vec<u8>>,
-    pub files: BTreeMap<String, Vec<u8>>,
-}
+pub use component_admission::{ComponentAdmission, PackageMigration, verify_component_package};
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -64,19 +55,12 @@ pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str)
     })
 }
 
-pub fn build_acpkg(
-    manifest_toml: &str,
-    wasm: Option<&[u8]>,
-    extra_files: &[(&str, &[u8])],
-) -> Result<Vec<u8>> {
+pub fn build_acpkg(manifest_toml: &str, files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
     let mut tar_buf = Vec::new();
     {
         let mut builder = tar::Builder::new(&mut tar_buf);
         append_tar_entry(&mut builder, "manifest.toml", manifest_toml.as_bytes())?;
-        if let Some(wasm_bytes) = wasm {
-            append_tar_entry(&mut builder, "plugin.wasm", wasm_bytes)?;
-        }
-        for (path, content) in extra_files {
+        for (path, content) in files {
             let clean = sanitize_entry_path(path)?;
             append_tar_entry(&mut builder, &clean, content)?;
         }
@@ -102,24 +86,6 @@ fn append_tar_entry(
         .map_err(|error| PluginError::InvalidPackage(error.to_string()))
 }
 
-pub fn verify_and_extract(
-    bytes: &[u8],
-    expected_sha256: Option<&str>,
-    signature: PackageSignature<'_>,
-) -> Result<ExtractedPackage> {
-    let actual_sha256 = checked_sha256(bytes, expected_sha256)?;
-    verify_signature(bytes, signature.public_key_hex, signature.signature_hex)?;
-    let extracted = extract_tar_zst(bytes, actual_sha256)?;
-    extracted.manifest.require_installable()?;
-    Ok(extracted)
-}
-
-#[cfg(feature = "runtime")]
-pub(crate) fn extract_installed(bytes: &[u8], recorded_sha256: &str) -> Result<ExtractedPackage> {
-    let actual_sha256 = checked_sha256(bytes, Some(recorded_sha256))?;
-    extract_tar_zst(bytes, actual_sha256)
-}
-
 fn checked_sha256(bytes: &[u8], expected_sha256: Option<&str>) -> Result<String> {
     if bytes.is_empty() || bytes.len() > MAX_PACKAGE_COMPRESSED {
         return Err(PluginError::InvalidPackage(
@@ -137,25 +103,7 @@ fn checked_sha256(bytes: &[u8], expected_sha256: Option<&str>) -> Result<String>
     Ok(actual_sha256)
 }
 
-fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
-    let files = extract_files(bytes, false)?;
-    let manifest = PluginManifest::parse_toml(manifest_text(&files)?)?;
-    let wasm = files.get(&manifest.entry).cloned();
-    if manifest.runtime == "wasm" && wasm.is_none() {
-        return Err(PluginError::InvalidPackage(format!(
-            "missing wasm entry `{}`",
-            manifest.entry
-        )));
-    }
-    Ok(ExtractedPackage {
-        manifest,
-        sha256,
-        wasm,
-        files,
-    })
-}
-
-fn extract_files(bytes: &[u8], reject_duplicates: bool) -> Result<BTreeMap<String, Vec<u8>>> {
+fn extract_files(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
     let decoder = zstd::Decoder::new(Cursor::new(bytes))
         .map_err(|error| PluginError::InvalidPackage(format!("zstd decode failed: {error}")))?;
     let mut limited = decoder.take(MAX_PACKAGE_DECOMPRESSED + 1);
@@ -194,7 +142,7 @@ fn extract_files(bytes: &[u8], reject_duplicates: bool) -> Result<BTreeMap<Strin
         entry
             .read_to_end(&mut content)
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        if files.insert(clean, content).is_some() && reject_duplicates {
+        if files.insert(clean, content).is_some() {
             return Err(PluginError::InvalidPackage(
                 "duplicate archive entry".to_owned(),
             ));
@@ -209,14 +157,6 @@ fn manifest_text(files: &BTreeMap<String, Vec<u8>>) -> Result<&str> {
         .ok_or_else(|| PluginError::InvalidPackage("missing manifest.toml".to_owned()))?;
     std::str::from_utf8(manifest)
         .map_err(|_| PluginError::InvalidManifest("manifest.toml must be UTF-8".to_owned()))
-}
-
-pub(crate) fn declares_component(bytes: &[u8]) -> Result<bool> {
-    let files = extract_files(bytes, false)?;
-    let table: toml::Table = manifest_text(&files)?
-        .parse()
-        .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
-    Ok(table.get("runtime").and_then(toml::Value::as_str) == Some("component"))
 }
 
 pub fn sanitize_entry_path(raw: &str) -> Result<String> {
@@ -239,60 +179,33 @@ pub fn sanitize_entry_path(raw: &str) -> Result<String> {
 mod tests {
     use super::*;
 
-    const SAMPLE_MANIFEST: &str = r#"
-id = "demo-notes"
-name = "Demo Notes"
-version = "1.0.0"
-runtime = "wasm"
-entry = "plugin.wasm"
-"#;
-
-    fn signed_sample() -> Result<(Vec<u8>, String, String)> {
-        let signing = SigningKey::from_bytes(&[7_u8; 32]);
-        let key = hex::encode(signing.verifying_key().to_bytes());
-        let bytes = build_acpkg(SAMPLE_MANIFEST, Some(b"\0asm\x01\0\0\0"), &[])?;
-        let signature = sign_bytes(&bytes, &signing);
-        Ok((bytes, key, signature))
-    }
-
-    fn verify(bytes: &[u8], key: &str, signature: &str) -> Result<ExtractedPackage> {
-        let signature = PackageSignature {
-            public_key_hex: key,
-            signature_hex: signature,
-        };
-        verify_and_extract(bytes, None, signature)
+    fn verify(bytes: &[u8], key: &str, signature: &str) -> Result<()> {
+        checked_sha256(bytes, None)?;
+        verify_signature(bytes, key, signature)
     }
 
     #[test]
-    fn signed_acpkg_verifies_and_rejects_tampering() -> Result<()> {
-        let (bytes, key, signature) = signed_sample()?;
-        let package = verify(&bytes, &key, &signature)?;
-        assert_eq!(package.manifest.id, "demo-notes");
-        assert!(package.wasm.is_some());
+    fn a_signature_holds_only_for_its_bytes_and_key() -> Result<()> {
+        let signing = SigningKey::from_bytes(&[7_u8; 32]);
+        let key = hex::encode(signing.verifying_key().to_bytes());
+        let bytes = build_acpkg("id = 'demo'", &[])?;
+        let signature = sign_bytes(&bytes, &signing);
+        verify(&bytes, &key, &signature)?;
+        let other = SigningKey::from_bytes(&[8_u8; 32]);
+        let other_key = hex::encode(other.verifying_key().to_bytes());
         let mut tampered = bytes.clone();
         if let Some(last) = tampered.last_mut() {
             *last ^= 0xff;
         }
-        assert!(matches!(
-            verify(&tampered, &key, &signature),
-            Err(PluginError::InvalidSignature(_))
-        ));
-        Ok(())
-    }
-
-    #[test]
-    fn acpkg_without_a_matching_signature_and_key_is_refused() -> Result<()> {
-        let (bytes, key, signature) = signed_sample()?;
-        let other = SigningKey::from_bytes(&[8_u8; 32]);
-        let other_key = hex::encode(other.verifying_key().to_bytes());
-        for (key, signature) in [
-            (key.as_str(), ""),
-            (key.as_str(), sign_bytes(&bytes, &other).as_str()),
-            (other_key.as_str(), signature.as_str()),
-            ("", signature.as_str()),
+        for (bytes, key, signature) in [
+            (&tampered, key.as_str(), signature.as_str()),
+            (&bytes, key.as_str(), ""),
+            (&bytes, key.as_str(), sign_bytes(&bytes, &other).as_str()),
+            (&bytes, other_key.as_str(), signature.as_str()),
+            (&bytes, "", signature.as_str()),
         ] {
             assert!(matches!(
-                verify(&bytes, key, signature),
+                verify(bytes, key, signature),
                 Err(PluginError::InvalidSignature(_))
             ));
         }

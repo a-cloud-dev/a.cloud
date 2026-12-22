@@ -59,23 +59,3 @@ test('renders visual chart block with export actions', () => {
   expect(html).toContain('Revenue Q4')
   expect(html).toContain('<svg')
 })
-
-test('gates plugin slot blocks behind ZoneGate when restricted', () => {
-  const html = renderWithTheme(
-    <AiBlockView
-      block={{
-        kind: 'plugin_slot',
-        pluginId: 'paperless',
-        pluginVersion: '1.0.0',
-        slotId: 'invoice-card',
-        title: 'Invoice #900',
-        mode: 'declarative',
-        entry: 'inspect',
-        props: {},
-        access: { state: 'zoneRestricted', requiredZone: 'vpn', zoneLabel: 'VPN' },
-      }}
-    />,
-  )
-  expect(html).toContain('VPN')
-  expect(html).toContain('data-zone-restricted="vpn"')
-})

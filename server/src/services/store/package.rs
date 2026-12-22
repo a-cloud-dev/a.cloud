@@ -2,10 +2,7 @@ use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{ComponentImport, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
-use acloud_plugins::{
-    PackageSignature, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
-    verify_and_extract,
-};
+use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
 use bytes::Bytes;
 
 use crate::services::component_packages::{StagingError, interfaces, migrations};
@@ -23,43 +20,17 @@ pub(crate) struct Component {
 
 pub(crate) struct Package {
     pub(crate) manifest: PluginManifest,
-    pub(crate) bytes: Vec<u8>,
-    pub(crate) component: Option<Component>,
+    pub(crate) component: Component,
 }
 
 pub(crate) async fn fetch(
-    manager: &PluginManager,
+    client: &RegistryClient,
     registry: &PluginRegistry,
     entry: &RegistryPackageEntry,
 ) -> Result<Package, StagingError> {
-    let bytes = manager
-        .registry()
-        .download_package(&entry.download_url)
-        .await?;
+    let bytes = client.download_package(&entry.download_url).await?;
     let key = registry.public_key_ed25519.trim().to_ascii_lowercase();
-    let package = if entry.runtime == "component" {
-        component(bytes, entry, key).await?
-    } else {
-        let signature = PackageSignature {
-            public_key_hex: &key,
-            signature_hex: &entry.signature_ed25519,
-        };
-        let extracted = verify_and_extract(&bytes, Some(&entry.sha256), signature)?;
-        if !entry.artwork.is_empty() {
-            require_listing(
-                entry,
-                &extracted.manifest,
-                &artwork_of(&extracted.manifest, |path| {
-                    extracted.files.get(path).cloned()
-                })?,
-            )?;
-        }
-        Package {
-            manifest: extracted.manifest,
-            bytes,
-            component: None,
-        }
-    };
+    let package = component(bytes, entry, key).await?;
     let found = (
         package.manifest.id.as_str(),
         package.manifest.version.as_str(),
@@ -85,16 +56,15 @@ async fn component(
         .await
         .map_err(|error| error.to_string());
     Ok(Package {
-        component: Some(Component {
+        component: Component {
             code: Bytes::copy_from_slice(admitted.component()),
             digest: admitted.sha256().to_owned(),
             authority,
             interfaces,
             migrations,
             artwork,
-        }),
+        },
         manifest,
-        bytes,
     })
 }
 

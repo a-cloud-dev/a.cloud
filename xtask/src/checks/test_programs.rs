@@ -15,7 +15,9 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     }
     let manifest = repo.read(MANIFEST)?.unwrap_or_default();
     let files = repo.files(FOLDER, &["rs"])?;
-    let tests = files.iter().filter(|file| !file.rel.starts_with(GUEST_SOURCES));
+    let tests = files
+        .iter()
+        .filter(|file| !file.rel.starts_with(GUEST_SOURCES));
     for file in tests {
         findings.scanned += 1;
         if !is_reached(&file.rel, &files, &manifest) {

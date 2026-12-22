@@ -365,7 +365,7 @@ pub async fn confirm(
             blocks: Vec::new(),
         });
     }
-    if !call.app.starts_with("plugin:") && !settings.is_app_allowed(&call.app) {
+    if !settings.is_app_allowed(&call.app) {
         return Err("this app is restricted by an administrator".to_owned());
     }
     if !is_target_zone_allowed(env, &call.app) {

@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import type { AdminAppView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppAccess, AppMark, appHref, AppSettings, AppVersions, PermissionList } from '@/features/store/light'
+import { AppMark, appHref, AppVersions, PermissionList } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/AppHeader'
@@ -18,8 +18,6 @@ type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNod
 
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => <AppSettings app={app} /> },
-    { id: 'access', label: 'store.access', shown: app.zones.length > 0, body: () => <AppAccess app={app} /> },
     { id: 'permissions', label: 'store.permissions', shown: !app.card.isBuiltin, body: () => <PermissionList entries={app.permissions} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
@@ -43,6 +41,11 @@ function Header({ app }: { app: AdminAppView }) {
         {card.openUrl ? (
           <Button variant="outlined" href={card.openUrl}>
             {t('store.open')}
+          </Button>
+        ) : null}
+        {!card.isBuiltin && !app.isEnabled ? (
+          <Button variant="outlined" onClick={() => router.delete(`/admin/apps/${encodeURIComponent(card.id)}`)}>
+            {t('store.uninstall')}
           </Button>
         ) : null}
         <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />

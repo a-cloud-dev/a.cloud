@@ -90,7 +90,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned native suite plugins and test fixtures
-        run: python3 scripts/suite_plugins.py --test-fixtures
+        run: python3 scripts/suite_plugins.py
       - name: Install the Rust toolchain
         run: |
           rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy

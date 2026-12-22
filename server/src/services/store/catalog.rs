@@ -107,12 +107,6 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         .map(|found| found.listing.clone())
         .unwrap_or_default();
     let mut pictures = BTreeMap::new();
-    if record.runtime != "component" {
-        for (_, path) in acloud_plugins::artwork::declared(&listing) {
-            let url = format!("/plugin-assets/{}/{}/{path}", record.id, record.version);
-            pictures.insert(path.to_owned(), url);
-        }
-    }
     for file in kept.iter().filter(|file| file.app == record.id) {
         pictures.insert(file.path.clone(), artwork_url(file));
     }

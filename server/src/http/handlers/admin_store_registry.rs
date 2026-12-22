@@ -1,22 +1,13 @@
-use std::collections::{BTreeMap, BTreeSet};
-
-use acloud_api::{
-    PluginCatalogItemView, PluginRegistryView, PluginRuntime, PluginStatus, PluginStoreView,
-};
+use acloud_api::{PluginRegistryView, PluginStoreView};
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::listing::Screenshot;
 use acloud_plugins::{
-    PluginError, PluginManager, RegistryIndex, RegistryPackageEntry, require_public_key,
+    PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry, require_public_key,
 };
-use axum::Extension;
-use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::json;
 
-use crate::http::handlers::admin_store_views::build_store_view;
-use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::store::sync::{self, SyncError};
 use crate::support::Account;
@@ -56,7 +47,7 @@ fn require_registry_key(key: &str) -> Result<()> {
 pub async fn add_registry(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
+    client: Inject<RegistryClient>,
     Valid(input): Valid<RegistryInput>,
 ) -> Result<Json<PluginRegistryView>> {
     let id = slugify(&input.name);
@@ -82,7 +73,7 @@ pub async fn add_registry(
             sync_error: String::new(),
         })
         .await?;
-    let _ = sync::sync(&cloud, &manager, &created).await;
+    let _ = sync::sync(&cloud, &client, &created).await;
     let fresh = cloud
         .plugins
         .list_registries()
@@ -97,8 +88,7 @@ pub async fn sync_registry(
     Authenticated(_account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(resolved): Extension<ResolvedZone>,
+    client: Inject<RegistryClient>,
 ) -> Result<Json<PluginStoreView>> {
     let reg = cloud
         .plugins
@@ -108,44 +98,24 @@ pub async fn sync_registry(
         .find(|row| row.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     require_registry_key(&reg.public_key_ed25519)?;
-    sync::sync(&cloud, &manager, &reg)
+    sync::sync(&cloud, &client, &reg)
         .await
         .map_err(|error| match error {
             SyncError::Index(error) => map_error(error),
             SyncError::Core(error) => error.into(),
             other => Failure::invalid("registry", other.to_string()),
         })?;
-    let store = build_store_view(&cloud, &resolved.snapshot, &resolved.trust).await?;
-    Ok(Json(store))
+    Ok(Json(store_view(&cloud).await?))
 }
 
-pub async fn catalog_readme(
-    Authenticated(_account): Authenticated<Account>,
-    Params(id): Params<String>,
-    cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-) -> Result<Response> {
+pub(crate) async fn store_view(cloud: &Cloud) -> Result<PluginStoreView> {
     let registries = cloud.plugins.list_registries().await?;
-    let readme_url = registries
-        .iter()
-        .flat_map(cached_packages)
-        .find(|entry| entry.id == id)
-        .and_then(|entry| entry.readme_url)
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let markdown = manager
-        .registry()
-        .fetch_text(&readme_url)
-        .await
-        .map_err(map_error)?;
-    Ok((
-        StatusCode::OK,
-        [(header::CONTENT_TYPE, "text/markdown; charset=utf-8")],
-        markdown,
-    )
-        .into_response())
+    Ok(PluginStoreView {
+        registries: registries.iter().map(registry_view).collect(),
+    })
 }
 
-pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
+fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
     let plugin_count = u32::try_from(cached_packages(row).len()).unwrap_or(0);
     PluginRegistryView {
         id: row.id.clone(),
@@ -160,87 +130,13 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
     }
 }
 
-pub fn cached_packages(row: &PluginRegistry) -> Vec<RegistryPackageEntry> {
+fn cached_packages(row: &PluginRegistry) -> Vec<RegistryPackageEntry> {
     if row.needs_key() {
         return Vec::new();
     }
     serde_json::from_value::<RegistryIndex>(row.cached_index_json.clone())
         .map(|index| index.packages)
         .unwrap_or_default()
-}
-
-fn is_local_page(url: &str) -> bool {
-    url.starts_with('/')
-        && !url.starts_with("//")
-        && !url.contains(['\\', '%'])
-        && !url.contains("..")
-}
-
-fn is_package_media(url: &str) -> bool {
-    is_local_page(url) && (url.starts_with("/plugin-assets/") || url.starts_with("/suite-plugins/"))
-}
-
-pub fn catalog_from_registries(
-    registries: &[PluginRegistry],
-    installed_map: &BTreeMap<String, PluginCatalogItemView>,
-    staged: &BTreeSet<(&str, &str)>,
-) -> Vec<PluginCatalogItemView> {
-    let mut catalog = Vec::new();
-    for reg in registries {
-        for entry in cached_packages(reg) {
-            let existing = installed_map.get(&entry.id);
-            let is_staged = staged.contains(&(entry.id.as_str(), entry.version.as_str()));
-            let readme_url = entry
-                .readme_url
-                .as_ref()
-                .map(|_| format!("/admin/store/catalog/{}/readme", entry.id));
-            let icon_url = existing
-                .and_then(|e| e.icon_url.clone())
-                .or_else(|| entry.icon_url.filter(|u| is_package_media(u)));
-            let screenshots = entry
-                .listing
-                .screenshots
-                .iter()
-                .map(Screenshot::file)
-                .filter(|file| is_package_media(file))
-                .map(str::to_owned)
-                .collect();
-            let video_url = entry.video_url.filter(|u| is_package_media(u));
-            catalog.push(PluginCatalogItemView {
-                id: entry.id,
-                name: entry.name,
-                version: entry.version.clone(),
-                description: entry.description,
-                category: entry.category,
-                runtime: match entry.runtime.as_str() {
-                    "http" => PluginRuntime::Http,
-                    "component" => PluginRuntime::Component,
-                    _ => PluginRuntime::Wasm,
-                },
-                icon_url,
-                screenshots,
-                video_url,
-                readme_url,
-                home_url: entry.home_url.filter(|u| is_local_page(u)),
-                author: entry.author,
-                registry_id: Some(reg.id.clone()),
-                min_zone: entry.min_zone,
-                depends_on: entry.depends_on,
-                scopes: entry.scopes,
-                http_hosts: entry.http_hosts,
-                installed: existing.is_some(),
-                enabled: existing.is_some_and(|e| e.enabled),
-                installed_version: existing.map(|e| e.version.clone()),
-                builtin: false,
-                has_update: existing.is_some_and(|e| e.version != entry.version && !is_staged),
-                status: existing.map_or(PluginStatus::Disabled, |e| e.status),
-                last_error: existing.and_then(|e| e.last_error.clone()),
-                config_fields: Vec::new(),
-                slots: Vec::new(),
-            });
-        }
-    }
-    catalog
 }
 
 fn slugify(raw: &str) -> String {

@@ -46,7 +46,6 @@ export const enCore = {
   'nav.starred': 'Starred',
   'nav.trash': 'Trash',
   'nav.recent.short': 'Recent',
-  'nav.shared.short': 'Shared',
   'nav.storage': 'Storage',
   'nav.storageUsed': '{used} used',
   'nav.storageUsedOf': '{used} of {quota} used',

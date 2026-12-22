@@ -1,9 +1,7 @@
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use ts_rs::{Config, ExportError, TS};
 
-use crate::{ComponentEdgeView, NetworkZoneView, PluginConfigFieldView};
+use crate::ComponentEdgeView;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
@@ -194,10 +192,6 @@ pub struct AdminAppView {
     pub card: StoreCardView,
     pub installed_version: String,
     pub is_enabled: bool,
-    pub settings: Vec<PluginConfigFieldView>,
-    pub values: BTreeMap<String, String>,
-    pub min_zone: Option<String>,
-    pub zones: Vec<NetworkZoneView>,
     pub permissions: Vec<StorePermissionView>,
     pub versions: Vec<AdminAppVersionView>,
     #[ts(type = "number")]

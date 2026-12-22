@@ -100,7 +100,7 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 To run one command in the same container, for example a failed suite:
 
 ```sh
-cargo xtask ci-linux sh -c 'python3 scripts/suite_plugins.py --test-fixtures && cargo test -p acloud --test suite office::'
+cargo xtask ci-linux sh -c 'python3 scripts/suite_plugins.py && cargo test -p acloud --test suite office::'
 ```
 
 ## Landlock

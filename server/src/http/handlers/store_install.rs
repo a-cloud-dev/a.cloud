@@ -2,20 +2,20 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission};
 use acloud_core::Cloud;
-use acloud_core::plugins::{ComponentEdge, InstalledPlugin};
-use acloud_plugins::{InstallOptions, PluginManager};
+use acloud_core::plugins::ComponentEdge;
+use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::{HeaderMap, StatusCode};
 use laravel::http::{IntoResponse, Response};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_component_views as component_views;
-use crate::http::handlers::admin_store::map_plugin_error;
-use crate::http::handlers::admin_store_components;
+use crate::http::handlers::admin_component_views::component_failure;
 use crate::http::{Failure, Result};
+use crate::services::component_packages::StagingError;
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::catalog::{self, Offered};
-use crate::services::store::package::{self, Component, Package};
+use crate::services::store::package::{self, Component};
 use crate::services::store::{offer, sync};
 use crate::support::Account;
 
@@ -88,7 +88,7 @@ pub(crate) async fn install(
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
+    client: Inject<RegistryClient>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<InstallAppInput>,
 ) -> Result<Response> {
@@ -106,9 +106,9 @@ pub(crate) async fn install(
             offered.registry.id == input.registry_id && offered.entry.sha256 == input.sha256
         })
         .ok_or_else(|| Failure::from(laravel::abort_with(409, "the offer has changed")))?;
-    let package = package::fetch(&manager, &offered.registry, &offered.entry)
+    let package = package::fetch(&client, &offered.registry, &offered.entry)
         .await
-        .map_err(admin_store_components::failure)?;
+        .map_err(failure)?;
     let installed = app.installed.as_ref();
     let mut current = offer::offer(&cloud, offered, &package, installed, &language).await?;
     if let Some(reason) = &current.blocked {
@@ -118,25 +118,17 @@ pub(crate) async fn install(
         return Ok((StatusCode::CONFLICT, Json(current)).into_response());
     };
     current.connections.extend(picked);
-    let is_off = app.installed.as_ref().is_some_and(|record| !record.enabled);
     let actor = operator.user.id;
-    match package.component {
-        Some(component) => {
-            let mut request = app_install(offered, package.manifest, component, &current, actor)?;
-            request.turn_on = input.turn_on;
-            runtime
-                .flight()
-                .await
-                .map_err(component_views::runtime_failure)?
-                .install(request)
-                .await
-                .map_err(component_views::runtime_failure)?;
-        }
-        None => {
-            let keep_off = is_off && !input.turn_on;
-            install_classic(&manager, offered, &package, actor, keep_off).await?;
-        }
-    }
+    let component = package.component;
+    let mut request = app_install(offered, package.manifest, component, &current, actor)?;
+    request.turn_on = input.turn_on;
+    runtime
+        .flight()
+        .await
+        .map_err(component_views::runtime_failure)?
+        .install(request)
+        .await
+        .map_err(component_views::runtime_failure)?;
     Ok(Redirect::back().into_response())
 }
 
@@ -258,26 +250,22 @@ fn app_install(
     })
 }
 
-async fn install_classic(
-    manager: &PluginManager,
-    offered: &Offered,
-    package: &Package,
-    actor: i64,
-    keep_off: bool,
-) -> Result<InstalledPlugin> {
-    manager
-        .install_acpkg(
-            &package.bytes,
-            &offered.entry.signature_ed25519,
-            InstallOptions {
-                expected_sha256: Some(offered.entry.sha256.clone()),
-                source_registry_id: Some(offered.registry.id.clone()),
-                installed_by: Some(actor),
-                granted_scopes: Some(package.manifest.capabilities.scopes.clone()),
-                min_zone_override: None,
-                keep_off,
-            },
-        )
-        .await
-        .map_err(map_plugin_error)
+fn failure(error: StagingError) -> Failure {
+    match error {
+        StagingError::Package(error) => package_failure(error),
+        StagingError::Component(error) => component_failure(error),
+        StagingError::Refused(reason) => Failure::invalid("plugin", reason),
+    }
+}
+
+fn package_failure(error: PluginError) -> Failure {
+    match error {
+        PluginError::InvalidManifest(msg)
+        | PluginError::InvalidPackage(msg)
+        | PluginError::InvalidSignature(msg) => Failure::invalid("plugin", msg),
+        PluginError::CapabilityDenied(msg) => Failure::from(laravel::abort_with(403, msg)),
+        PluginError::NotFound(_) => Failure::from(laravel::abort(404)),
+        PluginError::Core(err) => Failure::from(err),
+        other => Failure::from(laravel::Error::new(500, other)),
+    }
 }

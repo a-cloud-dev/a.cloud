@@ -1,8 +1,6 @@
 import { Suspense, type ReactNode } from 'react'
 import { Head, usePage } from '@inertiajs/react'
-import type { PluginEditorPageView } from '@/types/api'
-import { urls } from '@/http/url'
-import { APPS, appForPath, pluginSwitcherApps, suiteBottom, visibleApps } from '@/apps/registry'
+import { APPS, appForPath, suiteBottom, visibleApps } from '@/apps/registry'
 import { AppIcon, markUrl } from '@/apps/icons'
 import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
@@ -12,8 +10,7 @@ import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
-  const { url, props, component } = usePage<{ view?: PluginEditorPageView }>()
-  const view = component === 'plugins/Editor' ? props.view : undefined
+  const { url, props } = usePage()
   const path = new URL(url, 'http://local').pathname
   const app = appForPath(path)
   const isAdmin = props.me?.isAdmin === true
@@ -32,28 +29,15 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
     }
   }
   const { Nav, Search, Contribute, Extras } = app
-  const pluginApps = pluginSwitcherApps(props.pluginApps, props.access)
-  const editorBrand = view ? pluginSwitcherApps([{
-    id: view.editor.pluginId,
-    name: view.editor.title,
-    iconUrl: view.editor.iconUrl,
-    href: view.parentId ? urls.folder(view.parentId) : '/files',
-  }], props.access)[0] : undefined
-  const activePlugin = path.startsWith('/apps/')
-    ? pluginApps.find((entry) => path === entry.href || path.startsWith(`${entry.href}/`))
-    : undefined
   return (
     <>
       <Head>
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={editorBrand ?? activePlugin ?? describe(app)}
+        app={describe(app)}
         canCreate={app.hasNoCreate !== true}
-        apps={[
-          ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe),
-          ...pluginApps,
-        ]}
+        apps={visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe)}
         nav={
           <Suspense fallback={null}>
             <Nav />

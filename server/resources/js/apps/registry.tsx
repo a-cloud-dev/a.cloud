@@ -1,12 +1,11 @@
 import { Suspense, lazy, type ComponentType } from 'react'
 import type { Translator, MessageKey } from '@/i18n'
-import type { BottomItem, SwitcherApp } from '@/features/shell'
-import type { AccessContextView, PluginNavItem } from '@/types/api'
-import { Icon } from '@/ui/Icon'
+import type { BottomItem } from '@/features/shell'
+import type { AccessContextView } from '@/types/api'
 import { accessStateFor } from '@/ui/useAccess'
 import { NavSlot } from './NavSlot'
 import type { AppId } from './icons'
-import { CalendarDaysIcon, HardDriveIcon, HouseIcon, MailIcon, MessageSquareIcon, PuzzleIcon } from 'lucide-react'
+import { CalendarDaysIcon, HardDriveIcon, HouseIcon, MailIcon, MessageSquareIcon } from 'lucide-react'
 
 export type SuiteApp = {
   id: AppId
@@ -87,31 +86,6 @@ export function visibleApps(
       (isAdmin || !disabled.includes(app.id)) &&
       !accessStateFor(access, app.id).hidden,
   )
-}
-
-export function pluginSwitcherApps(
-  plugins: readonly PluginNavItem[] | undefined,
-  access?: AccessContextView,
-): SwitcherApp[] {
-  if (!plugins || plugins.length === 0) return []
-  return plugins
-    .filter((plugin) => !accessStateFor(access, plugin.id, 'plugin').hidden)
-    .map((plugin) => {
-      const state = accessStateFor(access, plugin.id, 'plugin')
-      return {
-        id: `plugin:${plugin.id}`,
-        href: plugin.href,
-        label: plugin.name,
-        locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-        icon: plugin.iconUrl ? (
-          <img src={plugin.iconUrl} alt="" width={24} height={24} className="size-6 object-contain" />
-        ) : (
-          <span className="inline-flex flex-none text-primary">
-            <Icon icon={PuzzleIcon} size={24} />
-          </span>
-        ),
-      }
-    })
 }
 
 export function appForPath(path: string): SuiteApp {

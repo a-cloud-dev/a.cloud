@@ -1,6 +1,5 @@
 export const enAdminEngine = {
   'admin.engine.tab': 'Plugin engine',
-  'admin.engine.manage': 'Manage in plugin engine',
   'admin.engine.status.title': 'Engine status',
   'admin.engine.status.body': 'What is approved and what this server is running now.',
   'admin.engine.status.active': 'Active generation',
@@ -112,5 +111,4 @@ export const enAdminEngine = {
   'admin.engine.component.ready': 'Version {version} is ready to activate',
   'admin.engine.component.stalled': 'Version {version} is activated but not running',
   'admin.engine.component.review': 'Review and activate',
-  'admin.engine.component.offered': 'In the registry: {version}',
 } as const

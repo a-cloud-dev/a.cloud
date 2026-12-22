@@ -5,7 +5,7 @@ use crate::secret::unix_now;
 
 use super::super::Plugins;
 use super::audit::record;
-use super::capabilities::{CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
+use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;

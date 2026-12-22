@@ -54,9 +54,8 @@ pub fn verify_component_package(
 ) -> Result<ComponentAdmission> {
     let sha256 = checked_sha256(bytes, Some(expected_sha256))?;
     verify_signature(bytes, trusted_public_key, signature)?;
-    let mut files = extract_files(bytes, true)?;
+    let mut files = extract_files(bytes)?;
     let manifest = PluginManifest::parse_component_toml(manifest_text(&files)?)?;
-    manifest.require_installable()?;
     if sanitize_entry_path(&manifest.entry)? != manifest.entry || manifest.entry == "manifest.toml"
     {
         return Err(PluginError::InvalidManifest(

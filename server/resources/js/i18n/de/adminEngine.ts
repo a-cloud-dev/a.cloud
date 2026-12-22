@@ -1,6 +1,5 @@
 export const deAdminEngine = {
   'admin.engine.tab': 'Plugin-Laufzeit',
-  'admin.engine.manage': 'In der Plugin-Laufzeit verwalten',
   'admin.engine.status.title': 'Status der Laufzeit',
   'admin.engine.status.body': 'Was freigegeben ist und was dieser Server gerade ausführt.',
   'admin.engine.status.active': 'Aktive Generation',
@@ -112,5 +111,4 @@ export const deAdminEngine = {
   'admin.engine.component.ready': 'Version {version} kann aktiviert werden',
   'admin.engine.component.stalled': 'Version {version} ist freigegeben, läuft aber nicht',
   'admin.engine.component.review': 'Prüfen und aktivieren',
-  'admin.engine.component.offered': 'In der Registry: {version}',
 }

@@ -22,8 +22,7 @@ impl Registry {
         let manifest = format!(
             "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{asks}"
         );
-        let package =
-            build_acpkg(&manifest, None, &[("component.wasm", &component)]).expect("package");
+        let package = build_acpkg(&manifest, &[("component.wasm", &component)]).expect("package");
         let file = format!("{id}-{version}.acpkg");
         std::fs::write(self.directory.join(&file), &package).expect("write the package");
         json!({

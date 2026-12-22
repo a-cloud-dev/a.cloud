@@ -48,7 +48,6 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'nav.starred': 'Markiert',
   'nav.trash': 'Papierkorb',
   'nav.recent.short': 'Zuletzt',
-  'nav.shared.short': 'Geteilt',
   'nav.storage': 'Speicher',
   'nav.storageUsed': '{used} belegt',
   'nav.storageUsedOf': '{used} von {quota} belegt',

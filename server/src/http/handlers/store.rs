@@ -2,7 +2,7 @@ use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
 use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, release_day};
 use acloud_core::secret::unix_now;
-use acloud_plugins::PluginManager;
+use acloud_plugins::RegistryClient;
 use acloud_plugins::listing::localized;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode, header};
@@ -29,19 +29,10 @@ pub(crate) struct AppQuery {
     install: Option<String>,
 }
 
-pub(super) fn open_links(manager: &PluginManager) -> views::OpenLinks {
-    manager
-        .active_nav_items()
-        .into_iter()
-        .map(|item| (item.id, item.href))
-        .collect()
-}
-
 pub(crate) async fn index(
     Query(query): Query<StoreQuery>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
 ) -> Result<Page> {
     let section = match query.section.as_deref() {
         Some("installed") => StoreSection::Installed,
@@ -54,12 +45,7 @@ pub(crate) async fn index(
         query: query.q.unwrap_or_default(),
     };
     let found = catalog::load_for(&cloud, &headers).await?;
-    let view = views::page(
-        &found,
-        filter,
-        &open_links(&manager),
-        &release_day(unix_now()),
-    );
+    let view = views::page(&found, filter, &release_day(unix_now()));
     Ok(inertia::render("store/Store", props! { view }))
 }
 
@@ -68,14 +54,13 @@ pub(crate) async fn show(
     Query(query): Query<AppQuery>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
+    client: Inject<RegistryClient>,
 ) -> Result<Page> {
     let found = catalog::load_for(&cloud, &headers).await?;
-    let open = open_links(&manager);
     let cards: Vec<_> = found
         .apps
         .iter()
-        .map(|app| views::card(app, &found.language, &open))
+        .map(|app| views::card(app, &found.language))
         .collect();
     let side = views::side(&cards);
     let app = found
@@ -84,10 +69,10 @@ pub(crate) async fn show(
         .find(|app| app.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
-    let card = views::card(app, language, &open);
+    let card = views::card(app, language);
     let wants_offer = query.install.is_some() && card.state != StoreAppState::Installed;
     let offer = if wants_offer {
-        offer_for(&cloud, &manager, app, language).await?
+        offer_for(&cloud, &client, app, language).await?
     } else {
         None
     };
@@ -114,14 +99,14 @@ pub(crate) async fn show(
 
 async fn offer_for(
     cloud: &Cloud,
-    manager: &PluginManager,
+    client: &RegistryClient,
     app: &App,
     language: &str,
 ) -> Result<Option<StoreOfferView>> {
     let Some(offered) = &app.offered else {
         return Ok(None);
     };
-    match package::fetch(manager, &offered.registry, &offered.entry).await {
+    match package::fetch(client, &offered.registry, &offered.entry).await {
         Ok(found) => Ok(Some(
             offer::offer(cloud, offered, &found, app.installed.as_ref(), language).await?,
         )),

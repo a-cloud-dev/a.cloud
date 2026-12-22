@@ -1,6 +1,4 @@
-export { AppAccess } from './AppAccess'
 export { AppMark } from './AppMark'
-export { AppSettings } from './AppSettings'
 export { AppShelf } from './AppShelf'
 export { AppVersions } from './AppVersions'
 export { appHref, CardAction } from './CardAction'

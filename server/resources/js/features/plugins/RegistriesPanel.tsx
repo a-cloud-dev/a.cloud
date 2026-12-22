@@ -1,6 +1,6 @@
 import { useReducer } from 'react'
 import { PlusIcon, RefreshCwIcon } from 'lucide-react'
-import type { PluginRegistryView, PluginStoreView } from '@/types/api'
+import type { PluginRegistryView } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Frame } from '@/ui/Box'
@@ -16,7 +16,6 @@ type Props = {
   syncingId: string | null
   onAdded: (created: PluginRegistryView) => void
   onSync: (registryId: string) => void
-  onSynced?: (store: PluginStoreView) => void
 }
 
 type FormState = {

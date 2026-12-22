@@ -1,46 +1,10 @@
 #![expect(dead_code, clippy::expect_used)]
 
 mod support;
-#[path = "support/trust.rs"]
-mod trust;
 
 use acloud_api::{CreateTexProjectResponse, TexPresenceResponse, TexProjectView};
-use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
-use acloud_plugins::{build_acpkg, sign_bytes};
 use app::support::Account;
 use laravel::testing::prelude::*;
-
-const TEX_WAT: &str = r#"
-(module
-  (memory (export "memory") 1)
-  (func (export "acloud_health") (result i32) (i32.const 1))
-)
-"#;
-
-const TEX_MANIFEST: &str = r#"
-id = "tex"
-name = "TeX"
-version = "1.0.0"
-description = "Test TeX plugin"
-runtime = "wasm"
-entry = "plugin.wasm"
-icon = "assets/icon.svg"
-
-[network]
-default_min_zone = "public"
-
-[capabilities]
-scopes = ["files:read", "files:write"]
-
-[[contributes.editors]]
-id = "latex"
-title = "TeX"
-extensions = [".tex", ".ltx"]
-mime_types = ["application/x-tex", "text/x-tex"]
-mode = "canvas"
-entry = "assets/editor.html"
-capabilities = ["view", "edit"]
-"#;
 
 fn plugin_app() -> Application {
     app::testing::configure()
@@ -51,30 +15,6 @@ fn plugin_app() -> Application {
             });
         })
         .create()
-}
-
-async fn install_tex_plugin(app: &Application, admin: &Account) {
-    let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
-    let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
-    let wasm = wat::parse_str(TEX_WAT).expect("compile wat");
-    let pkg = build_acpkg(
-        TEX_MANIFEST,
-        Some(&wasm),
-        &[
-            ("assets/icon.svg", b"<svg/>"),
-            ("assets/editor.html", b"<!doctype html><html></html>"),
-        ],
-    )
-    .expect("build acpkg");
-    let sig_hex = sign_bytes(&pkg, &signing_key);
-    trust::trust_plugin_key(app, &pub_hex).await;
-    app.post("/admin/store/upload")
-        .acting_as(admin)
-        .header("x-acloud-zone", "admin")
-        .header("x-acloud-signature", &sig_hex)
-        .body(pkg)
-        .await
-        .assert_ok();
 }
 
 async fn assert_subfile_lifecycle(app: &Application, admin: &Account, main_id: i64) {
@@ -155,7 +95,6 @@ async fn assert_rejects_unsafe_mutations(app: &Application, admin: &Account, mai
 #[laravel::test(app = plugin_app)]
 async fn tex_projects_create_list_add_rename_and_delete_subfiles(app: Application) {
     let admin = support::member(&app, "texadmin", true).await;
-    install_tex_plugin(&app, &admin).await;
 
     let created = app
         .post("/files/tex-projects")
@@ -236,7 +175,7 @@ async fn assert_package_and_presence(app: &Application, admin: &Account, main_id
 }
 
 #[laravel::test(app = plugin_app)]
-async fn tex_compile_requires_enabled_plugin_and_authorized_project(app: Application) {
+async fn tex_compile_requires_an_authorized_project(app: Application) {
     let admin = support::member(&app, "compileowner", true).await;
     let other = support::member(&app, "compileother", false).await;
     let request = json!({
@@ -255,7 +194,6 @@ async fn tex_compile_requires_enabled_plugin_and_authorized_project(app: Applica
         .json(request.clone())
         .await
         .assert_status(404);
-    install_tex_plugin(&app, &admin).await;
     let created = app
         .post("/files/tex-projects")
         .acting_as(&admin)

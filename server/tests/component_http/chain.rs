@@ -128,7 +128,7 @@ async fn a_plugin_in_a_retained_generation_cannot_be_removed() {
     let (world, _) = World::serving().await;
 
     let (status, body) = world
-        .admin_send("DELETE", &format!("/admin/plugins/{TAIL}"), json!({}))
+        .admin_send("DELETE", &format!("/admin/apps/{TAIL}"), json!({}))
         .await;
 
     assert_eq!(status, 409, "{body}");

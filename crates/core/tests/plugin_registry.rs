@@ -95,7 +95,9 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     )
     .execute(&db)
     .await?;
-    assert!(plugins.delete_plugin("notes").await?);
+    sqlx::query("DELETE FROM plugins WHERE id = 'notes'")
+        .execute(&db)
+        .await?;
     assert_eq!(plugins.list_artwork(INSTALLED_ARTWORK).await?, []);
     Ok(())
 }

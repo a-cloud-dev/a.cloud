@@ -15,6 +15,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::store_world::confirming;
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -273,9 +274,17 @@ impl World {
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
         assert_eq!(status, 302, "{body}");
-        let install = format!("/admin/store/{id}/install");
-        self.admin_send("POST", &install, json!({ "registryId": registry }))
-            .await
+        let page = format!("/store/apps/{id}?install=true");
+        let (status, body) = self.admin_send("GET", &page, json!({})).await;
+        if status != 200 {
+            return (status, body);
+        }
+        let offer = self.offer(id).await;
+        if offer["blocked"] != Value::Null {
+            return (422, offer["blocked"].to_string());
+        }
+        let (status, body) = self.take(id, confirming(&offer)).await;
+        (if status == 302 { 200 } else { status }, body)
     }
 
     pub async fn approval(
@@ -362,7 +371,7 @@ pub fn package(
     );
     let mut all = vec![("component.wasm", component.as_slice())];
     all.extend_from_slice(files);
-    build_acpkg(&manifest, None, &all).expect("build package")
+    build_acpkg(&manifest, &all).expect("build package")
 }
 
 fn seed(id: &str) -> u8 {

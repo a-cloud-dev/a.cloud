@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { officePath } from './officePath'
 import { router } from '@inertiajs/react'
-import type { FileEntry, PluginEditorView } from '@/types/api'
+import type { FileEntry } from '@/types/api'
 import { triggerDownload } from '@/http/download'
 import { urls } from '@/http/url'
 import type { ActionId } from './entryActions'
@@ -19,7 +19,6 @@ export type CommandContext = {
   setParams: (changes: Partial<Record<keyof ViewParams, string | number | null>>, push?: boolean) => void
   selectAll: (ids: readonly number[]) => void
   clear: () => void
-  pluginEditors?: readonly PluginEditorView[]
 }
 
 export function perform(context: CommandContext, action: ActionId, entries: readonly FileEntry[]): void {
@@ -29,7 +28,7 @@ export function perform(context: CommandContext, action: ActionId, entries: read
       if (!first) return
       if (first.isDir) router.visit(urls.folder(first.id))
       else {
-        const path = officePath(first, context.pluginEditors)
+        const path = officePath(first)
         if (path) router.visit(path)
         else context.setParams({ open: first.id }, true)
       }

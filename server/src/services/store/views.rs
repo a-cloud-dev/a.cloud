@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use acloud_api::{
     StoreAppState, StoreCardView, StorePageView, StorePermission, StorePermissionView,
@@ -10,15 +10,13 @@ use acloud_plugins::listing::{Highlightable, highlight, localized};
 
 use super::catalog::{App, Catalog};
 
-pub(crate) type OpenLinks = BTreeMap<String, String>;
-
 pub(crate) struct Filter {
     pub(crate) section: StoreSection,
     pub(crate) category: Option<String>,
     pub(crate) query: String,
 }
 
-pub(crate) fn card(app: &App, language: &str, open: &OpenLinks) -> StoreCardView {
+pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
     let state = match &app.installed {
         None if app.builtin.is_some() => StoreAppState::Installed,
         None => StoreAppState::Available,
@@ -49,10 +47,7 @@ pub(crate) fn card(app: &App, language: &str, open: &OpenLinks) -> StoreCardView
         state,
         is_off,
         is_builtin: app.builtin.is_some(),
-        open_url: home
-            .or_else(|| open.get(&app.id))
-            .filter(|_| !is_off)
-            .cloned(),
+        open_url: home.filter(|_| !is_off).cloned(),
     }
 }
 
@@ -167,18 +162,9 @@ pub(crate) fn languages(app: &App) -> Vec<String> {
     listed.into_iter().cloned().collect()
 }
 
-pub(crate) fn page(
-    catalog: &Catalog,
-    filter: Filter,
-    open: &OpenLinks,
-    today: &str,
-) -> StorePageView {
+pub(crate) fn page(catalog: &Catalog, filter: Filter, today: &str) -> StorePageView {
     let language = &catalog.language;
-    let cards: Vec<StoreCardView> = catalog
-        .apps
-        .iter()
-        .map(|app| card(app, language, open))
-        .collect();
+    let cards: Vec<StoreCardView> = catalog.apps.iter().map(|app| card(app, language)).collect();
     let Side {
         categories,
         updates,

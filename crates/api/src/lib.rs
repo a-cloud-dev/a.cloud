@@ -75,8 +75,8 @@ pub use ai::{
     AiActionCard, AiBlock, AiBlockAction, AiBlockActionRequest, AiBlockActionResponse,
     AiChartSeries, AiChatRequest, AiChatResponse, AiConfirmRequest, AiConfirmResponse,
     AiConfirmationPolicy, AiContext, AiEntityCard, AiHistoryItem, AiImageAttachment, AiMetaPair,
-    AiPendingAction, AiPluginBlock, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent,
-    AiTestResult, AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
+    AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
+    AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
 pub use calendar::{
     AlertOffset, CalendarEventView, EventFields, EventKind, EventPatch, EventStatus,
@@ -170,13 +170,7 @@ pub use notifications::{
 };
 pub use office::*;
 pub use plugins::{
-    CreateRegistryRequest, InstallPluginRequest, PluginActionRequest, PluginActionResponse,
-    PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginDetailView,
-    PluginEditorPageView, PluginEditorView, PluginEntityLinkView, PluginEntityLinksResponse,
-    PluginGrantView, PluginMountView, PluginMountsResponse, PluginNavItem, PluginRegistryView,
-    PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse, PluginStatus,
-    PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
-    export_plugin_types,
+    CreateRegistryRequest, PluginRegistryView, PluginStoreView, export_plugin_types,
 };
 pub use projects::*;
 pub use projects_issue_requests::*;

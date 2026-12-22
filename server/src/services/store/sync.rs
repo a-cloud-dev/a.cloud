@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::plugins::{PluginArtwork, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork, Role};
 use acloud_plugins::{
-    FetchIndexResult, PluginError, PluginManager, RegistryIndex, RegistryPackageEntry,
+    FetchIndexResult, PluginError, RegistryClient, RegistryIndex, RegistryPackageEntry,
 };
 use bytes::Bytes;
 use futures_util::stream;
@@ -37,10 +37,10 @@ pub(crate) fn owner(registry: &str) -> String {
 
 pub(crate) async fn sync(
     cloud: &Cloud,
-    manager: &PluginManager,
+    client: &RegistryClient,
     registry: &PluginRegistry,
 ) -> Result<(), SyncError> {
-    let outcome = refresh(cloud, manager, registry).await;
+    let outcome = refresh(cloud, client, registry).await;
     let report = match &outcome {
         Ok(Some(problems)) => problems.join("; "),
         Ok(None) => String::new(),
@@ -58,7 +58,7 @@ pub(crate) async fn sync(
 
 async fn refresh(
     cloud: &Cloud,
-    manager: &PluginManager,
+    client: &RegistryClient,
     registry: &PluginRegistry,
 ) -> Result<Option<Vec<String>>, SyncError> {
     let mut budget = Budget {
@@ -67,7 +67,7 @@ async fn refresh(
     };
     let fetched = timeout_at(
         budget.deadline,
-        manager.registry().fetch_index_if_changed(
+        client.fetch_index_if_changed(
             &registry.url,
             &registry.public_key_ed25519,
             Some(&registry.etag),
@@ -78,7 +78,7 @@ async fn refresh(
     let FetchIndexResult::Updated { etag, index } = fetched else {
         return Ok(None);
     };
-    let (files, problems) = fetch_artwork(cloud, manager, registry, &index, &mut budget).await?;
+    let (files, problems) = fetch_artwork(cloud, client, registry, &index, &mut budget).await?;
     cloud
         .plugins
         .replace_artwork(&owner(&registry.id), &files)
@@ -93,7 +93,7 @@ async fn refresh(
 
 async fn fetch_artwork(
     cloud: &Cloud,
-    manager: &PluginManager,
+    client: &RegistryClient,
     registry: &PluginRegistry,
     index: &RegistryIndex,
     budget: &mut Budget,
@@ -120,7 +120,7 @@ async fn fetch_artwork(
                 files.push(stored.clone());
                 continue;
             }
-            match fetch_one(cloud, manager, &registry.url, entry, (role, file), budget).await {
+            match fetch_one(cloud, client, &registry.url, entry, (role, file), budget).await {
                 Ok(fetched) => files.push(fetched),
                 Err(reason) => problems.push(format!("{}: {reason}", entry.id)),
             }
@@ -131,7 +131,7 @@ async fn fetch_artwork(
 
 async fn fetch_one(
     cloud: &Cloud,
-    manager: &PluginManager,
+    client: &RegistryClient,
     index_url: &str,
     entry: &RegistryPackageEntry,
     (role, file): (Role, &Artwork),
@@ -143,9 +143,7 @@ async fn fetch_one(
         .ok_or_else(|| format!("{}: the size budget of one sync is used up", file.path))?;
     let bytes = timeout_at(
         budget.deadline,
-        manager
-            .registry()
-            .fetch_artwork(index_url, entry, role, file),
+        client.fetch_artwork(index_url, entry, role, file),
     )
     .await
     .map_err(|_| format!("{}: not loaded within the time limit", file.path))?

@@ -61,26 +61,24 @@ pub(crate) async fn offer(
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
     permissions.sort_by_key(|view| !view.is_new);
+    let component = &package.component;
     let mut connections = Vec::new();
     let mut choices = Vec::new();
-    let mut blocked = None;
-    if let Some(component) = &package.component {
-        blocked = refusal(cloud, &component.authority, &package.manifest).await?;
-        match &component.interfaces {
-            Ok((imports, exports)) => {
-                let wiring = Wiring {
-                    plugin: &package.manifest.id,
-                    digest: &component.digest,
-                    imports,
-                    exports,
-                };
-                let found = connect(cloud, &wiring).await?;
-                connections = found.connections;
-                choices = found.choices;
-                blocked = blocked.or(found.missing);
-            }
-            Err(reason) => blocked = Some(reason.clone()),
+    let mut blocked = refusal(cloud, &component.authority, &package.manifest).await?;
+    match &component.interfaces {
+        Ok((imports, exports)) => {
+            let wiring = Wiring {
+                plugin: &package.manifest.id,
+                digest: &component.digest,
+                imports,
+                exports,
+            };
+            let found = connect(cloud, &wiring).await?;
+            connections = found.connections;
+            choices = found.choices;
+            blocked = blocked.or(found.missing);
         }
+        Err(reason) => blocked = Some(reason.clone()),
     }
     connections.sort_by_key(|view| !view.is_new);
     let is_asking_for_more = permissions.iter().any(|view| view.is_new)

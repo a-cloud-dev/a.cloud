@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import { ExternalLinkIcon } from 'lucide-react'
-import type { AiActionCard, AiBlock, AiBlockActionResponse, AiEntityCard, AiPluginBlock } from '@/types/api'
+import type { AiActionCard, AiBlock, AiBlockActionResponse, AiEntityCard } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
-import { SlotContent } from '@/features/plugins/light'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Properties, Property, StatusChip } from '@/ui/kit'
-import { ZoneGate } from '@/ui/ZoneGate'
 import { notify } from '@/ui/hooks/snackbar'
 import { AiVisualBlockView } from './AiVisualBlockView'
 
@@ -99,20 +97,6 @@ function ActionPreviewView({ card }: { card: AiActionCard }) {
   )
 }
 
-function PluginSlotBlockView({ slot }: { slot: AiPluginBlock }) {
-  const ctx = typeof slot.props === 'object' && slot.props !== null && !Array.isArray(slot.props)
-    ? Object.fromEntries(Object.entries(slot.props))
-    : {}
-  return (
-    <ZoneGate target={slot.pluginId} kind="plugin" title={slot.title} compact>
-      <Frame tone="card" className="flex flex-col gap-2 p-2.5">
-        <span className="text-xs font-semibold text-foreground">{slot.title}</span>
-        <SlotContent slot={slot} context={ctx} canvasClass="h-64" />
-      </Frame>
-    </ZoneGate>
-  )
-}
-
 export function AiBlockView({ block }: { block: AiBlock }) {
   switch (block.kind) {
     case 'entity':
@@ -121,7 +105,5 @@ export function AiBlockView({ block }: { block: AiBlock }) {
       return <AiVisualBlockView block={block} />
     case 'action_preview':
       return <ActionPreviewView card={block} />
-    case 'plugin_slot':
-      return <PluginSlotBlockView slot={block} />
   }
 }

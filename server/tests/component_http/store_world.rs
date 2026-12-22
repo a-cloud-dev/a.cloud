@@ -80,7 +80,7 @@ impl Release {
                 .iter()
                 .map(|(path, bytes)| (*path, bytes.as_slice())),
         );
-        build_acpkg(&manifest, None, &files).expect("build package")
+        build_acpkg(&manifest, &files).expect("build package")
     }
 }
 

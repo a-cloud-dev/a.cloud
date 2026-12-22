@@ -16,7 +16,7 @@ export type AddressBookView = { id: string, name: string, isDefault: boolean, ow
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, settings: Array<PluginConfigFieldView>, values: { [key in string]: string }, minZone: string | null, zones: Array<NetworkZoneView>, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -38,7 +38,7 @@ export type AgentTokenView = { id: number, name: string, scopes: Array<string>, 
 
 export type AiActionCard = { token: string, tool: string, app: string, title: string, summary: string, fields: Array<AiMetaPair>, };
 
-export type AiBlock = { "kind": "entity" } & AiEntityCard | { "kind": "visual" } & AiVisualBlock | { "kind": "action_preview" } & AiActionCard | { "kind": "plugin_slot" } & AiPluginBlock;
+export type AiBlock = { "kind": "entity" } & AiEntityCard | { "kind": "visual" } & AiVisualBlock | { "kind": "action_preview" } & AiActionCard;
 
 export type AiBlockAction = { id: string, label: string, action: string, payload: unknown, primary: boolean, };
 
@@ -69,8 +69,6 @@ export type AiImageAttachment = { label: string, dataUrl: string, };
 export type AiMetaPair = { label: string, value: string, };
 
 export type AiPendingAction = { token: string, tool: string, app: string, title: string, summary: string, preview: AiBlock | null, };
-
-export type AiPluginBlock = { pluginId: string, pluginVersion: string, slotId: string, title: string, mode: PluginSlotMode, entry: string, props: unknown, access: ResourceAccess, };
 
 export type AiProviderKind = "ollama" | "ollama_cloud" | "open_ai" | "anthropic" | "gemini";
 
@@ -532,8 +530,6 @@ export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, }
 
 export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, turnOn: boolean, };
 
-export type InstallPluginRequest = { registryId: string | null, minZoneId: string | null, grantedScopes: Array<string>, };
-
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
 export type InstanceSettingsView = { name: string, language: string, startPage: string, disabledApps: Array<string>, switchableApps: Array<string>, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, logoVersion: number | null, };
@@ -790,49 +786,9 @@ export type Placeholder = { type: string, idx: number | null, };
 
 export type PlaceholderBox = { type: string, idx: number | null, geometry: Geometry | null, prompt: string | null, level?: TextLevel, };
 
-export type PluginActionRequest = { action: string, payload: unknown, };
-
-export type PluginActionResponse = { ok: boolean, message: string | null, data: unknown, ui: unknown | null, };
-
-export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, category: string, runtime: PluginRuntime, iconUrl: string | null, screenshots: Array<string>, videoUrl: string | null, readmeUrl: string | null, homeUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
-
-export type PluginConfigFieldType = "text" | "url" | "secret" | "boolean" | "folder_picker" | "select";
-
-export type PluginConfigFieldView = { key: string, label: string, fieldType: PluginConfigFieldType, required: boolean, defaultValue: string | null, options: Array<string>, hasValue: boolean, };
-
-export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<PluginGrantView>, configValues: { [key in string]: string }, zones: Array<NetworkZoneView>, minZoneId: string, outsideUi: string, maskMetadata: boolean, };
-
-export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, serverTex: boolean, revision: string, };
-
-export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
-
-export type PluginEntityLinkView = { id: number, pluginId: string, targetKind: string, targetId: string, externalKind: string, externalId: string, title: string, status: string, tone: string, url: string | null, meta: unknown, access: ResourceAccess, };
-
-export type PluginEntityLinksResponse = { links: Array<PluginEntityLinkView>, };
-
-export type PluginGrantView = { scope: string, resource: string, grantedAt: number, };
-
-export type PluginMountView = { id: number, pluginId: string, mountKey: string, displayName: string, icon: string, access: ResourceAccess, };
-
-export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
-
-export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
-
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
-export type PluginRuntime = "wasm" | "http" | "builtin" | "component";
-
-export type PluginSlotMode = "declarative" | "canvas" | "action" | "unsupported";
-
-export type PluginSlotView = { pluginId: string, pluginVersion: string, id: string, target: string, mode: PluginSlotMode, entry: string, title: string, access: ResourceAccess, };
-
-export type PluginSlotsResponse = { slots: Array<PluginSlotView>, };
-
-export type PluginStatus = "active" | "disabled" | "error";
-
-export type PluginStoreView = { installed: Array<PluginCatalogItemView>, catalog: Array<PluginCatalogItemView>, registries: Array<PluginRegistryView>, currentZone: ZoneSummary, zones: Array<NetworkZoneView>, };
-
-export type PluginTestConnectionResponse = { ok: boolean, latencyMs: number, message: string, };
+export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
 export type Point = { x: number, y: number, };
 
@@ -1110,8 +1066,6 @@ export type ThemeInfo = { colors: { [key in string]: string }, majorFont: string
 
 export type ThemeRequest = { theme: string, };
 
-export type TogglePluginRequest = { enabled: boolean, };
-
 export type TokenUsageView = { id: number, displayName: string, appPasswords: number, agentTokens: number, };
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
@@ -1133,8 +1087,6 @@ export type UpdateEventRequest = { scope: Scope, recurrenceId?: string, patch: E
 export type UpdateInstanceSettings = { name: string, language: string, startPage: string, disabledApps: Array<string>, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, };
 
 export type UpdateMailDomainRequest = { isEnabled: boolean, };
-
-export type UpdatePluginConfigRequest = { scopeKind: string, scopeId: string, values: { [key in string]: string }, clearSecrets: Array<string>, minZoneId: string | null, outsideUi: string | null, maskMetadata: boolean | null, };
 
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 

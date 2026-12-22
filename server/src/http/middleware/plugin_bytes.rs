@@ -24,15 +24,7 @@ fn carries_plugin_bytes(path: &str) -> bool {
         .split('/')
         .filter(|segment| !matches!(*segment, "" | "."));
 
-    match segments.next() {
-        Some("plugin-assets" | "suite-plugins") => true,
-        Some("admin") => {
-            segments.next() == Some("store")
-                && segments.next() == Some("catalog")
-                && segments.nth(1) == Some("readme")
-        }
-        _ => false,
-    }
+    segments.next() == Some("suite-plugins")
 }
 
 fn would_run(request: &Request) -> bool {
@@ -83,21 +75,15 @@ mod tests {
     #[test]
     fn plugin_paths_are_found_however_they_are_spelled() {
         for path in [
-            "/plugin-assets/a/1/x.js",
-            "//plugin-assets/a/1/x.js",
+            "/suite-plugins/wiki/x.js",
+            "//suite-plugins/wiki/x.js",
             "/./suite-plugins/wiki/README.md",
             "/Suite%2DPlugins/wiki/README.md",
             "/suite-plugins%2Fwiki%2Fassets%2Ficon.svg",
-            "/admin/store/catalog/forms/readme",
         ] {
             assert!(carries_plugin_bytes(path), "{path}");
         }
-        for path in [
-            "/build/assets/a.js",
-            "/files",
-            "/admin/store/catalog",
-            "/apps/plugin-assets",
-        ] {
+        for path in ["/build/assets/a.js", "/files", "/apps/suite-plugins"] {
             assert!(!carries_plugin_bytes(path), "{path}");
         }
     }

@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use acloud_api::{AiActionCard, AiBlock, AiImageAttachment, AiMetaPair};
@@ -7,10 +6,8 @@ use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide};
 use acloud_core::identity::{NewAuditEvent, Outcome as AuditOutcome};
 use acloud_mail::web::WebMail;
 use acloud_matrix::Matrix;
-use acloud_plugins::PluginManager;
 use serde_json::Value;
 
-use crate::ai::plugin_blocks;
 use crate::ai::providers::ToolSpec;
 use crate::ai::settings::StoredAiSettings;
 use crate::ai::{tools_files, tools_specs, tools_suite};
@@ -21,7 +18,6 @@ pub struct ToolEnv<'a> {
     pub cloud: &'a Cloud,
     pub webmail: &'a WebMail,
     pub matrix: &'a Matrix,
-    pub plugins: &'a PluginManager,
     pub snapshot: &'a ZoneSnapshot,
     pub trust: &'a TrustContext,
 }
@@ -33,53 +29,22 @@ pub struct ToolOutcome {
     pub blocks: Vec<AiBlock>,
 }
 
-fn is_app_zone_allowed(env: &ToolEnv<'_>, app: &str) -> bool {
+pub fn is_target_zone_allowed(env: &ToolEnv<'_>, app: &str) -> bool {
     if app == "home" {
         return true;
     }
     decide(env.snapshot, env.trust, TargetKind::App, app).is_allowed()
 }
 
-pub fn parse_plugin_tool(name: &str) -> Option<(&str, &str)> {
-    let rest = name.strip_prefix("plugin__")?;
-    let (plugin_id, tool_name) = rest.split_once("__")?;
-    (!plugin_id.is_empty() && !tool_name.is_empty()).then_some((plugin_id, tool_name))
-}
-
 pub async fn allowed_specs(env: &ToolEnv<'_>, settings: &StoredAiSettings) -> Vec<ToolSpec> {
-    let mut specs: Vec<ToolSpec> = tools_specs::ALL_SPECS
+    tools_specs::ALL_SPECS
         .iter()
         .filter(|spec| {
             (spec.app == "home" || settings.is_app_allowed(&spec.app))
-                && is_app_zone_allowed(env, &spec.app)
+                && is_target_zone_allowed(env, &spec.app)
         })
         .cloned()
-        .collect();
-    if let Ok(manifests) = env.plugins.active_manifests().await {
-        for (_, manifest) in manifests {
-            if !decide(env.snapshot, env.trust, TargetKind::Plugin, &manifest.id).is_allowed() {
-                continue;
-            }
-            let deps_ok = manifest
-                .network
-                .depends_on
-                .iter()
-                .all(|dep| decide(env.snapshot, env.trust, TargetKind::App, dep).is_allowed());
-            if !deps_ok {
-                continue;
-            }
-            for tool in manifest.contributes.ai_tools {
-                specs.push(ToolSpec {
-                    name: Cow::Owned(format!("plugin__{}__{}", manifest.id, tool.name)),
-                    app: Cow::Owned(format!("plugin:{}", manifest.id)),
-                    write: tool.write,
-                    description: Cow::Owned(tool.description),
-                    parameters: tool.parameters,
-                });
-            }
-        }
-    }
-    specs
+        .collect()
 }
 
 pub async fn resolve_spec(
@@ -91,13 +56,6 @@ pub async fn resolve_spec(
         .await
         .into_iter()
         .find(|spec| spec.name == name)
-}
-
-pub fn is_target_zone_allowed(env: &ToolEnv<'_>, app: &str) -> bool {
-    if let Some(plugin_id) = app.strip_prefix("plugin:") {
-        return decide(env.snapshot, env.trust, TargetKind::Plugin, plugin_id).is_allowed();
-    }
-    is_app_zone_allowed(env, app)
 }
 
 pub fn describe_pending(
@@ -214,9 +172,6 @@ async fn record_audit(env: &ToolEnv<'_>, tool: &str, ok: bool) {
 }
 
 async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, String> {
-    if let Some((plugin_id, tool_name)) = parse_plugin_tool(name) {
-        return dispatch_plugin_tool(env, plugin_id, tool_name, args).await;
-    }
     match name {
         "search_suite" => tools_files::search_suite(env, args).await,
         "find_photos" => tools_files::find_photos(env, args).await,
@@ -226,46 +181,4 @@ async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOut
         "render_visual_block" => tools_specs::render_visual_block(args),
         _ => tools_suite::dispatch_suite(env, name, args).await,
     }
-}
-
-async fn dispatch_plugin_tool(
-    env: &ToolEnv<'_>,
-    plugin_id: &str,
-    tool_name: &str,
-    args: &Value,
-) -> Result<ToolOutcome, String> {
-    let response = env
-        .plugins
-        .invoke(
-            plugin_id,
-            &format!("tool:{tool_name}"),
-            args,
-            Some("ai:tools"),
-            env.snapshot,
-            env.trust,
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    let blocks: Vec<AiBlock> = response
-        .data
-        .get("blocks")
-        .and_then(|v| serde_json::from_value(v.clone()).ok())
-        .unwrap_or_default();
-    let installed = env
-        .cloud
-        .plugins
-        .get_plugin(plugin_id)
-        .await
-        .map_err(|e| e.to_string())?;
-    let version = installed.map(|plugin| plugin.version).unwrap_or_default();
-    let blocks = plugin_blocks::confine(plugin_id, &version, blocks);
-    let summary = response
-        .message
-        .unwrap_or_else(|| format!("{plugin_id}:{tool_name}"));
-    Ok(ToolOutcome {
-        summary,
-        content: response.data.to_string(),
-        images: Vec::new(),
-        blocks,
-    })
 }
