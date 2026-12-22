@@ -13,8 +13,8 @@ use crate::Blobs;
 use crate::secret::{random_token, unix_now};
 
 const INSERT: &str = "INSERT INTO plugin_blobs
-    (id, tenant, plugin_id, blob, name, media_type, size, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+    (id, tenant, plugin_id, blob, name, media_type, size, created_at, uploaded_by)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 const FIND: &str = "SELECT id, blob, name, media_type, size FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
 const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint FROM plugin_blobs
@@ -48,6 +48,7 @@ pub struct BlobUpload {
 
 #[derive(Debug, Default)]
 pub struct CallBlobs {
+    given: Vec<String>,
     own: HashSet<String>,
     bytes: u64,
 }
@@ -99,6 +100,10 @@ impl BlobUpload {
         })
     }
 
+    pub(super) fn size(&self) -> u64 {
+        self.size
+    }
+
     pub async fn write(&mut self, chunk: &[u8]) -> CapabilityResult<()> {
         let size = self.size.saturating_add(chunk.len() as u64);
         if size > MAX_BLOB {
@@ -111,7 +116,18 @@ impl BlobUpload {
 }
 
 impl CallBlobs {
+    pub fn given(ids: Vec<String>) -> Self {
+        Self {
+            given: ids,
+            ..Self::default()
+        }
+    }
+
     pub(super) fn ids(&self) -> Vec<String> {
+        self.own.iter().chain(&self.given).cloned().collect()
+    }
+
+    fn temporary(&self) -> Vec<String> {
         self.own.iter().cloned().collect()
     }
 
@@ -135,7 +151,7 @@ impl Capabilities {
     pub async fn finish_upload(
         &self,
         invocation: &Invocation,
-        mut upload: BlobUpload,
+        upload: BlobUpload,
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
         if call.bytes.saturating_add(upload.size) > MAX_UNKEPT_PER_CALL {
@@ -143,23 +159,36 @@ impl Capabilities {
                 "one call uploads 512 MiB at most".into(),
             ));
         }
+        let size = upload.size;
+        let scope = (invocation.tenant.as_str(), invocation.plugin.as_str());
+        let stored = self.store_upload(scope, None, upload).await?;
+        call.own.insert(stored.id.clone());
+        call.bytes += size;
+        Ok(stored)
+    }
+
+    pub(super) async fn store_upload(
+        &self,
+        (tenant, plugin): (&str, &str),
+        uploaded_by: Option<i64>,
+        mut upload: BlobUpload,
+    ) -> CapabilityResult<PluginBlob> {
         upload.file.flush().await.map_err(broken)?;
         let part = upload.staged.path().to_path_buf();
         let stored = self.blobs()?.join(&[part], None).await.map_err(broken)?;
         let id = random_token(32);
         sqlx::query(INSERT)
             .bind(&id)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(tenant)
+            .bind(plugin)
             .bind(&stored.hash)
             .bind(&upload.name)
             .bind(&upload.media_type)
             .bind(stored.size)
             .bind(unix_now())
+            .bind(uploaded_by)
             .execute(&self.db)
             .await?;
-        call.own.insert(id.clone());
-        call.bytes += upload.size;
         Ok(PluginBlob {
             id,
             name: upload.name,
@@ -255,7 +284,7 @@ impl Capabilities {
             return Ok(());
         }
         sqlx::query(DROP_UNKEPT)
-            .bind(call.ids())
+            .bind(call.temporary())
             .execute(&self.db)
             .await?;
         Ok(())

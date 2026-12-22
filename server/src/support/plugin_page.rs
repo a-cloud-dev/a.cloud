@@ -11,7 +11,21 @@ const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 pub struct ShownPage {
     pub name: String,
     pub props: String,
-    pub file_count: usize,
+    pub files: Vec<ShownFile>,
+}
+
+#[derive(Debug)]
+pub struct ShownFile {
+    pub key: String,
+    pub blob: String,
+    pub presentation: Presentation,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presentation {
+    Inline,
+    Thumbnail,
+    Download,
 }
 
 #[derive(Debug)]

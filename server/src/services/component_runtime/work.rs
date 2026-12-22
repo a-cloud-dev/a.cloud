@@ -98,6 +98,7 @@ impl Engine {
                 zone: Zone::new(BACKGROUND_ZONE),
                 identity: Identity::Service(delivery.plugin.as_str().into()),
             },
+            files: Vec::new(),
         };
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,

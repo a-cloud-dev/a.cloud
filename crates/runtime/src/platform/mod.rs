@@ -81,6 +81,7 @@ pub struct Invocation {
     pub plugin: PluginId,
     pub digest: Digest,
     pub chain: Vec<PluginId>,
+    pub files: Vec<String>,
 }
 
 impl From<&HopRequest> for Invocation {
@@ -91,6 +92,7 @@ impl From<&HopRequest> for Invocation {
             plugin: request.consumer.clone(),
             digest: request.consumer_digest.clone(),
             chain: request.chain.clone(),
+            files: Vec::new(),
         }
     }
 }

@@ -186,6 +186,7 @@ pub fn call(generation: &str, plugin: &str, export: &str, x: u32) -> Call {
         function: "run".into(),
         args: vec![Val::U32(x)],
         caller: caller("ada"),
+        files: Vec::new(),
     }
 }
 

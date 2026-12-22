@@ -66,6 +66,79 @@ async fn status(world: &World, account: &Account, path: &str) -> u16 {
         .as_u16()
 }
 
+const PICTURE: &[u8] = b"not really a picture";
+
+async fn upload(world: &World, account: &Account, name: &str) -> String {
+    let response = world
+        .app
+        .post(format!("{HOME}/uploads?name={name}"))
+        .acting_as(account)
+        .header("x-acloud-zone", "admin")
+        .header("content-type", "image/png")
+        .body(PICTURE.to_vec())
+        .await;
+    response.assert_ok();
+    let answer: Value = serde_json::from_str(&response.text()).expect("an upload");
+    answer["id"].as_str().expect("the upload id").to_owned()
+}
+
+async fn submit(world: &World, account: &Account, path: &str, files: &str) -> u16 {
+    world
+        .app
+        .post(path)
+        .acting_as(account)
+        .header("x-acloud-zone", "admin")
+        .header("content-type", "application/json")
+        .header("x-plugin-files", files)
+        .json(json!({ "title": "With a file" }))
+        .await
+        .status()
+        .as_u16()
+}
+
+async fn attaches_a_file(world: &World, other: &Account, note: &str) {
+    let id = upload(world, &world.member, "a.png").await;
+    let attach = format!("{note}/picture");
+    assert_eq!(submit(world, other, HOME, &id).await, 422);
+    assert_eq!(submit(world, &world.member, HOME, "unknown").await, 422);
+    assert_eq!(submit(world, &world.member, HOME, &id).await, 302);
+    assert_eq!(submit(world, &world.member, &attach, &id).await, 302);
+    assert_eq!(submit(world, &world.member, &attach, &id).await, 422);
+
+    let data = shown(world, &world.member, note, "data").await;
+    assert_eq!(data["note"]["picture"], id.as_str());
+    serves_the_file_to_its_viewer_only(world, other, note).await;
+}
+
+async fn serves_the_file_to_its_viewer_only(world: &World, other: &Account, note: &str) {
+    let followed = world
+        .app
+        .get(note)
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-plugin-files", "claimed-before-the-redirect")
+        .await;
+    followed.assert_ok();
+    let files = shown(world, &world.member, note, "files").await;
+    let link = files["picture"].as_str().expect("the address of the file");
+    assert!(link.starts_with(&format!("{HOME}/files/")), "{link}");
+    let file = world.app.get(link).acting_as(&world.member).await;
+    file.assert_ok()
+        .assert_header("content-type", "image/png")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(file.text().as_bytes(), PICTURE);
+    let policy = file.headers().get("content-security-policy");
+    assert!(
+        policy
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|policy| policy.starts_with("sandbox")),
+        "{policy:?}"
+    );
+    assert_eq!(status(world, other, link).await, 404);
+    let forged = link.replace("/inline/", "/download/");
+    assert_eq!(status(world, &world.member, &forged).await, 403);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a package built with fixtures/page-probe/build.sh"]
 async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() {
@@ -93,16 +166,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     let others = shown(&world, &other, HOME, "data").await;
     assert_eq!(others["notes"], json!([]));
 
-    let upload = world
-        .app
-        .post(HOME)
-        .acting_as(&world.member)
-        .header("x-acloud-zone", "admin")
-        .header("content-type", "application/json")
-        .header("x-plugin-files", "1")
-        .json(json!({ "title": "Lamp" }))
-        .await;
-    assert_eq!(upload.status().as_u16(), 501);
+    attaches_a_file(&world, &other, &one).await;
 
     let logo = plugin["logo"].as_str().expect("the logo");
     let apps = shown(&world, &world.member, HOME, "installedApps").await;

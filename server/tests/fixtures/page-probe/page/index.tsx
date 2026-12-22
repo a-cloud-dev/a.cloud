@@ -1,4 +1,4 @@
-import { Button, definePlugin, Form, List, ListItem, Page, TextField, useForm, useT } from '@a-cloud/ui'
+import { Button, definePlugin, FileField, Form, Image, List, ListItem, Page, TextField, useForm, useState, useT, useVisit } from '@a-cloud/ui'
 import { post, type NewNote, type Note } from './generated.ts'
 
 function Notes({ notes = [] }: { notes?: Note[] }) {
@@ -18,13 +18,24 @@ function Notes({ notes = [] }: { notes?: Note[] }) {
 }
 
 function One({ note }: { note?: Note }) {
-  return <Page title={note?.title ?? ''} />
+  const t = useT()
+  const visit = useVisit()
+  const [files, setFiles] = useState<string[]>([])
+  return (
+    <Page title={note?.title ?? ''}>
+      <FileField label={t('picture')} accept="image/*" onChange={(picked) => setFiles(picked.map((file) => file.id))} />
+      <Button variant="filled" disabled={files.length === 0} onPress={() => void visit('post', post(`/${note?.id}/picture`), {}, { files })}>
+        {t('attach')}
+      </Button>
+      {note?.picture ? <Image file="picture" alt={t('picture')} /> : null}
+    </Page>
+  )
 }
 
 definePlugin({
   views: { Notes, One },
   messages: {
-    en: { notes: 'Notes', title: 'Title', add: 'Add', empty: 'No notes yet' },
-    de: { notes: 'Notizen', title: 'Titel', add: 'Hinzufügen', empty: 'Noch keine Notizen' },
+    en: { notes: 'Notes', title: 'Title', add: 'Add', empty: 'No notes yet', picture: 'Picture', attach: 'Attach' },
+    de: { notes: 'Notizen', title: 'Titel', add: 'Hinzufügen', empty: 'Noch keine Notizen', picture: 'Bild', attach: 'Anhängen' },
   },
 })

@@ -2485,6 +2485,8 @@ area = "plugins"
 title = "A person opens the page of an installed app, drawn with the components of a.cloud from its own data, changes it with a form and is kept out without the right"
 status = "done"
 endpoints = [
+  "POST /apps/{plugin}/uploads",
+  "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}",
   "GET /apps/{plugin}/logo/{sha256}",
   "GET /apps/{plugin}",
   "POST /apps/{plugin}",
