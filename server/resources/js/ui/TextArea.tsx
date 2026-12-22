@@ -4,7 +4,7 @@ import { IconButton } from './Button'
 import { FilePicker } from './FilePicker'
 import type { LucideIcon } from './Icon'
 import { askText } from './hooks/prompt'
-import { inserted, prefixed, restoreSelection, wrapped, type TextEdit } from './hooks/textSelection'
+import { inserted, prefixed, wrapped, writeText, type TextEdit } from './hooks/textSelection'
 import { InlineInput } from './kit'
 
 export type TextFormat = 'bold' | 'italic' | 'link' | 'list' | 'quote' | 'image'
@@ -31,8 +31,8 @@ export function TextArea({ label, value, onChange, formats = [], images = 0, ima
     const element = field.current
     if (!element) return
     const edit = make(element)
-    onChange(edit.value, image)
-    restoreSelection(element, edit.start, edit.end)
+    writeText(element, () => onChange(edit.value, image), edit.start, edit.end)
+    element.focus()
   }
 
   const link = () => {

@@ -95,3 +95,17 @@ test('a message that cannot be sent stays in the field and says so', async ({ pa
   await page.keyboard.press('Enter')
   await expect(feedOf(page).getByText('not lost')).toBeVisible()
 })
+
+test('an emoji goes in at the caret and the caret stays behind it', async ({ page }) => {
+  const room = await makeRoom(page, unique('Emoji'))
+  await openRoom(page, room)
+  const field = fieldOf(page)
+  await field.fill('Well done')
+  for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowLeft')
+  await page.getByRole('button', { name: 'Emoji', exact: true }).click()
+  await page.getByRole('menuitem', { name: '🎉' }).click()
+  await expect(field).toHaveValue('Well🎉 done')
+  await field.focus()
+  await page.keyboard.type('!')
+  await expect(field).toHaveValue('Well🎉! done')
+})

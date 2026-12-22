@@ -1,4 +1,4 @@
-import { later } from '../timers'
+import { flushSync } from 'react-dom'
 
 export type TextField = Pick<HTMLTextAreaElement, 'value' | 'selectionStart' | 'selectionEnd'>
 
@@ -25,9 +25,7 @@ export function inserted(element: TextField, text: string): TextEdit {
   return { value: `${value.slice(0, selectionStart)}${text}${value.slice(selectionEnd)}`, start: end, end }
 }
 
-export function restoreSelection(element: HTMLTextAreaElement, start: number, end: number): void {
-  later(() => {
-    element.focus()
-    element.setSelectionRange(start, end)
-  }, 0)
+export function writeText(element: HTMLTextAreaElement | null, change: () => void, start: number, end = start): void {
+  flushSync(change)
+  element?.setSelectionRange(start, end)
 }

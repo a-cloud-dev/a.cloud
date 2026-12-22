@@ -6,7 +6,7 @@ import { IconButton } from './Button'
 import { EmojiPicker } from './EmojiPicker'
 import { FileMenuButton } from './FileMenuButton'
 import { cn } from './cn'
-import { restoreSelection } from './hooks/textSelection'
+import { writeText } from './hooks/textSelection'
 import { canSubmit, keyAction, shouldPing, wrapIndex } from './messageInput/keys'
 import { AttachmentStrip, ContextStrip, ProgressStrip } from './messageInput/Notices'
 import { inputReducer, inputWith } from './messageInput/state'
@@ -45,8 +45,13 @@ export function MessageInput({ label, placeholder, value = '', disabled = false,
   const pick = (item: TriggerItem | undefined) => {
     if (!open || !item) return
     const next = insertItem(text, open, caret, item)
-    dispatch({ type: 'edit', ...next })
-    if (field.current) restoreSelection(field.current, next.caret, next.caret)
+    writeText(field.current, () => dispatch({ type: 'edit', ...next }), next.caret)
+    field.current?.focus()
+  }
+
+  const addEmoji = (emoji: string) => {
+    const end = caret + emoji.length
+    writeText(field.current, () => change(text.slice(0, caret) + emoji + text.slice(caret), end), end)
   }
 
   const submit = async () => {
@@ -114,7 +119,7 @@ export function MessageInput({ label, placeholder, value = '', disabled = false,
         />
         <div className="flex h-control items-center gap-0.5 px-1">
           {toolbar.map((tool) => (
-            <Tool key={tool.kind} tool={tool} disabled={disabled} onFiles={take} onEmoji={(emoji) => change(text.slice(0, caret) + emoji + text.slice(caret), caret + emoji.length)} />
+            <Tool key={tool.kind} tool={tool} disabled={disabled} onFiles={take} onEmoji={addEmoji} />
           ))}
           <span className="flex-1" />
           <IconButton small filled icon={SendIcon} label={texts.send} disabled={!ready} onClick={() => void submit()} />
