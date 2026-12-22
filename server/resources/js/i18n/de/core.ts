@@ -8,6 +8,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.link.copied': 'Link kopiert',
   'plugin.link.failed': 'Der Link konnte nicht kopiert werden',
   'plugin.command.none': 'Kein passender Befehl',
+  'plugin.rich.placeholder': 'Schreib etwas',
   'plugin.from': 'Von {name}',
   'plugin.date.open': 'Kalender öffnen',
   'plugin.upload.choose': 'Datei wählen',

@@ -6,6 +6,7 @@ export const enCore = {
   'plugin.link.copied': 'Link copied',
   'plugin.link.failed': 'The link could not be copied',
   'plugin.command.none': 'No matching command',
+  'plugin.rich.placeholder': 'Write something',
   'plugin.from': 'From {name}',
   'plugin.date.open': 'Open calendar',
   'plugin.upload.choose': 'Choose file',

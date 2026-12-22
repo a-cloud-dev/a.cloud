@@ -23,6 +23,15 @@
   line-height: 1.55;
 }
 
+.field.field {
+  color-scheme: inherit;
+  --doc-ink: var(--foreground);
+  --doc-muted: var(--muted-foreground);
+  --doc-line: var(--border);
+  --doc-border: var(--border);
+  --doc-panel: var(--muted);
+}
+
 .field :global(.ProseMirror) { min-height: 1.6em; }
 .field :global(.ProseMirror) p { margin: 0; }
 

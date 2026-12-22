@@ -1,0 +1,68 @@
+import { act } from 'react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import './richtext.tsx'
+import { cleanup, click, draw } from './testing.dom.tsx'
+
+afterEach(() => cleanup())
+
+const paragraph = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
+
+const shown = (container: HTMLElement) => vi.waitFor(() => act(async () => expect(container.querySelector('.ProseMirror, button, [role="alert"]')).not.toBeNull()))
+
+const button = (container: HTMLElement, name: string) => [...container.querySelectorAll('button')].find((found) => found.textContent === name)
+
+describe('formatted text of a plugin page', () => {
+  test('is read, edited on a click and saved with the button', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Description', value: paragraph('Print arrivals') }, ['save'], []]])
+    await shown(view.container)
+    expect(view.container.textContent).toContain('Print arrivals')
+
+    await click(view.container.querySelector('.ProseMirror'))
+    expect(view.container.querySelector('[role="toolbar"]')).not.toBeNull()
+    await click(button(view.container, 'Save'))
+
+    expect(view.sent.map(([name]) => name)).toEqual(['save'])
+    expect(JSON.stringify(view.sent[0]?.[1])).toContain('"text":"Print arrivals"')
+  })
+
+  test('without a listener it is only read', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Description', value: paragraph('Print arrivals') }, [], []]])
+    await shown(view.container)
+    await click(view.container.querySelector('.ProseMirror'))
+
+    expect(view.container.querySelector('[role="toolbar"]')).toBeNull()
+    expect(view.container.querySelector('[contenteditable="true"]')).toBeNull()
+  })
+
+  test('a document the editor does not know is not shown', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Description', value: { type: 'doc', content: [{ type: 'script' }] } }, ['save'], []]])
+    await shown(view.container)
+
+    expect(view.container.querySelector('[role="alert"]')).not.toBeNull()
+    expect(view.container.querySelector('.ProseMirror')).toBeNull()
+  })
+
+  test('a picture from elsewhere is never loaded', async () => {
+    const value = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'see' }, { type: 'image', attrs: { src: 'https://evil.example/p.png' } }] }] }
+    const view = await draw([[2, 'RichText', { label: 'Description', value }, [], []]])
+    await shown(view.container)
+
+    expect(view.container.textContent).toContain('see')
+    expect(view.container.querySelector('img')?.getAttribute('src')).toBe('')
+  })
+
+  test('an empty text that can be written offers its placeholder', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Comment', value: null, placeholder: 'Add a comment' }, ['save'], []]])
+    await shown(view.container)
+
+    expect(view.container.textContent).toContain('Add a comment')
+  })
+
+  test('with a change listener the editor is there at once', async () => {
+    const view = await draw([[2, 'RichText', { label: 'Notes', value: paragraph('live') }, ['change'], []]])
+    await shown(view.container)
+
+    expect(view.container.querySelector('[contenteditable="true"]')?.textContent).toContain('live')
+    expect(view.sent).toEqual([])
+  })
+})
