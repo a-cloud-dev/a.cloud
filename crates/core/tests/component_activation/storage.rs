@@ -1,0 +1,83 @@
+use acloud_core::plugins::KEPT_EARLIER_GENERATIONS;
+use sqlx::PgPool;
+
+use crate::support::{STORE, TestResult, World, chain, spec, world};
+
+async fn sweep(world: &World) -> TestResult<()> {
+    sqlx::query("UPDATE dead_blobs SET dead_since = 0")
+        .execute(&world.db)
+        .await?;
+    for name in pending_blobs(world).await? {
+        let file = std::fs::File::options()
+            .write(true)
+            .open(world.cloud.blobs.path(&name)?)?;
+        file.set_modified(std::time::UNIX_EPOCH)?;
+    }
+    world.cloud.files.sweep_blobs().await?;
+    Ok(())
+}
+
+async fn pending_blobs(world: &World) -> TestResult<Vec<String>> {
+    let pending: Vec<String> = sqlx::query_scalar("SELECT blob FROM dead_blobs")
+        .fetch_all(&world.db)
+        .await?;
+    Ok(pending)
+}
+
+#[sqlx::test]
+async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let chain = chain(&world).await?;
+    world.activate(&chain.all()).await?;
+    let used = world
+        .plugins
+        .live_component(crate::support::SCOPE, 1, "base")
+        .await?
+        .ok_or("base missing")?
+        .blob_hash;
+    let unused = world.stage(spec("spare")).await?;
+    let spare = blake3::hash(b"spare@1.0.0").to_hex().to_string();
+    assert!(world.plugins.delete_plugin("base").await.is_err());
+    assert!(world.plugins.delete_plugin(&unused.plugin).await?);
+    sweep(&world).await?;
+    assert!(world.cloud.blobs.path(&used)?.exists());
+    assert!(!world.cloud.blobs.path(&spare)?.exists());
+    Ok(())
+}
+
+#[sqlx::test]
+async fn pruning_keeps_the_active_generation_and_a_fixed_number_before_it(
+    db: PgPool,
+) -> TestResult {
+    let world = world(db)?;
+    let chain = chain(&world).await?;
+    let total = i64::try_from(KEPT_EARLIER_GENERATIONS)? + 4;
+    for _ in 0..total {
+        world.activate(&chain.all()).await?;
+    }
+    let retained: Vec<i64> = sqlx::query_scalar(
+        "SELECT generation FROM plugin_component_generations ORDER BY generation",
+    )
+    .fetch_all(&world.db)
+    .await?;
+    let first = total - i64::try_from(KEPT_EARLIER_GENERATIONS)?;
+    assert_eq!(retained, (first..=total).collect::<Vec<_>>());
+    assert_eq!(world.provider_of(first - 1, "middle", STORE).await?, None);
+    assert!(world.provider_of(first, "middle", STORE).await?.is_some());
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_stored_generation_cannot_be_rewritten(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let chain = chain(&world).await?;
+    world.activate(&chain.all()).await?;
+    for statement in [
+        "UPDATE plugin_component_edges SET provider_export = 'x'",
+        "UPDATE plugin_component_members SET position = 9",
+        "UPDATE plugin_component_generations SET created_at = 0",
+    ] {
+        assert!(sqlx::query(statement).execute(&world.db).await.is_err());
+    }
+    Ok(())
+}

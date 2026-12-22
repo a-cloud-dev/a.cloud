@@ -1,0 +1,25 @@
+use super::resolve::ResolveError;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentError {
+    #[error(transparent)]
+    Resolve(#[from] ResolveError),
+    #[error("the scope is at revision {actual}, not {expected}")]
+    Conflict { expected: i64, actual: i64 },
+    #[error("{plugin} has no staged artifact {digest}")]
+    UnknownArtifact { plugin: String, digest: String },
+    #[error("generation {generation} is not retained")]
+    UnknownGeneration { generation: i64 },
+    #[error("{plugin} belongs to another signing authority")]
+    ForeignPublisher { plugin: String },
+    #[error("the artifact does not declare this")]
+    NotDeclared,
+    #[error(transparent)]
+    Core(#[from] crate::Error),
+}
+
+impl From<sqlx::Error> for ComponentError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Core(error.into())
+    }
+}

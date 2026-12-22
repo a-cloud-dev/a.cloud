@@ -1,151 +1,223 @@
-use crate::error::Result;
+use serde_json::json;
+use sqlx::PgConnection;
 
-use super::{ActiveComponentBinding, ComponentBinding, Plugins};
+use super::super::Plugins;
+use super::audit::record;
+use super::check_scope;
+use super::error::ComponentError;
+use super::generations::{
+    Generation, KEPT_EARLIER_GENERATIONS, ScopeState, insert_generation, is_same, load_candidates,
+    load_graph, lock_artifacts, lock_scope,
+};
+use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_components};
+
+const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Cutover {
+    #[default]
+    Drain,
+    Revoke,
+}
+
+#[derive(Clone, Copy)]
+pub struct Activation<'a> {
+    pub scope: &'a str,
+    pub artifacts: &'a [ArtifactRef],
+    pub expected_revision: i64,
+    pub cutover: Cutover,
+    pub actor: Option<i64>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Rollback<'a> {
+    pub scope: &'a str,
+    pub generation: i64,
+    pub expected_revision: i64,
+    pub cutover: Cutover,
+    pub actor: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComponentPlan {
+    pub revision: i64,
+    pub graph: Graph,
+}
+
+struct Switch<'a> {
+    state: ScopeState,
+    activation: Activation<'a>,
+    restored: Option<(i64, &'a Graph)>,
+}
 
 impl Plugins {
-    pub async fn set_component_approval(
+    pub async fn plan_component_generation(
         &self,
-        binding: ComponentBinding<'_>,
-        approved: bool,
-    ) -> Result<()> {
-        let statement = if approved {
-            "INSERT INTO plugin_component_approvals
-             (consumer, consumer_digest, provider, provider_digest, interface_id)
-             VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING"
-        } else {
-            "DELETE FROM plugin_component_approvals
-             WHERE (consumer, consumer_digest, provider, provider_digest, interface_id)
-                 = ($1, $2, $3, $4, $5)"
+        scope: &str,
+        artifacts: &[ArtifactRef],
+    ) -> Result<ComponentPlan, ComponentError> {
+        check_scope(scope)?;
+        let revision = self.component_revision(scope).await?;
+        let mut connection = self.db.acquire().await?;
+        let found = load_candidates(&mut connection, scope, artifacts).await?;
+        let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
+        let graph = resolve_components(&found.components, &approved)?;
+        Ok(ComponentPlan { revision, graph })
+    }
+
+    pub async fn activate_component_generation(
+        &self,
+        activation: &Activation<'_>,
+    ) -> Result<Generation, ComponentError> {
+        check_scope(activation.scope)?;
+        let mut tx = self.db.begin().await?;
+        let state = lock_expected(&mut tx, activation.scope, activation.expected_revision).await?;
+        let switch = Switch {
+            state,
+            activation: *activation,
+            restored: None,
         };
-        let mut tx = self.db.begin().await?;
-        sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR UPDATE")
-            .bind(binding.consumer)
-            .bind(binding.provider)
-            .fetch_all(&mut *tx)
-            .await?;
-        let changed = sqlx::query(statement)
-            .bind(binding.consumer)
-            .bind(binding.consumer_digest)
-            .bind(binding.provider)
-            .bind(binding.provider_digest)
-            .bind(binding.interface_id)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected()
-            != 0;
-        if changed {
-            bump_revision(&mut tx, binding.consumer).await?;
-        }
+        let generation = apply(&mut tx, switch).await?;
         tx.commit().await?;
-        Ok(())
+        Ok(generation)
     }
 
-    pub async fn component_activation_revision(&self, consumer: &str) -> Result<Option<i64>> {
-        let revision = sqlx::query_scalar(
-            "SELECT component_revision FROM plugins WHERE id = $1 AND runtime = 'component'",
-        )
-        .bind(consumer)
-        .fetch_optional(&self.db)
-        .await?;
-        Ok(revision)
-    }
-
-    pub async fn activate_component_binding(
+    pub async fn rollback_component_generation(
         &self,
-        binding: ComponentBinding<'_>,
-        expected_revision: i64,
-    ) -> Result<bool> {
+        rollback: &Rollback<'_>,
+    ) -> Result<Generation, ComponentError> {
+        check_scope(rollback.scope)?;
         let mut tx = self.db.begin().await?;
-        sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR UPDATE")
-            .bind(binding.consumer)
-            .bind(binding.provider)
-            .fetch_all(&mut *tx)
-            .await?;
-        let active = sqlx::query(include_str!("../../../sql/plugins/activate_component.sql"))
-            .bind(binding.consumer)
-            .bind(binding.consumer_digest)
-            .bind(binding.provider)
-            .bind(binding.provider_digest)
-            .bind(binding.interface_id)
-            .bind(expected_revision)
-            .execute(&mut *tx)
+        let state = lock_expected(&mut tx, rollback.scope, rollback.expected_revision).await?;
+        let (_, target) = load_graph(&mut tx, rollback.scope, rollback.generation)
             .await?
-            .rows_affected()
-            == 1;
-        if active {
-            bump_revision(&mut tx, binding.consumer).await?;
-        }
+            .ok_or(ComponentError::UnknownGeneration {
+                generation: rollback.generation,
+            })?;
+        let activation = Activation {
+            scope: rollback.scope,
+            artifacts: &target.order,
+            expected_revision: rollback.expected_revision,
+            cutover: rollback.cutover,
+            actor: rollback.actor,
+        };
+        let switch = Switch {
+            state,
+            activation,
+            restored: Some((rollback.generation, &target)),
+        };
+        let generation = apply(&mut tx, switch).await?;
         tx.commit().await?;
-        Ok(active)
-    }
-
-    pub async fn approved_component_binding(
-        &self,
-        binding: ComponentBinding<'_>,
-    ) -> Result<Option<ActiveComponentBinding>> {
-        let row = sqlx::query_as(
-            "SELECT a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface_id,
-                    ca.blob_hash AS consumer_blob_hash, pa.blob_hash AS provider_blob_hash,
-                    0::bigint AS activation_epoch
-             FROM plugin_component_approvals a
-             JOIN plugins c ON c.id = a.consumer AND c.runtime = 'component' AND c.enabled
-             JOIN plugins p ON p.id = a.provider AND p.runtime = 'component' AND p.enabled
-             JOIN plugin_component_artifacts ca ON (ca.plugin_id, ca.digest) = (a.consumer, a.consumer_digest)
-             JOIN plugin_component_artifacts pa ON (pa.plugin_id, pa.digest) = (a.provider, a.provider_digest)
-             JOIN plugin_component_authorities ct ON ct.id = ca.authority AND ct.trusted
-             JOIN plugin_component_authorities pt ON pt.id = pa.authority AND pt.trusted
-             WHERE (a.consumer, a.consumer_digest, a.provider, a.provider_digest, a.interface_id)
-                 = ($1, $2, $3, $4, $5)",
-        )
-        .bind(binding.consumer)
-        .bind(binding.consumer_digest)
-        .bind(binding.provider)
-        .bind(binding.provider_digest)
-        .bind(binding.interface_id)
-        .fetch_optional(&self.db)
-        .await?;
-        Ok(row)
-    }
-
-    pub async fn active_component_manifest(
-        &self,
-        selected: &ActiveComponentBinding,
-    ) -> Result<Option<serde_json::Value>> {
-        Ok(sqlx::query_scalar(include_str!(
-            "../../../sql/plugins/active_component_manifest.sql"
-        ))
-        .bind(&selected.consumer)
-        .bind(&selected.consumer_digest)
-        .bind(&selected.provider)
-        .bind(&selected.provider_digest)
-        .bind(&selected.interface_id)
-        .bind(selected.activation_epoch)
-        .fetch_optional(&self.db)
-        .await?)
-    }
-
-    pub async fn active_component_binding(
-        &self,
-        consumer: &str,
-        interface_id: &str,
-    ) -> Result<Option<ActiveComponentBinding>> {
-        let row = sqlx::query_as(
-            "SELECT consumer, consumer_digest, provider, provider_digest, interface_id,
-                    consumer_blob_hash, provider_blob_hash, activation_epoch
-             FROM plugin_component_current WHERE consumer = $1 AND interface_id = $2",
-        )
-        .bind(consumer)
-        .bind(interface_id)
-        .fetch_optional(&self.db)
-        .await?;
-        Ok(row)
+        Ok(generation)
     }
 }
 
-async fn bump_revision(tx: &mut sqlx::PgTransaction<'_>, consumer: &str) -> Result<()> {
-    sqlx::query("UPDATE plugins SET component_revision = component_revision + 1 WHERE id = $1")
-        .bind(consumer)
-        .execute(&mut **tx)
+async fn lock_expected(
+    tx: &mut PgConnection,
+    scope: &str,
+    expected: i64,
+) -> Result<ScopeState, ComponentError> {
+    let state = lock_scope(tx, scope).await?;
+    if state.revision != expected {
+        return Err(ComponentError::Conflict {
+            expected,
+            actual: state.revision,
+        });
+    }
+    Ok(state)
+}
+
+async fn apply(tx: &mut PgConnection, switch: Switch<'_>) -> Result<Generation, ComponentError> {
+    let Switch {
+        state,
+        activation,
+        restored,
+    } = switch;
+    lock_artifacts(tx, activation.artifacts).await?;
+    let found = load_candidates(tx, activation.scope, activation.artifacts).await?;
+    let approved: Vec<_> = found
+        .approvals
+        .iter()
+        .map(|(edge, _)| edge)
+        .filter(|edge| {
+            restored.is_none_or(|(_, target)| target.edges.iter().any(|e| is_same(edge, e)))
+        })
+        .cloned()
+        .collect();
+    let graph = resolve_components(&found.components, &approved)?;
+    if let Some((_, target)) = restored {
+        require_every_edge(target, &graph)?;
+    }
+    let generation = Generation {
+        scope: activation.scope.to_owned(),
+        generation: state.active_generation + 1,
+        revision: state.revision + 1,
+        rollback_of: restored.map(|(number, _)| number),
+        graph,
+    };
+    insert_generation(tx, &generation, &found, activation.actor).await?;
+    point_at(tx, &generation, activation).await?;
+    Ok(generation)
+}
+
+fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveError> {
+    match target.edges.iter().find(|e| !resolved.edges.contains(e)) {
+        Some(gone) => Err(ResolveError::UnapprovedEdge {
+            consumer: gone.consumer.clone(),
+            interface: gone.interface.clone(),
+            provider: gone.provider.clone(),
+        }),
+        None => Ok(()),
+    }
+}
+
+async fn point_at(
+    tx: &mut PgConnection,
+    generation: &Generation,
+    activation: Activation<'_>,
+) -> crate::Result<()> {
+    let scope = generation.scope.as_str();
+    let number = generation.generation;
+    if activation.cutover == Cutover::Revoke {
+        let revoked = sqlx::query(REVOKE_EDGES)
+            .bind(scope)
+            .bind(number)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if revoked != 0 {
+            let details = json!({"generation": number, "edges": revoked});
+            record(
+                tx,
+                activation.actor,
+                "component.revoke_edge",
+                scope,
+                details,
+            )
+            .await?;
+        }
+    }
+    sqlx::query(
+        "UPDATE plugin_component_scopes SET revision = $2, active_generation = $3
+         WHERE scope = $1",
+    )
+    .bind(scope)
+    .bind(generation.revision)
+    .bind(number)
+    .execute(&mut *tx)
+    .await?;
+    let kept = i64::try_from(KEPT_EARLIER_GENERATIONS).unwrap_or(i64::MAX);
+    sqlx::query("DELETE FROM plugin_component_generations WHERE scope = $1 AND generation < $2")
+        .bind(scope)
+        .bind(number.saturating_sub(kept))
+        .execute(&mut *tx)
         .await?;
-    Ok(())
+    let (action, details) = match generation.rollback_of {
+        Some(of) => (
+            "component.rollback",
+            json!({"generation": number, "rollback_of": of}),
+        ),
+        None => ("component.activate", json!({"generation": number})),
+    };
+    record(tx, activation.actor, action, scope, details).await
 }
