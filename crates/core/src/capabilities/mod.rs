@@ -3,6 +3,7 @@ mod authorization;
 mod grant;
 mod identity;
 mod log;
+mod notices;
 mod settings;
 pub mod sql;
 mod transaction;
@@ -14,6 +15,7 @@ pub use authorization::{
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
+pub use notices::Notice;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
 pub use work::{Claim, Delivery, NewJob, Work};

@@ -17,6 +17,8 @@ mod measure;
 #[cfg(test)]
 mod migrations;
 #[cfg(test)]
+mod notifications;
+#[cfg(test)]
 mod recovery;
 #[cfg(test)]
 mod rules;

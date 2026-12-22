@@ -167,6 +167,38 @@ CREATE TABLE plugin_job_schedules (
     PRIMARY KEY (scope, plugin_id, name)
 );
 
+ALTER TABLE suite_notifications DROP CONSTRAINT suite_notifications_app_check;
+ALTER TABLE suite_notifications
+    ADD CONSTRAINT suite_notifications_app_check CHECK (app ~ '^[a-z0-9-]{2,64}$'),
+    ADD COLUMN plugin_tenant text,
+    ADD COLUMN plugin_about jsonb,
+    ADD COLUMN plugin_key text;
+
+CREATE INDEX suite_notifications_of_plugins ON suite_notifications (app, plugin_tenant)
+    WHERE plugin_tenant IS NOT NULL;
+
+CREATE FUNCTION public.plugin_notify(of_plugin text, of_tenant text, of_key text, notice jsonb)
+    RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    people bigint[] := ARRAY(SELECT value::bigint
+        FROM jsonb_array_elements_text(notice -> 'recipients'));
+BEGIN
+    DELETE FROM public.suite_notifications
+    WHERE app = of_plugin AND plugin_tenant = of_tenant AND plugin_key = of_key
+      AND user_id = ANY(people);
+    INSERT INTO public.suite_notifications (user_id, app, kind, title, details, href,
+        created_at, plugin_tenant, plugin_about, plugin_key)
+    SELECT u.id, of_plugin, notice ->> 'kind', notice ->> 'title', notice -> 'details',
+        notice ->> 'href', extract(epoch FROM clock_timestamp())::bigint, of_tenant,
+        notice -> 'about', of_key
+    FROM public.users u
+    WHERE u.id = ANY(people) AND NOT EXISTS (
+        SELECT 1 FROM public.notification_preferences p
+        WHERE p.user_id = u.id AND p.app = of_plugin AND NOT p.enabled);
+END $$;
+
+REVOKE ALL ON FUNCTION public.plugin_notify(text, text, text, jsonb) FROM PUBLIC;
+
 CREATE FUNCTION acloud_plugin_host.put(of_plugin text, of_tenant text, of_scope text, effects jsonb)
     RETURNS void LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -179,6 +211,12 @@ BEGIN
             WHERE scope = of_scope AND tenant = of_tenant AND plugin_id = of_plugin
               AND kind = 'job' AND name = effect ->> 'name' AND job_key = effect ->> 'key'
               AND claimed_until IS NULL;
+        ELSIF effect ->> 'kind' = 'notify' THEN
+            PERFORM public.plugin_notify(of_plugin, of_tenant, effect ->> 'key', effect -> 'payload');
+        ELSIF effect ->> 'kind' = 'withdraw' THEN
+            DELETE FROM public.suite_notifications
+            WHERE app = of_plugin AND plugin_tenant = of_tenant
+              AND plugin_about @> jsonb_build_array(effect -> 'payload' -> 'subject');
         ELSE
             INSERT INTO public.plugin_work
                 (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)

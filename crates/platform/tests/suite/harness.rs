@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 7] = [
+pub const INTERFACES: [&str; 8] = [
     "identity",
     "authorization",
     "sql",
@@ -37,6 +37,7 @@ pub const INTERFACES: [&str; 7] = [
     "log",
     "events",
     "jobs",
+    "notifications",
 ];
 
 pub fn database_url() -> String {
@@ -174,6 +175,8 @@ fn manifest() -> serde_json::Value {
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
+        "notifications": {"shared": {"en": "{title} is shared with you",
+            "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
             "roles": {"reader": ["read"]}}],

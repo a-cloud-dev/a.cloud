@@ -1,5 +1,6 @@
 mod access;
 mod convert;
+mod notifications;
 mod session;
 mod sql;
 mod work;
@@ -15,7 +16,7 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
-pub const WIT: [(&str, &str); 9] = [
+pub const WIT: [(&str, &str); 10] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -25,6 +26,7 @@ pub const WIT: [(&str, &str); 9] = [
     ("log", include_str!("../wit/log.wit")),
     ("events", include_str!("../wit/events.wit")),
     ("jobs", include_str!("../wit/jobs.wit")),
+    ("notifications", include_str!("../wit/notifications.wit")),
 ];
 
 pub struct Platform {

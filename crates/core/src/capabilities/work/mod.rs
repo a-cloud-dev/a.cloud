@@ -53,6 +53,16 @@ impl Effect {
         self.name.len() + self.key.as_ref().map_or(0, String::len) + self.payload.to_string().len()
     }
 
+    pub(crate) fn new(kind: &'static str, name: &str, key: Option<String>, payload: Value) -> Self {
+        Self {
+            kind,
+            name: name.to_owned(),
+            key,
+            run_at: None,
+            payload,
+        }
+    }
+
     pub(crate) fn queues(&self, name: &str, key: &str) -> bool {
         self.kind == "job" && self.name == name && self.key.as_deref() == Some(key)
     }
@@ -62,7 +72,7 @@ fn invalid(message: &str) -> CapabilityError {
     CapabilityError::Invalid(message.to_owned())
 }
 
-fn check_name(name: &str) -> CapabilityResult<()> {
+pub(crate) fn check_name(name: &str) -> CapabilityResult<()> {
     let is_name = (1..=64).contains(&name.len())
         && name
             .bytes()
@@ -74,7 +84,7 @@ fn check_name(name: &str) -> CapabilityResult<()> {
     }
 }
 
-fn check_id(id: &str) -> CapabilityResult<()> {
+pub(crate) fn check_id(id: &str) -> CapabilityResult<()> {
     if (1..=MAX_ID).contains(&id.len()) {
         Ok(())
     } else {
@@ -93,6 +103,14 @@ fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResu
         run_at: None,
         payload: json!({"subject": {"kind": subject_kind, "id": subject_id}}),
     })
+}
+
+pub fn withdrawn(subject_kind: &str, subject_id: &str) -> CapabilityResult<Effect> {
+    check_name(subject_kind)?;
+    check_id(subject_id)?;
+    let subject = json!({"kind": subject_kind, "id": subject_id});
+    let payload = json!({ "subject": subject });
+    Ok(Effect::new("withdraw", "withdraw", None, payload))
 }
 
 pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {

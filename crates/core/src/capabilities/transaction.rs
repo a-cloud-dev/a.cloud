@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::Notice;
 use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
@@ -122,5 +123,22 @@ impl PlatformTransaction {
             self.emit(effect).await?;
         }
         Ok(was_pending || is_waiting)
+    }
+
+    pub async fn notify(
+        &mut self,
+        recipients: &[String],
+        notice: &Notice,
+    ) -> CapabilityResult<u32> {
+        let (count, effect) = self
+            .capabilities
+            .noticed(&self.invocation, recipients, notice)
+            .await?;
+        self.emit(effect).await?;
+        Ok(count)
+    }
+
+    pub async fn withdraw(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
+        self.emit(work::withdrawn(kind, id)?).await
     }
 }

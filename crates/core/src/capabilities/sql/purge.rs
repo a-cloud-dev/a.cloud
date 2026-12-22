@@ -18,6 +18,22 @@ async fn login_roles(
         .await
 }
 
+const SERVICE_DATA: [&str; 3] = [
+    "DELETE FROM plugin_work WHERE plugin_id = $1",
+    "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
+    "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
+];
+
+async fn forget_services(tx: &mut PgConnection, plugin: &str) -> Result<(), sqlx::Error> {
+    for statement in SERVICE_DATA {
+        sqlx::query(statement)
+            .bind(plugin)
+            .execute(&mut *tx)
+            .await?;
+    }
+    Ok(())
+}
+
 impl SqlHost {
     pub async fn purge(&self, plugin: &str, operator: i64) -> CapabilityResult<()> {
         self.forget(plugin).await;
@@ -32,7 +48,9 @@ impl SqlHost {
             return Err(CapabilityError::Denied);
         }
         lock_plugin(&mut tx, plugin).await?;
+        forget_services(&mut tx, plugin).await?;
         let Some(store) = find_store(&mut tx, plugin).await? else {
+            tx.commit().await?;
             return Ok(());
         };
         let mut roles = login_roles(&mut tx, plugin).await?;
@@ -44,14 +62,6 @@ impl SqlHost {
             statements.push(format!("DROP ROLE \"{role}\""));
         }
         run(&mut tx, &statements).await?;
-        sqlx::query("DELETE FROM plugin_work WHERE plugin_id = $1")
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
-        sqlx::query("DELETE FROM plugin_job_schedules WHERE plugin_id = $1")
-            .bind(plugin)
-            .execute(&mut *tx)
-            .await?;
         sqlx::query("DELETE FROM plugin_resources WHERE plugin_id = $1")
             .bind(plugin)
             .execute(&mut *tx)
