@@ -28,6 +28,7 @@ export const enCore = {
   'app.chat': 'Chat',
   'app.projects': 'Projects',
   'app.admin': 'Admin',
+  'app.store': 'App Store',
   'app.account': 'Account',
   'app.settings': 'Settings',
   'app.switcher': 'Apps',

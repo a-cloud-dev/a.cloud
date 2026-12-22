@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import type { StoreChoiceView, StoreOfferView } from '@/types/api'
+import { useT } from '@/i18n'
+import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
+import { Dialog } from '@/ui/Dialog'
+import { Item, List } from '@/ui/List'
+import { RadioList } from '@/ui/RadioList'
+import { StatusChip } from '@/ui/kit/StatusChip'
+import { install, isReady, type Picks } from './install'
+import { PermissionList } from './PermissionList'
+
+function actionKey(offer: StoreOfferView, isUpdate: boolean) {
+  if (isUpdate) return offer.turnsOn ? 'store.updateOn' : 'store.update'
+  return offer.turnsOn ? 'store.installOn' : 'store.install'
+}
+
+function Choice({ choice, value, onChange }: { choice: StoreChoiceView; value: string; onChange: (provider: string) => void }) {
+  const t = useT()
+  const candidates = choice.candidates.map((view) => ({ id: view.edge.provider, label: view.name }))
+  const options = choice.required ? candidates : [{ id: '', label: t('store.chooseNone') }, ...candidates]
+  return (
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="mb-1 p-0 text-sm font-semibold">{t('store.choose')}</legend>
+      <RadioList label={t('store.choose')} value={value} options={options} onChange={onChange} />
+    </fieldset>
+  )
+}
+
+type Props = { id: string; name: string; offer: StoreOfferView; isUpdate: boolean; onClose: () => void }
+
+export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
+  const t = useT()
+  const [changed, setChanged] = useState(false)
+  const [picks, setPicks] = useState<Picks>({})
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={t(isUpdate ? 'store.updateTitle' : 'store.installTitle', { name })}
+      description={offer.blocked === null ? t('store.installLead') : undefined}
+      closeLabel={t('store.cancel')}
+      focusFirstField={false}
+      actions={
+        <>
+          <Button variant="outlined" onClick={onClose}>
+            {t('store.cancel')}
+          </Button>
+          <Button variant="filled" disabled={!isReady(offer, picks)} onClick={() => install(id, offer, picks, () => setChanged(true))}>
+            {t(actionKey(offer, isUpdate))}
+          </Button>
+        </>
+      }
+    >
+      {offer.blocked !== null ? (
+        <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
+      ) : (
+        <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
+          {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}
+          <PermissionList entries={offer.permissions} />
+          {offer.connections.length === 0 ? null : (
+            <List label={t('store.connects')}>
+              {offer.connections.map((view) => (
+                <Item key={`${view.edge.consumer} ${view.edge.interface} ${view.edge.provider}`} title={view.name} description={t('store.connects')} trailing={view.isNew ? <StatusChip label={t('store.new')} tone="warning" /> : undefined} />
+              ))}
+            </List>
+          )}
+          {offer.choices.map((choice) => (
+            <Choice key={choice.interface} choice={choice} value={picks[choice.interface] ?? ''} onChange={(provider) => setPicks({ ...picks, [choice.interface]: provider })} />
+          ))}
+        </div>
+      )}
+    </Dialog>
+  )
+}

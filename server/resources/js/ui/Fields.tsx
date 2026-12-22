@@ -71,6 +71,7 @@ type SelectFieldProps = {
   defaultValue?: string | number
   name?: string
   disabled?: boolean
+  hideLabel?: boolean
   onChange?: SelectChange
 }
 
@@ -84,7 +85,7 @@ function choicesOf(children: ReactNode): Choice[] {
   })
 }
 
-export function SelectField({ label, children, value, defaultValue, name, disabled, onChange }: SelectFieldProps) {
+export function SelectField({ label, children, value, defaultValue, name, disabled, hideLabel, onChange }: SelectFieldProps) {
   const choices = choicesOf(children)
   const [picked, setOwn] = useState<string | null>(null)
   const own = picked ?? (defaultValue === undefined ? (choices[0]?.value ?? '') : String(defaultValue))
@@ -92,7 +93,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
   const shown = choices.find((choice) => choice.value === current)
   return (
     <div data-slot="field" className="flex w-full flex-col gap-1 [&>[data-slot=menu-trigger]]:w-full">
-      <span className={labelClass}>{label}</span>
+      {hideLabel ? null : <span className={labelClass}>{label}</span>}
       {name ? <input type="hidden" name={name} value={current} /> : null}
       <Menu
         restoreFocus={false}

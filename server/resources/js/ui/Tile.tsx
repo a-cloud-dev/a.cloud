@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { cn } from './shadcn/utils'
 
-type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; label?: string; className?: string }
+type Props = { children?: ReactNode; leading?: ReactNode; title?: ReactNode; description?: ReactNode; trailing?: ReactNode; href?: string; onClick?: () => void; selected?: boolean; dashed?: boolean; flush?: boolean; wrapped?: boolean; label?: string; className?: string }
 
-export function Tile({ children, leading, title, description, trailing, href, onClick, selected = false, dashed = false, flush = false, label, className }: Props) {
+export function Tile({ children, leading, title, description, trailing, href, onClick, selected = false, dashed = false, flush = false, wrapped = false, label, className }: Props) {
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn(
     'block min-w-0 overflow-hidden rounded-md border border-border bg-card text-left text-sm text-foreground',
@@ -14,15 +14,19 @@ export function Tile({ children, leading, title, description, trailing, href, on
     selected && 'border-primary ring-1 ring-primary',
     className,
   )
+  const note = description ? <span className={cn('text-xs text-muted-foreground', wrapped ? 'line-clamp-2 min-h-8' : 'truncate')}>{description}</span> : null
   const head =
     title === undefined ? null : (
-      <span className={cn('flex min-w-0 items-center gap-3', flush && 'p-3')}>
-        {leading}
-        <span className="grid min-w-0 flex-1 gap-0.5">
-          <span className="truncate font-medium">{title}</span>
-          {description ? <span className="truncate text-xs text-muted-foreground">{description}</span> : null}
+      <span className={cn('grid min-w-0 gap-2', flush && 'p-3')}>
+        <span className="flex min-w-0 items-center gap-3">
+          {leading}
+          <span className="grid min-w-0 flex-1 gap-0.5">
+            <span className="truncate font-medium">{title}</span>
+            {wrapped ? null : note}
+          </span>
+          {trailing}
         </span>
-        {trailing}
+        {wrapped ? note : null}
       </span>
     )
   const body = (

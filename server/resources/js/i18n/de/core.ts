@@ -30,6 +30,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'app.chat': 'Chat',
   'app.projects': 'Projekte',
   'app.admin': 'Admin',
+  'app.store': 'App Store',
   'app.account': 'Konto',
   'app.settings': 'Einstellungen',
   'app.switcher': 'Apps',

@@ -3677,3 +3677,37 @@ tests = [
 route = "/admin/store"
 control = "Plugin store, tab Plugin engine: trusted sources, installed components, review, permissions and connections, generations"
 
+
+[[feature]]
+id = "admin.app-store"
+area = "admin"
+title = "An administrator finds an app in the store, sees what it may do, installs or updates it with one confirmation, switches it, goes back to an earlier version and sees its own signed artwork"
+status = "done"
+endpoints = [
+  "GET /store",
+  "GET /store/apps/{id}",
+  "GET /store/artwork/{sha256}",
+  "POST /store/apps/{id}/install",
+  "GET /admin/apps/{id}",
+  "PUT /admin/apps/{id}/enabled",
+  "PUT /admin/apps/{id}/settings",
+  "POST /admin/apps/{id}/version",
+]
+tests = [
+  "server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork",
+  "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing",
+  "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back",
+  "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which",
+  "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called",
+  "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers",
+  "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed",
+  "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new",
+  "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking",
+  "server/tests/component_http/store_front.rs::built_in_apps_are_installed_and_never_offered",
+  "crates/core/src/plugins/components/grants.rs::every_capability_is_said_in_words_in_both_languages",
+  "server/tests/component_http/store_older.rs::older_wasm_and_http_apps_install_in_one_step",
+  "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit",
+]
+[feature.ui]
+route = "/store"
+control = "Store, app page, Install or Update"

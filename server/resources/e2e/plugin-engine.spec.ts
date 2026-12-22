@@ -141,6 +141,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await tab(page, /^Registries/)
     await page.getByLabel('Registry name').fill(`Gone ${REGISTRY}`)
     await page.getByLabel('Index URL').fill(`${base}/missing.json`)
+    await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
     await page.getByRole('button', { name: 'Add registry' }).click()
     await expect(page.getByText(`Gone ${REGISTRY} was added, but its catalog could not be loaded. Sync to try again.`)).toBeVisible()
     await expect(page.getByText('registry returned HTTP 404', { exact: false })).toBeVisible()

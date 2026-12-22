@@ -49,6 +49,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
       </Head>
       <Shell
         app={editorBrand ?? activePlugin ?? describe(app)}
+        canCreate={app.hasNoCreate !== true}
         apps={[
           ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe),
           ...pluginApps,
