@@ -11,7 +11,7 @@ function roomWith(hits: ChatSearchHit[]): ChatRoomDetail {
 }
 
 function render(term: string, hits: ChatSearchHit[]): string {
-  return renderToStaticMarkup(<SearchPanel room={roomWith(hits)} term={term} t={t} onTerm={() => undefined} onClose={() => undefined} />)
+  return renderToStaticMarkup(<SearchPanel room={roomWith(hits)} term={term} t={t} onTerm={() => undefined} onReveal={() => undefined} onClose={() => undefined} />)
 }
 
 describe('SearchPanel', () => {

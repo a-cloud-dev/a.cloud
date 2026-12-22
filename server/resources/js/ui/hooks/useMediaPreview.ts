@@ -8,7 +8,7 @@ export type DeviceChoice = { micId: string; camId: string; speakerId: string; mi
 const NO_DEVICES: DeviceLists = { microphones: [], cameras: [], speakers: [] }
 
 function describe(devices: MediaDeviceInfo[], kind: MediaDeviceKind, fallback: string): DeviceOption[] {
-  return devices.filter((device) => device.kind === kind && device.deviceId).map((device, index) => ({ id: device.deviceId, label: device.label || `${fallback} ${index + 1}` }))
+  return devices.filter((device) => device.kind === kind && device.deviceId && device.deviceId !== 'default' && device.deviceId !== 'communications').map((device, index) => ({ id: device.deviceId, label: device.label || `${fallback} ${index + 1}` }))
 }
 
 function constraint(on: boolean, id: string): MediaTrackConstraints | boolean {
@@ -17,12 +17,10 @@ function constraint(on: boolean, id: string): MediaTrackConstraints | boolean {
 
 type Snapshot = { stream: MediaStream | null; problem: MediaProblem | null }
 
-export function useMediaPreview(choice: DeviceChoice, labels: { microphone: string; camera: string; speaker: string }): Snapshot & { devices: DeviceLists } {
-  const [snapshot, setSnapshot] = useState<Snapshot>({ stream: null, problem: null })
-  const [devices, setDevices] = useState<DeviceLists>(NO_DEVICES)
-  const { micOn, camOn, micId, camId } = choice
-  const { microphone, camera, speaker } = labels
+type Names = { microphone: string; camera: string; speaker: string }
 
+export function useDevices({ microphone, camera, speaker }: Names, ready: unknown): DeviceLists {
+  const [devices, setDevices] = useState<DeviceLists>(NO_DEVICES)
   useEffect(() => {
     const media = navigator.mediaDevices
     if (!media) return
@@ -32,7 +30,14 @@ export function useMediaPreview(choice: DeviceChoice, labels: { microphone: stri
     refresh()
     media.addEventListener('devicechange', refresh)
     return () => media.removeEventListener('devicechange', refresh)
-  }, [microphone, camera, speaker, snapshot.stream])
+  }, [microphone, camera, speaker, ready])
+  return devices
+}
+
+export function useMediaPreview(choice: DeviceChoice, names: Names): Snapshot & { devices: DeviceLists } {
+  const [snapshot, setSnapshot] = useState<Snapshot>({ stream: null, problem: null })
+  const devices = useDevices(names, snapshot.stream)
+  const { micOn, camOn, micId, camId } = choice
 
   useEffect(() => {
     const media = navigator.mediaDevices

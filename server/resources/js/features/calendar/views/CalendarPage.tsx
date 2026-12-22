@@ -21,18 +21,19 @@ import { BIRTHDAYS_ID, rememberBirthdays } from '../data/birthdays'
 import { useDeepLink } from './useDeepLink'
 import { useReminders } from './useReminders'
 import type { BusyInterval, Person } from '../engine/model'
-import { MS_DAY, MS_MINUTE, zoneTable } from '../engine/time'
+import { dayOfIso, formatLocalDate, MS_DAY, MS_MINUTE, ymdOfDay, zoneTable } from '../engine/time'
 import { loadParser, useParser } from '../nlp/loader'
-import { makeFormatter } from '../ui/format'
-import { DEFAULT_COLOR } from '../ui/palette'
+import { ScheduleGrid } from '@/ui/ScheduleGrid'
+import { makeFormatter } from '@/ui/schedule/format'
+import { spanOfInterval } from '@/ui/schedule/items'
+import { DEFAULT_COLOR, signalFor } from '../ui/palette'
 import { Sidebar } from '../ui/Sidebar'
 import { Header } from '../ui/Header'
 import { createActions, derivedInterval } from './pageActions'
-import { TimeGrid } from './TimeGrid'
-import { ymdOfDay } from '../engine/time'
+import { scheduleLabels, scheduleView } from './schedule'
 import { useCalendarModel } from './useCalendarModel'
 import { usePageKeys } from './usePageKeys'
-import { AgendaView, FindTimePanel, MonthView, PageDialogs, SettingsDialog, YearView } from './lazy'
+import { FindTimePanel, PageDialogs, SettingsDialog, YearView } from './lazy'
 import { CalendarPlusIcon } from 'lucide-react'
 
 const FIND_WINDOW_MS = 14 * MS_DAY
@@ -80,7 +81,6 @@ export function CalendarPage(props: CalendarPageProps) {
   const parser = useParser()
   const [settingsOpen, setSettingsOpen] = useState(false)
   useReminders(env)
-  const registry = useRef(new Map<string, HTMLElement>())
   const mainRef = useRef<HTMLDivElement>(null)
   const centre = () => {
     const rect = mainRef.current?.getBoundingClientRect()
@@ -95,17 +95,14 @@ export function CalendarPage(props: CalendarPageProps) {
     parse: parser ? (text) => parser.parseQuick(text, nowLocal, locale) : null,
     nowLocal,
   })
-  const register = (id: string, element: HTMLElement | null) => {
-    if (element) registry.current.set(id, element)
-    else registry.current.delete(id)
-  }
   const store = props.store
   const undoable = model.state.undoStack.length > 0
-  const keys = usePageKeys({ env, view, dispatch, model, actions, registry, centre })
+  usePageKeys({ env, view, dispatch, model, actions, centre })
 
   const popover = view.popover ? model.occurrenceMap.get(view.popover.occurrenceId) ?? null : null
   const parsedQuick = view.quick && parser && view.quick.title ? parser.parseQuick(view.quick.title, nowLocal, locale) : null
   const quickInterval = view.quick ? derivedInterval(view.quick, parsedQuick) : null
+  const quickColor = signalFor(model.colors.get(view.quick?.calendarId ?? '') ?? DEFAULT_COLOR)
   const editing = view.editor?.occurrenceId ? model.occurrenceMap.get(view.editor.occurrenceId) : undefined
   const title = view.view === 'year' ? String(ymdOfDay(view.anchorDay).year) : phone ? fmt.monthShort(view.anchorDay) : view.view === 'day' ? fmt.dayLong(view.anchorDay) : view.view === 'month' ? fmt.monthYear(view.anchorDay) : fmt.rangeTitle(model.range.fromDay, model.range.toDay - 1)
   const openCreate = (title = '', guestEmails: readonly string[] = [], extra?: { description?: string; guests?: Guest[] }) => {
@@ -151,59 +148,42 @@ export function CalendarPage(props: CalendarPageProps) {
     actions.openQuick(model.suggestionInterval, centre(), view.findTime.people)
   }
 
-  const grid = isGridView(view.view)
-  const main = grid ? (
-    <TimeGrid
-      days={model.days}
-      occurrences={model.occurrences}
-      colors={model.colors}
-      editableCalendars={model.editableCalendars}
-      hourHeight={view.hourHeight}
-      selectedId={view.selectedId}
-      pending={quickInterval}
-      pendingTitle={parsedQuick?.title || view.quick?.title || ''}
-      suggestion={model.suggestionInterval}
-      lanes={model.lanes}
-      createColor={model.colors.get(view.quick?.calendarId ?? '') ?? DEFAULT_COLOR}
-      secondZone={view.secondZone}
-      workStart={model.workStart}
-      workEnd={model.workEnd}
-      scrollKey={`${view.view}`}
-      onEmit={actions.handleEmit}
-      onGotoDay={(day) => dispatch({ type: 'gotoView', day, view: 'day' })}
-      onEventKey={keys.onEventKey}
-      register={register}
-      showWeek={props.prefs.showWeekNumbers && (view.view === 'week' || view.view === 'workweek')}
-    />
-  ) : view.view === 'month' ? (
-    <div className="flex h-full flex-col">
-      <div className={phone ? 'h-75 flex-none' : 'min-h-0 flex-1'}>
-        <MonthView
-          weekStarts={model.weekStarts}
-          anchorMonth={view.anchorDay}
-          occurrences={model.occurrences}
-          colors={model.colors}
-          editableCalendars={model.editableCalendars}
-          selectedId={view.selectedId}
-          compact={phone}
-          weekStart={props.weekStart}
-          onEmit={actions.handleEmit}
-          onGotoDay={(day) => (phone ? dispatch({ type: 'goto', day }) : dispatch({ type: 'gotoView', day, view: 'day' }))}
-          onEventKey={keys.onEventKey}
-          register={register}
-        />
-      </div>
-      {phone ? (
-        <div className="min-h-0 flex-1 border-t border-border">
-          <AgendaView fromDay={view.anchorDay} toDay={view.anchorDay + 1} today={model.today} occurrences={model.occurrences} colors={model.colors} onOpen={(id, at) => actions.handleEmit({ kind: 'click-event', id }, at)} onRsvp={actions.rsvp} emptyText={t('cal.noEventsDay')} />
-        </div>
-      ) : null}
-    </div>
-  ) : view.view === 'year' ? (
-    <YearView anchorDay={view.anchorDay} today={model.today} occurrences={model.occurrences} onGotoDay={(day) => dispatch({ type: 'gotoView', day, view: 'day' })} onGotoMonth={(day) => dispatch({ type: 'gotoView', day, view: 'month' })} />
-  ) : (
-    <AgendaView fromDay={model.range.fromDay} toDay={model.range.toDay} today={model.today} occurrences={model.occurrences} colors={model.colors} onOpen={(id, at) => actions.handleEmit({ kind: 'click-event', id }, at)} onRsvp={actions.rsvp} emptyText={t('cal.agenda.empty')} />
-  )
+  const main =
+    view.view === 'year' ? (
+      <YearView anchorDay={view.anchorDay} today={model.today} occurrences={model.occurrences} onGotoDay={(day) => dispatch({ type: 'gotoView', day, view: 'day' })} onGotoMonth={(day) => dispatch({ type: 'gotoView', day, view: 'month' })} />
+    ) : (
+      <ScheduleGrid
+        {...scheduleView(view.view, props.weekStart, props.prefs)}
+        date={formatLocalDate(view.anchorDay)}
+        entries={model.entries}
+        timeZone={props.displayZone}
+        secondTimeZone={view.secondZone}
+        locale={locale}
+        labels={scheduleLabels(t)}
+        selectedKey={view.selectedId}
+        draft={quickInterval ? { ...spanOfInterval(quickInterval, props.displayZone), title: parsedQuick?.title || view.quick?.title || '', color: quickColor } : null}
+        suggestion={model.suggestionInterval ? spanOfInterval(model.suggestionInterval, props.displayZone) : null}
+        newColor={quickColor}
+        lanes={model.lanes}
+        workHours={{ startMinute: model.workStart, endMinute: model.workEnd, weekdays: props.prefs.workDays }}
+        weekNumbers={props.prefs.showWeekNumbers}
+        hourHeight={view.hourHeight}
+        onSelect={(id) => dispatch({ type: 'select', id })}
+        onOpen={actions.open}
+        onCreate={actions.createAt}
+        onChange={actions.change}
+        onDelete={(id) => {
+          const occurrence = model.occurrenceMap.get(id)
+          if (occurrence) actions.requestDelete(occurrence)
+        }}
+        onDate={(date) => dispatch({ type: 'goto', day: dayOfIso(date) })}
+        onOpenDay={(date) => dispatch({ type: 'gotoView', day: dayOfIso(date), view: 'day' })}
+        onAction={(id, action) => {
+          const occurrence = model.occurrenceMap.get(id)
+          if (occurrence) actions.rsvp(occurrence, action === 'accepted' ? 'accepted' : 'declined')
+        }}
+      />
+    )
 
   const sidebar = (
     <Sidebar

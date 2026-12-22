@@ -33,8 +33,6 @@ export type CallLabels = SwitchLabels & {
   presenting: string
   pin: string
   unpin: string
-  pinned: string
-  live: string
   leave: string
   close: string
   connecting: string
@@ -50,9 +48,28 @@ export type CallLabels = SwitchLabels & {
   settingsTitle: string
   settingsDone: string
   devices: DeviceLabels
+  short: { mic: string; camera: string; share: string; hand: string; react: string; people: string; more: string; leave: string }
+  controls: string
+  more: string
+  audioMenu: string
+  cameraMenu: string
+  fullscreenOn: string
+  fullscreenOff: string
+  alone: string
+  aloneHint: string
+  presentingSelf: string
+  weak: string
+  muted: string
+  joined: string
+  leftCall: string
+  handUp: string
+  others: string
+  searchPeople: string
 }
 
 export type CallActionIcon = 'chat' | 'copy' | 'grid' | 'speaker'
+
+export type CallPlace = 'title' | 'bar' | 'more' | 'alone'
 
 export type CallAction = {
   id: string
@@ -62,7 +79,7 @@ export type CallAction = {
   pressed?: boolean
   badge?: number
   hotkey?: string
-  places?: readonly ('title' | 'top' | 'bar')[]
+  places?: readonly CallPlace[]
 }
 
 export type CallSide = { label: string; title: string; content: ReactNode }

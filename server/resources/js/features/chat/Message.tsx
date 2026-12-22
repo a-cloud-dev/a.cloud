@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MessageSquareReplyIcon } from 'lucide-react'
 import type { ChatMessage } from '@/types/api'
 import { PersonMenu } from '@/features/connect/light'
@@ -12,7 +13,6 @@ import { MessageActions } from './MessageActions'
 import { MessageBody } from './MessageBody'
 import { stateText } from './model/stateText'
 import { orderReactions, reactionNames } from './model/reactions'
-import type { MessageGroup } from './model/group'
 
 function Quote({ message }: { message: ChatMessage }) {
   if (!message.replyTo) return null
@@ -64,12 +64,13 @@ function StateRow({ message }: { message: ChatMessage }) {
   )
 }
 
-function Row({ message, first }: { message: ChatMessage; first: boolean }) {
+function Line({ message, first }: { message: ChatMessage; first: boolean }) {
   const { t, members } = useMessageContext()
+  const [near, setNear] = useState(false)
   if (message.kind === 'state') return <StateRow message={message} />
   const sender = members.find((member) => member.name === message.senderName)
   return (
-    <div data-message={message.id} data-mention={message.mentionsMe || undefined} className={cn('group/message relative flex gap-3 px-4 py-0.5 hover:bg-sidebar', message.mentionsMe && 'bg-selected hover:bg-selected')}>
+    <div data-message={message.id} onPointerEnter={() => setNear(true)} onFocus={() => setNear(true)} data-mention={message.mentionsMe || undefined} className={cn('group/message relative flex gap-3 px-4 py-0.5 hover:bg-sidebar', message.mentionsMe && 'bg-selected hover:bg-selected')}>
       <div className="w-8 shrink-0 pt-0.5">{first ? <Avatar name={message.senderName} size={32} /> : null}</div>
       <div className="min-w-0 flex-1">
         {first ? (
@@ -90,17 +91,15 @@ function Row({ message, first }: { message: ChatMessage; first: boolean }) {
         <Reactions message={message} />
         <Replies message={message} />
       </div>
-      <MessageActions message={message} />
+      {near ? <MessageActions message={message} /> : null}
     </div>
   )
 }
 
-export function MessageGroupView({ group }: { group: MessageGroup }) {
+export function MessageRow({ message, first }: { message: ChatMessage; first: boolean }) {
   return (
-    <div data-group={group.key} className="flex flex-col pt-2">
-      {group.messages.map((message, index) => (
-        <Row key={message.id} message={message} first={index === 0} />
-      ))}
+    <div className={cn('flex flex-col', first && 'pt-2')}>
+      <Line message={message} first={first} />
     </div>
   )
 }

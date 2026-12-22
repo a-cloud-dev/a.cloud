@@ -1,4 +1,5 @@
-import { addMonthsToDay, dayNumberOf, dayOfYmd, monthStartDay, startOfWeekDay, ymdOfDay } from '../engine/time'
+import { monthWeekStarts, timeGridDays } from '@/ui/schedule/range'
+import { addMonthsToDay, dayNumberOf, dayOfYmd, ymdOfDay } from '../engine/time'
 
 export type ViewKind = 'day' | '4days' | 'week' | 'workweek' | 'month' | 'year' | 'agenda'
 
@@ -9,18 +10,16 @@ export function isGridView(view: ViewKind): boolean {
   return GRID_VIEWS.includes(view)
 }
 
-export function gridDays(view: ViewKind, anchor: number, weekStart: number): number[] {
-  if (view === 'day') return [anchor]
-  if (view === '4days') return [0, 1, 2, 3].map((i) => anchor + i)
-  const first = startOfWeekDay(anchor, view === 'workweek' ? 1 : weekStart)
-  return Array.from({ length: view === 'workweek' ? 5 : 7 }, (_, i) => first + i)
+const WEEKEND: readonly number[] = [6, 7]
+
+export function hiddenWeekdays(view: ViewKind, showWeekends: boolean): readonly number[] {
+  return view === 'workweek' || !showWeekends ? WEEKEND : []
 }
 
-export function monthWeekStarts(anchor: number, weekStart: number): number[] {
-  const first = startOfWeekDay(monthStartDay(anchor), weekStart)
-  const last = addMonthsToDay(monthStartDay(anchor), 1) - 1
-  const rows = Math.ceil((last - first + 1) / 7)
-  return Array.from({ length: rows }, (_, i) => first + i * 7)
+export function gridDays(view: ViewKind, anchor: number, weekStart: number, showWeekends = true): number[] {
+  const hidden = hiddenWeekdays(view, showWeekends)
+  if (view === 'day' || view === '4days') return timeGridDays('day', anchor, view === 'day' ? 1 : 4, weekStart, hidden)
+  return timeGridDays('week', anchor, 7, view === 'workweek' ? 1 : weekStart, hidden)
 }
 
 export function visibleRange(view: ViewKind, anchor: number, weekStart: number): { fromDay: number; toDay: number } {

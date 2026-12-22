@@ -30,3 +30,9 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       return CALL_START
   }
 }
+
+const GROUP_MS = 5 * 60 * 1000
+
+export function startsGroup(before: CallMessage | undefined, message: CallMessage): boolean {
+  return before === undefined || before.mine !== message.mine || before.name !== message.name || message.at - before.at > GROUP_MS
+}

@@ -99,3 +99,30 @@ test('a link from the bell opens the event of that day', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: title })).toBeVisible()
   await expect(page).toHaveURL(/\/calendar$/)
 })
+
+test('a calendar is shared from its dialog, the role is changed and the access is removed again', async ({ page }) => {
+  await openCalendar(page)
+  const tag = Date.now().toString(36)
+  const name = `Greta ${tag}`
+  await post(page, '/admin/users', { username: `greta${tag}`, displayName: name, email: null, password: 'another-long-password', isAdmin: false, quotaBytes: null })
+  const open = async () => {
+    await page.goto('/calendar')
+    await page.getByRole('button', { name: /^Options for / }).first().click()
+    await page.getByRole('menuitem', { name: 'Share calendar' }).click()
+  }
+  await open()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Add people or groups' }).fill(name)
+  await dialog.getByRole('option', { name }).getByRole('button').click()
+  await dialog.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Permission' }).click()
+  await page.getByRole('menuitem', { name: /^Manage/ }).click()
+  await expect(dialog.getByRole('listitem').filter({ hasText: name })).toContainText('Manage')
+  await open()
+  await expect(dialog.getByRole('listitem').filter({ hasText: name })).toContainText('Manage')
+  await dialog.getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: 'Permission' }).click()
+  await page.getByRole('menuitem', { name: 'Remove access' }).click()
+  await expect(dialog.getByText(name)).toHaveCount(0)
+  await open()
+  await expect(dialog.getByRole('combobox', { name: 'Add people or groups' })).toBeVisible()
+  await expect(dialog.getByText(name)).toHaveCount(0)
+})
