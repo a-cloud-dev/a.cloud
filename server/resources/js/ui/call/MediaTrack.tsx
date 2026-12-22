@@ -1,4 +1,4 @@
-import type { Attachable } from './hooks/liveSnapshot'
+import type { Attachable } from '../hooks/liveSnapshot'
 
 type VideoProps = { track: Attachable; mirror?: boolean; contain?: boolean; label?: string }
 

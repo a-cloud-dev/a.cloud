@@ -53,6 +53,7 @@ export const enMeet = {
   'meet.chat.ephemeral': 'Messages are only visible during the call and are deleted afterwards.',
   'meet.chat.write': 'Send a message',
   'meet.chat.send': 'Send message',
+  'meet.chat.failed': 'The message could not be sent.',
   'meet.chat.off': 'The host has switched off messages from participants.',
   'meet.chat.allow': 'Participants can send messages',
   'meet.settings': 'Settings',

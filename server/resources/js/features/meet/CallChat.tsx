@@ -1,18 +1,15 @@
 import { useState, type KeyboardEvent } from 'react'
-import type { ChatMessage } from '@/ui/hooks/liveSnapshot'
-import { CHAT_MAX_CHARS } from '@/ui/hooks/liveSnapshot'
+import { SendIcon } from 'lucide-react'
 import { useFormat } from '@/i18n'
 import { IconButton } from '@/ui/Button'
+import { CALL_LIMITS } from '@/ui/CallRoom'
+import { Switch } from '@/ui/Fields'
 import { InlineInput } from '@/ui/kit'
+import type { CallMessage } from './callState'
 import { linkParts } from './chatText'
 import { useMeetT } from './messages'
-import { Switch } from '@/ui/Fields'
-import { useIsPhone } from '@/ui/hooks/useMediaQuery'
-import { ResizablePane } from '@/ui/ResizablePane'
-import { PANEL } from './panel'
-import { SendIcon, XIcon } from 'lucide-react'
 
-type Props = { messages: ChatMessage[]; canSend: boolean; host: boolean; chatOn: boolean; onToggle: (on: boolean) => void; onSend: (text: string) => void; onClose: () => void }
+type Props = { messages: CallMessage[]; canSend: boolean; host: boolean; chatOn: boolean; onToggle: (on: boolean) => void; onSend: (text: string) => void }
 
 function Body({ text }: { text: string }) {
   return (
@@ -30,9 +27,8 @@ function Body({ text }: { text: string }) {
   )
 }
 
-export function ChatPanel({ messages, canSend, host, chatOn, onToggle, onSend, onClose }: Props) {
+export function CallChat({ messages, canSend, host, chatOn, onToggle, onSend }: Props) {
   const t = useMeetT()
-  const narrow = useIsPhone()
   const format = useFormat()
   const [draft, setDraft] = useState('')
   const send = () => {
@@ -47,11 +43,7 @@ export function ChatPanel({ messages, canSend, host, chatOn, onToggle, onSend, o
     send()
   }
   return (
-    <ResizablePane storageKey="meet-panel" side="right" defaultWidth={360} minWidth={280} maxWidth={540} disabled={narrow} className={PANEL} aria-label={t('meet.chat')}>
-      <div className="flex items-center justify-between px-4 py-3 text-base">
-        <span>{t('meet.chat.title')}</span>
-        <IconButton icon={XIcon} label={t('meet.participants.close')} onClick={onClose} />
-      </div>
+    <>
       <p className="px-4 pb-2 text-xs text-muted-foreground">{t('meet.chat.ephemeral')}</p>
       {host ? (
         <div className="flex items-center justify-between gap-2 px-4 pb-2 text-sm">
@@ -74,13 +66,13 @@ export function ChatPanel({ messages, canSend, host, chatOn, onToggle, onSend, o
       <div className="flex items-end gap-1 py-3 pr-3 pl-4">
         {canSend ? (
           <>
-            <InlineInput multiline variant="filled" label={t('meet.chat.write')} placeholder={t('meet.chat.write')} value={draft} onChange={(event) => setDraft(event.target.value.slice(0, CHAT_MAX_CHARS))} onKeyDown={keys} />
+            <InlineInput multiline variant="filled" label={t('meet.chat.write')} placeholder={t('meet.chat.write')} value={draft} onChange={(event) => setDraft(event.target.value.slice(0, CALL_LIMITS.characters))} onKeyDown={keys} />
             <IconButton icon={SendIcon} label={t('meet.chat.send')} onClick={send} />
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{t('meet.chat.off')}</p>
         )}
       </div>
-    </ResizablePane>
+    </>
   )
 }

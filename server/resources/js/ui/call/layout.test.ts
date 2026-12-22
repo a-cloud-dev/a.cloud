@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { LiveTile } from '@/ui/hooks/liveSnapshot'
+import type { LiveTile } from '../hooks/liveSnapshot'
 import { featuredTile, nextLayout, otherTiles } from './layout'
 
 function tile(identity: string, overrides: Partial<LiveTile> = {}): LiveTile {
