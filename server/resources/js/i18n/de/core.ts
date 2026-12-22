@@ -5,6 +5,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
   'plugin.file.search': 'Deine Dateien durchsuchen',
   'plugin.file.none': 'Keine passenden Dateien',
+  'plugin.link.copied': 'Link kopiert',
+  'plugin.link.failed': 'Der Link konnte nicht kopiert werden',
   'plugin.from': 'Von {name}',
   'plugin.date.open': 'Kalender öffnen',
   'plugin.upload.choose': 'Datei wählen',

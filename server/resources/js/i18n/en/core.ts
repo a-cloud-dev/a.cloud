@@ -3,6 +3,8 @@ export const enCore = {
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
   'plugin.file.search': 'Search your files',
   'plugin.file.none': 'No matching files',
+  'plugin.link.copied': 'Link copied',
+  'plugin.link.failed': 'The link could not be copied',
   'plugin.from': 'From {name}',
   'plugin.date.open': 'Open calendar',
   'plugin.upload.choose': 'Choose file',

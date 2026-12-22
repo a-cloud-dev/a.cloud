@@ -1,0 +1,92 @@
+import { act } from 'react'
+import { toast } from 'sonner'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, click, draw } from './testing.dom.tsx'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const find = (selector: string) => globalThis.document.querySelector(selector)
+
+const open = (button: Element | null | undefined) =>
+  act(async () => void button?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+
+const items = [
+  { id: 'copy', label: 'Copy link', icon: 'link', copy: '/issues/HAR-4' },
+  { id: 'delete', label: 'Delete', icon: 'trash', danger: true, separator: true },
+]
+
+const history = () => toast.getHistory().map((entry) => ('title' in entry ? entry.title : ''))
+
+describe('actions of a plugin page', () => {
+  test('a menu entry says which was chosen', async () => {
+    const view = await draw([[2, 'Menu', { label: 'More', icon: 'more', items }, ['choose'], []]])
+    await open(view.container.querySelector('button[aria-label="More"]'))
+    await click([...globalThis.document.querySelectorAll('[role="menuitem"]')][1])
+
+    expect(view.sent).toEqual([['choose', 'delete']])
+  })
+
+  test('the host copies the whole address of a plugin link and says so', async () => {
+    const written = vi.spyOn(globalThis.navigator.clipboard, 'writeText').mockResolvedValue()
+    const view = await draw([[2, 'Menu', { label: 'More', items }, [], []]])
+    await open(view.container.querySelector('button'))
+    await click(find('[role="menuitem"]'))
+
+    expect(written).toHaveBeenCalledWith(`${globalThis.location.origin}/apps/notes/issues/HAR-4`)
+    expect(history()).toContain('Link copied')
+  })
+
+  test('row actions say their id, and a pressed one stays visible', async () => {
+    const actions = [
+      { id: 'star', icon: 'star', label: 'Star', pressed: true },
+      { id: 'remove', icon: 'close', label: 'Remove', pressed: false },
+    ]
+    const view = await draw([
+      [2, 'List', {}, [], [3]],
+      [3, 'ListItem', { title: '1.0', actions }, ['action'], []],
+    ])
+    const [star, remove] = [...view.container.querySelectorAll('button')]
+    await click(remove)
+
+    expect(star?.getAttribute('aria-pressed')).toBe('true')
+    expect(star?.closest('span')?.className).not.toContain('opacity')
+    expect(remove?.closest('span')?.className).toContain('opacity')
+    expect(view.sent).toEqual([['action', 'remove']])
+  })
+
+  test('a confirmation names the plugin and is said again when it changes', async () => {
+    const view = await draw([[2, 'Toast', { message: 'Saved' }, [], []]])
+    view.update([2, 'Toast', { message: 'Deleted' }, [], []])
+
+    expect(history()).toContain('Notes: Deleted')
+  })
+
+  test('a switch takes effect at once', async () => {
+    const view = await draw([[2, 'Switch', { label: 'Show archived', checked: false }, ['change'], []]])
+    await click(view.container.querySelector('[role="switch"]'))
+
+    expect(view.sent).toEqual([['change', true]])
+    expect(view.container.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true')
+  })
+
+  test('an empty state has its buttons', async () => {
+    const view = await draw([
+      [2, 'Empty', { title: 'No sprint', body: 'Plan one.', icon: 'rocket' }, [], [3]],
+      [3, 'Button', {}, ['press'], ['Create sprint']],
+    ])
+    await click(view.container.querySelector('button'))
+
+    expect(view.container.querySelector('h2')?.textContent).toBe('No sprint')
+    expect(view.sent).toEqual([['press', null]])
+  })
+
+  test('a text field explains itself and takes the cursor', async () => {
+    const view = await draw([[2, 'TextField', { label: 'Name', value: '', hint: 'Shown to everyone', autoFocus: true }, ['change'], []]])
+
+    expect(view.container.textContent).toContain('Shown to everyone')
+    expect(globalThis.document.activeElement).toBe(view.container.querySelector('input'))
+  })
+})

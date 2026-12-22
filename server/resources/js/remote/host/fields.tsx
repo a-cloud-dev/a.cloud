@@ -20,7 +20,8 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
   if (inProperty) {
     return (
       <div className="flex w-full min-w-0 flex-col gap-1">
-        <CommitInput label={props.label} value={props.value} onCommit={commit} readOnly={!changes && !commits} disabled={props.disabled} multiline={props.multiline} placeholder={props.placeholder} maxLength={props.maxLength} />
+        <CommitInput label={props.label} value={props.value} onCommit={commit} readOnly={!changes && !commits} disabled={props.disabled} multiline={props.multiline} placeholder={props.placeholder} maxLength={props.maxLength} autoFocus={props.autoFocus} />
+        {props.hint && !props.error ? <p className="text-xs text-muted-foreground">{props.hint}</p> : null}
         {props.error ? (
           <p role="alert" className="text-xs text-destructive">
             {props.error}
@@ -29,7 +30,7 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
       </div>
     )
   }
-  const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength }
+  const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength, helper: props.hint, autoFocus: props.autoFocus }
   const held = commits
     ? { key: props.value, defaultValue: props.value, ...commitHandlers({ value: props.value, multiline: props.multiline, onCommit: commit }) }
     : { value }

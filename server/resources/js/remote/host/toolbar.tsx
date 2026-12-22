@@ -25,7 +25,7 @@ export function RemoteSearchField({ session, id, props, events }: Bound<'SearchF
         value={value}
         onChange={edit}
         onClear={() => edit('')}
-        inputProps={{ readOnly: !changes && !submits }}
+        inputProps={{ readOnly: !changes && !submits, autoFocus: props.autoFocus }}
         onSubmit={submits ? () => void session.emit(id, 'submit', value) : undefined}
       />
     </div>
