@@ -4,6 +4,7 @@ import { HttpFailure } from '@/http/client'
 import { IconButton } from '@/ui/Button'
 import { SelectField } from '@/ui/Fields'
 import { FilePicker } from '@/ui/FilePicker'
+import { TextArea, type TextAreaProps, type TextFormat } from '@/ui/TextArea'
 import { useDebouncedCallback } from '@/ui/hooks/useDebouncedCallback'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { InlineInput, TagChip } from '@/ui/kit'
@@ -17,7 +18,6 @@ import { useMailT, type MailKey } from '../messages'
 import { closeCompose, toggleLarge, toggleMinimized } from '../state/compose'
 import { FileNodePicker } from '@/ui/FileNodePicker'
 import { httpApi } from '@/http/client'
-import { FormatBar } from './FormatBar'
 import { RecipientField } from './RecipientField'
 import { FolderOpenIcon, MaximizeIcon, MinimizeIcon, MinusIcon, PaperclipIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
 
@@ -42,6 +42,24 @@ async function searchFiles(query: string) {
   return (await httpApi.suggest(query)).entries.filter((entry) => !entry.isDir)
 }
 
+const FORMATS: readonly TextFormat[] = ['bold', 'italic', 'link', 'list', 'quote', 'image']
+
+function formatTexts(t: ReturnType<typeof useMailT>): TextAreaProps['texts'] {
+  return {
+    toolbar: t('mail.format'),
+    bold: t('mail.format.bold'),
+    italic: t('mail.format.italic'),
+    link: t('mail.format.link'),
+    list: t('mail.format.list'),
+    quote: t('mail.format.quote'),
+    image: t('mail.format.image'),
+    linkPrompt: t('mail.format.linkPrompt'),
+    linkText: t('mail.format.linkText'),
+    boldText: t('mail.format.boldText'),
+    italicText: t('mail.format.italicText'),
+  }
+}
+
 const AUTOSAVE_MS = 2000
 
 const SAVE_KEYS: Record<Exclude<SaveState, 'idle'>, MailKey> = { saving: 'mail.draft.saving', saved: 'mail.draft.saved', failed: 'mail.draft.failed' }
@@ -59,7 +77,6 @@ function Row({ label, value, onChange }: { label: string; value: string; onChang
 export function ComposeWindow({ init, senders, large, minimized }: Props) {
   const t = useMailT()
   const picker = useRef<HTMLInputElement>(null)
-  const bodyBox = useRef<HTMLTextAreaElement>(null)
   const [form, patch] = useReducer(merge, init, start)
   const { from, to, cc, bcc, subject, body, files, kept, cloud, extra, busy, touched, saved, picking } = form
   const draft = useRef<MailRef | null>(init.draft)
@@ -158,8 +175,7 @@ export function ComposeWindow({ init, senders, large, minimized }: Props) {
               </>
             ) : null}
             <Row label={t('mail.subject')} value={subject} onChange={(value) => edit({ subject: value })} />
-            <FormatBar target={bodyBox} images={form.inline.length} onEdit={(change, picture) => edit({ body: change.value, inline: picture ? [...form.inline, picture] : form.inline })} />
-            <InlineInput multiline textareaRef={bodyBox} variant="plain" label={t('mail.body')} value={body} onChange={(event) => edit({ body: event.target.value })} height={240} autoFocus={Boolean(init.to)} />
+            <TextArea label={t('mail.body')} value={body} onChange={(value, picture) => edit({ body: value, inline: picture ? [...form.inline, picture] : form.inline })} formats={FORMATS} images={form.inline.length} autoFocus={Boolean(init.to)} texts={formatTexts(t)} />
             {kept.length + files.length + cloud.length > 0 ? (
               <ul className="m-0 flex list-none flex-wrap gap-1 px-3 pb-2">
                 {kept.map((item) => (

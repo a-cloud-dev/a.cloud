@@ -2594,7 +2594,7 @@ area = "mail"
 title = "Format messages with bold, italic, links, lists and quotes and insert inline pictures; they are sent as HTML with a plain-text alternative"
 status = "done"
 endpoints = []
-tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files"]
+tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files", "server/resources/js/ui/hooks/textSelection.test.ts::a list or quote marks every line the selection touches", "server/resources/js/ui/TextArea.test.tsx::no more pictures can be inserted than allowed"]
 [feature.ui]
 route = "/mail"
 control = "Formatting bar above the message body in the compose window"
