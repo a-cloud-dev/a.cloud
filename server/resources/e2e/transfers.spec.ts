@@ -11,7 +11,7 @@ test('copy duplicates a file in place', async ({ page }) => {
   await row(page, /notes\.txt/).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Make a copy' }).click()
   await expect(row(page, /Copy of notes\.txt/)).toBeVisible()
-  await expect(row(page, /^notes\.txt/)).toBeVisible()
+  await expect(row(page, /^Select notes\.txt/)).toBeVisible()
 })
 
 test('a folder dropped on the page is uploaded with its structure', async ({ page }) => {

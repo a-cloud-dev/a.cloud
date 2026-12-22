@@ -40,6 +40,8 @@ test('a name conflict asks keep both or replace', async ({ page }) => {
 test('dropping files on the page uploads them, cancel is offered while running', async ({ page }) => {
   const { folderId } = await seedWorkspace(page, 'Drop')
   await page.goto(`/files/folders/${folderId}`)
+  await row(page, /notes\.txt/).click()
+  await expect(page.getByRole('status').filter({ hasText: 'selected' })).toContainText('1 selected')
   await page.evaluate(async () => {
     const transfer = new DataTransfer()
     transfer.items.add(new File(['dropped body'], 'dropped.txt', { type: 'text/plain' }))
