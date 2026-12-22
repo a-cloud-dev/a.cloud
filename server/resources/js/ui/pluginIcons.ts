@@ -1,8 +1,10 @@
-import { CalendarDaysIcon, ChartColumnIcon, CircleCheckIcon, FolderIcon, InboxIcon, LayoutDashboardIcon, ListIcon, PuzzleIcon, SettingsIcon, StickyNoteIcon, TagIcon, UsersIcon } from 'lucide-react'
-import type { PluginIcon } from '@a-cloud/ui/manifest'
+import {
+  ArrowUpRightIcon, BellIcon, BookmarkIcon, BugIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, ChevronUpIcon, ChevronsDownIcon, ChevronsUpIcon, CircleCheckIcon, ClockIcon, CopyIcon, CornerDownRightIcon, DownloadIcon, EllipsisVerticalIcon, EyeIcon, FlagIcon, FolderIcon, FunnelIcon, InboxIcon, LayoutDashboardIcon, ListChecksIcon, ListIcon, LockIcon, MinusIcon, PackageIcon, PaperclipIcon, PlusIcon, PuzzleIcon, RocketIcon, SearchIcon, SettingsIcon, SquareCheckIcon, StarIcon, StickyNoteIcon, TagIcon, Trash2Icon, UploadIcon, UserIcon, UsersIcon, XIcon, ZapIcon,
+} from 'lucide-react'
+import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from './Icon'
 
-export const PLUGIN_ICON_GLYPHS: Record<PluginIcon, LucideIcon> = {
+export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   app: PuzzleIcon,
   note: StickyNoteIcon,
   board: LayoutDashboardIcon,
@@ -15,4 +17,35 @@ export const PLUGIN_ICON_GLYPHS: Record<PluginIcon, LucideIcon> = {
   chart: ChartColumnIcon,
   tag: TagIcon,
   settings: SettingsIcon,
+  bolt: ZapIcon,
+  bookmark: BookmarkIcon,
+  task: SquareCheckIcon,
+  bug: BugIcon,
+  subtask: CornerDownRightIcon,
+  flag: FlagIcon,
+  rocket: RocketIcon,
+  checklist: ListChecksIcon,
+  user: UserIcon,
+  star: StarIcon,
+  paperclip: PaperclipIcon,
+  lock: LockIcon,
+  clock: ClockIcon,
+  plus: PlusIcon,
+  close: XIcon,
+  more: EllipsisVerticalIcon,
+  trash: Trash2Icon,
+  copy: CopyIcon,
+  eye: EyeIcon,
+  open: ArrowUpRightIcon,
+  search: SearchIcon,
+  bell: BellIcon,
+  filter: FunnelIcon,
+  upload: UploadIcon,
+  download: DownloadIcon,
+  package: PackageIcon,
+  'priority-highest': ChevronsUpIcon,
+  'priority-high': ChevronUpIcon,
+  'priority-medium': MinusIcon,
+  'priority-low': ChevronDownIcon,
+  'priority-lowest': ChevronsDownIcon,
 }

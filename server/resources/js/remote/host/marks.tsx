@@ -1,0 +1,103 @@
+import type { ReactNode } from 'react'
+import { Link } from '@inertiajs/react'
+import type { Mark } from '@a-cloud/ui/marks'
+import { Avatar, NoAvatar } from '@/ui/Avatar'
+import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
+import { Icon } from '@/ui/Icon'
+import { SignalIcon, Tag } from '@/ui/kit/Dot'
+import { StatusChip } from '@/ui/kit/StatusChip'
+import { Tooltip } from '@/ui/kit/Tooltip'
+import { ProgressBar } from '@/ui/ProgressBar'
+import { Row } from '@/ui/Stack'
+import { Text } from '@/ui/Text'
+import type { Session } from './session.ts'
+
+type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
+
+const AVATAR_SIZE = 20
+
+export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind'>) {
+  const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={framed ? 14 : 16} />
+  return (
+    <Tooltip label={label}>
+      <span className={framed ? 'inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted' : 'inline-flex shrink-0'}>
+        {signal ? (
+          <SignalIcon signal={signal} label={label}>
+            {glyph}
+          </SignalIcon>
+        ) : (
+          <span role="img" aria-label={label} className="inline-flex text-muted-foreground">
+            {glyph}
+          </span>
+        )}
+      </span>
+    </Tooltip>
+  )
+}
+
+export function AvatarMark({ name, label, colour, square, showName }: Omit<Of<'avatar'>, 'kind'>) {
+  const shown = name ?? label
+  const spoken = showName ? undefined : shown
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      {name === undefined ? <NoAvatar size={AVATAR_SIZE} label={spoken} /> : <Avatar name={name} size={AVATAR_SIZE} label={spoken} color={colour} square={square} />}
+      {showName && shown !== undefined ? <Text tone={name === undefined ? 'muted' : undefined}>{shown}</Text> : null}
+    </span>
+  )
+}
+
+function linked(session: Session, to: string | undefined, content: ReactNode, links: boolean): ReactNode {
+  const href = to === undefined || !links ? null : session.link(to)
+  return href === null ? (
+    content
+  ) : (
+    <Link href={href} className="inline-flex min-w-0 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
+      {content}
+    </Link>
+  )
+}
+
+export function MarkView({ session, mark, links }: { session: Session; mark: Mark; links: boolean }): ReactNode {
+  switch (mark.kind) {
+    case 'text':
+      return linked(
+        session,
+        mark.to,
+        <Text size="small" tone={mark.tone} struck={mark.struck}>
+          {mark.text}
+        </Text>,
+        links,
+      )
+    case 'icon':
+      return <IconMark {...mark} />
+    case 'avatar':
+      return <AvatarMark {...mark} />
+    case 'chip':
+      return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} />, links)
+    case 'tag':
+      return linked(
+        session,
+        mark.to,
+        <Tag signal={mark.signal} strong={mark.strong} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
+          {mark.label}
+        </Tag>,
+        links,
+      )
+    case 'progress':
+      return (
+        <span className="inline-flex w-24 shrink-0">
+          <ProgressBar value={mark.value} label={mark.label} />
+        </span>
+      )
+  }
+}
+
+export function Marks({ session, marks, links }: { session: Session; marks: readonly Mark[]; links: boolean }) {
+  return (
+    <Row gap={2}>
+      {marks.map((mark, index) => (
+        <MarkView key={index} session={session} mark={mark} links={links} />
+      ))}
+    </Row>
+  )
+}

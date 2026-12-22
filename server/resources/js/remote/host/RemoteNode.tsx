@@ -7,10 +7,14 @@ import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
 import { Item, List } from '@/ui/List'
 import { Page } from '@/ui/Page'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
+import { Row, Stack } from '@/ui/Stack'
+import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
+import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import type { Session } from './session.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -43,8 +47,49 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <List label={node.props.label}>{children}</List>
     case 'ListItem': {
       const href = node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined)
-      return <Item title={node.props.title} description={node.props.description} meta={node.props.meta} href={href} onClick={press('press')} />
+      const onPress = press('press')
+      const pressable = href !== undefined || onPress !== undefined
+      return (
+        <Item
+          title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
+          description={node.props.description}
+          meta={node.props.meta}
+          leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
+          trailing={node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined}
+          selected={node.props.selected}
+          href={href}
+          onClick={onPress}
+        />
+      )
     }
+    case 'Stack':
+      return (
+        <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
+          {node.props.aside && children.length > 1 ? children.slice(0, -1) : children}
+        </Stack>
+      )
+    case 'Row':
+      return (
+        <Row gap={node.props.gap} align={node.props.align} wrap={node.props.wrap}>
+          {children}
+        </Row>
+      )
+    case 'Text':
+      return (
+        <Text tone={node.props.tone} size={node.props.size} struck={node.props.struck}>
+          {children}
+        </Text>
+      )
+    case 'Icon':
+      return <IconMark {...node.props} />
+    case 'Avatar':
+      return <AvatarMark {...node.props} />
+    case 'StatusChip':
+      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
+    case 'Tag':
+      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links />
+    case 'ProgressBar':
+      return <ProgressBar value={node.props.value} label={node.props.label} />
     case 'TextField':
       return <RemoteTextField session={session} id={id} props={node.props} listens={listens('change')} />
     case 'Select':
