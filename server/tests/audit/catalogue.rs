@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use app::identity::trail::RULES;
+use app::identity::trail::rules;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -49,7 +49,7 @@ fn literal_after(text: &str, marker: &str) -> Vec<String> {
 #[test]
 fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
     let known = listed();
-    let mut recorded: BTreeSet<String> = RULES.iter().map(|rule| rule.action.to_owned()).collect();
+    let mut recorded: BTreeSet<String> = rules().map(|rule| rule.action.to_owned()).collect();
     recorded.extend(["mail.imap.login".to_owned(), "mail.smtp.login".to_owned()]);
     let mut files = Vec::new();
     for directory in [

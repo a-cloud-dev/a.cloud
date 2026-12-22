@@ -138,8 +138,13 @@ fn confirms(input: &InstallAppInput, offer: &StoreOfferView) -> bool {
         .iter()
         .map(|view| view.permission.clone())
         .collect();
-    let shown: BTreeSet<_> = offer
-        .connections
+    input.expected_revision == offer.revision
+        && permission_set(&input.permissions) == permissions
+        && same_edges(&input.connections, &offer.connections)
+}
+
+pub(super) fn same_edges(input: &[EdgeInput], offered: &[StoreConnectionView]) -> bool {
+    let shown: BTreeSet<_> = offered
         .iter()
         .map(|view| {
             let edge = &view.edge;
@@ -153,7 +158,6 @@ fn confirms(input: &InstallAppInput, offer: &StoreOfferView) -> bool {
         })
         .collect();
     let confirmed: BTreeSet<_> = input
-        .connections
         .iter()
         .map(|edge| {
             (
@@ -165,9 +169,7 @@ fn confirms(input: &InstallAppInput, offer: &StoreOfferView) -> bool {
             )
         })
         .collect();
-    input.expected_revision == offer.revision
-        && permission_set(&input.permissions) == permissions
-        && confirmed == shown
+    confirmed == shown
 }
 
 fn chosen(input: &InstallAppInput, offer: &StoreOfferView) -> Option<Vec<StoreConnectionView>> {
@@ -262,10 +264,10 @@ fn package_failure(error: PluginError) -> Failure {
     match error {
         PluginError::InvalidManifest(msg)
         | PluginError::InvalidPackage(msg)
-        | PluginError::InvalidSignature(msg) => Failure::invalid("plugin", msg),
+        | PluginError::InvalidSignature(msg)
+        | PluginError::Runtime(msg) => Failure::invalid("plugin", msg),
         PluginError::CapabilityDenied(msg) => Failure::from(laravel::abort_with(403, msg)),
         PluginError::NotFound(_) => Failure::from(laravel::abort(404)),
         PluginError::Core(err) => Failure::from(err),
-        other => Failure::from(laravel::Error::new(500, other)),
     }
 }
