@@ -16,6 +16,7 @@ const name = 'helvetica-source.pdf'
 const oldText = 'Ref: 1234'
 const updatedText = 'Ref: 567'
 const unaffectedText = 'Do not touch.'
+const notRedaction = 'This edits the PDF text. It is not redaction: earlier text may still exist in the file history.'
 
 async function openFromDrive(page: Page): Promise<string> {
   const pattern = /^\/office\/\d+$/
@@ -62,6 +63,7 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
   await expect(replacement).toBeFocused()
   await expect(replacement).toHaveValue(oldText)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText(notRedaction, { exact: true })).toBeInViewport({ ratio: 1 })
   const location = await replacement.boundingBox()
   expect(location).not.toBeNull()
   if (!before || !location) throw new Error('Editor and source bounds must be visible')
@@ -96,6 +98,8 @@ test('Drive saves replacement of existing PDF page text without losing a neighbo
   await expect(sourceLine(reopened, 2, unaffectedText)).toHaveCount(1)
   await expect(sourceLine(reopened, 1, oldText)).toHaveCount(0)
   await expect(reopened.getByRole('option')).toHaveCount(3)
+  await expect(reopened.getByText(notRedaction, { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText(notRedaction, { exact: true })).toHaveCount(1)
   await reopened.getByRole('button', { name: 'Cancel', exact: true }).click()
 
   await page.getByRole('button', { name: 'Find', exact: true }).click()

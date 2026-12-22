@@ -50,8 +50,6 @@ export const deOfficePdf: Record<keyof typeof enOfficePdf, string> = {
   'office.pdf.applyCrop': 'Zuschnitt anwenden',
   'office.pdf.cropInvalid': 'Gib Abstände ab null ein, die auf jeder Seite einen sichtbaren Bereich belassen.',
   'office.pdf.cropFailed': 'Der Zuschnitt konnte nicht geändert werden. Prüfe die Abstände oder öffne den Zuschnitt erneut, falls sich das Dokument geändert hat.',
-  'office.pdf.cropMarginsShort': 'Ränder',
-  'office.pdf.cropShortNotice': 'Rahmen ziehen. Zuschneiden entfernt keine Inhalte.',
   'office.pdf.cropNotRedaction': 'Der Zuschnitt blendet Inhalte außerhalb der Seitenkanten nur aus. Diese Inhalte bleiben in der PDF-Datei erhalten.',
   'office.pdf.contentText.title': 'Text bearbeiten',
   'office.pdf.contentText.description': 'Wähle vorhandenen Text auf Seite {n}. Nur einfache, kompatible Zeilen sind verfügbar.',

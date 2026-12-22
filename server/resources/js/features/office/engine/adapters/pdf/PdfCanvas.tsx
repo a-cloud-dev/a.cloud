@@ -132,7 +132,7 @@ export function PdfCanvas(context: AdapterContext) {
         void runCommand(session, 'select.clear', {})
       }
     }}>
-      {contentText.active ? <ContentTextHint mode={contentText} openList={() => openList(contentText.ticket)} /> : null}
+      {contentText.active ? <ContentTextHint mode={contentText} openList={() => openList(contentText.ticket)} listOpen={openTextList && Boolean(contentText.ticket?.lines.length)} /> : null}
       {contentText.active && openTextList ? <ContentTextListFallback context={context} mode={contentText} close={() => {
         openList(null)
         if (!hasTargets) contentText.close()

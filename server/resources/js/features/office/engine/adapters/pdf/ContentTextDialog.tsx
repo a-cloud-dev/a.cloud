@@ -89,6 +89,11 @@ export function TextReplacementActions({ replacement, cancel }: { replacement: R
   )
 }
 
+export function NotRedaction() {
+  const t = useT()
+  return <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
+}
+
 function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
   context: AdapterContext; ticket: SourceLines; line: SourceLine | undefined; close: () => void; picker: (busy: boolean) => ReactNode; returnFocus: () => void
 }) {
@@ -112,7 +117,7 @@ function ListEditor({ context, ticket, line, close, picker, returnFocus }: {
         {line ? <TextReplacementField replacement={replacement} /> : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">{t('office.pdf.contentText.notRedaction')}</p>
+        <NotRedaction />
         <div className="flex items-center gap-1">
           <TextReplacementActions replacement={replacement} cancel={() => { close(); returnFocus() }} />
         </div>

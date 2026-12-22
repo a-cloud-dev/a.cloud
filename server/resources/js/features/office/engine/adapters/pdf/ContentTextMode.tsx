@@ -5,7 +5,7 @@ import { Button } from '@/ui/Button'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { PlainInput } from '@/ui/Fields'
-import { ContentTextList, TextReplacementActions, focusTextTool, useTextEditAvailable, useTextReplacement } from './ContentTextDialog'
+import { ContentTextList, NotRedaction, TextReplacementActions, focusTextTool, useTextEditAvailable, useTextReplacement } from './ContentTextDialog'
 import { CONTENT_TEXT_PANEL, inlineLineBox, lineViewRect, LIST_TEXT_LINES, parseSourceLines, type SourceLine, type SourceLines } from './contentText'
 import { useCurrentPage } from './usePdfView'
 
@@ -38,22 +38,24 @@ export function useContentTextMode(context: AdapterContext) {
 type Mode = ReturnType<typeof useContentTextMode>
 type LineTarget = { line: SourceLine; trigger: HTMLButtonElement }
 
-export function ContentTextHint({ mode, openList }: { mode: Mode; openList: () => void }) {
+export function ContentTextHint({ mode, openList, listOpen }: { mode: Mode; openList: () => void; listOpen: boolean }) {
   const t = useT()
   const { close, setActions, pending, ticket } = mode
   const hasLines = Boolean(ticket?.lines.length)
   return (
-    <div className="flex h-row shrink-0 items-center gap-2 border-b border-border bg-sidebar px-3 text-sm text-muted-foreground" data-testid="pdf-text-mode">
-      <div ref={setActions} className="peer contents" />
-      <div className="hidden min-w-0 flex-1 items-center gap-2 peer-empty:flex">
-        <span className="min-w-0 flex-1 truncate" role="status">
-          {t(pending ? 'office.pdf.contentText.loading' : hasLines ? 'office.pdf.contentText.pickOnPage' : ticket ? 'office.pdf.contentText.empty' : 'office.pdf.contentText.unavailable')}
-        </span>
-        {hasLines ? <Button compact variant="quiet" onClick={openList}>{t('office.pdf.contentText.openList')}</Button> : null}
-        <Button compact variant="quiet" onClick={close}>{t('office.pdf.contentText.done')}</Button>
+    <div className="shrink-0 border-b border-border bg-sidebar px-3" data-testid="pdf-text-mode">
+      <div className="flex h-row items-center gap-2 text-sm text-muted-foreground">
+        <div ref={setActions} className="peer contents" />
+        <div className="hidden min-w-0 flex-1 items-center gap-2 peer-empty:flex">
+          <span className="min-w-0 flex-1 truncate" role="status">
+            {t(pending ? 'office.pdf.contentText.loading' : hasLines ? 'office.pdf.contentText.pickOnPage' : ticket ? 'office.pdf.contentText.empty' : 'office.pdf.contentText.unavailable')}
+          </span>
+          {hasLines ? <Button compact variant="quiet" onClick={openList}>{t('office.pdf.contentText.openList')}</Button> : null}
+          <Button compact variant="quiet" onClick={close}>{t('office.pdf.contentText.done')}</Button>
+        </div>
       </div>
+      {listOpen ? null : <div className="pb-2"><NotRedaction /></div>}
     </div>
-
   )
 }
 
