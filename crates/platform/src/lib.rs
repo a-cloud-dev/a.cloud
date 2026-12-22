@@ -1,12 +1,16 @@
 mod access;
 mod blobs;
+mod collections;
 mod convert;
 mod directory;
 mod live;
 mod notifications;
+mod scheduling;
 mod search;
 mod session;
+mod shown;
 mod sql;
+mod wanted;
 mod work;
 
 use std::sync::Arc;
@@ -22,7 +26,7 @@ use async_trait::async_trait;
 
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 14] = [
+pub const WIT: [(&str, &str); 16] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -37,6 +41,8 @@ pub const WIT: [(&str, &str); 14] = [
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
+    ("collections", include_str!("../wit/collections.wit")),
+    ("scheduling", include_str!("../wit/scheduling.wit")),
 ];
 
 pub struct Platform {

@@ -1,6 +1,7 @@
 mod audit;
 mod authorization;
 mod blobs;
+mod collections;
 mod directory;
 mod grant;
 mod identity;
@@ -18,6 +19,11 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use collections::{
+    Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
+    Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
+    Written,
+};
 pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
@@ -78,10 +84,16 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
+    dav: collections::Dav,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        Self { db, blobs: None }
+        let dav = collections::Dav::new(&db);
+        Self {
+            db,
+            blobs: None,
+            dav,
+        }
     }
 }

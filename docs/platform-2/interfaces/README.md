@@ -44,20 +44,18 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 
 | Package | What it opens |
 | --- | --- |
-| `acloud:dav` | Calendars and address books with their objects, sync, sharing, scheduling and alarms |
 | `acloud:mail` | Mailboxes and messages, sending, rules at delivery |
 | `acloud:matrix` | Rooms, events, media, calls in a room |
 | `acloud:media` | Rooms for voice, video and data without Matrix |
 
 - A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
-- All functions act for the current person with that person's rights. Two exceptions, each a grant of its own: `alarms.due` reads the alarms of everybody, `managed-collections` writes collections that belong to the plugin and that people can only read.
-- With the role `busy` the core hides title and details before the plugin sees them.
+- All functions act for the current person with that person's rights.
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
 - `join` and `join-call` return a ticket only the component `CallRoom` can redeem. The plugin sees no address, key or media.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
 - `store.picture` fetches only an address that occurs in that message and only while a person looks at it. Mail needs no access to the internet for it.
 - Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only in a visit of a person, is audited and limited.
-- The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
+- The core publishes events and `live` changes with subjects of its own, such as `matrix.room` and `mail.mailbox`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
 ## Additions to interfaces that exist
 
@@ -68,3 +66,20 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types` and `transactions` need no grant and are not listed for approval.
+
+## Calendars and address books
+
+Built: `collections` and `scheduling` in `crates/platform/wit`, both in `acloud:platform`. The core stays the only store; CalDAV and CardDAV work with or without a plugin.
+
+- Both act for the signed-in person only. A job or an event handler gets `denied`.
+- A write names the `etag` it saw. A `put` without one means the object must not exist. Whoever wrote in between, a phone or another page, causes `conflict`; nothing is overwritten. One `apply` is one transaction of at most 200 operations. It does not belong to a `sql` transaction of the plugin.
+- Invitations are sent by the core, the same way as for a sync client. `respond` answers the whole series.
+- Private events of others are missing and confidential or busy-only ones say `Busy`, everywhere. Lists by name, text and label hold only public objects of others.
+- `entries` is sorted by name and filtered by text or label; load the rows shown with `get`. A page holds at most 512 KiB of data; an object above 900 KiB comes with empty `data`.
+- `collection.changed` of source `platform` tells a subscriber that a collection or its shares changed, whoever wrote. It carries the subject `calendar` or `address-book` with its id and is coalesced while it waits. The handler calls `live.changed` so that open pages load again.
+- `between` takes at most 14 months and reports an object with 1000 occurrences or more in `truncated`.
+
+Limits of this version:
+
+- A calendar subscribed to a feed lives in the tables of the Calendar plugin. It is shown beside the calendars and does not sync to phones.
+- There is no undo in the port. A plugin writes the earlier data again with the new `etag`.

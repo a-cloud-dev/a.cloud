@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use calcard::common::timezone::Tz;
 use calcard::icalendar::dates::TimeOrDelta;
 use calcard::icalendar::{ICalendar, ICalendarComponentType, ICalendarProperty};
@@ -8,6 +10,8 @@ pub const INDEX_LIMIT: usize = 2048;
 pub const QUERY_BUDGET: usize = 200_000;
 pub const PER_OBJECT_LIMIT: usize = 20_000;
 const MAX_SEARCH_TEXT: usize = 1024;
+pub(crate) const MAX_TITLE: usize = 200;
+pub(crate) const MAX_CATEGORIES: usize = 50;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Extracted {
@@ -18,6 +22,8 @@ pub struct Extracted {
     pub is_recurring: bool,
     pub class: String,
     pub search_text: String,
+    pub title: String,
+    pub categories: Vec<String>,
 }
 
 fn invalid(reason: &str) -> Error {
@@ -120,6 +126,44 @@ fn search_text(calendar: &ICalendar) -> String {
     text.to_lowercase().chars().take(MAX_SEARCH_TEXT).collect()
 }
 
+fn title(calendar: &ICalendar) -> String {
+    let mains = || {
+        calendar
+            .components
+            .iter()
+            .filter(|component| main_component_name(&component.component_type).is_some())
+    };
+    mains()
+        .find(|component| {
+            !component
+                .entries
+                .iter()
+                .any(|entry| entry.name == ICalendarProperty::RecurrenceId)
+        })
+        .or_else(|| mains().next())
+        .into_iter()
+        .flat_map(|component| component.entries.iter())
+        .find(|entry| entry.name == ICalendarProperty::Summary)
+        .and_then(|entry| entry.values.first())
+        .and_then(|value| value.as_text())
+        .map(|text| text.chars().take(MAX_TITLE).collect())
+        .unwrap_or_default()
+}
+
+fn categories(calendar: &ICalendar) -> Vec<String> {
+    let found: BTreeSet<String> = calendar
+        .components
+        .iter()
+        .flat_map(|component| component.entries.iter())
+        .filter(|entry| entry.name == ICalendarProperty::Categories)
+        .flat_map(|entry| entry.values.iter())
+        .filter_map(|value| value.as_text())
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+        .collect();
+    found.into_iter().take(MAX_CATEGORIES).collect()
+}
+
 fn span(calendar: &ICalendar, limit: usize) -> Result<(Option<i64>, Option<i64>, bool)> {
     let expanded = calendar.expand_dates(Tz::UTC, limit);
     if !expanded.errors.is_empty() {
@@ -156,6 +200,8 @@ pub fn extract(data: &str) -> Result<Extracted> {
         is_recurring: recurring,
         class: class_of(&calendar),
         search_text: search_text(&calendar),
+        title: title(&calendar),
+        categories: categories(&calendar),
     })
 }
 

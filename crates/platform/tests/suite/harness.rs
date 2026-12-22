@@ -3,7 +3,7 @@ use acloud_core::testing::plugin_store as store;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
+use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
@@ -24,12 +24,13 @@ use sqlx::{Connection, PgConnection};
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
+pub use crate::vault::TestVault;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 12] = [
+pub const INTERFACES: [&str; 14] = [
     "identity",
     "authorization",
     "sql",
@@ -42,23 +43,18 @@ pub const INTERFACES: [&str; 12] = [
     "search",
     "live",
     "blobs",
+    "collections",
+    "scheduling",
+];
+
+const SUBSCRIBED: [(&str, &str); 3] = [
+    ("notes", "page.saved"),
+    ("platform", "person.removed"),
+    ("platform", "collection.changed"),
 ];
 
 pub fn database_url() -> String {
     std::env::var("DATABASE_URL").unwrap()
-}
-
-pub struct TestVault;
-
-impl SecretVault for TestVault {
-    fn seal(&self, plain: &str) -> Result<String, VaultError> {
-        Ok(format!("test:{}", plain.chars().rev().collect::<String>()))
-    }
-
-    fn open(&self, sealed: &str) -> Result<String, VaultError> {
-        let reversed = sealed.strip_prefix("test:").ok_or(VaultError)?;
-        Ok(reversed.chars().rev().collect())
-    }
 }
 
 struct EntryOnly;
@@ -174,8 +170,7 @@ fn manifest() -> serde_json::Value {
         .collect();
     json!({
         "capabilities": {"scopes": scopes},
-        "subscriptions": [{"source": "notes", "name": "page.saved"},
-            {"source": "platform", "name": "person.removed"}],
+        "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
@@ -245,7 +240,7 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
 async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
-        for (source, name) in [("notes", "page.saved"), ("platform", "person.removed")] {
+        for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             plugins
                 .set_component_subscription(SCOPE, &approved, None)

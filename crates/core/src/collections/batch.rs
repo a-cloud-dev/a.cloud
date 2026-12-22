@@ -1,6 +1,7 @@
 use sqlx::{Postgres, Transaction};
 
-use super::objects::{Object, prepare, record};
+use super::objects::{Object, record};
+use super::prepared::prepare;
 use super::{Collection, Collections, Kind, MAX_OBJECTS};
 use crate::files::Condition;
 use crate::secret::{fresh_etag, unix_now};
@@ -54,7 +55,7 @@ fn check_condition(condition: &Condition, existing: Option<&Object>) -> Result<(
     }
 }
 
-pub(super) async fn write_in(
+pub(crate) async fn write_in(
     tx: &mut Transaction<'_, Postgres>,
     collection: &Collection,
     kind: Kind,
@@ -98,13 +99,15 @@ pub(super) async fn write_in(
         .bind(&prepared.search_text)
         .bind(unix_now())
         .bind(&prepared.class)
+        .bind(&prepared.title)
+        .bind(&prepared.categories)
         .fetch_one(&mut **tx)
         .await?;
-    record(tx, collection.id, uri, false).await?;
+    record(tx, collection.id, uri, &prepared.uid, false).await?;
     Ok((existing, object))
 }
 
-pub(super) async fn remove_in(
+pub(crate) async fn remove_in(
     tx: &mut Transaction<'_, Postgres>,
     collection: &Collection,
     uri: &str,
@@ -121,7 +124,7 @@ pub(super) async fn remove_in(
         .bind(uri)
         .execute(&mut **tx)
         .await?;
-    record(tx, collection.id, uri, true).await?;
+    record(tx, collection.id, uri, &existing.uid, true).await?;
     Ok(existing)
 }
 

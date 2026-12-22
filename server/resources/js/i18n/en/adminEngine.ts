@@ -101,6 +101,8 @@ export const enAdminEngine = {
   'admin.engine.cap.platformSearch': 'Show its content in the search',
   'admin.engine.cap.platformLive': 'Update open pages',
   'admin.engine.cap.platformBlobs': 'Keep files of its own',
+  'admin.engine.cap.platformCollections': 'Work with calendars and address books',
+  'admin.engine.cap.platformScheduling': 'Answer invitations and find free times',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
   'admin.engine.unsupported': 'Not supported',
   'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',
