@@ -18,7 +18,7 @@ const BAR_HEIGHT = 62
 type ToolProps = { icon: LucideIcon | ReactElement; label: string; pressed?: boolean; disabled?: boolean; onClick: () => void }
 
 function Tool({ icon, ...rest }: ToolProps) {
-  return <ToolbarButton tabIndex={-1} icon={<>{glyph(icon, 18)}</>} {...rest} />
+  return <ToolbarButton tabIndex={-1} icon={<>{glyph(icon, 16)}</>} {...rest} />
 }
 
 export function TableBar({ engine, layout }: { engine: TextEngine; layout: TableLayout }) {

@@ -7,7 +7,6 @@ import { Card } from '@/ui/Card'
 import { Empty } from '@/ui/Empty'
 import { TextField } from '@/ui/Fields'
 import { Page } from '@/ui/Page'
-import { TableCard } from '@/ui/TableCard'
 import { ROW_CLASS } from '@/ui/Toolbar'
 import { useListKeys } from '@/ui/hooks/useListKeys'
 import { StatusChip } from '@/ui/kit'
@@ -52,7 +51,7 @@ export function AuditView({ page, settings }: Props) {
       {page.events.length === 0 ? (
         <Empty layout="note" title={t('audit.none')} />
       ) : (
-        <TableCard>
+        <Card flush>
           <Table aria-label={t('audit.title')}>
             <TableHeader>
               <TableRow>
@@ -69,7 +68,7 @@ export function AuditView({ page, settings }: Props) {
               ))}
             </TableBody>
           </Table>
-        </TableCard>
+        </Card>
       )}
       {page.hasMore && last ? (
         <div className="mt-3">

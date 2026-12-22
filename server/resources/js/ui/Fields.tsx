@@ -37,7 +37,7 @@ export function TextField({ label, error, helper, trailing, filled, className, i
       <label htmlFor={inputId} className={filled ? 'sr-only' : labelClass}>
         {label}
       </label>
-      <div className={cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25', error && 'border-destructive')}>
+      <div className={cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', error && 'border-destructive')}>
         <input
           id={inputId}
           type={type}
@@ -94,7 +94,7 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
   const valueId = useId()
   const shown = choices.find((choice) => choice.value === current)
   return (
-    <div data-slot="field" className="flex w-full flex-col gap-1 [&>[data-slot=menu-trigger]]:w-full">
+    <div data-slot="field" className="flex w-full flex-col gap-1">
       <span id={labelId} className={hideLabel ? 'sr-only' : labelClass}>
         {label}
       </span>
@@ -103,8 +103,8 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
         restoreFocus={false}
         trigger={
           <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
-            <span id={valueId} className="min-w-0 truncate">{shown?.label ?? ' '}</span>
-            <Icon icon={ChevronDownIcon} size={16} className="text-muted-foreground" />
+            <span id={valueId} className="min-w-0 truncate">{shown?.label ?? ' '}</span>
+            <Icon icon={ChevronDownIcon} size={14} className="text-subtle" />
           </button>
         }
         entries={choices.map((choice) => ({

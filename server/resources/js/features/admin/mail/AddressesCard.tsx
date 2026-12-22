@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { MailAddressView, MailDomainView, Person } from '@/types/api'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { ConfirmRow } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { Toolbar } from '@/ui/Toolbar'
 import { Tag } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
@@ -51,7 +51,7 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
       {shown.length === 0 ? (
         <Empty layout="note" title={t('admin.mail.address.empty')}>{domains.length === 0 ? t('admin.mail.address.needDomain') : t('admin.mail.address.emptyBody')}</Empty>
       ) : (
-        <TableCard>
+      <Card flush>
           <Table aria-label={t('admin.mail.address.title')}>
             <TableHeader>
               <TableRow>
@@ -63,7 +63,8 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
             </TableHeader>
             <TableBody>
               {shown.map((address) => (
-                <TableRow key={address.id}>
+                <Fragment key={address.id}>
+                <TableRow>
                   <TableCell className="text-base">{address.address}</TableCell>
                   <TableCell className="text-muted-foreground">{address.userName}</TableCell>
                   <TableCell>{address.kind === 'primary' ? <Tag strong>{t('admin.mail.address.primary')}</Tag> : <Tag>{t('admin.mail.address.alias')}</Tag>}</TableCell>
@@ -71,22 +72,24 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
                     <IconButton small icon={Trash2Icon} label={t('admin.mail.address.remove', { address: address.address })} onClick={() => setRemoving(address)} />
                   </TableCell>
                 </TableRow>
+                {removing?.id === address.id ? (
+                  <ConfirmRow
+                    columns={4}
+                    title={t('admin.mail.address.removeTitle', { address: address.address })}
+                    description={t('admin.mail.address.removeBody')}
+                    confirmLabel={t('admin.mail.address.removeConfirm')}
+                    cancelLabel={t('common.cancel')}
+                    onConfirm={() => void remove(address)}
+                    onCancel={() => setRemoving(null)}
+                  />
+                ) : null}
+                </Fragment>
               ))}
             </TableBody>
           </Table>
-        </TableCard>
+        </Card>
       )}
       {adding ? <AddressDialog domains={domains} people={people} fixed={person} onClose={() => setAdding(false)} /> : null}
-      {removing ? (
-        <ConfirmDialog
-          title={t('admin.mail.address.removeTitle', { address: removing.address })}
-          description={t('admin.mail.address.removeBody')}
-          confirmLabel={t('admin.mail.address.removeConfirm')}
-          cancelLabel={t('common.cancel')}
-          onConfirm={() => void remove(removing)}
-          onCancel={() => setRemoving(null)}
-        />
-      ) : null}
     </section>
   )
 }

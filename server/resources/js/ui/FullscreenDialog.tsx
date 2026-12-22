@@ -1,6 +1,6 @@
 import type { KeyboardEventHandler, ReactNode } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import { keepLegacyPopups } from './shadcn/legacy'
+import { keepOpenOnToast } from './shadcn/toasts'
 
 export function FullscreenDialog({ label, onClose, onKeyDown, children }: { label: string; onClose: () => void; onKeyDown?: KeyboardEventHandler; children: ReactNode }) {
   return (
@@ -11,7 +11,7 @@ export function FullscreenDialog({ label, onClose, onKeyDown, children }: { labe
           aria-label={label}
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
-          onInteractOutside={keepLegacyPopups}
+          onInteractOutside={keepOpenOnToast}
           className="fixed inset-0 z-1300 flex flex-col overflow-y-auto bg-black text-white outline-none"
         >
           <DialogPrimitive.Title className="sr-only">{label}</DialogPrimitive.Title>

@@ -28,8 +28,10 @@ test('the file list is usable with the keyboard alone', async ({ page }) => {
 
 test('the search box opens with the slash key and the command palette-free path works', async ({ page }) => {
   await page.goto('/files')
-  await page.keyboard.press('/')
-  await expect(page.getByRole('combobox', { name: 'Search in files' })).toBeFocused()
+  await expect(async () => {
+    await page.keyboard.press('/')
+    await expect(page.getByRole('combobox', { name: 'Search in files' })).toBeFocused({ timeout: 1000 })
+  }).toPass()
   await page.keyboard.type('zzz-nothing')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/files\/search\?q=zzz-nothing/)

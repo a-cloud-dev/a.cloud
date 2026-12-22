@@ -22,6 +22,8 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 - `ui/shadcn/` holds the primitives. Only `ui/` may import `radix-ui`, `cmdk`, `sonner` and `cva`.
 - `ui/` holds the components features use. Their props are listed below. A missing component is added here, once, not built inside a feature.
 - Features compose `ui/` components and Tailwind layout classes (flex, grid, gap, padding from the scale). They carry no visual style of their own.
+- A button shows one icon: in front, or a chevron behind when it opens something, never both. The types do not allow two.
+- A button takes no `className` in a feature. Its look comes from props, its place from the parent. Icons are passed as `icon={PlusIcon}`, so the button draws every one in the same size and stroke. ESLint enforces both, and bans `[&_svg]:…` selectors that restyle another component.
 
 ## Components
 
@@ -29,20 +31,29 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 
 | Area | Component | Props |
 | --- | --- | --- |
-| Buttons | `Button` | `variant` (one of `filled`, `outlined`, `text`, `quiet`, `neutral`, `tonal`, `danger`, `raised`, `fab`), `icon`, `endIcon`, `compact`, `block`, `align`, `href`, `download`, `target`, and every button prop |
-| | `IconButton` | `icon`, `label`, `small`, `filled`, `tip`, `tipAlign` |
+| Buttons | `Button` | `variant` (one of `filled`, `outlined`, `text`, `quiet`, `neutral`, `tonal`, `danger`, `raised`, `fab`, `name`, `field`), `tone` (`default`, `muted`, `accent`, `danger`), `icon`, `endIcon`, `compact`, `large`, `block`, `square`, `wrap`, `flush`, `align`, `href`, `download`, `target`, and every button prop |
+| | `IconButton` | `icon`, `label`, `small`, `filled`, `tone` (`default`, `accent`, `favorite`), `tip`, `tipAlign` |
 | | `IconLink` | `href`, `icon`, `label`, `download`, `target` |
 | | `Tip` (new) | `label`, `side`, `align`, `children` |
 | | `RowButton` (new) | every button prop |
 | | `ToolbarButton` | `icon`, `label`, `shortcut`, `pressed`, `menu`, `text`, `width` |
-| Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `children` |
+| | `SplitAction` | `icon`, `label`, `disabled`, `onClick`, `menuLabel`, `entries` |
+| | `StarButton`, `SortButton`, `ExpandButton`, `HotspotButton` | One button per state that apps share: favourite, sorted column, open row, area on a page |
+| | `PreviewButton` | `selected`, `layout` (`column`, `row`, `card`), and every button prop. Pages, slides and pictures to choose from |
+| | `MediaButton` | `label`, `onClick`, `children`. A picture that opens |
+| Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `secondary`, `children` |
 | | `DialogActions` | |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
-| | `Surface` | `open`, `anchor`, `position`, `width`, `onClose`, `placement`, `padding`, `label`, `restoreFocus`, `rounded` |
+| Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`), `restoreFocus`, `role`, `label` |
+| In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `cancelLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |
+| | `ConfirmRow` | the same with `columns`, as a row of a table |
+| | `NameField` | `label`, `initial`, `placeholder`, `icon`, `selectTo`, `creates`, `saveLabel`, `cancelLabel`, `onSave` (returns the text of an error), `onCancel` |
+| Tabs | `Tabs`, `TabPanel` | `value`, `tabs`, `onChange`, `label`, `height` (`dense`, `row`, `toolbar`, `fill`), `divided`, `stretch`, `fill`, `leading`, `renderTab` |
 | Menus | `Menu` | `trigger`, `entries`, `align`, `side`, `open`, `onOpenChange`, `restoreFocus` |
 | | `ContextMenu` | `children`, `entries`, `onOpen`, `disabled` |
 | | Menu entry | an item, a separator, a heading or a node. An item takes `label`, `icon`, `description`, `shortcut`, `checked`, `selected`, `danger`, `disabled`, `submenu`, `onHighlight` and `onSelect` |
 | Fields | `TextField` | `label` (shown above the field), `error`, `helper`, `trailing`, `filled`, and every input prop |
+| | `FieldRow` | `action`, `children`. A field and the button that belongs to it, on one line |
 | | `SelectField` | `label`, `value`, `defaultValue`, `name`, `disabled`, `onChange`, `children` as `<option>` |
 | | `Select` | `label`, `value`, `options`, `onChange`, `onHighlight`, `width`, `field`, `pill`, `property` |
 | | `Switch` | `checked`, `onChange`, `label`, `disabled` |
@@ -73,9 +84,9 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `StatusChip` | `label`, `signal`, `tone`, `icon`, `href`, `title` |
 | | `TagChip` | `label`, `selected`, `onClick`, `onDelete` |
 | | `ToggleChip` | `label`, `pressed`, `onChange` |
-| | `FilterChip` | `label`, `icon`, `value`, `entries`, `onClear` |
+| | `FilterChip` | `label`, `value`, `entries`, `onClear` |
 
-The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS`, `AVATAR_SIGNALS` and `APP_SIGNALS`.
+The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS` and `AVATAR_SIGNALS`.
 
 ## Content security policy
 
@@ -97,14 +108,26 @@ The theme folder `ui/theme` holds only `tokens.ts` (sizes in pixels for the few 
 | Loading placeholders | `Skeleton` (one bar, or `rows` for a busy status block) |
 | Notices and undo toasts | `notify` and `notifyError` from `ui/hooks/snackbar`, shown by sonner; `useNotice` fires one from state |
 | One of several options as radios | `RadioList` (`label` may be a node; options take `hint` and `disabled`) |
-| One of several options as a segmented control | `SegmentedControl` (`items`, `block`, optional `shortcut` tooltips) |
+| One of several options as a segmented control | `SegmentedControl` (`items`, `block`, `iconOnly`, optional `shortcut` tooltips) |
 | Toggle buttons in a bordered group | `ChoiceGroup` |
 | Choose several from a list | `MultiSelectField` |
 | Type to filter one option | `Combobox` |
 | Keyboard navigation of rows | `useListKeys(searchSelector?, rows?)` |
-| Popups anchored to a rectangle | `FloatingBar` (toolbar) and `SuggestList` (suggestions), both on Radix Popover and never taking focus |
+| Anything that floats at an element, a rectangle or a point | `Popover`; `FloatingToolbar`, `SuggestMenu` and the pickers are built on it |
+| A row in a list of choices | `Option`, in `Combobox`, `MultiSelectField`, `SuggestMenu` and `InputSuggestions` |
+| A colour button with its palette | `ColorButton` |
+| Tabs | `Tabs`, or `TabLinks` for pages with an address |
+| The mark of an app | `AppMark`. A plugin brings its own picture, `apps/icons.tsx` holds only those of the core |
+| An entry of a side list that acts instead of leading somewhere | `NavAction` |
+| A level or a share | `ProgressBar tone="meter"` |
+| Asking before something final | `InlineConfirm`; `ConfirmDialog` only when the question concerns the whole page |
+| Naming or renaming | `NameField` |
+| A bordered surface with a table, a list or text | `Card` (`flush` without padding, `footer` for paging) |
+| A titled part of a page | `Section` (`framed`, `collapsible`, `divided`) |
+| A removable, clickable or counted label | `TagChip`; `Tag` and `StatusChip` only show something. All three share one shape in `ui/kit/chip.ts` |
+| Choose one file from the computer | `FileButton` (`variant` is `outlined` or `icon`); `FilePicker` alone when a menu entry opens it |
 
-Also in `ui/kit`: `DisclosureSection`, `GridPicker`, `SplitButton`, `Stepper`, `TileButton`, `ColorPicker`.
+Also in `ui/kit`: `GridPicker`, `Stepper`, `ColorPicker`.
 
 ## Migrating a feature
 

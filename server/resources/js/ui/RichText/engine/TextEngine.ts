@@ -149,9 +149,13 @@ export class TextEngine {
     })
   }
 
+  focus(): void {
+    if (this.view && !this.view.hasFocus()) this.view.focus()
+  }
+
   exec(command: Command): boolean {
     const ran = command(this.state, (tr) => this.apply(tr), this.view ?? undefined)
-    if (this.view && !this.view.hasFocus()) this.view.focus()
+    this.focus()
     return ran
   }
 

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from './shadcn/utils'
 
-type Props = { title?: string; description?: string; actions?: ReactNode; children?: ReactNode; label?: string; flush?: boolean; className?: string }
+type Props = { title?: string; description?: string; actions?: ReactNode; children?: ReactNode; label?: string; flush?: boolean; footer?: ReactNode; className?: string }
 
-export function Card({ title, description, actions, children, label, flush = false, className }: Props) {
+export function Card({ title, description, actions, children, label, flush = false, footer, className }: Props) {
   return (
     <section data-slot="card" aria-label={label ?? title} className={cn('min-w-0 rounded-md border border-border bg-background', className)}>
       {title || actions ? (
@@ -15,7 +15,8 @@ export function Card({ title, description, actions, children, label, flush = fal
           {actions}
         </header>
       ) : null}
-      {children ? <div className={cn(flush ? 'pt-2' : 'grid gap-3 p-4', title || actions ? 'pt-3' : '')}>{children}</div> : null}
+      {children ? <div className={cn('min-w-0', flush ? 'overflow-hidden rounded-md' : 'grid gap-3 p-4', (title || actions) && 'pt-3')}>{children}</div> : null}
+      {footer ? <footer className="flex min-h-toolbar items-center justify-end gap-2 border-t border-border px-3">{footer}</footer> : null}
     </section>
   )
 }

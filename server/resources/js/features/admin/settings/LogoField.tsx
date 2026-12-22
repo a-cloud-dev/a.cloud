@@ -4,7 +4,7 @@ import { sendPicture } from '@/http/picture'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
-import { PictureButton } from '@/ui/PictureButton'
+import { FileButton } from '@/ui/FileButton'
 import { SettingRow } from '@/ui/SettingRow'
 import { notify } from '@/ui/hooks/snackbar'
 import { ImageIcon } from 'lucide-react'
@@ -33,7 +33,7 @@ export function LogoField({ version }: { version: number | null }) {
       <SettingRow title={t('admin.settings.logo')} description={version === null ? t('admin.settings.logoNone') : t('admin.settings.logoBody')}>
         <span className="flex items-center gap-2">
           {version === null ? null : <img src={`/instance/logo?v=${version}`} alt="" className="size-8 rounded-sm border border-border object-contain" />}
-          <PictureButton icon={ImageIcon} accept="image/png,image/jpeg,image/webp" disabled={state.busy} label={version === null ? t('admin.settings.logoChoose') : t('admin.settings.logoReplace')} onPick={(file) => void upload(file)} />
+          <FileButton icon={ImageIcon} accept="image/png,image/jpeg,image/webp" disabled={state.busy} label={version === null ? t('admin.settings.logoChoose') : t('admin.settings.logoReplace')} onPick={(file) => void upload(file)} />
           {version === null ? null : (
             <Button variant="quiet" onClick={remove}>
               {t('admin.settings.logoRemove')}

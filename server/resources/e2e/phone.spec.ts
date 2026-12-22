@@ -14,7 +14,7 @@ test('on a phone: browse, open a file, select and trash with undo', async ({ pag
   await expect(row(page, /notes\.txt/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, /notes\.txt/)).toBeVisible()
-  await page.getByRole('button', { name: 'Grid layout' }).click()
+  await page.getByRole('radio', { name: 'Grid layout' }).click()
   await expect(page.getByRole('gridcell', { name: /photo\.png/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })

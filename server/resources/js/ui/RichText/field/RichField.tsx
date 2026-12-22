@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { LinkIcon } from 'lucide-react'
 import type { DocNode } from '../model/wire'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
 import { RowButton } from '../../kit'
 import { cn } from '../../cn'
-import { askText } from '../../hooks/prompt'
+import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
@@ -57,6 +58,7 @@ function Reading({ value, labels, lang, onEdit, readOnly, media }: { value: DocN
 function Editing({ value, labels, lang, source, onDone, onSave, media }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; media: Props['media'] }) {
   const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, media }))
   const [busy, setBusy] = useState(false)
+  const [linking, setLinking] = useState(false)
   const save = async () => {
     const doc = engine.model().doc
     setBusy(true)
@@ -72,9 +74,14 @@ function Editing({ value, labels, lang, source, onDone, onSave, media }: { value
       <Surface engine={engine} />
     </div>
   )
-  const link = () => {
-    const href = askText(labels.linkPrompt, 'https://')
-    if (href !== null) engine.exec(setLink(href.trim() === '' ? null : href.trim()))
+  const link = (href: string | null) => {
+    setLinking(false)
+    engine.exec(setLink(href))
+    engine.focus()
+  }
+  const leaveLink = () => {
+    setLinking(false)
+    engine.focus()
   }
   return (
     <Frame
@@ -85,7 +92,12 @@ function Editing({ value, labels, lang, source, onDone, onSave, media }: { value
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save()
       }}
     >
-      <CompactToolbar engine={engine} labels={labels} onLink={link} />
+      <CompactToolbar engine={engine} labels={labels} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
+      {linking ? (
+        <div className="flex border-b border-border px-2 py-1">
+          <NameField icon={LinkIcon} label={labels.linkPrompt} initial="https://" selectTo={0} saveLabel={labels.save} cancelLabel={labels.cancel} onSave={link} onCancel={leaveLink} />
+        </div>
+      ) : null}
       {source ? <Suggestions engine={engine} source={source}>{body}</Suggestions> : body}
       <div className="flex items-center gap-2 px-2 pb-2">
         <Button variant="filled" compact onClick={() => void save()} disabled={busy}>{labels.save}</Button>

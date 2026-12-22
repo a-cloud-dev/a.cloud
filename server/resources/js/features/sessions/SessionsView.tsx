@@ -6,7 +6,7 @@ import { useFormat, useT } from '@/i18n'
 import { deviceLabel, isMobileDevice } from '@/i18n/device'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
 import { StatusChip } from '@/ui/kit'
 import { MonitorIcon, MonitorSmartphoneIcon, SmartphoneIcon } from 'lucide-react'
@@ -29,6 +29,16 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
           </Button>
         }
       >
+        {ask === 'others' ? (
+          <InlineConfirm
+            title={t('sessions.confirmOthers.title')}
+            description={t('sessions.confirmOthers.body')}
+            confirmLabel={t('sessions.endOthers')}
+            cancelLabel={t('common.cancel')}
+            onCancel={() => setAsk(null)}
+            onConfirm={() => router.delete('/account/sessions', { preserveScroll: true, onFinish: () => setAsk(null) })}
+          />
+        ) : null}
         <List plain label={t('sessions.browsers')}>
           {sessions.map((session) => (
             <Item
@@ -57,6 +67,16 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
           </Button>
         }
       >
+        {ask === 'apps' ? (
+          <InlineConfirm
+            title={t('sessions.confirmApps.title')}
+            description={t('sessions.confirmApps.body')}
+            confirmLabel={t('sessions.endAllApps')}
+            cancelLabel={t('common.cancel')}
+            onCancel={() => setAsk(null)}
+            onConfirm={() => router.delete('/account/apps', { preserveScroll: true, onFinish: () => setAsk(null) })}
+          />
+        ) : null}
         {apps.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('sessions.noApps')}</p>
         ) : (
@@ -77,18 +97,6 @@ export function SessionsView({ sessions, apps }: { sessions: SessionView[]; apps
           </List>
         )}
       </Card>
-      {ask ? (
-        <ConfirmDialog
-          title={t(ask === 'others' ? 'sessions.confirmOthers.title' : 'sessions.confirmApps.title')}
-          description={t(ask === 'others' ? 'sessions.confirmOthers.body' : 'sessions.confirmApps.body')}
-          confirmLabel={t(ask === 'others' ? 'sessions.endOthers' : 'sessions.endAllApps')}
-          cancelLabel={t('common.cancel')}
-          onCancel={() => setAsk(null)}
-          onConfirm={() => {
-            router.delete(ask === 'others' ? '/account/sessions' : '/account/apps', { preserveScroll: true, onFinish: () => setAsk(null) })
-          }}
-        />
-      ) : null}
     </AccountPage>
   )
 }

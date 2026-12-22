@@ -59,7 +59,7 @@ export function Notifications() {
       onOpenChange={setOpen}
       align="end"
       size="panel"
-      flush
+      padding="none"
       label={t('shell.notifications')}
       trigger={<IconButton icon={BellIcon} label={label} dot={unread > 0} />}
     >

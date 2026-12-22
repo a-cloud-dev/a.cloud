@@ -1,6 +1,6 @@
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import type { Rect } from '../../Floating'
+import type { Rect } from '../../Popover'
 
 type TriggerKind = 'slash' | 'mention' | 'page'
 

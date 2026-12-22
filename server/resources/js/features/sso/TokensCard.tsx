@@ -4,7 +4,7 @@ import type { TokenUsageView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/hooks/snackbar'
 import { KeyRoundIcon } from 'lucide-react'
@@ -37,11 +37,11 @@ export function TokensCard({ users }: { users: TokenUsageView[] }) {
                   {t('admin.security.revoke')}
                 </Button>
               }
+              below={target?.id === user.id ? <InlineConfirm title={t('admin.security.revokeTitle', { name: target.displayName })} description={t('admin.security.revokeBody')} confirmLabel={t('admin.security.revoke')} cancelLabel={t('common.cancel')} onConfirm={() => revoke(target)} onCancel={() => setTarget(null)} /> : null}
             />
           ))}
         </List>
       )}
-      {target ? <ConfirmDialog title={t('admin.security.revokeTitle', { name: target.displayName })} description={t('admin.security.revokeBody')} confirmLabel={t('admin.security.revoke')} cancelLabel={t('common.cancel')} onConfirm={() => revoke(target)} onCancel={() => setTarget(null)} /> : null}
     </Card>
   )
 }

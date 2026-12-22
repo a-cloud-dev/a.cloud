@@ -3,7 +3,8 @@ import type { Node as PmNode } from 'prosemirror-model'
 import { TableIcon } from 'lucide-react'
 import { Icon } from '../../Icon'
 import { useLabels, type RichTextLabel } from '../labels'
-import { Gallery, Surface, ToolbarButton } from '../../kit'
+import { Gallery, ToolbarButton } from '../../kit'
+import { Popover } from '../../Popover'
 import type { TextEngine } from '../engine/TextEngine'
 import { TableSample } from './TableSample'
 import { applyTemplate, TABLE_TEMPLATES } from './templates'
@@ -43,7 +44,7 @@ export function TableStylePicker({ engine }: { engine: TextEngine }) {
           if (found) setOpen({ anchor: event.currentTarget, snapshot: found.node })
         }}
       />
-      <Surface open={open !== null} anchor={open?.anchor ?? null} onClose={close} label={t('table.styles')} restoreFocus={false}>
+      <Popover target={open?.anchor ?? null} onOpenChange={close} label={t('table.styles')} restoreFocus={false}>
         <Gallery
           columns={3}
           items={TABLE_TEMPLATES.map((template) => ({ id: template.id, label: t(NAMES[template.id] ?? 'table.style.plain'), preview: <TableSample template={template} /> }))}
@@ -59,7 +60,7 @@ export function TableStylePicker({ engine }: { engine: TextEngine }) {
             if (template) void engine.exec(applyTemplate(template))
           }}
         />
-      </Surface>
+      </Popover>
     </>
   )
 }

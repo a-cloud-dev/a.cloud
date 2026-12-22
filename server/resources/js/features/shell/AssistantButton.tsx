@@ -14,7 +14,7 @@ export function AssistantButton() {
       icon={SparklesIcon}
       label={t('shell.ai.open')}
       aria-pressed={open}
-      className={open ? 'bg-accent text-primary' : 'text-primary'}
+      tone="accent"
       onClick={() => setAssistantOpen(!open)}
     />
   )

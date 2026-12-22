@@ -5,7 +5,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { CopyField } from '@/ui/CopyField'
-import { Dialog } from '@/ui/Dialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { StatusChip } from '@/ui/kit'
 import { PencilIcon } from 'lucide-react'
 
@@ -31,19 +31,13 @@ export function ProviderCard({ provider, onEdit }: { provider: ProviderView; onE
         <Button onClick={() => setRemoving(true)}>{t('admin.sso.delete')}</Button>
       </footer>
       {removing ? (
-        <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : setRemoving(false))}
+        <InlineConfirm
           title={t('admin.sso.deleteTitle', { name: provider.label })}
           description={t('admin.sso.deleteBody')}
-          actions={
-            <>
-              <Button onClick={() => setRemoving(false)}>{t('common.cancel')}</Button>
-              <Button variant="danger" onClick={() => router.delete(`/admin/sso/providers/${provider.id}`, { preserveScroll: true, onSuccess: () => setRemoving(false) })}>
-                {t('admin.sso.delete')}
-              </Button>
-            </>
-          }
+          confirmLabel={t('admin.sso.delete')}
+          cancelLabel={t('common.cancel')}
+          onCancel={() => setRemoving(false)}
+          onConfirm={() => router.delete(`/admin/sso/providers/${provider.id}`, { preserveScroll: true, onSuccess: () => setRemoving(false) })}
         />
       ) : null}
     </Card>

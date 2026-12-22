@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Button, IconButton } from '@/ui/Button'
-import { ToolbarButton } from '@/ui/kit'
 import { useT } from '@/i18n'
 import { Menu } from '@/ui/Menu'
+import { SegmentedControl } from '@/ui/SegmentedControl'
 import type { SortKey, Sorting } from './viewState'
 import { ArrowDownIcon, ArrowUpIcon, InfoIcon, LayoutGridIcon, ListIcon } from 'lucide-react'
 
@@ -36,10 +36,16 @@ export function Toolbar({ lead, layout, onLayout, sorting, onSort, panelOpen, on
             entries={(['name', 'modified', 'size'] as const).map((key) => ({ id: key, label: sortLabels[key], checked: sorting.key === key, onSelect: () => onSort(key) }))}
           />
         </div>
-        <div role="group" aria-label={t('files.layout')} className="inline-flex gap-0.5 rounded-md bg-muted p-0.5">
-          <ToolbarButton icon={ListIcon} label={t('files.layout.list')} pressed={layout === 'list'} onClick={() => onLayout('list')} />
-          <ToolbarButton icon={LayoutGridIcon} label={t('files.layout.grid')} pressed={layout === 'grid'} onClick={() => onLayout('grid')} />
-        </div>
+        <SegmentedControl
+          iconOnly
+          label={t('files.layout')}
+          value={layout}
+          onChange={onLayout}
+          items={[
+            { id: 'list', icon: ListIcon, label: t('files.layout.list') },
+            { id: 'grid', icon: LayoutGridIcon, label: t('files.layout.grid') },
+          ]}
+        />
         <div className="hidden sm:block">
           <IconButton icon={InfoIcon} aria-pressed={panelOpen} label={t('files.action.details')} tipAlign="end" onClick={onTogglePanel} />
         </div>

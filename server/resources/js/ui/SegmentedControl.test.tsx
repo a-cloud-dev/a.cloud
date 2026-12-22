@@ -21,6 +21,12 @@ describe('SegmentedControl', () => {
     expect(html).not.toMatch(/aria-checked:bg-primary/)
   })
 
+  test('without visible labels every segment keeps its name', () => {
+    const html = renderToStaticMarkup(<SegmentedControl iconOnly items={items.map((item) => ({ ...item, icon: <i /> }))} value="day" onChange={() => undefined} label="View" />)
+    expect(html).toContain('aria-label="Day"')
+    expect(html).not.toContain('<span>Day</span>')
+  })
+
   test('block fills the width', () => {
     const html = renderToStaticMarkup(<SegmentedControl block items={items} value="day" onChange={() => undefined} label="View" />)
     expect(html).toContain('w-full')

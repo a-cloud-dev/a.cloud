@@ -4,7 +4,7 @@ import type { AdminSessionView, UserFactorsView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Item, List } from '@/ui/List'
 import { Properties, Property, StatusChip, Tag } from '@/ui/kit'
 import { LogOutIcon, ShieldOffIcon } from 'lucide-react'
@@ -24,13 +24,8 @@ export function FactorsCard({ id, name, factors }: { id: number; name: string; f
         <Property label={t('admin.user.passkeys')}>{t('admin.user.passkeyCount', { n: factors.passkeys })}</Property>
         <Property label={t('admin.user.recovery')}>{t('admin.user.recoveryLeft', { n: factors.recoveryRemaining })}</Property>
       </Properties>
-      <div>
-        <Button variant="outlined" icon={ShieldOffIcon} disabled={!any} onClick={() => setConfirming(true)}>
-          {t('admin.user.resetFactors')}
-        </Button>
-      </div>
       {confirming ? (
-        <ConfirmDialog
+        <InlineConfirm
           title={t('admin.user.resetFactorsTitle', { name })}
           description={t('admin.user.resetFactorsBody')}
           confirmLabel={t('admin.user.resetFactors')}
@@ -42,6 +37,11 @@ export function FactorsCard({ id, name, factors }: { id: number; name: string; f
           }}
         />
       ) : null}
+      <div>
+        <Button variant="outlined" icon={ShieldOffIcon} disabled={!any} onClick={() => setConfirming(true)}>
+          {t('admin.user.resetFactors')}
+        </Button>
+      </div>
     </Card>
   )
 }
@@ -62,6 +62,19 @@ export function SessionsCard({ id, name, sessions }: { id: number; name: string;
         ) : undefined
       }
     >
+      {confirming ? (
+        <InlineConfirm
+          title={t('admin.user.endAllTitle', { name })}
+          description={t('admin.user.endAllBody')}
+          confirmLabel={t('admin.user.endAll')}
+          cancelLabel={t('common.cancel')}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            router.delete(`/admin/users/${id}/sessions`, keep)
+            setConfirming(false)
+          }}
+        />
+      ) : null}
       {sessions.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('admin.user.noSessions')}</p>
       ) : (
@@ -81,19 +94,6 @@ export function SessionsCard({ id, name, sessions }: { id: number; name: string;
           ))}
         </List>
       )}
-      {confirming ? (
-        <ConfirmDialog
-          title={t('admin.user.endAllTitle', { name })}
-          description={t('admin.user.endAllBody')}
-          confirmLabel={t('admin.user.endAll')}
-          cancelLabel={t('common.cancel')}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => {
-            router.delete(`/admin/users/${id}/sessions`, keep)
-            setConfirming(false)
-          }}
-        />
-      ) : null}
     </Card>
   )
 }

@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import type { StorageSummaryView, StorageUserView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Card } from '@/ui/Card'
-import { Meter } from '@/ui/Meter'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { StatTile } from '@/ui/StatTile'
 import { DatabaseIcon, HardDriveIcon, Trash2Icon } from 'lucide-react'
 
@@ -16,7 +16,7 @@ function UsageRow({ user }: { user: StorageUserView }) {
       <Link href={`/admin/users?q=${encodeURIComponent(user.username)}`} className="min-w-0 flex-1 truncate text-sm no-underline hover:underline">
         {user.displayName}
       </Link>
-      {user.quota ? <Meter className="w-24 shrink-0" value={total / user.quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
+      {user.quota ? <ProgressBar tone="meter" className="w-24 shrink-0" value={total / user.quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
       <span className="w-44 shrink-0 text-right text-sm text-muted-foreground">{text}</span>
     </li>
   )

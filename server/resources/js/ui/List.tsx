@@ -22,6 +22,7 @@ type ItemProps = Content & {
   onClick?: () => void
   trailing?: ReactNode
   actions?: ReactNode
+  below?: ReactNode
   unread?: boolean
   selected?: boolean
   className?: string
@@ -44,7 +45,7 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
 }
 
 export function Item(props: ItemProps) {
-  const { href, onClick, trailing, actions, unread, selected, className } = props
+  const { href, onClick, trailing, actions, below, unread, selected, className } = props
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} />
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn('flex min-h-row min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm text-foreground', pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
@@ -60,10 +61,11 @@ export function Item(props: ItemProps) {
     <div className={classes}>{inner}</div>
   )
   return (
-    <li data-slot="item" className={cn('group/item flex min-w-0 items-center', pressable && 'hover:bg-sidebar', selected && 'bg-selected hover:bg-selected')}>
+    <li data-slot="item" className={cn('group/item flex min-w-0 items-center', below && 'flex-wrap', pressable && 'hover:bg-sidebar', selected && 'bg-selected hover:bg-selected')}>
       {main}
       {trailing ? <span className="flex shrink-0 items-center gap-1 pr-3">{trailing}</span> : null}
       {actions ? <span className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
+      {below ? <div className="w-full border-t border-border">{below}</div> : null}
     </li>
   )
 }

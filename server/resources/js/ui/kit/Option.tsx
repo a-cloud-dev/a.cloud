@@ -1,0 +1,29 @@
+import type { ReactNode } from 'react'
+import { CheckIcon } from 'lucide-react'
+import { cn } from '../shadcn/utils'
+
+type Props = { id?: string; selected: boolean; active?: boolean; checkable?: boolean; onPick: () => void; onHover?: () => void; children: ReactNode }
+
+export function Option({ id, selected, active = false, checkable = false, onPick, onHover, children }: Props) {
+  return (
+    <div
+      id={id}
+      data-slot="option"
+      role="option"
+      aria-selected={selected}
+      tabIndex={checkable ? 0 : -1}
+      onMouseDown={(event) => (checkable ? undefined : event.preventDefault())}
+      onMouseEnter={onHover}
+      onClick={onPick}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        onPick()
+      }}
+      className={cn('flex min-h-control w-full cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent', active && 'bg-accent', selected && 'font-medium')}
+    >
+      {checkable ? <span className="flex size-4 shrink-0 items-center justify-center">{selected ? <CheckIcon className="size-4" /> : null}</span> : null}
+      {children}
+    </div>
+  )
+}

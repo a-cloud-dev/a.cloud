@@ -14,7 +14,7 @@ export function BarSearch({ children }: { children?: ReactNode }) {
         <>
           <div ref={slotTarget(BAR_SLOT)} className="peer flex min-w-0 flex-1 empty:hidden" />
           <div className="hidden min-w-0 flex-1 peer-empty:flex">
-            <Button variant="outlined" icon={SearchIcon} align="start" block className="bg-background font-normal text-subtle" onClick={() => openOverlay('palette')}>
+            <Button variant="field" icon={SearchIcon} align="start" block onClick={() => openOverlay('palette')}>
               <span className="flex-1 truncate text-left">{t('shell.search.everywhere')}</span>
               <kbd className="font-sans text-xs">{isApplePlatform() ? '⌘K' : 'Ctrl K'}</kbd>
             </Button>

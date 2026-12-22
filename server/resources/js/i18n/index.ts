@@ -14,6 +14,7 @@ type Catalogue = Record<MessageKey, string>
 const catalogues: Partial<Record<Locale, Catalogue>> = {}
 const inflight: Partial<Record<Locale, Promise<Catalogue>>> = {}
 const listeners = new Set<() => void>()
+const translators = new Map<Locale, Translator>()
 let version = 0
 
 function subscribe(listener: () => void): () => void {
@@ -23,6 +24,7 @@ function subscribe(listener: () => void): () => void {
 
 function notifyLoaded() {
   version += 1
+  translators.clear()
   listeners.forEach((listener) => listener())
 }
 
@@ -109,8 +111,6 @@ export type Translator = {
   (key: MessageKey, params?: Params): string
   plural: (base: PluralKey, count: number, params?: Params) => string
 }
-
-const translators = new Map<Locale, Translator>()
 
 export function translatorFor(locale: Locale): Translator {
   const cached = translators.get(locale)

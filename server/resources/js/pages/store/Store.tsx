@@ -26,7 +26,7 @@ function Shelves({ view }: { view: StorePageView }) {
     <>
       {grouped.map(([id, cards]) =>
         cards.length === 0 ? null : (
-          <Section key={id} title={category(t, id).label} actions={<Button className="-mr-3" href={categoryHref(id)} aria-label={`${t('store.seeAll')}: ${category(t, id).label}`}>{t('store.seeAll')}</Button>}>
+          <Section key={id} title={category(t, id).label} actions={<Button flush href={categoryHref(id)} aria-label={`${t('store.seeAll')}: ${category(t, id).label}`}>{t('store.seeAll')}</Button>}>
             <AppShelf cards={cards} />
           </Section>
         ),

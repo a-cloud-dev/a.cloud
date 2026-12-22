@@ -50,13 +50,13 @@ function StorageMeter({ me }: { me: Me }) {
   const { used, quota } = me.usage
   const fraction = quota ? used / quota : 0
   return (
-    <section aria-label={t('nav.storage')} className="mx-2 mt-4 flex flex-col gap-2 border-t border-border px-1 pt-4">
-      <div className="flex items-center gap-2 text-sm font-medium">
+    <section aria-label={t('nav.storage')} className="mt-4 flex flex-col gap-2 border-t border-border px-2 pt-4">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon icon={CloudIcon} size={16} />
         {t('nav.storage')}
       </div>
       {quota ? <ProgressBar value={fraction} tone="meter" label={t('nav.storage')} /> : null}
-      <p className="text-sm text-muted-foreground">{quota ? t('nav.storageUsedOf', { used: format.bytes(used), quota: format.bytes(quota) }) : t('nav.storageUsed', { used: format.bytes(used) })}</p>
+      <p className="text-xs text-muted-foreground">{quota ? t('nav.storageUsedOf', { used: format.bytes(used), quota: format.bytes(quota) }) : t('nav.storageUsed', { used: format.bytes(used) })}</p>
     </section>
   )
 }

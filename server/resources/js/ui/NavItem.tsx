@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react'
-import { isValidElement, type DragEvent, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import { Icon, type LucideIcon } from './Icon'
 import { cn } from './shadcn/utils'
 
@@ -27,6 +27,18 @@ export const navItemClass =
   'flex h-dense w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground no-underline outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground'
 
 const INDENTS = ['', 'pl-5', 'pl-8', 'pl-11']
+
+type ActionProps = Omit<ComponentProps<'button'>, 'className' | 'type'> & { icon: LucideIcon; label: string; active?: boolean }
+
+export function NavAction({ icon, label, active = false, children, ...rest }: ActionProps) {
+  return (
+    <button type="button" data-slot="nav-item" aria-pressed={active || undefined} className={cn(navItemClass, 'cursor-pointer text-left font-normal aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground')} {...rest}>
+      <Icon icon={icon} size={16} />
+      <span className="flex-1 truncate">{label}</span>
+      {children}
+    </button>
+  )
+}
 
 export function NavItem({ href, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, trailing, indent = 0 }: Props) {
   return (

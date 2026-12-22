@@ -76,7 +76,7 @@ export function ChipInput({ label, value, onChange, suggestions, suggestionsLabe
         onKeyDown={onKeyDown}
         onBlur={() => set({ open: false })}
         inputProps={{ autoComplete: 'off', 'aria-autocomplete': 'list', 'aria-controls': shown.length > 0 ? listId : undefined, 'aria-activedescendant': shown.length > 0 ? `${listId}-${active}` : undefined }}
-        startIcon={<span className="w-12 shrink-0 -translate-y-1 text-base text-subtle">{label}</span>}
+        startIcon={<span className="w-12 shrink-0 text-base text-subtle">{label}</span>}
         endAdornment={
           action ? (
             <Button variant="text" compact onClick={action.onSelect}>

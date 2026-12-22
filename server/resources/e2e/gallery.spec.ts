@@ -94,3 +94,37 @@ for (const theme of ['light', 'dark'] as const) {
     }
   }
 }
+
+test('a name is changed in place: the stem is selected, Escape keeps the old name, an error stays at the field, a click outside saves', async ({ page }) => {
+  await page.goto('/gallery.html?lang=en')
+  const demo = page.locator('[data-demo="Name in place"]')
+  const field = demo.getByRole('textbox', { name: 'Name' })
+  await demo.getByRole('button', { name: 'report.pdf' }).click()
+  await expect(field).toBeFocused()
+  await page.keyboard.type('draft')
+  await expect(field).toHaveValue('draft.pdf')
+  await page.keyboard.press('Escape')
+  await demo.getByRole('button', { name: 'report.pdf' }).click()
+  await field.fill('taken.pdf')
+  await page.keyboard.press('Enter')
+  await expect(demo.getByRole('alert')).toHaveText('This name is taken')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await field.fill('final.pdf')
+  await page.locator('[data-demo="Tabs"] h2').click()
+  await expect(demo.getByRole('button', { name: 'final.pdf' })).toBeVisible()
+})
+
+test('a question is asked under its row, starts on Cancel and acts only when confirmed', async ({ page }) => {
+  await page.goto('/gallery.html?lang=en')
+  const demo = page.locator('[data-demo="Question in place"]')
+  const question = demo.getByRole('group', { name: 'Delete notes.txt forever?' })
+  await demo.getByRole('button', { name: 'Delete notes.txt' }).click()
+  await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(question).toHaveCount(0)
+  await demo.getByRole('button', { name: 'Delete notes.txt' }).click()
+  await question.getByRole('button', { name: 'Delete' }).click()
+  await expect(demo.getByText('notes.txt', { exact: true })).toHaveCount(0)
+  await expect(demo.getByText('plan.docx', { exact: true })).toBeVisible()
+})
