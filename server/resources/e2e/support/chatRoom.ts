@@ -20,9 +20,7 @@ export async function say(page: Page, room: string, body: string): Promise<void>
 }
 
 export async function openRoom(page: Page, room: string, query = ''): Promise<void> {
-  const refreshed = page.waitForResponse((response) => response.request().headers()['x-inertia-partial-data'] === 'chat')
   await page.goto(`/chat/${encodeURIComponent(room)}${query}`)
-  await refreshed
   await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor()
 }
 
