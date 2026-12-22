@@ -29,6 +29,49 @@ async function unreadable(page: Page): Promise<string[]> {
   return results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, 160)}`))
 }
 
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+test('rich text runs on plain data: typing, mentions, images and a table reach the value', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: BASE, viewport: { width: 1600, height: 1200 } })
+  const page = await context.newPage()
+  await page.goto('/gallery.html?lang=en')
+  const demo = page.locator('[data-demo="Rich text"]')
+  const editor = demo.locator('.ProseMirror[contenteditable="true"]')
+  const reading = demo.getByRole('region', { name: 'Reading' })
+  await expect(reading.getByRole('heading', { name: 'Launch plan' })).toBeVisible()
+  await expect(demo.getByRole('region', { name: 'Broken' }).getByRole('alert')).toHaveText('This text cannot be shown.')
+
+  await editor.locator('p').first().click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' Ask @grace')
+  await expect(page.getByRole('listbox', { name: 'Mention a person' }).getByRole('option')).toHaveText(['Grace Hopper'])
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('today')
+  await expect(editor.locator('p').first()).toHaveText('Bold ideas first. Ask Grace Hopper today')
+  await expect(reading.locator('p').first()).toHaveText('Bold ideas first. Ask Grace Hopper today')
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('/attach')
+  await expect(page.getByRole('listbox', { name: 'Insert element' }).getByRole('option')).toHaveCount(1)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('listbox', { name: 'Insert element' }).getByRole('option').click()
+  await (await chooser).setFiles({ name: 'plan.png', mimeType: 'image/png', buffer: PIXEL })
+  await expect(reading.getByRole('img', { name: 'plan.png' })).toHaveAttribute('src', /^blob:/)
+
+  await demo.getByRole('toolbar', { name: 'Formatting' }).first().getByRole('button', { name: 'Table' }).click()
+  await expect(reading.locator('table td')).toHaveCount(9)
+  await expect(demo.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  await demo.getByRole('button', { name: 'Undo' }).click()
+  await expect(reading.locator('table')).toHaveCount(0)
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`/gallery.html?theme=${theme}&lang=de`)
+    await expect(reading.getByRole('heading', { name: 'Launch plan' })).toBeVisible()
+    const contrast = await new AxeBuilder({ page }).include('[data-demo="Rich text"]').withRules(['color-contrast']).analyze()
+    expect(contrast.violations, theme).toEqual([])
+  }
+  await context.close()
+})
+
 for (const theme of ['light', 'dark'] as const) {
   for (const density of ['dense', 'touch'] as const) {
     for (const lang of ['en', 'de'] as const) {

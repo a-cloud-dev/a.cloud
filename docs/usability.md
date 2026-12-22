@@ -4,7 +4,7 @@ Working list. Whoever fixes a point marks it done with the proof; the critic rep
 
 ## Status Docs (office agent)
 
-Proof is in `artifacts/design/office/stage2b-*.png`, the tests in `server/resources/js/features/office/docs/**.test.ts` (73 pass), and the checks in the harness and in the real product (native binary, own database, Projektbrief.docx).
+Proof is in `artifacts/design/office/stage2b-*.png`, the tests of the document editor of that time (73 pass; the part Wiki and Projects still use is in `server/resources/js/ui/RichText`), and the checks in the harness and in the real product (native binary, own database, Projektbrief.docx).
 
 | Finding | Status | Proof |
 |---|---|---|

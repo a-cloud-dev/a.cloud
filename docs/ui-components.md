@@ -25,7 +25,22 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Clickable preview or card | `Tile` in `TileGrid` |
 | Nothing there yet | `Empty`, with the action that changes it |
 | Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog`, `ConfirmDialog` |
+| Formatted text with lists, tables and images | `RichText`, see below |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
+
+## Rich text
+
+`RichText` from `@/ui/RichText` takes plain data and callbacks only, so a page without DOM access can drive it.
+
+| Prop | Meaning |
+| --- | --- |
+| `value`, `onChange` | The document as JSON, `null` when empty. A value that comes back late never overwrites newer typing; any other new value replaces the text without an undo step |
+| `readOnly` | Shows the text without tools |
+| `mentions`, `onSearchMentions` | People `{ id, name }` to offer after `@`; with the callback the app searches, without it the list is filtered |
+| `images`, `onUpload` | `{ src, url }` says where the picture with the reference `src` is loaded from: a path of this server, a `blob:` address or an embedded picture. `onUpload(file)` stores a PNG, JPEG, GIF or WebP file of up to 10 MB and answers with `{ src }` |
+| `labels` | All texts; `richTextLabels(read)` builds them from a function, `RICH_TEXT_LABELS` lists the keys |
+
+The schema is `document/schema.ts`, the limits are in `document/limits.ts`: 20,000 nodes, 32 levels, 1,000,000 characters. A document outside them is not shown but named, and an edit beyond them is refused.
 
 ## Between the apps
 

@@ -1,0 +1,63 @@
+import { useSyncExternalStore } from 'react'
+import { FileTextIcon, UserIcon } from 'lucide-react'
+import { SuggestMenu, type Suggestion } from '../../SuggestMenu'
+import { useAsyncResult } from '../../hooks/useAsyncResult'
+import { useLoadOnChange } from '../../hooks/useLoadOnChange'
+import { insertMention, insertPageLink } from '../blocks/blocks'
+import type { TextEngine } from '../engine/TextEngine'
+import { useLabels } from '../labels'
+import type { TriggerStore } from '../plugins/trigger'
+import type { PageHit, PersonHit, RichSources } from './hits'
+import { matches, offered, runSlash, type SlashActions } from './slash'
+
+const LONGEST = 8
+const NO_PEOPLE: readonly PersonHit[] = []
+const NO_PAGES: readonly PageHit[] = []
+
+export type MentionFeed = { hits: readonly PersonHit[]; onSearch?: (query: string) => void }
+
+type Props = { engine: TextEngine; store: TriggerStore; actions: SlashActions; sources: Partial<RichSources>; feed?: MentionFeed }
+
+function fromFeed({ hits, onSearch }: MentionFeed, query: string): readonly PersonHit[] {
+  const needle = query.toLowerCase()
+  const found = onSearch ? hits : hits.filter((person) => person.name.toLowerCase().includes(needle))
+  return found.slice(0, LONGEST)
+}
+
+export function TriggerMenus({ engine, store, actions, sources, feed }: Props) {
+  const t = useLabels()
+  const { trigger, active } = useSyncExternalStore(store.subscribe, store.get, store.get)
+  const kind = trigger?.kind ?? null
+  const query = trigger?.query ?? ''
+  const found = useAsyncResult(kind === 'mention' && sources.people ? query : null, async (q) => (await sources.people?.(q)) ?? NO_PEOPLE, NO_PEOPLE)
+  const pages = useAsyncResult(kind === 'page' && sources.pages ? query : null, async (q) => (await sources.pages?.(q)) ?? NO_PAGES, NO_PAGES)
+  useLoadOnChange(kind === 'mention' ? `@${query}` : '', () => (kind === 'mention' ? feed?.onSearch?.(query) : undefined))
+  const people = feed ? fromFeed(feed, query) : found
+  const needle = query.trim().toLowerCase()
+  const later = (label: string) => Number(needle !== '' && !label.toLowerCase().startsWith(needle))
+  const slash = offered(actions)
+    .filter((item) => matches(item, t(item.label), query))
+    .sort((left, right) => later(t(left.label)) - later(t(right.label)))
+  const suggestions: Record<'slash' | 'mention' | 'page', () => readonly Suggestion[]> = {
+    slash: () => slash.map((item) => ({ id: item.id, label: t(item.label), description: t(item.hint), icon: item.icon, group: t(item.group) })),
+    mention: () => people.map((person) => ({ id: String(person.id), label: person.name, icon: UserIcon })),
+    page: () => pages.map((page) => ({ id: page.id, label: `${page.emoji ? `${page.emoji} ` : ''}${page.title}`, description: page.detail, icon: FileTextIcon })),
+  }
+  const items = kind ? suggestions[kind]() : []
+  store.setCount(items.length)
+  const pick = (index: number) => {
+    if (!trigger) return
+    const range = { from: trigger.from, to: trigger.to }
+    const item = kind === 'slash' ? slash[index] : undefined
+    const person = kind === 'mention' ? people[index] : undefined
+    const page = kind === 'page' ? pages[index] : undefined
+    if (item) runSlash(engine, item, range, actions)
+    if (person) engine.exec(insertMention(person.id, person.name, range))
+    if (page) engine.exec(insertPageLink(page.href, page.title, range))
+    store.dismiss()
+  }
+  store.onChoose(pick)
+  const shown = kind === 'slash' || (kind === 'mention' && actions.mention !== undefined) || (kind === 'page' && actions.page !== undefined)
+  const name = kind ?? 'slash'
+  return <SuggestMenu open={shown} rect={trigger?.rect ?? null} label={t(`${name}.label`)} items={items} active={Math.min(active, Math.max(0, items.length - 1))} emptyText={t(`${name}.empty`)} onPick={pick} onHover={(index) => store.setActive(index)} />
+}
