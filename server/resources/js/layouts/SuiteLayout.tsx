@@ -10,6 +10,7 @@ import { cn } from '@/ui/cn'
 import { accessStateFor } from '@/ui/useAccess'
 import type { PluginRef } from '@/remote/host/session'
 import { PluginNav, pluginBrand } from './pluginShell'
+import { NavSlot } from '@/apps/NavSlot'
 import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
@@ -58,7 +59,10 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         ]}
         nav={
           page ? (
-            <PluginNav plugin={page} path={path} />
+            <>
+              <PluginNav plugin={page} path={path} />
+              <NavSlot />
+            </>
           ) : (
             <Suspense fallback={null}>
               <Nav />

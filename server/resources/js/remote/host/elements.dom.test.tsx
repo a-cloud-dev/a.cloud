@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { WireNode } from '@a-cloud/ui/protocol'
+import { useAppBar } from '@/ui/hooks/appBar'
+import { NAV_SLOT, slotTarget } from '@/ui/hooks/slot'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createSession, type Session } from './session.ts'
 
@@ -88,6 +90,62 @@ describe('each element is drawn with the components of the app', () => {
     const drawn = await draw([one('ProgressBar', { value: 0.4, label: '2 of 5 done' })])
 
     expect(drawn.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('40')
+  })
+
+  test('AppHeader takes the square of its thing and says whose page it is', async () => {
+    const drawn = await draw([one('AppHeader', { title: 'Harbour app', colour: '#4f5bd5' })])
+
+    expect(drawn.querySelector('header h1')?.textContent).toBe('Harbour app')
+    expect(drawn.querySelector<HTMLElement>('header [data-slot="avatar"]')?.dataset.initials).toBe('H')
+    expect(drawn.textContent).toContain('From Notes')
+  })
+
+  test('Tabs with addresses are links', async () => {
+    const drawn = await draw([one('Stack', {}, [3]), [3, 'Tabs', { label: 'Views', active: 'a', items: [{ id: 'a', label: 'Board', to: '/board' }] }, [], []]])
+
+    expect(drawn.querySelector('nav[aria-label="Views"] a[aria-current="page"]')?.getAttribute('href')).toBe('/apps/notes/board')
+  })
+
+  test('NavSection and NavItem go into the side bar', async () => {
+    const side = document.createElement('div')
+    document.body.append(side)
+    act(() => slotTarget(NAV_SLOT)(side))
+
+    await draw([one('NavSection', { title: 'Projects' }, [3]), [3, 'NavItem', { label: 'Harbour app', to: '/har', colour: '#4f5bd5' }, [], []]])
+
+    expect(side.querySelector('h2')?.textContent).toBe('Projects')
+    expect(side.querySelector('a')?.getAttribute('href')).toBe('/apps/notes/har')
+    act(() => slotTarget(NAV_SLOT)(null))
+    side.remove()
+  })
+
+  test('NavAction is the main action of the app', async () => {
+    let primary = ''
+    function Bar() {
+      primary = useAppBar().primary?.label ?? ''
+      return null
+    }
+    const probe = createRoot(document.createElement('div'))
+    act(() => probe.render(<Bar />))
+
+    await draw([[2, 'NavAction', { label: 'Create issue' }, ['press'], []]])
+
+    expect(primary).toBe('Create issue')
+    act(() => probe.unmount())
+  })
+
+  test('SidePanel is a labelled panel that can be closed', async () => {
+    const drawn = await draw([[2, 'SidePanel', { label: 'HAR-4' }, ['close'], []]])
+
+    expect(drawn.querySelector('aside[aria-label="HAR-4"]')).not.toBeNull()
+    expect(drawn.querySelector('button[aria-label="Close"]')).not.toBeNull()
+    expect(drawn.textContent).toContain('From Notes')
+  })
+
+  test('IconButton says whether it is pressed', async () => {
+    const drawn = await draw([[2, 'IconButton', { icon: 'star', label: 'Star', pressed: true }, ['press'], []]])
+
+    expect(drawn.querySelector('button[aria-label="Star"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 
   test('ListItem draws marks before and after its title', async () => {

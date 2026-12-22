@@ -1,12 +1,10 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
-import { Head } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { Board } from '@/ui/Board'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
 import { Item, List } from '@/ui/List'
-import { Page } from '@/ui/Page'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
 import { Row, Stack } from '@/ui/Stack'
@@ -15,6 +13,7 @@ import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
+import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import type { Session } from './session.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -23,19 +22,44 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
   if (!node) return null
   const listens = (name: string) => node.events.includes(name)
   const press = (name: string) => (listens(name) ? () => void session.emit(id, name, null) : undefined)
-  const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
   const from = t('plugin.from', { name: session.plugin.name })
+  const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
 
   switch (node.type) {
     case 'Page':
       return (
-        <>
-          <Head title={node.props.title} />
-          <Page title={node.props.title} lead={node.props.lead ? `${from}. ${node.props.lead}` : from}>
-            <div className="flex min-w-0 flex-col gap-4">{children}</div>
-          </Page>
-        </>
+        <PageFrame
+          session={session}
+          node={node}
+          parts={node.children.map((child, index) => ({ type: typeof child === 'string' ? undefined : session.node(child)?.type, element: children[index] }))}
+        />
       )
+    case 'AppHeader':
+      return (
+        <HeaderPart session={session} node={node}>
+          {children}
+        </HeaderPart>
+      )
+    case 'Tabs':
+      return <TabsPart session={session} node={node} />
+    case 'NavSection':
+      return (
+        <NavSectionPart session={session} node={node}>
+          {children}
+        </NavSectionPart>
+      )
+    case 'NavItem':
+      return <NavItemPart session={session} node={node} />
+    case 'NavAction':
+      return <NavActionPart session={session} node={node} />
+    case 'SidePanel':
+      return (
+        <SidePanelPart session={session} node={node}>
+          {children}
+        </SidePanelPart>
+      )
+    case 'IconButton':
+      return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
         <Section title={node.props.title} hint={node.props.hint}>
