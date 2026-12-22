@@ -45,3 +45,7 @@ export function Row({ children, gap = 2, align = 'start', wrap = false }: RowPro
     </div>
   )
 }
+
+export function Spacer() {
+  return <span aria-hidden="true" data-slot="spacer" className="min-w-0 flex-1" />
+}

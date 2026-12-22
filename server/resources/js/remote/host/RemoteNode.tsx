@@ -7,10 +7,11 @@ import { Properties, Property } from '@/ui/kit/Properties'
 import { Item, List } from '@/ui/List'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
-import { Row, Stack } from '@/ui/Stack'
+import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { BoardPart } from './board.tsx'
+import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
@@ -133,6 +134,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           <InProperty value>{children}</InProperty>
         </Property>
       )
+    case 'SearchField':
+      return <RemoteSearchField session={session} id={id} props={node.props} events={node.events} />
+    case 'ToggleChip':
+      return <RemoteToggleChip session={session} id={id} props={node.props} events={node.events} />
+    case 'Spacer':
+      return <Spacer />
     case 'Checkbox':
       return <RemoteCheckbox session={session} id={id} props={node.props} events={node.events} />
     case 'Button':

@@ -73,6 +73,39 @@ const options = [
   { value: 'done', label: 'Done', signal: 'green' },
 ]
 
+describe('a toolbar in one line', () => {
+  const row: WireNode = [2, 'Row', {}, [], [3, 4, 5, 6]]
+  const tools: WireNode[] = [
+    [3, 'SearchField', { label: 'Filter issues', value: '' }, ['change', 'submit'], []],
+    [4, 'ToggleChip', { label: 'My issues', pressed: false }, ['change'], []],
+    [5, 'Spacer', {}, [], []],
+    [6, 'Select', { label: 'Grouping', value: 'todo', options, compact: true }, ['change'], []],
+  ]
+
+  test('has a search field, a chip, a space and a choice without a visible label', async () => {
+    const view = await draw([row, ...tools])
+
+    expect(view.container.querySelector('[role="search"] input')?.getAttribute('aria-label')).toBe('Filter issues')
+    expect(view.container.querySelector('[data-slot="spacer"]')).not.toBeNull()
+    expect(view.container.querySelector('button[aria-label="Grouping: To Do"]')).not.toBeNull()
+    expect(view.container.querySelector('label')).toBeNull()
+  })
+
+  test('typing, Enter and the chip reach the plugin', async () => {
+    const view = await draw([row, ...tools])
+    const field = input(view.container)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'print')
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => void field.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await click(view.container.querySelector('[data-slot="toggle-chip"]'))
+
+    expect(view.sent).toEqual([['change', 'print'], ['submit', 'print'], ['change', true]])
+    expect(view.container.querySelector('[data-slot="toggle-chip"]')?.getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
 describe('the rows of a thing', () => {
   test('name each value beside it', async () => {
     const view = await draw(panel('TextField', { label: 'Points', value: '3' }, ['commit']))
