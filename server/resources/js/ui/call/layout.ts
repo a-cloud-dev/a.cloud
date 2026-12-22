@@ -1,6 +1,5 @@
-import type { LiveTile } from '@/ui/hooks/liveSnapshot'
-
-export type StageLayout = 'grid' | 'speaker'
+import type { LiveTile } from '../hooks/liveSnapshot'
+import type { CallLayout } from './types'
 
 export function featuredTile(tiles: readonly LiveTile[], pinnedId?: string | null): LiveTile | undefined {
   if (pinnedId) {
@@ -15,6 +14,6 @@ export function otherTiles(tiles: readonly LiveTile[], featured: LiveTile | unde
   return tiles.filter((tile) => tile.identity !== featured?.identity)
 }
 
-export function nextLayout(layout: StageLayout): StageLayout {
+export function nextLayout(layout: CallLayout): CallLayout {
   return layout === 'grid' ? 'speaker' : 'grid'
 }

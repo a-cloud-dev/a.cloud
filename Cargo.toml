@@ -86,6 +86,9 @@ opt-level = 3
 [profile.dev.package.brotli]
 opt-level = 3
 
+[profile.dev.package.xtask]
+opt-level = 3
+
 [profile.dev.package.brotli-decompressor]
 opt-level = 3
 

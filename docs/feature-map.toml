@@ -867,7 +867,7 @@ area = "calls"
 title = "a.cloud issues a signed, short-lived LiveKit access token for the room to members and admitted guests only; calls are off and hidden without LiveKit settings"
 status = "done"
 endpoints = ["POST /meet/{code}/token"]
-tests = ["server/tests/calls.rs::members_get_a_signed_short_lived_token_for_the_room", "server/tests/calls.rs::unknown_rooms_and_strangers_get_no_token", "server/tests/calls.rs::with_calls_off_every_meeting_route_is_not_found", "server/tests/calls.rs::only_the_call_page_may_use_the_camera_and_reach_livekit", "server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/src/config/calls.rs::calls_are_off_unless_everything_is_set"]
+tests = ["server/tests/calls.rs::members_get_a_signed_short_lived_token_for_the_room", "server/tests/calls.rs::unknown_rooms_and_strangers_get_no_token", "server/tests/calls.rs::with_calls_off_every_meeting_route_is_not_found", "server/tests/calls.rs::only_the_call_page_may_use_the_camera_and_reach_livekit", "server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/src/config/calls.rs::calls_are_off_unless_everything_is_set", "server/tests/calls.rs::entering_and_leaving_a_page_with_media_is_a_full_page_load", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave"]
 [feature.ui]
 route = "/meet/{code}"
 control = "Join now"
@@ -878,7 +878,7 @@ area = "calls"
 title = "A guest without an account gives a name, waits in the lobby and joins when the host admits them; the host sees who wants to join; requests are rate limited"
 status = "done"
 endpoints = ["GET /meet/{code}", "POST /meet/{code}/guest", "PUT /meet/{code}/requests/{id}", "GET /meet/{code}/events"]
-tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/tests/calls.rs::only_the_host_sees_and_decides_requests", "server/tests/calls_chat.rs::the_lobby_stream_tells_a_decided_guest_and_then_ends", "crates/core/tests/it/calls.rs::stale_pending_requests_are_removed_and_decided_ones_stay", "server/tests/calls.rs::a_denied_guest_never_gets_a_token", "server/tests/calls.rs::a_room_without_lobby_lets_guests_in_at_once", "server/tests/calls.rs::guest_requests_are_rate_limited", "crates/core/tests/it/calls.rs::only_the_owner_decides_about_a_guest", "crates/core/tests/it/calls.rs::requests_expire_and_names_are_checked"]
+tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/tests/calls.rs::only_the_host_sees_and_decides_requests", "server/tests/calls_chat.rs::the_lobby_stream_tells_a_decided_guest_and_then_ends", "crates/core/tests/it/calls.rs::stale_pending_requests_are_removed_and_decided_ones_stay", "server/tests/calls.rs::a_denied_guest_never_gets_a_token", "server/tests/calls.rs::a_room_without_lobby_lets_guests_in_at_once", "server/tests/calls.rs::guest_requests_are_rate_limited", "crates/core/tests/it/calls.rs::only_the_owner_decides_about_a_guest", "crates/core/tests/it/calls.rs::requests_expire_and_names_are_checked", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave"]
 [feature.ui]
 route = "/meet/{code}"
 control = "Name form, waiting screen, Admit and Deny cards"
@@ -889,7 +889,7 @@ area = "calls"
 title = "The call like Google Meet: camera and microphone preview with device pickers, grid of tiles with speaking indicator, microphone, camera, screen share, raise hand, people panel, device settings and leave"
 status = "done"
 endpoints = ["GET /meet/{code}"]
-tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/features/meet/Stage.test.ts::columns grow with the number of people and stay at four from ten"]
+tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/ui/call/Stage.test.ts::columns grow with the number of people and stay at four from ten", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/e2e/call.spec.ts::microphone, camera and reactions chosen in the lobby and in the settings reach the call", "server/resources/e2e/call.spec.ts::a call fits a phone and speaks German", "server/resources/js/ui/call/panelState.test.ts::a side panel of the page replaces the people panel and leaves the settings open"]
 [feature.ui]
 route = "/meet/{code}"
 control = "Bottom bar of the call"
@@ -933,7 +933,7 @@ area = "calls"
 title = "In-call chat in a side panel with unread badge: plain text, safe links, Enter sends, ephemeral; the host can switch participant messages off, enforced by the token grant"
 status = "done"
 endpoints = ["PUT /meet/{code}/chat"]
-tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only"]
+tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/js/ui/hooks/liveSnapshot.test.ts::data keeps its text and is cut at 2,000 characters when it is written and when it is read", "server/resources/js/features/meet/callState.test.ts::the newest 500 messages are kept and later ones still count as unread"]
 [feature.ui]
 route = "/meet/{code}"
 control = "Chat button in the bottom bar"
@@ -944,7 +944,7 @@ area = "calls"
 title = "A call starts from a chat room and its messages stay in the room: the chat beside the call is the room's own timeline"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/call", "DELETE /chat/rooms/{room}/call"]
-tests = ["server/tests/chat_calls.rs::a_call_starts_from_a_room_and_is_announced_to_its_members", "server/tests/chat_web.rs::members_create_a_room_and_see_each_others_messages_in_the_props"]
+tests = ["server/tests/chat_calls.rs::a_call_starts_from_a_room_and_is_announced_to_its_members", "server/tests/chat_web.rs::members_create_a_room_and_see_each_others_messages_in_the_props", "server/resources/e2e/call.spec.ts::two members call each other from a chat room"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Call buttons in the room header, chat panel beside the call"
@@ -1868,7 +1868,7 @@ area = "chat"
 title = "Audio and video call buttons in every room start a call in the room's LiveKit room; running calls show as joinable; calls are absent while LiveKit is off"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/call", "DELETE /chat/rooms/{room}/call"]
-tests = ["server/tests/chat_calls.rs::a_call_starts_from_a_room_and_is_announced_to_its_members", "server/tests/chat_calls.rs::only_members_get_a_call_token", "server/tests/chat_calls.rs::with_calls_off_rooms_offer_no_call_and_the_token_route_is_not_found"]
+tests = ["server/tests/chat_calls.rs::a_call_starts_from_a_room_and_is_announced_to_its_members", "server/tests/chat_calls.rs::only_members_get_a_call_token", "server/tests/chat_calls.rs::with_calls_off_rooms_offer_no_call_and_the_token_route_is_not_found", "server/resources/e2e/call.spec.ts::two members call each other from a chat room", "server/tests/chat_calls.rs::chat_pages_may_use_the_camera_and_reach_livekit", "server/tests/chat_calls.rs::with_calls_off_chat_pages_keep_the_strict_headers"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Call buttons in the room header"

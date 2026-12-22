@@ -326,36 +326,74 @@ async fn the_landing_page_lists_own_meetings_and_joins_by_code_or_link(app: Appl
         .assert_redirect();
 }
 
+fn may_use_media(response: &TestResponse) -> bool {
+    let csp = response
+        .header("content-security-policy")
+        .unwrap_or_default();
+    let devices = response.header("permissions-policy").unwrap_or_default();
+    let reaches = csp
+        .contains("connect-src 'self' wss://meet.example.test https://meet.example.test")
+        && csp.contains("media-src 'self' blob: mediastream:");
+    let opens = devices.contains("camera=(self), microphone=(self), display-capture=(self)");
+    assert_eq!(reaches, opens, "{csp} / {devices}");
+    if !opens {
+        assert!(!csp.contains("meet.example.test"), "{csp}");
+        assert!(devices.contains("camera=(), microphone=()"), "{devices}");
+    }
+
+    opens
+}
+
 #[laravel::test(app = calls_app)]
 async fn only_the_call_page_may_use_the_camera_and_reach_livekit(app: Application) {
     let alice = support::member(&app, "alice", false).await;
     let code = new_room(&app, &alice, true).await;
 
     let call = app.get(format!("/meet/{code}")).acting_as(&alice).await;
-    let policy = call
-        .header("content-security-policy")
-        .unwrap_or_default()
-        .to_owned();
-    assert!(
-        policy.contains("connect-src 'self' wss://meet.example.test https://meet.example.test")
-    );
-    assert!(
-        call.header("permissions-policy")
-            .unwrap_or_default()
-            .contains("camera=(self)")
-    );
+    assert!(may_use_media(&call));
+    let guest = app.get(format!("/meet/{code}")).await;
+    assert!(may_use_media(&guest));
 
-    let files = app.get("/files").acting_as(&alice).await;
-    assert!(
-        !files
-            .header("content-security-policy")
-            .unwrap_or_default()
-            .contains("meet.example.test")
-    );
-    assert!(
-        files
-            .header("permissions-policy")
-            .unwrap_or_default()
-            .contains("camera=()")
-    );
+    for path in ["/meet", "/files", "/account", "/login"] {
+        let page = app.get(path).acting_as(&alice).await;
+        assert!(!may_use_media(&page), "{path}");
+    }
+    let stream = app.get(format!("/meet/{code}/token")).await;
+    assert!(!may_use_media(&stream));
+}
+
+fn asset_version(page: &TestResponse) -> String {
+    page.text()
+        .replace("&quot;", "\"")
+        .split("\"version\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("the page version")
+        .to_owned()
+}
+
+#[laravel::test(app = calls_app)]
+async fn entering_and_leaving_a_page_with_media_is_a_full_page_load(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+    let code = new_room(&app, &alice, true).await;
+    let room = format!("/meet/{code}");
+    let version = asset_version(&app.get("/files").acting_as(&alice).await);
+    let visit = |path: &str| {
+        app.get(path)
+            .acting_as(&alice)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &version)
+    };
+
+    visit(&room)
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", &room);
+    visit("/meet?from=call")
+        .header("x-page-media", "on")
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", "/meet?from=call");
+    visit(&room).header("x-page-media", "on").await.assert_ok();
+    visit("/meet").await.assert_ok();
 }

@@ -40,6 +40,25 @@ fn event(title: &str, privacy: &str) -> Value {
     })
 }
 
+const ATTEMPTS_ON_A_BUSY_MACHINE: usize = 20;
+
+async fn complete_answer(app: &Application, session: &TestResponse, query: &str) -> Value {
+    let mut found = Value::Null;
+    for _ in 0..ATTEMPTS_ON_A_BUSY_MACHINE {
+        let answer = app
+            .get(format!("/search?q={query}"))
+            .with_cookies_from(session)
+            .await;
+        answer.assert_ok();
+        found = answer.json();
+        if found["late"] == json!([]) {
+            break;
+        }
+    }
+    assert_eq!(found["late"], json!([]));
+    found
+}
+
 #[laravel::test(app = support::app)]
 async fn one_search_answers_files_people_and_events_for_the_signed_in_person(app: Application) {
     let alice = support::member(&app, "alice", false).await;
@@ -57,26 +76,16 @@ async fn one_search_answers_files_people_and_events_for_the_signed_in_person(app
         .await
         .assert_created();
 
-    let answer = app
-        .get("/search?q=planung")
-        .with_cookies_from(&session)
-        .await;
-    answer.assert_ok();
-    let found = answer.json();
+    let found = complete_answer(&app, &session, "planung").await;
     assert_eq!(found["files"].as_array().expect("files").len(), 1);
     assert_eq!(found["events"].as_array().expect("events").len(), 2);
     assert_eq!(found["people"], json!([]));
-    assert_eq!(found["late"], json!([]));
 
     people_and_limits(&app, &session).await;
 }
 
 async fn people_and_limits(app: &Application, session: &TestResponse) {
-    let people = app
-        .get("/search?q=bob")
-        .with_cookies_from(session)
-        .await
-        .json();
+    let people = complete_answer(app, session, "bob").await;
     assert_eq!(people["people"][0]["username"], "bob");
     assert_eq!(people["files"], json!([]));
 

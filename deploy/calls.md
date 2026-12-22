@@ -38,8 +38,18 @@ Open 7881/tcp, 7882/udp and 3478/udp in the firewall of the host. LiveKit finds 
 | `LIVEKIT_MAX_PARTICIPANTS` | 50 | people per room |
 | `LIVEKIT_CPUS`, `LIVEKIT_MEMORY` | 2, 1g | container limits |
 
-The pages `/meet` and `/meet/{code}` set `Permissions-Policy` and `Content-Security-Policy` themselves; do not add a `Permissions-Policy` header at the reverse proxy.
+The pages with calls (`/meet/{code}`, `/chat` and `/chat/{room}`) set `Permissions-Policy` and `Content-Security-Policy` themselves; do not add a `Permissions-Policy` header at the reverse proxy.
 
 ## Calls in chat (MatrixRTC)
 
 With calls switched on, a.cloud is also the MatrixRTC focus for Matrix clients such as Element Call, so no `lk-jwt-service` container is needed. `/.well-known/matrix/client` announces `<APP_URL>/livekit` as the LiveKit service, and `POST /livekit/sfu/get` hands a joined room member a short-lived token for that room's LiveKit room. It uses the same `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` as Meet. Without `LIVEKIT_URL` the well-known has no focus and the endpoint is a 404. The reverse proxy must pass `/livekit/` to a.cloud and must not add its own CORS headers there.
+
+## Browser test
+
+`server/resources/e2e/call.spec.ts` runs a call between two Chromium windows with generated camera, microphone and screen. It needs a LiveKit server and the test database, and is skipped without `LIVEKIT_URL`:
+
+```
+LIVEKIT_KEYS="e2ekey: e2esecret-e2esecret-e2esecret-e2esecret" livekit-server --bind 127.0.0.1 --node-ip 127.0.0.1
+cd server
+LIVEKIT_URL=ws://127.0.0.1:7880 LIVEKIT_API_KEY=e2ekey LIVEKIT_API_SECRET=e2esecret-e2esecret-e2esecret-e2esecret E2E_REAL=1 E2E_PORT=4020 pnpm exec playwright test call.spec.ts
+```
