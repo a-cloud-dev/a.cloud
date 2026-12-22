@@ -29,6 +29,11 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(administration_system);
+    #[cfg(feature = "component-packages")]
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(component_routes);
 }
 
 fn administration(route: &mut Router) {
@@ -139,4 +144,42 @@ fn administration_system(route: &mut Router) {
     route.delete("/security/users/{id}/tokens", admin_security::revoke_tokens);
     route.put("/search/settings", admin_search::update);
     route.post("/search/backfill", admin_search::backfill);
+}
+
+#[cfg(feature = "component-packages")]
+fn component_routes(route: &mut Router) {
+    {
+        use crate::http::handlers::admin_component_policy;
+        route
+            .put(
+                "/store/registries/{id}/component-trust",
+                admin_component_policy::registry_trust,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .put(
+                "/plugins/{id}/component-desired",
+                admin_component_policy::desired_state,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .put(
+                "/plugins/{id}/component-binding",
+                admin_component_policy::binding_approval,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+    }
+    #[cfg(feature = "component-runtime")]
+    {
+        use crate::http::handlers::component_execution;
+        route
+            .post(
+                "/plugins/components/activate",
+                component_execution::activate,
+            )
+            .middleware(LimitBody::bytes(4 * 1024));
+        route
+            .post("/plugins/components/invoke", component_execution::invoke)
+            .middleware(LimitBody::bytes(256 * 1024));
+    }
 }

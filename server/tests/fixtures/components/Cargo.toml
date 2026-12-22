@@ -1,0 +1,18 @@
+[workspace]
+
+[package]
+name = "acloud-component-fixtures"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wasip2 = "=1.0.4"
+wit-bindgen = "=0.57.1"
+
+[features]
+consumer = []
+wrong-shape = []

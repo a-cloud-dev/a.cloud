@@ -20,3 +20,22 @@ pub fn configure() -> ApplicationBuilder {
             ("DATA_DIR", data_dir.to_string_lossy().as_ref()),
         ])
 }
+
+#[cfg(feature = "component-runtime")]
+pub fn configure_with_component_runtime() -> ApplicationBuilder {
+    configure().booted(|container| async move {
+        container
+            .resolve::<crate::services::component_runtime::ComponentRuntime>()
+            .await?
+            .start()
+            .await
+    })
+}
+
+#[cfg(feature = "component-runtime")]
+pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
+    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await
+        .stop()
+        .await
+}

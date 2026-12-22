@@ -1,7 +1,7 @@
 use super::manifests::{self, Row};
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, line_of};
+use crate::repo::{Repo, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 use std::collections::BTreeMap;
 
@@ -208,6 +208,7 @@ fn check_unlisted(repo: &Repo, rows: &[Row], findings: &mut Findings) -> Result<
             continue;
         };
         if !dir.is_empty()
+            && !is_vendored(&manifest)
             && rows.iter().all(|r| r.dir != dir)
             && UNLISTED_ALLOWED.iter().all(|(allowed, _)| *allowed != dir)
         {

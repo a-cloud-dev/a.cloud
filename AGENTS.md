@@ -33,6 +33,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render`, `tex-compiler` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |
+| `server/tests/fixtures/components` | Guest components that the component runtime tests build for `wasm32-unknown-unknown`, in a workspace of its own | nothing of ours |
 | `deploy` | Docker, Traefik | |
 
 Rules are enforced by `cargo xtask verify`, not by this file. If a correction is needed twice, add a check to `xtask`.

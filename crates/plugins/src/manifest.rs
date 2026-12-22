@@ -133,6 +133,8 @@ pub struct ContributesSection {
     pub editors: Vec<EditorContribution>,
     #[serde(default)]
     pub ai_tools: Vec<ToolContribution>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub component_actions: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -196,7 +198,38 @@ impl PluginManifest {
         Ok(parsed)
     }
 
+    #[cfg(feature = "component-preview")]
+    pub(crate) fn parse_component_toml(raw: &str) -> Result<Self> {
+        let table = raw
+            .parse::<toml::Table>()
+            .map_err(|error| PluginError::InvalidManifest(error.to_string()))?;
+        if !matches!(table.get("entry"), Some(toml::Value::String(_))) {
+            return Err(PluginError::InvalidManifest(
+                "component runtime requires an explicit entry".to_owned(),
+            ));
+        }
+        let manifest: Self = toml::Value::Table(table)
+            .try_into()
+            .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
+        manifest.validate_for_runtime(true)?;
+        Ok(manifest)
+    }
+
+    #[cfg(feature = "component-preview")]
+    pub fn component_action_path(&self, action: &str) -> Option<String> {
+        let actions = &self.contributes.component_actions;
+        (self.runtime == "component"
+            && valid_plugin_id(action)
+            && valid_component_actions(actions)
+            && actions.iter().any(|declared| declared == action))
+        .then(|| format!("/actions/{action}"))
+    }
+
     pub fn validate(&self) -> Result<()> {
+        self.validate_for_runtime(false)
+    }
+
+    fn validate_for_runtime(&self, component_admission: bool) -> Result<()> {
         if !valid_plugin_id(&self.id) {
             return Err(PluginError::InvalidManifest(format!(
                 "invalid plugin id `{}`",
@@ -213,7 +246,12 @@ impl PluginManifest {
                 "plugin version must be 1..=32 characters".to_owned(),
             ));
         }
-        if !matches!(self.runtime.as_str(), "wasm" | "http" | "builtin") {
+        let runtime_supported = if component_admission {
+            self.runtime == "component" && self.http_endpoint.is_none()
+        } else {
+            matches!(self.runtime.as_str(), "wasm" | "http" | "builtin")
+        };
+        if !runtime_supported {
             return Err(PluginError::InvalidManifest(format!(
                 "unsupported runtime `{}`",
                 self.runtime
@@ -222,6 +260,13 @@ impl PluginManifest {
         if self.runtime == "http" && self.http_endpoint.as_deref().unwrap_or("").is_empty() {
             return Err(PluginError::InvalidManifest(
                 "http runtime requires http_endpoint".to_owned(),
+            ));
+        }
+        let actions = &self.contributes.component_actions;
+        if (!component_admission && !actions.is_empty()) || !valid_component_actions(actions) {
+            return Err(PluginError::InvalidManifest(
+                "component actions must be unique valid IDs on a component manifest (at most 64)"
+                    .to_owned(),
             ));
         }
         Ok(())
@@ -234,4 +279,70 @@ pub fn valid_plugin_id(id: &str) -> bool {
         && id.bytes().all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         })
+}
+
+fn valid_component_actions(actions: &[String]) -> bool {
+    let mut names = std::collections::BTreeSet::new();
+    actions.len() <= 64
+        && actions
+            .iter()
+            .all(|name| valid_plugin_id(name) && names.insert(name))
+}
+
+#[cfg(all(test, feature = "component-preview"))]
+mod action_tests {
+    use super::PluginManifest;
+
+    fn manifest(actions: &str) -> String {
+        format!(
+            "id = 'forms'\nname = 'Forms'\nversion = '2.0.0'\nruntime = 'component'\nentry = 'component.wasm'\n[contributes]\ncomponent_actions = {actions}\n"
+        )
+    }
+
+    #[test]
+    fn only_a_declared_action_resolves_to_fixed_ingress() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let declared =
+            PluginManifest::parse_component_toml(&manifest("['refresh', 'submit-form']"))?;
+        let snapshot = serde_json::from_value::<PluginManifest>(serde_json::to_value(declared)?)?;
+        assert_eq!(
+            snapshot.component_action_path("submit-form").as_deref(),
+            Some("/actions/submit-form")
+        );
+        for action in [
+            "missing",
+            "../submit-form",
+            "/submit-form",
+            "submit-form?x=y",
+            "SUBMIT-FORM",
+        ] {
+            assert_eq!(snapshot.component_action_path(action), None);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_component_action_declarations_are_rejected() {
+        for actions in [
+            "['refresh', 'refresh']",
+            "['../refresh']",
+            "['']",
+            "['refresh?x=y']",
+        ] {
+            assert!(PluginManifest::parse_component_toml(&manifest(actions)).is_err());
+        }
+        let over_limit = (0..65)
+            .map(|id| format!("'action-{id}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(
+            PluginManifest::parse_component_toml(&manifest(&format!("[{over_limit}]"))).is_err()
+        );
+        assert!(
+            PluginManifest::parse_toml(
+                &manifest("['refresh']").replace("runtime = 'component'", "runtime = 'wasm'")
+            )
+            .is_err()
+        );
+    }
 }

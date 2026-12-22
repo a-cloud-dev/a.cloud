@@ -3634,3 +3634,23 @@ tests = [
 [feature.ui]
 route = "/files/{id}/edit/{plugin}"
 control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"
+
+[[feature]]
+id = "admin.component-plugins"
+area = "admin"
+title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed WASI components, approve a binding, activate and invoke it"
+status = "done"
+endpoints = [
+  "PUT /admin/store/registries/{id}/component-trust",
+  "PUT /admin/plugins/{id}/component-desired",
+  "PUT /admin/plugins/{id}/component-binding",
+  "POST /admin/plugins/components/activate",
+  "POST /admin/plugins/components/invoke",
+]
+tests = [
+  "server/tests/component_registry_install.rs::authenticated_registry_stages_two_independent_components_without_grants",
+  "server/tests/component_vertical.rs::signed_install_link_and_invoke_obey_current_binding",
+]
+[feature.ui]
+route = "/admin/store"
+control = "No control yet: administrator API beside the plugin store"

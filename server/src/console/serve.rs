@@ -41,9 +41,17 @@ impl Serve {
             idle_timeout: *config.idle_timeout,
         };
         let router = server::router(app, &cloud);
-        server::serve(listener, router, options, termination()).await?;
-
-        Ok(0)
+        let serve = async {
+            server::serve(listener, router, options, termination()).await?;
+            Ok(0)
+        };
+        #[cfg(not(feature = "component-runtime"))]
+        return serve.await;
+        #[cfg(feature = "component-runtime")]
+        app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+            .await
+            .run(app, serve)
+            .await
     }
 }
 

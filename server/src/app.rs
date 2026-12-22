@@ -18,7 +18,7 @@ const SEARCH_TICK_SECONDS: u64 = 2;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 
 pub fn configure() -> ApplicationBuilder {
-    Application::configure()
+    let builder = Application::configure()
         .with_envs(fixed_environment())
         .with_config(identity)
         .with_migrations(migrations())
@@ -52,7 +52,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_commands(|commands, _| crate::console::register(commands))
         .with_errors(errors::configure)
         .with_ticks(register_ticks)
-        .booted(|container| async move { validate(&container).await })
+        .booted(|container| async move { validate(&container).await });
+    #[cfg(feature = "component-runtime")]
+    let builder = services::component_runtime::ComponentRuntime::new().register_service(builder);
+    builder
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {

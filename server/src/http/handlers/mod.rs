@@ -7,6 +7,8 @@ pub mod address_books;
 pub mod admin;
 pub mod admin_ai;
 pub mod admin_audit;
+#[cfg(feature = "component-packages")]
+pub mod admin_component_policy;
 pub mod admin_health;
 pub mod admin_invitations;
 pub mod admin_mail;
@@ -44,6 +46,8 @@ pub mod chat_rooms;
 pub mod chat_settings;
 pub mod chat_thumbnails;
 pub mod collection_shares;
+#[cfg(feature = "component-runtime")]
+pub(crate) mod component_execution;
 pub mod confirmations;
 pub mod contact_birthdays;
 pub mod contact_shares;

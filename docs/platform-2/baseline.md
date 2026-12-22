@@ -1,0 +1,15 @@
+# Platform 2.0 performance baseline protocol
+
+Baseline revision: `39e8470ef2b3f79aaa1e471e61672993a0e40ba5`. No comparative run has been recorded yet. The JSON host in [wasm.rs](../../crates/plugins/src/wasm.rs) is being replaced; measure it once as a reference before it is removed.
+
+Use one synthetic SQL-backed Projects issue-summary fixture with the same owner, membership check, data and response bytes. Test equivalent native call, the JSON host, embedded WIT call, component-to-component call through the broker, native provider behind the broker and authenticated loopback remote provider. Track layer-level time as well as end-to-end HTTP so guest overhead isn't hidden by unrelated UI or database setup. Keep failures visible separately, never filter timeouts out of latency results.
+
+| Run | Setup | Record |
+|---|---|---|
+| Cold host / first call | Fresh process and empty artifact cache per sample; fixed guest bytes | Startup, compile, first response, peak and idle RSS |
+| Warm steady state | Warm data and artifact cache; same CPU/memory constraints and fixture | Throughput, p50/p95/p99, CPU, RSS at concurrency 1, 8, 32 |
+| Streaming | Same deterministic payload and network MTU, compare local and remote | Bytes/s, p95 completion, memory and backpressure |
+| Limits | Repeat with same bounded concurrency and timeouts | Deadline/cleanup behavior and queue depth; no work after cancellation |
+| Packaging | Compare release builds with identical optimization and feature selection | ELF size, container size, cold startup impact |
+
+Record exact commits, compiler, host OS/CPU, VM limits, PostgreSQL version, configuration, sample counts and raw observations. Run cold at least 10 times and warm at least 5 fixed-duration runs per mode. Initial target: less than 10% added representative CRUD end-to-end latency over the JSON host's measurement, with errors and resource usage no worse at comparable throughput. This is a gate, not a promised result.
