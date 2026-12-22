@@ -3,7 +3,7 @@ import { compactModel } from '../engine/compact'
 import type { DocMark, DocNode } from '../model/wire'
 import { richNodes } from '../blocks/nodes'
 import { createSchema } from '../schema'
-import { MAX_CHARACTERS, MAX_DEPTH, MAX_NODES } from './limits'
+import { MAX_CHARACTERS, MAX_DEPTH, MAX_LIST_ITEMS, MAX_NODES, MAX_SPAN, MAX_TABLE_CELLS } from './limits'
 import { MARK_FIELDS, NODE_FIELDS } from './schema'
 import { validateDocument } from './validate'
 
@@ -82,5 +82,42 @@ describe('limits', () => {
     expect(verdict(doc(paragraph('a'.repeat(MAX_CHARACTERS))))).toBe('ok')
     expect(verdict(doc(paragraph('a'.repeat(MAX_CHARACTERS + 1))))).toBe('tooLarge')
     expect(verdict(doc({ type: 'paragraph', content: [{ type: 'status', attrs: { text: 'a'.repeat(MAX_CHARACTERS), color: 'grey' } }] }))).toBe('tooLarge')
+  })
+})
+
+describe('numbers, lists and tables', () => {
+  const cell = (attrs: Record<string, number> = {}): DocNode => ({ type: 'tableCell', attrs, content: [{ type: 'paragraph' }] })
+  const table = (rows: number, cells: () => DocNode[]) => doc({ type: 'table', content: Array.from({ length: rows }, (): DocNode => ({ type: 'tableRow', content: cells() })) })
+
+  test('lists are capped', () => {
+    const widths = (count: number) => doc({ type: 'table', attrs: { widths: Array.from({ length: count }, () => 1) } })
+    const toc = (count: number) => doc({ type: 'toc', attrs: { items: Array.from({ length: count }, () => ({ id: 'a', text: 'b', level: 1 })) } })
+    expect(verdict(widths(MAX_SPAN))).toBe('ok')
+    expect(verdict(widths(MAX_SPAN + 1))).toBe('invalid')
+    expect(verdict(toc(MAX_LIST_ITEMS))).toBe('ok')
+    expect(verdict(toc(MAX_LIST_ITEMS + 1))).toBe('invalid')
+  })
+
+  test('numbers count like characters', () => {
+    const almost = paragraph('a'.repeat(MAX_CHARACTERS - 3))
+    expect(verdict(doc(almost, { type: 'table', attrs: { widths: [1, 1, 1] } }))).toBe('ok')
+    expect(verdict(doc(almost, { type: 'table', attrs: { widths: [1000, 1000] } }))).toBe('tooLarge')
+  })
+
+  test('a table is limited by its grid, spans included', () => {
+    const rows = MAX_TABLE_CELLS / MAX_SPAN
+    const full = () => Array.from({ length: MAX_SPAN }, () => cell())
+    expect(verdict(table(rows, full))).toBe('ok')
+    expect(verdict(table(rows + 1, full))).toBe('tooLarge')
+    expect(verdict(table(rows + 1, () => [cell({ colspan: MAX_SPAN })]))).toBe('tooLarge')
+    const staircase = doc({ type: 'table', content: Array.from({ length: MAX_SPAN }, (): DocNode => ({ type: 'tableRow', content: [cell({ rowspan: MAX_SPAN }), cell({ rowspan: MAX_SPAN })] })) })
+    expect(verdict(staircase)).toBe('tooLarge')
+  })
+
+  test('deep nesting inside attributes is invalid, not a crash', () => {
+    let deep: unknown = 'a'
+    for (let level = 0; level < 100_000; level += 1) deep = [deep]
+    expect(verdict({ type: 'doc', content: [{ type: 'toc', attrs: { items: deep } }] })).toBe('invalid')
+    expect(verdict({ type: 'doc', content: [{ type: 'paragraph', attrs: { indent: deep } }] })).toBe('invalid')
   })
 })

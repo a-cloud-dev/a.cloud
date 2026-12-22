@@ -17,7 +17,7 @@ export const number: Check = (value) => typeof value === 'number' && Number.isFi
 export const matching = (pattern: RegExp): Check => (value) => typeof value === 'string' && pattern.test(value)
 export const oneOf = (...allowed: readonly unknown[]): Check => (value) => allowed.includes(value)
 export const optional = (check: Check): Check => (value) => value === null || value === undefined || check(value)
-export const listOf = (check: Check): Check => (value) => Array.isArray(value) && value.every(check)
+export const listOf = (check: Check, longest: number): Check => (value) => Array.isArray(value) && value.length <= longest && value.every(check)
 export const whole = (lowest: number, highest: number): Check => (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= lowest && value <= highest
 
 export function shape(fields: Readonly<Record<string, Check>>): Check {
