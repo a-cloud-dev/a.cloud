@@ -11,5 +11,9 @@ world fixture {
     import acloud:platform/config@1.0.0;
     import acloud:platform/log@1.0.0;
     import acloud:platform/transactions@1.0.0;
+    import acloud:platform/events@1.0.0;
+    import acloud:platform/jobs@1.0.0;
+    export acloud:platform/event-handler@1.0.0;
+    export acloud:platform/job-handler@1.0.0;
     export probe;
 }

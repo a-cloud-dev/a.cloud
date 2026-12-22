@@ -23,7 +23,7 @@ async fn activate(world: &World, package: &[u8]) {
 
 async fn grant_all(world: &World, package: &[u8]) {
     let digest = acloud_plugins::sha256_hex(package);
-    for interface in ["identity", "sql"] {
+    for interface in ["identity", "sql", "events", "jobs"] {
         let body = json!({
             "plugin": PLUGIN, "digest": digest,
             "capability": format!("acloud:platform/{interface}"), "granted": true,
@@ -66,6 +66,12 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
     let (status, body) = send(&world, "notes", None).await;
     assert_eq!(status, 200, "{body}");
     assert!(body.contains("\"lamp\""), "{body}");
+    for _ in 0..2 {
+        world.app.tick("plugin-work").await.expect("the tick");
+    }
+    let (status, body) = send(&world, "notes", None).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("\"followed lamp\""), "{body}");
     let (status, body) = send(&world, "whoami", None).await;
     assert_eq!(
         (status, body.as_str()),

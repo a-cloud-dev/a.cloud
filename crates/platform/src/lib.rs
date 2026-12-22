@@ -2,6 +2,7 @@ mod access;
 mod convert;
 mod session;
 mod sql;
+mod work;
 
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
-pub const WIT: [(&str, &str); 7] = [
+pub const WIT: [(&str, &str); 9] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -22,6 +23,8 @@ pub const WIT: [(&str, &str); 7] = [
     ("sql", include_str!("../wit/sql.wit")),
     ("config", include_str!("../wit/config.wit")),
     ("log", include_str!("../wit/log.wit")),
+    ("events", include_str!("../wit/events.wit")),
+    ("jobs", include_str!("../wit/jobs.wit")),
 ];
 
 pub struct Platform {

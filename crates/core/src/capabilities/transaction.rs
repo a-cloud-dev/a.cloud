@@ -1,0 +1,123 @@
+use serde_json::Value;
+
+use super::sql::{Rows, SqlSession, SqlValue};
+use super::work::{self, Effect, NewJob};
+use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+
+const MAX_EFFECTS: usize = 1000;
+const MAX_EFFECT_BYTES: usize = 1024 * 1024;
+
+pub struct PlatformTransaction {
+    capabilities: Capabilities,
+    invocation: Invocation,
+    sql: SqlSession,
+    effects: Vec<Effect>,
+    is_open_without_store: bool,
+}
+
+impl PlatformTransaction {
+    pub fn new(capabilities: Capabilities, invocation: Invocation, sql: SqlSession) -> Self {
+        Self {
+            capabilities,
+            invocation,
+            sql,
+            effects: Vec::new(),
+            is_open_without_store: false,
+        }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.is_open_without_store || self.sql.holds_transaction()
+    }
+
+    pub async fn query(
+        &mut self,
+        statement: &str,
+        parameters: &[SqlValue],
+    ) -> CapabilityResult<Rows> {
+        self.sql.query(statement, parameters).await
+    }
+
+    pub async fn begin(&mut self) -> CapabilityResult<()> {
+        if self.is_open() {
+            return Err(CapabilityError::Invalid(
+                "a transaction is already open".into(),
+            ));
+        }
+        self.effects.clear();
+        if self.sql.has_store().await? {
+            self.sql.begin().await
+        } else {
+            self.is_open_without_store = true;
+            Ok(())
+        }
+    }
+
+    pub async fn commit(&mut self) -> CapabilityResult<()> {
+        let effects = std::mem::take(&mut self.effects);
+        if std::mem::take(&mut self.is_open_without_store) {
+            return self.capabilities.apply(&self.invocation, &effects).await;
+        }
+        if effects.is_empty() {
+            return self.sql.commit().await;
+        }
+        let effects = serde_json::to_value(&effects).unwrap_or(Value::Null);
+        self.sql.commit_with(&self.invocation.scope, &effects).await
+    }
+
+    pub async fn rollback(&mut self) -> CapabilityResult<()> {
+        self.effects.clear();
+        if std::mem::take(&mut self.is_open_without_store) {
+            return Ok(());
+        }
+        self.sql.rollback().await
+    }
+
+    pub async fn close(&mut self) {
+        self.effects.clear();
+        self.is_open_without_store = false;
+        self.sql.close().await;
+    }
+
+    async fn emit(&mut self, effect: Effect) -> CapabilityResult<()> {
+        self.capabilities
+            .require_queue_room(&self.invocation.plugin, self.effects.len() + 1)
+            .await?;
+        if !self.is_open() {
+            return self.capabilities.apply(&self.invocation, &[effect]).await;
+        }
+        let bytes: usize = self.effects.iter().map(Effect::size).sum();
+        if self.effects.len() >= MAX_EFFECTS || bytes + effect.size() > MAX_EFFECT_BYTES {
+            return Err(CapabilityError::Limit(
+                "one transaction holds too much work".into(),
+            ));
+        }
+        self.effects.push(effect);
+        Ok(())
+    }
+
+    pub async fn publish(&mut self, name: &str, kind: &str, id: &str) -> CapabilityResult<()> {
+        let effect = work::published(name, kind, id)?;
+        self.emit(effect).await
+    }
+
+    pub async fn enqueue(&mut self, job: NewJob) -> CapabilityResult<()> {
+        let effect = self.capabilities.queued(&self.invocation, job).await?;
+        self.emit(effect).await
+    }
+
+    pub async fn cancel(&mut self, name: &str, key: &str) -> CapabilityResult<bool> {
+        let effect = work::cancelled(name, key)?;
+        let before = self.effects.len();
+        self.effects.retain(|one| !one.queues(name, key));
+        let was_pending = self.effects.len() < before;
+        let is_waiting = self
+            .capabilities
+            .is_waiting(&self.invocation, name, key)
+            .await?;
+        if is_waiting {
+            self.emit(effect).await?;
+        }
+        Ok(was_pending || is_waiting)
+    }
+}

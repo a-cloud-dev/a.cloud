@@ -30,3 +30,5 @@ mod store;
 mod unmanaged;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod work;

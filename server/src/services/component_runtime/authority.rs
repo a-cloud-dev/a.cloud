@@ -36,7 +36,11 @@ impl CoreAuthority {
         if live.is_none_or(|found| found.digest != entry.digest.as_str()) {
             return Err(Denial::new("the plugin is not active"));
         }
-        self.require_access(caller, plugin).await
+        match &caller.identity {
+            Identity::User(_) => self.require_access(caller, plugin).await,
+            Identity::Service(name) if name.as_ref() == plugin => Ok(()),
+            Identity::Service(_) => Err(Denial::new("a service acts only for its own plugin")),
+        }
     }
 
     async fn require_access(&self, caller: &Caller, plugin: &str) -> Result<(), Denial> {

@@ -1,15 +1,12 @@
-use acloud_core::capabilities::{
-    Capabilities, Invocation,
-    sql::{SqlHost, SqlSession},
-};
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
 use acloud_runtime::{Fault, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
-use crate::{access, convert::malformed, sql, unavailable};
+use crate::{access, convert::malformed, sql, unavailable, work};
 
 struct Ready {
     invocation: Invocation,
-    sql: SqlSession,
+    transaction: PlatformTransaction,
 }
 
 pub(crate) struct Session {
@@ -24,7 +21,11 @@ impl Session {
         invocation: Result<Invocation, Fault>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
-            sql: host.session(&invocation),
+            transaction: PlatformTransaction::new(
+                capabilities.clone(),
+                invocation.clone(),
+                host.session(&invocation),
+            ),
             invocation,
         });
         Self {
@@ -52,8 +53,10 @@ impl PlatformSession for Session {
             }
             "config" => access::config(capabilities, invocation, function, args).await,
             "log" => access::log(invocation, function, args),
-            "sql" => sql::call(&mut ready.sql, function, args).await,
-            "transactions" => sql::transaction(&mut ready.sql, function, args).await,
+            "sql" => sql::call(&mut ready.transaction, function, args).await,
+            "transactions" => sql::transaction(&mut ready.transaction, function, args).await,
+            "events" => work::events(&mut ready.transaction, function, args).await,
+            "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             _ => Err(malformed()),
         }
     }
@@ -61,12 +64,12 @@ impl PlatformSession for Session {
     fn holds_transaction(&self) -> bool {
         self.ready
             .as_ref()
-            .is_ok_and(|ready| ready.sql.holds_transaction())
+            .is_ok_and(|ready| ready.transaction.is_open())
     }
 
     async fn close(&mut self) {
         if let Ok(ready) = self.ready.as_mut() {
-            ready.sql.close().await;
+            ready.transaction.close().await;
         }
     }
 }

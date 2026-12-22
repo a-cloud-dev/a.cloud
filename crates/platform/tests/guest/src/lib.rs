@@ -4,7 +4,10 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-use self::acloud::platform::{authorization, config, identity, log, sql, transactions};
+use self::acloud::platform::{
+    authorization, config, events, identity, jobs, log, sql, transactions, types,
+};
+use self::exports::acloud::platform::{event_handler, job_handler};
 
 struct Probe;
 
@@ -188,6 +191,69 @@ fn listing(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
+fn work(step: &[&str]) -> Option<Result<String, String>> {
+    let done = |()| String::new();
+    Some(match step {
+        ["publish", name, kind, id] => events::publish(
+            name,
+            &types::Subject {
+                kind: (*kind).to_owned(),
+                id: (*id).to_owned(),
+            },
+        )
+        .map(done)
+        .map_err(errors!(events)),
+        ["enqueue", name, input, key, run_at] => jobs::enqueue(&jobs::Job {
+            name: (*name).to_owned(),
+            input: (*input).to_owned(),
+            run_at: run_at.parse().ok(),
+            key: Some((*key).to_owned()).filter(|key| !key.is_empty()),
+        })
+        .map(done)
+        .map_err(errors!(jobs)),
+        ["cancel", name, key] => jobs::cancel(name, key)
+            .map(|found| found.to_string())
+            .map_err(errors!(jobs)),
+        _ => return None,
+    })
+}
+
+impl event_handler::Guest for Probe {
+    fn handle(event: event_handler::Event) -> Result<(), String> {
+        match event.subject.id.as_str() {
+            "fail" => Err("asked to fail".to_owned()),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl job_handler::Guest for Probe {
+    fn handle(run: job_handler::Run) -> Result<(), String> {
+        match run.input.split_once('/') {
+            Some(("report", person)) => {
+                let steps: [&[&str]; 4] = [
+                    &["whoami"],
+                    &["allowed", "page", "p1", "read", person],
+                    &["grant", "page", "p1", person, "read"],
+                    &["accessible", "page", "read", "", "10"],
+                ];
+                Err(steps
+                    .iter()
+                    .map(|step| {
+                        answered(
+                            listing(step)
+                                .or_else(|| sharing(step))
+                                .unwrap_or_else(|| other(step)),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "))
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 fn other(step: &[&str]) -> Result<String, String> {
     match step {
         ["whoami"] => identity::current()
@@ -232,6 +298,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                         database(&step, all)
                             .or_else(|| sharing(&step))
                             .or_else(|| listing(&step))
+                            .or_else(|| work(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

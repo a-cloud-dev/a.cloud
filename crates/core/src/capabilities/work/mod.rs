@@ -1,0 +1,174 @@
+mod delivery;
+mod schedule;
+
+pub use delivery::{Delivery, Work};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use sqlx::types::Json;
+
+use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+
+const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
+const DECLARED_JOB: &str = "SELECT EXISTS (
+    SELECT 1 FROM plugin_component_live_members m,
+        jsonb_array_elements(coalesce(m.manifest_json -> 'jobs', '[]')) AS job
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
+      AND job ->> 'name' = $5)";
+const WAITING: &str = "SELECT count(*) FROM plugin_work WHERE plugin_id = $1 AND failed_at IS NULL";
+const HAS_WAITING_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_work
+    WHERE scope = $1 AND tenant = $2 AND plugin_id = $3 AND kind = 'job' AND name = $4
+      AND job_key = $5 AND claimed_until IS NULL AND failed_at IS NULL)";
+
+const MAX_WAITING: i64 = 10_000;
+const MAX_INPUT: usize = 64 * 1024;
+const MAX_ID: usize = 200;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Effect {
+    kind: &'static str,
+    name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run_at: Option<i64>,
+    payload: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewJob {
+    pub name: String,
+    pub input: String,
+    pub run_at: Option<i64>,
+    pub key: Option<String>,
+}
+
+impl Effect {
+    pub fn size(&self) -> usize {
+        self.name.len() + self.key.as_ref().map_or(0, String::len) + self.payload.to_string().len()
+    }
+
+    pub(crate) fn queues(&self, name: &str, key: &str) -> bool {
+        self.kind == "job" && self.name == name && self.key.as_deref() == Some(key)
+    }
+}
+
+fn invalid(message: &str) -> CapabilityError {
+    CapabilityError::Invalid(message.to_owned())
+}
+
+fn check_name(name: &str) -> CapabilityResult<()> {
+    let is_name = (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b));
+    if is_name {
+        Ok(())
+    } else {
+        Err(invalid("names are 1 to 64 of a-z 0-9 . _ -"))
+    }
+}
+
+fn check_id(id: &str) -> CapabilityResult<()> {
+    if (1..=MAX_ID).contains(&id.len()) {
+        Ok(())
+    } else {
+        Err(invalid("ids and keys are 1 to 200 bytes"))
+    }
+}
+
+pub fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResult<Effect> {
+    check_name(name)?;
+    check_name(subject_kind)?;
+    check_id(subject_id)?;
+    Ok(Effect {
+        kind: "published",
+        name: name.to_owned(),
+        key: None,
+        run_at: None,
+        payload: json!({"subject": {"kind": subject_kind, "id": subject_id}}),
+    })
+}
+
+pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {
+    check_name(name)?;
+    check_id(key)?;
+    Ok(Effect {
+        kind: "cancel",
+        name: name.to_owned(),
+        key: Some(key.to_owned()),
+        run_at: None,
+        payload: Value::Null,
+    })
+}
+
+impl Capabilities {
+    pub async fn queued(&self, invocation: &Invocation, job: NewJob) -> CapabilityResult<Effect> {
+        check_name(&job.name)?;
+        job.key.as_deref().map(check_id).transpose()?;
+        if job.input.len() > MAX_INPUT {
+            return Err(CapabilityError::Limit(
+                "the input of a job is 64 KiB at most".into(),
+            ));
+        }
+        if serde_json::from_str::<Value>(&job.input).is_err() {
+            return Err(invalid("the input of a job is JSON"));
+        }
+        let is_declared: bool = sqlx::query_scalar(DECLARED_JOB)
+            .bind(&invocation.scope)
+            .bind(invocation.generation)
+            .bind(&invocation.plugin)
+            .bind(&invocation.digest)
+            .bind(&job.name)
+            .fetch_one(&self.db)
+            .await?;
+        if !is_declared {
+            return Err(invalid("the manifest does not declare this job"));
+        }
+        Ok(Effect {
+            kind: "job",
+            name: job.name,
+            key: job.key,
+            run_at: job.run_at,
+            payload: json!({"input": job.input}),
+        })
+    }
+
+    pub async fn require_queue_room(&self, plugin: &str, adding: usize) -> CapabilityResult<()> {
+        let waiting: i64 = sqlx::query_scalar(WAITING)
+            .bind(plugin)
+            .fetch_one(&self.db)
+            .await?;
+        if waiting.saturating_add(i64::try_from(adding).unwrap_or(i64::MAX)) > MAX_WAITING {
+            return Err(CapabilityError::Limit("too much work is waiting".into()));
+        }
+        Ok(())
+    }
+
+    pub async fn is_waiting(
+        &self,
+        invocation: &Invocation,
+        name: &str,
+        key: &str,
+    ) -> CapabilityResult<bool> {
+        Ok(sqlx::query_scalar(HAS_WAITING_KEY)
+            .bind(&invocation.scope)
+            .bind(&invocation.tenant)
+            .bind(&invocation.plugin)
+            .bind(name)
+            .bind(key)
+            .fetch_one(&self.db)
+            .await?)
+    }
+
+    pub async fn apply(&self, invocation: &Invocation, effects: &[Effect]) -> CapabilityResult<()> {
+        sqlx::query(PUT)
+            .bind(&invocation.plugin)
+            .bind(&invocation.tenant)
+            .bind(&invocation.scope)
+            .bind(Json(effects))
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+}

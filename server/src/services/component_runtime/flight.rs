@@ -14,7 +14,7 @@ use super::{ComponentRuntime, State};
 
 #[derive(Clone)]
 pub(crate) struct Flight {
-    engine: Arc<Engine>,
+    pub(super) engine: Arc<Engine>,
     _guard: Arc<OwnedRwLockReadGuard<()>>,
 }
 

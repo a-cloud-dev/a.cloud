@@ -29,7 +29,15 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 5] = ["identity", "authorization", "sql", "config", "log"];
+pub const INTERFACES: [&str; 7] = [
+    "identity",
+    "authorization",
+    "sql",
+    "config",
+    "log",
+    "events",
+    "jobs",
+];
 
 pub fn database_url() -> String {
     std::env::var("DATABASE_URL").unwrap()
@@ -161,6 +169,9 @@ fn manifest() -> serde_json::Value {
         .collect();
     json!({
         "capabilities": {"scopes": scopes},
+        "subscriptions": [{"source": "notes", "name": "page.saved"},
+            {"source": "platform", "name": "person.removed"}],
+        "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
             "roles": {"reader": ["read"]}}],
         "config": {"instance": {

@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path};
 
 use wasmtime::component::types::Type;
-use wit_parser::{Resolve, SourceMap, Type as Wit, TypeDefKind};
+use wit_parser::{InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
     error::Result,
@@ -77,6 +77,7 @@ impl PlatformInterface {
         resolve.packages[package]
             .interfaces
             .values()
+            .filter(|id| !is_exported_by_plugins(&resolve, **id))
             .map(|id| {
                 let name = resolve
                     .id_of(*id)
@@ -104,6 +105,18 @@ impl PlatformInterface {
                 .all(|(spec, ty)| same(spec, ty))
             && matches!(signature.results.as_slice(), [ty] if same(&wanted.result, ty))
     }
+}
+
+fn is_exported_by_plugins(resolve: &Resolve, interface: InterfaceId) -> bool {
+    resolve.interfaces[interface]
+        .functions
+        .values()
+        .any(|found| {
+            matches!(
+                found.result.map(|ty| spec(resolve, ty)),
+                Some(Ok(Spec::Result(_, Some(error)))) if *error == Spec::String
+            )
+        })
 }
 
 fn function(

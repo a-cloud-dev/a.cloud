@@ -13,6 +13,7 @@ mod generations;
 mod headers;
 mod platform;
 mod wire;
+mod work;
 
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;

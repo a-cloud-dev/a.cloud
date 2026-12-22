@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use serde_json::Value;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgArguments;
 use sqlx::{Executor, Postgres};
@@ -12,6 +13,8 @@ use super::run::{Failure, fetch};
 use super::values::{Rows, SqlValue, arguments};
 use super::{SqlHost, SqlLimits};
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
+
+const EMIT: &str = "SELECT acloud_plugin_host.emit($1, $2)";
 
 pub(super) struct Held {
     pub(super) connection: PoolConnection<Postgres>,
@@ -109,6 +112,34 @@ impl SqlSession {
             ));
         }
         open.held.finish("COMMIT").await
+    }
+
+    pub async fn has_store(&self) -> CapabilityResult<bool> {
+        match self.host.schema_of(&self.plugin).await {
+            Ok(_) => Ok(true),
+            Err(CapabilityError::Invalid(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub(crate) async fn commit_with(
+        &mut self,
+        scope: &str,
+        effects: &Value,
+    ) -> CapabilityResult<()> {
+        let open = self.open.as_mut().ok_or_else(no_transaction)?;
+        if !open.has_failed {
+            let emitted = sqlx::query(EMIT)
+                .bind(scope)
+                .bind(effects)
+                .execute(&mut *open.held.connection)
+                .await;
+            if let Err(error) = emitted {
+                open.has_failed = true;
+                tracing::error!(%error, "the effects of a transaction were refused");
+            }
+        }
+        self.commit().await
     }
 
     pub async fn rollback(&mut self) -> CapabilityResult<()> {

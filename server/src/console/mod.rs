@@ -6,6 +6,8 @@ mod healthcheck;
 mod mail_healthcheck;
 mod mail_serve;
 mod meetings;
+#[cfg(feature = "component-runtime")]
+mod plugin_work;
 mod reminders;
 mod search_backfill;
 mod search_work;
@@ -17,6 +19,8 @@ use laravel::console::Commands;
 pub use calendar_feeds::{refresh_feeds, remind_events};
 pub use chat_upkeep::chat_upkeep;
 pub use meetings::expire_requests;
+#[cfg(feature = "component-runtime")]
+pub use plugin_work::plugin_work;
 pub use reminders::remind_due;
 pub use search_work::search_work;
 pub use sweep::sweep;

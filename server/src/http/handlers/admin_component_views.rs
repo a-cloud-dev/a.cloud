@@ -115,7 +115,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
-        RuntimeFailure::Corrupt => 500,
+        RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) => 500,
     };
     if status >= 500 {
         tracing::warn!(%error, status, "component call failed");

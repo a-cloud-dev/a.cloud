@@ -29,7 +29,7 @@ pub(super) struct Engine {
     pub(super) retiring: TaskTracker,
 }
 
-fn limits() -> Limits {
+pub(super) fn limits() -> Limits {
     let defaults = Limits::default();
     Limits {
         max_concurrent_per_tenant: defaults.max_concurrent_calls,
