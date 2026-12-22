@@ -1,4 +1,4 @@
-use crate::acloud::platform::{directory, search};
+use crate::acloud::platform::{directory, live, search};
 use crate::exports::acloud::platform::search_source;
 use crate::{Probe, failed, subject};
 
@@ -56,6 +56,9 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["index", id, page, title] => search::put(&[entry(id, page, title)])
             .map(done)
             .map_err(errors!(search)),
+        ["changed", page] => live::changed(&subject("page", page))
+            .map(done)
+            .map_err(errors!(live)),
         ["unindex", id] => search::remove(&[(*id).to_owned()])
             .map(done)
             .map_err(errors!(search)),

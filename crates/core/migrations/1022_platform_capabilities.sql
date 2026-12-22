@@ -228,6 +228,9 @@ BEGIN
             DELETE FROM public.suite_notifications
             WHERE app = of_plugin AND plugin_tenant = of_tenant
               AND plugin_about @> jsonb_build_array(effect -> 'payload' -> 'subject');
+        ELSIF effect ->> 'kind' = 'live' THEN
+            PERFORM pg_notify('acloud_plugin_live', jsonb_build_object('tenant', of_tenant,
+                'plugin', of_plugin, 'subject', effect -> 'payload' -> 'subject')::text);
         ELSE
             INSERT INTO public.plugin_work
                 (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)

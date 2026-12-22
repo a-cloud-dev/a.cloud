@@ -15,6 +15,8 @@ mod lifetime;
 #[cfg(test)]
 mod lists;
 #[cfg(test)]
+mod live;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;

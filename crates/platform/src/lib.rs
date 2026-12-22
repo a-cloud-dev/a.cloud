@@ -1,6 +1,7 @@
 mod access;
 mod convert;
 mod directory;
+mod live;
 mod notifications;
 mod search;
 mod session;
@@ -20,7 +21,7 @@ use async_trait::async_trait;
 
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 12] = [
+pub const WIT: [(&str, &str); 13] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -33,6 +34,7 @@ pub const WIT: [(&str, &str); 12] = [
     ("notifications", include_str!("../wit/notifications.wit")),
     ("directory", include_str!("../wit/directory.wit")),
     ("search", include_str!("../wit/search.wit")),
+    ("live", include_str!("../wit/live.wit")),
 ];
 
 pub struct Platform {
