@@ -100,7 +100,9 @@ fn entry(note: &Note) -> search::Entry {
 #[post("/announce/{to}")]
 fn announce(to: String, input: Json<NewNote>) -> Result<Json<String>> {
     let found = directory::find(&to, 1)?;
-    let party = found.first().ok_or_else(|| Error::invalid("nobody found"))?;
+    let party = found
+        .first()
+        .ok_or_else(|| Error::invalid("nobody found"))?;
     let note = Note::insert(input)?;
     let item = Note::item(note.id);
     item.register()?;
