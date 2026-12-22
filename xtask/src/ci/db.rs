@@ -95,7 +95,7 @@ fn initialise(env: &Env, data: &str) -> Result<()> {
         .map_err(|e| Error::io(&config, &e))?;
     write!(
         file,
-        "\nport = {PORT}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nmax_connections = 400\n"
+        "\nport = {PORT}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nmax_connections = 400\nfsync = off\njit = off\n"
     )?;
     Ok(())
 }

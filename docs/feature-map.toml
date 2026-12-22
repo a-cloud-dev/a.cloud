@@ -790,7 +790,7 @@ area = "account"
 title = "The start page Today: next events, what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
 status = "done"
 endpoints = ["GET /", "GET /home", "PUT /account/start-page"]
-tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::the_start_page_reads_ten_thousand_files_and_a_thousand_events_within_the_budget", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact"]
+tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::the_start_page_reads_ten_thousand_files_and_a_thousand_events_within_the_budget", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact", "crates/core/tests/it/home.rs::a_stuck_part_is_left_out_and_the_others_still_arrive"]
 [feature.ui]
 route = "/home"
 control = "Today page"

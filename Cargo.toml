@@ -100,3 +100,6 @@ opt-level = 3
 
 [profile.dev.package.crc32fast]
 opt-level = 3
+
+[profile.dev.package.num-bigint-dig]
+opt-level = 3

@@ -4,6 +4,7 @@ use app::support::Account;
 use laravel::Application;
 
 pub const PASSWORD: &str = "correct horse battery";
+const HOME_PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub fn app() -> Application {
     app::testing::configure()
@@ -21,12 +22,13 @@ pub async fn empty_database(base: &str) -> laravel::Result<String> {
 
 pub async fn isolated_cloud(config: &app::config::CloudConfig) -> laravel::Result<Cloud> {
     let url = empty_database(&config.database_url).await?;
-    let cloud = app::services::open(CloudConfig {
+    let mut cloud = app::services::open(CloudConfig {
         database_url: url,
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
     })
     .await?;
+    cloud.home = cloud.home.with_patience(HOME_PATIENCE);
 
     Ok(cloud)
 }

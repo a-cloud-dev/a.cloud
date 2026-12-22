@@ -93,6 +93,10 @@ fn database_args(names: &Names) -> Vec<String> {
         POSTGRES,
         "-c",
         "max_connections=400",
+        "-c",
+        "fsync=off",
+        "-c",
+        "jit=off",
     ])
 }
 

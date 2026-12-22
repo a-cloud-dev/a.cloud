@@ -23,6 +23,10 @@ impl Env {
         let mut vars = vec![
             ("CI".to_owned(), OsString::from("true")),
             ("CARGO_INCREMENTAL".to_owned(), OsString::from("0")),
+            (
+                "CARGO_PROFILE_DEV_DEBUG".to_owned(),
+                OsString::from("line-tables-only"),
+            ),
             ("LARAVEL_BYPASS_ENV_CHECK".to_owned(), OsString::from("1")),
         ];
         if let Ok(path) = std::env::join_paths(search) {
