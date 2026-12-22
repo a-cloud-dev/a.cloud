@@ -23,6 +23,7 @@ async fn restrict(world: &World, plugin: &str) {
         .save_policies(&policies)
         .await
         .expect("policies");
+    cloud.plugins.settle_rights().await.expect("settled");
 }
 
 async fn call_from(world: &World, zone: &str) -> u16 {
