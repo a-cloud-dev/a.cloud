@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -22,6 +22,8 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import type { Session } from './session.ts'
+
+const RemoteRichText = lazy(() => import('./richtext.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -193,6 +195,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteToast session={session} message={node.props.message} />
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
+    case 'RichText':
+      return (
+        <Suspense fallback={null}>
+          <RemoteRichText session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
+      )
     case 'Board':
       return <BoardPart session={session} node={node} />
     case 'FileField':

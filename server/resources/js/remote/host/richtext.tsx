@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import type { PropsOf } from '@a-cloud/ui/contract'
+import { uploadForPlugin } from '@/http/pluginCall'
+import { documentLanguage } from '@/ui/hooks/documentLanguage'
+import { useCreated } from '@/ui/hooks/useCreated'
+import { RichField, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
+import { embeddedOnly } from '@/ui/RichText/document/images'
+import { validateDocument } from '@/ui/RichText/document/validate'
+import { useDraft } from './draft.ts'
+import { useRichWording } from './richLabels.ts'
+import type { Session } from './session.ts'
+import { createSearch } from './suggestions.ts'
+
+type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
+
+function LiveText({ session, id, props, events }: Props) {
+  const { full } = useRichWording()
+  const [value, change] = useDraft(session, id, props.value, true)
+  const [added, setAdded] = useState<readonly RichTextImage[]>([])
+  const [people, setPeople] = useState<readonly PersonHit[]>([])
+  const search = useCreated(() => createSearch(session, id))
+  const stored = (props.images ?? []).flatMap(({ src, file }) => {
+    const url = session.file(file)
+    return url ? [{ src, url }] : []
+  })
+  const upload = async (file: File) => {
+    const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
+    const src = `upload:${staged}`
+    setAdded((current) => [...current, { src, url: URL.createObjectURL(file) }])
+    session.emit(id, 'upload', { id: staged, name: file.name, size: file.size })
+    return { src, name: file.name }
+  }
+  const mention = async (query: string) => setPeople((await search('mention', query)).map((hit) => ({ id: hit.id, name: hit.label })))
+  return (
+    <RichText
+      labels={full}
+      value={value}
+      onChange={change}
+      images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
+      mentions={events.includes('search') ? people : undefined}
+      onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
+      onUpload={events.includes('upload') ? upload : undefined}
+    />
+  )
+}
+
+function SavedText({ session, id, props, events }: Props) {
+  const wording = useRichWording()
+  const saves = events.includes('save') && !props.readOnly
+  const [value, save] = useDraft(session, id, props.value, saves, 'save')
+  const search = useCreated(() => createSearch(session, id))
+  if (value !== null && !validateDocument(value).ok) {
+    return (
+      <p role="alert" className="text-sm text-muted-foreground">
+        {wording.full.invalid}
+      </p>
+    )
+  }
+  const source = events.includes('search')
+    ? {
+        list: wording.list,
+        commandLabels: wording.commands,
+        people: async (query: string) => (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text })),
+        issues: async (query: string) => (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })),
+      }
+    : undefined
+  return (
+    <RichField
+      value={value}
+      version={JSON.stringify(value)}
+      labels={wording.field(props.label, props.placeholder)}
+      lang={documentLanguage()}
+      readOnly={!saves}
+      source={source}
+      onSave={save}
+      media={embeddedOnly}
+    />
+  )
+}
+
+export default function RemoteRichText(props: Props) {
+  return props.events.includes('change') && !props.props.readOnly ? <LiveText {...props} /> : <SavedText {...props} />
+}

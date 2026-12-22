@@ -25,6 +25,7 @@ type Props = {
   source?: Source
   onSave: (value: DocNode | null) => Promise<void> | void
   resetOnSave?: boolean
+  media?: (src: string) => string
 }
 
 function isBlank(doc: DocNode): boolean {
@@ -36,8 +37,8 @@ function Surface({ engine }: { engine: TextEngine }) {
   return <div ref={(element: HTMLElement | null) => engine.attach(element)} className={cn(surface.surface, styles.field, 'text-foreground')} />
 }
 
-function Reading({ value, labels, lang, onEdit, readOnly }: { value: DocNode | null; labels: RichLabels; lang: string; onEdit: () => void; readOnly: boolean }) {
-  const engine = createCompactEngine(value, { readOnly: true, label: labels.field, lang, onChange: () => undefined })
+function Reading({ value, labels, lang, onEdit, readOnly, media }: { value: DocNode | null; labels: RichLabels; lang: string; onEdit: () => void; readOnly: boolean; media: Props['media'] }) {
+  const engine = createCompactEngine(value, { readOnly: true, label: labels.field, lang, onChange: () => undefined, media })
   const empty = value === null || isBlank(value)
   if (empty) {
     return readOnly ? null : (
@@ -53,8 +54,8 @@ function Reading({ value, labels, lang, onEdit, readOnly }: { value: DocNode | n
   )
 }
 
-function Editing({ value, labels, lang, source, onDone, onSave }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave'] }) {
-  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined }))
+function Editing({ value, labels, lang, source, onDone, onSave, media }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; media: Props['media'] }) {
+  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, media }))
   const [busy, setBusy] = useState(false)
   const save = async () => {
     const doc = engine.model().doc
@@ -94,7 +95,7 @@ function Editing({ value, labels, lang, source, onDone, onSave }: { value: DocNo
   )
 }
 
-export function RichField({ value, version, labels, lang, readOnly = false, source, onSave, resetOnSave = false }: Props) {
+export function RichField({ value, version, labels, lang, readOnly = false, source, onSave, resetOnSave = false, media }: Props) {
   const [state, setState] = useState({ editing: false, round: 0 })
   const { round } = state
   if (state.editing && !readOnly) {
@@ -106,11 +107,12 @@ export function RichField({ value, version, labels, lang, readOnly = false, sour
         lang={lang}
         source={source}
         onSave={onSave}
+        media={media}
         onDone={() => {
           setState({ editing: false, round: round + 1 })
         }}
       />
     )
   }
-  return <Reading key={`read-${version}-${round}`} value={value} labels={labels} lang={lang} readOnly={readOnly} onEdit={() => setState({ ...state, editing: true })} />
+  return <Reading key={`read-${version}-${round}`} value={value} labels={labels} lang={lang} readOnly={readOnly} media={media} onEdit={() => setState({ ...state, editing: true })} />
 }
