@@ -14,7 +14,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::fixtures::{self, Fixture};
+use crate::component_http::fixtures::{self, Fixture};
 use crate::support;
 
 pub const FRONT: &str = "chain-front";

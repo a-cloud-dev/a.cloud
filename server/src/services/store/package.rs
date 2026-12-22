@@ -2,7 +2,8 @@ use acloud_core::plugins::{ComponentImport, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{
-    PluginError, PluginManager, PluginManifest, RegistryPackageEntry, verify_and_extract,
+    PackageSignature, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
+    verify_and_extract,
 };
 use bytes::Bytes;
 
@@ -37,7 +38,10 @@ pub(crate) async fn fetch(
     let package = if entry.runtime == "component" {
         component(bytes, entry, key).await?
     } else {
-        let signature = Some((key.as_str(), entry.signature_ed25519.as_str()));
+        let signature = PackageSignature {
+            public_key_hex: &key,
+            signature_hex: &entry.signature_ed25519,
+        };
         let extracted = verify_and_extract(&bytes, Some(&entry.sha256), signature)?;
         if !entry.artwork.is_empty() {
             require_listing(

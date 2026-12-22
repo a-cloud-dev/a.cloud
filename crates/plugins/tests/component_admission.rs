@@ -1,6 +1,7 @@
 use std::error::Error;
 
 use acloud_plugins::{
+    PackageSignature,
     error::PluginError,
     manifest::PluginManifest,
     package::{build_acpkg, sha256_hex, verify_and_extract, verify_component_package},
@@ -51,7 +52,14 @@ fn admits_two_independent_components_only_in_the_explicit_api() -> Result<(), Bo
             Err(PluginError::InvalidManifest(_))
         ));
         assert!(matches!(
-            verify_and_extract(&bytes, Some(&digest), Some((&key, &signature))),
+            verify_and_extract(
+                &bytes,
+                Some(&digest),
+                PackageSignature {
+                    public_key_hex: &key,
+                    signature_hex: &signature,
+                },
+            ),
             Err(PluginError::InvalidManifest(_))
         ));
     }
@@ -136,7 +144,14 @@ fn preserves_legacy_admission_without_admitting_it_as_a_component() -> Result<()
     let wasm = wat::parse_str("(module)")?;
     let bytes = build_acpkg(LEGACY_MANIFEST, Some(&wasm), &[])?;
     let (digest, key, signature) = sign(&bytes, 3);
-    let legacy = verify_and_extract(&bytes, Some(&digest), Some((&key, &signature)))?;
+    let legacy = verify_and_extract(
+        &bytes,
+        Some(&digest),
+        PackageSignature {
+            public_key_hex: &key,
+            signature_hex: &signature,
+        },
+    )?;
     assert_eq!(legacy.wasm.as_deref(), Some(wasm.as_slice()));
     assert!(matches!(
         verify_component_package(&bytes, &digest, &key, &signature),

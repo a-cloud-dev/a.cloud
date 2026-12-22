@@ -9,7 +9,7 @@ use acloud_plugins::sdk::{
     build_signed_registry_index, generate_keypair_hex, init_plugin_dir, pack_plugin_dir,
     parse_signing_key,
 };
-use acloud_plugins::verify_and_extract;
+use acloud_plugins::{PackageSignature, verify_and_extract};
 
 fn out_line(msg: &str) {
     let _ = writeln!(io::stdout(), "{msg}");
@@ -112,11 +112,11 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
 fn cmd_verify(args: &[String]) -> Result<(), String> {
     let file = args.first().ok_or("missing .acpkg path")?;
     let bytes = fs::read(file).map_err(|e| e.to_string())?;
-    let sig = match (flag(args, "--pubkey"), flag(args, "--sig")) {
-        (Some(pk), Some(s)) => Some((pk, s)),
-        _ => None,
+    let signature = PackageSignature {
+        public_key_hex: flag(args, "--pubkey").ok_or("missing --pubkey <hex>")?,
+        signature_hex: flag(args, "--sig").ok_or("missing --sig <hex>")?,
     };
-    let extracted = verify_and_extract(&bytes, None, sig).map_err(|e| e.to_string())?;
+    let extracted = verify_and_extract(&bytes, None, signature).map_err(|e| e.to_string())?;
     out_line(&format!(
         "verified {} v{} (runtime={}, zone={}, sha256={})",
         extracted.manifest.id,

@@ -1,9 +1,9 @@
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::fixtures::Fixture;
-use crate::store_world::{Shelf, release};
-use crate::world::World;
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Shelf, release};
+use crate::component_http::world::World;
 
 async fn seen(world: &World, id: &str, field: &str, headers: &[(&str, &str)]) -> Value {
     let mut request = world

@@ -76,7 +76,7 @@ mod client {
     use crate::artwork::{self, Artwork, Role};
     use crate::error::{PluginError, Result};
     use crate::manifest::valid_plugin_id;
-    use crate::package::{sanitize_entry_path, verify_signature};
+    use crate::package::{require_public_key, sanitize_entry_path, verify_signature};
 
     const TIMEOUT: Duration = Duration::from_secs(20);
     const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
@@ -133,11 +133,7 @@ mod client {
             previous_etag: Option<&str>,
         ) -> Result<FetchIndexResult> {
             let key = public_key_ed25519.trim();
-            if key.is_empty() {
-                return Err(PluginError::InvalidSignature(
-                    "this registry needs a public key".to_owned(),
-                ));
-            }
+            require_public_key(key)?;
             let mut request = self.client.get(url);
             if let Some(etag) = previous_etag.filter(|value| !value.trim().is_empty()) {
                 request = request.header("if-none-match", etag);

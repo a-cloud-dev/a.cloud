@@ -1,9 +1,9 @@
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::fixtures::Fixture;
-use crate::store_world::{Release, Shelf, confirming, picture, release, wanted};
-use crate::world::World;
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, confirming, picture, release, wanted};
+use crate::component_http::world::World;
 
 const TAIL: &str = "chain-tail";
 const MIDDLE: &str = "chain-middle";

@@ -1,4 +1,4 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(dead_code)]
 
 mod support;
 

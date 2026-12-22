@@ -10,8 +10,8 @@ use crate::artwork;
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
 use crate::package::{
-    ExtractedPackage, build_acpkg, declares_component, sha256_hex, sign_bytes, verify_and_extract,
-    verify_component_package,
+    ExtractedPackage, PackageSignature, build_acpkg, declares_component, sha256_hex, sign_bytes,
+    verify_and_extract, verify_component_package,
 };
 use crate::registry::RegistryPackageEntry;
 
@@ -146,6 +146,17 @@ pub fn pack_plugin_dir(dir: &Path, signing_key: Option<&SigningKey>) -> Result<B
     })
 }
 
+fn sign_and_read(bytes: &[u8], signing_key: &SigningKey) -> Result<(String, ExtractedPackage)> {
+    let signature_hex = sign_bytes(bytes, signing_key);
+    let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
+    let signature = PackageSignature {
+        public_key_hex: &public_key_hex,
+        signature_hex: &signature_hex,
+    };
+    let extracted = verify_and_extract(bytes, None, signature)?;
+    Ok((signature_hex, extracted))
+}
+
 pub fn build_signed_registry_index(
     name: &str,
     base_url: &str,
@@ -157,7 +168,7 @@ pub fn build_signed_registry_index(
     for file in package_files {
         let bytes = fs::read(file)
             .map_err(|e| PluginError::InvalidPackage(format!("read {}: {e}", file.display())))?;
-        let extracted = extract_any(&bytes, signing_key)?;
+        let (signature_hex, extracted) = extract_any(&bytes, signing_key)?;
         let filename = file
             .file_name()
             .and_then(|n| n.to_str())
@@ -194,7 +205,7 @@ pub fn build_signed_registry_index(
             home_url: has_app_main.then(|| format!("/apps/{plugin_id}")),
             download_url: format!("{clean_base}/{filename}"),
             sha256: extracted.sha256,
-            signature_ed25519: sign_bytes(&bytes, signing_key),
+            signature_ed25519: signature_hex,
         });
     }
     let index = SignedRegistryIndex {
@@ -214,23 +225,21 @@ pub fn build_signed_registry_index(
     Ok((index, json, sig))
 }
 
-fn extract_any(bytes: &[u8], signing_key: &SigningKey) -> Result<ExtractedPackage> {
+fn extract_any(bytes: &[u8], signing_key: &SigningKey) -> Result<(String, ExtractedPackage)> {
     if !declares_component(bytes)? {
-        return verify_and_extract(bytes, None, None);
+        return sign_and_read(bytes, signing_key);
     }
     let sha256 = sha256_hex(bytes);
-    let admitted = verify_component_package(
-        bytes,
-        &sha256,
-        &hex::encode(signing_key.verifying_key().to_bytes()),
-        &sign_bytes(bytes, signing_key),
-    )?;
-    Ok(ExtractedPackage {
+    let signature_hex = sign_bytes(bytes, signing_key);
+    let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
+    let admitted = verify_component_package(bytes, &sha256, &public_key_hex, &signature_hex)?;
+    let extracted = ExtractedPackage {
         manifest: admitted.manifest().clone(),
         sha256,
         wasm: None,
         files: admitted.files().clone(),
-    })
+    };
+    Ok((signature_hex, extracted))
 }
 
 fn load_wasm(dir: &Path) -> Result<Option<Vec<u8>>> {

@@ -264,13 +264,12 @@ async fn install_classic(
     actor: i64,
     keep_off: bool,
 ) -> Result<InstalledPlugin> {
-    let key = offered.registry.public_key_ed25519.clone();
     manager
         .install_acpkg(
             &package.bytes,
+            &offered.entry.signature_ed25519,
             InstallOptions {
                 expected_sha256: Some(offered.entry.sha256.clone()),
-                signature: Some((key, offered.entry.signature_ed25519.clone())),
                 source_registry_id: Some(offered.registry.id.clone()),
                 installed_by: Some(actor),
                 granted_scopes: Some(package.manifest.capabilities.scopes.clone()),

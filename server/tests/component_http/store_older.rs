@@ -5,8 +5,8 @@ use acloud_plugins::build_acpkg;
 use acloud_plugins::sdk::pack_plugin_dir;
 use serde_json::{Value, json};
 
-use crate::store_world::{Shelf, confirming};
-use crate::world::World;
+use crate::component_http::store_world::{Shelf, confirming};
+use crate::component_http::world::World;
 
 const WASM: &str = "forms";
 const HTTP: &str = "relay";

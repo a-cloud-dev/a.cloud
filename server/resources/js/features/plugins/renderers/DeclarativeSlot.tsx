@@ -5,7 +5,7 @@ import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Skeleton } from '@/ui/Skeleton'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { parseUiNodes, type RemoteUiNode } from '@/ui/hooks/usePluginBridge'
+import { parseUiNodes, type PluginUiNode } from '@/ui/hooks/usePluginBridge'
 import { notify } from '@/ui/hooks/snackbar'
 import { DeclarativeTree } from './DeclarativeTree'
 
@@ -15,10 +15,10 @@ type Props = {
   context: Record<string, unknown>
 }
 
-type SlotState = { busy: boolean; nodes: readonly RemoteUiNode[] | null; error: string | null }
+type SlotState = { busy: boolean; nodes: readonly PluginUiNode[] | null; error: string | null }
 type SlotAction =
   | { type: 'start' }
-  | { type: 'done'; nodes: readonly RemoteUiNode[] | null }
+  | { type: 'done'; nodes: readonly PluginUiNode[] | null }
   | { type: 'error'; message: string }
 
 function slotReducer(state: SlotState, action: SlotAction): SlotState {
@@ -39,7 +39,7 @@ export function DeclarativeSlot({ pluginId, entry, context }: Props) {
   const key = `${pluginId}:${actionName}:${JSON.stringify(context)}`
   const initial = useAsyncResult<PluginActionResponse | null>(
     key,
-    () => call<PluginActionResponse>('post', `/plugins/${pluginId}/action`, { action: actionName, payload: context }),
+    () => call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(pluginId)}/action`, { action: actionName, payload: context }),
     null,
     0,
   )
@@ -47,7 +47,7 @@ export function DeclarativeSlot({ pluginId, entry, context }: Props) {
   const handleAction = async (action: string, payload: unknown) => {
     dispatch({ type: 'start' })
     try {
-      const response = await call<PluginActionResponse>('post', `/plugins/${pluginId}/action`, { action, payload })
+      const response = await call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(pluginId)}/action`, { action, payload })
       dispatch({ type: 'done', nodes: response.ui ? parseUiNodes(response.ui) : null })
       if (response.message) notify(response.message)
     } catch {

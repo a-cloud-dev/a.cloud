@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::world::{Database, World};
+use crate::component_http::world::{Database, World};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_serve_stops_the_engine_and_refuses_a_late_start() {

@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{post_json, setup};
+use crate::mail_web::world::{post_json, setup};
 
 fn label(mailbox: i64, uid: i64, name: &str, value: bool) -> serde_json::Value {
     json!({ "mailboxId": mailbox, "uids": [uid], "threadId": null, "label": name, "value": value })

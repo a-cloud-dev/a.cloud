@@ -34,6 +34,7 @@ ipnet = "2"
 testing = []
 
 [dev-dependencies]
+acloud-core = { path = ".", features = ["testing"] }
 tempfile.workspace = true
 
 [lints]

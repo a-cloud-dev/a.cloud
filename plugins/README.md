@@ -25,9 +25,9 @@ The first invocation builds the CLI with the server runtime disabled. It needs R
 
 The watcher checks the modification time and size of files every 200 ms. It watches `plugin.toml`, `assets/` and either `plugin.wat` or `plugin.wasm`. Use regular files. For compiled plugins, run your language's compiler separately and have it write `plugin.wasm`. Keep just one of the two module files in the plugin directory.
 
-The CLI assembles WAT, checks the package and validates the WebAssembly binary. A successful build replaces `target/dev.acpkg` inside the plugin directory. If a build fails, the previous package stays in place. Correct the error and save again. Stop the watcher with Ctrl+C.
+The CLI assembles WAT, checks the package and validates the WebAssembly binary. A successful build replaces `target/dev.acpkg` and its detached signature `target/dev.acpkg.sig` inside the plugin directory. If a build fails, the previous package stays in place. Correct the error and save again. Stop the watcher with Ctrl+C.
 
-Development packages are unsigned. To run one, upload it to **Admin → Plugin Store** on a local test instance. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](../docs/plugin-registry.md).
+a.cloud installs only packages signed by a trusted key. The watcher creates a development key once in `target/dev-signing.key` and prints its public key. On a local test instance, open **Admin → Plugin Store → Registries** and add a registry with that public key (the index URL is only used by **Sync**, so any local address will do). Then upload `target/dev.acpkg` with the content of `target/dev.acpkg.sig` as its signature. Never trust a development key on a server that holds real data. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](../docs/plugin-registry.md).
 
 ## Work from another repository
 

@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use std::io::Cursor;
 
 use acloud_core::Cloud;

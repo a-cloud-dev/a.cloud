@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
-use crate::fixtures::Fixture;
-use crate::store_world::{Release, Shelf, confirming, release, wanted};
-use crate::world::{self, World};
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, confirming, release, wanted};
+use crate::component_http::world::{self, World};
 
 const TAIL: &str = "chain-tail";
 const MIDDLE: &str = "chain-middle";

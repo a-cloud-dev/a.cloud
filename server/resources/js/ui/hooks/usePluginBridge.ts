@@ -1,8 +1,9 @@
 import { usePluginTheme } from './usePluginTheme'
-import { useEffect, useReducer, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
+import { pluginTarget } from './pluginLinks'
 
-export type RemoteUiNode =
-  | { kind: 'stack'; direction?: 'row' | 'column'; children: readonly RemoteUiNode[] }
+export type PluginUiNode =
+  | { kind: 'stack'; direction?: 'row' | 'column'; children: readonly PluginUiNode[] }
   | { kind: 'text'; text: string; muted?: boolean; strong?: boolean }
   | { kind: 'badge'; label: string; tone?: 'success' | 'error' | 'warning' | 'neutral' }
   | { kind: 'button'; id: string; label: string; action: string; payload?: unknown; primary?: boolean }
@@ -23,9 +24,9 @@ function readTone(value: unknown): 'success' | 'error' | 'warning' | 'neutral' {
   return 'neutral'
 }
 
-export function parseUiNodes(raw: unknown): RemoteUiNode[] {
+export function parseUiNodes(raw: unknown): PluginUiNode[] {
   if (!Array.isArray(raw)) return []
-  const out: RemoteUiNode[] = []
+  const out: PluginUiNode[] = []
   for (const item of raw) {
     const parsed = parseUiNode(item)
     if (parsed) out.push(parsed)
@@ -33,7 +34,7 @@ export function parseUiNodes(raw: unknown): RemoteUiNode[] {
   return out
 }
 
-function parseUiNode(raw: unknown): RemoteUiNode | null {
+function parseUiNode(raw: unknown): PluginUiNode | null {
   if (!isRecord(raw)) return null
   const kind = raw.kind
   if (kind === 'text') {
@@ -78,92 +79,6 @@ function parseUiNode(raw: unknown): RemoteUiNode | null {
   return null
 }
 
-type WorkerState = {
-  nodes: readonly RemoteUiNode[]
-  busy: boolean
-  error: string | null
-}
-
-type WorkerAction =
-  | { type: 'start' }
-  | { type: 'idle' }
-  | { type: 'render'; nodes: readonly RemoteUiNode[] }
-  | { type: 'error'; message: string }
-
-function workerReducer(state: WorkerState, action: WorkerAction): WorkerState {
-  switch (action.type) {
-    case 'start':
-      return { ...state, busy: true, error: null }
-    case 'idle':
-      return { ...state, busy: false }
-    case 'render':
-      return { nodes: action.nodes, busy: false, error: null }
-    case 'error':
-      return { ...state, busy: false, error: action.message }
-  }
-}
-
-export function useRemoteUiWorker(
-  scriptUrl: string | null,
-  context: Record<string, unknown>,
-  onAction: (action: string, payload: unknown) => Promise<unknown>,
-) {
-  const [state, dispatch] = useReducer(workerReducer, { nodes: [], busy: scriptUrl !== null, error: null })
-  const workerRef = useRef<Worker | null>(null)
-  const actionRef = useRef(onAction)
-  const contextKey = JSON.stringify(context)
-
-  useEffect(() => {
-    actionRef.current = onAction
-  }, [onAction])
-
-  useEffect(() => {
-    if (!scriptUrl || typeof Worker === 'undefined') {
-      dispatch({ type: 'idle' })
-      return
-    }
-    let alive = true
-    let worker: Worker
-    try {
-      worker = new Worker(scriptUrl, { type: 'module' })
-    } catch {
-      dispatch({ type: 'error', message: 'Failed to start plugin worker' })
-      return
-    }
-    workerRef.current = worker
-    dispatch({ type: 'start' })
-    worker.onmessage = (event: MessageEvent<unknown>) => {
-      if (!alive || !isRecord(event.data)) return
-      const msgType = readString(event.data.type)
-      if (msgType === 'render') {
-        dispatch({ type: 'render', nodes: parseUiNodes(event.data.nodes) })
-      } else if (msgType === 'rpc') {
-        const id = readString(event.data.id)
-        const action = readString(event.data.action)
-        void actionRef.current(action, event.data.payload).then(
-          (result) => worker.postMessage({ type: 'rpc:result', id, ok: true, result }),
-          (err: unknown) => worker.postMessage({ type: 'rpc:result', id, ok: false, error: String(err) }),
-        )
-      }
-    }
-    worker.onerror = () => {
-      if (alive) dispatch({ type: 'error', message: 'Plugin worker error' })
-    }
-    worker.postMessage({ type: 'init', context: JSON.parse(contextKey) })
-    return () => {
-      alive = false
-      workerRef.current = null
-      worker.terminate()
-    }
-  }, [scriptUrl, contextKey])
-
-  const sendEvent = (action: string, payload: unknown) => {
-    workerRef.current?.postMessage({ type: 'event', action, payload })
-  }
-
-  return { nodes: state.nodes, busy: state.busy, error: state.error, sendEvent }
-}
-
 export function useCanvasBridge(
   iframeRef: RefObject<HTMLIFrameElement | null>,
   onRpc: (action: string, payload: unknown) => Promise<unknown>,
@@ -193,8 +108,8 @@ export function useCanvasBridge(
         const message = readString(event.data.message)
         if (message) toastRef.current(message)
       } else if (msgType === 'acloud:nav') {
-        const href = readString(event.data.href)
-        if (href.startsWith('/')) navRef.current(href)
+        const href = pluginTarget(readString(event.data.href))
+        if (href) navRef.current(href)
       } else if (msgType === 'acloud:rpc') {
         const id = readString(event.data.id)
         const action = readString(event.data.action)

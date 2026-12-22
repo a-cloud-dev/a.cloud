@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 
-use super::{extract_files, manifest_text, sanitize_entry_path, verify_package_bytes};
+use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
 #[derive(Debug)]
 pub struct ComponentAdmission {
@@ -37,13 +37,11 @@ pub fn verify_component_package(
     trusted_public_key: &str,
     signature: &str,
 ) -> Result<ComponentAdmission> {
-    let sha256 = verify_package_bytes(
-        bytes,
-        Some(expected_sha256),
-        Some((trusted_public_key, signature)),
-    )?;
+    let sha256 = checked_sha256(bytes, Some(expected_sha256))?;
+    verify_signature(bytes, trusted_public_key, signature)?;
     let mut files = extract_files(bytes, true)?;
     let manifest = PluginManifest::parse_component_toml(manifest_text(&files)?)?;
+    manifest.require_installable()?;
     if sanitize_entry_path(&manifest.entry)? != manifest.entry || manifest.entry == "manifest.toml"
     {
         return Err(PluginError::InvalidManifest(

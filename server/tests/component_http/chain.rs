@@ -2,7 +2,9 @@ use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
-use crate::world::{self, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
+use crate::component_http::world::{
+    self, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World,
+};
 
 const CHAIN: &str = "front>middle>tail:lamp";
 

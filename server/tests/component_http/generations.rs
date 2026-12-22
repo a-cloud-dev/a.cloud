@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 
-use crate::fixtures::Fixture;
-use crate::world::{self, Digests, TAIL, World};
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::world::{self, Digests, TAIL, World};
 
 const FIRST: &str = "front>middle>tail:lamp";
 const SECOND: &str = "front>middle>tail2:lamp";

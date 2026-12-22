@@ -1,5 +1,6 @@
 import { usePluginTheme } from './usePluginTheme'
 import { useEffect, useRef, type RefObject } from 'react'
+import { pluginTarget } from './pluginLinks'
 
 export type EditorExport =
   | { type: 'acloud:overleaf'; text: string }
@@ -88,8 +89,9 @@ export function usePluginEditorBridge(
         latest.current.onSaveBytes(msg.bytes)
       } else if (msg.type === 'acloud:toast' && msg.message) {
         latest.current.onToast(msg.message)
-      } else if (msg.type === 'acloud:nav' && msg.href.startsWith('/')) {
-        latest.current.onNavigate(msg.href)
+      } else if (msg.type === 'acloud:nav') {
+        const href = pluginTarget(msg.href)
+        if (href) latest.current.onNavigate(href)
       } else if (msg.type === 'acloud:rpc') {
         void latest.current.onRpc(msg.action, msg.payload).then(
           (result) => target.postMessage({ type: 'acloud:rpc:result', id: msg.id, ok: true, result }, '*'),

@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::keycloak::provider_body;
+use crate::sso::keycloak::provider_body;
 use crate::support;
 
 #[laravel::test(app = support::app)]

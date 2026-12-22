@@ -4,6 +4,7 @@ mod attempts;
 pub use attempts::address_key;
 mod auth_events;
 pub mod backup;
+mod batches;
 mod blobs;
 pub mod calendar;
 pub mod calls;

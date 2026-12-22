@@ -1,11 +1,7 @@
-#![expect(dead_code, clippy::expect_used, clippy::panic)]
+#![expect(clippy::expect_used)]
 
-#[path = "binary_http/client.rs"]
-mod client;
-#[path = "binary_http/running.rs"]
-mod running;
-mod support;
-
+use crate::client;
+use crate::running;
 use client::Request;
 use running::{PASSWORD, Running};
 use serde_json::{Value, json};

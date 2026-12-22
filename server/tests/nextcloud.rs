@@ -1,7 +1,4 @@
-#![expect(clippy::expect_used)]
-
-mod support;
-
+use crate::support;
 use laravel::testing::prelude::*;
 
 fn fresh() -> serde_json::Value {

@@ -3,8 +3,10 @@ use acloud_core::plugins::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::fixtures::Fixture;
-use crate::world::{self, Digests, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::world::{
+    self, Digests, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World,
+};
 
 const ASKS: &str = "[capabilities]\nscopes = [\"files:read\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
 const GRANTS: &str = "/admin/plugins/components/grants";

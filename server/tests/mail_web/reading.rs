@@ -2,7 +2,7 @@ use acloud_core::mail::Role;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{box_id, post_json, setup};
+use crate::mail_web::world::{box_id, post_json, setup};
 
 #[laravel::test(app = crate::support::app)]
 async fn the_page_lists_mailboxes_threads_and_the_open_conversation(app: Application) {

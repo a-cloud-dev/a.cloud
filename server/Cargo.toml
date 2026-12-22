@@ -1,5 +1,6 @@
 [package]
 name = "acloud"
+autotests = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -83,3 +84,24 @@ anyhow = "1"
 
 [lints]
 workspace = true
+
+[[test]]
+name = "admin_security"
+
+[[test]]
+name = "ai"
+
+[[test]]
+name = "generated_types"
+
+[[test]]
+name = "m3_extensions_ai"
+
+[[test]]
+name = "stall"
+
+[[test]]
+name = "suite"
+
+[[test]]
+name = "tex_projects"

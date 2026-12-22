@@ -188,6 +188,10 @@ async fn au_13_failure_delays_run_in_parallel_without_blocking_other_connections
     );
 }
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "reads /proc/self/statm, which exists on Linux only"
+)]
 #[sqlx::test(migrations = "../core/migrations")]
 async fn im_01_floods_do_not_grow_the_process_memory(db: PgPool) {
     fn resident_kib() -> u64 {

@@ -11,8 +11,8 @@ use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::fixtures::{self, Fixture};
-use crate::world::World;
+use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::world::World;
 
 pub const REGISTRY: &str = "fixtures";
 pub const ICON: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#345"/></svg>"##;

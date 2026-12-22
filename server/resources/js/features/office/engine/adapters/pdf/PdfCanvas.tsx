@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type KeyboardEvent } from 'react'
 import { useT } from '@/i18n'
+import { cn } from '@/ui/cn'
 import type { AdapterContext } from '@/ui/editor/adapter'
 import { runCommand } from '@/ui/editor/model/run'
 import { devicePixelRatio } from '@/ui/hooks/usePageRaster'
@@ -28,6 +29,11 @@ const HINTS: Readonly<Record<ToolId, 'office.pdf.tool.note' | 'office.pdf.tool.f
   oval: 'office.pdf.tool.oval',
   line: 'office.pdf.tool.line',
   redact: 'office.pdf.tool.redact',
+}
+
+function keepBrowserSelectionEmpty(event: KeyboardEvent<HTMLElement>) {
+  const selectsAll = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a'
+  if (selectsAll && event.target === event.currentTarget) event.preventDefault()
 }
 
 function Hint({ tool }: { tool: ToolId }) {
@@ -98,7 +104,15 @@ export function PdfCanvas({ session, readOnly, viewport, panel, setPanel }: Adap
       {panel === 'find' ? <FindBar session={session} view={view} onClose={() => setPanel?.(null)} /> : null}
       {tool ? <Hint tool={tool} /> : null}
       <div ref={scroller} data-testid="engine-pages" aria-label={t('editor.context')} className="min-w-0 flex-1 overflow-auto bg-muted/40" onScroll={(event) => setCurrentPage(session, pageAtOffset(layout, event.currentTarget.scrollTop + event.currentTarget.clientHeight / 3) + 1)}>
-        <div data-testid="engine-content" className={tool ? 'relative cursor-crosshair touch-none' : 'relative cursor-text touch-pan-y'} style={{ width: layout.width, height: layout.height }} {...handlers}>
+        <div
+          data-testid="engine-content"
+          role="presentation"
+          tabIndex={-1}
+          className={cn('relative outline-none', tool ? 'cursor-crosshair touch-none' : 'cursor-text touch-pan-y')}
+          style={{ width: layout.width, height: layout.height }}
+          onKeyDown={keepBrowserSelectionEmpty}
+          {...handlers}
+        >
           {slots.map((slot) => (
             <PageFrame key={slot.index} slot={slot} css={css} scale={scale} box={box} painter={painter} caret={null} selection={selectionByPage.get(slot.index) ?? []} remotes={NO_REMOTES} readOnly={readOnly}>
               <MatchLayer matches={matchesByPage.get(slot.index) ?? []} css={css} />

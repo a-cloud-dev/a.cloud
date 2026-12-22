@@ -137,19 +137,13 @@ pub async fn install(
         .map_err(admin_store_components::failure)?;
         return Ok(Json(installed_view(&record, &[])));
     }
-    let signature = (!reg.public_key_ed25519.trim().is_empty()).then(|| {
-        (
-            reg.public_key_ed25519.clone(),
-            entry.signature_ed25519.clone(),
-        )
-    });
     let scopes = (!input.granted_scopes.is_empty()).then_some(input.granted_scopes);
     let record = manager
         .install_acpkg(
             &bytes,
+            &entry.signature_ed25519,
             InstallOptions {
                 expected_sha256: Some(entry.sha256.clone()),
-                signature,
                 source_registry_id: Some(reg.id.clone()),
                 installed_by: Some(account.user.id),
                 granted_scopes: scopes,
@@ -176,30 +170,22 @@ pub async fn upload(
             .filter(|v| !v.is_empty())
             .map(str::to_owned)
     };
-    let pub_key = header_str("x-acloud-public-key");
-    let sig = header_str("x-acloud-signature");
-    let expected_sha = header_str("x-acloud-sha256");
-    let min_zone = header_str("x-acloud-min-zone");
-    let signature = match (pub_key, sig) {
-        (Some(k), Some(s)) => Some((k, s)),
-        (Some(_), None) | (None, Some(_)) => {
-            return Err(Failure::invalid(
-                "signature",
-                "both x-acloud-public-key and x-acloud-signature headers are required",
-            ));
-        }
-        (None, None) => None,
-    };
+    let signature = header_str("x-acloud-signature").ok_or_else(|| {
+        Failure::invalid(
+            "signature",
+            "the package signature (x-acloud-signature) is required",
+        )
+    })?;
     let record = manager
         .install_acpkg(
             &bytes,
+            &signature,
             InstallOptions {
-                expected_sha256: expected_sha,
-                signature,
+                expected_sha256: header_str("x-acloud-sha256"),
                 source_registry_id: None,
                 installed_by: Some(account.user.id),
                 granted_scopes: None,
-                min_zone_override: min_zone,
+                min_zone_override: header_str("x-acloud-min-zone"),
                 keep_off: false,
             },
         )

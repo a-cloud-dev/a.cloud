@@ -2,7 +2,7 @@ use acloud_core::Cloud;
 use acloud_core::identity::{NewAuditEvent, Outcome};
 use laravel::testing::prelude::*;
 
-use crate::events::events;
+use crate::audit::events::events;
 use crate::support;
 
 fn event(actor: &str, action: &str, label: &str) -> NewAuditEvent {

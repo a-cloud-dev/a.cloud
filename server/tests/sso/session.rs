@@ -2,7 +2,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::keycloak::{
+use crate::sso::keycloak::{
     self, Browser, add_provider, authorize_url, cloud, fresh_login, groups_of, path_of,
 };
 

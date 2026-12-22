@@ -31,14 +31,28 @@ pub fn sign_bytes(bytes: &[u8], signing_key: &SigningKey) -> String {
     hex::encode(sig.to_bytes())
 }
 
-pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str) -> Result<()> {
+#[derive(Clone, Copy, Debug)]
+pub struct PackageSignature<'a> {
+    pub public_key_hex: &'a str,
+    pub signature_hex: &'a str,
+}
+
+pub fn require_public_key(public_key_hex: &str) -> Result<()> {
+    parse_public_key(public_key_hex).map(|_| ())
+}
+
+fn parse_public_key(public_key_hex: &str) -> Result<VerifyingKey> {
     let key_bytes = hex::decode(public_key_hex.trim())
         .map_err(|_| PluginError::InvalidSignature("public key is not valid hex".to_owned()))?;
     let key_arr: [u8; 32] = key_bytes
         .try_into()
         .map_err(|_| PluginError::InvalidSignature("public key must be 32 bytes".to_owned()))?;
-    let verifying_key = VerifyingKey::from_bytes(&key_arr)
-        .map_err(|_| PluginError::InvalidSignature("malformed Ed25519 public key".to_owned()))?;
+    VerifyingKey::from_bytes(&key_arr)
+        .map_err(|_| PluginError::InvalidSignature("malformed Ed25519 public key".to_owned()))
+}
+
+pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str) -> Result<()> {
+    let verifying_key = parse_public_key(public_key_hex)?;
     let sig_bytes = hex::decode(signature_hex.trim())
         .map_err(|_| PluginError::InvalidSignature("signature is not valid hex".to_owned()))?;
     let sig_arr: [u8; 64] = sig_bytes
@@ -91,17 +105,22 @@ fn append_tar_entry(
 pub fn verify_and_extract(
     bytes: &[u8],
     expected_sha256: Option<&str>,
-    signature: Option<(&str, &str)>,
+    signature: PackageSignature<'_>,
 ) -> Result<ExtractedPackage> {
-    let actual_sha256 = verify_package_bytes(bytes, expected_sha256, signature)?;
+    let actual_sha256 = checked_sha256(bytes, expected_sha256)?;
+    verify_signature(bytes, signature.public_key_hex, signature.signature_hex)?;
+    let extracted = extract_tar_zst(bytes, actual_sha256)?;
+    extracted.manifest.require_installable()?;
+    Ok(extracted)
+}
+
+#[cfg(feature = "runtime")]
+pub(crate) fn extract_installed(bytes: &[u8], recorded_sha256: &str) -> Result<ExtractedPackage> {
+    let actual_sha256 = checked_sha256(bytes, Some(recorded_sha256))?;
     extract_tar_zst(bytes, actual_sha256)
 }
 
-fn verify_package_bytes(
-    bytes: &[u8],
-    expected_sha256: Option<&str>,
-    signature: Option<(&str, &str)>,
-) -> Result<String> {
+fn checked_sha256(bytes: &[u8], expected_sha256: Option<&str>) -> Result<String> {
     if bytes.is_empty() || bytes.len() > MAX_PACKAGE_COMPRESSED {
         return Err(PluginError::InvalidPackage(
             "package size out of bounds".to_owned(),
@@ -114,9 +133,6 @@ fn verify_package_bytes(
         return Err(PluginError::InvalidSignature(
             "SHA-256 checksum mismatch".to_owned(),
         ));
-    }
-    if let Some((pub_hex, sig_hex)) = signature {
-        verify_signature(bytes, pub_hex, sig_hex)?;
     }
     Ok(actual_sha256)
 }
@@ -231,28 +247,55 @@ runtime = "wasm"
 entry = "plugin.wasm"
 "#;
 
-    #[test]
-    fn signed_acpkg_verifies_and_rejects_tampering() {
+    fn signed_sample() -> Result<(Vec<u8>, String, String)> {
         let signing = SigningKey::from_bytes(&[7_u8; 32]);
-        let pub_hex = hex::encode(signing.verifying_key().to_bytes());
-        let built = build_acpkg(SAMPLE_MANIFEST, Some(b"\0asm\x01\0\0\0"), &[]);
-        assert!(built.is_ok());
-        if let Ok(bytes) = built {
-            let sig_hex = sign_bytes(&bytes, &signing);
-            let extracted = verify_and_extract(&bytes, None, Some((&pub_hex, &sig_hex)));
-            assert!(extracted.is_ok());
-            if let Ok(pkg) = extracted {
-                assert_eq!(pkg.manifest.id, "demo-notes");
-                assert!(pkg.wasm.is_some());
-            }
-            let mut tampered = bytes.clone();
-            if let Some(last) = tampered.last_mut() {
-                *last ^= 0xff;
-            }
+        let key = hex::encode(signing.verifying_key().to_bytes());
+        let bytes = build_acpkg(SAMPLE_MANIFEST, Some(b"\0asm\x01\0\0\0"), &[])?;
+        let signature = sign_bytes(&bytes, &signing);
+        Ok((bytes, key, signature))
+    }
+
+    fn verify(bytes: &[u8], key: &str, signature: &str) -> Result<ExtractedPackage> {
+        let signature = PackageSignature {
+            public_key_hex: key,
+            signature_hex: signature,
+        };
+        verify_and_extract(bytes, None, signature)
+    }
+
+    #[test]
+    fn signed_acpkg_verifies_and_rejects_tampering() -> Result<()> {
+        let (bytes, key, signature) = signed_sample()?;
+        let package = verify(&bytes, &key, &signature)?;
+        assert_eq!(package.manifest.id, "demo-notes");
+        assert!(package.wasm.is_some());
+        let mut tampered = bytes.clone();
+        if let Some(last) = tampered.last_mut() {
+            *last ^= 0xff;
+        }
+        assert!(matches!(
+            verify(&tampered, &key, &signature),
+            Err(PluginError::InvalidSignature(_))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn acpkg_without_a_matching_signature_and_key_is_refused() -> Result<()> {
+        let (bytes, key, signature) = signed_sample()?;
+        let other = SigningKey::from_bytes(&[8_u8; 32]);
+        let other_key = hex::encode(other.verifying_key().to_bytes());
+        for (key, signature) in [
+            (key.as_str(), ""),
+            (key.as_str(), sign_bytes(&bytes, &other).as_str()),
+            (other_key.as_str(), signature.as_str()),
+            ("", signature.as_str()),
+        ] {
             assert!(matches!(
-                verify_and_extract(&tampered, None, Some((&pub_hex, &sig_hex))),
+                verify(&bytes, key, signature),
                 Err(PluginError::InvalidSignature(_))
             ));
         }
+        Ok(())
     }
 }

@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
 
+use crate::component_http::world::{self, World};
 use crate::support;
-use crate::world::{self, World};
 
 const USERS: usize = 8;
 const CALLS_EACH: usize = 6;

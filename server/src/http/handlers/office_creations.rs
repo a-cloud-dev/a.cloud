@@ -1,9 +1,8 @@
 use acloud_core::Cloud;
-use acloud_office::OfficeKind;
+use acloud_office::{OfficeKind, blank_file};
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::services::Office;
 use crate::support::Account;
 use crate::support::office as shared;
 use crate::support::office_new::{create_file, default_name, with_extension};
@@ -32,7 +31,6 @@ pub struct NewOffice {
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    office: Inject<Office>,
     Valid(input): Valid<NewOffice>,
 ) -> Result<Redirect> {
     let kind = match input.kind {
@@ -47,10 +45,7 @@ pub async fn store(
         Some(id) => crate::support::office_new::template_bytes(kind, &id)
             .ok_or_else(|| crate::http::Failure::invalid("template", "unknown_template"))?
             .to_vec(),
-        None => office
-            .blank_bytes(account.user.id, kind)
-            .await
-            .map_err(|error| shared::failure(&error))?,
+        None => blank_file(kind).map_err(|error| shared::failure(&error))?,
     };
     let requested = input.name.filter(|name| !name.trim().is_empty());
     let name = with_extension(
