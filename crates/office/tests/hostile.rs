@@ -203,6 +203,7 @@ fn the_child_process_reports_limits_and_refuses_hostile_input() {
         let mut child = std::process::Command::new(program)
             .args(args)
             .env_clear()
+            .envs(std::env::vars().filter(|(name, _)| name == "ACLOUD_ALLOW_UNCONFINED"))
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
