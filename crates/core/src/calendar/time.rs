@@ -3,8 +3,8 @@ use std::str::FromStr;
 use calcard::common::timezone::Tz;
 use chrono::{Duration, LocalResult, NaiveDate, NaiveDateTime, TimeZone};
 
-use super::ics::Prop;
 use crate::{Error, Result};
+use acloud_ical::Prop;
 
 const LOCAL_FORMAT: &str = "%Y-%m-%dT%H:%M:%S";
 

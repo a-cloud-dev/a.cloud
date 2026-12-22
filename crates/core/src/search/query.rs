@@ -12,7 +12,9 @@ use super::targets::Target;
 use super::text::escape_like;
 use super::{Kind, Search};
 use crate::Result;
-use crate::access::{TrustContext, ZoneSnapshot, allowed_search_kinds};
+use crate::access::{
+    TargetKind, TrustContext, ZoneSnapshot, allowed_search_kinds, decide, plugin_id_from_path,
+};
 
 const LANE_BUDGET: Duration = Duration::from_millis(400);
 const INSTANT_BUDGET: Duration = Duration::from_millis(200);
@@ -84,7 +86,36 @@ impl Search {
         trust: &TrustContext,
     ) -> Result<Answer> {
         let allowed = allowed_search_kinds(snapshot, trust);
-        self.search_in_zone(request, &allowed).await
+        let mut answer = self.search_in_zone(request, &allowed).await?;
+        for group in &mut answer.groups {
+            if group.kind == Kind::Plugin {
+                group.hits.retain(|hit| {
+                    plugin_id_from_path(&hit.path).is_some_and(|id| {
+                        decide(snapshot, trust, TargetKind::Plugin, id).is_allowed()
+                    })
+                });
+                group.total = group.hits.len();
+            }
+        }
+        answer.groups.retain(|group| !group.hits.is_empty());
+        let plugin_count = answer
+            .groups
+            .iter()
+            .find(|g| g.kind == Kind::Plugin)
+            .map_or(0, |g| g.total);
+        answer
+            .facets
+            .kinds
+            .retain(|k| k.kind != Kind::Plugin || plugin_count > 0);
+        if let Some(facet) = answer
+            .facets
+            .kinds
+            .iter_mut()
+            .find(|k| k.kind == Kind::Plugin)
+        {
+            facet.count = plugin_count;
+        }
+        Ok(answer)
     }
 
     pub async fn search_in_zone(&self, request: &Request, allowed: &[Kind]) -> Result<Answer> {

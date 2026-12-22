@@ -54,6 +54,12 @@ impl From<sqlx::migrate::MigrateError> for Error {
     }
 }
 
+impl From<acloud_ical::Error> for Error {
+    fn from(error: acloud_ical::Error) -> Self {
+        Self::invalid("calendar-data", error.to_string())
+    }
+}
+
 impl Error {
     pub fn invalid(field: &'static str, reason: impl Into<String>) -> Self {
         Self::Invalid {

@@ -25,6 +25,7 @@
 "PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin" }
 "PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
+"PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
@@ -156,13 +157,6 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
-"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"GET /files/{id}/tex-project" = { output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }

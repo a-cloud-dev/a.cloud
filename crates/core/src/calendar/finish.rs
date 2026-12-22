@@ -1,6 +1,6 @@
 use calcard::icalendar::ICalendar;
 
-use super::ics::{self, Item, Node};
+use acloud_ical::{Item, Node};
 
 fn with_timezones(root: &mut Node) {
     let Ok(mut calendar) = ICalendar::parse(root.render()) else {
@@ -9,7 +9,7 @@ fn with_timezones(root: &mut Node) {
     if calendar.add_missing_timezones() == 0 {
         return;
     }
-    let Ok(parsed) = ics::parse(&calendar.to_string()) else {
+    let Ok(parsed) = acloud_ical::parse(&calendar.to_string()) else {
         return;
     };
     let known: Vec<String> = root

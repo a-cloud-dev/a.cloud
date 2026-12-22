@@ -1,32 +1,7 @@
 import type { ChatMember } from '@/types/api'
 import { linkParts } from '@/features/meet/light'
 
-export type ActiveMention = { start: number; query: string }
-
 export type BodyPart = { text: string; href: string | null; mention: boolean }
-
-export function activeMention(text: string, caret: number): ActiveMention | null {
-  const before = text.slice(0, caret)
-  const at = before.lastIndexOf('@')
-  if (at < 0) return null
-  const lead = at === 0 ? '' : (before[at - 1] ?? '')
-  const query = before.slice(at + 1)
-  if ((lead !== '' && !/\s/.test(lead)) || /\s/.test(query) || query.length > 40) return null
-  return { start: at, query }
-}
-
-export function filterMembers(members: readonly ChatMember[], query: string, limit = 6): ChatMember[] {
-  const needle = query.toLowerCase()
-  return members
-    .filter((member) => member.membership === 'join')
-    .filter((member) => needle === '' || member.name.toLowerCase().includes(needle) || member.username.toLowerCase().includes(needle))
-    .slice(0, limit)
-}
-
-export function insertMention(text: string, mention: ActiveMention, caret: number, name: string): { text: string; caret: number } {
-  const inserted = `@${name} `
-  return { text: text.slice(0, mention.start) + inserted + text.slice(caret), caret: mention.start + inserted.length }
-}
 
 function escaped(name: string): string {
   return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

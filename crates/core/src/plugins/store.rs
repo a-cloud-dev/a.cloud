@@ -27,7 +27,18 @@ impl Plugins {
                  name = excluded.name, \
                  url = excluded.url, \
                  public_key_ed25519 = excluded.public_key_ed25519, \
-                 enabled = excluded.enabled \
+                 enabled = excluded.enabled, \
+                 etag = CASE WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.etag ELSE '' END, \
+                 cached_index_json = CASE \
+                     WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.cached_index_json ELSE '{}' END, \
+                 synced_at = CASE \
+                     WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.synced_at END \
              RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, \
                        synced_at, sync_error",
         )

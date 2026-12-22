@@ -33,6 +33,7 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 400,
     rolldownOptions: {
+      experimental: { chunkOptimization: { avoidRedundantChunkLoads: false } },
       output: {
         codeSplitting: {
           inlineChunks: { maxSize: 24000 },
@@ -45,6 +46,7 @@ export default defineConfig({
     },
   },
   test: {
+    fsModuleCache: false,
     testTimeout: 90_000,
     projects: [
       { extends: true, test: { name: 'node', include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx', '**/*.dom.test.tsx'], environment: 'node', setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/features/calendar/engine/test-setup.ts'] } },

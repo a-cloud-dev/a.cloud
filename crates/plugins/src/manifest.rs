@@ -69,6 +69,7 @@ pub struct ConfigSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ContributesSection {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub component_actions: Vec<String>,

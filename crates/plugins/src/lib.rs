@@ -9,9 +9,7 @@ pub mod sdk;
 
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, valid_plugin_id};
-pub use manifest_sections::{
-    EventSection, JobSection, PeersSection, SubscriptionSection,
-};
+pub use manifest_sections::{EventSection, JobSection, PeersSection, SubscriptionSection};
 pub use package::{
     ComponentAdmission, PackageSignature, build_acpkg, require_public_key, sanitize_entry_path,
     sha256_hex, sign_bytes, verify_component_package, verify_signature,

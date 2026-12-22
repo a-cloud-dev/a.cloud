@@ -1,0 +1,40 @@
+id = "projects"
+name = "Projects"
+version = "0.1.0"
+description = "Keep short notes and tick them off."
+category = "productivity"
+icon = "assets/icon.svg"
+runtime = "component"
+entry = "component.wasm"
+screenshots = []
+
+[capabilities]
+scopes = ["acloud:platform/events", "acloud:platform/sql"]
+
+[config.instance]
+
+[database]
+compatible_from = 0
+
+[names]
+en = "Projects"
+
+[summaries]
+en = "Keep short notes and tick them off."
+
+[descriptions]
+en = "Write down what you must not forget. Each note has a title and can be marked as done."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-22"
+
+[changelog.entries]
+en = ["First version."]
+
+[[events]]
+name = "item-changed"
+subject = "item"
+text = "A work item was created or changed."
+
+[peers]

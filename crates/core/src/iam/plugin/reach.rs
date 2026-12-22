@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use sqlx::PgPool;
 
 use super::super::evaluate::matches_subject;
-use super::super::model::Rule;
+use super::super::model::{Effect, Rule};
 use super::super::store::read_rules;
-use super::{Key, PluginLens, names_plugins};
+use super::{Key, PluginLens, names_plugins, parse_action};
 use crate::Result;
 
 const NO_RESOURCE: i64 = 0;
@@ -49,7 +49,33 @@ impl Reach {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct Opened {
+    pub plugins: Vec<String>,
+    pub numbers: Vec<i64>,
+}
+
 impl PluginLens {
+    pub(crate) fn opened(&self) -> Opened {
+        let mut opened = Opened::default();
+        for rule in self
+            .rules
+            .iter()
+            .filter(|rule| rule.effect == Effect::Allow)
+        {
+            match rule.scope {
+                Some(scope) => opened.numbers.push(scope.id),
+                None => opened.plugins.extend(
+                    rule.actions
+                        .iter()
+                        .filter_map(|id| parse_action(id))
+                        .map(|(plugin, ..)| plugin.to_owned()),
+                ),
+            }
+        }
+        opened
+    }
+
     pub(crate) fn reach(&self, plugin: &str, kind: &str, action: &str) -> Reach {
         let permits = |number| {
             let key = Key {

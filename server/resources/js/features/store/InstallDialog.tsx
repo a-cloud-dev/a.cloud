@@ -59,7 +59,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
       ) : (
         <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
           {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}
-          <PermissionList entries={offer.permissions} />
+          <PermissionList entries={offer.permissions} events={offer.subscriptions} />
           {offer.connections.length === 0 ? null : (
             <List label={t('store.connects')}>
               {offer.connections.map((view) => (

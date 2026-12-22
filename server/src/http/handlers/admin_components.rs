@@ -131,7 +131,7 @@ pub(crate) async fn subscription(
     Authenticated(operator): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<SubscriptionInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     let subscription = ComponentSubscription {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -150,7 +150,7 @@ pub(crate) async fn subscription(
         )
         .await
         .map_err(views::component_failure)?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn approval(

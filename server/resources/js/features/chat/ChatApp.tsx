@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MessagesSquareIcon, PlusIcon } from 'lucide-react'
 import type { ChatHome } from '@/types/api'
-import { openChatStream } from '@/http/chat'
 import { useIntent } from '@/features/connect/light'
 import { Empty } from '@/ui/Empty'
 import { useAppPrimary } from '@/ui/hooks/appBar'
@@ -20,6 +19,7 @@ import { RoomSkeleton } from './RoomSkeleton'
 import { ShareToRoomDialog, type SharePayload } from './ShareToRoomDialog'
 import { isOpeningOtherRoom } from './model/visit'
 import { RoomList } from './RoomList'
+import { chatRefresh, openChatUpdates } from './refresh'
 
 type UiState = {
   create: { open: boolean; members: string[]; nonce: number }
@@ -32,11 +32,11 @@ const INITIAL_UI: UiState = { create: { open: false, members: [], nonce: 0 }, sh
 
 export function ChatApp({ chat }: { chat: ChatHome }) {
   const t = useChatT()
-  const reload = useDebouncedCallback(() => chatActions.reload(), 250)
+  const refresh = useDebouncedCallback(chatRefresh.refresh, 250)
   const [online, setOnline] = useState(true)
   const [ui, setUi] = useState<UiState>(INITIAL_UI)
   const pending = usePendingVisit()
-  useSubscription((notify) => openChatStream(notify, setOnline), reload)
+  useSubscription((notify) => openChatUpdates(notify, setOnline), refresh)
   const navSlot = useSlot(NAV_SLOT)
   const narrow = useIsTablet()
   const room = chat.room

@@ -106,6 +106,7 @@ export const deMail: Record<keyof typeof enMail, string> = {
   'mail.back': 'Zurück zur Liste',
   'mail.bcc': 'Bcc',
   'mail.body': 'Nachricht',
+  'mail.body.cut': 'Diese Nachricht ist zu lang, um sie ganz zu zeigen. „Original anzeigen“ enthält alles.',
   'mail.cc': 'Cc',
   'mail.ccBcc': 'Cc Bcc',
   'mail.compose': 'Verfassen',

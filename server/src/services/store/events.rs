@@ -1,0 +1,242 @@
+use std::collections::BTreeSet;
+
+use acloud_api::{StoreSubscription, StoreSubscriptionView};
+use acloud_core::Cloud;
+use acloud_core::plugins::{
+    ArtifactRef, ComponentArtifact, ComponentError, ComponentStaging, ComponentSubscription,
+    DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
+};
+use acloud_plugins::PluginManifest;
+
+use super::catalog::manifest_of;
+use super::package::Package;
+
+const PLATFORM: &str = "platform";
+
+pub(crate) struct Offered {
+    pub(crate) views: Vec<StoreSubscriptionView>,
+    pub(crate) blocked: Option<String>,
+}
+
+pub(crate) fn available(
+    views: &[StoreSubscriptionView],
+) -> impl Iterator<Item = &StoreSubscription> {
+    views
+        .iter()
+        .filter(|view| view.is_available)
+        .map(|view| &view.subscription)
+}
+
+pub(crate) fn approved(views: &[StoreSubscriptionView]) -> Vec<ComponentSubscription> {
+    available(views)
+        .map(|one| ComponentSubscription {
+            consumer: one.consumer.clone(),
+            consumer_digest: one.consumer_digest.clone(),
+            source: one.source.clone(),
+            name: one.name.clone(),
+            approved: true,
+            text: None,
+            undeclared: false,
+        })
+        .collect()
+}
+
+pub(crate) async fn offered(
+    cloud: &Cloud,
+    package: &Package,
+    registry: &str,
+    is_update: bool,
+    language: &str,
+) -> Result<Offered, acloud_core::Error> {
+    let nothing = |blocked| Offered {
+        views: Vec::new(),
+        blocked,
+    };
+    let found = match preview(cloud, package, registry).await {
+        Ok(found) => found,
+        Err(ComponentError::Core(error)) => return Err(error),
+        Err(refused) => return Ok(nothing(Some(refused.to_string()))),
+    };
+    let plugin = package.manifest.id.as_str();
+    let held = held(cloud).await?;
+    let sent_before = sent_by(cloud, plugin).await?;
+    let shown = found.into_iter().filter(|one| {
+        let is_newly_sent = one.source == plugin
+            && !one.approved
+            && !one.undeclared
+            && !sent_before.contains(&one.name);
+        one.consumer == plugin || is_newly_sent
+    });
+    let mut views = Vec::new();
+    for one in shown {
+        let is_own = one.consumer == plugin;
+        let was_heard =
+            held.contains(&(one.consumer.clone(), one.source.clone(), one.name.clone()));
+        let is_new = !was_heard && (is_update || !is_own);
+        let mut view = view(cloud, one, Some(&package.manifest), language).await?;
+        view.is_new = is_new;
+        views.push(view);
+    }
+    views.sort_by_key(|view| !view.is_new);
+    Ok(Offered {
+        views,
+        blocked: None,
+    })
+}
+
+pub(crate) async fn installed(
+    cloud: &Cloud,
+    plugin: &str,
+    language: &str,
+) -> Result<Vec<StoreSubscriptionView>, acloud_core::Error> {
+    let members = members(cloud).await?;
+    let found = cloud
+        .plugins
+        .component_subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
+        .await?;
+    let mut views = Vec::new();
+    for one in found.into_iter().filter(|one| one.consumer == plugin) {
+        views.push(view(cloud, one, None, language).await?);
+    }
+    Ok(views)
+}
+
+async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_core::Error> {
+    let found = cloud.plugins.get_plugin(plugin).await?;
+    let manifest = found.as_ref().and_then(manifest_of);
+    Ok(manifest
+        .into_iter()
+        .flat_map(|found| found.events)
+        .map(|event| event.name)
+        .collect())
+}
+
+async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_core::Error> {
+    let active = cloud
+        .plugins
+        .active_component_generation(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    Ok(active.map(|found| found.graph.order).unwrap_or_default())
+}
+
+async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, acloud_core::Error> {
+    let members = members(cloud).await?;
+    let found = cloud
+        .plugins
+        .component_subscriptions(DEFAULT_COMPONENT_SCOPE, &members)
+        .await?;
+    Ok(found
+        .into_iter()
+        .filter(|one| one.approved)
+        .map(|one| (one.consumer, one.source, one.name))
+        .collect())
+}
+
+async fn preview(
+    cloud: &Cloud,
+    package: &Package,
+    registry: &str,
+) -> Result<Vec<ComponentSubscription>, ComponentError> {
+    let component = &package.component;
+    let Ok((imports, exports)) = &component.interfaces else {
+        return Ok(Vec::new());
+    };
+    let manifest =
+        serde_json::to_value(&package.manifest).map_err(|_| ComponentError::AdmissionRefused)?;
+    let blob_hash = blake3::hash(&component.code).to_hex().to_string();
+    let staging = ComponentStaging {
+        artifact: ComponentArtifact {
+            plugin_id: &package.manifest.id,
+            version: &package.manifest.version,
+            digest: &component.digest,
+            blob_hash: &blob_hash,
+            authority: &component.authority,
+        },
+        manifest: &manifest,
+        imports,
+        exports,
+        migrations: &component.migrations,
+        registry_id: Some(registry),
+        actor: None,
+    };
+    cloud
+        .plugins
+        .preview_component_subscriptions(DEFAULT_COMPONENT_SCOPE, &staging)
+        .await
+}
+
+async fn view(
+    cloud: &Cloud,
+    one: ComponentSubscription,
+    offering: Option<&PluginManifest>,
+    language: &str,
+) -> Result<StoreSubscriptionView, acloud_core::Error> {
+    let is_german = language == "de";
+    let sender = name_of(cloud, &one.source, offering, language).await?;
+    let receiver = name_of(cloud, &one.consumer, offering, language).await?;
+    let sentence = match one.source.as_str() {
+        PLATFORM => platform_event_sentence(&one.name, language).map(str::to_owned),
+        _ => one.text,
+    };
+    let title = sentence.unwrap_or_else(|| {
+        if is_german {
+            "Ein Ereignis, das diese App gern erfahren würde".to_owned()
+        } else {
+            "An event this app would like to hear about".to_owned()
+        }
+    });
+    let hint = if is_german {
+        format!("{receiver} erfährt das von: {sender}")
+    } else {
+        format!("{receiver} learns this from: {sender}")
+    };
+    Ok(StoreSubscriptionView {
+        subscription: StoreSubscription {
+            consumer: one.consumer,
+            consumer_digest: one.consumer_digest,
+            source: one.source,
+            name: one.name,
+        },
+        title,
+        hint,
+        is_new: false,
+        is_available: !one.undeclared,
+        is_allowed: one.approved,
+    })
+}
+
+async fn name_of(
+    cloud: &Cloud,
+    plugin: &str,
+    offering: Option<&PluginManifest>,
+    language: &str,
+) -> Result<String, acloud_core::Error> {
+    let is_german = language == "de";
+    if plugin == PLATFORM {
+        let server = if is_german {
+            "diesem Server"
+        } else {
+            "this server"
+        };
+        return Ok(server.to_owned());
+    }
+    let known = match offering.filter(|manifest| manifest.id == plugin) {
+        Some(manifest) => Some(manifest.clone()),
+        None => cloud
+            .plugins
+            .get_plugin(plugin)
+            .await?
+            .as_ref()
+            .and_then(manifest_of),
+    };
+    Ok(match known {
+        Some(manifest) => manifest
+            .listing
+            .names
+            .get(language)
+            .cloned()
+            .unwrap_or(manifest.name),
+        None if is_german => "einer App, die nicht installiert ist".to_owned(),
+        None => "an app that is not installed".to_owned(),
+    })
+}

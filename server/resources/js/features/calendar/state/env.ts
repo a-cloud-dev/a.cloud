@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react'
 import type { CalendarEvent, BusyInterval, Person } from '../engine/model'
 import type { CalendarTranslator } from '../messages'
-import type { Formatter } from '../ui/format'
+import type { Formatter } from '@/ui/schedule/format'
 import type { CalendarStore, StoreState } from './store'
 import type { Locale } from '@/i18n'
 import type { CalendarPrefs } from './prefs'

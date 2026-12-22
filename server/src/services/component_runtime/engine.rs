@@ -16,7 +16,7 @@ use crate::support::plugin_page::PageAnswer;
 
 pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
 pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
-const HANDLER_FUNCTION: &str = "handle";
+pub(super) const HANDLER_FUNCTION: &str = "handle";
 const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
 struct Endpoint {

@@ -8,6 +8,26 @@ use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
 use super::resolve::ArtifactRef;
 
+const PLATFORM_EVENTS: [(&str, &str, &str); 2] = [
+    (
+        "person.removed",
+        "Learn when a person is removed",
+        "Erfahren, wenn eine Person entfernt wird",
+    ),
+    (
+        "group.removed",
+        "Learn when a group is removed",
+        "Erfahren, wenn eine Gruppe entfernt wird",
+    ),
+];
+
+pub fn platform_event_sentence(name: &str, language: &str) -> Option<&'static str> {
+    PLATFORM_EVENTS
+        .iter()
+        .find(|(known, _, _)| *known == name)
+        .map(|(_, english, german)| if language == "de" { *german } else { *english })
+}
+
 const DECLARED: &str = include_str!("../../../sql/plugins/component_subscriptions.sql");
 
 const APPROVE: &str = "INSERT INTO plugin_component_subscriptions
@@ -59,6 +79,15 @@ pub(super) async fn declared_subscriptions(
 }
 
 impl Plugins {
+    pub async fn component_subscriptions(
+        &self,
+        scope: &str,
+        artifacts: &[ArtifactRef],
+    ) -> crate::Result<Vec<ComponentSubscription>> {
+        let mut connection = self.db.acquire().await?;
+        declared_subscriptions(&mut connection, scope, artifacts).await
+    }
+
     pub async fn set_component_subscription(
         &self,
         scope: &str,
@@ -66,24 +95,74 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = crate::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, scope).await?;
-        if write(&mut tx, scope, subscription).await? {
+        if change_on(&mut tx, scope, subscription, actor).await? {
             bump_revision(&mut tx, scope).await?;
-            let action = if subscription.approved {
-                "component.approve_subscription"
-            } else {
-                "component.revoke_subscription"
-            };
-            let details = json!({
-                "scope": scope, "source": subscription.source, "name": subscription.name,
-                "consumer_digest": subscription.consumer_digest,
-            });
-            record(&mut tx, actor, action, &subscription.consumer, details).await?;
         }
         tx.commit().await?;
         Ok(())
     }
+}
+
+pub(super) async fn change_on(
+    tx: &mut PgConnection,
+    scope: &str,
+    subscription: &ComponentSubscription,
+    actor: Option<i64>,
+) -> Result<bool, ComponentError> {
+    if !write(tx, scope, subscription).await? {
+        return Ok(false);
+    }
+    let action = if subscription.approved {
+        "component.approve_subscription"
+    } else {
+        "component.revoke_subscription"
+    };
+    let details = json!({
+        "scope": scope, "source": subscription.source, "name": subscription.name,
+        "consumer_digest": subscription.consumer_digest,
+    });
+    record(tx, actor, action, &subscription.consumer, details).await?;
+    Ok(true)
+}
+
+pub(super) async fn replace_on(
+    tx: &mut PgConnection,
+    scope: &str,
+    installed: &ArtifactRef,
+    wanted: &[ComponentSubscription],
+    actor: Option<i64>,
+) -> Result<(), ComponentError> {
+    let held = declared_subscriptions(tx, scope, std::slice::from_ref(installed)).await?;
+    let is_wanted = |one: &ComponentSubscription| {
+        wanted.iter().any(|other| {
+            (
+                &other.consumer,
+                &other.consumer_digest,
+                &other.source,
+                &other.name,
+            ) == (&one.consumer, &one.consumer_digest, &one.source, &one.name)
+        })
+    };
+    for gone in held
+        .into_iter()
+        .filter(|one| one.approved && !is_wanted(one))
+    {
+        let revoked = ComponentSubscription {
+            approved: false,
+            ..gone
+        };
+        change_on(tx, scope, &revoked, actor).await?;
+    }
+    for one in wanted {
+        let approved = ComponentSubscription {
+            approved: true,
+            ..one.clone()
+        };
+        change_on(tx, scope, &approved, actor).await?;
+    }
+    Ok(())
 }
 
 async fn run(

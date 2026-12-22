@@ -106,6 +106,28 @@ pub struct StoreChoice {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoreSubscription {
+    pub consumer: String,
+    pub consumer_digest: String,
+    pub source: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct StoreSubscriptionView {
+    pub subscription: StoreSubscription,
+    pub title: String,
+    pub hint: String,
+    pub is_new: bool,
+    pub is_available: bool,
+    pub is_allowed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct StorePermissionView {
     pub permission: StorePermission,
@@ -125,6 +147,7 @@ pub struct StoreOfferView {
     pub permissions: Vec<StorePermissionView>,
     pub connections: Vec<StoreConnectionView>,
     pub choices: Vec<StoreChoiceView>,
+    pub subscriptions: Vec<StoreSubscriptionView>,
     pub is_asking_for_more: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
@@ -159,6 +182,7 @@ pub struct InstallAppRequest {
     pub connections: Vec<ComponentEdgeView>,
     #[serde(default)]
     pub choices: Vec<StoreChoice>,
+    pub subscriptions: Vec<StoreSubscription>,
     #[serde(default)]
     pub turn_on: bool,
 }
@@ -171,6 +195,7 @@ pub struct AppVersionRequest {
     #[ts(type = "number")]
     pub expected_revision: i64,
     pub permissions: Vec<StorePermission>,
+    pub connections: Vec<ComponentEdgeView>,
     #[serde(default)]
     pub turn_on: bool,
 }
@@ -183,6 +208,7 @@ pub struct AdminAppVersionView {
     pub version: String,
     pub is_current: bool,
     pub permissions: Vec<StorePermissionView>,
+    pub connections: Vec<StoreConnectionView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -193,6 +219,7 @@ pub struct AdminAppView {
     pub installed_version: String,
     pub is_enabled: bool,
     pub permissions: Vec<StorePermissionView>,
+    pub subscriptions: Vec<StoreSubscriptionView>,
     pub versions: Vec<AdminAppVersionView>,
     #[ts(type = "number")]
     pub revision: i64,

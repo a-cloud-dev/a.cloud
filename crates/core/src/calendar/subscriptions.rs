@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use super::feed::{self, Entry};
-use super::ics;
 use super::mask::{Visibility, mask, visibility};
 use super::service::Calendars;
 use crate::collections::{Action, Kind, MAX_COLLECTIONS, NewCollection, Op};
@@ -260,7 +259,7 @@ impl Calendars {
         .await?;
         let mut parts = Vec::new();
         for (data, class) in rows {
-            let Ok(root) = ics::parse(&data) else {
+            let Ok(root) = acloud_ical::parse(&data) else {
                 continue;
             };
             match visibility(target.role, &class) {

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use super::ics::{Node, Prop, unescape};
 use super::model::{
     AlertOffset, EventFields, EventKind, EventPatch, EventStatus, EventView, FreeBusyStatus, Link,
     LinkKind, Participant, ParticipantKind, ParticipantRole, ParticipationStatus, Privacy,
@@ -10,6 +9,7 @@ use super::rrule;
 use super::schedule::plain;
 use super::time::{When, format_duration, format_local, local_of, parse_duration};
 use crate::{Error, Result};
+use acloud_ical::{Node, Prop, unescape};
 
 pub const KIND_PROP: &str = "X-ACLOUD-KIND";
 pub const BUFFER_BEFORE_PROP: &str = "X-ACLOUD-BUFFER-BEFORE";

@@ -1,4 +1,3 @@
-use super::ics;
 use super::mask::{Visibility, visibility};
 use super::model::{EventView, Occurrence};
 use super::range;
@@ -48,7 +47,12 @@ fn distance(occurrence: &Occurrence, now_ms: i64) -> i64 {
     }
 }
 
-fn nearest(root: &ics::Node, data: &str, event_id: &str, now: i64) -> Result<Option<Occurrence>> {
+fn nearest(
+    root: &acloud_ical::Node,
+    data: &str,
+    event_id: &str,
+    now: i64,
+) -> Result<Option<Occurrence>> {
     let recurring = is_recurring(master(root)?);
     let near = if recurring {
         range::occurrences(
@@ -110,7 +114,7 @@ impl Calendars {
                 if visibility(entry.role, &object.class) != Visibility::Full {
                     continue;
                 }
-                let Ok(root) = ics::parse(&object.data) else {
+                let Ok(root) = acloud_ical::parse(&object.data) else {
                     continue;
                 };
                 let Ok(event) = view(&root, &entry.home_uri) else {

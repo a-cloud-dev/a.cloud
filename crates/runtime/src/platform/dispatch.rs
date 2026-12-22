@@ -4,7 +4,7 @@ use tokio::time::Instant;
 use wash_runtime::engine::ctx::SharedCtx;
 use wasmtime::{StoreContextMut, component::Val};
 
-use super::{Fault, FaultKind, Invocation, PlatformProvider, PlatformRequest};
+use super::{Fault, FaultKind, Invocation, PlatformProvider, PlatformRequest, handles};
 use crate::{
     error::{Error, Resource, Result},
     frame::Frame,
@@ -76,7 +76,9 @@ async fn serve(
     recording: &mut Recording<Hop>,
     params: &[Val],
 ) -> std::result::Result<Option<Val>, Stop> {
-    frame.chain.take_hop(core.limits.max_hops)?;
+    frame
+        .chain
+        .take_platform_call(core.limits.max_platform_calls)?;
     spend(store, recording, core.limits.platform_call_fuel)?;
     let provider = core
         .platform
@@ -85,12 +87,30 @@ async fn serve(
     let invocation = Invocation::from(&recording.subject.request);
     let interface = recording.subject.request.interface.clone();
     provider.authorize(&invocation, &interface).await?;
-    let bytes = values::check(params, &core.limits).map_err(|_| too_large("arguments"))?;
+    let params = handles::lower(store, params).map_err(trapped)?;
+    let bytes = values::check(&params, &core.limits).map_err(|_| too_large("arguments"))?;
     spend(store, recording, bytes as u64)?;
-    let value = call(core, frame, provider, recording, params).await?;
+    let value = call(core, frame, provider, recording, &params).await?;
     let bytes = values::check(value.as_slice(), &core.limits).map_err(|_| too_large("result"))?;
     spend(store, recording, bytes as u64)?;
-    Ok(value)
+    let function = &recording.subject.request.function;
+    match value {
+        Some(value) if answers_handle(provider, &interface, function) => {
+            Ok(Some(handles::lift(store, value).map_err(trapped)?))
+        }
+        value => Ok(value),
+    }
+}
+
+fn answers_handle(provider: &dyn PlatformProvider, interface: &str, function: &str) -> bool {
+    provider
+        .interfaces()
+        .iter()
+        .any(|found| found.name() == interface && found.answers_handle(function))
+}
+
+fn trapped(error: wasmtime::Error) -> Error {
+    Error::Trap(format!("{error:#}"))
 }
 
 async fn call(

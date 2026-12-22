@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use sqlx::{Connection, PgConnection};
+use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use tokio::io::AsyncReadExt;
 
 use super::secure::write_private;
@@ -152,6 +152,10 @@ async fn guard(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Resu
     Ok(())
 }
 
+const RAISE_RIGHTS: &str = "WITH raised AS (
+        UPDATE plugin_rights_revision SET revision = revision + 1 RETURNING revision
+    ) SELECT pg_notify('acloud_plugin_rights', revision::text) FROM raised";
+
 async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> Result<i64> {
     let mut tx = conn.begin().await?;
     sqlx::query("SET LOCAL statement_timeout = 0")
@@ -197,9 +201,15 @@ async fn load_all(conn: &mut PgConnection, dir: &Path, manifest: &Manifest) -> R
         .execute(&mut *tx)
         .await?;
     let rows = verify_counts(&mut tx, manifest).await?;
-    switch_user_triggers(&mut tx, &names, "ENABLE").await?;
-    tx.commit().await?;
+    finish(tx, &names).await?;
     Ok(rows)
+}
+
+async fn finish(mut tx: Transaction<'_, Postgres>, names: &[String]) -> Result<()> {
+    switch_user_triggers(&mut tx, names, "ENABLE").await?;
+    sqlx::query(RAISE_RIGHTS).execute(&mut *tx).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 async fn switch_user_triggers(

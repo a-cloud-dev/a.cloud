@@ -6,6 +6,7 @@ declare module '@inertiajs/core' {
     sharedPageProps: {
       product: string
       calls: boolean
+      needsMedia?: boolean
       aiEnabled?: boolean
       access?: AccessContextView
       instance?: InstanceInfo

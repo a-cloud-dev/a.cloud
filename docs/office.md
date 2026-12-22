@@ -20,7 +20,7 @@ Started by Codex on 2026-12-16 (crates/office and a local preview), continued in
 | Contract | `crates/api` | Model types and routes, generated for TypeScript |
 | Storage | `crates/core` | Editing sessions, revisions, saving as a version, permissions |
 | Pages and handlers | `server` | `GET /office/{file}` and the JSON routes for saving |
-| Editors | `server/resources/js/features/office/{shell,docs,sheets,slides}` | One shared shell (title, menus, toolbar, share, saved state), three editors, each loaded only when needed |
+| Editors | `server/resources/js/features/office/{shell,engine,port}` | One shared shell (title, menus, toolbar, share, saved state), three editors, each loaded only when needed |
 
 ## Working together at the same time
 

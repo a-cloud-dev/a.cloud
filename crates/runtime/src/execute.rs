@@ -8,10 +8,14 @@ use crate::{
     error::{Error, Resource, Result},
     frame::Frame,
     memory::{self, MemoryRefusal},
+    payload::{Entry, Payload},
     platform,
     pool::Loaded,
     state::Core,
+    warm::Guest,
 };
+
+const EPOCH_TICKS_PER_CALL: u64 = 10;
 
 pub(crate) struct Target<'a> {
     pub(crate) loaded: &'a Loaded,
@@ -27,25 +31,78 @@ impl Core {
         args: &[Val],
         fuel: u64,
     ) -> (Result<Vec<Val>>, u64) {
+        self.run_guest(frame, target, args, fuel).await
+    }
+
+    pub(crate) async fn run_guest<P: Payload>(
+        self: &Arc<Self>,
+        frame: Frame,
+        target: Target<'_>,
+        payload: P,
+        fuel: u64,
+    ) -> (Result<P::Reply>, u64) {
         let chain = frame.chain.clone();
-        let (mut store, memory) = match self.fresh_store(target.loaded, fuel).await {
-            Ok(store) => store,
+        let is_provider = frame.path.len() > 1;
+        let warm = is_provider
+            .then(|| chain.warm.take(&frame.path, &frame.digest))
+            .flatten();
+        let guest = match warm {
+            Some(guest) => refuel(guest, self, fuel),
+            None => {
+                chain
+                    .warm
+                    .make_room(frame.path.len(), self.limits.max_call_depth);
+                self.fresh_guest(target.loaded, fuel).await
+            }
+        };
+        let mut guest = match guest {
+            Ok(guest) => guest,
             Err(error) => return (Err(error), fuel),
         };
-        let store_id = store.data().active_ctx.store_id.clone();
+        let parking = is_provider.then(|| (frame.path.clone(), frame.digest.clone()));
+        let store_id = guest.store.data().active_ctx.store_id.clone();
         let session = frame.session.clone();
         let registered = self.register(store_id, frame);
-        let outcome = call(&mut store, &target, args).await;
+        let outcome = self.call(&mut guest, &target, payload).await;
         platform::close(&session).await;
-        let remaining = store.get_fuel().unwrap_or(0);
-        drop(store);
+        let remaining = guest.store.get_fuel().unwrap_or(0);
         drop(registered);
-        let outcome = outcome.map_err(|error| {
-            chain
+        let outcome = outcome.unwrap_or_else(|error| {
+            Err(chain
                 .failure()
-                .unwrap_or_else(|| classify(&error, memory.happened()))
+                .unwrap_or_else(|| classify(&error, guest.memory.happened())))
         });
+        if let (Ok(_), Some((path, digest))) = (&outcome, parking) {
+            chain.warm.park(path, digest, guest);
+        }
         (outcome, remaining)
+    }
+
+    async fn call<P: Payload>(
+        &self,
+        guest: &mut Guest,
+        target: &Target<'_>,
+        payload: P,
+    ) -> wasmtime::Result<Result<P::Reply>> {
+        let (index, results) = target.loaded.export(target.export, target.function)?;
+        let instance = match guest.instance {
+            Some(instance) => instance,
+            None => target.loaded.instantiate(&mut guest.store).await?,
+        };
+        guest.instance = Some(instance);
+        let entry = Entry { index, results };
+        payload
+            .call(&mut guest.store, instance, entry, &self.limits)
+            .await
+    }
+
+    async fn fresh_guest(&self, loaded: &Loaded, fuel: u64) -> Result<Guest> {
+        let (store, memory) = self.fresh_store(loaded, fuel).await?;
+        Ok(Guest {
+            store,
+            instance: None,
+            memory,
+        })
     }
 
     async fn fresh_store(
@@ -62,24 +119,28 @@ impl Core {
         store
             .set_fuel(fuel)
             .and_then(|()| store.fuel_async_yield_interval(Some(self.limits.fuel_yield_interval)))
-            .map_err(|error| Error::Unavailable(error.to_string()))?;
+            .map_err(unavailable)?;
         Ok((store, memory))
     }
 }
 
-async fn call(
-    store: &mut Store<SharedCtx>,
-    target: &Target<'_>,
-    args: &[Val],
-) -> wasmtime::Result<Vec<Val>> {
-    let (index, results) = target.loaded.export(target.export, target.function)?;
-    let instance = target.loaded.instantiate(&mut *store).await?;
-    let func = instance
-        .get_func(&mut *store, index)
-        .ok_or_else(|| wasmtime::format_err!("export is not a function"))?;
-    let mut values = vec![Val::Bool(false); results];
-    func.call_async(&mut *store, args, &mut values).await?;
-    Ok(values)
+fn refuel(mut guest: Guest, core: &Core, fuel: u64) -> Result<Guest> {
+    guest.memory.reset();
+    guest.store.set_epoch_deadline(EPOCH_TICKS_PER_CALL);
+    guest
+        .store
+        .set_fuel(fuel)
+        .and_then(|()| {
+            guest
+                .store
+                .fuel_async_yield_interval(Some(core.limits.fuel_yield_interval))
+        })
+        .map_err(unavailable)?;
+    Ok(guest)
+}
+
+fn unavailable(error: wasmtime::Error) -> Error {
+    Error::Unavailable(error.to_string())
 }
 
 fn classify(error: &wasmtime::Error, memory_refused: bool) -> Error {

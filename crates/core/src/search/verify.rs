@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use super::{Kind, Search};
 use crate::Result;
+use crate::capabilities::visible_entries;
 use crate::secret::unix_now;
 
 const FILES: &str = "SELECT n.id FROM nodes n
@@ -33,7 +34,6 @@ const CHAT: &str = "SELECT DISTINCT e.stream_pos FROM chat_events e
                       AND c.event_type = 'm.room.encryption')";
 const PEOPLE: &str =
     "SELECT u.id FROM users u WHERE u.id = ANY($2) AND NOT u.is_disabled AND NOT u.is_team";
-
 impl Search {
     pub async fn verify(&self, kind: Kind, user: i64, ids: &[i64]) -> Result<HashSet<i64>> {
         if ids.is_empty() {
@@ -57,6 +57,7 @@ impl Search {
             Kind::Person => sqlx::query_scalar(PEOPLE).bind(user).bind(ids),
             Kind::Mail => sqlx::query_scalar(MAIL).bind(user).bind(ids),
             Kind::Chat => sqlx::query_scalar(CHAT).bind(user).bind(ids),
+            Kind::Plugin => return visible_entries(&self.db, user, ids).await,
         };
         Ok(query.fetch_all(&self.db).await?.into_iter().collect())
     }

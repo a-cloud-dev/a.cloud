@@ -20,7 +20,7 @@ const fn app_of(kind: Kind) -> Option<&'static str> {
         Kind::Chat => Some("chat"),
         Kind::Event => Some("calendar"),
         Kind::Contact => Some("contacts"),
-        Kind::File | Kind::Person => None,
+        Kind::File | Kind::Person | Kind::Plugin => None,
     }
 }
 
@@ -54,7 +54,9 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         if hits.len() >= limit {
             break;
         }
-        if app_of(hit.kind).is_some_and(|app| off.iter().any(|name| name == app)) {
+        if hit.kind == Kind::Plugin
+            || app_of(hit.kind).is_some_and(|app| off.iter().any(|name| name == app))
+        {
             continue;
         }
         if hit.kind == Kind::File && !ctx.cloud.agents.allows(ctx.session, hit.id).await? {

@@ -1,6 +1,6 @@
 use super::address::{attendees, is_client_scheduled, key_of};
-use crate::calendar::ics::{Node, Prop};
 use crate::calendar::read::{events, master};
+use acloud_ical::{Node, Prop};
 
 pub(super) const VOLATILE: [&str; 3] = ["DTSTAMP", "LAST-MODIFIED", "SEQUENCE"];
 pub(super) const MATERIAL: [&str; 7] = [

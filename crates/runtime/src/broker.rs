@@ -5,11 +5,17 @@ use std::{
 
 use async_trait::async_trait;
 use wash_runtime::{
-    engine::workload::{ResolvedWorkload, WorkloadItem},
+    engine::{
+        ctx::SharedCtx,
+        workload::{ResolvedWorkload, WorkloadItem},
+    },
     plugin::{HostPlugin, WitInterfaces},
     wit::{WitInterface, WitWorld},
 };
-use wasmtime::component::types::ComponentItem;
+use wasmtime::component::{
+    LinkerInstance,
+    types::{ComponentFunc, ComponentItem},
+};
 
 use crate::{
     admission::{self, RESERVED_PREFIX},
@@ -17,6 +23,7 @@ use crate::{
     platform,
     shape::InterfaceKind,
     state::Core,
+    typed,
 };
 
 pub(crate) fn anchor() -> String {
@@ -49,6 +56,43 @@ impl BrokerPlugin {
     pub(crate) fn take(&self, workload_id: &str) -> Option<ResolvedWorkload> {
         locked(&self.resolved).remove(workload_id)
     }
+}
+
+fn bind(
+    linker: &mut LinkerInstance<'_, SharedCtx>,
+    core: &Weak<Core>,
+    kind: InterfaceKind,
+    import: Arc<Import>,
+    func: &ComponentFunc,
+) -> wasmtime::Result<()> {
+    if kind == InterfaceKind::Business
+        && let Some(live) = core.upgrade()
+        && typed::link(
+            linker,
+            core,
+            import.clone(),
+            func,
+            live.limits.max_value_depth,
+        )?
+    {
+        return Ok(());
+    }
+    let core = core.clone();
+    let function = import.function.clone();
+    linker.func_new_async(&function, move |store, _, params, results| {
+        let core = core.clone();
+        let import = import.clone();
+        Box::new(async move {
+            let core = core
+                .upgrade()
+                .ok_or_else(|| wasmtime::format_err!("runtime is gone"))?;
+            if kind == InterfaceKind::Platform {
+                platform::dispatch(core, store, import, params, results).await
+            } else {
+                hop::dynamic(core, store, import, params, results).await
+            }
+        })
+    })
 }
 
 #[async_trait]
@@ -84,28 +128,20 @@ impl HostPlugin for BrokerPlugin {
             }
             let mut linker = item.linker()?.instance(name)?;
             for (function, export) in instance.exports(&engine) {
-                if !matches!(export.ty, ComponentItem::ComponentFunc(_)) {
-                    continue;
+                if matches!(export.ty, ComponentItem::Resource(_))
+                    && kind == InterfaceKind::Platform
+                {
+                    let handle = platform::resource_type();
+                    linker.resource(function, handle, |_, _| Ok(()))?;
                 }
-                let core = self.core.clone();
+                let ComponentItem::ComponentFunc(func) = export.ty else {
+                    continue;
+                };
                 let import = Arc::new(Import {
                     interface: name.into(),
                     function: function.into(),
                 });
-                linker.func_new_async(function, move |store, _, params, results| {
-                    let core = core.clone();
-                    let import = import.clone();
-                    Box::new(async move {
-                        let core = core
-                            .upgrade()
-                            .ok_or_else(|| wasmtime::format_err!("runtime is gone"))?;
-                        if kind == InterfaceKind::Platform {
-                            platform::dispatch(core, store, import, params, results).await
-                        } else {
-                            hop::dispatch(core, store, import, params, results).await
-                        }
-                    })
-                })?;
+                bind(&mut linker, &self.core, kind, import, &func)?;
             }
         }
         Ok(())

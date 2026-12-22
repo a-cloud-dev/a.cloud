@@ -24,6 +24,7 @@ export function install(id: string, offer: StoreOfferView, picks: Picks, onConfl
       permissions: offer.permissions.map((view) => view.permission),
       connections: offer.connections.map((view) => view.edge),
       choices: chosen(offer, picks),
+      subscriptions: offer.subscriptions.filter((view) => view.isAvailable).map((view) => view.subscription),
       turnOn: offer.turnsOn,
     },
     {

@@ -16,13 +16,6 @@ mod deletion;
 mod editing;
 mod error;
 mod files;
-mod tex_projects;
-pub use tex_projects::{
-    AddTexProjectFileRequest, CreateTexProjectRequest, CreateTexProjectResponse,
-    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexCompileFile,
-    TexCompileRequest, TexCompileResponse, TexEngine, TexFileRevision, TexPresenceRequest,
-    TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
-};
 mod health;
 mod home;
 mod iam;
@@ -111,8 +104,7 @@ pub use components::{
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
     ComponentImportView, ComponentMigrationView, ComponentPlanView, ComponentProviderView,
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
-    ComponentSubscriptionView,
-    ComponentVersionView, export_component_types,
+    ComponentSubscriptionView, ComponentVersionView, export_component_types,
 };
 pub use contacts::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,
@@ -199,7 +191,7 @@ pub use store::{
     AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
     StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
     StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreReleaseView,
-    StoreSection, export_store_types,
+    StoreSection, StoreSubscription, StoreSubscriptionView, export_store_types,
 };
 pub use suite::{
     HomeChat, HomeChatRoom, HomeMail, HomeMailRow, Preferences, SuiteBadges, ThemeRequest,

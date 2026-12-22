@@ -1,0 +1,7 @@
+plugin = "projects"
+version = "0.1.0"
+
+[[events]]
+name = "item-changed"
+subject = "item"
+text = "A work item was created or changed."

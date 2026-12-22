@@ -1,0 +1,269 @@
+use std::time::{Duration, Instant};
+
+use acloud_core::{
+    Cloud,
+    plugins::{Actor, Rights, Verdict, Who},
+    users::NewUser,
+};
+use sqlx::{PgPool, postgres::PgPoolOptions};
+
+use crate::support::{Chain, SCOPE, STORE, TestResult, World, chain, world};
+
+const ZONE: &str = "vpn";
+const PAST_THE_LEASE: Duration = Duration::from_secs(4);
+
+pub struct Stage {
+    pub world: World,
+    pub chain: Chain,
+    pub user: i64,
+}
+
+pub async fn staged(db: PgPool) -> TestResult<Stage> {
+    let world = world(db)?;
+    let chain = chain(&world).await?;
+    world.activate(&chain.all()).await?;
+    let user = world
+        .cloud
+        .users
+        .create(NewUser {
+            username: "ada".into(),
+            display_name: "Ada".into(),
+            email: None,
+            password: "correct horse battery staple".into(),
+            is_admin: false,
+            quota_bytes: None,
+        })
+        .await?
+        .id;
+    Ok(Stage { world, chain, user })
+}
+
+impl Stage {
+    pub fn actor(&self) -> Actor<'_> {
+        Actor {
+            scope: SCOPE,
+            generation: 1,
+            who: Who::Person(Some(self.user)),
+            zone: ZONE,
+        }
+    }
+
+    async fn allowed(&self, rights: &Rights) -> TestResult<bool> {
+        let verdict = rights.hop(&self.actor(), "middle", STORE).await?;
+        Ok(matches!(verdict, Verdict::Allowed(_)))
+    }
+}
+
+pub async fn leased(rights: &Rights) -> TestResult {
+    let started = Instant::now();
+    while rights.leased_revision().is_none() {
+        assert!(started.elapsed() < Duration::from_secs(20), "no lease");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_revoked_edge_is_refused_as_soon_as_the_revocation_returned(db: PgPool) -> TestResult {
+    let stage = staged(db).await?;
+    let rights = stage.world.plugins.rights();
+    leased(&rights).await?;
+    assert!(stage.allowed(&rights).await?);
+
+    stage.world.revoke(&stage.chain.store).await?;
+    stage.world.plugins.settle_rights().await?;
+
+    assert!(!stage.allowed(&rights).await?);
+    assert_eq!(rights.database_checks(), 0);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn every_node_has_the_revocation_when_the_request_returns(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let other = PgPoolOptions::new()
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let second = Cloud::with_pool(other, dir.path())?;
+    let nodes = [stage.world.plugins.rights(), second.plugins.rights()];
+    for node in &nodes {
+        leased(node).await?;
+        assert!(stage.allowed(node).await?);
+    }
+
+    stage.world.revoke(&stage.chain.store).await?;
+    stage.world.plugins.settle_rights().await?;
+
+    for node in &nodes {
+        assert!(!stage.allowed(node).await?);
+    }
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_change_made_in_plain_sql_counts_too(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let rights = stage.world.plugins.rights();
+    leased(&rights).await?;
+    assert!(stage.allowed(&rights).await?);
+
+    sqlx::query("UPDATE users SET is_disabled = TRUE WHERE id = $1")
+        .bind(stage.user)
+        .execute(&db)
+        .await?;
+    stage.world.plugins.settle_rights().await?;
+
+    assert!(!stage.allowed(&rights).await?);
+    assert_eq!(rights.database_checks(), 0);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let rights = stage.world.plugins.rights();
+    leased(&rights).await?;
+    let cut: i64 = sqlx::query_scalar(
+        "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
+         WHERE datname = current_database() AND query ILIKE 'LISTEN%acloud_plugin_rights%'",
+    )
+    .fetch_one(&db)
+    .await?;
+    assert_eq!(cut, 1);
+
+    stage.world.revoke(&stage.chain.store).await?;
+    stage.world.plugins.settle_rights().await?;
+
+    assert!(!stage.allowed(&rights).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_expired_lease_asks_the_database(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let rights = stage.world.plugins.rights();
+    leased(&rights).await?;
+    let mut stalled = db.begin().await?;
+    sqlx::query("LOCK TABLE plugin_rights_nodes IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *stalled)
+        .await?;
+
+    tokio::time::sleep(PAST_THE_LEASE).await;
+
+    assert_eq!(rights.leased_revision(), None);
+    assert!(stage.allowed(&rights).await?);
+    stage.world.revoke(&stage.chain.store).await?;
+    assert!(!stage.allowed(&rights).await?);
+    assert_eq!(rights.database_checks(), 2);
+    stalled.rollback().await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn an_unreachable_database_ends_in_denial(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let rights = cloud.plugins.rights();
+    leased(&rights).await?;
+
+    own.close().await;
+    tokio::time::sleep(PAST_THE_LEASE).await;
+
+    assert!(stage.allowed(&rights).await.is_err());
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_dead_node_delays_the_request_for_one_lease_only(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    sqlx::query("INSERT INTO plugin_rights_nodes (node, revision) VALUES ('gone', 1)")
+        .execute(&db)
+        .await?;
+    stage.world.revoke(&stage.chain.store).await?;
+
+    let started = Instant::now();
+    let settled = stage.world.plugins.settle_rights().await?;
+
+    assert!(started.elapsed() >= PAST_THE_LEASE);
+    assert_eq!(settled.lapsed, 1);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_rights_nodes")
+        .fetch_one(&db)
+        .await?;
+    assert_eq!(left, 0);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease(
+    db: PgPool,
+) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    let own = PgPoolOptions::new()
+        .max_connections(8)
+        .acquire_timeout(Duration::from_secs(1))
+        .connect_with((*db.connect_options()).clone())
+        .await?;
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(own.clone(), dir.path())?;
+    let cut_off = cloud.plugins.rights();
+    leased(&cut_off).await?;
+    let mut taken = Vec::new();
+    while let Ok(connection) = own.acquire().await {
+        taken.push(connection);
+    }
+    stage.world.revoke(&stage.chain.store).await?;
+
+    let plugins = stage.world.plugins.clone();
+    let request = tokio::spawn(async move { plugins.settle_rights().await });
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(!request.is_finished());
+    let settled = request.await??;
+
+    assert_eq!(settled.lapsed, 1);
+    assert_eq!(cut_off.leased_revision(), None);
+    assert!(stage.allowed(&cut_off).await.is_err());
+    drop(taken);
+    leased(&cut_off).await?;
+    assert!(!stage.allowed(&cut_off).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_node_stopped_inside_a_transaction_holds_no_request_up(db: PgPool) -> TestResult {
+    let stage = staged(db.clone()).await?;
+    sqlx::query("INSERT INTO plugin_rights_nodes (node, revision) VALUES ('paused', 1)")
+        .execute(&db)
+        .await?;
+    let mut paused = db.begin().await?;
+    sqlx::query("UPDATE plugin_rights_nodes SET revision = 1 WHERE node = 'paused'")
+        .execute(&mut *paused)
+        .await?;
+    stage.world.revoke(&stage.chain.store).await?;
+
+    let settling = stage.world.plugins.settle_rights();
+    let settled = tokio::time::timeout(PAST_THE_LEASE * 2, settling).await??;
+
+    assert_eq!(settled.lapsed, 1);
+    paused.rollback().await?;
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_settlement_that_fails_answers_only_after_the_lease(db: PgPool) -> TestResult {
+    let stage = staged(db).await?;
+    sqlx::query("ALTER TABLE plugin_rights_nodes RENAME TO plugin_rights_nodes_gone")
+        .execute(&stage.world.db)
+        .await?;
+    let started = Instant::now();
+
+    let settled = stage.world.plugins.settle_rights().await;
+
+    assert!(settled.is_err());
+    assert!(started.elapsed() >= Duration::from_secs(4));
+    Ok(())
+}

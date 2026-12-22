@@ -34,7 +34,6 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `IconLink` | `href`, `icon`, `label`, `download`, `target` |
 | | `Tip` (new) | `label`, `side`, `align`, `children` |
 | | `RowButton` (new) | every button prop |
-| | `RoundButton` | `icon`, `label`, `tone`, `wide`, `pressed` |
 | | `ToolbarButton` | `icon`, `label`, `shortcut`, `pressed`, `menu`, `text`, `width` |
 | Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `children` |
 | | `DialogActions` | |
@@ -62,6 +61,12 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | Identity | `Avatar` | `name`, `size`, `label` |
 | | `AvatarButton` | `name`, `id`, `size`, `label` |
 | | `Icon` | `icon` (a Lucide icon), `size`, `filled`, `className` |
+| Messages | `Feed` (new) | `label`, `items` (each a `key` with a `divider` text or `content`), `stickToBottom`, `start` (`text`, `busy`), `onReachStart`, `onSeen(key)`, `scrollTo` (`key`, `turn`), `unreadFrom` (`key`, `divider`, `jump`), `onUnreadMissing`. Draws only what is in view, follows new items at the end and keeps its place when older ones load |
+| | `MessageInput` (new) | `label`, `placeholder`, `value`, `disabled`, `onSubmit(text)` (resolves to `false` when it failed, then the text stays), `onTyping` (at most every 4 seconds), `onCancel`, `onFiles`, `context`, `triggers` (each a `char`, `label`, `emptyText` and `items`), `attachments`, `progress`, `toolbar` (`files`, `emoji`), `texts`. Text, caret, Enter against Shift+Enter, input methods and suggestion lists live inside |
+| | `ChipInput` (new) | `label`, `value`, `onChange`, `suggestions` (each an `id`, `label`, `detail` and the text to `insert`), `suggestionsLabel`, `onQuery(query)` (after 200 ms and from 2 characters, an empty text clears), `action`. A line of names separated by commas |
+| | `TextArea` (new) | `label`, `value`, `onChange(value, image)`, `formats` (any of `bold`, `italic`, `link`, `list`, `quote`, `image`), `images`, `imageLimit`, `minHeight`, `autoFocus`, `texts`. The formats act on the selection and write Markdown; a picked picture comes with the text that names it |
+| | `DockWindow` (new) | `label`, `title`, `minimized`, `large`, `busy`, `onClose` (also Escape), `onMinimize`, `onEnlarge`, `onKeys` (a callback per key such as `mod+Enter`), `texts`, `footer`, `children`. Sits at the lower right edge, fills the screen on a phone |
+| | `RichDocument` (new) | `blocks`, `images` (`count`, `shown`, `proxy`), `onShowRemote`, `texts`. Draws a document of an unknown sender from data: never HTML, links only outward and without referrer, pictures only from this site, at most 20 nested tables, 100,000 pieces and 2 MB of text, colours that stay readable, light when printed |
 | Signals | `Dot` | `signal`, `small` |
 | | `SignalIcon` | `signal`, `label`, `children` |
 | | `Tag` | `signal`, `icon`, `strong` |

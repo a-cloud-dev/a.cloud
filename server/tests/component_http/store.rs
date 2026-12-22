@@ -2,7 +2,9 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::component_http::fixtures::Fixture;
-use crate::component_http::store_world::{Release, Shelf, confirming, picture, release, wanted};
+use crate::component_http::store_world::{
+    Release, Shelf, confirming, edges, picture, release, wanted,
+};
 use crate::component_http::world::World;
 
 const TAIL: &str = "chain-tail";
@@ -238,6 +240,7 @@ async fn assert_goes_back(world: &World) {
         "digest": older["digest"],
         "expectedRevision": app["revision"],
         "permissions": wanted(older),
+        "connections": edges(older),
     });
     let (status, body) = world
         .admin_send("POST", &format!("/admin/apps/{TAIL}/version"), back)

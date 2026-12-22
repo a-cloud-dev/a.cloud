@@ -15,6 +15,7 @@ export type LiveTile = {
   camOn: boolean
   speaking: boolean
   handRaised: boolean
+  weak: boolean
   camera: Attachable | null
   screen: Attachable | null
   audio: Attachable | null
@@ -34,6 +35,7 @@ export function tileOf(lk: LiveKit, participant: Participant): LiveTile {
     camOn: Boolean(camera?.track && !camera.isMuted),
     speaking: participant.isSpeaking,
     handRaised: participant.attributes[HAND_ATTRIBUTE] === '1',
+    weak: participant.connectionQuality === lk.ConnectionQuality.Poor || participant.connectionQuality === lk.ConnectionQuality.Lost,
     camera: camera?.track ?? null,
     screen: screen?.track ?? null,
     audio: participant.isLocal ? null : (mic?.track ?? null),
@@ -61,29 +63,26 @@ export function roomEvents(lk: LiveKit) {
     event.ActiveSpeakersChanged,
     event.ParticipantAttributesChanged,
     event.ParticipantNameChanged,
+    event.ConnectionQualityChanged,
   ] as const
 }
 
-export type ChatMessage = { id: string; name: string; text: string; at: number; mine: boolean }
+export const CALL_LIMITS = { characters: 2000, messages: 500 } as const
 
-export const CHAT_TOPIC = 'chat'
-export const CHAT_MAX_CHARS = 2000
-export const CHAT_KEPT = 500
+export type DataSender = { id: string; name: string }
 
-export function parseChat(bytes: Uint8Array, name: string): ChatMessage | null {
+export function readData(bytes: Uint8Array): string | null {
   try {
     const body: unknown = JSON.parse(new TextDecoder().decode(bytes))
-    if (typeof body !== 'object' || body === null || !('id' in body) || !('text' in body) || !('at' in body)) return null
-    const { id, text, at } = body
-    if (typeof id !== 'string' || typeof text !== 'string' || typeof at !== 'number') return null
-    return { id, name, text: text.slice(0, CHAT_MAX_CHARS), at, mine: false }
+    if (typeof body !== 'object' || body === null || !('text' in body) || typeof body.text !== 'string') return null
+    return body.text.slice(0, CALL_LIMITS.characters)
   } catch {
     return null
   }
 }
 
-export function encodeChat(message: ChatMessage): Uint8Array<ArrayBuffer> {
-  return new TextEncoder().encode(JSON.stringify({ id: message.id, text: message.text, at: message.at }))
+export function writeData(id: string, text: string, at: number): Uint8Array<ArrayBuffer> {
+  return new TextEncoder().encode(JSON.stringify({ id, text: text.slice(0, CALL_LIMITS.characters), at }))
 }
 
 export type LiveReaction = { id: string; name: string; emoji: string; at: number }

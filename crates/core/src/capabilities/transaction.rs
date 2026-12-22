@@ -1,8 +1,12 @@
 use serde_json::Value;
 
+use super::blobs::CallBlobs;
+use super::indexing::{entry_effect, removal_effect};
+use super::live::changed_effect;
 use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{Notice, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;
@@ -122,5 +126,59 @@ impl PlatformTransaction {
             self.emit(effect).await?;
         }
         Ok(was_pending || is_waiting)
+    }
+
+    pub async fn notify(
+        &mut self,
+        recipients: &[String],
+        notice: &Notice,
+    ) -> CapabilityResult<u32> {
+        let (count, effect) = self
+            .capabilities
+            .noticed(&self.invocation, recipients, notice)
+            .await?;
+        self.emit(effect).await?;
+        Ok(count)
+    }
+
+    pub async fn withdraw(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
+        self.emit(work::withdrawn(kind, id)?).await
+    }
+
+    pub async fn keep(&mut self, id: &str, call: &CallBlobs) -> CapabilityResult<()> {
+        let waiting = self.effects.iter().map(Effect::kept_bytes).sum();
+        let effect = self
+            .capabilities
+            .keepable(&self.invocation, id, call, waiting)
+            .await?;
+        self.emit(effect).await
+    }
+
+    pub async fn release(&mut self, id: &str, call: &mut CallBlobs) -> CapabilityResult<()> {
+        let effect = self
+            .capabilities
+            .releasable(&self.invocation, id, call)
+            .await?;
+        call.released(id);
+        self.emit(effect).await
+    }
+
+    pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
+        self.emit(changed_effect(kind, id)?).await
+    }
+
+    pub async fn index(&mut self, entries: &[SearchEntry]) -> CapabilityResult<()> {
+        for entry in entries {
+            let effect = entry_effect(&self.invocation.plugin, entry)?;
+            self.emit(effect).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {
+        for id in ids {
+            self.emit(removal_effect(id)?).await?;
+        }
+        Ok(())
     }
 }

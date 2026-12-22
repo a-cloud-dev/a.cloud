@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)]
-
 use crate::support;
 use acloud_core::Cloud;
 use laravel::testing::prelude::*;

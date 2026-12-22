@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use super::Delivery;
-use crate::calendar::ics::{self, Node};
 use crate::calendar::read::master;
 use crate::calendar::service::Calendars;
 use crate::notifications::NewNotification;
+use acloud_ical::Node;
 
 fn encode(text: &str) -> String {
     text.bytes()
@@ -31,13 +31,13 @@ pub(crate) fn link(uid: &str, day: Option<&str>) -> String {
 }
 
 fn day_in(data: &str) -> Option<String> {
-    ics::parse(data)
+    acloud_ical::parse(data)
         .ok()
         .and_then(|root| master(&root).ok().and_then(day_of))
 }
 
 fn title_of(data: &str) -> String {
-    ics::parse(data)
+    acloud_ical::parse(data)
         .ok()
         .and_then(|root| master(&root).ok().and_then(|head| head.text("SUMMARY")))
         .unwrap_or_default()

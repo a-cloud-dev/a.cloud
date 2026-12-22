@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path};
 
 use wasmtime::component::types::Type;
-use wit_parser::{InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
+use wit_parser::{Handle, InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
     error::Result,
@@ -35,6 +35,8 @@ enum Spec {
     Variant(Vec<(String, Option<Spec>)>),
     Enum(Vec<String>),
     Flags(Vec<String>),
+    Own,
+    Borrow,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,6 +93,13 @@ impl PlatformInterface {
                 Ok(Self { name, functions })
             })
             .collect()
+    }
+
+    pub(super) fn answers_handle(&self, function: &str) -> bool {
+        matches!(
+            self.functions.get(function).map(|found| &found.result),
+            Some(Spec::Result(Some(ok), _)) if **ok == Spec::Own
+        )
     }
 
     fn matches(&self, function: &str, signature: &Signature) -> bool {
@@ -218,6 +227,8 @@ fn defined(resolve: &Resolve, kind: &TypeDefKind) -> std::result::Result<Spec, W
         TypeDefKind::Flags(found) => {
             Spec::Flags(found.flags.iter().map(|flag| flag.name.clone()).collect())
         }
+        TypeDefKind::Handle(Handle::Own(_)) => Spec::Own,
+        TypeDefKind::Handle(Handle::Borrow(_)) => Spec::Borrow,
         other => return Err(WitError(format!("{} cannot cross", other.as_str()))),
     })
 }
@@ -282,6 +293,7 @@ fn same_compound(spec: &Spec, ty: &Type) -> bool {
         (Spec::Flags(names), Type::Flags(found)) => {
             names.iter().map(String::as_str).eq(found.names())
         }
+        (Spec::Own, Type::Own(_)) | (Spec::Borrow, Type::Borrow(_)) => true,
         _ => false,
     }
 }

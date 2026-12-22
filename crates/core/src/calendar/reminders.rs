@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use super::ics;
 use super::model::Occurrence;
 use super::range;
 use super::read::{alert_minutes, master};
@@ -23,7 +22,7 @@ struct Candidate {
 }
 
 fn alarms_of(data: &str) -> Option<(String, Vec<u32>)> {
-    let root = ics::parse(data).ok()?;
+    let root = acloud_ical::parse(data).ok()?;
     let head = master(&root).ok()?;
     let minutes: Vec<u32> = head
         .nodes()
@@ -78,7 +77,7 @@ impl Calendars {
         let Some((title, alarms)) = alarms_of(&candidate.data) else {
             return Ok(0);
         };
-        let Ok(root) = ics::parse(&candidate.data) else {
+        let Ok(root) = acloud_ical::parse(&candidate.data) else {
             return Ok(0);
         };
         let found = range::occurrences(

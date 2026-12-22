@@ -45,6 +45,7 @@ export const enAdminSearch = {
   'admin.search.kind.event': 'Calendar events',
   'admin.search.kind.contact': 'Contacts',
   'admin.search.kind.person': 'People',
+  'admin.search.kind.plugin': 'Apps',
   'admin.search.kind.mail': 'Mail',
   'admin.search.kind.chat': 'Chat',
   'admin.search.backlog.title': 'Index queue',

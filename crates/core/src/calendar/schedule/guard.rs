@@ -1,9 +1,9 @@
 use super::address::{attendees, is_one_of, key_of, keys_of_user, organizer};
-use crate::calendar::ics::Node;
 use crate::calendar::model::{EventFields, EventPatch};
 use crate::calendar::read::master;
 use crate::users::User;
 use crate::{Error, Result};
+use acloud_ical::Node;
 
 fn forbidden() -> Error {
     Error::Forbidden

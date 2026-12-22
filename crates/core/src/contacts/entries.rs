@@ -1,8 +1,8 @@
-use super::card::{self, Groups, base_name, group_labels, group_of, label_in};
 use super::model::{Address, LabeledValue};
 use super::write::{bad, join_parts};
 use crate::Result;
-use crate::calendar::ics::{Node, Prop, escape, unescape};
+use acloud_ical::card::{self, Groups, base_name, group_labels, group_of, label_in};
+use acloud_ical::{Node, Prop, escape, unescape};
 
 fn is_type_token(label: &str) -> bool {
     !label.is_empty()

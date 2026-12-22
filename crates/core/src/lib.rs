@@ -45,6 +45,7 @@ pub mod teams;
 pub mod testing;
 pub mod throttle;
 pub mod tokens;
+mod transactions;
 pub mod uploads;
 pub mod users;
 pub mod wiki;

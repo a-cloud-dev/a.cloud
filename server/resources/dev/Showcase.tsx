@@ -3,6 +3,7 @@ import { useLocale } from '@/i18n'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { FileNodePicker } from '@/ui/FileNodePicker'
 import { Combobox, DateField, Stepper, TimeField, ColorPicker, DisclosureSection, FilterChip, Gallery as PicturePicker, GridPicker, InlineInput, SearchField, Select, SegmentedIcons, Surface, TileButton, ToolbarButton, SplitButton, SuggestList, TagChip, ToggleChip } from '@/ui/kit'
+import { RichTextDemo } from './RichTextDemo'
 import { CodeIcon, CopyIcon, DownloadIcon, EyeIcon, FileTextIcon, FolderIcon, LayoutGridIcon, ListIcon, MenuIcon, PencilIcon, SheetIcon, StarIcon, Trash2Icon } from 'lucide-react'
 
 function Cell({ title, children }: { title: string; children: ReactNode }) {
@@ -148,6 +149,9 @@ export function Showcase({ touch }: { touch: boolean }) {
           <TagChip label="handbook" onClick={noop} onDelete={noop} />
           <TagChip label="👍 3" selected onClick={noop} />
         </div>
+      </Cell>
+      <Cell title="Rich text">
+        <RichTextDemo />
       </Cell>
       <Cell title="Picture gallery">
         <PicturePicker

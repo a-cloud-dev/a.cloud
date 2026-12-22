@@ -1,4 +1,3 @@
-use super::ics::{self, Node};
 use super::range;
 use super::read::{master, view};
 use super::schedule::{key_of as address_key, keys_of_user as address_keys};
@@ -6,6 +5,7 @@ use super::service::Calendars;
 use crate::Result;
 use crate::collections::Object;
 use crate::secret::unix_now;
+use acloud_ical::Node;
 
 const OPEN: &str = include_str!("../../sql/schedule/open_invitations.sql");
 const SCAN_LIMIT: i64 = 500;
@@ -37,7 +37,7 @@ fn is_cancelled(node: &Node) -> bool {
 }
 
 fn invitation_of(row: &Row, keys: &[String], now: i64) -> Result<Option<Invitation>> {
-    let Ok(root) = ics::parse(&row.object.data) else {
+    let Ok(root) = acloud_ical::parse(&row.object.data) else {
         return Ok(None);
     };
     let Ok(head) = master(&root) else {

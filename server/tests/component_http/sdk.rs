@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::component_http::world::World;
+use super::world::World;
 
 const PLUGIN: &str = "sdk-probe";
 
@@ -20,7 +20,7 @@ async fn activate(world: &World, package: &[u8]) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let artifacts = json!([{ "plugin": PLUGIN, "digest": acloud_plugins::sha256_hex(package) }]);
     let body = json!({ "artifacts": artifacts, "expectedRevision": world.revision().await });
     let (status, body) = world

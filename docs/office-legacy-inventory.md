@@ -23,6 +23,8 @@ Package-preserving property to keep: unknown parts and attributes survive a save
 
 ## Documents (`features/office/docs`, `crates/office/src/docx`)
 
+The frontend half is removed. What Wiki and Projects use moved to `ui/RichText` with its tests; the tests named `docs/…` below went with the code they covered, unless they are listed there.
+
 | Feature id | What the user can do | Tests |
 | --- | --- | --- |
 | office.docs-headers-footers | headers, footers, page numbers, different first page | `crates/office/tests/features.rs::headers_and_footers_can_be_created_with_page_numbers_edited_and_removed`, `docs/engine/extras.test.ts` |

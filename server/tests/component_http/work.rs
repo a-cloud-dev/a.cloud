@@ -5,8 +5,8 @@ use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
 use serde_json::{Value, json};
 
-use crate::component_http::fixtures::Fixture;
-use crate::component_http::world::{self, World};
+use super::fixtures::Fixture;
+use super::world::{self, World};
 use crate::support;
 
 const BUSY: &str = "worker-busy";
@@ -52,7 +52,7 @@ async fn hear_removals(world: &World, digest: &str, approved: bool) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
 }
 
 async fn invocation(world: &World, plugin: &str, digest: &str, principal: Principal) -> Invocation {
@@ -125,10 +125,8 @@ async fn hanging_work_of_one_plugin_does_not_hold_up_another() {
     let listener = install(&world, LISTENER, Fixture::Hang, HEARS_REMOVALS).await;
     let members = [(BUSY, busy.as_str()), (LISTENER, listener.as_str())];
     let (status, body) = activate(&world, &members).await;
-    assert_eq!(status, 422, "a subscription needs approval: {body}");
-    hear_removals(&world, &listener, true).await;
-    let (status, body) = activate(&world, &members).await;
     assert_eq!(status, 302, "{body}");
+    hear_removals(&world, &listener, true).await;
 
     enqueue(&world, BUSY, &busy, "1", 50).await;
     tick(&world).await;

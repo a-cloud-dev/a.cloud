@@ -1,14 +1,15 @@
 use chrono::Utc;
 
-use super::card;
 use super::checks::{check_fields, check_patch};
 use super::model::{ContactFields, ContactPatch, ContactSummary, ContactView, LabelCount};
+use super::views;
 use super::write;
-use crate::calendar::ics::{self, Node};
 use crate::collections::{Action, Batch, Collections, Done, Kind, Object, Op, Target, home_uri};
 use crate::files::Condition;
 use crate::secret::random_token;
 use crate::{Error, Result};
+use acloud_ical::Node;
+use acloud_ical::card;
 
 pub const MAX_PAGE: usize = 500;
 
@@ -42,7 +43,7 @@ pub fn stamp() -> String {
 }
 
 pub(super) fn parse_card(data: &str) -> Result<Node> {
-    ics::parse_root(data, "VCARD")
+    Ok(acloud_ical::parse_root(data, "VCARD")?)
 }
 
 fn put_op(book: &str, uri: &str, data: String, condition: Condition) -> Op {
@@ -70,7 +71,7 @@ fn change_of(done: &Done, owner_name: Option<&str>) -> Result<Change> {
     );
     match &done.after {
         Some(object) => {
-            let view = card::view(&parse_card(&object.data)?, &home, &object.etag);
+            let view = views::view(&parse_card(&object.data)?, &home, &object.etag);
             Ok(Change {
                 id: view.id.clone(),
                 after: Some(view),
@@ -79,7 +80,7 @@ fn change_of(done: &Done, owner_name: Option<&str>) -> Result<Change> {
         None => {
             let node = parse_card(done.before.as_deref().unwrap_or_default())?;
             Ok(Change {
-                id: card::view(&node, &home, "").id,
+                id: views::view(&node, &home, "").id,
                 after: None,
             })
         }
@@ -119,7 +120,7 @@ impl Contacts {
         let target = self.target(user, book).await?;
         target.require_details()?;
         let (object, node) = self.load(target.owner, &target.uri, uid).await?;
-        Ok(card::view(&node, book, &object.etag))
+        Ok(views::view(&node, book, &object.etag))
     }
 
     pub async fn photo(&self, user: i64, book: &str, uid: &str) -> Result<(String, Vec<u8>)> {
@@ -158,7 +159,7 @@ impl Contacts {
                 i64::try_from(rows.len()).unwrap_or(i64::MAX) >= crate::collections::MAX_QUERY_ROWS;
             for object in rows {
                 if let Ok(node) = parse_card(&object.data) {
-                    all.push(card::summary(&node, &entry.home_uri, &object.etag));
+                    all.push(views::summary(&node, &entry.home_uri, &object.etag));
                 }
             }
         }

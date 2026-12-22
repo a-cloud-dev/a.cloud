@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react'
 import type { MeetAccess, RoomView } from '@/types/api'
 import { AuthLayout } from '@/features/auth/light'
 import { Button } from '@/ui/Button'
-import type { MediaChoice } from '@/ui/hooks/useMediaPreview'
+import type { DeviceChoice } from '@/ui/DevicePreview'
 import { Call } from './Call'
 import { GuestGate } from './GuestGate'
 import { PreJoin } from './PreJoin'
@@ -11,12 +11,12 @@ import { useMeetT } from './messages'
 
 type Stage = 'prejoin' | 'call' | 'left'
 
-const START: MediaChoice = { micId: '', camId: '', speakerId: '', micOn: true, camOn: true }
+const START: DeviceChoice = { micId: '', camId: '', speakerId: '', micOn: true, camOn: true }
 
 export function MeetRoom({ room, access }: { room: RoomView; access: MeetAccess }) {
   const t = useMeetT()
   const [stage, setStage] = useState<Stage>('prejoin')
-  const [choice, setChoice] = useState<MediaChoice>(START)
+  const [choice, setChoice] = useState<DeviceChoice>(START)
   if (access.state !== 'ready') return <GuestGate room={room} access={access} />
   if (stage === 'call') return <Call room={room} access={access} choice={choice} onChoice={setChoice} onLeft={() => setStage('left')} />
   if (stage === 'left') {

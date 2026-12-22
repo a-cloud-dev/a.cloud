@@ -4,8 +4,6 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type Ack = { clientOpId: string, seq: number, };
 
-export type AddTexProjectFileRequest = { path: string, text: string | null, };
-
 export type Address = { label: string, street: string, locality: string, region: string, postalCode: string, country: string, };
 
 export type AddressBookName = { name: string, };
@@ -14,9 +12,9 @@ export type AddressBookRights = { mayRead: boolean, mayWrite: boolean, mayAdmin:
 
 export type AddressBookView = { id: string, name: string, isDefault: boolean, owner: string | null, rights: AddressBookRights, };
 
-export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, };
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, versions: Array<AdminAppVersionView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -92,7 +90,7 @@ export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
 
-export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, turnOn: boolean, };
+export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 
 export type AttachRequest = { nodeId: number, };
 
@@ -332,10 +330,6 @@ export type CreateSprintRequest = { name?: string, };
 
 export type CreateTeamFolderRequest = { name: string, quotaBytes: number | null, };
 
-export type CreateTexProjectRequest = { name: string, template: TexProjectTemplate, };
-
-export type CreateTexProjectResponse = { mainId: number, };
-
 export type CreateUserRequest = { username: string, displayName: string, email: string | null, password: string, isAdmin: boolean, quotaBytes: number | null, };
 
 export type CreatedAgentToken = { token: AgentTokenView, secret: string, };
@@ -357,8 +351,6 @@ export type DataValidation = { range: string, kind: string, operator?: string, f
 export type DefinedName = { name: string, ref: string, sheet: string | null, };
 
 export type DeleteAccountRequest = { password: string | null, username: string | null, };
-
-export type DeleteTexProjectFileRequest = { path: string, };
 
 export type DeleteUserRequest = { mode: DeletionMode, targetId: number | null, };
 
@@ -530,7 +522,7 @@ export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: b
 
 export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, };
 
-export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, turnOn: boolean, };
+export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
@@ -852,8 +844,6 @@ export type ReleaseView = { id: number, name: string, startDate: string | null, 
 
 export type RelocateRequest = { parentId: number, name: string, };
 
-export type RenameTexProjectFileRequest = { path: string, nextPath: string, };
-
 export type ResetPasswordRequest = { password: string, };
 
 export type ResetReason = "external_write" | "compacted" | "stale";
@@ -900,7 +890,7 @@ export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: num
 
 export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, container: string | null, };
 
-export type SearchKind = "file" | "wiki" | "issue" | "mail" | "chat" | "event" | "contact" | "person";
+export type SearchKind = "file" | "wiki" | "issue" | "mail" | "chat" | "event" | "contact" | "person" | "plugin";
 
 export type SearchKindCount = { kind: SearchKind, count: number, };
 
@@ -992,7 +982,7 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 
 export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
 
@@ -1005,6 +995,10 @@ export type StorePictureView = { url: string, alt: string, };
 export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
 
 export type StoreSection = "discover" | "installed" | "updates";
+
+export type StoreSubscription = { consumer: string, consumerDigest: string, source: string, name: string, };
+
+export type StoreSubscriptionView = { subscription: StoreSubscription, title: string, hint: string, isNew: boolean, isAvailable: boolean, isAllowed: boolean, };
 
 export type SubmitOp = { clientOpId: string, baseSeq: number, command: string, params: unknown, };
 
@@ -1037,28 +1031,6 @@ export type TeamGroupView = { groupId: number, name: string, role: TeamRole, per
 export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 
 export type TestMailRelayRequest = { to: string | null, };
-
-export type TexCollaborator = { userId: number, displayName: string, activePath: string, line: number, };
-
-export type TexCompileFile = { path: string, text: string, };
-
-export type TexCompileRequest = { engine: TexEngine, mainFile: string, files: Array<TexCompileFile>, };
-
-export type TexCompileResponse = { ok: boolean, log: string, pdfBase64: string | null, cached: boolean, durationMs: number, };
-
-export type TexEngine = "pdflatex" | "xelatex" | "lualatex";
-
-export type TexFileRevision = { path: string, revision: string, };
-
-export type TexPresenceRequest = { activePath: string, line: number, };
-
-export type TexPresenceResponse = { collaborators: Array<TexCollaborator>, revisions: Array<TexFileRevision>, };
-
-export type TexProjectFile = { id: number, path: string, revision: string, canEdit: boolean, text: string, };
-
-export type TexProjectTemplate = "blank" | "article" | "journal" | "thesis";
-
-export type TexProjectView = { name: string, projectEntry: FileEntry | null, files: Array<TexProjectFile>, };
 
 export type TextBody = { paragraphs: Array<SlideParagraph>, anchor?: string, wrap?: boolean, autofit?: string, };
 

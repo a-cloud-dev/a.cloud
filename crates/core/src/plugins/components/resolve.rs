@@ -99,12 +99,6 @@ pub enum ResolveError {
         interface: String,
         provider: String,
     },
-    #[error("{consumer} has no approval to hear {name} from {source_plugin}")]
-    UnapprovedSubscription {
-        consumer: String,
-        source_plugin: String,
-        name: String,
-    },
     #[error("{provider} does not provide a version of {interface} that {consumer} accepts")]
     IncompatibleVersion {
         consumer: String,

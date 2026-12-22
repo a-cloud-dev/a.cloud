@@ -64,3 +64,16 @@ async fn a_rule_on_plugin_rights_only_denies_declared_actions_of_one_kind() {
     let accepted = scoped(Kind::Plugin, resource);
     env.cloud.iam.create_rule(env.ada, &accepted).await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_deny_rule_holds_from_the_next_platform_call() {
+    let env = Env::new().await;
+    let check: &[&str] = &["check", NOTES, "page", "r", "read"];
+    let before = env.notes(&[&["register", "page", "r"], check]).await;
+    assert_eq!(before[1], "ok:true", "{before:?}");
+
+    let rule = deny(&["plugin:notes:page:read"]);
+    env.cloud.iam.create_rule(env.ada, &rule).await.unwrap();
+
+    assert_eq!(env.notes(&[check]).await, ["ok:false"]);
+}

@@ -15,7 +15,7 @@ Status: contract fixed for version 1.0.0, not implemented. These files replace t
 
 | Interface | Decision |
 | --- | --- |
-| `blobs` | A finished upload is valid for this call. `keep` makes it permanent and counts it, `release` gives it back. Ids of other plugins are `not-found` |
+| `blobs` | A finished upload is valid for this call. `keep` makes it permanent and counts it, `release` gives it back. Ids of other plugins are `not-found`. A blob is 256 MiB at most, one call uploads 512 MiB at most and a plugin keeps 5 GiB at most per tenant; more is `limit` |
 | `files` | With a person: always that person's rights. Without one (jobs, events): only reading, and only inside folders a person has given to the plugin (`granted`). Both are checked on every call: the grant, and that the person may still read the folder. `create` and `replace` take the id of a blob. A changed `version` is a `conflict` |
 | Given folders | A person picks a folder in a dialog of the platform and sees what the plugin may do with it: read it at any time, also in the background. They take it back in the same place, at once. The plugin can ask for the dialog but never answer it, and an administrator cannot give a folder of somebody else. The plugin then gets `file.changed` and `file.removed` from source `platform` for files in there, with the subject `file` and its id. When a grant ends it gets `folder.withdrawn` and removes what it derived from the files |
 | Thumbnails | A plugin does not make them. `page.files` with `thumbnail` uses those of the core, which are made in its sandbox and cached |

@@ -2,7 +2,6 @@ use super::address::{key_of, keys_of_user, organizer};
 use super::inbox::itip;
 use super::prepare::strip_personal;
 use super::{Delivery, Prepared};
-use crate::calendar::ics::{self, Item, Node, Prop};
 use crate::calendar::read::master;
 use crate::calendar::service::Calendars;
 use crate::collections::{Action, Kind, Object, Op};
@@ -10,6 +9,7 @@ use crate::files::Condition;
 use crate::secret::random_token;
 use crate::users::User;
 use crate::{Error, Result};
+use acloud_ical::{Item, Node, Prop};
 
 const OBJECT_ANY: &str = include_str!("../../../sql/schedule/object_any.sql");
 const DEFAULT: &str = include_str!("../../../sql/schedule/default_calendar.sql");
@@ -104,12 +104,12 @@ impl Calendars {
     }
 
     async fn deliver_request(&self, to: i64, uid: &str, data: &str) -> Result<()> {
-        let mut root = ics::parse(data)?;
+        let mut root = acloud_ical::parse(data)?;
         let boss = organizer_key(&root).ok_or(Error::NotFound)?;
         strip_personal(&mut root);
         let existing = self.existing(to, uid).await?;
         if let Some(found) = &existing {
-            let current = ics::parse(&found.object.data)?;
+            let current = acloud_ical::parse(&found.object.data)?;
             if organizer_key(&current).as_deref() != Some(boss.as_str()) {
                 return Err(Error::Forbidden);
             }
@@ -149,8 +149,8 @@ impl Calendars {
         let Some(found) = self.existing(to, uid).await? else {
             return Ok(());
         };
-        let incoming = ics::parse(data)?;
-        let mut copy = ics::parse(&found.object.data)?;
+        let incoming = acloud_ical::parse(data)?;
+        let mut copy = acloud_ical::parse(&found.object.data)?;
         if organizer_key(&copy) != organizer_key(&incoming) {
             return Err(Error::Forbidden);
         }
@@ -180,7 +180,7 @@ impl Calendars {
             return Ok(());
         };
         let owner = self.user_by_id(boss).await?;
-        let mut root = ics::parse(&found.object.data)?;
+        let mut root = acloud_ical::parse(&found.object.data)?;
         if !organizer_key(&root).is_some_and(|key| keys_of_user(&owner).contains(&key)) {
             return Err(Error::Forbidden);
         }

@@ -34,7 +34,6 @@ dependencies = [
  "acloud-plugins",
  "acloud-render",
  "acloud-runtime",
- "acloud-tex-compiler",
  "anyhow",
  "async-trait",
  "axum",
@@ -95,6 +94,8 @@ name = "acloud-core"
 version = "0.5.3"
 dependencies = [
  "acloud-core",
+ "acloud-ical",
+ "arc-swap",
  "base64 0.23.1",
  "bcrypt",
  "blake3",
@@ -178,6 +179,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "zip",
+]
+
+[[package]]
+name = "acloud-ical"
+version = "0.5.3"
+dependencies = [
+ "calcard",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -368,20 +378,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "acloud-tex-compiler"
-version = "0.5.3"
-dependencies = [
- "base64 0.23.1",
- "landlock",
- "rlimit",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
 ]
 
 [[package]]
