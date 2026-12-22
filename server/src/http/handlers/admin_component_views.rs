@@ -95,7 +95,13 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,
-        RuntimeFailure::Call(Engine::Budget(_) | Engine::Trap(_) | Engine::Incompatible(_))
+        RuntimeFailure::Call(
+            Engine::Budget(_)
+            | Engine::Trap(_)
+            | Engine::Incompatible(_)
+            | Engine::Refused(_)
+            | Engine::TransactionOpen,
+        )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
         RuntimeFailure::Corrupt => 500,
