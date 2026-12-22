@@ -1,5 +1,5 @@
 import { STATUS_COLORS } from '../blocks/context'
-import { MAX_SPAN } from './limits'
+import { MAX_LIST_ITEMS, MAX_SPAN } from './limits'
 import { color, flag, href, identifier, isImageReference, listOf, matching, none, number, oneOf, optional, shape, text, whole, type Check } from './checks'
 
 type Fields = Readonly<Record<string, Check>>
@@ -27,7 +27,7 @@ export const NODE_FIELDS: Readonly<Record<string, Fields>> = {
   heading: { ...block, level: whole(1, 6) },
   hardBreak: {},
   pageBreak: { id },
-  table: { id, widths: optional(listOf(number)), styleId: identifier, borders: optional(none) },
+  table: { id, widths: optional(listOf(number, MAX_SPAN)), styleId: identifier, borders: optional(none) },
   tableRow: { id, header: flag, height: optional(number) },
   tableCell: { id, colspan: whole(1, MAX_SPAN), rowspan: whole(1, MAX_SPAN), background: optional(color), vAlign: optional(oneOf('top', 'center', 'bottom')), borders: optional(none) },
   image: { id, src: isImageReference, alt: optional(text), width: number, height: number, wrap: oneOf('inline', 'left', 'right', 'break'), margin: optional(none) },
@@ -35,7 +35,7 @@ export const NODE_FIELDS: Readonly<Record<string, Fields>> = {
   expand: { id, open: flag },
   expandTitle: {},
   codeBlock: { id, language: matching(/^[\w+#. -]{0,40}$/) },
-  toc: { id, items: listOf(shape({ id: text, text, level: whole(1, 6) })) },
+  toc: { id, items: listOf(shape({ id: text, text, level: whole(1, 6) }), MAX_LIST_ITEMS) },
   status: { text, color: oneOf(...STATUS_COLORS) },
   mention: { userId: whole(0, Number.MAX_SAFE_INTEGER), label: text },
   due: { date: matching(/^(\d{4}-\d{2}-\d{2})?$/) },

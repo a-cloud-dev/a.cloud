@@ -1,4 +1,7 @@
 import { isActiveHref } from '@/href'
+import { ownData } from './ownData'
+import type { References } from './references'
+import { safeSlice } from './sliceData'
 import { dataImageAllowed, filterStyle, msoList } from './styleFilter'
 
 const DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'SVG', 'MATH', 'CANVAS', 'VIDEO', 'AUDIO', 'TITLE', 'HEAD', 'NOSCRIPT', 'TEMPLATE'])
@@ -7,20 +10,24 @@ const KEEP_ATTRIBUTES: Record<string, readonly string[]> = { A: ['href', 'title'
 
 const MAX_PASTED_IMAGE_BYTES = 10 * 1024 * 1024
 
-function cleanAttributes(element: HTMLElement): void {
+function cleanAttributes(element: HTMLElement, known: References): void {
   const allowed = KEEP_ATTRIBUTES[element.tagName] ?? []
-  const slice = element.getAttribute('data-pm-slice')
+  const slice = safeSlice(element.getAttribute('data-pm-slice') ?? '')
+  const own = ownData(element, known)
   const style = filterStyle(element.getAttribute('style') ?? '')
   const list = element.dataset.list
   const level = element.dataset.level
   for (const name of element.getAttributeNames()) if (!allowed.includes(name)) element.removeAttribute(name)
   if (style) element.setAttribute('style', style)
-  if (slice && /^[\d\s]+$/.test(slice)) element.setAttribute('data-pm-slice', slice)
+  if (slice) element.setAttribute('data-pm-slice', slice)
+  for (const [name, value] of own) element.setAttribute(name, value)
   if (list === 'bullet' || list === 'ordered') element.setAttribute('data-list', list)
   if (level && /^\d$/.test(level)) element.setAttribute('data-level', level)
   const href = element.getAttribute('href')
   if (href !== null && !isActiveHref(href)) element.removeAttribute('href')
-  if (element.tagName === 'IMG' && !dataImageAllowed(element.getAttribute('src') ?? '', MAX_PASTED_IMAGE_BYTES)) element.remove()
+  if (element.tagName !== 'IMG') return
+  if (element.hasAttribute('data-image')) element.removeAttribute('src')
+  else if (!dataImageAllowed(element.getAttribute('src') ?? '', MAX_PASTED_IMAGE_BYTES)) element.remove()
 }
 
 function listParagraph(owner: Document, source: HTMLElement, kind: 'bullet' | 'ordered', level: number): HTMLElement {
@@ -56,7 +63,7 @@ function convertWordLists(owner: Document, body: HTMLElement): void {
   void owner
 }
 
-function walk(owner: Document, node: Node): void {
+function walk(owner: Document, node: Node, known: References): void {
   for (const child of [...node.childNodes]) {
     if (child.nodeType === Node.COMMENT_NODE) {
       child.remove()
@@ -71,22 +78,22 @@ function walk(owner: Document, node: Node): void {
       const flat: HTMLElement[] = []
       flattenList(owner, child, 0, flat)
       child.replaceWith(...flat)
-      for (const paragraph of flat) walk(owner, paragraph)
+      for (const paragraph of flat) walk(owner, paragraph, known)
       continue
     }
-    walk(owner, child)
+    walk(owner, child, known)
     if (!KEEP.has(child.tagName)) {
       child.replaceWith(...child.childNodes)
       continue
     }
-    cleanAttributes(child)
+    cleanAttributes(child, known)
   }
 }
 
-export function sanitizePastedHtml(html: string): string {
+export function sanitizePastedHtml(html: string, known: References): string {
   const owner = new DOMParser().parseFromString(html, 'text/html')
   convertWordLists(owner, owner.body)
-  walk(owner, owner.body)
+  walk(owner, owner.body, known)
   for (const bold of [...owner.body.children]) {
     if (bold instanceof HTMLElement && bold.tagName === 'B' && /font-weight:\s*normal/i.test(bold.getAttribute('style') ?? '')) bold.replaceWith(...bold.childNodes)
   }

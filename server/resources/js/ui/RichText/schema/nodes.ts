@@ -137,8 +137,8 @@ export function buildNodes(media: MediaUrl): Record<string, NodeSpec> {
       inline: true,
       draggable: true,
       attrs: { src: { default: '' }, alt: { default: null }, width: { default: 100 }, height: { default: 100 }, id: { default: null }, wrap: { default: 'inline' }, margin: { default: null } },
-      parseDOM: [{ tag: 'img[src]', getAttrs: (dom) => parsedImage(dom) }],
-      toDOM: (node) => ['img', { src: media(String(node.attrs.src)), alt: String(node.attrs.alt ?? ''), style: `width:${node.attrs.width}pt;height:${node.attrs.height}pt;${imageWrapCss(node.attrs.wrap, node.attrs.margin)}` }],
+      parseDOM: ['img[data-image]', 'img[src]'].map((tag) => ({ tag, getAttrs: (dom: HTMLElement) => parsedImage(dom) })),
+      toDOM: (node) => ['img', imageDom(media, node.attrs)],
     },
     field: {
       group: 'inline',
@@ -165,6 +165,19 @@ export function buildNodes(media: MediaUrl): Record<string, NodeSpec> {
       toDOM: (node) => opaqueInlineDom(String(node.attrs.label), String(node.attrs.ref), node.attrs.text),
     },
   }
+}
+
+function imageDom(media: MediaUrl, attrs: Record<string, unknown>): Record<string, string> {
+  const src = String(attrs.src)
+  const dom = {
+    src: media(src),
+    alt: String(attrs.alt ?? ''),
+    style: `width:${attrs.width}pt;height:${attrs.height}pt;${imageWrapCss(attrs.wrap, attrs.margin)}`,
+    'data-width': String(attrs.width),
+    'data-height': String(attrs.height),
+    'data-wrap': String(attrs.wrap),
+  }
+  return src.startsWith('data:') ? dom : { ...dom, 'data-image': src }
 }
 
 const SILENT_MARKERS = new Set(['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd', 'commentReference', 'proofErr'])

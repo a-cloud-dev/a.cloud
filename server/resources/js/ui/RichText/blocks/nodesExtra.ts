@@ -67,6 +67,7 @@ export function extraNodes(context: RichContext): Record<string, NodeSpec> {
       parseDOM: [
         {
           tag: "a[data-embed=file]",
+          priority: 60,
           getAttrs: (dom) => ({
             name: dom.getAttribute("data-name") ?? "",
             mime: dom.getAttribute("data-mime") ?? "",
@@ -107,6 +108,7 @@ export function extraNodes(context: RichContext): Record<string, NodeSpec> {
       parseDOM: [
         {
           tag: "a[data-embed=issue]",
+          priority: 60,
           getAttrs: (dom) => ({
             key: dom.getAttribute("data-key") ?? "",
             title: dom.getAttribute("data-title") ?? "",

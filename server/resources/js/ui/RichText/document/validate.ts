@@ -2,6 +2,7 @@ import type { DocNode } from '../model/wire'
 import { isBag, shape, type Bag } from './checks'
 import { MAX_CHARACTERS, MAX_DEPTH, MAX_NODES } from './limits'
 import { MARK_FIELDS, NODE_FIELDS } from './schema'
+import { fitsGrid } from './tableGrid'
 
 export type Problem = 'invalid' | 'tooLarge'
 
@@ -23,6 +24,7 @@ function demand(condition: boolean, problem: Problem = 'invalid'): asserts condi
 
 function charactersIn(value: unknown): number {
   if (typeof value === 'string') return value.length
+  if (typeof value === 'number') return String(value).length
   if (Array.isArray(value)) return value.reduce((sum: number, item) => sum + charactersIn(item), 0)
   return isBag(value) ? Object.values(value).reduce((sum: number, item) => sum + charactersIn(item), 0) : 0
 }
@@ -35,9 +37,8 @@ function spend(budget: Budget, characters: number): void {
 function checkAttrs(attrs: unknown, fields: Parameters<typeof shape>[0] | undefined, budget: Budget): void {
   demand(fields !== undefined)
   if (attrs === undefined) return
-  demand(isBag(attrs))
+  demand(isBag(attrs) && shape(fields)(attrs))
   for (const [name, value] of Object.entries(attrs)) if (name !== 'id') spend(budget, charactersIn(value))
-  demand(shape(fields)(attrs))
 }
 
 function fieldsOf<T>(table: Readonly<Record<string, T>>, type: unknown): T | undefined {
@@ -70,6 +71,7 @@ function checkNode(node: unknown, depth: number, budget: Budget): void {
   if (node.content === undefined) return
   demand(Array.isArray(node.content))
   for (const child of node.content) checkNode(child, depth + 1, budget)
+  if (node.type === 'table') demand(fitsGrid({ type: 'table', content: node.content }), 'tooLarge')
 }
 
 function checked(value: unknown): asserts value is DocNode {

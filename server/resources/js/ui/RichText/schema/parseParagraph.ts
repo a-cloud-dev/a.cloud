@@ -21,9 +21,10 @@ export function parsedParagraph(dom: HTMLElement): Record<string, unknown> {
 }
 
 export function parsedImage(dom: HTMLElement): Record<string, unknown> | false {
-  const src = dom.getAttribute('src') ?? ''
-  if (!src.startsWith('data:image/')) return false
-  const width = points(dom.style.width) ?? (Number(dom.getAttribute('width')) * 0.75 || 200)
-  const height = points(dom.style.height) ?? (Number(dom.getAttribute('height')) * 0.75 || 150)
-  return { src, alt: dom.getAttribute('alt'), width, height }
+  const reference = dom.getAttribute('data-image')
+  const src = reference ?? dom.getAttribute('src') ?? ''
+  if (reference === null && !src.startsWith('data:image/')) return false
+  const width = Number(dom.dataset.width) || (points(dom.style.width) ?? (Number(dom.getAttribute('width')) * 0.75 || 200))
+  const height = Number(dom.dataset.height) || (points(dom.style.height) ?? (Number(dom.getAttribute('height')) * 0.75 || 150))
+  return { src, alt: dom.getAttribute('alt'), width, height, wrap: dom.dataset.wrap ?? 'inline' }
 }
