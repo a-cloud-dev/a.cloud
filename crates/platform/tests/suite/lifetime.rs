@@ -5,7 +5,7 @@ use std::time::Duration;
 use acloud_runtime::{Budget, Error};
 use tokio_util::sync::CancellationToken;
 
-use crate::harness::{Env, NOTES};
+use crate::harness::{Audit, Env, NOTES};
 
 async fn settled(env: &Env) {
     for _ in 0..100 {
@@ -72,6 +72,16 @@ async fn trap_and_deadline_roll_back() {
     assert_eq!(env.titles("main").await, "ok:");
 }
 
+fn begun(audit: &Audit) -> usize {
+    audit
+        .hops
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|hop| hop.request.function == "begin" && hop.outcome.is_ok())
+        .count()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn two_hundred_cancelled_calls_leave_no_connection_behind() {
     let env = Env::migrated().await;
@@ -85,7 +95,17 @@ async fn two_hundred_cancelled_calls_leave_no_connection_behind() {
         };
         let call = env.invocation(NOTES, env.ada, "main", steps);
         let cancel = token.clone();
+        let audit = env.audit.clone();
+        let begun_before = begun(&audit);
         let canceller = tokio::spawn(async move {
+            if round % 2 == 1 {
+                for _ in 0..5_000 {
+                    if begun(&audit) > begun_before {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            }
             tokio::time::sleep(Duration::from_millis(round % 25)).await;
             cancel.cancel();
         });
@@ -98,15 +118,8 @@ async fn two_hundred_cancelled_calls_leave_no_connection_behind() {
     }
 
     settled(&env).await;
-    let begun = env
-        .audit
-        .hops
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|hop| hop.request.function == "begin" && hop.outcome.is_ok())
-        .count();
-    assert!(begun > 50, "only {begun} calls opened a transaction");
+    let opened = begun(&env.audit);
+    assert!(opened >= 100, "only {opened} calls opened a transaction");
     let (size, idle) = env.sql.open_connections(NOTES, "main");
     assert!(size <= 4 && idle as u32 == size, "{size} open, {idle} idle");
     assert_eq!(env.titles("main").await, "ok:");
