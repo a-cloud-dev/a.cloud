@@ -1,6 +1,8 @@
 #![expect(dead_code, clippy::expect_used)]
 
 mod support;
+#[path = "support/trust.rs"]
+mod trust;
 
 use std::path::Path;
 
@@ -96,11 +98,11 @@ async fn modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_cs
     )
     .expect("build engine acpkg");
     let sig_hex = sign_bytes(&pkg, &signing_key);
+    trust::trust_plugin_key(&app, &pub_hex).await;
 
     app.post("/admin/store/upload")
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .body(pkg)
         .await
@@ -141,7 +143,6 @@ async fn upload_signed_registry_pkg(
     app.post("/admin/store/upload")
         .acting_as(admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", pub_hex)
         .header("x-acloud-signature", sig)
         .body(bytes)
         .await
@@ -206,6 +207,7 @@ async fn real_signed_registry_packages_install_and_execute_end_to_end(app: Appli
 
     let index: serde_json::Value = serde_json::from_slice(&index_bytes).expect("parse index");
     let admin = support::member(&app, "admin", true).await;
+    trust::trust_plugin_key(&app, pub_hex).await;
     let targets = [
         "wiki",
         "projects",

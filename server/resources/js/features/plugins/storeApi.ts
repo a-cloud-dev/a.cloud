@@ -8,7 +8,8 @@ export const storeApi = {
     fetchText(`/admin/store/catalog/${encodeURIComponent(id)}/readme`, signal),
   fetchReadme: (url: string, signal?: AbortSignal) => fetchText(url, signal),
   detail: (id: string) => call<PluginDetailView>('get', `/admin/store/${encodeURIComponent(id)}`),
-  upload: (file: File) => sendBinary<PluginCatalogItemView>('/admin/store/upload', file),
+  upload: (file: File, signature: string) =>
+    sendBinary<PluginCatalogItemView>('/admin/store/upload', file, undefined, { 'X-Acloud-Signature': signature }),
   toggle: (id: string, enabled: boolean) =>
     call<PluginCatalogItemView>('put', `/admin/plugins/${encodeURIComponent(id)}/enabled`, { enabled }),
   remove: (id: string) => call('delete', `/admin/plugins/${encodeURIComponent(id)}`),

@@ -5,7 +5,9 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry};
+use acloud_plugins::{
+    FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry, require_public_key,
+};
 use axum::Extension;
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
@@ -40,6 +42,15 @@ fn map_error(error: PluginError) -> Failure {
     }
 }
 
+fn require_registry_key(key: &str) -> Result<()> {
+    require_public_key(key).map_err(|_| {
+        Failure::invalid(
+            "publicKeyEd25519",
+            "a registry needs its Ed25519 public key (64 hex characters) so that its packages can be verified",
+        )
+    })
+}
+
 pub async fn add_registry(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
@@ -54,6 +65,7 @@ pub async fn add_registry(
         .unwrap_or_default()
         .trim()
         .to_owned();
+    require_registry_key(&pub_key)?;
     let created = cloud
         .plugins
         .upsert_registry(&PluginRegistry {
@@ -102,6 +114,7 @@ pub async fn sync_registry(
         .into_iter()
         .find(|row| row.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    require_registry_key(&reg.public_key_ed25519)?;
     let outcome = manager
         .registry()
         .fetch_index_if_changed(&reg.url, &reg.public_key_ed25519, Some(&reg.etag))

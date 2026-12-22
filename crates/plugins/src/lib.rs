@@ -31,8 +31,8 @@ pub use manifest::{
     EditorContribution, PluginManifest, SlotContribution, ToolContribution, valid_plugin_id,
 };
 pub use package::{
-    ExtractedPackage, build_acpkg, sanitize_entry_path, sha256_hex, sign_bytes, verify_and_extract,
-    verify_signature,
+    ExtractedPackage, PackageSignature, build_acpkg, require_public_key, sanitize_entry_path,
+    sha256_hex, sign_bytes, verify_and_extract, verify_signature,
 };
 pub use registry::RegistryPackageEntry;
 #[cfg(feature = "runtime")]

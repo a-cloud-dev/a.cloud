@@ -1,6 +1,8 @@
 #![expect(dead_code, clippy::expect_used)]
 
 mod support;
+#[path = "support/trust.rs"]
+mod trust;
 
 use std::path::PathBuf;
 
@@ -31,11 +33,11 @@ async fn upload_signed_lighthouse(app: &Application, admin: &app::support::Accou
     let key = parse_signing_key(&priv_hex).expect("signing key");
     let built = pack_plugin_dir(&plugin_dir(name), Some(&key)).expect("pack plugin");
     let sig_hex = built.signature.expect("signature");
+    trust::trust_plugin_key(app, &pub_hex).await;
 
     app.post("/admin/store/upload")
         .acting_as(admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .header("accept", "application/json")
         .body(built.bytes)
