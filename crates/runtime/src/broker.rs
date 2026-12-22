@@ -14,6 +14,7 @@ use wasmtime::component::types::ComponentItem;
 use crate::{
     admission::{self, RESERVED_PREFIX},
     hop::{self, Import},
+    platform,
     shape::InterfaceKind,
     state::Core,
 };
@@ -77,7 +78,8 @@ impl HostPlugin for BrokerPlugin {
             let ComponentItem::ComponentInstance(instance) = imported.ty else {
                 continue;
             };
-            if admission::kind(name) != InterfaceKind::Business {
+            let kind = admission::kind(name);
+            if kind == InterfaceKind::Wasi {
                 continue;
             }
             let mut linker = item.linker()?.instance(name)?;
@@ -97,7 +99,11 @@ impl HostPlugin for BrokerPlugin {
                         let core = core
                             .upgrade()
                             .ok_or_else(|| wasmtime::format_err!("runtime is gone"))?;
-                        hop::dispatch(core, store, import, params, results).await
+                        if kind == InterfaceKind::Platform {
+                            platform::dispatch(core, store, import, params, results).await
+                        } else {
+                            hop::dispatch(core, store, import, params, results).await
+                        }
                     })
                 })?;
             }

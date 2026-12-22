@@ -4,6 +4,7 @@ use crate::report::{Findings, Violation};
 
 const FOLDER: &str = "server/tests";
 const MANIFEST: &str = "server/Cargo.toml";
+const GUEST_SOURCES: &str = "server/tests/fixtures/";
 const FIX: &str = "add `mod <name>;` to server/tests/suite.rs. Only a test that changes the state of the whole process or measures it gets its own `[[test]]` in server/Cargo.toml: every program links the whole server again.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
@@ -14,7 +15,8 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     }
     let manifest = repo.read(MANIFEST)?.unwrap_or_default();
     let files = repo.files(FOLDER, &["rs"])?;
-    for file in &files {
+    let tests = files.iter().filter(|file| !file.rel.starts_with(GUEST_SOURCES));
+    for file in tests {
         findings.scanned += 1;
         if !is_reached(&file.rel, &files, &manifest) {
             findings.push(Violation::new(
@@ -74,6 +76,7 @@ mod tests {
             ("server/tests/mail/main.rs", "mod rules;\n"),
             ("server/tests/mail/rules.rs", ""),
             ("server/tests/forgotten.rs", ""),
+            ("server/tests/fixtures/guest/src/lib.rs", ""),
         ]);
         let findings = run(&Repo::new(dir.path())).unwrap();
         let files: Vec<_> = findings

@@ -1,0 +1,71 @@
+use acloud_core::testing::plugin_sql as stmt;
+use acloud_core::testing::plugin_store as store;
+use std::sync::Arc;
+
+use acloud_core::backup::AppKey;
+use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
+use acloud_core::capabilities::{Invocation, Principal};
+
+use crate::harness::{Env, NOTES, TestVault, open_cloud};
+
+const KEY: AppKey<'static> = AppKey {
+    value: "a test key that only this test knows",
+    from_environment: true,
+};
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_brings_back_plugin_stores_and_their_walls() {
+    let env = Env::migrated().await;
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:main row"]]).await;
+    env.run(
+        NOTES,
+        env.ada,
+        "beta",
+        &[&["x", stmt::ADD_NOTE, "t:beta row"]],
+    )
+    .await;
+    let dir = tempfile::tempdir().unwrap();
+    let manifest = env.cloud.backups.create(dir.path(), KEY).await.unwrap();
+    assert_eq!(manifest.plugin_tables.len(), 2);
+
+    let (cloud, database, _data) = open_cloud().await;
+    cloud.backups.restore(dir.path(), KEY).await.unwrap();
+    let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), SqlLimits::default());
+    let mut titles = Vec::new();
+    for tenant in ["main", "beta"] {
+        let mut session = sql.session(&Invocation {
+            scope: "workspace".into(),
+            generation: env.generation,
+            tenant: tenant.into(),
+            plugin: NOTES.into(),
+            digest: String::new(),
+            principal: Principal::User(env.ada),
+        });
+        session.query(stmt::ADD_NEW_NOTE, &[]).await.unwrap();
+        let found = session.query(stmt::ALL_NOTES, &[]).await.unwrap();
+        titles.push(found.rows.len());
+    }
+
+    assert_eq!(titles, [2, 2]);
+    let roles = store::plugin_roles(&cloud.db).await.unwrap();
+    cloud.db.close().await;
+    drop(database);
+    let mut admin = env.cloud.db.acquire().await.unwrap();
+    store::drop_roles(&mut admin, &roles).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn data_stays_until_an_operator_purges_it() {
+    let env = Env::migrated().await;
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:kept"]]).await;
+    let before = store::plugin_role_count(&env.cloud.db).await.unwrap();
+    assert_eq!(before, 2);
+    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
+    assert_eq!(env.titles("main").await, "ok:kept");
+
+    env.sql.purge(NOTES, env.ada).await.unwrap();
+
+    let after = store::plugin_role_count(&env.cloud.db).await.unwrap();
+    assert_eq!(after, 0);
+    assert!(env.titles("main").await.starts_with("err:invalid:"));
+}

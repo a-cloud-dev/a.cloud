@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::PluginManifest;
+use crate::manifest::{PluginManifest, ResourceSection};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
@@ -11,7 +11,18 @@ pub struct ComponentAdmission {
     sha256: String,
     component: Vec<u8>,
     files: BTreeMap<String, Vec<u8>>,
+    migrations: Vec<PackageMigration>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageMigration {
+    pub number: i64,
+    pub name: String,
+    pub statements: String,
+}
+
+const MIGRATIONS: &str = "migrations/";
+const MAX_MIGRATION_NAME: usize = 100;
 
 impl ComponentAdmission {
     pub fn manifest(&self) -> &PluginManifest {
@@ -28,6 +39,10 @@ impl ComponentAdmission {
 
     pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.files
+    }
+
+    pub fn migrations(&self) -> &[PackageMigration] {
+        &self.migrations
     }
 }
 
@@ -59,10 +74,109 @@ pub fn verify_component_package(
     wasmparser::Validator::new()
         .validate_all(&component)
         .map_err(|error| PluginError::InvalidPackage(format!("invalid component: {error}")))?;
+    let migrations = migrations(&files)?;
+    require_reachable_floor(&manifest, &migrations)?;
+    require_sound_resources(&manifest.resources)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
         component,
         files,
+        migrations,
     })
+}
+
+fn misnamed(path: &str) -> PluginError {
+    PluginError::InvalidPackage(format!(
+        "`{path}` is not named migrations/<number>_<name>.sql"
+    ))
+}
+
+fn migration(path: &str, rest: &str, content: Vec<u8>) -> Result<PackageMigration> {
+    let (number, name) = rest
+        .strip_suffix(".sql")
+        .and_then(|stem| stem.split_once('_'))
+        .ok_or_else(|| misnamed(path))?;
+    let is_digits = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+    let is_name = (1..=MAX_MIGRATION_NAME).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+    let number = number.parse::<i64>().ok().filter(|number| *number > 0);
+    let (Some(number), true, true) = (number, is_digits, is_name) else {
+        return Err(misnamed(path));
+    };
+    let statements = String::from_utf8(content)
+        .map_err(|_| PluginError::InvalidPackage(format!("`{path}` is not UTF-8")))?;
+    Ok(PackageMigration {
+        number,
+        name: name.to_owned(),
+        statements,
+    })
+}
+
+fn migrations(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<PackageMigration>> {
+    let mut found = files
+        .iter()
+        .filter_map(|(path, content)| {
+            let rest = path.strip_prefix(MIGRATIONS)?;
+            Some(migration(path, rest, content.clone()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    found.sort_by_key(|migration| migration.number);
+    if found.windows(2).any(|two| two[0].number == two[1].number) {
+        return Err(PluginError::InvalidPackage(
+            "two migrations have the same number".to_owned(),
+        ));
+    }
+    Ok(found)
+}
+
+const MAX_KINDS: usize = 16;
+const MAX_ACTIONS: usize = 16;
+
+fn is_name(text: &str) -> bool {
+    (1..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+}
+
+fn is_sound(resource: &ResourceSection) -> bool {
+    let declares = |action: &String| resource.actions.contains(action);
+    is_name(&resource.kind)
+        && (1..=MAX_ACTIONS).contains(&resource.actions.len())
+        && resource.actions.iter().all(|action| is_name(action))
+        && resource.roles.len() <= MAX_ACTIONS
+        && resource
+            .roles
+            .iter()
+            .all(|(name, actions)| is_name(name) && actions.iter().all(declares))
+}
+
+fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
+    let kinds: BTreeSet<&str> = resources.iter().map(|r| r.kind.as_str()).collect();
+    if resources.len() <= MAX_KINDS
+        && kinds.len() == resources.len()
+        && resources.iter().all(is_sound)
+    {
+        return Ok(());
+    }
+    Err(PluginError::InvalidManifest(
+        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ - and roles of declared actions"
+            .to_owned(),
+    ))
+}
+
+fn require_reachable_floor(
+    manifest: &PluginManifest,
+    migrations: &[PackageMigration],
+) -> Result<()> {
+    let newest = migrations.last().map_or(0, |migration| migration.number);
+    match manifest.database.compatible_from {
+        Some(floor) if !(0..=newest).contains(&floor) => Err(PluginError::InvalidManifest(
+            format!("database.compatible_from must be between 0 and {newest}"),
+        )),
+        _ => Ok(()),
+    }
 }

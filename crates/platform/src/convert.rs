@@ -1,0 +1,69 @@
+use acloud_runtime::{Fault, FaultKind, Val};
+
+pub(crate) fn malformed() -> Fault {
+    Fault::new(FaultKind::Invalid, "malformed call")
+}
+
+pub(crate) fn text(value: &Val) -> Result<&str, Fault> {
+    match value {
+        Val::String(text) => Ok(text),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn list(value: &Val) -> Result<&[Val], Fault> {
+    match value {
+        Val::List(items) => Ok(items),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn texts(value: &Val) -> Result<Vec<String>, Fault> {
+    list(value)?
+        .iter()
+        .map(|item| text(item).map(str::to_owned))
+        .collect()
+}
+
+pub(crate) fn field<'a>(value: &'a Val, name: &str) -> Result<&'a Val, Fault> {
+    match value {
+        Val::Record(fields) => fields
+            .iter()
+            .find(|(found, _)| found == name)
+            .map(|(_, value)| value)
+            .ok_or_else(malformed),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn optional_text(value: &Val) -> Result<Option<&str>, Fault> {
+    match value {
+        Val::Option(found) => found.as_deref().map(text).transpose(),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn string(value: impl Into<String>) -> Val {
+    Val::String(value.into())
+}
+
+pub(crate) fn optional(value: Option<Val>) -> Val {
+    Val::Option(value.map(Box::new))
+}
+
+pub(crate) fn record(fields: Vec<(&str, Val)>) -> Val {
+    Val::Record(
+        fields
+            .into_iter()
+            .map(|(name, value)| (name.to_owned(), value))
+            .collect(),
+    )
+}
+
+pub(crate) fn case(name: &str, payload: Val) -> Val {
+    Val::Variant(name.to_owned(), Some(Box::new(payload)))
+}
+
+pub(crate) fn strings(values: &[String]) -> Val {
+    Val::List(values.iter().map(string).collect())
+}

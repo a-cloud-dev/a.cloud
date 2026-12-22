@@ -53,7 +53,6 @@ pub struct Step {
     pub file: Option<&'static str>,
     pub linux_only: bool,
     pub runs_sandboxed_children: bool,
-    pub feature: Option<(&'static str, &'static str)>,
 }
 
 pub const STEP: Step = Step {
@@ -69,7 +68,6 @@ pub const STEP: Step = Step {
     file: None,
     linux_only: false,
     runs_sandboxed_children: false,
-    feature: None,
 };
 
 pub const SELF: &str = "xtask";

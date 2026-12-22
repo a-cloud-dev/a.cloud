@@ -29,6 +29,7 @@
 "PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
+"PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
 "POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
 "GET /admin/store/catalog/{id}/readme" = { returns = "String (cached catalog plugin README markdown)", access = "admin" }
@@ -426,6 +427,7 @@ instance = "InstanceInfo"
 "POST /admin/iam/rules" = { input = "IamRuleRequest", output = "IamRuleView", access = "admin" }
 "PUT /admin/iam/rules/{id}" = { input = "IamRuleRequest", output = "IamRuleView; built-in rules only change enabled", access = "admin" }
 "DELETE /admin/iam/rules/{id}" = { access = "admin" }
+"PUT /admin/iam/plugin-resources/{id}/manager" = { input = "IamPrincipalView", access = "admin", caller = "an administrator's API client; no page offers this yet" }
 "POST /admin/iam/check" = { input = "IamAccessCheckRequest", output = "IamAccessCheckView; the same decision the app takes, with every step", access = "admin" }
 "POST /admin/iam/who-can" = { input = "IamWhoCanRequest", output = "IamWhoCanEntry[]; everyone the action is allowed for, at most 1000 accounts", access = "admin" }
 "GET /admin/iam/users/{id}/access" = { output = "IamWhatCanView; the roles a person holds and what each allows or denies", access = "admin" }

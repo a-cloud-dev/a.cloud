@@ -12,7 +12,6 @@ const ENG: Option<Lane> = Some(Lane::Engines);
 const DENY: Option<Lane> = Some(Lane::Deny);
 const EDITOR_MANIFEST: Option<&str> = Some("crates/editor/Cargo.toml");
 const ENGINES_MANIFEST: Option<&str> = Some("crates/engines/Cargo.toml");
-const COMPONENT_RUNTIME: Option<(&str, &str)> = Some(("server/Cargo.toml", "component-runtime"));
 const PDF_MANIFEST: Option<&str> = Some("crates/pdf/worker/Cargo.toml");
 
 pub const STEPS: &[Step] = &[
@@ -96,46 +95,8 @@ pub const STEPS: &[Step] = &[
         ],
         lane: ROOT,
         needs: PLUGINS,
-        tools: &[Tool::Database],
-        runs_sandboxed_children: true,
-        ..STEP
-    },
-    Step {
-        name: "component clippy",
-        groups: APP,
-        args: &[
-            "clippy",
-            "-p",
-            "acloud",
-            "--features",
-            "component-runtime",
-            "--all-targets",
-            "--",
-            "-D",
-            "warnings",
-        ],
-        lane: ROOT,
-        needs: PLUGINS,
-        tools: &[Tool::WasmTarget],
-        feature: COMPONENT_RUNTIME,
-        ..STEP
-    },
-    Step {
-        name: "component test",
-        groups: APP,
-        args: &[
-            "test",
-            "-p",
-            "acloud",
-            "--features",
-            "component-runtime",
-            "--no-fail-fast",
-        ],
-        lane: ROOT,
-        needs: PLUGINS,
         tools: &[Tool::WasmTarget, Tool::Database],
         runs_sandboxed_children: true,
-        feature: COMPONENT_RUNTIME,
         ..STEP
     },
     Step {

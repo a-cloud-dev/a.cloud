@@ -1,0 +1,15 @@
+package acloud:media@0.1.0;
+
+interface rooms {
+    use acloud:platform/types@1.0.0.{error};
+
+    record permissions {
+        speak: bool,
+        share-screen: bool,
+        send-data: bool,
+    }
+
+    available: func() -> result<bool, error>;
+    join: func(room: string, display-name: string, permissions: permissions) -> result<string, error>;
+    remove: func(room: string, participant: string) -> result<_, error>;
+}

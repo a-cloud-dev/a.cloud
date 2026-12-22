@@ -252,7 +252,9 @@ export type ComponentHistoryView = { generation: number, rollbackOf: number | nu
 
 export type ComponentImportView = { interface: string, required: boolean, };
 
-export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+export type ComponentMigrationView = { plugin: string, number: number, name: string, };
+
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, };
 
 export type ComponentProviderView = { plugin: string, digest: string, version: string, approved: boolean, };
 

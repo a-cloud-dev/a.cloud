@@ -125,7 +125,7 @@ pub fn relay(export: &str, calls: &[&str]) -> Vec<u8> {
     )
 }
 
-const ALLOCATOR: &str = r#"
+pub const ALLOCATOR: &str = r#"
     (memory (export "memory") 1)
     (global $next (mut i32) (i32.const 1024))
     (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32)

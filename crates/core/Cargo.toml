@@ -29,6 +29,7 @@ mail-parser = "1.0"
 csv = "1.4.0"
 semver = "1.0"
 ipnet = "2"
+sqlparser = { version = "0.64.0", features = ["visitor"] }
 
 [features]
 testing = []

@@ -144,6 +144,20 @@ impl Audit {
     }
 }
 
+pub(crate) fn text_details(details: serde_json::Value) -> BTreeMap<String, String> {
+    let serde_json::Value::Object(fields) = details else {
+        return BTreeMap::new();
+    };
+    fields
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(text) => Some((key, text)),
+            other => Some((key, other.to_string())),
+        })
+        .collect()
+}
+
 fn clip(text: &str) -> String {
     text.chars().take(MAX_FIELD).collect()
 }

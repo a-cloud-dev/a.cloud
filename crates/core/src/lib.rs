@@ -8,6 +8,7 @@ mod batches;
 mod blobs;
 pub mod calendar;
 pub mod calls;
+pub mod capabilities;
 pub mod chat;
 pub mod collections;
 pub mod contacts;

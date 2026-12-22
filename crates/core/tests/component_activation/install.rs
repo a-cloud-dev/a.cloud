@@ -59,6 +59,7 @@ impl Package {
                 manifest: &self.manifest,
                 imports: &self.imports,
                 exports: &[],
+                migrations: &[],
                 registry_id: None,
                 actor: None,
             },

@@ -1,14 +1,18 @@
 use acloud_api::{
-    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentPlanView,
-    ComponentRuntimeView,
+    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
+    ComponentPlanView, ComponentRuntimeView,
 };
+use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{ArtifactRef, BoundEdge, ComponentError, ComponentPlan, Generation};
 
 use crate::http::Failure;
-use crate::services::component_runtime::{PROVIDER_OFF, RuntimeFailure, Status};
+use crate::services::component_runtime::{
+    PROVIDER_OFF, PendingMigration, RuntimeFailure, SchemaFailure, Status,
+};
 
-pub(super) fn plan(plan: ComponentPlan) -> ComponentPlanView {
+pub(super) fn plan(plan: ComponentPlan, pending: Vec<PendingMigration>) -> ComponentPlanView {
     ComponentPlanView {
+        migrations: pending.into_iter().map(migration).collect(),
         revision: plan.revision,
         order: plan.graph.order.into_iter().map(artifact).collect(),
         edges: plan.graph.edges.into_iter().map(edge).collect(),
@@ -37,6 +41,14 @@ pub(super) fn status(status: Status) -> ComponentRuntimeView {
         running_calls: count(status.stats.running_calls),
         live_stores: count(status.stats.live_stores),
         dropped_audit_records: status.dropped_audit_records,
+    }
+}
+
+fn migration(pending: PendingMigration) -> ComponentMigrationView {
+    ComponentMigrationView {
+        plugin: pending.plugin,
+        number: pending.number,
+        name: pending.name,
     }
 }
 
@@ -83,6 +95,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
     let status = match error {
         RuntimeFailure::Component(error) => return component_failure(error),
         RuntimeFailure::Core(error) => return error.into(),
+        RuntimeFailure::Schema(failure) => return schema_failure(failure),
         RuntimeFailure::Prepare(Engine::Incompatible(reason)) => {
             return Failure::invalid("generation", format!("cannot be prepared: {reason}"));
         }
@@ -98,7 +111,13 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,
-        RuntimeFailure::Call(Engine::Budget(_) | Engine::Trap(_) | Engine::Incompatible(_))
+        RuntimeFailure::Call(
+            Engine::Budget(_)
+            | Engine::Trap(_)
+            | Engine::Incompatible(_)
+            | Engine::Refused(_)
+            | Engine::TransactionOpen,
+        )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
         RuntimeFailure::Corrupt => 500,
@@ -107,4 +126,20 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         tracing::warn!(%error, status, "component call failed");
     }
     Failure::from(laravel::abort(status))
+}
+
+fn schema_failure(failure: SchemaFailure) -> Failure {
+    match failure.error {
+        CapabilityError::Invalid(_) | CapabilityError::Limit(_) => {
+            Failure::invalid("migrations", failure.to_string())
+        }
+        CapabilityError::Conflict(_) => {
+            Failure::from(laravel::abort_with(409, failure.to_string()))
+        }
+        CapabilityError::Denied => Failure::from(laravel::abort(403)),
+        CapabilityError::Unavailable => {
+            tracing::warn!(plugin = failure.plugin, "a plugin database is unavailable");
+            Failure::from(laravel::abort(503))
+        }
+    }
 }

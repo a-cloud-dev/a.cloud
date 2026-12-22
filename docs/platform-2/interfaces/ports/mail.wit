@@ -1,0 +1,181 @@
+package acloud:mail@0.1.0;
+
+interface store {
+    use acloud:platform/types@1.0.0.{error, blob};
+
+    enum purpose {
+        inbox,
+        drafts,
+        sent,
+        archive,
+        junk,
+        trash,
+        other,
+    }
+
+    record mailbox {
+        id: string,
+        name: string,
+        parent: option<string>,
+        purpose: purpose,
+        total: u32,
+        unread: u32,
+    }
+
+    record address {
+        name: string,
+        address: string,
+    }
+
+    record header {
+        id: string,
+        thread: string,
+        mailbox: string,
+        subject: string,
+        sender: list<address>,
+        recipients: list<address>,
+        copies: list<address>,
+        labels: list<string>,
+        is-read: bool,
+        is-starred: bool,
+        preview: string,
+        has-attachments: bool,
+        size: u64,
+        at: s64,
+    }
+
+    record thread {
+        id: string,
+        latest: header,
+        messages: u32,
+        unread: u32,
+    }
+
+    record thread-page {
+        items: list<thread>,
+        next: option<string>,
+    }
+
+    variant body {
+        text(string),
+        blob(blob),
+    }
+
+    record part {
+        index: u32,
+        name: string,
+        media-type: string,
+        size: u64,
+        content-id: option<string>,
+    }
+
+    record message {
+        header: header,
+        message-id: string,
+        reply-to: list<address>,
+        text: option<body>,
+        html: option<body>,
+        parts: list<part>,
+    }
+
+    record marks {
+        is-read: option<bool>,
+        is-starred: option<bool>,
+        add-labels: list<string>,
+        remove-labels: list<string>,
+    }
+
+    mailboxes: func() -> result<list<mailbox>, error>;
+    threads: func(mailbox: option<string>, text: string, after: option<string>, limit: u32) -> result<thread-page, error>;
+    thread-headers: func(thread: string) -> result<list<header>, error>;
+    messages: func(ids: list<string>) -> result<list<message>, error>;
+    open-part: func(message: string, index: u32) -> result<blob, error>;
+    source: func(message: string) -> result<blob, error>;
+    picture: func(message: string, address: string) -> result<blob, error>;
+    recent-people: func(text: string, limit: u32) -> result<list<address>, error>;
+
+    mark: func(messages: list<string>, change: marks) -> result<_, error>;
+    move: func(messages: list<string>, mailbox: string) -> result<_, error>;
+    delete: func(messages: list<string>) -> result<_, error>;
+    create-mailbox: func(name: string, parent: option<string>) -> result<mailbox, error>;
+    rename-mailbox: func(mailbox: string, name: string) -> result<_, error>;
+    delete-mailbox: func(mailbox: string) -> result<_, error>;
+}
+
+interface submission {
+    use acloud:platform/types@1.0.0.{error};
+    use store.{address};
+
+    record identity {
+        id: string,
+        address: address,
+        is-default: bool,
+    }
+
+    record message-part {
+        message: string,
+        index: u32,
+    }
+
+    variant content {
+        blob(string),
+        part(message-part),
+    }
+
+    record attachment {
+        content: content,
+        content-id: option<string>,
+    }
+
+    record draft {
+        identity: string,
+        recipients: list<address>,
+        copies: list<address>,
+        blind-copies: list<address>,
+        subject: string,
+        text: string,
+        html: option<string>,
+        in-reply-to: option<string>,
+        attachments: list<attachment>,
+    }
+
+    identities: func() -> result<list<identity>, error>;
+    save-draft: func(draft: draft, replaces: option<string>) -> result<string, error>;
+    send: func(draft: draft, replaces: option<string>, key: string) -> result<string, error>;
+}
+
+interface delivery {
+    use acloud:platform/types@1.0.0.{error};
+
+    enum field {
+        sender,
+        recipient,
+        subject,
+    }
+
+    variant action {
+        move(string),
+        mark-read,
+        star,
+    }
+
+    record rule {
+        field: field,
+        contains: string,
+        action: action,
+        enabled: bool,
+    }
+
+    record vacation {
+        enabled: bool,
+        subject: string,
+        text: string,
+        start: option<s64>,
+        end: option<s64>,
+    }
+
+    get-rules: func() -> result<list<rule>, error>;
+    set-rules: func(rules: list<rule>) -> result<_, error>;
+    get-vacation: func() -> result<vacation, error>;
+    set-vacation: func(vacation: vacation) -> result<_, error>;
+}

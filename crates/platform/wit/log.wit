@@ -1,0 +1,20 @@
+package acloud:platform@1.0.0;
+
+interface log {
+    variant error {
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    enum level {
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    write: func(severity: level, message: string, fields: list<tuple<string, string>>) -> result<_, error>;
+}

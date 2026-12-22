@@ -1,0 +1,281 @@
+use acloud_core::capabilities::{
+    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member, Resource,
+    ResourceShare, SettingValue,
+};
+use acloud_runtime::{Fault, Val};
+
+use crate::convert::{
+    case, field, list, malformed, optional, optional_text, record, string, strings, text, texts,
+};
+use crate::fault;
+
+pub(crate) async fn identity(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    match (function, args) {
+        ("current", []) => {
+            let actor = capabilities.actor(invocation).await.map_err(fault)?;
+            let kind = match actor.kind {
+                ActorKind::User => "user",
+                ActorKind::Service => "service",
+            };
+            Ok(Some(record(vec![
+                ("id", string(actor.id)),
+                ("display-name", string(actor.display_name)),
+                ("language", optional(actor.language.map(string))),
+                ("time-zone", optional(actor.time_zone.map(string))),
+                ("kind", Val::Enum(kind.into())),
+            ])))
+        }
+        ("lookup", [ids]) => {
+            let people = capabilities
+                .people(invocation, &texts(ids)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(Val::List(
+                people
+                    .into_iter()
+                    .map(|person| {
+                        record(vec![
+                            ("id", string(person.id)),
+                            ("display-name", string(person.display_name)),
+                        ])
+                    })
+                    .collect(),
+            )))
+        }
+        _ => Err(malformed()),
+    }
+}
+
+fn grantee(value: &Val) -> Result<Grantee, Fault> {
+    let Val::Variant(name, Some(id)) = value else {
+        return Err(malformed());
+    };
+    let id = text(id)?.parse().map_err(|_| malformed())?;
+    match name.as_str() {
+        "user" => Ok(Grantee::User(id)),
+        "group" => Ok(Grantee::Group(id)),
+        _ => Err(malformed()),
+    }
+}
+
+fn member(value: &Val) -> Result<Member, Fault> {
+    Ok(Member {
+        grantee: grantee(field(value, "grantee")?)?,
+        actions: texts(field(value, "actions")?)?,
+    })
+}
+
+fn entry(share: ResourceShare) -> Val {
+    let grantee = match share.grantee {
+        Grantee::User(id) => case("user", string(id.to_string())),
+        Grantee::Group(id) => case("group", string(id.to_string())),
+    };
+    record(vec![
+        ("id", Val::S64(share.id)),
+        ("grantee", grantee),
+        ("actions", strings(&share.actions)),
+    ])
+}
+
+pub(crate) async fn authorization(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    match function {
+        "register" | "register-shared" | "transfer" | "unregister" => {
+            ownership(capabilities, invocation, function, args).await
+        }
+        "accessible" | "allowed" => listing(capabilities, invocation, function, args).await,
+        _ => sharing(capabilities, invocation, function, args).await,
+    }
+}
+
+async fn ownership(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let outcome = match (function, args) {
+        ("register", [kind, id]) => {
+            capabilities
+                .register(invocation, text(kind)?, text(id)?)
+                .await
+        }
+        ("register-shared", [kind, id, members]) => {
+            let members = list(members)?
+                .iter()
+                .map(member)
+                .collect::<Result<Vec<_>, Fault>>()?;
+            capabilities
+                .register_shared(invocation, text(kind)?, text(id)?, &members)
+                .await
+        }
+        ("transfer", [kind, id, owner]) => {
+            let owner = text(owner)?.parse().map_err(|_| malformed())?;
+            capabilities
+                .transfer(invocation, text(kind)?, text(id)?, owner)
+                .await
+        }
+        ("unregister", [kind, id]) => {
+            capabilities
+                .unregister(invocation, text(kind)?, text(id)?)
+                .await
+        }
+        _ => return Err(malformed()),
+    };
+    outcome.map_err(fault)?;
+    Ok(None)
+}
+
+async fn sharing(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    match (function, args) {
+        ("check", [target, action]) => {
+            let resource = Resource {
+                owner: text(field(target, "owner")?)?.to_owned(),
+                kind: text(field(target, "kind")?)?.to_owned(),
+                id: text(field(target, "id")?)?.to_owned(),
+            };
+            let holds = capabilities
+                .check(invocation, &resource, text(action)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(Val::Bool(holds)))
+        }
+        ("grant", [kind, id, recipient, actions]) => {
+            let (kind, id, to) = (text(kind)?, text(id)?, grantee(recipient)?);
+            let share = capabilities
+                .share(invocation, kind, id, to, &texts(actions)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(entry(share)))
+        }
+        ("grants", [kind, id]) => {
+            let shares = capabilities
+                .shares(invocation, text(kind)?, text(id)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(Val::List(shares.into_iter().map(entry).collect())))
+        }
+        ("revoke", [Val::S64(share)]) => {
+            capabilities
+                .revoke_share(invocation, *share)
+                .await
+                .map_err(fault)?;
+            Ok(None)
+        }
+        _ => Err(malformed()),
+    }
+}
+
+fn resource_page(page: AccessiblePage) -> Val {
+    let resources = page
+        .resources
+        .into_iter()
+        .map(|found| {
+            record(vec![
+                ("id", string(found.id)),
+                ("actions", strings(&found.actions)),
+            ])
+        })
+        .collect();
+    record(vec![
+        ("resources", Val::List(resources)),
+        ("next", optional(page.next.map(string))),
+    ])
+}
+
+async fn listing(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    match (function, args) {
+        ("accessible", [kind, action, after, Val::U32(limit)]) => {
+            let limit = usize::try_from(*limit).map_err(|_| malformed())?;
+            let (kind, action) = (text(kind)?, text(action)?);
+            let page = capabilities
+                .accessible(invocation, kind, action, optional_text(after)?, limit)
+                .await
+                .map_err(fault)?;
+            Ok(Some(resource_page(page)))
+        }
+        ("allowed", [kind, id, action, people]) => {
+            let (kind, id, action) = (text(kind)?, text(id)?, text(action)?);
+            let people = capabilities
+                .allowed(invocation, kind, id, action, &texts(people)?)
+                .await
+                .map_err(fault)?;
+            Ok(Some(Val::List(people.into_iter().map(string).collect())))
+        }
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) async fn config(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let ("get", [name]) = (function, args) else {
+        return Err(malformed());
+    };
+    let found = capabilities
+        .setting(invocation, text(name)?)
+        .await
+        .map_err(fault)?;
+    Ok(Some(optional(found.map(|value| match value {
+        SettingValue::Text(text) => case("text", string(text)),
+        SettingValue::Integer(number) => case("integer", Val::S64(number)),
+        SettingValue::Boolean(flag) => case("boolean", Val::Bool(flag)),
+    }))))
+}
+
+fn level(value: &Val) -> Result<Level, Fault> {
+    match value {
+        Val::Enum(name) => match name.as_str() {
+            "debug" => Ok(Level::Debug),
+            "info" => Ok(Level::Info),
+            "warn" => Ok(Level::Warn),
+            "error" => Ok(Level::Error),
+            _ => Err(malformed()),
+        },
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn log(
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let ("write", [severity, message, fields]) = (function, args) else {
+        return Err(malformed());
+    };
+    let fields = list(fields)?
+        .iter()
+        .map(|field| match field {
+            Val::Tuple(pair) => match pair.as_slice() {
+                [key, value] => Ok((text(key)?.to_owned(), text(value)?.to_owned())),
+                _ => Err(malformed()),
+            },
+            _ => Err(malformed()),
+        })
+        .collect::<Result<Vec<_>, Fault>>()?;
+    LogLine::new(text(message)?, &fields).write(invocation, level(severity)?);
+    Ok(None)
+}

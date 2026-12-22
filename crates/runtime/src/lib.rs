@@ -13,6 +13,7 @@ mod inspect;
 mod limits;
 mod load;
 mod memory;
+mod platform;
 mod pool;
 mod recording;
 mod runtime;
@@ -28,6 +29,10 @@ pub use generation::{Artifact, Edge, GenerationSpec, PreparedPlugin};
 pub use inspect::inspect;
 pub use limits::Limits;
 pub use load::Probe;
+pub use platform::{
+    Fault, FaultKind, Invocation, PlatformInterface, PlatformProvider, PlatformRequest,
+    PlatformSession, WitError,
+};
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};

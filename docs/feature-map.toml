@@ -1995,6 +1995,17 @@ route = "/admin/permissions"
 control = "Rules list and rule editor"
 
 [[feature]]
+id = "iam.plugin-resource-manager"
+area = "admin"
+title = "Name a new manager for a shared plugin resource whose managers were all deleted, without getting into it"
+status = "done"
+endpoints = ["PUT /admin/iam/plugin-resources/{id}/manager"]
+tests = ["crates/platform/tests/suite/unmanaged.rs::a_managed_resource_is_never_taken_over", "crates/platform/tests/suite/unmanaged.rs::a_deleted_managers_resource_gets_one_new_manager_from_an_administrator", "crates/platform/tests/suite/unmanaged.rs::a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged", "server/tests/iam.rs::only_an_administrator_names_a_manager_and_never_of_a_managed_resource"]
+[feature.ui]
+route = "/admin/permissions"
+control = "No control yet: administrator API"
+
+[[feature]]
 id = "iam.roles"
 area = "admin"
 title = "The built-in roles of every app and the actions in them, in one catalogue"
@@ -3678,7 +3689,7 @@ control = "Drive + New TeX project template dialog and Overleaf-style TeX projec
 [[feature]]
 id = "admin.component-plugins"
 area = "admin"
-title = "Component plugins: trust a registry, install signed components, review what they ask for, approve bindings and grants, activate, revoke and roll back a generation, and call a plugin over HTTP"
+title = "Component plugins: trust a registry, install signed components, review what they ask for and which database migrations wait, approve bindings and grants, activate, revoke and roll back a generation, write settings, and call a plugin that uses identity, sharing, its database, settings and log over HTTP"
 status = "done"
 endpoints = [
   "PUT /admin/store/registries/{id}/component-trust",
@@ -3686,6 +3697,7 @@ endpoints = [
   "GET /admin/store",
   "PUT /admin/plugins/components/approvals",
   "PUT /admin/plugins/components/grants",
+  "PUT /admin/plugins/{id}/component-settings",
   "POST /admin/plugins/components/activate",
   "POST /admin/plugins/components/rollback",
   "GET /plugins/{plugin}/api",
@@ -3712,6 +3724,17 @@ tests = [
   "server/tests/component_http/admin.rs::the_engine_tab_describes_every_known_capability",
   "server/tests/plugins_registry_sync.rs::a_registry_that_cannot_be_read_is_added_and_says_why",
   "crates/core/tests/component_activation/grants.rs::only_known_capabilities_can_be_granted_or_count",
+  "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
+  "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
+  "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
+  "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
+  "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
+  "crates/platform/tests/suite/shared.rs::explorer_and_simulator_know_plugin_resources",
+  "crates/platform/tests/suite/shared.rs::a_site_administrator_without_a_grant_sees_nothing",
+  "crates/platform/tests/suite/lists.rs::a_list_holds_exactly_what_a_check_allows",
+  "crates/platform/tests/suite/lists.rs::a_question_about_others_answers_like_their_own_check",
+  "crates/platform/tests/suite/lists.rs::a_plugin_lists_and_asks_and_a_stranger_learns_nothing",
 ]
 [feature.ui]
 route = "/admin/store"

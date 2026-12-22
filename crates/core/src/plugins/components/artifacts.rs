@@ -1,3 +1,4 @@
+use crate::capabilities::sql::Migration;
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
@@ -28,6 +29,7 @@ pub struct ComponentStaging<'a> {
     pub manifest: &'a Value,
     pub imports: &'a [ComponentImport],
     pub exports: &'a [String],
+    pub migrations: &'a [Migration],
     pub registry_id: Option<&'a str>,
     pub actor: Option<i64>,
 }
@@ -123,6 +125,7 @@ pub(super) async fn stage_on(
         return Ok(false);
     }
     insert_interfaces(tx, staging).await?;
+    insert_migrations(tx, staging).await?;
     let details = json!({
         "version": artifact.version,
         "digest": artifact.digest,
@@ -290,6 +293,24 @@ async fn insert_artifact(tx: &mut PgConnection, staging: &ComponentStaging<'_>) 
     .execute(&mut *tx)
     .await?;
     Ok(inserted.rows_affected() == 1)
+}
+
+async fn insert_migrations(tx: &mut PgConnection, staging: &ComponentStaging<'_>) -> Result<()> {
+    let artifact = staging.artifact;
+    for migration in staging.migrations {
+        sqlx::query(
+            "INSERT INTO plugin_component_migrations
+             (plugin_id, digest, number, name, statements) VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(artifact.plugin_id)
+        .bind(artifact.digest)
+        .bind(migration.number)
+        .bind(&migration.name)
+        .bind(&migration.statements)
+        .execute(&mut *tx)
+        .await?;
+    }
+    Ok(())
 }
 
 async fn insert_interfaces(tx: &mut PgConnection, staging: &ComponentStaging<'_>) -> Result<()> {

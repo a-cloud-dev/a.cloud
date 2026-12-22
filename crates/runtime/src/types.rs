@@ -25,10 +25,45 @@ macro_rules! id {
 
 id!(PluginId);
 id!(Digest);
-id!(GenerationId);
 id!(TenantId);
 id!(Zone);
 id!(Scope);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct GenerationId {
+    name: std::sync::Arc<str>,
+    number: Option<i64>,
+}
+
+impl GenerationId {
+    pub fn new(value: impl Into<std::sync::Arc<str>>) -> Self {
+        Self {
+            name: value.into(),
+            number: None,
+        }
+    }
+
+    pub fn numbered(number: i64, sequence: u64) -> Self {
+        Self {
+            name: format!("{number}:{sequence}").into(),
+            number: Some(number),
+        }
+    }
+
+    pub fn number(&self) -> Option<i64> {
+        self.number
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.name
+    }
+}
+
+impl fmt::Display for GenerationId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.name)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Identity {

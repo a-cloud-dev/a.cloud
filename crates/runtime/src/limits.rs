@@ -24,6 +24,7 @@ pub struct Limits {
     pub max_fuel: u64,
     pub max_timeout: Duration,
     pub fuel_yield_interval: u64,
+    pub platform_call_fuel: u64,
 }
 
 impl Default for Limits {
@@ -49,6 +50,7 @@ impl Default for Limits {
             max_fuel: 1_000_000_000,
             max_timeout: Duration::from_secs(30),
             fuel_yield_interval: 100_000,
+            platform_call_fuel: 10_000,
         }
     }
 }

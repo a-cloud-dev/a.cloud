@@ -229,6 +229,7 @@ fn app_install(
             .map_err(|error| Failure::invalid("manifest", error.to_string()))?,
         imports,
         exports,
+        migrations: component.migrations,
         registry_id: Some(offered.registry.id.clone()),
         actor,
         capabilities: offer

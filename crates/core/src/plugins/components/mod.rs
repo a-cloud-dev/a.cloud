@@ -2,6 +2,7 @@ mod activation;
 mod approvals;
 mod artifacts;
 mod audit;
+mod capabilities;
 mod error;
 mod generations;
 mod grants;
@@ -16,11 +17,12 @@ mod switches;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
+pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{
-    CapabilitySentence, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
-    capability_sentence, is_known_capability,
+    CapabilitySentence, ComponentGrant, KNOWN_CAPABILITIES, capability_sentence,
+    is_known_capability,
 };
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};

@@ -6,13 +6,17 @@ use std::{
     },
 };
 
-use crate::{audit::AuditSink, auth::Authorizer, frame::Frame, gate::Gate, limits::Limits};
+use crate::{
+    audit::AuditSink, auth::Authorizer, frame::Frame, gate::Gate, limits::Limits,
+    platform::PlatformProvider,
+};
 
 pub(crate) struct Core {
     pub(crate) limits: Limits,
     pub(crate) authorizer: Arc<dyn Authorizer>,
     pub(crate) audit: Arc<dyn AuditSink>,
     pub(crate) gate: Arc<Gate>,
+    pub(crate) platform: Option<Arc<dyn PlatformProvider>>,
     frames: Mutex<HashMap<Arc<str>, Arc<Frame>>>,
     live_stores: AtomicUsize,
 }
@@ -22,12 +26,14 @@ impl Core {
         limits: Limits,
         authorizer: Arc<dyn Authorizer>,
         audit: Arc<dyn AuditSink>,
+        platform: Option<Arc<dyn PlatformProvider>>,
     ) -> Self {
         Self {
             gate: Gate::new(limits.clone()),
             limits,
             authorizer,
             audit,
+            platform,
             frames: Mutex::default(),
             live_stores: AtomicUsize::new(0),
         }

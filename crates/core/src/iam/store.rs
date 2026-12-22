@@ -85,13 +85,17 @@ fn condition_parts(condition: &Condition) -> (&'static str, Option<&str>) {
     }
 }
 
+pub(crate) async fn read_rules<'e>(db: impl sqlx::PgExecutor<'e>) -> Result<Vec<Rule>> {
+    let rows: Vec<RuleRow> =
+        sqlx::query_as(&format!("SELECT {COLUMNS} FROM iam_rules ORDER BY id"))
+            .fetch_all(db)
+            .await?;
+    rows.into_iter().map(RuleRow::into_rule).collect()
+}
+
 impl Iam {
     pub(crate) async fn load_rules(&self) -> Result<Vec<Rule>> {
-        let rows: Vec<RuleRow> =
-            sqlx::query_as(&format!("SELECT {COLUMNS} FROM iam_rules ORDER BY id"))
-                .fetch_all(&self.db)
-                .await?;
-        rows.into_iter().map(RuleRow::into_rule).collect()
+        read_rules(&self.db).await
     }
 
     pub(crate) async fn insert_rule(&self, actor: i64, fields: &RuleFields) -> Result<Rule> {

@@ -9,6 +9,7 @@ use crate::{
     auth::HopRequest,
     error::{Error, Resource, Result},
     generation::GenerationData,
+    platform::SessionSlot,
     types::{Caller, Digest, PluginId},
 };
 
@@ -53,6 +54,7 @@ pub(crate) struct Frame {
     pub(crate) plugin: PluginId,
     pub(crate) digest: Digest,
     pub(crate) path: Vec<PluginId>,
+    pub(crate) session: SessionSlot,
 }
 
 impl Frame {
@@ -62,6 +64,7 @@ impl Frame {
             path: vec![plugin.clone()],
             plugin,
             digest,
+            session: SessionSlot::default(),
         }
     }
 
@@ -73,6 +76,7 @@ impl Frame {
             plugin,
             digest,
             path,
+            session: SessionSlot::default(),
         }
     }
 

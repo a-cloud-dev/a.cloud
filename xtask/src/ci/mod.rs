@@ -96,21 +96,6 @@ fn prepare_database(env: &mut Env, steps: &[&Step], out: &mut impl Write) -> Res
     Ok(())
 }
 
-fn declared(root: &Path, step: &Step) -> bool {
-    let Some((manifest, feature)) = step.feature else {
-        return true;
-    };
-    std::fs::read_to_string(root.join(manifest))
-        .ok()
-        .and_then(|text| toml::from_str::<toml::Table>(&text).ok())
-        .is_none_or(|table| {
-            table
-                .get("features")
-                .and_then(|features| features.get(feature))
-                .is_some()
-        })
-}
-
 fn containerised(host: Host, steps: Vec<&'static Step>) -> Vec<&'static Step> {
     if host.container {
         return steps
@@ -141,11 +126,7 @@ fn forwarded_groups(selected: Vec<Group>, forwarded: Option<String>) -> Vec<Grou
         .collect()
 }
 
-fn plan_steps(
-    root: &Path,
-    options: &Options,
-    groups: &[Group],
-) -> (Vec<&'static Step>, Vec<Outcome>) {
+fn plan_steps(options: &Options, groups: &[Group]) -> (Vec<&'static Step>, Vec<Outcome>) {
     let split = options.skip_engines || options.only_engines || options.only_editor;
     let leave_out = [
         (WASM_SIZE_STEP, options.skip_wasm_size, "--skip-wasm-size"),
@@ -156,7 +137,6 @@ fn plan_steps(
         ),
     ];
     let mut steps = plan::select(groups);
-    steps.retain(|step| declared(root, step));
     let mut omitted = Vec::new();
     for (name, wanted, why) in leave_out {
         if wanted && steps.iter().any(|step| step.name == name) {
@@ -212,7 +192,7 @@ pub fn run(root: &Path, options: &Options, out: &mut impl Write) -> Result<bool>
     }
     let names: Vec<&str> = groups.iter().map(|g| g.name()).collect();
     writeln!(out, "selected: {} ({})", names.join(", "), selection.reason)?;
-    let (mut steps, omitted) = plan_steps(root, options, &groups);
+    let (mut steps, omitted) = plan_steps(options, &groups);
     if options.linux {
         steps = containerised(host, steps);
         env.set(container::GROUPS_VARIABLE, &names.join(","));
@@ -249,27 +229,6 @@ pub fn run(root: &Path, options: &Options, out: &mut impl Write) -> Result<bool>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testkit::fixture;
-
-    fn component_steps(manifest: &str) -> Vec<&'static str> {
-        let dir = fixture(&[("server/Cargo.toml", manifest)]);
-        let (steps, _) = plan_steps(dir.path(), &Options::default(), &[Group::App]);
-        steps
-            .iter()
-            .map(|step| step.name)
-            .filter(|name| name.starts_with("component "))
-            .collect()
-    }
-
-    #[test]
-    fn component_runtime_steps_appear_only_once_the_server_declares_the_feature() {
-        assert!(component_steps("[features]\ndefault = []\n").is_empty());
-        assert!(component_steps("[package]\nname = \"acloud\"\n").is_empty());
-        assert_eq!(
-            component_steps("[features]\ncomponent-runtime = []\n"),
-            ["component clippy", "component test"]
-        );
-    }
 
     fn all_groups() -> Vec<Group> {
         plan::SELECTABLE.to_vec()
@@ -303,8 +262,7 @@ mod tests {
             skip_engines: true,
             ..Options::default()
         };
-        let dir = fixture(&[]);
-        let (steps, omitted) = plan_steps(dir.path(), &options, &all_groups());
+        let (steps, omitted) = plan_steps(&options, &all_groups());
         assert!(
             steps
                 .iter()

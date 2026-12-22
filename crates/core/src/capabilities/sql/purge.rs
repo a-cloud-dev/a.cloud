@@ -1,0 +1,67 @@
+use serde_json::json;
+use sqlx::PgConnection;
+
+use super::SqlHost;
+use super::roles::{find_store, lock_plugin, run};
+use crate::capabilities::{CapabilityError, CapabilityResult};
+use crate::secret::unix_now;
+
+const RECORD: &str = include_str!("../../../sql/plugins/record_component_audit.sql");
+
+async fn login_roles(
+    connection: &mut PgConnection,
+    plugin: &str,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
+        .bind(plugin)
+        .fetch_all(connection)
+        .await
+}
+
+impl SqlHost {
+    pub async fn purge(&self, plugin: &str, operator: i64) -> CapabilityResult<()> {
+        self.forget(plugin).await;
+        let mut tx = self.inner.admin.begin().await?;
+        let is_operator: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
+        )
+        .bind(operator)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !is_operator {
+            return Err(CapabilityError::Denied);
+        }
+        lock_plugin(&mut tx, plugin).await?;
+        let Some(store) = find_store(&mut tx, plugin).await? else {
+            return Ok(());
+        };
+        let mut roles = login_roles(&mut tx, plugin).await?;
+        roles.push(store.migrator_role);
+        roles.push(store.owner_role);
+        let mut statements = vec![format!("DROP SCHEMA \"{}\" CASCADE", store.schema_name)];
+        for role in roles {
+            statements.push(format!("DROP OWNED BY \"{role}\""));
+            statements.push(format!("DROP ROLE \"{role}\""));
+        }
+        run(&mut tx, &statements).await?;
+        sqlx::query("DELETE FROM plugin_resources WHERE plugin_id = $1")
+            .bind(plugin)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM plugin_sql_schemas WHERE plugin_id = $1")
+            .bind(plugin)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(RECORD)
+            .bind(unix_now())
+            .bind(operator)
+            .bind("component.purge_data")
+            .bind("ok")
+            .bind(plugin)
+            .bind(json!({}))
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+}

@@ -1,13 +1,13 @@
 use acloud_api as api;
 use acloud_core::iam::catalogue::{ACTIONS, roles_of};
 use acloud_core::iam::{
-    Condition, Decision, Effect, Explanation, Holding, Kind, Ladder, Principal, Resource, Rule,
-    RuleFields, WhatCan, WhoCan,
+    Condition, Decision, Effect, Explanation, Holding, Kind, Ladder, PluginKind, Principal,
+    Resource, Rule, RuleFields, WhatCan, WhoCan,
 };
 use acloud_core::{Error, Result};
 
-pub fn catalogue() -> api::IamCatalogueView {
-    let apps = Ladder::ALL
+pub fn catalogue(plugins: &[PluginKind]) -> api::IamCatalogueView {
+    let mut apps: Vec<api::IamAppView> = Ladder::ALL
         .into_iter()
         .map(|ladder| api::IamAppView {
             app: ladder.as_str().to_owned(),
@@ -27,7 +27,8 @@ pub fn catalogue() -> api::IamCatalogueView {
                 .collect(),
         })
         .collect();
-    let actions = ACTIONS
+    apps.extend(plugins.iter().map(plugin_app));
+    let mut actions: Vec<api::IamActionView> = ACTIONS
         .iter()
         .map(|action| api::IamActionView {
             id: action.id.to_owned(),
@@ -37,7 +38,44 @@ pub fn catalogue() -> api::IamCatalogueView {
             grantable: action.grantable,
         })
         .collect();
+    actions.extend(plugins.iter().flat_map(plugin_actions));
     api::IamCatalogueView { apps, actions }
+}
+
+fn plugin_app_id(found: &PluginKind) -> String {
+    format!("plugin:{}:{}", found.plugin, found.kind)
+}
+
+fn plugin_app(found: &PluginKind) -> api::IamAppView {
+    let id = plugin_app_id(found);
+    let roles = (1..)
+        .zip(&found.roles)
+        .map(|(level, (name, actions))| api::IamRoleView {
+            name: name.clone(),
+            level,
+            summary: String::new(),
+            actions: actions
+                .iter()
+                .map(|action| format!("{id}:{action}"))
+                .collect(),
+        });
+    api::IamAppView {
+        label: format!("{}: {}", found.plugin, found.kind),
+        resource_kinds: vec![Kind::Plugin.as_str().to_owned()],
+        roles: roles.collect(),
+        app: id,
+    }
+}
+
+fn plugin_actions(found: &PluginKind) -> impl Iterator<Item = api::IamActionView> + '_ {
+    let app = plugin_app_id(found);
+    found.actions.iter().map(move |action| api::IamActionView {
+        id: format!("{app}:{action}"),
+        app: app.clone(),
+        area: found.kind.clone(),
+        summary: action.clone(),
+        grantable: false,
+    })
 }
 
 pub fn option((resource, label): &(Resource, String)) -> api::IamResourceOption {

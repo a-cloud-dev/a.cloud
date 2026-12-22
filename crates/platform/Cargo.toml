@@ -1,0 +1,29 @@
+[package]
+name = "acloud-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+acloud-core.workspace = true
+acloud-runtime = { path = "../runtime" }
+async-trait = "0.1"
+tracing.workspace = true
+
+[dev-dependencies]
+acloud-core = { workspace = true, features = ["testing"] }
+async-trait = "0.1"
+blake3.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread"] }
+tokio-util.workspace = true
+wit-component = "=0.254.2"
+
+[lints]
+workspace = true

@@ -1,0 +1,240 @@
+wit_bindgen::generate!({
+    path: ["../../wit", "wit"],
+    world: "zz:probe/fixture@1.0.0",
+    generate_all,
+});
+
+use self::acloud::platform::{authorization, config, identity, log, sql};
+
+struct Probe;
+
+export!(Probe);
+
+fn failed(case: &str, message: &str) -> String {
+    format!("err:{case}:{message}")
+}
+
+macro_rules! errors {
+    ($module:ident) => {
+        |error| match error {
+            $module::Error::Denied => failed("denied", ""),
+            $module::Error::Invalid(message) => failed("invalid", &message),
+            $module::Error::Conflict(message) => failed("conflict", &message),
+            $module::Error::Limit(message) => failed("limit", &message),
+            $module::Error::Unavailable => failed("unavailable", ""),
+        }
+    };
+}
+
+fn answered(outcome: Result<String, String>) -> String {
+    match outcome {
+        Ok(value) => format!("ok:{value}"),
+        Err(error) => error,
+    }
+}
+
+fn parameter(text: &str) -> sql::Value {
+    match text.split_once(':') {
+        Some(("i", number)) => sql::Value::Int64(number.parse().unwrap_or_default()),
+        Some(("t", text)) => sql::Value::Text(text.to_owned()),
+        Some(("u", text)) => sql::Value::Uuid(text.to_owned()),
+        Some(("j", text)) => sql::Value::Json(text.to_owned()),
+        _ => sql::Value::Null(sql::ColumnType::Text),
+    }
+}
+
+fn shown(value: &sql::Value) -> String {
+    match value {
+        sql::Value::Null(_) => "null".to_owned(),
+        sql::Value::Boolean(flag) => flag.to_string(),
+        sql::Value::Int32(number) | sql::Value::Date(number) => number.to_string(),
+        sql::Value::Int64(number) | sql::Value::Timestamp(number) => number.to_string(),
+        sql::Value::Double(number) => number.to_string(),
+        sql::Value::Text(text)
+        | sql::Value::Uuid(text)
+        | sql::Value::Json(text)
+        | sql::Value::Numeric(text) => text.clone(),
+        sql::Value::Bytes(bytes) => format!("{bytes:?}"),
+    }
+}
+
+fn query(statement: &str, parameters: &[String]) -> Result<String, String> {
+    let values: Vec<sql::Value> = parameters.iter().map(|text| parameter(text)).collect();
+    let rows = sql::query(statement, &values).map_err(errors!(sql))?;
+    let lines: Vec<String> = rows
+        .rows
+        .iter()
+        .map(|row| row.iter().map(shown).collect::<Vec<_>>().join("|"))
+        .collect();
+    Ok(lines.join(";"))
+}
+
+fn database(step: &[&str], all: &[String]) -> Option<Result<String, String>> {
+    let done = |()| String::new();
+    Some(match step {
+        ["q", statement, ..] => query(statement, &all[2..]),
+        ["x", statement, ..] => {
+            let values: Vec<sql::Value> = all[2..].iter().map(|text| parameter(text)).collect();
+            sql::execute(statement, &values)
+                .map(|affected| affected.to_string())
+                .map_err(errors!(sql))
+        }
+        ["begin"] => sql::begin().map(done).map_err(errors!(sql)),
+        ["commit"] => sql::commit().map(done).map_err(errors!(sql)),
+        ["rollback"] => sql::rollback().map(done).map_err(errors!(sql)),
+        _ => return None,
+    })
+}
+
+fn shown_share(share: &authorization::ShareEntry) -> String {
+    let to = match &share.grantee {
+        authorization::Grantee::User(id) => format!("user {id}"),
+        authorization::Grantee::Group(id) => format!("group {id}"),
+    };
+    format!("{}|{to}|{}", share.id, share.actions.join(","))
+}
+
+fn grantee(to: &str) -> authorization::Grantee {
+    match to.strip_prefix("group:") {
+        Some(group) => authorization::Grantee::Group(group.to_owned()),
+        None => authorization::Grantee::User(to.to_owned()),
+    }
+}
+
+fn names(actions: &str) -> Vec<String> {
+    actions.split(',').map(str::to_owned).collect()
+}
+
+fn register_shared(kind: &str, id: &str, members: &[&str]) -> Result<String, String> {
+    let members: Vec<authorization::Member> = members
+        .iter()
+        .filter_map(|member| member.split_once('='))
+        .map(|(to, actions)| authorization::Member {
+            grantee: grantee(to),
+            actions: names(actions),
+        })
+        .collect();
+    authorization::register_shared(kind, id, &members)
+        .map(|()| String::new())
+        .map_err(errors!(authorization))
+}
+
+fn grant(kind: &str, id: &str, to: &str, actions: &str) -> Result<String, String> {
+    authorization::grant(kind, id, &grantee(to), &names(actions))
+        .map(|share| share.id.to_string())
+        .map_err(errors!(authorization))
+}
+
+fn sharing(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["check", owner, kind, id, action] => {
+            let target = authorization::ResourceRef {
+                owner: (*owner).to_owned(),
+                kind: (*kind).to_owned(),
+                id: (*id).to_owned(),
+            };
+            authorization::check(&target, action)
+                .map(|held| held.to_string())
+                .map_err(errors!(authorization))
+        }
+        ["register", kind, id] => authorization::register(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["transfer", kind, id, user] => authorization::transfer(kind, id, user)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["unregister", kind, id] => authorization::unregister(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["grant", kind, id, to, actions] => grant(kind, id, to, actions),
+        ["shared", kind, id, members @ ..] => register_shared(kind, id, members),
+        ["grants", kind, id] => authorization::grants(kind, id)
+            .map(|shares| shares.iter().map(shown_share).collect::<Vec<_>>().join(";"))
+            .map_err(errors!(authorization)),
+        ["revoke", share] => authorization::revoke(share.parse().unwrap_or_default())
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        _ => return None,
+    })
+}
+
+fn accessible(kind: &str, action: &str, after: &str, limit: &str) -> Result<String, String> {
+    let after = Some(after).filter(|after| !after.is_empty());
+    let page = authorization::accessible(kind, action, after, limit.parse().unwrap_or_default())
+        .map_err(errors!(authorization))?;
+    let resources: Vec<String> = page
+        .resources
+        .iter()
+        .map(|found| format!("{}={}", found.id, found.actions.join(",")))
+        .collect();
+    Ok(format!(
+        "{}|{}",
+        resources.join(";"),
+        page.next.unwrap_or_default()
+    ))
+}
+
+fn listing(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["accessible", kind, action, after, limit] => accessible(kind, action, after, limit),
+        ["allowed", kind, id, action, people @ ..] => {
+            let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
+            authorization::allowed(kind, id, action, &people)
+                .map(|found| found.join(","))
+                .map_err(errors!(authorization))
+        }
+        _ => return None,
+    })
+}
+
+fn other(step: &[&str]) -> Result<String, String> {
+    match step {
+        ["whoami"] => identity::current()
+            .map(|actor| format!("{}|{}", actor.id, actor.display_name))
+            .map_err(errors!(identity)),
+        ["lookup", ids @ ..] => {
+            let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
+            identity::lookup(&ids)
+                .map(|people| {
+                    let names = people.iter().map(|person| person.display_name.as_str());
+                    names.collect::<Vec<_>>().join(",")
+                })
+                .map_err(errors!(identity))
+        }
+        ["get", name] => config::get(name)
+            .map(|found| match found {
+                Some(config::Value::Text(text)) => text,
+                Some(config::Value::Integer(number)) => number.to_string(),
+                Some(config::Value::Boolean(flag)) => flag.to_string(),
+                None => "none".to_owned(),
+            })
+            .map_err(errors!(config)),
+        ["log", message] => log::write(log::Level::Info, message, &[])
+            .map(|()| String::new())
+            .map_err(errors!(log)),
+        _ => Err(failed("unknown", "")),
+    }
+}
+
+impl exports::zz::probe::probe::Guest for Probe {
+    fn run(steps: Vec<Vec<String>>) -> Vec<String> {
+        steps
+            .iter()
+            .map(|all| {
+                let step: Vec<&str> = all.iter().map(String::as_str).collect();
+                match step.as_slice() {
+                    ["trap"] => std::process::abort(),
+                    ["spin"] => loop {
+                        std::hint::black_box(0);
+                    },
+                    _ => answered(
+                        database(&step, all)
+                            .or_else(|| sharing(&step))
+                            .or_else(|| listing(&step))
+                            .unwrap_or_else(|| other(&step)),
+                    ),
+                }
+            })
+            .collect()
+    }
+}

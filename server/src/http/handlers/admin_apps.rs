@@ -288,6 +288,7 @@ async fn earlier(
         artwork: None,
         expected_revision,
         turn_on: false,
+        migrations: Vec::new(),
         code: Code::Stored(blob.blob_hash),
     })
 }

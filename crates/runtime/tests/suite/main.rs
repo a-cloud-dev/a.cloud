@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod admission;
 #[cfg(test)]
+mod audit;
+#[cfg(test)]
 mod authority;
 #[cfg(test)]
 mod bench;
@@ -14,5 +16,7 @@ mod fixtures;
 mod generations;
 #[cfg(test)]
 mod limits;
+#[cfg(test)]
+mod platform;
 #[cfg(test)]
 mod world;

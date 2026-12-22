@@ -44,8 +44,6 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
 
-The `component clippy` and `component test` steps (`-p acloud --features component-runtime`) exist only while `server/Cargo.toml` declares that feature, and need the wasm target.
-
 ## Tools
 
 | Tool | Version | Install |

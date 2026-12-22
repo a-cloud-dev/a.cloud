@@ -110,6 +110,7 @@ impl Plugins {
         let mut approved: Vec<_> = approvals.into_iter().map(|(edge, _)| edge).collect();
         approved.extend_from_slice(install.connections);
         let graph = resolve_keeping(&components, &approved, &held)?;
+        admit(&mut tx, &install.staging).await?;
         Ok(ComponentPlan {
             revision: state.revision,
             graph,

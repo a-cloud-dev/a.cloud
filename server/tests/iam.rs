@@ -1,6 +1,7 @@
 use crate::support;
 use acloud_core::Cloud;
 use acloud_core::iam::Ladder;
+use acloud_core::testing::plugin_fill;
 use laravel::testing::prelude::*;
 
 #[laravel::test(app = support::app)]
@@ -121,4 +122,35 @@ async fn federated_and_link_shares_over_ocs_follow_the_rules(app: Application) {
         let refused = share(kind).await;
         assert_eq!(refused.status().as_u16(), expected, "{name}");
     }
+}
+
+#[laravel::test(app = support::app)]
+async fn only_an_administrator_names_a_manager_and_never_of_a_managed_resource(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let member = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let number = plugin_fill::add_managed_resource(&cloud.db, "notes", "kept", member.user.id)
+        .await
+        .expect("resource");
+    let route = format!("/admin/iam/plugin-resources/{number}/manager");
+    let manager = json!({"kind": "user", "id": admin.user.id});
+
+    app.put(&route)
+        .acting_as(&member)
+        .json(manager.clone())
+        .await
+        .assert_forbidden();
+    app.put(&route)
+        .acting_as(&admin)
+        .json(manager.clone())
+        .await
+        .assert_status(422);
+    app.put(format!(
+        "/admin/iam/plugin-resources/{}/manager",
+        number + 1000
+    ))
+    .acting_as(&admin)
+    .json(manager)
+    .await
+    .assert_not_found();
 }

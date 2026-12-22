@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentImport, ComponentInstall,
     ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork,
@@ -11,6 +12,7 @@ use serde_json::Value;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
+use super::platform::SchemaFailure;
 
 pub(crate) struct AppInstall {
     pub(crate) plugin: String,
@@ -27,6 +29,7 @@ pub(crate) struct AppInstall {
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
     pub(crate) expected_revision: i64,
     pub(crate) turn_on: bool,
+    pub(crate) migrations: Vec<Migration>,
     pub(crate) code: Code,
 }
 
@@ -91,7 +94,7 @@ impl Engine {
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
-        let outcome = match self.keep(&app).await {
+        let outcome = match self.ready(&app).await {
             Ok(()) => plugins
                 .install_component(&install, &planned)
                 .await
@@ -108,6 +111,22 @@ impl Engine {
                 other
             }
         }
+    }
+
+    async fn ready(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
+        let sql = &self.services.sql;
+        match &app.code {
+            Code::New(_) => {
+                sql.prepare_package(&app.plugin, &app.manifest, &app.migrations)
+                    .await
+            }
+            Code::Stored(_) => sql.prepare_release(&app.plugin, &app.digest).await,
+        }
+        .map_err(|error| SchemaFailure {
+            plugin: app.plugin.clone(),
+            error,
+        })?;
+        self.keep(app).await
     }
 
     async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
@@ -133,6 +152,7 @@ fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> 
         manifest: &app.manifest,
         imports: &app.imports,
         exports: &app.exports,
+        migrations: &app.migrations,
         registry_id: app.registry_id.as_deref(),
         actor: Some(app.actor),
     }

@@ -1,3 +1,7 @@
+pub mod plugin_fill;
+pub mod plugin_sql;
+pub mod plugin_store;
+
 use sqlx::{Connection, PgConnection};
 
 pub mod aging;

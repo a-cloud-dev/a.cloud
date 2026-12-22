@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
+use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -36,7 +36,10 @@ pub(super) async fn build(
         plugins.trusted_component_authorities(),
     )?;
     let review = match select.filter(|select| !select.is_empty()) {
-        Some(select) => Some(review(cloud, &inventory, &approvals, selection(select)?).await?),
+        Some(select) => {
+            let chosen = selection(select)?;
+            Some(review(cloud, runtime, &inventory, &approvals, chosen).await?)
+        }
         None => None,
     };
     Ok(ComponentEngineView {
@@ -102,6 +105,18 @@ async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
     Ok(history)
 }
 
+async fn pending_migrations(
+    runtime: &ComponentRuntime,
+    order: &[ArtifactRef],
+) -> Result<Vec<PendingMigration>> {
+    let flight = match runtime.flight().await {
+        Ok(flight) => flight,
+        Err(RuntimeFailure::Stopped) => return Ok(Vec::new()),
+        Err(error) => return Err(views::runtime_failure(error)),
+    };
+    flight.pending(order).await.map_err(views::runtime_failure)
+}
+
 fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
     let chosen: Option<Vec<ArtifactRef>> = select
         .split(',')
@@ -117,6 +132,7 @@ fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
 
 async fn review(
     cloud: &Cloud,
+    runtime: &ComponentRuntime,
     inventory: &[InstalledComponent],
     approvals: &[ComponentEdge],
     selected: Vec<ArtifactRef>,
@@ -130,7 +146,10 @@ async fn review(
         .plan_component_generation(DEFAULT_COMPONENT_SCOPE, &selected)
         .await;
     let (plan, problem) = match planned {
-        Ok(plan) => (Some(views::plan(plan)), None),
+        Ok(plan) => {
+            let pending = pending_migrations(runtime, &plan.graph.order).await?;
+            (Some(views::plan(plan, pending)), None)
+        }
         Err(ComponentError::Core(error)) => return Err(error.into()),
         Err(refused) => (None, Some(refused.to_string())),
     };

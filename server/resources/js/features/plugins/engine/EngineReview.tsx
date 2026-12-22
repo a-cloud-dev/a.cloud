@@ -1,4 +1,4 @@
-import type { ComponentEngineView, ComponentReviewView } from '@/types/api'
+import type { ComponentEngineView, ComponentMigrationView, ComponentReviewView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -35,6 +35,23 @@ function Changes({ list, names }: { list: Change[]; names: ReadonlyMap<string, s
   )
 }
 
+function Migrations({ list, names }: { list: ComponentMigrationView[]; names: ReadonlyMap<string, string> }) {
+  const t = useT()
+  if (list.length === 0) return null
+  return (
+    <>
+      <h3 className="text-sm font-semibold">{t('admin.engine.review.migrations')}</h3>
+      <ul className="text-sm">
+        {list.map((migration) => (
+          <li key={`${migration.plugin}:${migration.number}`}>
+            {names.get(migration.plugin) ?? migration.plugin}: {migration.number} {migration.name}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 export function EngineReview({ engine, review, names, selection, cutover, onCutover, actions, ask }: Props) {
   const t = useT()
   const isCurrent = matchesReview(selection, engine)
@@ -55,6 +72,7 @@ export function EngineReview({ engine, review, names, selection, cutover, onCuto
       <ReviewBindings bindings={review.bindings} names={names} actions={actions} />
       <h3 className="text-sm font-semibold">{t('admin.engine.review.changes')}</h3>
       <Changes list={changes(engine.runtime?.active?.order ?? [], review.selection)} names={names} />
+      <Migrations list={review.plan?.migrations ?? []} names={names} />
       {review.problem === null ? null : (
         <Callout tone="warning" title={t('admin.engine.review.problem')}>
           <p className="break-words font-mono text-xs">{review.problem}</p>

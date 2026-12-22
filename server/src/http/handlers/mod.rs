@@ -9,6 +9,7 @@ pub mod admin_ai;
 pub mod admin_apps;
 pub mod admin_audit;
 mod admin_component_engine;
+pub mod admin_component_settings;
 mod admin_component_views;
 pub mod admin_components;
 pub mod admin_health;

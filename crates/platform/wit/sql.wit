@@ -1,0 +1,57 @@
+package acloud:platform@1.0.0;
+
+interface sql {
+    variant error {
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    enum column-type {
+        boolean,
+        int32,
+        int64,
+        double,
+        text,
+        bytes,
+        uuid,
+        json,
+        timestamp,
+        date,
+        numeric,
+    }
+
+    variant value {
+        null(column-type),
+        boolean(bool),
+        int32(s32),
+        int64(s64),
+        double(f64),
+        text(string),
+        bytes(list<u8>),
+        uuid(string),
+        json(string),
+        timestamp(s64),
+        date(s32),
+        numeric(string),
+    }
+
+    record column {
+        name: string,
+        kind: column-type,
+    }
+
+    record rows {
+        columns: list<column>,
+        rows: list<list<value>>,
+        affected: u64,
+    }
+
+    query: func(statement: string, parameters: list<value>) -> result<rows, error>;
+    execute: func(statement: string, parameters: list<value>) -> result<u64, error>;
+    begin: func() -> result<_, error>;
+    commit: func() -> result<_, error>;
+    rollback: func() -> result<_, error>;
+}

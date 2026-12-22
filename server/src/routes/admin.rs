@@ -84,6 +84,10 @@ fn administration(route: &mut Router) {
     route.post("/iam/rules", iam::store);
     route.put("/iam/rules/{id}", iam::update);
     route.delete("/iam/rules/{id}", iam::destroy);
+    route.put(
+        "/iam/plugin-resources/{id}/manager",
+        iam::name_plugin_manager,
+    );
     route.post("/iam/check", iam::check);
     route.post("/iam/who-can", iam::who_can);
     route.get("/iam/users/{id}/access", iam::what_can);
@@ -181,6 +185,12 @@ fn component_routes(route: &mut Router) {
     route
         .put("/plugins/{id}/component-desired", components::desired_state)
         .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-settings",
+            crate::http::handlers::admin_component_settings::write,
+        )
+        .middleware(LimitBody::bytes(8 * 1024));
     route
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));

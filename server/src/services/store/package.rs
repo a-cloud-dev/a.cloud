@@ -1,3 +1,4 @@
+use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{ComponentImport, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
 use acloud_plugins::package::verify_component_package;
@@ -7,7 +8,7 @@ use acloud_plugins::{
 };
 use bytes::Bytes;
 
-use crate::services::component_packages::{StagingError, interfaces};
+use crate::services::component_packages::{StagingError, interfaces, migrations};
 
 pub(crate) type Interfaces = Result<(Vec<ComponentImport>, Vec<String>), String>;
 
@@ -16,6 +17,7 @@ pub(crate) struct Component {
     pub(crate) digest: String,
     pub(crate) authority: String,
     pub(crate) interfaces: Interfaces,
+    pub(crate) migrations: Vec<Migration>,
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
 }
 
@@ -78,7 +80,8 @@ async fn component(
     let manifest = admitted.manifest().clone();
     let artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
     require_listing(entry, &manifest, &artwork)?;
-    let interfaces = interfaces(admitted.component())
+    let migrations = migrations(&manifest, &admitted)?;
+    let interfaces = interfaces(admitted.component(), &manifest)
         .await
         .map_err(|error| error.to_string());
     Ok(Package {
@@ -87,6 +90,7 @@ async fn component(
             digest: admitted.sha256().to_owned(),
             authority,
             interfaces,
+            migrations,
             artwork,
         }),
         manifest,
