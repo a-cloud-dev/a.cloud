@@ -1,0 +1,23 @@
+package vendor:chain@1.0.0;
+
+interface middle {
+    label: func(input: string) -> string;
+}
+
+interface tail {
+    note: func(input: string) -> string;
+}
+
+world front {
+    import middle;
+    export acloud:http/handler@1.0.0;
+}
+
+world relay {
+    import tail;
+    export middle;
+}
+
+world end {
+    export tail;
+}

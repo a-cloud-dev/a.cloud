@@ -228,6 +228,16 @@ export type CompanionView = { events: HomeEvents | null, issues: Array<HomeIssue
 
 export type CompleteSprintRequest = { moveTo?: number, };
 
+export type ComponentArtifactView = { plugin: string, digest: string, };
+
+export type ComponentEdgeView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, export: string, required: boolean, };
+
+export type ComponentGenerationView = { generation: number, revision: number, rollbackOf: number | null, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+
+export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
+
 export type ComponentView = { id: number, name: string, };
 
 export type ConditionalFormat = { range: string, rules: Array<CfRule>, };

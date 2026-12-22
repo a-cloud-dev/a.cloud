@@ -29,7 +29,7 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(administration_system);
-    #[cfg(feature = "component-packages")]
+    #[cfg(feature = "component-runtime")]
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
@@ -146,40 +146,33 @@ fn administration_system(route: &mut Router) {
     route.post("/search/backfill", admin_search::backfill);
 }
 
-#[cfg(feature = "component-packages")]
+#[cfg(feature = "component-runtime")]
 fn component_routes(route: &mut Router) {
-    {
-        use crate::http::handlers::admin_component_policy;
-        route
-            .put(
-                "/store/registries/{id}/component-trust",
-                admin_component_policy::registry_trust,
-            )
-            .middleware(LimitBody::bytes(4 * 1024));
-        route
-            .put(
-                "/plugins/{id}/component-desired",
-                admin_component_policy::desired_state,
-            )
-            .middleware(LimitBody::bytes(4 * 1024));
-        route
-            .put(
-                "/plugins/{id}/component-binding",
-                admin_component_policy::binding_approval,
-            )
-            .middleware(LimitBody::bytes(4 * 1024));
-    }
-    #[cfg(feature = "component-runtime")]
-    {
-        use crate::http::handlers::component_execution;
-        route
-            .post(
-                "/plugins/components/activate",
-                component_execution::activate,
-            )
-            .middleware(LimitBody::bytes(4 * 1024));
-        route
-            .post("/plugins/components/invoke", component_execution::invoke)
-            .middleware(LimitBody::bytes(256 * 1024));
-    }
+    use crate::http::handlers::admin_components as components;
+
+    route
+        .put(
+            "/store/registries/{id}/component-trust",
+            components::registry_trust,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put("/plugins/{id}/component-desired", components::desired_state)
+        .middleware(LimitBody::bytes(4 * 1024));
+    route.get("/plugins/components", components::status);
+    route
+        .put("/plugins/components/approvals", components::approval)
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put("/plugins/components/grants", components::grant)
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .post("/plugins/components/plan", components::plan)
+        .middleware(LimitBody::bytes(64 * 1024));
+    route
+        .post("/plugins/components/activate", components::activate)
+        .middleware(LimitBody::bytes(64 * 1024));
+    route
+        .post("/plugins/components/rollback", components::rollback)
+        .middleware(LimitBody::bytes(4 * 1024));
 }

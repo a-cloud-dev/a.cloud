@@ -1,6 +1,6 @@
 # Plugin-owned application contracts
 
-Status: release requirement. The existing suite and the Projects experiments do not yet meet this requirement.
+Status: release requirement. The existing suite does not yet meet this requirement.
 
 ## Source and runtime ownership
 
@@ -8,7 +8,7 @@ The a.cloud Core owns generic Platform APIs, the runtime, IAM and capability che
 
 Each app owns its public WIT packages, implementation, extension-point declarations, versions, compatibility tests and changelog in its own package in [a-cloud-dev/plugins](https://github.com/a-cloud-dev/plugins). Business schemas and workflow migrations belong to that plugin; the platform exposes bounded storage and migration primitives, never an ambient shared PostgreSQL handle. First-party and third-party application components use the same public SDK, runtime admission, binding and authorization path. Business code does not become a built-in platform service to bypass the boundary.
 
-Source separation alone is insufficient. Wiki and Projects currently enter the Core build through the suite source materializer; their new sources and native implementation might be physically external while running as compile-time parts of Core. New production app capabilities must load from separately installed artifacts without a Core source change, compile, or redeploy. The current checked-in Projects WIT canaries only demonstrate infrastructure and are not reference definitions for a published plugin. Use the canonical versioned read interface and implementation owned by the Projects plugin; a fixture or compiled Core adapter is not the shipped provider. Any surviving experiment must be unmistakably a test fixture and not a production dependency.
+Source separation alone is insufficient. Wiki and Projects currently enter the Core build through the suite source materializer; their new sources and native implementation might be physically external while running as compile-time parts of Core. New production app capabilities must load from separately installed artifacts without a Core source change, compile, or redeploy. Use the canonical versioned read interface and implementation owned by the Projects plugin; a fixture or compiled Core adapter is not the shipped provider.
 
 ## Generic binding model
 

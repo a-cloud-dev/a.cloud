@@ -97,6 +97,7 @@ fn export_service_types(config: &Config) -> Result<(), ExportError> {
     acloud_api::export_ai_types(config)?;
     acloud_api::export_access_types(config)?;
     acloud_api::export_plugin_types(config)?;
+    acloud_api::export_component_types(config)?;
     export_tex_types(config)?;
 
     Ok(())

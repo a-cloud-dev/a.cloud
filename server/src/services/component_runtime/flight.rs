@@ -1,0 +1,69 @@
+use std::sync::Arc;
+
+use tokio::sync::OwnedRwLockReadGuard;
+use tokio_util::sync::CancellationToken;
+
+use super::engine::Engine;
+use super::failure::RuntimeFailure;
+use super::generations::{Lease, Status, Switch};
+use super::wire::{HttpReply, HttpRequest};
+use super::{ComponentRuntime, State};
+
+#[derive(Clone)]
+pub(crate) struct Flight {
+    engine: Arc<Engine>,
+    _guard: Arc<OwnedRwLockReadGuard<()>>,
+}
+
+impl ComponentRuntime {
+    pub(crate) async fn flight(&self) -> Result<Flight, RuntimeFailure> {
+        let guard = self.1.clone().read_owned().await;
+        match &*self.0.lock().await {
+            State::Running(engine) => Ok(Flight {
+                engine: engine.clone(),
+                _guard: Arc::new(guard),
+            }),
+            _ => Err(RuntimeFailure::Stopped),
+        }
+    }
+}
+
+impl Flight {
+    pub(crate) async fn lease(&self) -> Result<Lease, RuntimeFailure> {
+        let active = self.engine.active_number().await?;
+        if let Some(lease) = self.engine.leased(active) {
+            return Ok(lease);
+        }
+        let flight = self.clone();
+        tokio::spawn(async move { flight.engine.synchronize().await })
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn switch(
+        &self,
+        switch: Switch,
+    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+        let flight = self.clone();
+        tokio::spawn(async move { flight.engine.switch(switch).await })
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {
+        self.engine.status().await
+    }
+
+    pub(crate) async fn handle_http(
+        &self,
+        plugin: &str,
+        caller: acloud_runtime::Caller,
+        request: HttpRequest,
+    ) -> Result<HttpReply, RuntimeFailure> {
+        let lease = self.lease().await?;
+        let cancel = CancellationToken::new();
+        self.engine
+            .handle_http(&lease, plugin, caller, request, cancel)
+            .await
+    }
+}

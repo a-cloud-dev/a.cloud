@@ -31,17 +31,10 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/mail/fuzz` | cargo-fuzz targets for the SMTP and IMAP parsing paths, run on nightly and outside the workspace | `mail` |
 | `crates/matrix` | Matrix client-server API under `/_matrix` for chat, on Ruma types | `core` |
 | `crates/plugins` | Signed `.acpkg` packages, Ed25519 verification, Wasmtime AOT runtime, HTTP sidecar adapter, capability guard, registry sync | `core`, `api` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render`, `tex-compiler` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render`, `runtime`, `tex-compiler` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |
-| `experiments/component-bindings` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime/consumer` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime/frozen-fixture/consumer` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime/frozen-fixture/provider` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime/native-consumer` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/embedded-runtime/provider` | Standalone component integration and lifecycle verification | nothing of ours |
-| `experiments/laravel-runtime-lifecycle` | Standalone component integration and lifecycle verification | nothing of ours |
+| `server/tests/fixtures/components` | Guest components that the component runtime tests build for `wasm32-unknown-unknown`, in a workspace of its own | nothing of ours |
 | `deploy` | Docker, Traefik | |
 
 Rules are enforced by `cargo xtask verify`, not by this file. If a correction is needed twice, add a check to `xtask`.

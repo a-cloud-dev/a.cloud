@@ -7,8 +7,10 @@ pub mod address_books;
 pub mod admin;
 pub mod admin_ai;
 pub mod admin_audit;
-#[cfg(feature = "component-packages")]
-pub mod admin_component_policy;
+#[cfg(feature = "component-runtime")]
+mod admin_component_views;
+#[cfg(feature = "component-runtime")]
+pub mod admin_components;
 pub mod admin_health;
 pub mod admin_invitations;
 pub mod admin_mail;
@@ -21,6 +23,8 @@ pub mod admin_security;
 pub mod admin_settings;
 pub mod admin_sso;
 pub mod admin_store;
+#[cfg(feature = "component-runtime")]
+mod admin_store_components;
 pub mod admin_store_registry;
 pub mod admin_store_views;
 pub mod admin_users;
@@ -46,8 +50,6 @@ pub mod chat_rooms;
 pub mod chat_settings;
 pub mod chat_thumbnails;
 pub mod collection_shares;
-#[cfg(feature = "component-runtime")]
-pub(crate) mod component_execution;
 pub mod confirmations;
 pub mod contact_birthdays;
 pub mod contact_shares;
@@ -105,6 +107,8 @@ pub mod office_bytes;
 pub mod office_creations;
 pub mod office_editors;
 pub mod passkey_logins;
+#[cfg(feature = "component-runtime")]
+pub mod plugin_api;
 pub mod plugin_editor;
 pub mod plugin_runtime;
 pub mod profile;

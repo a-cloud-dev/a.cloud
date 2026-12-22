@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::lex::{self, Kind, Token};
-use crate::repo::{Repo, SourceFile, is_generated, line_of};
+use crate::repo::{Repo, SourceFile, is_generated, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 
 const PROBLEM: &str = "comment";
@@ -9,7 +9,7 @@ const FIX: &str = "delete it; if the code needs explaining, rename the item or e
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
     for file in repo.files("", &["rs"])? {
-        if is_generated(&file.rel, &file.text) {
+        if is_generated(&file.rel, &file.text) || is_vendored(&file.rel) {
             continue;
         }
         findings.scanned += 1;
@@ -145,6 +145,7 @@ mod tests {
         let dir = fixture(&[
             ("crates/core/src/lib.rs", "fn a() { let u = \"//x\"; }\n"),
             ("crates/core/src/gen.rs", "// @generated\nfn b() {}\n"),
+            ("vendor/nkeys/src/lib.rs", "// upstream\nfn c() {}\n"),
         ]);
         let findings = run(&Repo::new(dir.path())).unwrap();
         assert!(!findings.failed());

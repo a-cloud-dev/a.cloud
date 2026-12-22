@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::repo::{Repo, is_generated, is_lockfile};
+use crate::repo::{Repo, is_generated, is_lockfile, is_vendored};
 use crate::report::{Findings, Violation};
 
 const RUST_LIMIT: usize = 400;
@@ -22,7 +22,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
 }
 
 fn inspect(rel: &str, text: &str, limit: usize, findings: &mut Findings) {
-    if is_generated(rel, text) || is_lockfile(rel) {
+    if is_generated(rel, text) || is_lockfile(rel) || is_vendored(rel) {
         return;
     }
     findings.scanned += 1;

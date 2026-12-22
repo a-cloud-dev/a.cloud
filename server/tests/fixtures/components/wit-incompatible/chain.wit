@@ -1,0 +1,9 @@
+package vendor:chain@1.0.0;
+
+interface tail {
+    note: func(input: string) -> u32;
+}
+
+world end {
+    export tail;
+}

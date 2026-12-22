@@ -9,6 +9,7 @@ mod calendar_requests;
 mod calls;
 mod chat;
 mod collection_sharing;
+mod components;
 mod contacts;
 mod contacts_requests;
 mod deletion;
@@ -103,6 +104,10 @@ pub use collection_sharing::{
     BusyInterval, BusyStatus, CollectionGrantee, CollectionShare, CreateCollectionShare,
     FreeBusyAnswer, NewCollectionGrantee, PersonBusy, RsvpRequest, ShareRole,
     UpdateCollectionShare, export_dav_types,
+};
+pub use components::{
+    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentPlanView,
+    ComponentRuntimeView, export_component_types,
 };
 pub use contacts::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,

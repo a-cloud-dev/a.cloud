@@ -1,6 +1,6 @@
 use crate::error::Result;
 use crate::lex::{self, Token, matching_close};
-use crate::repo::{Repo, is_generated, line_of};
+use crate::repo::{Repo, is_generated, is_vendored, line_of};
 use crate::report::{Findings, Violation};
 
 const SILENCING_ATTRIBUTES: &[&str] = &["allow", "expect"];
@@ -13,7 +13,7 @@ const PLACEHOLDER_FIX: &str =
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
     for file in repo.files("", &["rs"])? {
-        if is_generated(&file.rel, &file.text) {
+        if is_generated(&file.rel, &file.text) || is_vendored(&file.rel) {
             continue;
         }
         findings.scanned += 1;

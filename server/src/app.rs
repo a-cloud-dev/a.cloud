@@ -54,7 +54,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_ticks(register_ticks)
         .booted(|container| async move { validate(&container).await });
     #[cfg(feature = "component-runtime")]
-    let builder = services::component_runtime::ComponentRuntime::new().register_service(builder);
+    let builder = services::component_runtime::ComponentRuntime::new().register(builder);
     builder
 }
 

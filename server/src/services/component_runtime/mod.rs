@@ -1,0 +1,130 @@
+use std::{future::Future, sync::Arc};
+
+use acloud_core::Cloud;
+use laravel::{Application, foundation::ApplicationBuilder};
+use tokio::sync::{Mutex, RwLock, watch};
+
+mod audit;
+mod authority;
+mod engine;
+mod failure;
+mod flight;
+mod generations;
+mod headers;
+mod wire;
+
+use engine::Engine;
+pub(crate) use failure::RuntimeFailure;
+pub(crate) use generations::{Status, Switch, Target};
+pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
+pub(crate) use wire::{HttpReply, HttpRequest};
+
+type StopResult = Result<(), Arc<str>>;
+
+enum State {
+    Idle,
+    Running(Arc<Engine>),
+    Stopping(watch::Receiver<Option<StopResult>>),
+}
+
+#[derive(Clone)]
+pub(crate) struct ComponentRuntime(Arc<Mutex<State>>, Arc<RwLock<()>>);
+
+impl ComponentRuntime {
+    pub(crate) fn new() -> Self {
+        Self(Arc::new(Mutex::new(State::Idle)), Arc::new(RwLock::new(())))
+    }
+
+    pub(crate) fn register(&self, builder: ApplicationBuilder) -> ApplicationBuilder {
+        let service = self.clone();
+        builder.with_services(move |services| {
+            services.instance(service);
+        })
+    }
+
+    pub(crate) async fn start(&self, cloud: Cloud) -> laravel::Result<()> {
+        {
+            let mut state = self.0.lock().await;
+            match &*state {
+                State::Running(_) => return Ok(()),
+                State::Stopping(_) => {
+                    return Err(laravel::Error::msg("component runtime is shutting down"));
+                }
+                State::Idle => {}
+            }
+            let engine = Engine::start(cloud).await.map_err(runtime_error)?;
+            *state = State::Running(Arc::new(engine));
+        }
+        self.preload().await;
+        Ok(())
+    }
+
+    async fn preload(&self) {
+        let outcome = match self.flight().await {
+            Ok(flight) => flight.lease().await.map(drop),
+            Err(error) => Err(error),
+        };
+        match outcome {
+            Ok(()) | Err(RuntimeFailure::NotServing) => {}
+            Err(error) => tracing::error!(%error, "cannot load the active component generation"),
+        }
+    }
+
+    pub(crate) async fn stop(&self) -> laravel::Result<()> {
+        let mut result = {
+            let _drained = self.1.write().await;
+            let mut state = self.0.lock().await;
+            if let State::Stopping(result) = &*state {
+                result.clone()
+            } else {
+                let (done, result) = watch::channel(None);
+                let previous = std::mem::replace(&mut *state, State::Stopping(result.clone()));
+                if let State::Running(engine) = previous {
+                    tokio::spawn(async move {
+                        let outcome = engine.shutdown().await;
+                        let _ = done.send(Some(outcome.map_err(|error| error.to_string().into())));
+                    });
+                } else {
+                    let _ = done.send(Some(Ok(())));
+                }
+                result
+            }
+        };
+        result
+            .wait_for(Option::is_some)
+            .await
+            .map_err(|_| laravel::Error::msg("component runtime shutdown task ended early"))?
+            .as_ref()
+            .ok_or_else(|| laravel::Error::msg("component runtime shutdown result is absent"))?
+            .clone()
+            .map_err(|error| laravel::Error::msg(error.to_string()))
+    }
+
+    pub(crate) async fn run<T>(
+        &self,
+        app: &Application,
+        serve_and_drain: impl Future<Output = laravel::Result<T>>,
+    ) -> laravel::Result<T> {
+        let outcome = match self.boot_and_start(app).await {
+            Ok(()) => serve_and_drain.await,
+            Err(error) => Err(error),
+        };
+        match (outcome, self.stop().await) {
+            (Ok(value), Ok(())) => Ok(value),
+            (Err(error), Ok(())) | (Ok(_), Err(error)) => Err(error),
+            (Err(error), Err(shutdown)) => Err(laravel::Error::msg(format!(
+                "{error}; component runtime shutdown also failed: {shutdown}"
+            ))),
+        }
+    }
+
+    async fn boot_and_start(&self, app: &Application) -> laravel::Result<()> {
+        app.boot().await?;
+        let cloud = app.resolve::<Cloud>().await;
+        self.start((*cloud).clone()).await
+    }
+}
+
+fn runtime_error(error: acloud_runtime::Error) -> laravel::Error {
+    laravel::Error::new(500, error)
+}
