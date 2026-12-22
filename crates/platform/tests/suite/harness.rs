@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 8] = [
+pub const INTERFACES: [&str; 9] = [
     "identity",
     "authorization",
     "sql",
@@ -38,6 +38,7 @@ pub const INTERFACES: [&str; 8] = [
     "events",
     "jobs",
     "notifications",
+    "directory",
 ];
 
 pub fn database_url() -> String {

@@ -5,7 +5,7 @@ wit_bindgen::generate!({
 });
 
 use self::acloud::platform::{
-    authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
+    authorization, config, directory, events, identity, jobs, log, notifications, sql, transactions, types,
 };
 use self::exports::acloud::platform::{event_handler, job_handler};
 
@@ -254,6 +254,43 @@ fn telling(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
+fn shown_parties(found: Vec<directory::Party>) -> String {
+    let shown = found.into_iter().map(|party| {
+        let kind = match party.kind {
+            directory::PartyKind::User => "user",
+            directory::PartyKind::Group => "group",
+        };
+        format!("{kind}:{}:{}", party.id, party.name)
+    });
+    shown.collect::<Vec<_>>().join(",")
+}
+
+fn party_ref(asked: &str) -> directory::PartyRef {
+    let (kind, id) = match asked.strip_prefix("group:") {
+        Some(id) => (directory::PartyKind::Group, id),
+        None => (directory::PartyKind::User, asked),
+    };
+    directory::PartyRef {
+        kind,
+        id: id.to_owned(),
+    }
+}
+
+fn people(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["find", needle, limit] => directory::find(needle, limit.parse().unwrap_or_default())
+            .map(shown_parties)
+            .map_err(errors!(directory)),
+        ["parties", asked @ ..] => {
+            let asked: Vec<_> = asked.iter().map(|one| party_ref(one)).collect();
+            directory::lookup(&asked)
+                .map(shown_parties)
+                .map_err(errors!(directory))
+        }
+        _ => return None,
+    })
+}
+
 impl event_handler::Guest for Probe {
     fn handle(event: event_handler::Event) -> Result<(), String> {
         match event.subject.id.as_str() {
@@ -336,6 +373,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| listing(&step))
                             .or_else(|| work(&step))
                             .or_else(|| telling(&step))
+                            .or_else(|| people(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

@@ -1,5 +1,6 @@
 mod audit;
 mod authorization;
+mod directory;
 mod grant;
 mod identity;
 mod log;
@@ -12,6 +13,7 @@ mod work;
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
+pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
