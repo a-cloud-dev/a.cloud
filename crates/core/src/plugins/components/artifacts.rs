@@ -98,7 +98,6 @@ impl Plugins {
         &self,
         staging: &ComponentStaging<'_>,
     ) -> std::result::Result<bool, ComponentError> {
-        check_interfaces(staging)?;
         let mut tx = self.db.begin().await?;
         if !stage_on(&mut tx, staging).await? {
             tx.rollback().await?;
@@ -113,6 +112,7 @@ pub(super) async fn stage_on(
     tx: &mut PgConnection,
     staging: &ComponentStaging<'_>,
 ) -> std::result::Result<bool, ComponentError> {
+    check_interfaces(staging)?;
     let artifact = staging.artifact;
     sqlx::query(LOCK_BLOB)
         .bind(artifact.blob_hash)

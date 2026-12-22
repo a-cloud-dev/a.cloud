@@ -217,3 +217,28 @@ async fn distrust_between_plan_and_commit_refuses_the_commit(db: PgPool) -> Test
     assert!(matches!(refused, Err(ComponentError::Resolve(_))));
     Ok(())
 }
+
+#[sqlx::test]
+async fn an_install_refuses_an_interface_named_twice(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let base = base(&world).await?;
+    let mut package = Package::build(&world, "1.0.0").await?;
+    package.imports = vec![
+        ComponentImport::new(QUERY, true),
+        ComponentImport::new(QUERY, true),
+    ];
+    let connections = [edge(&package.reference(), QUERY, &base)];
+    let install = package.install(&[READ, USERS], &connections, revision(&world).await?);
+
+    let refused = world.plugins.plan_component_install(&install).await;
+
+    assert!(
+        matches!(
+            refused,
+            Err(ComponentError::Core(acloud_core::Error::Invalid { .. }))
+        ),
+        "{refused:?}"
+    );
+    assert_eq!(traces(&world).await?, 0);
+    Ok(())
+}

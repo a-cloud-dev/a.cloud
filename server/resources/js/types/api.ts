@@ -14,7 +14,7 @@ export type AddressBookRights = { mayRead: boolean, mayWrite: boolean, mayAdmin:
 
 export type AddressBookView = { id: string, name: string, isDefault: boolean, owner: string | null, rights: AddressBookRights, };
 
-export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, };
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
 export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
 
@@ -92,7 +92,7 @@ export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
 
-export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, turnOn: boolean, };
+export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 
 export type AttachRequest = { nodeId: number, };
 

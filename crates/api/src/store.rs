@@ -171,6 +171,7 @@ pub struct AppVersionRequest {
     #[ts(type = "number")]
     pub expected_revision: i64,
     pub permissions: Vec<StorePermission>,
+    pub connections: Vec<ComponentEdgeView>,
     #[serde(default)]
     pub turn_on: bool,
 }
@@ -183,6 +184,7 @@ pub struct AdminAppVersionView {
     pub version: String,
     pub is_current: bool,
     pub permissions: Vec<StorePermissionView>,
+    pub connections: Vec<StoreConnectionView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

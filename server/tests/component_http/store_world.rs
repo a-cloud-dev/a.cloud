@@ -7,6 +7,7 @@ use acloud_plugins::{build_acpkg, sign_bytes};
 use axum::Router;
 use axum::extract::State;
 use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Redirect, Response};
 use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
@@ -46,7 +47,7 @@ pub fn picture(width: u32, height: u32) -> Vec<u8> {
 }
 
 impl Release {
-    fn package(&self) -> Vec<u8> {
+    pub fn package(&self) -> Vec<u8> {
         let Self {
             id,
             version,
@@ -97,10 +98,15 @@ impl Drop for Shelf {
     }
 }
 
-async fn serve(State(files): State<Files>, uri: Uri) -> (StatusCode, Vec<u8>) {
+const MOVED_TO: &[u8] = b"moved-to:";
+
+async fn serve(State(files): State<Files>, uri: Uri) -> Response {
     match files.read().expect("files").get(uri.path()) {
-        Some(bytes) => (StatusCode::OK, bytes.clone()),
-        None => (StatusCode::NOT_FOUND, Vec::new()),
+        Some(bytes) => match bytes.strip_prefix(MOVED_TO) {
+            Some(target) => Redirect::temporary(&String::from_utf8_lossy(target)).into_response(),
+            None => bytes.clone().into_response(),
+        },
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
@@ -147,7 +153,15 @@ impl Shelf {
         self.publish_packages(&packages);
     }
 
+    pub fn redirect(&self, path: &str, target: &str) {
+        self.put(path, [MOVED_TO, target.as_bytes()].concat());
+    }
+
     pub fn publish_packages(&self, built: &[(String, Vec<u8>)]) {
+        self.publish_packages_at(&self.url, built);
+    }
+
+    pub fn publish_packages_at(&self, base: &str, built: &[(String, Vec<u8>)]) {
         let dir = tempfile::tempdir().expect("package folder");
         let mut packages = Vec::new();
         for (name, bytes) in built {
@@ -156,9 +170,8 @@ impl Shelf {
             packages.push(path);
             self.put(&format!("/{name}"), bytes.clone());
         }
-        let (_, index, _) =
-            build_signed_registry_index("Fixtures", &self.url, &packages, &self.signer)
-                .expect("signed index");
+        let (_, index, _) = build_signed_registry_index("Fixtures", base, &packages, &self.signer)
+            .expect("signed index");
         self.sign(index);
     }
 
@@ -248,6 +261,15 @@ impl World {
         });
         (rows, count_files(&self.database.blob_directory()))
     }
+}
+
+pub fn edges(view: &Value) -> Value {
+    view["connections"]
+        .as_array()
+        .expect("connections")
+        .iter()
+        .map(|connection| connection["edge"].clone())
+        .collect()
 }
 
 pub fn wanted(version: &Value) -> Vec<Value> {

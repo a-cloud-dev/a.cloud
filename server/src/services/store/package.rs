@@ -28,9 +28,11 @@ pub(crate) async fn fetch(
     registry: &PluginRegistry,
     entry: &RegistryPackageEntry,
 ) -> Result<Package, StagingError> {
-    let bytes = client.download_package(&entry.download_url).await?;
+    let bytes = client
+        .download_package(&registry.url, &entry.download_url)
+        .await?;
     let key = registry.public_key_ed25519.trim().to_ascii_lowercase();
-    let package = component(bytes, entry, key).await?;
+    let package = admit(bytes, entry, key).await?;
     let found = (
         package.manifest.id.as_str(),
         package.manifest.version.as_str(),
@@ -41,7 +43,7 @@ pub(crate) async fn fetch(
     Ok(package)
 }
 
-async fn component(
+pub(crate) async fn admit(
     bytes: Vec<u8>,
     entry: &RegistryPackageEntry,
     authority: String,

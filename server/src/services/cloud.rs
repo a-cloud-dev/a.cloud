@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
@@ -12,6 +13,7 @@ use acloud_mail::web::WebMail;
 
 use crate::config::{CloudConfig, ClusterConfig, MailConfig};
 use crate::http::guards::AppPasswords;
+use crate::identity::ssrf::NetworkPolicy;
 
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
@@ -55,7 +57,22 @@ pub fn register(app: &mut Registrar) {
     });
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |app| Ok(AppPasswords::new(app.resolve::<Cloud>().await?)));
-    app.singleton(async |_| RegistryClient::new().map_err(|error| laravel::Error::new(500, error)));
+    app.singleton(async |_| {
+        registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
+    });
+}
+
+fn registry_client() -> Result<RegistryClient, String> {
+    let of = |allow_private| {
+        NetworkPolicy { allow_private }.reqwest_client("a.cloud-store", Duration::from_secs(20))
+    };
+    let is_public = |url: &str| {
+        let strict = NetworkPolicy {
+            allow_private: false,
+        };
+        strict.check_url(url).is_ok()
+    };
+    Ok(RegistryClient::new(of(true)?, of(false)?, is_public))
 }
 
 async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Cloud> {

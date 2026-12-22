@@ -5,6 +5,12 @@ pub struct Rule {
     pub object: &'static str,
 }
 
+mod admin;
+
+pub fn rules() -> impl Iterator<Item = &'static Rule> {
+    SESSION_RULES.iter().chain(admin::RULES)
+}
+
 const OCS_ROOTS: [&str; 4] = [
     "/index.php/ocs/v1.php",
     "/index.php/ocs/v2.php",
@@ -26,7 +32,7 @@ const fn rule(
     }
 }
 
-pub const RULES: &[Rule] = &[
+const SESSION_RULES: &[Rule] = &[
     rule("POST", "/office", "office.create", "file"),
     rule("POST", "/files/{id}/shares", "share.create", "file"),
     rule("PUT", "/shares/{id}", "share.update", "share"),
@@ -186,125 +192,6 @@ pub const RULES: &[Rule] = &[
     rule("POST", "/account/sso/confirm", "sso.identity.link", "user"),
     rule("DELETE", "/account/sessions/{id}", "session.end", "session"),
     rule("DELETE", "/account/sessions", "session.end_others", "user"),
-    rule("POST", "/admin/users", "admin.user.create", "user"),
-    rule("PUT", "/admin/users/{id}", "admin.user.update", "user"),
-    rule(
-        "PUT",
-        "/admin/users/{id}/groups",
-        "admin.user.groups",
-        "user",
-    ),
-    rule(
-        "DELETE",
-        "/admin/users/{id}/sessions",
-        "admin.user.sessions_end",
-        "user",
-    ),
-    rule(
-        "DELETE",
-        "/admin/users/{id}/sessions/{session}",
-        "admin.user.session_end",
-        "user",
-    ),
-    rule("POST", "/admin/users/import", "admin.user.import", "user"),
-    rule(
-        "POST",
-        "/admin/invitations",
-        "admin.invitation.create",
-        "invitation",
-    ),
-    rule(
-        "DELETE",
-        "/admin/invitations/{id}",
-        "admin.invitation.revoke",
-        "invitation",
-    ),
-    rule("DELETE", "/admin/users/{id}", "admin.user.delete", "user"),
-    rule(
-        "POST",
-        "/admin/users/{id}/restore",
-        "admin.user.restore",
-        "user",
-    ),
-    rule(
-        "DELETE",
-        "/admin/users/{id}/purge",
-        "admin.user.purge",
-        "user",
-    ),
-    rule(
-        "PUT",
-        "/admin/users/{id}/password",
-        "admin.user.password_reset",
-        "user",
-    ),
-    rule(
-        "DELETE",
-        "/admin/users/{id}/second-factor",
-        "admin.user.second_factor_reset",
-        "user",
-    ),
-    rule(
-        "PUT",
-        "/admin/security/password-policy",
-        "admin.password_policy.update",
-        "settings",
-    ),
-    rule(
-        "DELETE",
-        "/admin/security/sessions",
-        "admin.sessions.end_all",
-        "settings",
-    ),
-    rule(
-        "DELETE",
-        "/admin/security/users/{id}/tokens",
-        "admin.tokens.revoke",
-        "user",
-    ),
-    rule("POST", "/admin/groups", "admin.group.create", "group"),
-    rule(
-        "DELETE",
-        "/admin/groups/{id}",
-        "admin.group.delete",
-        "group",
-    ),
-    rule(
-        "PUT",
-        "/admin/groups/{id}/members",
-        "admin.group.members",
-        "group",
-    ),
-    rule(
-        "POST",
-        "/admin/sso/providers",
-        "sso.provider.create",
-        "provider",
-    ),
-    rule(
-        "PUT",
-        "/admin/sso/providers/{id}",
-        "sso.provider.update",
-        "provider",
-    ),
-    rule(
-        "DELETE",
-        "/admin/sso/providers/{id}",
-        "sso.provider.delete",
-        "provider",
-    ),
-    rule(
-        "PUT",
-        "/admin/sso/settings",
-        "admin.identity_settings.update",
-        "settings",
-    ),
-    rule(
-        "PUT",
-        "/admin/audit/settings",
-        "admin.audit_settings.update",
-        "settings",
-    ),
 ];
 
 pub struct Matched {
@@ -324,8 +211,7 @@ pub fn find(method: &str, path: &str) -> Option<Matched> {
         .iter()
         .find_map(|root| path.strip_prefix(root))
         .unwrap_or(path);
-    RULES
-        .iter()
+    rules()
         .filter(|rule| rule.method == method)
         .find_map(|rule| {
             segments_match(rule.pattern, path).map(|id| Matched {
@@ -374,5 +260,51 @@ mod tests {
         assert_eq!((nested.action, nested.id.as_str()), ("share.delete", "9"));
         assert!(find("GET", "/files/42/shares").is_none());
         assert!(find("DELETE", "/admin/users/1/other").is_none());
+    }
+
+    const CHANGES_NOTHING: [&str; 4] = [
+        "/admin/ai/test",
+        "/admin/iam/check",
+        "/admin/iam/who-can",
+        "/admin/mail/relay/test",
+    ];
+    const RECORDED_BY_THE_CORE: [&str; 7] = [
+        "PUT /admin/search/settings",
+        "PUT /admin/settings",
+        "POST /admin/settings/logo",
+        "DELETE /admin/settings/logo",
+        "POST /admin/iam/rules",
+        "PUT /admin/iam/rules/{id}",
+        "DELETE /admin/iam/rules/{id}",
+    ];
+
+    fn changing_admin_routes() -> Vec<String> {
+        include_str!("../../../crates/api/routes.toml")
+            .lines()
+            .filter_map(|line| line.strip_prefix('"')?.split_once('"'))
+            .map(|(key, _)| key.to_owned())
+            .filter(|key| {
+                key.split_once(' ').is_some_and(|(method, path)| {
+                    method != "GET"
+                        && (path.starts_with("/admin") || path.starts_with("/store"))
+                        && !CHANGES_NOTHING.contains(&path)
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_change_by_an_administrator_is_recorded() {
+        let routes = changing_admin_routes();
+        assert!(routes.len() > 40, "{routes:?}");
+        let missing: Vec<&String> = routes
+            .iter()
+            .filter(|key| !RECORDED_BY_THE_CORE.contains(&key.as_str()))
+            .filter(|key| {
+                key.split_once(' ')
+                    .is_none_or(|(method, path)| find(method, path).is_none())
+            })
+            .collect();
+        assert!(missing.is_empty(), "{missing:#?}");
     }
 }

@@ -13,6 +13,7 @@ mod platform;
 mod rules;
 mod store;
 mod store_front;
+mod store_security;
 mod store_switched_off;
 mod store_world;
 mod world;

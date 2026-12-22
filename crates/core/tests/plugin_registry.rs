@@ -101,3 +101,33 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     assert_eq!(plugins.list_artwork(INSTALLED_ARTWORK).await?, []);
     Ok(())
 }
+
+#[sqlx::test]
+async fn a_changed_address_or_key_forgets_what_was_cached(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let plugins = Cloud::with_pool(db, dir.path())?.plugins;
+    for changed in [
+        PluginRegistry {
+            url: "https://other.example/index.json".to_owned(),
+            ..registry(&"a".repeat(64))
+        },
+        registry(&"b".repeat(64)),
+    ] {
+        let first = registry(&"a".repeat(64));
+        plugins.upsert_registry(&first).await?;
+        let cached = serde_json::json!({ "packages": [] });
+        plugins
+            .update_registry_cache(&first.id, "\"1\"", &cached)
+            .await?;
+        let kept = plugins.upsert_registry(&first).await?;
+        assert_eq!(
+            (kept.etag.as_str(), &kept.cached_index_json),
+            ("\"1\"", &cached)
+        );
+        let moved = plugins.upsert_registry(&changed).await?;
+        assert_eq!(moved.etag, "");
+        assert_eq!(moved.cached_index_json, serde_json::json!({}));
+        assert_eq!(moved.synced_at, None);
+    }
+    Ok(())
+}

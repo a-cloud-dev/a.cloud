@@ -6,7 +6,6 @@ use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{RegistryPackageEntry, build_acpkg, sha256_hex, sign_bytes};
 use app::support::Account;
-use axum::{Router, routing::get};
 use ed25519_dalek::SigningKey;
 use laravel::Application;
 use laravel::container::Container;
@@ -15,7 +14,6 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use crate::component_http::fixtures::{self, Fixture};
-use crate::component_http::store_world::confirming;
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -221,70 +219,44 @@ impl World {
     }
 
     pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
-        let package = package.to_vec();
-        let digest = sha256_hex(&package);
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind package server");
-        let url = format!(
-            "http://{}/component.acpkg",
-            listener.local_addr().expect("address")
-        );
+        let url = "https://registry.invalid/component.acpkg";
         let entry: RegistryPackageEntry = serde_json::from_value(json!({
             "id": id, "name": id, "version": version, "runtime": "component",
-            "downloadUrl": url, "sha256": digest,
-            "signatureEd25519": sign_bytes(&package, &signer),
+            "downloadUrl": url, "sha256": sha256_hex(package),
+            "signatureEd25519": sign_bytes(package, &signer),
         }))
         .expect("registry entry");
-        let registry = format!("{id}-{version}-registry");
+        let name = format!("{id}-{version}-registry");
+        let registry = PluginRegistry {
+            id: name.clone(),
+            name,
+            url: url.to_owned(),
+            public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
+            enabled: true,
+            etag: String::new(),
+            cached_index_json: json!({"packages": [entry]}),
+            synced_at: None,
+            sync_error: String::new(),
+        };
         self.app
             .resolve::<Cloud>()
             .await
             .plugins
-            .upsert_registry(&PluginRegistry {
-                id: registry.clone(),
-                name: registry.clone(),
-                url,
-                public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
-                enabled: true,
-                etag: String::new(),
-                cached_index_json: json!({"packages": [entry]}),
-                synced_at: None,
-                sync_error: String::new(),
-            })
+            .upsert_registry(&registry)
             .await
             .expect("seed registry");
-        let routes = Router::new().route(
-            "/component.acpkg",
-            get(move || {
-                let bytes = package.clone();
-                async move { bytes }
-            }),
-        );
-        let serving = tokio::spawn(async move { axum::serve(listener, routes).await });
-        let outcome = self.stage(id, &registry).await;
-        serving.abort();
-        outcome
-    }
-
-    async fn stage(&self, id: &str, registry: &str) -> (u16, String) {
-        let trust = format!("/admin/store/registries/{registry}/component-trust");
+        let trust = format!("/admin/store/registries/{}/component-trust", registry.id);
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
         assert_eq!(status, 302, "{body}");
-        let page = format!("/store/apps/{id}?install=true");
-        let (status, body) = self.admin_send("GET", &page, json!({})).await;
-        if status != 200 {
-            return (status, body);
+        let staged =
+            app::testing::stage_component(&self.app, &registry, &entry, package.to_vec()).await;
+        match staged {
+            Ok(()) => (200, String::new()),
+            Err(reason) => (422, reason),
         }
-        let offer = self.offer(id).await;
-        if offer["blocked"] != Value::Null {
-            return (422, offer["blocked"].to_string());
-        }
-        let (status, body) = self.take(id, confirming(&offer)).await;
-        (if status == 302 { 200 } else { status }, body)
     }
 
     pub async fn approval(
