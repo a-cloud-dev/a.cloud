@@ -1,6 +1,4 @@
-use pdfcraft_engine::sign::keys::PrivateKey;
-use pdfcraft_engine::sign::pkcs12::DigitalId;
-use pdfcraft_engine::sign::x509::{Certificate, Name, Time};
+use pdfcraft_engine::sign::{Certificate, DigitalId, Name, PrivateKey, Time};
 use pdfcraft_engine::{Edit, Protection, Session, SignOptions};
 use std::error::Error;
 use std::fmt::Write as _;
