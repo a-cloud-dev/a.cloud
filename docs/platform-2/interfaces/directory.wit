@@ -14,5 +14,11 @@ interface directory {
         name: string,
     }
 
+    record party-ref {
+        kind: party-kind,
+        id: string,
+    }
+
     find: func(text: string, limit: u32) -> result<list<party>, error>;
+    lookup: func(parties: list<party-ref>) -> result<list<party>, error>;
 }

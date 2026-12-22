@@ -5,7 +5,7 @@ interface notifications {
 
     record notification {
         kind: string,
-        about: subject,
+        about: list<subject>,
         path: string,
         arguments: list<tuple<string, string>>,
         key: option<string>,

@@ -1,0 +1,16 @@
+package acloud:shell@1.0.0;
+
+interface contributions {
+    use acloud:platform/types@1.0.0.{subject};
+
+    record agenda-entry {
+        about: subject,
+        title: string,
+        detail: string,
+        path: string,
+        starts-at: option<s64>,
+    }
+
+    badge: func() -> result<u32, string>;
+    agenda: func(start: s64, end: s64, limit: u32) -> result<list<agenda-entry>, string>;
+}

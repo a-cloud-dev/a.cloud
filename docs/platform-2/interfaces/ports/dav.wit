@@ -1,0 +1,198 @@
+package acloud:dav@0.1.0;
+
+interface collections {
+    use acloud:platform/types@1.0.0.{error};
+
+    enum kind {
+        calendar,
+        address-book,
+    }
+
+    enum role {
+        busy,
+        view,
+        edit,
+        manage,
+        owner,
+    }
+
+    record collection {
+        id: string,
+        kind: kind,
+        name: string,
+        description: string,
+        color: string,
+        timezone: string,
+        components: list<string>,
+        role: role,
+        owner: string,
+        is-default: bool,
+        managed: bool,
+        token: string,
+    }
+
+    record details {
+        name: string,
+        description: string,
+        color: string,
+        timezone: string,
+    }
+
+    record object-ref {
+        collection: string,
+        uid: string,
+    }
+
+    record object {
+        ref: object-ref,
+        uri: string,
+        etag: string,
+        data: string,
+    }
+
+    record object-page {
+        items: list<object>,
+        next: option<string>,
+    }
+
+    record occurrence {
+        ref: object-ref,
+        recurrence-id: option<string>,
+        start: s64,
+        end: s64,
+        all-day: bool,
+    }
+
+    record span {
+        objects: list<object>,
+        occurrences: list<occurrence>,
+        truncated: list<object-ref>,
+        next: option<string>,
+    }
+
+    record delta {
+        changed: list<object>,
+        removed: list<object-ref>,
+        token: string,
+        more: bool,
+    }
+
+    record put {
+        ref: object-ref,
+        data: string,
+        etag: option<string>,
+    }
+
+    record removal {
+        ref: object-ref,
+        etag: string,
+    }
+
+    record move {
+        ref: object-ref,
+        etag: string,
+        target: string,
+    }
+
+    variant operation {
+        put(put),
+        remove(removal),
+        move(move),
+    }
+
+    record applied {
+        change: string,
+        items: list<object>,
+        not-notified: list<string>,
+    }
+
+    variant grantee {
+        user(string),
+        group(string),
+    }
+
+    record share {
+        id: string,
+        grantee: grantee,
+        role: role,
+    }
+
+    all: func(kind: kind) -> result<list<collection>, error>;
+    create: func(kind: kind, details: details) -> result<collection, error>;
+    update: func(collection: string, details: details) -> result<collection, error>;
+    delete: func(collection: string) -> result<_, error>;
+
+    objects: func(collection: string, after: option<string>, limit: u32) -> result<object-page, error>;
+    get: func(refs: list<object-ref>) -> result<list<object>, error>;
+    find: func(collections: list<string>, text: string, after: option<string>, limit: u32) -> result<object-page, error>;
+    between: func(collections: list<string>, start: s64, end: s64, after: option<string>) -> result<span, error>;
+    changes: func(collection: string, since: option<string>, limit: u32) -> result<delta, error>;
+    apply: func(operations: list<operation>) -> result<applied, error>;
+    undo: func(change: string) -> result<applied, error>;
+
+    shares: func(collection: string) -> result<list<share>, error>;
+    grant: func(collection: string, grantee: grantee, role: role) -> result<share, error>;
+    revoke: func(collection: string, share: string) -> result<_, error>;
+    leave: func(collection: string) -> result<_, error>;
+}
+
+interface managed-collections {
+    use acloud:platform/types@1.0.0.{error};
+    use collections.{applied, collection, details, kind, operation};
+
+    create: func(kind: kind, details: details) -> result<collection, error>;
+    apply: func(collection: string, operations: list<operation>) -> result<applied, error>;
+}
+
+interface scheduling {
+    use acloud:platform/types@1.0.0.{error};
+    use collections.{applied, object-ref};
+
+    enum response {
+        accepted,
+        tentative,
+        declined,
+    }
+
+    record invitation {
+        ref: object-ref,
+        title: string,
+        start: s64,
+        organizer: string,
+    }
+
+    record busy-span {
+        start: s64,
+        end: s64,
+        tentative: bool,
+    }
+
+    record person-busy {
+        person: string,
+        spans: list<busy-span>,
+    }
+
+    respond: func(ref: object-ref, recurrence-id: option<string>, response: response) -> result<applied, error>;
+    open-invitations: func(limit: u32) -> result<list<invitation>, error>;
+    free-busy: func(people: list<string>, start: s64, end: s64) -> result<list<person-busy>, error>;
+}
+
+interface alarms {
+    use acloud:platform/types@1.0.0.{error};
+    use collections.{object-ref};
+
+    record alarm {
+        person: string,
+        ref: object-ref,
+        title: string,
+        starts-at: s64,
+        rings-at: s64,
+    }
+
+    record alarm-page {
+        items: list<alarm>,
+        next: option<string>,
+    }
+
+    due: func(start: s64, end: s64, after: option<string>, limit: u32) -> result<alarm-page, error>;
+}

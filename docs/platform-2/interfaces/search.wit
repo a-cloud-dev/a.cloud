@@ -5,7 +5,7 @@ interface search {
 
     record entry {
         id: string,
-        about: subject,
+        about: list<subject>,
         title: string,
         text: string,
         path: string,
