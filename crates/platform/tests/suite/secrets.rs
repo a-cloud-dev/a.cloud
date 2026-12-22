@@ -2,6 +2,7 @@ use acloud_core::capabilities::sql::SecretVault;
 use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::testing::plugin_store as store;
 
+use crate::capture::Captured;
 use crate::harness::{Env, NOTES, OTHER, SCOPE, TestVault};
 
 const HOST: &str = "api.example.test";
@@ -113,4 +114,37 @@ async fn a_secret_follows_the_transaction_of_the_plugin() {
     assert_eq!(lines[2], "ok:true");
     assert_eq!(lines[4], "ok:false");
     assert_eq!(lines[8], "ok:true");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_value_appears_in_no_audit_row_log_line_or_error_text() {
+    const MARKED: &str = "marked-secret-7f3a9c";
+    let logs = Captured::start();
+    let env = Env::new().await;
+    let set: &[&str] = &["secret-set", "key", MARKED, HOST];
+
+    let mut said = env
+        .notes(&[
+            set,
+            &["secret-set", "key", MARKED, "evil.example.test"],
+            &["secret-set", "Bad Name", MARKED, HOST],
+            &["begin"],
+            set,
+            &["commit"],
+        ])
+        .await;
+    store::hide_secrets(&env.cloud.db).await.unwrap();
+    said.extend(env.notes(&[set, &["secret-is-set", "key"]]).await);
+
+    assert!(
+        said.iter().any(|line| line == "err:unavailable:"),
+        "{said:?}"
+    );
+    assert!(said.iter().all(|line| !line.contains(MARKED)), "{said:?}");
+    let audit = store::audit_text(&env.cloud.db).await.unwrap();
+    assert!(audit.contains("component."), "{audit}");
+    assert!(!audit.contains(MARKED));
+    let logged = logs.text();
+    assert!(logged.contains("a platform capability failed"), "{logged}");
+    assert!(!logged.contains(MARKED));
 }

@@ -179,3 +179,18 @@ pub async fn secret_rows<'e>(db: impl PgExecutor<'e>) -> Result<Vec<(String, Str
             .await?,
     )
 }
+
+pub async fn audit_text<'e>(db: impl PgExecutor<'e>) -> Result<String> {
+    Ok(sqlx::query_scalar(
+        "SELECT coalesce(string_agg(row_to_json(a)::text, ' '), '') FROM audit_events a",
+    )
+    .fetch_one(db)
+    .await?)
+}
+
+pub async fn hide_secrets<'e>(db: impl PgExecutor<'e>) -> Result<()> {
+    sqlx::query("ALTER TABLE plugin_secrets RENAME TO plugin_secrets_hidden")
+        .execute(db)
+        .await?;
+    Ok(())
+}

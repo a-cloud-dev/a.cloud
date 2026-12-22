@@ -193,16 +193,6 @@ CREATE INDEX plugin_blobs_plugin ON plugin_blobs (plugin_id, tenant) WHERE is_ke
 CREATE TRIGGER plugin_blobs_dead_blob AFTER DELETE ON plugin_blobs
     FOR EACH ROW EXECUTE FUNCTION mark_dead_blob();
 
-CREATE TABLE plugin_secrets (
-    tenant text NOT NULL,
-    plugin_id text NOT NULL,
-    name text NOT NULL,
-    sealed text NOT NULL,
-    host text NOT NULL,
-    updated_at bigint NOT NULL,
-    PRIMARY KEY (tenant, plugin_id, name)
-);
-
 CREATE TABLE plugin_search_entries (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tenant text NOT NULL,
@@ -257,15 +247,6 @@ BEGIN
         ELSIF effect ->> 'kind' IN ('keep', 'release') THEN
             UPDATE public.plugin_blobs SET is_kept = (effect ->> 'kind' = 'keep')
             WHERE id = effect ->> 'key' AND tenant = of_tenant AND plugin_id = of_plugin;
-        ELSIF effect ->> 'kind' = 'secret-set' THEN
-            INSERT INTO public.plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
-            VALUES (of_tenant, of_plugin, effect ->> 'key', effect -> 'payload' ->> 'sealed',
-                effect -> 'payload' ->> 'host', micros)
-            ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
-                host = excluded.host, updated_at = excluded.updated_at;
-        ELSIF effect ->> 'kind' = 'secret-remove' THEN
-            DELETE FROM public.plugin_secrets
-            WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = effect ->> 'key';
         ELSIF effect ->> 'kind' = 'live' THEN
             PERFORM pg_notify('acloud_plugin_live', jsonb_build_object('tenant', of_tenant,
                 'plugin', of_plugin, 'subject', effect -> 'payload' -> 'subject')::text);
