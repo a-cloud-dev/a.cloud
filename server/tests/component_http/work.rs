@@ -125,10 +125,8 @@ async fn hanging_work_of_one_plugin_does_not_hold_up_another() {
     let listener = install(&world, LISTENER, Fixture::Hang, HEARS_REMOVALS).await;
     let members = [(BUSY, busy.as_str()), (LISTENER, listener.as_str())];
     let (status, body) = activate(&world, &members).await;
-    assert_eq!(status, 422, "a subscription needs approval: {body}");
-    hear_removals(&world, &listener, true).await;
-    let (status, body) = activate(&world, &members).await;
     assert_eq!(status, 302, "{body}");
+    hear_removals(&world, &listener, true).await;
 
     enqueue(&world, BUSY, &busy, "1", 50).await;
     tick(&world).await;

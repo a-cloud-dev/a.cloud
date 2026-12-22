@@ -309,4 +309,10 @@ pub const RULES: &[Rule] = &[
         "admin.mail.relay_remove",
         "settings",
     ),
+    rule(
+        "PUT",
+        "/admin/plugins/components/subscriptions",
+        "admin.plugin.subscription",
+        "plugin",
+    ),
 ];

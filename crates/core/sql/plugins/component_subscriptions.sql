@@ -6,7 +6,7 @@ SELECT a.plugin_id AS consumer, a.digest AS consumer_digest,
     sent.text,
     sent.text IS NULL AND CASE WHEN wanted ->> 'source' = 'platform'
         THEN wanted ->> 'name' NOT IN ('person.removed', 'group.removed')
-        ELSE wanted ->> 'source' IN (SELECT * FROM unnest($2::text[])) END AS undeclared
+        ELSE true END AS undeclared
 FROM plugin_component_artifacts a
 CROSS JOIN LATERAL jsonb_array_elements(coalesce(a.manifest_json -> 'subscriptions', '[]')) AS wanted
 LEFT JOIN LATERAL (

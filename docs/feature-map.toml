@@ -3728,3 +3728,20 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.store-events"
+area = "plugins"
+title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_events.rs::an_install_approves_what_was_shown_and_the_event_arrives",
+  "server/tests/component_http/store_events.rs::a_list_that_differs_from_the_shown_one_is_refused",
+  "server/tests/component_http/store_events.rs::an_update_that_hears_more_waits_for_a_person_and_going_back_keeps_approvals",
+  "server/tests/component_http/store_events.rs::an_event_nobody_sends_is_shown_as_not_available_and_approved_with_its_sender",
+  "server/tests/component_http/store_events.rs::a_revoked_event_blocks_nothing_and_is_not_delivered",
+]
+[feature.ui]
+route = "/store"
+control = "Events in the permission list of the install dialog and of the app page"

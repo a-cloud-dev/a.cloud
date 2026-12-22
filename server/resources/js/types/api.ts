@@ -16,7 +16,7 @@ export type AddressBookView = { id: string, name: string, isDefault: boolean, ow
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, versions: Array<AdminAppVersionView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -530,7 +530,7 @@ export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: b
 
 export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, };
 
-export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, turnOn: boolean, };
+export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
@@ -992,7 +992,7 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 
 export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
 
@@ -1005,6 +1005,10 @@ export type StorePictureView = { url: string, alt: string, };
 export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
 
 export type StoreSection = "discover" | "installed" | "updates";
+
+export type StoreSubscription = { consumer: string, consumerDigest: string, source: string, name: string, };
+
+export type StoreSubscriptionView = { subscription: StoreSubscription, title: string, hint: string, isNew: boolean, isAvailable: boolean, isAllowed: boolean, };
 
 export type SubmitOp = { clientOpId: string, baseSeq: number, command: string, params: unknown, };
 

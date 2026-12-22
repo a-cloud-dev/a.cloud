@@ -19,7 +19,7 @@ use crate::http::handlers::store_install::{
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::{offer, views};
+use crate::services::store::{events, offer, views};
 use crate::support::Account;
 
 #[laravel::input]
@@ -59,6 +59,7 @@ pub async fn show(
         None => Some(installed(&cloud, &id).await?),
     };
     let versions = versions(&cloud, &id, &found.language).await?;
+    let subscriptions = events::installed(&cloud, &id, &found.language).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
         installed_version: record
@@ -66,6 +67,7 @@ pub async fn show(
             .map_or_else(|| card.version.clone(), |found| found.version.clone()),
         card,
         permissions: views::described(permissions_of(entry, record.as_ref()), &found.language),
+        subscriptions,
         versions,
         revision: cloud
             .plugins
@@ -287,6 +289,7 @@ async fn earlier(
         actor,
         artwork: None,
         page: None,
+        subscriptions: None,
         expected_revision,
         turn_on: false,
         migrations: Vec::new(),

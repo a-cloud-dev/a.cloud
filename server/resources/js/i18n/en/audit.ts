@@ -293,4 +293,6 @@ export const enAudit = {
   'audit.sentence.admin.mail.relay_set': '{actor} changed the mail relay',
   'audit.action.admin.mail.relay_remove': 'Removed the mail relay',
   'audit.sentence.admin.mail.relay_remove': '{actor} removed the mail relay',
+  'audit.action.admin.plugin.subscription': 'Allowed or disallowed an event',
+  'audit.sentence.admin.plugin.subscription': '{actor} allowed or disallowed an event of a plugin',
 } as const

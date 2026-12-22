@@ -3,8 +3,8 @@ use std::sync::Arc;
 use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{
     ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
-    ComponentInstall, ComponentPage, ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE,
-    Generation, PluginArtwork, RequestedCapability,
+    ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
 };
 use bytes::Bytes;
 use futures_util::stream;
@@ -28,6 +28,7 @@ pub(crate) struct AppInstall {
     pub(crate) connections: Vec<ComponentEdge>,
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
     pub(crate) page: Option<ComponentPage>,
+    pub(crate) subscriptions: Option<Vec<ComponentSubscription>>,
     pub(crate) expected_revision: i64,
     pub(crate) turn_on: bool,
     pub(crate) migrations: Vec<Migration>,
@@ -88,6 +89,7 @@ impl Engine {
             connections: &app.connections,
             artwork: artwork.as_deref(),
             page: app.page.as_ref(),
+            subscriptions: app.subscriptions.as_deref(),
             expected_revision: app.expected_revision,
             cutover: Cutover::Drain,
             turn_on: app.turn_on || is_first,
