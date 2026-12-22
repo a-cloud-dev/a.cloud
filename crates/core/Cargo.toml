@@ -27,6 +27,7 @@ base64.workspace = true
 mail-builder = "2.0"
 mail-parser = "1.0"
 csv = "1.4.0"
+semver = "1.0"
 ipnet = "2"
 
 [features]
