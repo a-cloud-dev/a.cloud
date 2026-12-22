@@ -35,7 +35,7 @@ pub use resolve::{
 };
 
 pub use serving::{ComponentBlob, ComponentFailure};
-pub use subscriptions::ComponentSubscription;
+pub use subscriptions::{ComponentSubscription, platform_event_sentence};
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;

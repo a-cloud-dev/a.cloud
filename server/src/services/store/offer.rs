@@ -12,6 +12,7 @@ use acloud_core::plugins::{
 use serde_json::Value;
 
 use super::catalog::{Offered, manifest_of};
+use super::events;
 use super::package::Package;
 use super::views::{declared, described};
 
@@ -81,8 +82,15 @@ pub(crate) async fn offer(
         Err(reason) => blocked = Some(reason.clone()),
     }
     connections.sort_by_key(|view| !view.is_new);
+    let registry = offered.registry.id.as_str();
+    let heard = events::offered(cloud, package, registry, installed.is_some(), language).await?;
+    blocked = blocked.or(heard.blocked);
     let is_asking_for_more = permissions.iter().any(|view| view.is_new)
         || connections.iter().any(|view| view.is_new)
+        || heard
+            .views
+            .iter()
+            .any(|view| view.is_new && view.is_available)
         || choices
             .iter()
             .any(|choice| choice.required && installed.is_some());
@@ -96,6 +104,7 @@ pub(crate) async fn offer(
         permissions,
         connections,
         choices,
+        subscriptions: heard.views,
         is_asking_for_more,
         turns_on: installed.is_some_and(|record| !record.enabled),
         blocked,

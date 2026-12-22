@@ -100,6 +100,7 @@ export const AUDIT_ACTIONS = [
   'admin.plugin.settings',
   'admin.plugin.connection',
   'admin.plugin.permission',
+  'admin.plugin.subscription',
   'admin.plugin.activate',
   'admin.plugin.rollback',
   'admin.plugin_resource.manager',

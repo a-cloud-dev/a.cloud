@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission};
+use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StoreSubscriptionView};
 use acloud_core::Cloud;
 use acloud_core::plugins::ComponentEdge;
 use acloud_plugins::{PluginError, RegistryClient};
@@ -16,7 +16,7 @@ use crate::services::component_packages::StagingError;
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::catalog::{self, Offered};
 use crate::services::store::package::{self, Component};
-use crate::services::store::{offer, sync};
+use crate::services::store::{events, offer, sync};
 use crate::support::Account;
 
 #[laravel::input]
@@ -57,6 +57,19 @@ pub struct ChoiceInput {
 }
 
 #[laravel::input]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SubscriptionInput {
+    #[validate(required)]
+    consumer: String,
+    #[validate(required)]
+    consumer_digest: String,
+    #[validate(required)]
+    source: String,
+    #[validate(required)]
+    name: String,
+}
+
+#[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct InstallAppInput {
@@ -69,6 +82,7 @@ pub struct InstallAppInput {
     connections: Vec<EdgeInput>,
     #[serde(default)]
     choices: Vec<ChoiceInput>,
+    subscriptions: Vec<SubscriptionInput>,
     #[serde(default)]
     turn_on: bool,
 }
@@ -141,6 +155,18 @@ fn confirms(input: &InstallAppInput, offer: &StoreOfferView) -> bool {
     input.expected_revision == offer.revision
         && permission_set(&input.permissions) == permissions
         && same_edges(&input.connections, &offer.connections)
+        && same_subscriptions(&input.subscriptions, &offer.subscriptions)
+}
+
+fn same_subscriptions(input: &[SubscriptionInput], offered: &[StoreSubscriptionView]) -> bool {
+    let shown: BTreeSet<_> = events::available(offered)
+        .map(|one| (&one.consumer, &one.consumer_digest, &one.source, &one.name))
+        .collect();
+    let confirmed: BTreeSet<_> = input
+        .iter()
+        .map(|one| (&one.consumer, &one.consumer_digest, &one.source, &one.name))
+        .collect();
+    confirmed == shown
 }
 
 pub(super) fn same_edges(input: &[EdgeInput], offered: &[StoreConnectionView]) -> bool {
@@ -246,6 +272,7 @@ fn app_install(
             })
             .collect(),
         artwork: Some(artwork),
+        subscriptions: Some(events::approved(&offer.subscriptions)),
         expected_revision: offer.revision,
         turn_on: true,
         code: Code::New(component.code),

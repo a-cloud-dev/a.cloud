@@ -162,7 +162,6 @@ pub(super) async fn apply(
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }
-    require_every_subscription(tx, activation).await?;
     let generation = Generation {
         scope: activation.scope.to_owned(),
         generation: state.active_generation + 1,
@@ -182,22 +181,6 @@ fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveErr
             interface: gone.interface.clone(),
             provider: gone.provider.clone(),
         }),
-        None => Ok(()),
-    }
-}
-
-async fn require_every_subscription(
-    tx: &mut PgConnection,
-    activation: Activation<'_>,
-) -> Result<(), ComponentError> {
-    let declared = declared_subscriptions(tx, activation.scope, activation.artifacts).await?;
-    match declared.into_iter().find(|one| !one.approved) {
-        Some(one) => Err(ResolveError::UnapprovedSubscription {
-            consumer: one.consumer,
-            source_plugin: one.source,
-            name: one.name,
-        }
-        .into()),
         None => Ok(()),
     }
 }

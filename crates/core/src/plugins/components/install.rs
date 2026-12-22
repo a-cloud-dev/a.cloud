@@ -8,13 +8,13 @@ use super::approvals::approve_on;
 use super::artifacts::{ComponentStaging, set_desired_on, stage_on};
 use super::check_scope;
 use super::error::ComponentError;
-use super::generations::{Candidates, Generation, load_candidates, load_graph};
+use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
-use super::subscriptions::declared_subscriptions;
+use super::subscriptions::{ComponentSubscription, declared_subscriptions, replace_on};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -28,6 +28,7 @@ pub struct ComponentInstall<'a> {
     pub staging: ComponentStaging<'a>,
     pub capabilities: &'a [RequestedCapability<'a>],
     pub connections: &'a [ComponentEdge],
+    pub subscriptions: Option<&'a [ComponentSubscription]>,
     pub artwork: Option<&'a [PluginArtwork]>,
     pub expected_revision: i64,
     pub cutover: Cutover,
@@ -55,10 +56,14 @@ impl ComponentInstall<'_> {
         }
         let own = self.artifact();
         let is_own = |plugin: &str, digest: &str| plugin == own.plugin && digest == own.digest;
+        let hears_own = |one: &ComponentSubscription| {
+            is_own(&one.consumer, &one.consumer_digest) || one.source == own.plugin
+        };
         if self.connections.iter().all(|edge| {
             is_own(&edge.consumer, &edge.consumer_digest)
                 || is_own(&edge.provider, &edge.provider_digest)
-        }) {
+        }) && self.subscriptions.unwrap_or_default().iter().all(hears_own)
+        {
             Ok(())
         } else {
             Err(ComponentError::NotDeclared)
@@ -85,7 +90,7 @@ impl Plugins {
         let is_trusted = self
             .is_component_authority_trusted(install.staging.artifact.authority)
             .await?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = crate::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         let others = other_members(
             &mut tx,
@@ -120,6 +125,23 @@ impl Plugins {
         })
     }
 
+    pub async fn preview_component_subscriptions(
+        &self,
+        scope: &str,
+        staging: &ComponentStaging<'_>,
+    ) -> Result<Vec<ComponentSubscription>, ComponentError> {
+        check_scope(scope)?;
+        let mut tx = crate::transactions::begin(&self.db).await?;
+        let active = lock_scope(&mut tx, scope).await?.active_generation;
+        let plugin = staging.artifact.plugin_id;
+        let mut members = other_members(&mut tx, scope, active, plugin).await?;
+        members.push(ArtifactRef::new(plugin, staging.artifact.digest));
+        admit(&mut tx, staging).await?;
+        let found = declared_subscriptions(&mut tx, scope, &members).await?;
+        tx.rollback().await.map_err(crate::Error::from)?;
+        Ok(found)
+    }
+
     pub async fn install_component(
         &self,
         install: &ComponentInstall<'_>,
@@ -127,13 +149,16 @@ impl Plugins {
     ) -> Result<Generation, ComponentError> {
         install.check()?;
         let actor = install.staging.actor;
-        let mut tx = self.db.begin().await?;
+        let mut tx = crate::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;
         replace_grants(&mut tx, install).await?;
         replace_approvals(&mut tx, install).await?;
+        if let Some(wanted) = install.subscriptions {
+            replace_on(&mut tx, install.scope, &install.artifact(), wanted, actor).await?;
+        }
         if let Some(artwork) = install.artwork {
             replace_app_artwork(&mut tx, install.staging.artifact.plugin_id, artwork).await?;
         }

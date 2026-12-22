@@ -25,6 +25,7 @@ pub struct Release {
     pub version: &'static str,
     pub fixture: Fixture,
     pub scopes: &'static str,
+    pub sections: &'static str,
     pub assets: Vec<(&'static str, Vec<u8>)>,
 }
 
@@ -34,6 +35,7 @@ pub fn release(id: &'static str, version: &'static str, fixture: Fixture) -> Rel
         version,
         fixture,
         scopes: r#""files:read""#,
+        sections: "",
         assets: vec![("assets/icon.svg", ICON.to_vec())],
     }
 }
@@ -67,6 +69,7 @@ impl Release {
             "[names]\nen = \"App {id}\"\nde = \"Programm {id}\"\n"
         ));
         manifest.push_str(&format!("[capabilities]\nscopes = [{scopes}]\n"));
+        manifest.push_str(self.sections);
         for (path, _) in &self.assets {
             if path.ends_with(".png") {
                 manifest.push_str(&format!(
@@ -297,8 +300,19 @@ pub fn confirming(offer: &Value) -> Value {
         "permissions": each("permissions", "permission"),
         "connections": each("connections", "edge"),
         "choices": [],
+        "subscriptions": heard(offer),
         "turnOn": offer["turnsOn"],
     })
+}
+
+pub fn heard(offer: &Value) -> Vec<Value> {
+    offer["subscriptions"]
+        .as_array()
+        .expect("subscriptions")
+        .iter()
+        .filter(|view| view["isAvailable"] == true)
+        .map(|view| view["subscription"].clone())
+        .collect()
 }
 
 fn count_files(folder: &std::path::Path) -> usize {

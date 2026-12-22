@@ -65,6 +65,7 @@ impl Package {
             },
             capabilities,
             connections,
+            subscriptions: None,
             artwork: None,
             expected_revision,
             cutover: Cutover::Drain,

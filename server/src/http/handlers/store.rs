@@ -119,6 +119,7 @@ async fn offer_for(
                 .await?,
             permissions: Vec::new(),
             connections: Vec::new(),
+            subscriptions: Vec::new(),
             choices: Vec::new(),
             is_asking_for_more: false,
             turns_on: false,
