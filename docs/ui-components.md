@@ -26,6 +26,7 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Nothing there yet | `Empty`, with the action that changes it |
 | Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog`, `ConfirmDialog` |
 | Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
+| Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
 
 ## Between the apps

@@ -2337,6 +2337,17 @@ route = "/calendar"
 control = "Calendar grid"
 
 [[feature]]
+id = "calendar.share-dialog"
+area = "calendar"
+title = "Share a calendar with people and groups from a dialog, change what they may do and take the access away again"
+status = "done"
+endpoints = ["GET /calendar/calendars/{calendar}/shares", "POST /calendar/calendars/{calendar}/shares", "PUT /calendar/shares/{id}", "DELETE /calendar/shares/{id}"]
+tests = ["server/resources/e2e/calendar-views.spec.ts::a calendar is shared from its dialog, the role is changed and the access is removed again", "server/resources/js/ui/AccessDialog.test.tsx::names the owner and shows everyone with their role, each control named after its person"]
+[feature.ui]
+route = "/calendar"
+control = "Calendar options menu, Share calendar"
+
+[[feature]]
 id = "calendar.year-view"
 area = "calendar"
 title = "Overview of the whole year with a marker on every day that has events, opening the day or the month"

@@ -78,7 +78,7 @@ Severity: A blocks a daily task or looks broken, B is clumsy or unclear, C is po
     - "Link läuft ab am" is a raw date field with the English placeholder `dd.mm.yyyy` in a German UI.
     - The dialog opens empty and jumps about 55 px once content loads.
     - "Link kopieren" appears only after choosing "Jeder mit dem Link". Google always shows it at the bottom left.
-    - Place: `features/share/LinkAccess.tsx`, `AddPeople.tsx`.
+    - Place: `ui/access/LinkAccess.tsx`, `AddAccess.tsx`.
 12. **F12 Calendar has no reminder (A, Calendar).** Nothing named Erinnerung, Benachrichtigung or Alarm exists in `features/calendar` or `i18n`. There is also no per-event colour and no conferencing link. Check `crates/api` first (VALARM).
 13. **F13 Calendar editor is a nine-field form (B, Calendar).**
     - The full editor stacks nine outlined fields, where Google uses icon rows.

@@ -1,4 +1,4 @@
-import { Icon } from '@/ui/Icon'
+import { Icon } from '../Icon'
 import { UsersRoundIcon } from 'lucide-react'
 
 export function GroupBadge({ size = 32 }: { size?: number }) {

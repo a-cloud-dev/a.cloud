@@ -111,8 +111,6 @@ const BARREL_EDGES = {
   account: ['security', 'sso'],
   audit: ['admin'],
   auth: ['sso'],
-  calendar: ['share'],
-  contacts: ['share'],
   files: ['share', 'upload', 'viewer'],
   office: ['share'],
   projects: ['richtext'],
