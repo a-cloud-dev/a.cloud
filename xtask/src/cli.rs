@@ -6,6 +6,17 @@ use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--skip-wasm-size] [--skip-engines | --only-engines | --only-editor] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask wasm-size [--root <dir>]\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
+const SWITCHES: [&str; 8] = [
+    "create-admin",
+    "linux",
+    "only-editor",
+    "only-engines",
+    "release",
+    "skip-engines",
+    "skip-wasm-size",
+    "strict",
+];
+
 pub struct Args {
     pub positional: Vec<String>,
     flags: Vec<(String, Option<String>)>,
@@ -26,8 +37,10 @@ impl Args {
                     .next()
                     .ok_or_else(|| Error::new(format!("--{name} needs a value\n{USAGE}")))?;
                 flags.push((name.to_owned(), Some(value.clone())));
-            } else {
+            } else if SWITCHES.contains(&name) {
                 flags.push((name.to_owned(), None));
+            } else {
+                return Err(Error::new(format!("unknown option `--{name}`\n{USAGE}")));
             }
         }
         Ok(Self { positional, flags })
@@ -183,6 +196,12 @@ mod tests {
     #[test]
     fn a_value_flag_without_value_is_an_error() {
         assert!(Args::parse(&strings(&["--only"]), &["only"]).is_err());
+    }
+
+    #[test]
+    fn an_unknown_option_starts_nothing_and_prints_usage() {
+        let error = dispatch(&strings(&["ci", "--help"]), &mut Vec::new()).unwrap_err();
+        assert!(error.to_string().contains("usage:"));
     }
 
     #[test]

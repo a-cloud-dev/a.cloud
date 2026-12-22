@@ -33,6 +33,7 @@ pub mod office_save;
 pub mod pictures;
 pub mod places;
 pub mod project_views;
+pub mod project_work;
 pub mod public_tree;
 pub mod render;
 pub mod retention;

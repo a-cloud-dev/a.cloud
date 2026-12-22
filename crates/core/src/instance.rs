@@ -43,10 +43,6 @@ pub(crate) async fn switched_off_apps(db: &PgPool) -> Result<Vec<String>> {
     Ok(parse_apps_off(&stored.unwrap_or_default()))
 }
 
-pub(crate) async fn is_switched_off(db: &PgPool, app: &str) -> Result<bool> {
-    Ok(switched_off_apps(db).await?.iter().any(|off| off == app))
-}
-
 #[derive(Clone)]
 pub struct Instance {
     db: PgPool,
