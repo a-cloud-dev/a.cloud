@@ -23,7 +23,7 @@ fn static_spec(
     }
 }
 
-fn file_read_specs() -> Vec<ToolSpec> {
+fn specs() -> Vec<ToolSpec> {
     vec![
         static_spec(
             "search_suite",
@@ -38,20 +38,6 @@ fn file_read_specs() -> Vec<ToolSpec> {
             false,
             "Find image and photo files in Drive by name or keyword.",
             json!({"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}),
-        ),
-        static_spec(
-            "inspect_office_file",
-            "office",
-            false,
-            "Inspect a DOCX, XLSX or PPTX file by file_id and read its slides, sheets or text.",
-            json!({"type":"object","properties":{"file_id":{"type":"integer"}},"required":["file_id"]}),
-        ),
-        static_spec(
-            "render_slide_preview",
-            "office",
-            false,
-            "Render a visual preview of a PowerPoint slide (1-based slide_number).",
-            json!({"type":"object","properties":{"file_id":{"type":"integer"},"slide_number":{"type":"integer"}},"required":["file_id","slide_number"]}),
         ),
         static_spec(
             "render_visual_block",
@@ -76,21 +62,7 @@ fn file_read_specs() -> Vec<ToolSpec> {
     ]
 }
 
-fn write_specs() -> Vec<ToolSpec> {
-    vec![static_spec(
-        "add_slide_image",
-        "office",
-        true,
-        "Insert a photo from Drive (image_file_id) into a PowerPoint presentation (file_id) on slide_number.",
-        json!({"type":"object","properties":{"file_id":{"type":"integer"},"image_file_id":{"type":"integer"},"slide_number":{"type":"integer"},"caption":{"type":"string"}},"required":["file_id","image_file_id","slide_number"]}),
-    )]
-}
-
-pub static ALL_SPECS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
-    let mut specs = file_read_specs();
-    specs.extend(write_specs());
-    specs
-});
+pub static ALL_SPECS: LazyLock<Vec<ToolSpec>> = LazyLock::new(specs);
 
 pub fn render_visual_block(args: &Value) -> Result<ToolOutcome, String> {
     let title = args["title"]

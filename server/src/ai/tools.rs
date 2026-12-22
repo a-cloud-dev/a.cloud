@@ -60,7 +60,12 @@ pub fn describe_pending(
     app: &str,
     args: &Value,
 ) -> (String, String, Option<AiBlock>) {
-    let (title, summary, fields) = pending_fields(name, args);
+    let title = name.to_owned();
+    let summary = args.to_string();
+    let fields = vec![AiMetaPair {
+        label: "Tool".to_owned(),
+        value: name.to_owned(),
+    }];
     let preview = AiBlock::ActionPreview(AiActionCard {
         token: token.to_owned(),
         tool: name.to_owned(),
@@ -70,37 +75,6 @@ pub fn describe_pending(
         fields,
     });
     (title, summary, Some(preview))
-}
-
-fn pending_fields(name: &str, args: &Value) -> (String, String, Vec<AiMetaPair>) {
-    match name {
-        "add_slide_image" => {
-            let img = args["image_file_id"].as_i64().unwrap_or(0);
-            let slide = args["slide_number"].as_i64().unwrap_or(1);
-            let file = args["file_id"].as_i64().unwrap_or(0);
-            (
-                "Bild in Präsentation einfügen".to_owned(),
-                format!("Datei #{img} → Folie {slide} von Präsentation #{file}"),
-                vec![
-                    pair("Präsentation", format!("#{file}")),
-                    pair("Folie", slide.to_string()),
-                    pair("Bild", format!("#{img}")),
-                ],
-            )
-        }
-        _ => (
-            name.to_owned(),
-            args.to_string(),
-            vec![pair("Tool", name.to_owned())],
-        ),
-    }
-}
-
-fn pair(label: &str, value: String) -> AiMetaPair {
-    AiMetaPair {
-        label: label.to_owned(),
-        value,
-    }
 }
 
 pub async fn execute(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOutcome, String> {
@@ -133,9 +107,6 @@ async fn dispatch(env: &ToolEnv<'_>, name: &str, args: &Value) -> Result<ToolOut
     match name {
         "search_suite" => tools_files::search_suite(env, args).await,
         "find_photos" => tools_files::find_photos(env, args).await,
-        "inspect_office_file" => tools_files::inspect_office(env, args).await,
-        "render_slide_preview" => tools_files::render_slide(env, args).await,
-        "add_slide_image" => tools_files::add_slide_image(env, args).await,
         "render_visual_block" => tools_specs::render_visual_block(args),
         _ => Err(format!("unknown tool {name}")),
     }

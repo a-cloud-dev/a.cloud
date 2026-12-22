@@ -27,8 +27,6 @@ cargo xtask ci --changed origin/main --title "fix(ci): run checks locally"
 | `--title <title>` | check the pull request title against Conventional Commits; without it the check is NOT COVERED |
 | `--linux` | the Rust checks run in a Linux container, see below |
 | `--jobs <n>` | steps that run at once, 3 by default; steps sharing a Cargo target directory never overlap |
-| `--skip-wasm-size` | leave the wasm size budget out (NOT COVERED) |
-| `--skip-engines`, `--only-engines`, `--only-editor` | the split used by the workflows |
 
 `CARGO_BUILD_JOBS` is 5 and `CARGO_INCREMENTAL` 0 unless set otherwise. Leave at least 25 GB of disk free.
 
@@ -38,8 +36,7 @@ Without `--changed` everything runs. With it, `.github/scripts/ci-paths.py` choo
 
 - **Public Pages:** changes inside `site/` run a Chromium test at the deployed `/a.cloud/` path.
 - **Documentation:** ordinary Markdown runs only the policy checks.
-- **App:** app source and test changes run the plugin CLI checks, backend tests, the web checks and build, verification and the dependency audit. Browser editor code also triggers the real WASM checks.
-- **Engines and editor:** changes to standalone engine probes run the engine checks. Changes to the production editor also run the app, editor, engine and real WASM checks.
+- **App:** app source and test changes run the plugin CLI checks, backend tests, the web checks and build, verification and the dependency audit.
 - **Shared and unknown:** lockfiles, dependency manifests, shared libraries, Docker input, workflows and verification tools run everything. Changes in several areas run the union.
 
 Everything also runs when the base is not a commit, the classifier differs from the one at the base, or its answer is incomplete. The classifier's own test (`python3 .github/scripts/test-ci-paths.py`) is part of every run.
@@ -51,16 +48,12 @@ Everything also runs when the base is not a commit, the classifier differs from 
 | Rust | `rust-version` in `Cargo.toml` | `rustup` |
 | wasm target | | `rustup target add wasm32-unknown-unknown` |
 | cargo-deny | 0.22.3 | `cargo install --locked --version 0.22.3 --root <state>/tools cargo-deny` |
-| wasm-bindgen | 0.2.130 | `cargo install --locked --version 0.2.130 --root <state>/tools wasm-bindgen-cli` |
-| wasm-opt | binaryen version_133 | see below |
 | Node, pnpm | 24 or newer, 10.6.3 | `brew install node`, `npm install --global pnpm@10.6.3` |
 | Python | 3.11 or newer | `brew install python` |
 | Chromium | the one of the locked Playwright | `pnpm --dir server exec playwright install chromium` |
 | PostgreSQL | 17 | `brew install postgresql@17` |
 
 `<state>` is `.claude/worktrees/.local-ci` in the main checkout, shared by all git worktrees; `ACLOUD_CI_HOME` overrides it. `<state>/tools/bin` is searched first.
-
-binaryen for Apple silicon is `binaryen-version_133-arm64-macos.tar.gz` from the `version_133` release of WebAssembly/binaryen, 7810532 bytes, sha256 `ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8`. Unpack it into `<state>/binaryen` and link `wasm-opt` into `<state>/tools/bin`; the failed step prints the full command with the checksum check.
 
 ## Database
 
@@ -80,7 +73,7 @@ It listens on `127.0.0.1:5499` (user and database `acloud`, trust authentication
 cargo xtask ci --linux --changed origin/main --title "fix(ci): run checks locally"
 ```
 
-With `--linux` the Rust checks (deny, plugin CLI, format, clippy, tests, verify, and the editor and engine workspaces) run in a Linux container instead of natively, never both. Web, glue and wasm checks stay on the host. Use it on macOS for merge evidence. Their results appear as `linux: <step>`, their logs under `target/ci/linux/`.
+With `--linux` the Rust checks (deny, plugin CLI, format, clippy, tests and verify) run in a Linux container instead of natively, never both. Web checks stay on the host. Use it on macOS for merge evidence. Their results appear as `linux: <step>`, their logs under `target/ci/linux/`.
 
 The Docker engine is the one the `docker` command talks to; choose another with the `DOCKER_HOST` environment variable. The sandbox tests are only covered when its kernel has Landlock, which Docker Desktop's does not. On macOS use a Colima VM of its own, with no host directory mounted:
 
@@ -100,12 +93,12 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 To run one command in the same container, for example a failed suite:
 
 ```sh
-cargo xtask ci-linux sh -c 'cargo test -p acloud --test suite office::'
+cargo xtask ci-linux sh -c 'cargo test -p acloud --test suite files::'
 ```
 
 ## Landlock
 
-The sandboxed children (converter, extractor, renderer, editor) refuse to run without Landlock. `cargo xtask ci` asks the kernel for its Landlock ABI at run time:
+The sandboxed children (extractor, renderer) refuse to run without Landlock. `cargo xtask ci` asks the kernel for its Landlock ABI at run time:
 
 - **Present** (a usual Linux host): no switch is set, the confinement tests run, confinement counts as covered.
 - **Missing** (macOS, Docker Desktop): the server test steps (`test`, `component test`) get `ACLOUD_ALLOW_UNCONFINED=1`, the confinement tests are skipped by name, and `landlock confinement` is NOT COVERED. A green run then says nothing about confinement. An inherited `ACLOUD_ALLOW_UNCONFINED` is always removed. The product default is unchanged.

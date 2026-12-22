@@ -5,6 +5,7 @@
 ### Removed
 
 * The built-in web pages for Wiki, Projects, Calendar, Contacts, Chat, Meet and Mail. CalDAV, CardDAV, SMTP and IMAP, Matrix and LiveKit signalling stay.
+* The editors for documents, spreadsheets, presentations and PDFs, together with templates, live editing and their routes (`/office`, `/editing`), tables, binaries (`OFFICE_BINARY`, `EDITOR_BINARY`), permissions (`office.doc.*`) and the `office` network zone app. Office and PDF files open in the preview or download like any other file. Editors come back as plugins from the store.
 * The suite plugin mechanism (`scripts/suite_plugins.py`, `.suite-plugins.json`, `/suite-plugins`, the app switches `disabledApps`). The apps come back as plugins from the store.
 
 ## [0.5.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.2...v0.5.3) (2026-12-19)

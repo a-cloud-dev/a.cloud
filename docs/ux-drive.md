@@ -8,4 +8,4 @@
 | Trash | Recover or remove files | Select entries, restore or confirm permanent deletion |
 | Search and starred | Find saved content | Open results, inspect details, manage available actions |
 
-Selection remains available through the row and keyboard. Editable documents should open in their editor when opened from Drive. Menu actions should target the entry whose menu was opened, preserving a multi-selection when appropriate.
+Selection remains available through the row and keyboard. A file opened from Drive shows its preview. Menu actions should target the entry whose menu was opened, preserving a multi-selection when appropriate.

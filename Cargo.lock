@@ -29,7 +29,6 @@ dependencies = [
  "acloud-mail",
  "acloud-matrix",
  "acloud-mcp",
- "acloud-office",
  "acloud-platform",
  "acloud-plugins",
  "acloud-render",
@@ -147,14 +146,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acloud-editor-protocol"
-version = "0.5.3"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "acloud-embed"
 version = "0.5.3"
 dependencies = [
@@ -254,36 +245,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "acloud-office"
-version = "0.5.3"
-dependencies = [
- "acloud-api",
- "acloud-editor-protocol",
- "acloud-sandbox",
- "base64 0.23.1",
- "flate2",
- "image",
- "quick-xml",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "acloud-pdf"
-version = "0.5.3"
-dependencies = [
- "acloud-sandbox",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
 ]
 
 [[package]]

@@ -4,12 +4,11 @@ use acloud_core::secret::unix_now;
 use laravel::prelude::Inject;
 
 use super::unreachable::purge_unreachable;
-use crate::services::Office;
 
 const AGENT_CALL_DAYS: i64 = 90;
 const SECONDS_PER_DAY: i64 = 86_400;
 
-pub async fn sweep(cloud: Inject<Cloud>, office: Inject<Office>) -> laravel::Result<()> {
+pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     let swept = cloud
         .jobs
         .exclusive(Job::StorageSweep, false, async || {
@@ -27,8 +26,6 @@ pub async fn sweep(cloud: Inject<Cloud>, office: Inject<Office>) -> laravel::Res
         tracing::info!(blobs, uploads, locks, changes, "storage swept");
         failed = unpurged;
     }
-    let cached = office.sweep(cloud.files.blobs()).await;
-    tracing::info!(cached, "office cache swept");
     prune_records(&cloud).await?;
     if failed.is_empty() {
         return Ok(());

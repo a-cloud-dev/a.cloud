@@ -26,9 +26,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.paths.outputs.app }}
-      editor: ${{ steps.paths.outputs.editor }}
-      engines: ${{ steps.paths.outputs.engines }}
-      wasm: ${{ steps.paths.outputs.wasm }}
       pages: ${{ steps.paths.outputs.pages }}
     steps:
       - if: github.event_name == 'pull_request'
@@ -49,12 +46,12 @@ jobs:
           if [[ "$EVENT_NAME" == pull_request && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
              git show "$BASE_SHA:.github/scripts/ci-paths.py" > "$classifier" &&
              python3 "$classifier" > "$plan" &&
-             [[ "$(LC_ALL=C sort "$plan" | cut -d= -f1 | paste -sd,)" == "app,editor,engines,pages,wasm" ]] &&
-             [[ "$(grep -Ec '^(app|editor|engines|pages|wasm)=(true|false)$' "$plan")" == 5 ]]; then
+             [[ "$(LC_ALL=C sort "$plan" | cut -d= -f1 | paste -sd,)" == "app,pages" ]] &&
+             [[ "$(grep -Ec '^(app|pages)=(true|false)$' "$plan")" == 2 ]]; then
             cat "$plan" >> "$GITHUB_OUTPUT"
           else
             echo "Running all checks: not a PR or unable to verify the PR diff."
-            printf '%s\n' app=true editor=true engines=true pages=true wasm=true >> "$GITHUB_OUTPUT"
+            printf '%s\n' app=true pages=true >> "$GITHUB_OUTPUT"
           fi
 
   policy:
@@ -115,103 +112,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: server/pnpm-lock.yaml
       - name: cargo xtask ci
-        run: cargo xtask ci --skip-engines
-
-  editor:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.editor != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy
-          rustup default 1.99
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            .
-            crates/editor
-          key: editor
-          cache-on-failure: true
-      - name: Install cargo-deny
-        run: cargo install --locked --version 0.22.3 cargo-deny
-      - name: cargo xtask ci --only-editor
-        run: cargo xtask ci --only-editor
-
-  engines:
-    needs: plan
-    if: ${{ !cancelled() && needs.plan.outputs.engines != 'false' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install the Rust toolchain
-        run: |
-          rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
-          rustup default 1.99
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: |
-            .
-            crates/engines
-          key: engines
-          cache-on-failure: true
-      - name: Install cargo-deny, wasm-bindgen and binaryen
-        run: |
-          cargo install --locked --version 0.22.3 cargo-deny
-          cargo install --locked --version 0.2.130 wasm-bindgen-cli
-          curl --fail --silent --show-error --location --output /tmp/binaryen.tar.gz \
-            https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz
-          echo "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489  /tmp/binaryen.tar.gz" | sha256sum --check
-          sudo tar --extract --gzip --file /tmp/binaryen.tar.gz --directory /opt
-          echo /opt/binaryen-version_133/bin >> "$GITHUB_PATH"
-      - name: cargo xtask ci --only-engines
-        run: cargo xtask ci --only-engines
-
-  glue:
-    needs: plan
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/editor-glue.yml
-    with:
-      build-artifacts: ${{ needs.plan.outputs.wasm != 'false' }}
-
-  wasm-tests:
-    needs: [plan, glue]
-    if: ${{ !cancelled() && needs.plan.outputs.wasm != 'false' && needs.glue.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: editor-glue-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/glue
-      - name: Put the modules where the web app imports them
-        run: |
-          mkdir -p server/resources/js/generated
-          cp -R "$RUNNER_TEMP/glue/out/glue" server/resources/js/generated/editor
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.6.3
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: server/pnpm-lock.yaml
-      - name: Engine tests in the browser modules (real wasm)
-        run: |
-          pnpm --dir server install --frozen-lockfile
-          pnpm --dir server run test:wasm
-
+        run: cargo xtask ci
 
   pages:
     needs: plan
@@ -241,7 +142,7 @@ jobs:
   ci:
     name: ci
     if: always()
-    needs: [plan, policy, app, editor, engines, glue, wasm-tests, pages]
+    needs: [plan, policy, app, pages]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -251,13 +152,6 @@ jobs:
           POLICY_RESULT: ${{ needs.policy.result }}
           APP_SELECTED: ${{ needs.plan.outputs.app }}
           APP_RESULT: ${{ needs.app.result }}
-          EDITOR_SELECTED: ${{ needs.plan.outputs.editor }}
-          EDITOR_RESULT: ${{ needs.editor.result }}
-          ENGINES_SELECTED: ${{ needs.plan.outputs.engines }}
-          ENGINES_RESULT: ${{ needs.engines.result }}
-          WASM_SELECTED: ${{ needs.plan.outputs.wasm }}
-          GLUE_RESULT: ${{ needs.glue.result }}
-          WASM_RESULT: ${{ needs.wasm-tests.result }}
           PAGES_SELECTED: ${{ needs.plan.outputs.pages }}
           PAGES_RESULT: ${{ needs.pages.result }}
         run: |
@@ -276,9 +170,5 @@ jobs:
           }
           check policy true "$POLICY_RESULT"
           check app "$APP_SELECTED" "$APP_RESULT"
-          check editor "$EDITOR_SELECTED" "$EDITOR_RESULT"
-          check engines "$ENGINES_SELECTED" "$ENGINES_RESULT"
-          check glue "$WASM_SELECTED" "$GLUE_RESULT"
-          check wasm "$WASM_SELECTED" "$WASM_RESULT"
           check pages "$PAGES_SELECTED" "$PAGES_RESULT"
           exit "$status"

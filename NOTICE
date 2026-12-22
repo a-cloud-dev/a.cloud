@@ -13,21 +13,6 @@ Copyright (c) 2021 Mechiel Lukkien. Only the cases (commands and expected verdic
 were taken, rewritten against our own test client; no mox source file is part of this
 repository. Source files and commit: see the section "Ported from mox" in docs/mail.md.
 
-crates/engines: depends, unmodified, on the ArtCraft engines and the shared craft-libs, dual licensed
-under the MIT License or the Apache License, Version 2.0, Copyright (c) 2026 ArtCraft Team and
-contributors, as stated in the LICENSE-MIT, LICENSE-APACHE and NOTICE files of each repository. We use
-them under the MIT License. The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and
-are not used. The pins are the `rev` entries in crates/engines/Cargo.toml:
-  https://github.com/storytold/wordcraft  0d2bc699200f023be3fed56ebb86c69a76cd4d50
-  https://github.com/storytold/gridcraft  d7a994a35de978f65b665c9e8f7a1f7e03bbe370
-  https://github.com/storytold/deckcraft  92476e1c4eb05a5f6a1424f7d1fd01b460ee9114
-  https://github.com/storytold/pdfcraft   9744bd9cede1912687605f296463d94954346440
-  https://github.com/storytold/craft-libs c7f3ca30aba60683533097983e3a3a18eace6348 (one revision for all four)
-The engines carry third-party material of their own (fonts and data tables, among them the egui default
-fonts under OFL-1.1 and the Ubuntu Font Licence in epaint_default_fonts); their NOTICE and licenses/
-directories apply to what ships in a build. Any binary built from them needs the combined list from
-`cargo about` or the upstream LICENSES files before release.
-
 The full text of the Apache License, Version 2.0, as shipped with Tuwunel, follows.
 
 

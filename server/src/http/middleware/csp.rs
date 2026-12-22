@@ -1,56 +1,14 @@
 use laravel::http::header::{HeaderName, HeaderValue};
-use laravel::http::{Method, Next, Request, Response, middleware};
+use laravel::http::{Next, Request, Response, middleware};
 use laravel::view;
 
-use super::page_media::{PageMedia, full_load};
+use super::page_media::PageMedia;
 use crate::config::CallsConfig;
 
 const NONCE_LENGTH: usize = 32;
 pub(super) const ASSET_PREFIX: &str = "/build/assets/";
-const FONTS_PREFIX: &str = "/engine-fonts/";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const HSTS: &str = "max-age=31536000; includeSubDomains";
-const OFFICE_PAGE_PREFIX: &str = "/office/";
-const WORKER_POLICY: &str =
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
-
-fn is_office_page(path: &str) -> bool {
-    path.strip_prefix(OFFICE_PAGE_PREFIX)
-        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()))
-}
-
-fn referer_path(referer: &str) -> &str {
-    let after_scheme = referer.split_once("://").map_or(referer, |(_, rest)| rest);
-    let path = after_scheme.find('/').map_or("/", |at| &after_scheme[at..]);
-
-    path.split(['?', '#']).next().unwrap_or("/")
-}
-
-fn needs_full_load(request: &Request) -> bool {
-    if request.method() != Method::GET || request.header("x-inertia").is_none() {
-        return false;
-    }
-    let from = request
-        .header("referer")
-        .map_or(PageKind::Plain, |referer| page_kind(referer_path(referer)));
-
-    from != page_kind(request.path())
-}
-
-#[derive(PartialEq, Eq)]
-enum PageKind {
-    Plain,
-    Office,
-}
-
-fn page_kind(path: &str) -> PageKind {
-    if is_office_page(path) {
-        PageKind::Office
-    } else {
-        PageKind::Plain
-    }
-}
-
 pub(super) fn request_target(request: &Request) -> String {
     request
         .uri()
@@ -58,13 +16,7 @@ pub(super) fn request_target(request: &Request) -> String {
         .map_or_else(|| request.path().to_owned(), ToString::to_string)
 }
 
-fn page_policy(nonce: &str, path: &str, needs_media: bool) -> String {
-    let (eval, worker) = if is_office_page(path) {
-        (" 'wasm-unsafe-eval'", " worker-src 'self';")
-    } else {
-        ("", "")
-    };
-
+fn page_policy(nonce: &str, needs_media: bool) -> String {
     let (connect, media) = if needs_media {
         let sources = laravel::config().section::<CallsConfig>().connect_sources();
         (
@@ -76,43 +28,24 @@ fn page_policy(nonce: &str, path: &str, needs_media: bool) -> String {
     };
 
     format!(
-        "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'{eval}; style-src 'self' 'nonce-{nonce}'; \
+        "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'; style-src 'self' 'nonce-{nonce}'; \
          style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src {connect}; \
-         object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';{worker}{media}"
+         object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';{media}"
     )
-}
-
-fn is_script_asset(path: &str) -> bool {
-    path.starts_with(ASSET_PREFIX) && path.ends_with(".js")
-}
-
-fn is_wasm_asset(path: &str) -> bool {
-    path.starts_with(ASSET_PREFIX) && path.ends_with(".wasm")
 }
 
 #[middleware]
 pub async fn csp_headers(mut request: Request, next: Next) -> Response {
-    if needs_full_load(&request) {
-        return full_load(&request_target(&request));
-    }
     let nonce = laravel::str::random(NONCE_LENGTH);
     view::use_csp_nonce(&nonce);
     let is_https = request.is_secure() || laravel::config().app.url.starts_with("https://");
-    let path = request.path().to_owned();
     let media = PageMedia::default();
     request.extensions_mut().insert(media.clone());
 
     let mut response = next.run(request).await;
     let needs_media = media.is_needed();
-    let policy = if is_script_asset(&path) {
-        WORKER_POLICY.to_owned()
-    } else {
-        page_policy(&nonce, &path, needs_media)
-    };
+    let policy = page_policy(&nonce, needs_media);
     set_default(&mut response, "content-security-policy", &policy);
-    if is_wasm_asset(&path) && response.status().is_success() {
-        replace(&mut response, "content-type", "application/wasm");
-    }
     set_default(&mut response, "referrer-policy", "same-origin");
     let devices = if needs_media {
         "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
@@ -130,7 +63,7 @@ pub async fn csp_headers(mut request: Request, next: Next) -> Response {
 #[middleware]
 pub async fn cache_build_assets(request: Request, next: Next) -> Response {
     let path = request.path();
-    let is_immutable = path.starts_with(ASSET_PREFIX) || path.starts_with(FONTS_PREFIX);
+    let is_immutable = path.starts_with(ASSET_PREFIX);
     if let Some(response) = super::precompressed::answer(&request).await {
         return response;
     }
@@ -139,13 +72,6 @@ pub async fn cache_build_assets(request: Request, next: Next) -> Response {
         set_default(&mut response, "cache-control", IMMUTABLE);
     }
     response
-}
-
-fn replace(response: &mut Response, name: &'static str, value: &'static str) {
-    response.headers_mut().insert(
-        HeaderName::from_static(name),
-        HeaderValue::from_static(value),
-    );
 }
 
 fn set_default(response: &mut Response, name: &'static str, value: &str) {

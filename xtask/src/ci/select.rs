@@ -82,14 +82,14 @@ mod tests {
 
     #[test]
     fn a_complete_classifier_answer_is_read() {
-        let answer = "app=true\neditor=false\nengines=false\npages=true\nwasm=false\n";
+        let answer = "app=true\npages=true\n";
         assert_eq!(parse(answer).unwrap(), [Group::App, Group::Pages]);
     }
 
     #[test]
     fn an_incomplete_or_odd_answer_is_rejected() {
         assert!(parse("app=true\n").is_none());
-        assert!(parse("app=yes\neditor=false\nengines=false\npages=true\nwasm=false\n").is_none());
+        assert!(parse("app=yes\npages=true\n").is_none());
         assert!(parse("").is_none());
     }
 

@@ -642,116 +642,6 @@ route = "/account/apps"
 control = "Connected apps list shows the client"
 
 [[feature]]
-id = "office.sheet-navigation"
-area = "office"
-title = "Select cells like Google Sheets: click, shift, cmd-click, whole rows and columns, select all, arrows, cmd-arrows to the data edge, tab, enter, home, end, page keys and the name box"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::arrows move and extend, Ctrl jumps to the edge of the data", "server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::Enter and Tab walk the selection, Shift reverses", "server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::the name box jumps to a cell and to a range"]
-[feature.ui]
-route = "/office/{id}"
-control = "Spreadsheet grid and name box"
-
-[[feature]]
-id = "office.sheet-editing"
-area = "office"
-title = "Edit cells like Google Sheets: type to overwrite, F2, escape, tab and enter, delete, undo and redo, with the saved file true to what is shown"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::accept writes the edited text into the active cell and cancel leaves it as it was", "server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::accept with a move continues on the next row, like Enter", "server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::only single printable characters without Ctrl or Alt start typing", "server/resources/e2e/editor-sheet-real.spec.ts::a workbook opens through /office/{id}?core=1, a typed cell is saved through PUT /office/{id}/bytes and is in the stored file"]
-[feature.ui]
-route = "/office/{id}"
-control = "Cell editor and formula bar"
-
-[[feature]]
-id = "office.sheet-fill"
-area = "office"
-title = "Fill handle, Ctrl+D and Ctrl+R continue series and adjust formulas"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::dragging mostly down extends the rows and never shrinks the source", "server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::dragging mostly right extends the columns", "server/resources/e2e/editor-sheet.spec.ts::the fill handle extends a series and the grid scrolls with the wheel"]
-[feature.ui]
-route = "/office/{id}"
-control = "Fill handle on the selection"
-
-[[feature]]
-id = "office.sheet-formulas"
-area = "office"
-title = "Formulas calculate in a worker with the IronCalc engine, German and English function names and separators, references shift on fill and paste"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/spreadsheet.rs::editing_a_cell_recalculates_and_undo_restores_it", "server/resources/js/features/office/engine/sheetAdapter.wasm.test.ts::editing through the session recalculates, undoes and saves a workbook that opens again", "server/resources/e2e/editor-sheet-real.spec.ts::the budget opens with its formatting and a frozen header, the formula row edits and the function picker inserts"]
-[feature.ui]
-route = "/office/{id}"
-control = "Cells and formula bar"
-
-[[feature]]
-id = "office.sheet-formats"
-area = "office"
-title = "Number formats (automatic, number, percent, currency, date, time), decimals buttons, font, size, bold, italic, strike, colours, alignment and wrap from the toolbar"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/fixture.rs::the_budget_fixture_is_generated_and_opens_with_its_formatting", "server/resources/e2e/editor-sheet-real.spec.ts::the budget opens with its formatting and a frozen header, the formula row edits and the function picker inserts"]
-[feature.ui]
-route = "/office/{id}"
-control = "Toolbar of the spreadsheet editor"
-
-[[feature]]
-id = "office.sheet-structure"
-area = "office"
-title = "Insert and delete rows and columns with references that follow, sort a range, freeze rows and columns"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/spreadsheet_collab.rs::an_edit_follows_its_row_when_another_author_inserts_a_row_above", "crates/editor/host/tests/spreadsheet_collab.rs::deleting_the_row_another_author_edits_makes_the_edit_land_where_the_row_was", "server/resources/e2e/editor-sheet-real.spec.ts::two browsers edit one workbook: a typed cell reaches the other, a row inserted by one moves the cells of the other, and both end with the same stored file"]
-[feature.ui]
-route = "/office/{id}"
-control = "Insert, Data and View menus"
-
-[[feature]]
-id = "office.open"
-area = "office"
-title = "Open documents, spreadsheets, presentations and PDFs from Files, Home or search in the editor, read-only for viewers, locked and protected files and files that cannot be kept completely"
-status = "done"
-endpoints = ["GET /office/{id}"]
-tests = ["server/tests/search.rs::office_search_results_open_the_editor", "server/resources/js/features/files/openEntry.test.ts::opens %s in the office editor", "server/resources/js/features/office/engine/returnPath.test.ts::selects the file in its folder", "server/tests/office/security.rs::hostile_and_protected_files_open_read_only_and_never_save", "crates/office/tests/protection.rs::a_document_with_enforced_editing_restrictions_opens_read_only", "crates/office/tests/protection.rs::a_protected_sheet_or_workbook_opens_read_only", "crates/office/tests/protection.rs::a_sheet_with_rows_out_of_order_cannot_be_kept_and_is_refused_instead_of_rewritten", "server/tests/editing/saves.rs::a_macro_in_a_file_that_is_not_macro_enabled_opens_read_only_and_is_never_replayed", "server/tests/editing/saves.rs::a_macro_document_keeps_its_macro_through_a_checkpoint"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor page"
-
-[[feature]]
-id = "office.save"
-area = "office"
-title = "Save an edited document or spreadsheet as a version without losing anything in the file, with a conflict check"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/port/SaveController.test.ts::navigation can stop waiting when saving starts retrying", "crates/core/tests/it/drafts.rs::autosaves_of_one_person_replace_their_running_version_and_checkpoints_start_a_new_one", "crates/core/tests/it/drafts.rs::a_running_version_is_never_replaced_by_somebody_else", "crates/core/tests/it/drafts.rs::an_expired_window_and_other_writers_end_the_running_version", "crates/office/tests/roundtrip.rs::saving_unchanged_documents_keeps_every_part_byte_for_byte", "crates/office/tests/roundtrip.rs::changing_one_text_changes_nothing_else"]
-[feature.ui]
-route = "/office/{id}"
-control = "Saved state in the editor title bar"
-
-[[feature]]
-id = "office.create"
-area = "office"
-title = "Create documents, spreadsheets and presentations from scratch or from 24 bilingual templates in the current folder"
-status = "done"
-endpoints = ["POST /office"]
-tests = ["server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::editing a gallery presentation preserves its master and layouts", "server/tests/office_templates.rs::presentation_templates_have_five_reusable_layouts", "server/tests/office_templates.rs::gallery_files_open_for_editing_and_match_their_format", "server/resources/e2e/drive-journeys.spec.ts::create a file from the template gallery in its folder", "server/resources/e2e/drive-journeys.spec.ts::create a presentation, return to its folder and reopen by name", "crates/office/tests/protection.rs::blank_files_open_edit_and_save", "server/tests/office.rs::office_creation_does_not_require_a_converter_for_trusted_blank_files"]
-[feature.ui]
-route = "/files"
-control = "Document, Spreadsheet and Presentation in the New menu"
-
-[[feature]]
-id = "office.hostile-files"
-area = "office"
-title = "Zip bombs, huge or nested xml, entity expansion, path traversal and external relationships in office files are refused or kept inert"
-status = "done"
-endpoints = ["GET /office/{id}"]
-tests = ["crates/office/tests/hostile.rs::a_zip_bomb_is_refused_without_being_inflated", "crates/office/tests/hostile.rs::entity_expansion_and_doctypes_are_refused", "crates/office/tests/hostile.rs::part_names_that_escape_the_package_are_refused", "crates/office/tests/hostile.rs::external_relationships_are_never_followed_and_stay_in_the_file", "crates/office/tests/hostile.rs::the_child_process_reports_limits_and_refuses_hostile_input"]
-[feature.ui]
-route = "/office/{id}"
-control = "Read-only notice of the editor"
-
-[[feature]]
 id = "home.start"
 area = "account"
 title = "The start page Today: what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
@@ -1382,10 +1272,10 @@ control = "Search button in the header or Cmd/Ctrl+K"
 [[feature]]
 id = "shell.new-menu"
 area = "shell"
-title = "One New menu in the header: document, spreadsheet, presentation, meeting, event, contact, issue"
+title = "One New menu in the header with the entries of the open page and its apps"
 status = "done"
-endpoints = ["POST /office"]
-tests = ["server/tests/office.rs::a_document_without_a_folder_is_created_in_the_root"]
+endpoints = []
+tests = ["server/resources/js/features/shell/CreateMenu.dom.test.tsx::the header New button appears with the entries an app contributes"]
 [feature.ui]
 route = "/home"
 control = "New button in the header"
@@ -1440,7 +1330,7 @@ area = "shell"
 title = "Apps add their own entries to the global New menu (files); no per-app New buttons"
 status = "done"
 endpoints = []
-tests = ["server/tests/office.rs::a_document_without_a_folder_is_created_in_the_root"]
+tests = ["server/resources/js/features/shell/CreateMenu.dom.test.tsx::the header New button appears with the entries an app contributes", "server/resources/js/features/shell/CreateMenu.dom.test.tsx::the header offers no New button while nothing can be created"]
 [feature.ui]
 route = "/files"
 control = "New button in the header lists folder and upload entries first"
@@ -1588,323 +1478,15 @@ route = "/account/apps"
 control = "Image messages in Element"
 
 [[feature]]
-id = "office.docs-headers-footers"
-area = "office"
-title = "Edit headers and footers of a document on the page, with page numbers, a different first page and removal, saved into the DOCX header and footer parts"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/ported_features.rs::headers_and_footers_are_created_with_page_numbers_edited_and_removed"]
-[feature.ui]
-route = "/office/{id}"
-control = "Insert menu: Header, Footer, Page number"
-
-[[feature]]
-id = "office.docs-comments"
-area = "office"
-title = "Comment on text in a side panel with replies, resolve and delete, author is the current user, stored in the DOCX comments parts and readable by Word"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/ported_comments.rs::a_comment_a_reply_and_its_resolution_are_saved_in_the_comments_parts_and_read_back", "crates/editor/host/tests/ported_comments.rs::existing_comments_stay_byte_for_byte_and_can_be_replied_to", "crates/editor/host/tests/ported_comments.rs::comment_anchors_of_a_file_are_listed_with_their_ids", "crates/editor/host/tests/ported_comments.rs::comments_carry_the_display_name_of_the_user_who_made_them", "server/tests/editing/saves.rs::comments_of_two_users_are_saved_under_their_display_names"]
-[feature.ui]
-route = "/office/{id}"
-control = "Insert menu: Comment; View menu: Comments"
-
-[[feature]]
-id = "office.docs-find-replace"
-area = "office"
-title = "Find and replace in a document with match case, whole word and replace all"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor.spec.ts::find and replace opens from the toolbar, counts matches and replaces"]
-[feature.ui]
-route = "/office/{id}"
-control = "Find and replace bar (Ctrl+H)"
-
-[[feature]]
-id = "office.docs-structure"
-area = "office"
-title = "Insert tables with a size picker, merge cells, resize columns, header row, images with resize and text wrapping, word count and an outline panel in documents"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/ported_features.rs::a_picture_can_be_floated_given_a_side_and_put_back_inline", "crates/editor/host/tests/ported_features.rs::a_page_break_is_saved_as_a_page_break_run_and_reopens_as_one"]
-[feature.ui]
-route = "/office/{id}"
-control = "Insert menu: Table, Image; Tools menu: Word count; View menu: Outline"
-
-[[feature]]
-id = "office.sheet-tabs"
-area = "office"
-title = "Add, rename, delete, duplicate, reorder, colour, hide and unhide sheets from the tab bar with undo, saved to the XLSX with formulas following renames"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/spreadsheet_collab.rs::a_rename_by_another_author_redirects_later_ops_on_the_old_name", "crates/editor/host/tests/spreadsheet_collab.rs::an_op_on_a_sheet_another_author_deleted_is_dropped_on_every_replica"]
-[feature.ui]
-route = "/office/{id}"
-control = "Sheet tab bar: plus, all sheets menu, tab context menu and chevron"
-
-[[feature]]
-id = "office.slides-shapes"
-area = "office"
-title = "Insert text boxes, rectangles, ellipses, lines, arrows and images; move, resize, rotate with handles, snap to guides and grid"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a selected shape is resized from its handles and rotated by a quarter turn", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a text box is drawn on the slide after arming the tool in the Insert tab"]
-[feature.ui]
-route = "/office/{id}"
-control = "Insert menu and toolbar; selection handles on the canvas"
-
-[[feature]]
-id = "office.slides-text"
-area = "office"
-title = "Edit text in boxes: bold, italic, underline, size, colour, alignment and bullet lists"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a pptx opens in the presentation editor by default, a slide text is edited in place, saved and still there after a reload"]
-[feature.ui]
-route = "/office/{id}"
-control = "Double click a text box; Format menu and toolbar"
-
-[[feature]]
-id = "office.slides-history"
-area = "office"
-title = "Undo and redo of slide edits, one drag is one step, ids of new slides map to the saved file"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/presentation.rs::editing_text_changes_the_revision_and_undo_restores_it"]
-[feature.ui]
-route = "/office/{id}"
-control = "Undo and Redo in the toolbar and Edit menu"
-
-[[feature]]
-id = "office.slides-present"
-area = "office"
-title = "Present mode in full screen with arrow keys, space, page keys, escape and a slide counter; read-only phone view with swipe"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor-deck-quartalsbericht.spec.ts::the slide show runs from the View tab, arrow keys move through the slides and escape leaves"]
-[feature.ui]
-route = "/office/{id}"
-control = "Present from the toolbar, navigate and exit from the slide show"
-
-[[feature]]
-id = "office.slides-access"
-area = "office"
-title = "A viewer cannot save a presentation and a stranger cannot open it"
-status = "done"
-endpoints = ["POST /editing/{id}/ops"]
-tests = ["server/tests/editing.rs::strangers_get_404_on_every_editing_route", "server/tests/editing.rs::two_editors_converge_through_the_stream_and_a_viewer_cannot_submit"]
-[feature.ui]
-route = "/office/{id}"
-control = "Share dialog roles"
-
-[[feature]]
-id = "office.csp-nonce"
-area = "office"
+id = "ui.csp-nonce"
+area = "shell"
 title = "Dialogs and toasts do not violate the style content security policy"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet", "server/resources/e2e/office-shell.spec.ts::the share dialog, the version history and the command palette open without a content security policy violation"]
+tests = ["server/resources/js/ui/hooks/csp.test.ts::exposes the page nonce to libraries that inject style elements, such as the Radix scroll lock", "server/resources/js/ui/hooks/sonnerStylesheet.test.ts::the installed sonner no longer injects an inline stylesheet"]
 [feature.ui]
-route = "/office/{id}"
-control = "Any dialog of the editors"
-
-[[feature]]
-id = "office.shortcuts-dialog"
-area = "office"
-title = "Keyboard shortcuts dialog from Ctrl+/ and the Help menu"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/shell/ShortcutsDialog.test.ts::lists only commands with a handler and a shortcut, split into general and editor groups"]
-[feature.ui]
-route = "/office/{id}"
-control = "Help menu, Keyboard shortcuts"
-
-[[feature]]
-id = "office.menubar-keys"
-area = "office"
-title = "F10 and Alt reach the menu bar, Escape returns to the editor"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/hooks/menuBarKeys.test.ts::F10 alone reaches the menu bar"]
-[feature.ui]
-route = "/office/{id}"
-control = "Menu bar"
-
-[[feature]]
-id = "office.versions-dialog"
-area = "office"
-title = "Version history with loading, error, empty states and confirmed restore"
-status = "done"
-endpoints = ["GET /files/{id}/versions", "POST /versions/{id}/restore"]
-tests = ["server/resources/e2e/office-shell.spec.ts::the version history shows its load error with a retry, and an empty history"]
-[feature.ui]
-route = "/office/{id}"
-control = "Header, Version history"
-
-[[feature]]
-id = "office.phone-shell"
-area = "office"
-title = "The editor header and ribbon fit a 390 px phone"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/office-shell.spec.ts::the editor fits 390 px"]
-[feature.ui]
-route = "/office/{id}"
-control = "Header and toolbar on phones"
-
-[[feature]]
-id = "editing.sequencer"
-area = "editing"
-title = "Editing commands of every file type are ordered, stored and replayed from a gap-free per-file log"
-status = "done"
-endpoints = ["POST /editing/{id}/ops"]
-tests = ["crates/core/tests/it/editing.rs::concurrent_submits_get_unique_gap_free_seqs", "crates/core/tests/it/editing.rs::two_clients_converge_on_the_server_order", "crates/core/tests/it/editing.rs::retries_are_idempotent_and_catch_up_replays_only_the_missed_ops", "crates/core/tests/it/editing.rs::an_external_write_resets_the_epoch_and_clears_the_log", "crates/core/tests/it/editing_more.rs::size_batch_depth_and_command_limits_are_enforced", "crates/core/tests/it/editing_more.rs::the_rate_per_user_and_the_log_length_are_limited", "server/tests/editing/more.rs::limits_answer_413_422_and_429_with_a_retry_hint"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editing commands (no direct control, driven by editors)"
-
-[[feature]]
-id = "editing.live-stream"
-area = "editing"
-title = "Live editing stream per file with catch-up from a sequence number and fan-out across replicas"
-status = "done"
-endpoints = ["GET /editing/{id}/stream"]
-tests = ["server/tests/editing.rs::two_editors_converge_through_the_stream_and_a_viewer_cannot_submit", "server/tests/editing/more.rs::reconnecting_with_since_replays_the_missed_ops_and_a_stale_epoch_resets", "crates/core/tests/it/editing_more.rs::two_replicas_deliver_the_same_ops", "server/resources/js/features/collab/client.wasm.test.ts::keeps changes while offline and sends them after reconnecting with since"]
-[feature.ui]
-route = "/office/{id}"
-control = "Connection status chip"
-
-[[feature]]
-id = "editing.access"
-area = "editing"
-title = "Editing follows the file permissions on every request: viewers cannot submit, strangers get 404, revoked shares close the stream"
-status = "done"
-endpoints = ["GET /editing/{id}/stream", "POST /editing/{id}/ops", "POST /editing/{id}/presence", "PUT /editing/{id}/checkpoint"]
-tests = ["crates/core/tests/it/editing.rs::viewers_cannot_submit_and_strangers_see_nothing", "crates/core/tests/it/editing.rs::a_revoked_share_stops_access_and_announces_itself", "server/tests/editing.rs::strangers_get_404_on_every_editing_route", "server/tests/editing/more.rs::a_revoked_share_closes_the_stream_and_rejects_ops", "server/tests/editing/more.rs::an_edit_share_downgraded_to_view_sends_a_role_event"]
-[feature.ui]
-route = "/office/{id}"
-control = "View-only banner and revoked state"
-
-[[feature]]
-id = "editing.presence"
-area = "editing"
-title = "Who is in a file: avatars, server-set name and colour, focus ranges, expiry"
-status = "done"
-endpoints = ["POST /editing/{id}/presence"]
-tests = ["crates/core/tests/it/editing_more.rs::presence_is_per_file_server_named_and_capped", "server/resources/js/features/collab/client.wasm.test.ts::converges two clients through the server"]
-[feature.ui]
-route = "/office/{id}"
-control = "Presence avatar stack"
-
-[[feature]]
-id = "editing.checkpoint"
-area = "editing"
-title = "A produced file version is attached to a log position and moves the log base"
-status = "done"
-endpoints = ["PUT /editing/{id}/checkpoint"]
-tests = ["crates/core/tests/it/editing_more.rs::a_checkpoint_moves_the_base_and_keeps_late_reconnects_possible", "server/tests/editing/more.rs::a_checkpoint_stores_a_file_version_and_moves_the_log_base"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, driven by the editor checkpoint"
-
-[[feature]]
-id = "editing.client-rebase"
-area = "editing"
-title = "Clients undo pending commands, apply remote ones and reapply, and converge under any interleaving"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/collab/outbox.wasm.test.ts::converges to the serial replay of the log under random interleavings", "server/resources/js/features/collab/client.wasm.test.ts::refuses edits when the role is view and shows revocation", "server/resources/js/features/collab/client.wasm.test.ts::reports a reset and stops reconnecting"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor canvas"
-
-[[feature]]
-id = "editing.engine-document"
-area = "editing"
-title = "A document opens and is edited in the browser by the wordcraft engine through one command interface, behind ?core=1"
-status = "done"
-endpoints = ["PUT /office/{id}/bytes"]
-tests = ["crates/editor/host/tests/document.rs::typing_changes_the_revision_and_undo_restores_it", "crates/editor/host/tests/document.rs::the_same_commands_on_the_same_file_give_the_same_document", "crates/editor/host/tests/document.rs::refuses_file_and_path_commands", "server/resources/js/ui/editor/engine/session.wasm.test.ts::typing, undo and redo go through run and keep the history depth"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor canvas, menus and toolbar generated from the command list"
-
-[[feature]]
-id = "editing.engine-document-save"
-area = "editing"
-title = "The engine writes the file in the browser and the server stores it as a version only after the sandboxed converter child opened it"
-status = "done"
-endpoints = ["PUT /office/{id}/bytes"]
-tests = ["server/tests/office/bytes.rs::bytes_written_by_the_browser_engine_become_a_version_only_when_the_converter_opens_them", "server/tests/office/bytes.rs::a_stranger_cannot_write_bytes_into_somebody_elses_file"]
-[feature.ui]
-route = "/office/{id}"
-control = "Save indicator"
-
-[[feature]]
-id = "editor.engine-open-save"
-area = "office"
-title = "Open a document on the document engine behind ?core=1, type on the page canvas and save it through PUT /office/{id}/bytes, with the saved file and a reload showing the change"
-status = "done"
-endpoints = ["GET /office/{id}", "PUT /office/{id}/bytes", "GET /files/{id}/content"]
-tests = ["server/resources/e2e/editor.spec.ts::open, type, see it on the canvas, save through PUT /office/{id}/bytes and find it in the saved file"]
-[feature.ui]
-route = "/office/{id}"
-control = "Page canvas of the document editor"
-
-[[feature]]
-id = "editor.input"
-area = "office"
-title = "Typing, IME composition with the preedit shown at the caret, keyboard shortcuts from the engine commands, copy, cut and paste of text and HTML, read-only refusal"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/editor/input/inputController.wasm.test.ts::typed text lands in the document and counts as words", "server/resources/js/ui/editor/input/inputController.wasm.test.ts::IME: nothing reaches the engine until the composition ends, then the committed text is inserted once", "server/resources/js/ui/editor/input/inputController.wasm.test.ts::clipboard shortcuts are left to the browser so that it fires copy, cut and paste events", "server/resources/js/ui/editor/input/inputController.wasm.test.ts::a read-only editor refuses typing, cutting and pasting but still copies", "server/resources/e2e/editor.spec.ts::IME composition shows the preedit text, commits once and undo takes it back in one step", "server/resources/e2e/editor.spec.ts::drag selects text, copy gives text and html, cut removes it and paste inserts text and html"]
-[feature.ui]
-route = "/office/{id}"
-control = "Hidden text input of the page canvas"
-
-[[feature]]
-id = "editor.selection"
-area = "office"
-title = "Click, shift click, drag, double click for a word and triple click for a paragraph place the caret and paint the selection on the page"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/editor/input/inputController.wasm.test.ts::click places the caret, double click selects a word, triple click a paragraph, drag extends", "server/resources/e2e/editor.spec.ts::double and triple click select a word and a paragraph, shift+arrows extend, the toolbar shows bold"]
-[feature.ui]
-route = "/office/{id}"
-control = "Caret and selection on the page canvas"
-
-[[feature]]
-id = "editor.commands"
-area = "office"
-title = "Menus, toolbar, context menu and command palette (Ctrl or Cmd K) generated from the commands of the engine, with shortcuts, checked state at the selection and read-only blocking"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::commands that need parameters stay out of menus, optional ones stay in", "server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::the tabs follow the adapter, with Home before Insert, each with groups of runnable commands", "server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::read only blocks every command that changes the document and keeps the others", "server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::the palette ranks exact labels first, shows shortcuts, groups by tab and opens panels for find", "server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::the checked state of the toolbar comes from the engine state at the selection", "server/resources/e2e/editor.spec.ts::the command palette opens with the shortcut and finds commands by label, the menus come from the engine"]
-[feature.ui]
-route = "/office/{id}"
-control = "Menu bar, toolbar and Commands button of the new editor"
-
-[[feature]]
-id = "editor.viewport"
-area = "office"
-title = "Only the visible strips of the visible pages are rendered, repainted caret strip first after a change, with zoom, page indicator, word count and fast typing on long documents"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/editor/viewport/layout.test.ts::only the pages near the viewport are returned, even in a 300 page document", "server/resources/js/ui/editor/viewport/layout.test.ts::strips cover only the visible band of a page, aligned to the strip grid", "server/resources/js/ui/editor/viewport/TilePainter.wasm.test.ts::a strip is painted once and not again until the document changes", "server/resources/js/ui/editor/viewport/TilePainter.wasm.test.ts::selection changes do not repaint, content changes repaint the strip with the caret first", "server/resources/js/ui/editor/viewport/TilePainter.wasm.test.ts::typing latency on a long document: command, relayout and the repaint of the strips in view", "server/resources/js/ui/editor/viewport/TilePainter.wasm.test.ts::a change on a late page repaints only that page and the ones after it, the earlier pages keep their pixels", "server/resources/js/ui/editor/engine/session.wasm.test.ts::a change reports the first dirty page once, selection moves report none", "server/resources/js/ui/editor/engine/session.wasm.test.ts::query reads engine state without notifying, changing the view or the history", "server/resources/js/ui/editor/engine/session.wasm.test.ts::a window query is fetched once, cached for synchronous reads and refreshed after every change", "server/resources/js/ui/editor/engine/session.wasm.test.ts::prepare rewrites the parameters of local commands before they run", "server/resources/e2e/editor.spec.ts::only the visible strips of a long document are in the page and typing stays quick"]
-[feature.ui]
-route = "/office/{id}"
-control = "Status bar of the new editor"
-
-[[feature]]
-id = "editor.document-tools"
-area = "office"
-title = "Ruler with draggable margins, paragraph style picker, font size stepper and find and replace panel of the document editor"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor.spec.ts::the ruler shows the margins and drags them, the style picker and the font size follow the paragraph", "server/resources/e2e/editor.spec.ts::find and replace opens from the toolbar, counts matches and replaces"]
-[feature.ui]
-route = "/office/{id}"
-control = "Ruler, style picker and find panel of the new editor"
+route = "/files"
+control = "Any dialog or toast"
 
 [[feature]]
 id = "admin.settings"
@@ -2063,10 +1645,10 @@ control = "Rules list"
 [[feature]]
 id = "iam.coverage"
 area = "admin"
-title = "The explainer covers files, office, calendars and contacts and matches the real check"
+title = "The explainer covers files, calendars and contacts and matches the real check"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/coverage.rs::file_and_office_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::calendar_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
+tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::calendar_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can X do Y on Z, Who can access Z"
@@ -2081,226 +1663,6 @@ tests = ["crates/core/tests/iam/lens.rs::listings_and_lookups_show_what_the_rule
 [feature.ui]
 route = "/files"
 control = "Row menu and toolbar: buttons the rules forbid are hidden"
-
-[[feature]]
-id = "editing.anchored-ops"
-area = "editing"
-title = "Document operations carry the author's selection and replicas map it through concurrent edits, so replays converge to the same bytes"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/collab.rs::two_inserts_at_the_same_offset_keep_commit_order", "crates/editor/host/tests/collab.rs::a_range_delete_and_typing_inside_it_converge_in_both_orders", "crates/editor/host/tests/collab.rs::a_row_insert_and_an_edit_in_a_cell_below_converge_and_the_edit_follows_its_row", "crates/editor/host/tests/collab.rs::a_new_paragraph_before_an_edit_shifts_the_edit_with_its_paragraph"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor canvas"
-
-[[feature]]
-id = "editing.checkpoint-replay"
-area = "editing"
-title = "A checkpoint is produced by replaying the log in the sandboxed editor child on the original file and merging into the original package"
-status = "done"
-endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["server/tests/editing/replay.rs::two_clients_replay_to_one_checkpoint_that_keeps_the_original_package", "server/tests/editing/replay_kinds.rs::a_workbook_checkpoint_replays_both_authors_on_the_original_package", "server/tests/editing/replay.rs::a_viewer_cannot_replay_and_a_stranger_gets_nothing"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, driven by the editor checkpoint"
-
-[[feature]]
-id = "editor.spreadsheet"
-area = "editing"
-title = "Spreadsheets open on the gridcraft engine in the browser: cell grid with sheet tabs, formula bar and name box, selection and keyboard, typing into cells, fill handle, freeze panes, number formats and the engine's commands in menus and palette"
-status = "done"
-endpoints = ["GET /office/{id}"]
-tests = ["crates/editor/host/tests/spreadsheet.rs::opens_a_workbook_and_the_view_reports_cells_formulas_and_selection", "crates/editor/host/tests/spreadsheet.rs::editing_a_cell_recalculates_and_undo_restores_it", "crates/editor/host/tests/spreadsheet.rs::frozen_rows_and_columns_stay_in_the_window_while_the_scroll_position_moves", "crates/editor/host/tests/spreadsheet.rs::the_xlsx_corpus_opens_edits_saves_and_merges_without_losing_a_part", "server/resources/js/features/office/engine/sheetAdapter.wasm.test.ts::the toolbar state follows the style of the active cell", "server/resources/js/features/office/engine/adapters/spreadsheet/GridBody.wasm.test.tsx::headers, values, bold, selection and freeze lines", "server/resources/js/features/office/engine/adapters/spreadsheet/model.test.ts::the active cell is brought into view from either side but frozen lines stay put", "server/resources/e2e/editor-sheet.spec.ts::a real workbook opens, edits through the grid and the formula bar, and saves bytes that open again", "server/resources/e2e/editor-sheet.spec.ts::the status bar shows the sheet and statistics of the selection, and the zoom control scales the grid", "server/resources/js/features/office/engine/adapters/spreadsheet/Status.wasm.test.tsx::shows the sheet, the selection and count, sum and average of the numbers in it", "server/resources/e2e/editor-sheet.spec.ts::the fill handle extends a series and the grid scrolls with the wheel", "server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::the name box jumps to a cell and to a range", "server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::accept writes the edited text into the active cell and cancel leaves it as it was", "server/resources/js/features/office/engine/adapters/spreadsheet/edit.wasm.test.ts::the function picker starts a formula or continues the one being typed", "crates/editor/host/tests/fixture.rs::the_budget_fixture_is_generated_and_opens_with_its_formatting", "crates/editor/host/tests/spreadsheet_collab.rs::a_pending_edit_is_applied_rewound_and_replayed_after_a_remote_edit", "server/resources/e2e/editor-sheet-real.spec.ts::the budget opens with its formatting and a frozen header, the formula row edits and the function picker inserts", "server/resources/e2e/editor-sheet-real.spec.ts::a workbook opens through /office/{id}?core=1, a typed cell is saved through PUT /office/{id}/bytes and is in the stored file"]
-[feature.ui]
-route = "/office/{id}"
-control = "Cell grid, formula bar and sheet tabs of the spreadsheet editor"
-
-[[feature]]
-id = "editor.spreadsheet-collab"
-area = "editing"
-title = "Spreadsheet edits are collaboration operations: every command is classed anchored, exclusive or local, anchors follow concurrent row, column and sheet changes, and replicas replaying the same log save identical bytes"
-status = "done"
-endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["crates/editor/host/tests/spreadsheet_collab.rs::two_replicas_replaying_the_same_ops_save_identical_bytes", "crates/editor/host/tests/spreadsheet_collab.rs::an_edit_follows_its_row_when_another_author_inserts_a_row_above", "crates/editor/host/tests/spreadsheet_collab.rs::a_selection_anchored_format_follows_a_column_insert_before_it", "crates/editor/host/tests/spreadsheet_collab.rs::deleting_the_row_another_author_edits_makes_the_edit_land_where_the_row_was", "crates/editor/host/tests/spreadsheet_collab.rs::a_rename_by_another_author_redirects_later_ops_on_the_old_name", "crates/editor/host/tests/spreadsheet_collab.rs::an_op_on_a_sheet_another_author_deleted_is_dropped_on_every_replica", "crates/editor/host/tests/spreadsheet.rs::the_registry_classes_every_command"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, driven by the editor session"
-
-[[feature]]
-id = "editor.i18n"
-area = "office"
-title = "Every command, group and tab of the new editor and its find panel, status and ruler are translated into English and German, with plural word counts"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/labels.wasm.test.ts::every command the menus and the palette can show has an english and a german label", "server/resources/js/features/office/engine/labels.wasm.test.ts::plurals, page indicator and tabs follow the locale", "server/resources/js/features/office/engine/labels.wasm.test.ts::the german menu and palette show german names", "server/resources/e2e/editor.spec.ts::the editor follows the german locale: tabs, commands, status with plurals and the app header"]
-[feature.ui]
-route = "/office/{id}"
-control = "Ribbon, status bar and header of the new editor in German"
-
-[[feature]]
-id = "editor.ribbon"
-area = "office"
-title = "Ribbon with a tab per area, the commands of each group as icon buttons and a group menu for the rest, quick undo, redo and find, and the app header with back, rename, star, save state, presence, Commands, Download, version history and Share"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/office/engine/adapters/document/adapter.wasm.test.ts::the tabs follow the adapter, with Home before Insert, each with groups of runnable commands", "server/resources/e2e/editor.spec.ts::the command palette opens with the shortcut and finds commands by label, the menus come from the engine", "server/resources/e2e/editor.spec.ts::the editor follows the german locale: tabs, commands, status with plurals and the app header", "server/resources/e2e/editor.spec.ts::the ribbon never runs off the edge at 1440, 1280 and 1024, on every tab"]
-[feature.ui]
-route = "/office/{id}"
-control = "Ribbon and header of the new editor"
-
-[[feature]]
-id = "editing.exclusive-lock"
-area = "editing"
-title = "A short document lock lets a client run an exclusive command while every other editor waits; it expires and is released when the connection leaves"
-status = "done"
-endpoints = ["POST /editing/{id}/lock", "DELETE /editing/{id}/lock"]
-tests = ["crates/core/tests/it/editing_locks.rs::a_lock_makes_everybody_else_wait_and_its_owner_edit", "crates/core/tests/it/editing_locks.rs::a_lock_expires_and_is_released_when_its_connection_leaves", "crates/core/tests/it/editing_locks.rs::viewers_and_strangers_cannot_lock", "server/tests/editing/replay.rs::an_exclusive_lock_makes_other_editors_wait_until_it_is_released"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, taken by the editor around exclusive commands"
-
-[[feature]]
-id = "editing.collab-classes"
-area = "editing"
-title = "Every document command is classified anchored, exclusive or local, and the table is checked against the registry"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/document.rs::every_command_has_a_collaboration_class_and_the_table_in_the_docs_matches"]
-[feature.ui]
-route = "/office/{id}"
-control = "Toolbar and menus (commands the class forbids are disabled in collaboration)"
-
-[[feature]]
-id = "editor.presentation"
-area = "editing"
-title = "Presentations open on the deckcraft engine in the browser: slide rail with thumbnails, slide canvas drawn by the engine, selecting, moving and deleting shapes, editing a shape's text and the speaker notes, adding, duplicating and deleting slides"
-status = "done"
-endpoints = ["GET /office/{id}"]
-tests = ["crates/editor/host/tests/presentation.rs::opens_a_deck_and_the_view_lists_slides_shapes_and_notes", "crates/editor/host/tests/presentation.rs::a_slide_renders_to_pixels_at_the_requested_scale", "crates/editor/host/tests/presentation.rs::editing_text_changes_the_revision_and_undo_restores_it", "crates/editor/host/tests/presentation.rs::selecting_shapes_by_id_shows_their_boxes_in_the_view", "crates/editor/host/tests/presentation.rs::the_pptx_corpus_opens_renders_edits_saves_and_merges_without_losing_a_part", "server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::every command the menus and the palette show has an english and a german label", "server/resources/js/features/office/engine/adapters/presentation/model.test.ts::the topmost visible shape under the point wins and empty space hits nothing", "server/resources/e2e/editor-deck.spec.ts::a real deck opens with its slides in the rail, adds a slide, edits notes and a shape, and saves bytes that open again", "server/resources/e2e/editor-deck.spec.ts::clicking a shape selects it, double click edits its text, arrow keys move it and delete removes it", "server/resources/e2e/editor-deck-real.spec.ts::a deck opens through /office/{id}?core=1, a new slide is saved through PUT /office/{id}/bytes and is there after a reload", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::slides are reordered by drag in the rail and the context menu hides and deletes a slide", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::below 768 px the slide rail moves into a sheet opened from the ribbon", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a pptx opens in the presentation editor by default, a slide text is edited in place, saved and still there after a reload", "server/resources/js/features/office/engine/adapters/presentation/showModel.test.ts::hidden slides are skipped in both directions and the ends stay put", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::the slide show runs from the View tab, arrow keys move through the slides and escape leaves", "server/resources/js/features/office/engine/adapters/presentation/resizeModel.test.ts::the west and north handles keep the opposite edge where it is", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a selected shape is resized from its handles and rotated by a quarter turn", "server/resources/js/features/office/engine/adapters/presentation/drawModel.test.ts::any drag direction gives the same positive rectangle", "server/resources/e2e/editor-deck-quartalsbericht.spec.ts::a text box is drawn on the slide after arming the tool in the Insert tab"]
-[feature.ui]
-route = "/office/{id}"
-control = "Slide rail and slide canvas of the presentation editor"
-
-[[feature]]
-id = "editor.presentation-collab"
-area = "editing"
-title = "Presentation edits are collaboration operations anchored to slide and shape ids, structural slide commands are exclusive, and a checkpoint replays the log of a deck on the original package"
-status = "done"
-endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["crates/editor/host/tests/presentation_collab.rs::two_replicas_replaying_the_same_ops_save_identical_bytes", "crates/editor/host/tests/presentation_collab.rs::an_edit_follows_its_slide_when_another_author_inserts_or_moves_slides_before_it", "crates/editor/host/tests/presentation_collab.rs::an_op_on_a_slide_another_author_deleted_is_dropped_on_every_replica", "crates/editor/host/tests/presentation_collab.rs::the_table_of_collaboration_classes_in_the_docs_matches_the_registry", "server/tests/editing/replay_kinds.rs::a_deck_checkpoint_replays_both_authors_on_the_original_package", "crates/editor/host/tests/presentation_collab.rs::a_pending_edit_is_rewound_for_a_concurrent_commit_and_ends_identical_to_the_committed_replica"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, driven by the editor session"
-
-[[feature]]
-id = "editor.worker"
-area = "office"
-title = "The document engine runs in a Web Worker behind an asynchronous session, so typing never blocks the page and old pixels stay until the new strips arrive"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/editor/input/inputController.wasm.test.ts::typed text lands in the document and counts as words", "server/resources/js/ui/editor/viewport/TilePainter.wasm.test.ts::typing latency on a long document: command, relayout and the repaint of the strips in view", "server/resources/e2e/editor.spec.ts::only the visible strips of a long document are in the page and typing stays quick"]
-[feature.ui]
-route = "/office/{id}"
-control = "Page canvas of the document editor"
-
-[[feature]]
-id = "editing.optimistic-ops"
-area = "editing"
-title = "Unacknowledged local edits are applied on top of committed state and rewound and re-applied around concurrent commits"
-status = "done"
-endpoints = []
-tests = ["crates/editor/host/tests/collab.rs::a_pending_edit_is_rewound_for_a_concurrent_commit_and_ends_identical_to_the_committed_replica", "crates/editor/host/tests/collab.rs::three_pending_edits_survive_repeated_rewinds_and_match_the_committed_replica", "crates/editor/host/tests/collab.rs::rewinding_with_nothing_pending_changes_nothing", "server/resources/js/features/office/engine/worker.wasm.test.ts::pending edits are rewound for a concurrent commit and re-applied, and a rewind with nothing pending is a no-op"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, used by the editor while the author types"
-
-[[feature]]
-id = "editor.collab"
-area = "office"
-title = "Several people edit one document at once: local edits show at once and are sent as anchored operations, committed operations are applied in log order, exclusive commands take the document lock, local-only edits are disabled, autocorrect is off, and the file is saved by the server replay checkpoint"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/features/collab/outbox.wasm.test.ts::concurrent inserts at the same offset converge in commit order, and each author sees its own text at once", "server/resources/js/features/collab/outbox.wasm.test.ts::keeps a local edit on screen while remote ops arrive and orders it after them", "server/resources/js/features/collab/outbox.wasm.test.ts::a local edit and an incoming commit that overlap in time are applied one after the other", "server/resources/js/features/collab/outbox.wasm.test.ts::a selection made while an edit is pending survives the acknowledgement of that edit", "server/resources/js/features/collab/client.wasm.test.ts::converges two clients through the server", "server/resources/js/features/collab/client.wasm.test.ts::an exclusive command waits while somebody else holds the lock, then runs and releases", "server/resources/js/features/collab/client.wasm.test.ts::a viewer cannot submit", "server/resources/e2e/editor.spec.ts::open, type, see it on the canvas, save through PUT /office/{id}/bytes and find it in the saved file", "server/resources/e2e/editor-collab.spec.ts::two users and two tabs of one user type at the same place at once, every replica and the saved file agree, also after a reload"]
-[feature.ui]
-route = "/office/{id}"
-control = "Page canvas of the document editor"
-
-[[feature]]
-id = "editing.engine-corpus"
-area = "editing"
-title = "Every corpus document opens, takes an edit and is saved through the engine and the merge save with its package, media, tables, headers, comments and page setup intact, and hostile files are refused"
-status = "done"
-endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["crates/editor/host/tests/corpus.rs::every_corpus_document_keeps_its_package_through_open_edit_and_merge_save", "crates/editor/host/tests/hostile.rs::part_names_that_escape_the_package_are_not_written_out", "crates/editor/host/tests/hostile.rs::a_document_with_enforced_editing_restrictions_is_not_editable"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, the guarantee behind every save of a document"
-
-[[feature]]
-id = "office.docs-table-borders"
-area = "office"
-title = "Set the borders of a table on the engine: all, outside, inside or one side, with width and colour, and remove them"
-status = "done"
-endpoints = ["POST /editing/{id}/ops"]
-tests = ["crates/editor/host/tests/ported_features.rs::table_borders_change_only_the_requested_side_and_none_removes_them"]
-[feature.ui]
-route = "/office/{id}"
-control = "Table design menu: Borders"
-
-[[feature]]
-id = "office.docs-lists"
-area = "office"
-title = "Numbered lists keep their start value, consecutive items form one list and a restart makes a separate list, saved into the numbering part"
-status = "done"
-endpoints = ["POST /editing/{id}/ops"]
-tests = ["crates/editor/host/tests/ported_features.rs::a_new_list_keeps_its_start_value_and_a_restart_makes_a_separate_list"]
-[feature.ui]
-route = "/office/{id}"
-control = "Format menu: Numbering"
-
-[[feature]]
-id = "editor.alone-shared"
-area = "office"
-title = "Alone a user edits directly with working undo and saves bytes; when somebody else joins the editor flushes and edits through the shared log with undo off and a hint, and when the last other person leaves it checkpoints and returns to direct edits"
-status = "done"
-endpoints = []
-tests = ["server/resources/e2e/editor-collab.spec.ts::alone a user edits directly and undoes, a second person switches both to shared editing, and when they leave the first undoes again", "server/resources/js/features/collab/client.wasm.test.ts::rebasing after a save of one own reconnects on the saved revision and an edit made meanwhile is sent exactly once"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor: edit alone, then share the document with a second person"
-
-[[feature]]
-id = "editor.pdf"
-area = "editing"
-title = "PDFs open on the pdfcraft engine in the browser: page thumbnail rail with reorder, rotate, delete and insert from another PDF, continuous page view with tiles, text select, copy and search, highlight, underline, strike through, sticky note, free text, ink and shapes, AcroForm fill, extract pages, redaction that removes the covered content, and a status bar with Seite n von m"
-status = "done"
-endpoints = ["GET /office/{id}", "PUT /office/{id}/bytes"]
-tests = ["crates/editor/host/tests/pdf.rs::a_generated_pdf_opens_with_pages_commands_and_state", "crates/editor/host/tests/pdf.rs::a_tile_has_ink_on_a_white_page", "crates/editor/host/tests/pdf.rs::search_finds_text_steps_and_clears", "crates/editor/host/tests/pdf.rs::a_selection_is_copied_as_text", "crates/editor/host/tests/pdf.rs::comments_appear_in_the_view_and_survive_a_reopen", "crates/editor/host/tests/pdf.rs::a_filled_form_field_survives_save_and_reopen", "crates/editor/host/tests/pdf.rs::page_operations_rotate_insert_move_delete_and_extract", "crates/editor/host/tests/pdf.rs::undo_and_redo_restore_the_document", "crates/editor/host/tests/pdf.rs::applied_redaction_removes_the_text_from_the_saved_file", "crates/editor/host/tests/pdf.rs::hostile_bytes_and_foreign_commands_are_refused", "server/resources/js/features/office/engine/pdfAdapter.test.ts::the ribbon has the five tabs of the pdf editor and hides commands that need parameters", "server/resources/js/features/office/engine/pdfAdapter.test.ts::filling a field commits the stamped params and the value is in the view", "server/resources/js/features/office/engine/pdfAdapter.test.ts::page commands default to the selected pages and the page count follows", "server/resources/js/features/office/engine/pdfLabels.test.ts::every command id has an english and a german label, and the tabs and groups are german", "server/resources/e2e/editor-pdf-real.spec.ts::a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload", "server/resources/e2e/editor-pdf-real.spec.ts::pages are rotated, inserted and deleted from the rail and the status bar follows", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::a mouse press keeps the browser from selecting and takes the focus", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::touch and pen presses are left to the browser so that the page still pans", "server/resources/e2e/editor-pdf-real.spec.ts::PDF canvas selection does not select browser chrome or hijack form fields"]
-[feature.ui]
-route = "/office/{id}"
-control = "Page rail, page view and ribbon of the PDF editor"
-
-[[feature]]
-id = "editor.pdf-collab"
-area = "editing"
-title = "PDF edits are collaboration operations: comments and form values are anchored, page operations, redaction and comment edits are exclusive under the document lock, and replicas replaying the same log save the same bytes"
-status = "done"
-endpoints = ["POST /editing/{id}/checkpoint/replay"]
-tests = ["crates/editor/host/tests/pdf_ids.rs::a_comment_created_edited_and_deleted_by_other_authors_ends_byte_identical_on_every_replica_and_after_a_reopen", "server/tests/editing/replay_pdf.rs::a_pdf_checkpoint_replays_both_authors_notes_as_an_incremental_update", "crates/editor/host/tests/pdf.rs::two_replicas_replaying_the_same_annotation_ops_save_identical_bytes", "crates/editor/host/tests/pdf.rs::the_table_of_collaboration_classes_in_the_docs_matches_the_registry"]
-[feature.ui]
-route = "/office/{id}"
-control = "No control, driven by the editor session"
-
-[[feature]]
-id = "editor.save-adoption"
-area = "office"
-title = "A bytes save made by an editing connection becomes the base of a new epoch on the server and the saver continues on it, while everybody else is told to reload on the new base"
-status = "done"
-endpoints = ["PUT /office/{id}/bytes"]
-tests = ["crates/core/tests/it/editing_more.rs::adopting_a_save_starts_a_new_epoch_on_it_once_and_is_idempotent", "server/tests/editing/saves.rs::a_bytes_save_with_a_connection_adopts_the_new_version_as_the_base_of_a_new_epoch", "server/resources/e2e/editor-collab.spec.ts::alone a user edits directly and undoes, a second person switches both to shared editing, and when they leave the first undoes again"]
-[feature.ui]
-route = "/office/{id}"
-control = "Editor: autosave while alone, joining of a second person"
 
 [[feature]]
 id = "search.from-apps"
@@ -2380,13 +1742,12 @@ control = "Plugin store: registries that publish the packages"
 [[feature]]
 id = "files.sweep-unreachable"
 area = "files"
-title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, folded edit operations, and erases deleted accounts when the shown period ends"
+title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, and erases deleted accounts when the shown period ends"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
   "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
-  "server/tests/sweep.rs::the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",

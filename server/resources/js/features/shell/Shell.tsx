@@ -17,7 +17,7 @@ import { BarEnd, SkipLink, TopBar } from './Header'
 import { BarActions } from './BarActions'
 import { BarSearch } from './BarSearch'
 import { Assistant } from './Assistant'
-import { CreateGallery, SideCreate } from './CreateMenu'
+import { SideCreate } from './CreateMenu'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
 import { MenuIcon, SettingsIcon } from 'lucide-react'
@@ -93,7 +93,6 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
       </div>
       {phone && bottomItems ? <BottomNav items={bottomItems} label={t('app.bottomNav')} /> : null}
       {me ? <Overlays /> : null}
-      {me ? <CreateGallery /> : null}
       {contribute}
     </div>
   )

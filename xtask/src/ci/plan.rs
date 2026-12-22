@@ -4,28 +4,16 @@ use crate::ci::tools::Tool;
 pub enum Group {
     Always,
     App,
-    Editor,
-    Engines,
-    Wasm,
     Pages,
 }
 
-pub const SELECTABLE: [Group; 5] = [
-    Group::App,
-    Group::Editor,
-    Group::Engines,
-    Group::Wasm,
-    Group::Pages,
-];
+pub const SELECTABLE: [Group; 2] = [Group::App, Group::Pages];
 
 impl Group {
     pub fn name(self) -> &'static str {
         match self {
             Self::Always => "always",
             Self::App => "app",
-            Self::Editor => "editor",
-            Self::Engines => "engines",
-            Self::Wasm => "wasm",
             Self::Pages => "pages",
         }
     }
@@ -34,8 +22,6 @@ impl Group {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lane {
     Root,
-    Editor,
-    Engines,
     Deny,
 }
 
@@ -74,7 +60,7 @@ pub const SELF: &str = "xtask";
 
 pub const LINUX_STEP: Step = Step {
     name: "linux",
-    groups: &[Group::App, Group::Editor, Group::Engines],
+    groups: &[Group::App],
     program: SELF,
     args: &["ci-linux"],
     tools: &[Tool::Docker],
@@ -130,39 +116,22 @@ mod tests {
 
     #[test]
     fn groups_select_their_own_steps() {
-        let editor = names(&[Group::Editor]);
-        assert!(editor.contains(&"editor deny"));
-        assert!(!editor.contains(&"test") && !editor.contains(&"web install"));
+        let app = names(&[Group::App]);
+        assert!(app.contains(&"test") && !app.contains(&"pages"));
         let pages = names(&[Group::Pages]);
         assert!(pages.contains(&"web install") && pages.contains(&"pages"));
-        let engines = names(&[Group::Engines]);
-        assert!(engines.contains(&"wasm size") && engines.contains(&"engines pdf test"));
-        assert!(names(&[Group::Wasm]).contains(&"glue pdf"));
+        assert!(!pages.contains(&"test"));
     }
 
     #[test]
-    fn the_container_takes_the_rust_steps_and_the_host_keeps_web_and_wasm() {
-        for name in [
-            "test",
-            "clippy",
-            "deny",
-            "verify",
-            "editor test",
-            "engines pdf test",
-        ] {
+    fn the_container_takes_the_rust_steps_and_the_host_keeps_the_web() {
+        for name in ["test", "clippy", "deny", "verify"] {
             assert!(
                 all().any(|s| s.name == name && runs_in_container(s)),
                 "{name}"
             );
         }
-        for name in [
-            "web build",
-            "glue pdf",
-            "wasm size",
-            "wasm tests",
-            "pages",
-            "pr title",
-        ] {
+        for name in ["web build", "pages", "pr title"] {
             assert!(
                 all().any(|s| s.name == name && !runs_in_container(s)),
                 "{name}"

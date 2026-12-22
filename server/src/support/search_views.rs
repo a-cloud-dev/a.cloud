@@ -26,12 +26,6 @@ fn open(hit: &Hit) -> String {
     let title = utf8_percent_encode(&hit.title, NON_ALPHANUMERIC);
     match (&hit.target, hit.kind) {
         (Target::File { folder: true, .. }, _) => format!("/files/folders/{}", hit.id),
-        (Target::File { .. }, _)
-            if acloud_api::OfficeKind::of_name(&hit.title)
-                .is_some_and(|kind| crate::support::office::ENABLED.contains(&kind)) =>
-        {
-            format!("/office/{}", hit.id)
-        }
         (
             Target::File {
                 parent: Some(parent),

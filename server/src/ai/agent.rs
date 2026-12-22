@@ -40,10 +40,7 @@ fn build_system_prompt(user_name: &str, context: &AiContext) -> String {
         prompt.push_str(&format!("\n- Active file_id: {file_id}"));
     }
     if let Some(kind) = &context.file_kind {
-        prompt.push_str(&format!(
-            "\n- Active office kind: {}",
-            sanitize_inline(kind)
-        ));
+        prompt.push_str(&format!("\n- Active file kind: {}", sanitize_inline(kind)));
     }
     if let Some(room_id) = &context.room_id {
         prompt.push_str(&format!(

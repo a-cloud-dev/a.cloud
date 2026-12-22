@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
 
-const COMPRESSIBLE = /\.(js|css|html|svg|json|txt|wasm)$/
+const COMPRESSIBLE = /\.(js|css|html|svg|json|txt)$/
 const MIN_BYTES = 512
 
 function walk(dir: string): string[] {

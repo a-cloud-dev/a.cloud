@@ -1,6 +1,6 @@
 use super::{
     ITEMS_READ, ITEMS_WRITE, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE,
-    OFFICE_COMMENT, OFFICE_EDIT, OFFICE_VIEW, RoleDef, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
+    RoleDef, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
 };
 use crate::iam::model::Ladder;
 
@@ -98,37 +98,20 @@ pub static ROLES: &[RoleDef] = &[
         name: "viewer",
         level: 1,
         summary: "Read only",
-        actions: &[NODE_READ, OFFICE_VIEW, OFFICE_COMMENT],
+        actions: &[NODE_READ],
     },
     RoleDef {
         ladder: Ladder::Files,
         name: "editor",
         level: 2,
         summary: "Read, change, create and delete",
-        actions: &[
-            NODE_READ,
-            NODE_UPDATE,
-            NODE_CREATE,
-            NODE_DELETE,
-            OFFICE_VIEW,
-            OFFICE_COMMENT,
-            OFFICE_EDIT,
-        ],
+        actions: &[NODE_READ, NODE_UPDATE, NODE_CREATE, NODE_DELETE],
     },
     RoleDef {
         ladder: Ladder::Files,
         name: "full",
         level: 3,
         summary: "Everything including sharing",
-        actions: &[
-            NODE_READ,
-            NODE_UPDATE,
-            NODE_CREATE,
-            NODE_DELETE,
-            NODE_SHARE,
-            OFFICE_VIEW,
-            OFFICE_COMMENT,
-            OFFICE_EDIT,
-        ],
+        actions: &[NODE_READ, NODE_UPDATE, NODE_CREATE, NODE_DELETE, NODE_SHARE],
     },
 ];

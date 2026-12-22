@@ -1,7 +1,7 @@
 import { useReducer, type KeyboardEvent } from 'react'
 import { usePage } from '@inertiajs/react'
 import { CheckIcon, LoaderCircleIcon, RotateCcwIcon, SendIcon, SparklesIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
-import type { AiChatResponse, AiConfirmResponse, AiContext, AiPendingAction } from '@/types/api'
+import type { AiChatResponse, AiConfirmResponse, AiPendingAction } from '@/types/api'
 import { streamAiChat } from '@/http/aiStream'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
@@ -14,16 +14,6 @@ import { Markdown } from '@/ui/Markdown'
 import { AiBlockView } from './AiBlockView'
 import { detectAiContext } from './context'
 import { aiReducer, INITIAL_AI_STATE, type Entry } from './state'
-
-function suggestionsFor(context: AiContext, t: ReturnType<typeof useT>): string[] {
-  if (context.app === 'office' && context.fileKind === 'presentation') {
-    return [t('shell.ai.suggest.pptx'), t('shell.ai.suggest.preview'), t('shell.ai.suggest.files')]
-  }
-  if (context.app === 'office') {
-    return [t('shell.ai.suggest.doc'), t('shell.ai.suggest.files')]
-  }
-  return [t('shell.ai.suggest.files')]
-}
 
 function PendingCard({
   action,
@@ -137,7 +127,7 @@ export function AiPanel() {
   }
 
   const contextLabel = context.title ?? context.app
-  const suggestions = suggestionsFor(context, t)
+  const suggestions = [t('shell.ai.suggest.files')]
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

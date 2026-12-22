@@ -7,7 +7,6 @@ import { httpApi, visit, me, type Body } from './actions.ts'
 import { resolvePage, userOf, type PageResult, type Session } from './pages.ts'
 import { streams } from './streams.ts'
 import { createStore, type Store } from './store.ts'
-import { createOfficeMock, officeApi, officePage } from './office.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -22,7 +21,6 @@ const PLUGIN_APPS = [
   { id: 'harbour', name: 'Harbour', icon: 'board', href: '/apps/harbour' },
 ]
 
-let officeMock = createOfficeMock()
 const sessions = new Map<string, Session>()
 
 type Manifest = Record<string, { file: string; css?: string[]; imports?: string[] }>
@@ -158,7 +156,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   if (path === '/__mock/reset' && method === 'POST') {
     store = createStore(url.searchParams.get('fresh') === '1')
-    officeMock = createOfficeMock()
     resetPlugins()
     sessions.clear()
     response.writeHead(204).end()
@@ -177,11 +174,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   const body: Body = method === 'GET' ? {} : await readJson(request)
   const wantsJson = !inertia && request.headers.accept?.includes('application/json') === true
-  const office = path.startsWith('/__mock/office') || (wantsJson && path.startsWith('/office/')) ? officeApi(officeMock, method, path, body) : null
-  if (office) {
-    response.writeHead(office.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(office.body))
-    return
-  }
   const api = wantsJson ? httpApi(store, session, method, path, url.searchParams, body) : null
   if (api && api.kind === 'json') {
     response.writeHead(api.status, { 'Content-Type': 'application/json' }).end(api.status === 204 ? undefined : JSON.stringify(api.body))
@@ -208,7 +200,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     response.writeHead(303, { Location: result.kind === 'redirect' ? result.to : '/files' }).end()
     return
   }
-  const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? officePage(officeMock, path) ?? resolvePage(store, session, path, url.searchParams)
+  const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? resolvePage(store, session, path, url.searchParams)
   if ('redirect' in result) {
     response.writeHead(inertia ? 303 : 302, { Location: result.redirect }).end()
     return

@@ -24,7 +24,6 @@ acloud-extract.workspace = true
 acloud-mail.workspace = true
 acloud-matrix.workspace = true
 acloud-mcp.workspace = true
-acloud-office.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-runtime.workspace = true

@@ -24,11 +24,6 @@ const VOLUMES: &[(&str, &str)] = &[
     ("acloud-ci-git", "/usr/local/cargo/git"),
     ("acloud-ci-src", "/work/src"),
     ("acloud-ci-target", "/work/src/target"),
-    ("acloud-ci-target-editor", "/work/src/crates/editor/target"),
-    (
-        "acloud-ci-target-engines",
-        "/work/src/crates/engines/target",
-    ),
 ];
 
 #[derive(Debug)]
@@ -375,9 +370,7 @@ mod tests {
         for pin in [
             "cargo-deny",
             "--version 0.22.3",
-            "--version 0.2.130",
             "pnpm@10.6.3",
-            "version_133",
             "postgresql-client-17",
             "USER ci",
         ] {

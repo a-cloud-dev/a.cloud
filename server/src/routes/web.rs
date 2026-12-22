@@ -8,13 +8,12 @@ use crate::http::handlers::{
     app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
     file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
     file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
-    global_search, home, login_flows, notifications, office_bytes, office_creations,
-    office_editors, profile, public_files, public_shares, recent_files, search_full,
-    search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
-    trashed_files, version_content, version_restores,
+    global_search, home, login_flows, notifications, profile, public_files, public_shares,
+    recent_files, search_full, search_results, security, sessions, setup, share_targets,
+    shared_files, shares, starred_files, trashed_files, version_content, version_restores,
 };
 use crate::identity::guard::bound_session;
-use crate::routes::{admin, editing, identity, plugins};
+use crate::routes::{admin, identity, plugins};
 
 pub fn routes(route: &mut Router) {
     guests(route);
@@ -22,7 +21,6 @@ pub fn routes(route: &mut Router) {
     identity::open(route);
     public(route);
     plugins::public(route);
-    editing::routes(route);
     route
         .middleware((Authenticate, bound_session))
         .group(|route| {
@@ -32,7 +30,6 @@ pub fn routes(route: &mut Router) {
             browsing(route);
             streams(route);
             file_actions(route);
-            office(route);
             sharing(route);
             account(route);
             plugins::authenticated(route);
@@ -133,14 +130,6 @@ fn file_actions(route: &mut Router) {
     route.post("/files/{id}/restore", file_restores::store);
     route.delete("/files/{id}", files::destroy);
     route.post("/versions/{id}/restore", version_restores::store);
-}
-
-fn office(route: &mut Router) {
-    route.get("/office/{id}", office_editors::show);
-    route.post("/office", office_creations::store);
-    route
-        .put("/office/{id}/bytes", office_bytes::update)
-        .middleware(LimitBody::megabytes(96));
 }
 
 fn sharing(route: &mut Router) {

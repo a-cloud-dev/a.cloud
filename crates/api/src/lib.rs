@@ -6,7 +6,6 @@ mod agents;
 mod ai;
 mod components;
 mod deletion;
-mod editing;
 mod error;
 mod files;
 mod health;
@@ -17,7 +16,6 @@ mod instance;
 mod mail;
 mod mail_admin;
 mod notifications;
-mod office;
 mod plugins;
 mod preferences;
 mod search;
@@ -64,10 +62,6 @@ pub use components::{
     ComponentSubscriptionView, ComponentVersionView, export_component_types,
 };
 pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView};
-pub use editing::{
-    Ack, CheckpointStored, CollabEvent, CollabParticipant, Focus, PresenceUpdate, ResetReason,
-    SubmitOp, SubmitOps, Submitted, export_editing_types,
-};
 pub use error::ApiError;
 pub use files::{
     CreateFolderRequest, Crumb, EntryPage, FileActivity, FileComment, FileEntry, FileList,
@@ -107,7 +101,6 @@ pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
 };
-pub use office::*;
 pub use plugins::{
     CreateRegistryRequest, PluginRegistryView, PluginStoreView, export_plugin_types,
 };

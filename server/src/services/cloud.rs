@@ -8,7 +8,7 @@ use acloud_plugins::RegistryClient;
 use laravel::container::Registrar;
 
 use super::extract::Extract;
-use super::{Accounts, Avatars, Office, Thumbnails};
+use super::{Accounts, Avatars, Thumbnails};
 use acloud_mail::submission::Submission;
 
 use crate::config::{CloudConfig, ClusterConfig, MailConfig};
@@ -22,14 +22,6 @@ pub fn register(app: &mut Registrar) {
     app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
-    });
-    app.singleton(async |app| {
-        let config = app.config().section::<CloudConfig>();
-        Ok(Office::new(
-            config.office_binary.clone(),
-            config.editor_binary.clone(),
-            config.data_dir.join("office"),
-        ))
     });
     app.singleton(async |app| {
         let config = acloud_matrix::MatrixConfig {

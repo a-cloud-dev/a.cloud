@@ -6,7 +6,7 @@ One repository, one version, one release. A service that faces hostile input or 
 
 | Service | Contains | Required | How to run it |
 | --- | --- | --- | --- |
-| cloud | sign-in, files, office editors, search, store, administration, the web interface, WebDAV, CalDAV, CardDAV, the Matrix server, MCP | yes | `deploy/compose.yml` |
+| cloud | sign-in, files, search, store, administration, the web interface, WebDAV, CalDAV, CardDAV, the Matrix server, MCP | yes | `deploy/compose.yml` |
 | mail | our own SMTP and IMAP server, same image, own process (`mail:serve`), because it faces the internet | no | profile `mail` in `deploy/compose.yml`, `docs/mail.md` |
 | calls | LiveKit with TURN | no | `deploy/compose.calls.yml`, `deploy/calls.md` |
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |

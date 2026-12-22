@@ -12,7 +12,6 @@ mod smoke;
 #[cfg(test)]
 mod testkit;
 mod verify;
-mod wasm_budget;
 
 use std::io::{self, Write};
 use std::process::ExitCode;

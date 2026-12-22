@@ -18,8 +18,6 @@ export const AUDIT_ACTIONS = [
   'app_password.grant',
   'app_password.revoke',
   'app_password.revoke_all',
-  'office.create',
-  'office.copy',
   'share.create',
   'share.update',
   'share.delete',
@@ -127,7 +125,7 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.' },
-  { id: 'files', prefixes: 'share.,office.' },
+  { id: 'files', prefixes: 'share.' },
   { id: 'calendar', prefixes: 'calendar.' },
   { id: 'contacts', prefixes: 'address_book.,contacts.' },
   { id: 'chat', prefixes: 'chat.' },

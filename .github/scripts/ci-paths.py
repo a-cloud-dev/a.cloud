@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import PurePosixPath
 
-GROUPS = frozenset({"app", "editor", "engines", "wasm", "pages"})
+GROUPS = frozenset({"app", "pages"})
 DOCS = frozenset({"README.md", "CHANGELOG.md"})
 SHARED_NAMES = frozenset({
     "Cargo.lock", "Cargo.toml", "deny.toml", "clippy.toml", "rust-toolchain",
@@ -12,8 +12,6 @@ SHARED_NAMES = frozenset({
     "yarn.lock", "bun.lock", "bun.lockb", ".npmrc", ".nvmrc",
 })
 APP_CRATES = frozenset({"dav", "mail", "matrix", "mcp", "embed", "extract", "render", "plugins"})
-PROBES = frozenset({"word", "grid", "deck", "pdf"})
-EDITOR_REGIONS = frozenset({"office", "editing", "editor", "richtext", "office-shell"})
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -32,19 +30,11 @@ def for_path(path):
         len(parts) > 1 and parts[0] == "docs" and path.endswith(".md")
     ):
         return set()
-    if len(parts) > 3 and parts[:2] == ("crates", "engines") and parts[2] in PROBES and parts[3] in {"src", "tests"}:
-        return {"engines"}
-    if len(parts) > 2 and parts[:2] in {("crates", "editor"), ("crates", "engines")}:
-        return {"app", "editor", "engines", "wasm"}
     if len(parts) > 2 and parts[0] == "crates" and parts[1] in APP_CRATES and parts[2] in {"src", "tests"}:
         return {"app"}
     if len(parts) > 2 and parts[0] == "server" and parts[1] in {"src", "resources", "tests", "public"}:
-        if parts[:3] in {("server", "resources", "views"), ("server", "public", "engine-fonts"), ("server", "src", "config")}:
+        if parts[:3] in {("server", "resources", "views"), ("server", "src", "config")}:
             return GROUPS
-        if any(any(name == region or name.startswith((region + "_", region + "-", region + ".")) for region in EDITOR_REGIONS) for name in parts):
-            return {"app", "wasm"}
-        if parts[:4] in {("server", "resources", "js", "ui"), ("server", "resources", "js", "generated")} or parts[:3] == ("server", "resources", "css"):
-            return {"app", "wasm"}
         return {"app"}
     return GROUPS
 
