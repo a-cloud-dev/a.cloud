@@ -10,7 +10,7 @@ Project and issue tracking in the suite: projects with a key, issues numbered `W
 | JSON types | `crates/api/src/projects*.rs`, routes in `crates/api/routes.toml` |
 | Handlers, policy, ticks | `server/src/http/handlers/project*.rs`, `server/src/policies/`, `server/src/console/reminders.rs` |
 | Interface | `server/resources/js/features/projects/`, pages in `pages/projects/` |
-| Rich text | `server/resources/js/features/richtext/` on the Docs engine in compact mode |
+| Rich text | `server/resources/js/ui/RichText/`, reached through the thin module `features/richtext` |
 
 ## Rules that hold everywhere
 

@@ -1,6 +1,6 @@
 use chrono::{Duration, NaiveDateTime};
 
-use super::ics::{Item, Node, Prop};
+use acloud_ical::{Item, Node, Prop};
 
 use super::model::{EventPatch, RecurrenceRule, Scope};
 

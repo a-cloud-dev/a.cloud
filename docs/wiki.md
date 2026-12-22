@@ -10,7 +10,7 @@ A team knowledge base in the suite. Spaces hold page trees; pages are document-m
 | Contract | `crates/api/src/wiki.rs`, `wiki_requests.rs`, `routes.toml` |
 | HTTP | `server/src/http/handlers/wiki_*.rs`, `server/src/routes/wiki.rs`, `server/src/support/wiki_views.rs` |
 | Frontend | `server/resources/js/features/wiki/`, `pages/wiki/`, `layouts/WikiLayout.tsx` |
-| Shared editor parts | `server/resources/js/features/richtext/` |
+| Shared editor parts | `server/resources/js/ui/RichText/`; `features/richtext/` adds our texts and searches |
 
 ## Permissions
 
@@ -20,7 +20,7 @@ Roles rank view < comment < edit < admin. `wiki_space_role` resolves the space r
 
 Pages store the document model as JSON. Edits go to a per-user draft (`PUT /wiki/pages/{id}/draft`, throttled); publishing creates a version and answers 412 when the base version is stale. History shows block diffs and restores. Page links are link marks to `/wiki/pages/{id}` and feed the backlinks table. Search uses a generated `tsv` column.
 
-The editor reuses the Docs engine through `features/office/embed.ts`. Office got four generic extension points: `paginate` and `plugins` engine options, schema `extensions` in `loadDocument`, and root-relative links.
+The editor is `ui/RichText`, which owns its ProseMirror engine. `features/richtext` is a thin module around it: it passes the texts, the searches for people, pages, files and issues, and the links of child pages.
 
 ## Framework features
 

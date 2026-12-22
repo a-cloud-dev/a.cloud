@@ -2,12 +2,12 @@ use calcard::common::timezone::Tz;
 use calcard::icalendar::ICalendarComponentType;
 use calcard::icalendar::dates::TimeOrDelta;
 
-use super::ics::Node;
 use super::model::Occurrence;
 use super::read::{key_of, master, start_of};
 use super::scope::is_recurring;
 use super::time::{format_local, local_of};
 use crate::Result;
+use acloud_ical::Node;
 
 pub const PER_EVENT_OCCURRENCES: usize = 1_000;
 pub const EXPANSION_LIMIT: usize = 20_000;

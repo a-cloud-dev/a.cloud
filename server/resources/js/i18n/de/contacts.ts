@@ -161,7 +161,7 @@ export const deContacts: Record<keyof typeof enContacts, string> = {
   'con.photo.replace': 'Anderes Foto wählen',
   'con.photo.remove': 'Foto entfernen',
   'con.photo.crop': 'Foto anpassen',
-  'con.photo.cropHint': 'Ziehe das Foto, um es zu verschieben',
+  'con.photo.cropHint': 'Foto ziehen oder mit den Pfeiltasten verschieben',
   'con.photo.zoom': 'Zoom',
   'con.photo.apply': 'Foto verwenden',
   'con.photo.type': 'Bitte wähle ein JPEG-, PNG-, GIF- oder WebP-Bild.',

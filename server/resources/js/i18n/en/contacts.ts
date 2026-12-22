@@ -159,7 +159,7 @@ export const enContacts = {
   'con.photo.replace': 'Choose another photo',
   'con.photo.remove': 'Remove photo',
   'con.photo.crop': 'Adjust photo',
-  'con.photo.cropHint': 'Drag the photo to move it',
+  'con.photo.cropHint': 'Drag the photo or move it with the arrow keys',
   'con.photo.zoom': 'Zoom',
   'con.photo.apply': 'Use photo',
   'con.photo.type': 'Please choose a JPEG, PNG, GIF or WebP picture.',

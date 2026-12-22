@@ -1,9 +1,10 @@
 use chrono::{Datelike, NaiveDate};
 
-use super::card;
 use super::service::{Contacts, parse_card};
+use super::views;
 use crate::collections::Kind;
 use crate::{Error, Result};
+use acloud_ical::card;
 
 pub const MAX_BIRTHDAY_DAYS: i64 = 800;
 
@@ -85,7 +86,7 @@ impl Contacts {
                 let Ok(node) = parse_card(&object.data) else {
                     continue;
                 };
-                let summary = card::summary(&node, &entry.home_uri, &object.etag);
+                let summary = views::summary(&node, &entry.home_uri, &object.etag);
                 let Some(text) = card::fields(&node).birthday else {
                     continue;
                 };

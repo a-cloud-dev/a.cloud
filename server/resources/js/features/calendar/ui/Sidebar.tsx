@@ -5,15 +5,17 @@ import { download } from '@/ui/hooks/download'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { calendarsApi } from '../data/calendars'
 import { Dot } from '@/ui/kit/Dot'
+import { lazyView } from '@/ui/lazyView'
 import { SideList, type SideEntry } from '@/ui/SideList'
 import { useEnv } from '../state/env'
 import type { CalendarInfo } from '../engine/model'
 import { calendarLabel, calendarNameKey } from './calendarNames'
-import { CalendarShareDialog } from './CalendarShareDialog'
 import { CalendarManager, type ManageTarget } from './CalendarManager'
 import { MiniMonth } from './MiniMonth'
 import { signalFor } from './palette'
 import { DownloadIcon, PencilIcon, RefreshCwIcon, RssIcon, Trash2Icon, UploadIcon, UserPlusIcon, UsersIcon } from 'lucide-react'
+
+const CalendarShareDialog = lazyView(() => import('./CalendarShareDialog').then((module) => module.CalendarShareDialog), null)
 
 type Props = {
   calendars: readonly CalendarInfo[]

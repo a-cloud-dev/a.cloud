@@ -1,19 +1,17 @@
 mod birthdays;
 mod books;
-mod card;
 mod checks;
-#[cfg(test)]
-mod differential_tests;
 mod entries;
 mod import;
 pub mod model;
 mod service;
 mod tools;
+mod views;
 mod write;
 
+pub use acloud_ical::card::FAVORITES_LABEL;
 pub use birthdays::{Birthday, MAX_BIRTHDAY_DAYS};
 pub use books::BookEntry;
-pub use card::FAVORITES_LABEL;
 pub use import::ImportReport;
 pub use model::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,

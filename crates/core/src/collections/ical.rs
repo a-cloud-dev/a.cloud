@@ -263,4 +263,22 @@ mod tests {
         );
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
+
+    #[test]
+    fn a_rule_that_never_matches_ends_without_an_occurrence_after_the_start() {
+        let started = std::time::Instant::now();
+        for rule in [
+            "FREQ=SECONDLY;BYMONTH=2;BYMONTHDAY=30",
+            "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=31",
+            "FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=31;INTERVAL=4000000",
+        ] {
+            let mut budget = QUERY_BUDGET;
+            let object = event(&format!("RRULE:{rule}\r\n"));
+            assert!(
+                !occurs_between(&object, 4_000_000_000, 4_000_086_400, &mut budget),
+                "{rule}"
+            );
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
 }

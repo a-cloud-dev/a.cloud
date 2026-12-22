@@ -9,7 +9,7 @@ import { TextField } from '@/ui/Fields'
 import { RowButton, Select } from '@/ui/kit'
 import { notify } from '@/ui/hooks/snackbar'
 import { useDebounced } from '@/ui/hooks/useDebounced'
-import { GroupBadge } from './GroupBadge'
+import { GroupBadge } from '@/ui/access/GroupBadge'
 import { roleOptions } from './roles'
 import { useShareTargets } from './useShareTargets'
 

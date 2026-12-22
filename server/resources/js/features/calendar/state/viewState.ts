@@ -1,4 +1,4 @@
-import type { Interval } from '../interaction/machine'
+import type { Interval } from '@/ui/schedule/machine'
 import type { Scope } from '../engine/series'
 import type { EventPatch } from '../engine/model'
 import type { ViewKind } from './range'

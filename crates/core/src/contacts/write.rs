@@ -1,11 +1,11 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use super::card::{self, base_name, props};
 use super::entries::{sync_addresses, sync_custom, sync_dates, sync_labeled};
 use super::model::{ContactFields, ContactPatch};
-use crate::calendar::ics::{Node, Prop, escape};
 use crate::{Error, Result};
+use acloud_ical::card::{self, base_name, props};
+use acloud_ical::{Node, Prop, escape};
 
 pub const MAX_PHOTO_BYTES: usize = 700_000;
 const PHOTO_TYPES: [(&str, &str); 4] = [

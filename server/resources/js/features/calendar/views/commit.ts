@@ -2,7 +2,7 @@ import { makeEvent } from '../engine/build'
 import type { CalendarEvent, EventPatch } from '../engine/model'
 import type { Occurrence } from '../engine/occurrence'
 import { formatDuration, formatLocal, formatLocalDate, MS_MINUTE, zoneTable } from '../engine/time'
-import type { Interval } from '../interaction/machine'
+import type { Interval } from '@/ui/schedule/machine'
 
 export function intervalToPatch(occurrence: Occurrence, interval: Interval, displayZone: string): EventPatch {
   if (interval.allDay) {
