@@ -35,11 +35,6 @@ impl Request {
         self
     }
 
-    pub fn bytes(mut self, body: Vec<u8>) -> Self {
-        self.body = body;
-        self
-    }
-
     pub fn json(self, body: &Value) -> Self {
         self.header("content-type", "application/json")
             .header("accept", "application/json")
@@ -50,18 +45,7 @@ impl Request {
 pub struct Reply {
     pub status: u16,
     pub cookies: Vec<String>,
-    pub headers: Vec<(String, String)>,
-    pub bytes: Vec<u8>,
     pub body: String,
-}
-
-impl Reply {
-    pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(key, _)| key.eq_ignore_ascii_case(name))
-            .map(|(_, value)| value.as_str())
-    }
 }
 
 impl Reply {
@@ -91,19 +75,10 @@ impl Reply {
             body_bytes.to_vec()
         };
 
-        let headers = head
-            .lines()
-            .skip(1)
-            .filter_map(|line| line.split_once(':'))
-            .map(|(key, value)| (key.trim().to_owned(), value.trim().to_owned()))
-            .collect();
-
         Self {
             status,
             cookies,
-            headers,
             body: String::from_utf8_lossy(&body).into_owned(),
-            bytes: body,
         }
     }
 }

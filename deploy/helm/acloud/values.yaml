@@ -28,7 +28,7 @@ pools:
   vpn:
     enabled: true
     replicas: 2
-    roles: files,office,admin,plugins
+    roles: files,admin,plugins
     zone: vpn
 
 workers:

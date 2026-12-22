@@ -144,7 +144,7 @@ async fn the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones(app: 
 }
 
 #[laravel::test(app = support::app)]
-async fn the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits(app: Application) {
+async fn the_storage_sweep_removes_orphaned_mail_and_stale_extracts(app: Application) {
     let ann = support::member(&app, "ann", false).await.user.id;
     let ben = support::member(&app, "ben", false).await.user.id;
     let cloud = app.resolve::<Cloud>().await;
@@ -159,16 +159,11 @@ async fn the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits
             .await
             .expect("cache");
     }
-    for (name, at) in [("old", 1), ("new", unix_now())] {
-        let file = folder(&cloud, ann, name).await;
-        aging::folded_edit(&cloud.db, file, at).await.expect("edit");
-    }
 
     sweep(&app).await;
 
-    let [_, _, messages, threads, extracts, edits] =
-        aging::leftovers(&cloud.db).await.expect("count");
-    assert_eq!([messages, threads, extracts, edits], [1, 1, 1, 1]);
+    let [_, _, messages, threads, extracts] = aging::leftovers(&cloud.db).await.expect("count");
+    assert_eq!([messages, threads, extracts], [1, 1, 1]);
 }
 
 #[laravel::test(app = support::app)]

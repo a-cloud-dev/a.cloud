@@ -16,7 +16,6 @@ pub(crate) mod names;
 pub mod paging;
 pub use names::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};
 mod entries;
-mod office_locks;
 mod read;
 mod relocate;
 mod resolve;

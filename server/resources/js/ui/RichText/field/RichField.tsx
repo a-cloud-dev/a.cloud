@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DocNode } from '@/types/api'
+import type { DocNode } from '../model/wire'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
 import { RowButton } from '../../kit'

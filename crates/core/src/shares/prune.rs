@@ -49,7 +49,6 @@ pub(super) async fn expire_batch(db: &PgPool) -> Result<u64> {
     let mut affected: Vec<i64> = removed.iter().filter_map(|(user, _)| *user).collect();
     affected.extend(members_of(&mut tx, &groups).await?);
     prune_resharers(&mut tx, affected).await?;
-    crate::editing::announce_permissions(&mut tx).await?;
     tx.commit().await?;
     Ok(u64::try_from(removed.len()).unwrap_or(0))
 }

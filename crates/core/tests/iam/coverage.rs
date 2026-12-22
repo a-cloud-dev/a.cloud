@@ -6,7 +6,7 @@ use sqlx::PgPool;
 use crate::kit::*;
 
 #[sqlx::test]
-async fn file_and_office_explanations_match_the_real_checks(db: PgPool) {
+async fn file_explanations_match_the_real_checks(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
@@ -22,7 +22,7 @@ async fn file_and_office_explanations_match_the_real_checks(db: PgPool) {
         id: note,
     };
     for (who, may_edit) in [(ann, true), (editor, true), (viewer, false)] {
-        for action in ["files.node.update", "office.doc.edit"] {
+        for action in ["files.node.update"] {
             let explained = w
                 .cloud
                 .iam
@@ -34,7 +34,7 @@ async fn file_and_office_explanations_match_the_real_checks(db: PgPool) {
         let explained = w
             .cloud
             .iam
-            .explain(root, who, "office.doc.view", node)
+            .explain(root, who, "files.node.read", node)
             .await
             .expect("view");
         assert!(explained.decision.allowed);

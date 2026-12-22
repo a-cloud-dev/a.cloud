@@ -45,11 +45,10 @@ jobs:
         if: ${{ steps.release.outputs.pr != '' }}
         run: |
           cargo update --workspace
-          cargo update --workspace --manifest-path crates/editor/Cargo.toml
-          if ! git diff --quiet Cargo.lock crates/editor/Cargo.lock; then
+          if ! git diff --quiet Cargo.lock; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add Cargo.lock crates/editor/Cargo.lock
+            git add Cargo.lock
             git commit -m "chore: sync Cargo.lock for release"
             git push origin "HEAD:${{ fromJSON(steps.release.outputs.pr).headBranchName }}"
           fi

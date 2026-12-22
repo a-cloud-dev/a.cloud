@@ -245,17 +245,3 @@ async fn opening_the_search_address_in_a_browser_shows_the_search_page_and_the_p
         .await
         .assert_ok();
 }
-
-#[laravel::test(app = support::app)]
-async fn office_search_results_open_the_editor(app: Application) {
-    let member = support::member(&app, "alice", false).await;
-    search_file(&app, member.user.id, "Roadmap.PPTX").await;
-    index_everything(&app).await;
-    let session = sign_in(&app, "alice").await;
-    for url in ["/search/instant?q=roadmap", "/search/full?q=roadmap"] {
-        let response = app.get(url).with_cookies_from(&session).await.json();
-        let hit = &response["groups"][0]["hits"][0];
-        assert_eq!(hit["title"], "Roadmap.PPTX");
-        assert_eq!(hit["open"], format!("/office/{}", hit["id"]));
-    }
-}

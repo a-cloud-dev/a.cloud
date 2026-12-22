@@ -7,10 +7,9 @@ use super::csp::ASSET_PREFIX;
 
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
-const TYPES: [(&str, &str); 5] = [
+const TYPES: [(&str, &str); 4] = [
     (".js", "text/javascript"),
     (".css", "text/css"),
-    (".wasm", "application/wasm"),
     (".svg", "image/svg+xml"),
     (".json", "application/json"),
 ];

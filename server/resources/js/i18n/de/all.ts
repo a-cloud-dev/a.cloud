@@ -6,12 +6,9 @@ import { deAdminEngine } from './adminEngine'
 import { deAdminPlatform } from './adminPlatform'
 import { deApps } from './apps'
 import { deCore } from './core'
-import { deEditor } from './editor'
 import { deFiles } from './files'
 import { deIdentity } from './identity'
-import { deOffice } from './office'
 import { deStore } from './store'
-import { deSheets } from './sheets'
 import { deShell } from './shell'
 
 export const de: Record<MessageKey, string> = {
@@ -20,13 +17,10 @@ export const de: Record<MessageKey, string> = {
   ...deFiles,
   ...deApps,
   ...deIdentity,
-  ...deOffice,
-  ...deSheets,
   ...deStore,
   ...deShell,
   ...deAdmin,
   ...deAdminEngine,
   ...deAdminPlatform,
   ...deAccount,
-  ...deEditor,
 }

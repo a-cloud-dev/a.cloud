@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "server", "vendor/nkeys", "xtask"]
-exclude = ["crates/editor", "crates/engines", "server/tests/fixtures/components"]
+exclude = ["server/tests/fixtures/components"]
 
 [workspace.package]
 version = "0.5.3"
@@ -20,7 +20,6 @@ acloud-ical = { path = "crates/ical" }
 acloud-mail = { path = "crates/mail" }
 acloud-matrix = { path = "crates/matrix" }
 acloud-mcp = { path = "crates/mcp" }
-acloud-office = { path = "crates/office" }
 acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }
 acloud-runtime = { path = "crates/runtime" }

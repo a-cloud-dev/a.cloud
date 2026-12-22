@@ -19,21 +19,16 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(ci.classify(["README.md", "docs/ux-editors.md"]), set())
         self.assertEqual(ci.classify(["docs/ux-editors.md", "site/catalog/index.html"]), {"pages"})
 
-    def test_app_and_engine_source_union(self):
+    def test_app_and_site_union(self):
         self.assertEqual(ci.classify(["server/src/http/handlers/calendar.rs"]), {"app"})
-        self.assertEqual(ci.classify(["crates/engines/grid/src/lib.rs"]), {"engines"})
         self.assertEqual(ci.classify([
-            "crates/engines/grid/src/lib.rs", "server/src/http/handlers/calendar.rs",
-        ]), {"app", "engines"})
-        self.assertEqual(ci.classify([
-            "crates/editor/host/src/document.rs", "site/catalog/app.js",
+            "server/src/http/handlers/calendar.rs", "site/catalog/app.js",
         ]), ci.GROUPS)
-        self.assertEqual(ci.classify(["server/resources/js/features/office/editor.ts"]), {"app", "wasm"})
+        self.assertEqual(ci.classify(["server/resources/js/features/files/openEntry.ts"]), {"app"})
 
     def test_lock_shared_and_unknown(self):
         for path in [
-            "Cargo.lock", "crates/editor/Cargo.lock", "server/pnpm-lock.yaml", "site/package-lock.json",
-            "crates/editor/wasm/build.sh",
+            "Cargo.lock", "server/pnpm-lock.yaml", "site/package-lock.json",
             "crates/core/src/lib.rs", "crates/api/routes.toml", "docs/feature-map.toml",
             ".github/workflows/pages.yml", ".github/scripts/ci-paths.py", "scripts/check-public-catalog.mjs",
             "deploy/Dockerfile", "xtask/src/lib.rs", "server/new-component",
@@ -135,16 +130,12 @@ class WorkflowShellTests(unittest.TestCase):
             "PLAN_RESULT": "success", "POLICY_RESULT": "success",
             "PAGES_SELECTED": "true", "PAGES_RESULT": "success",
             "APP_SELECTED": "false", "APP_RESULT": "skipped",
-            "EDITOR_SELECTED": "false", "EDITOR_RESULT": "skipped",
-            "ENGINES_SELECTED": "false", "ENGINES_RESULT": "skipped",
-            "WASM_SELECTED": "false", "GLUE_RESULT": "success", "WASM_RESULT": "skipped",
         }
         passed = self.shell("status=0", environment)
         self.assertEqual(passed.returncode, 0, passed.stderr)
         for override in [
             {"PAGES_RESULT": "failure"}, {"PAGES_RESULT": "skipped"}, {"PAGES_RESULT": "cancelled"},
             {"APP_SELECTED": ""}, {"PLAN_RESULT": "failure"}, {"POLICY_RESULT": "failure"},
-            {"WASM_SELECTED": "true", "GLUE_RESULT": "failure"},
         ]:
             with self.subTest(override=override):
                 self.assertEqual(self.shell("status=0", {**environment, **override}).returncode, 1)

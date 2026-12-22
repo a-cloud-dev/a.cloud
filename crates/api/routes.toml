@@ -44,7 +44,6 @@
 "GET /search/results" = { page = "search/Results", props = "query: string, answer: SearchAnswer; ?q=&kinds=&cursor=&from=&to=&in=", access = "session" }
 "GET /account/notifications" = { page = "account/Notifications", props = "apps: NotificationPreference[]", access = "session" }
 "GET /files/search" = { page = "files/Collection", props = "collection: 'search', query: string, entries: FileEntry[]; ?q=&place=root|shared|<folder id>", access = "session" }
-"GET /office/{id}" = { page = "office/Editor", props = "editor: OfficeEditor", access = "session" }
 "GET /invite/{token}" = { page = "auth/Invite", props = "invite: InviteView, token: string", access = "public" }
 "GET /s/{token}" = { page = "public/Share", props = "share: PublicShare, view: FolderView | null", access = "public" }
 "GET /s/{token}/folders/{id}" = { page = "public/Share", props = "share: PublicShare, view: FolderView", access = "public" }
@@ -131,7 +130,6 @@ instance = "InstanceInfo"
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
-"POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
 "POST /files/{id}/copy" = { input = "RelocateRequest", access = "session" }
 "PUT /files/{id}/star" = { input = "StarRequest", access = "session" }
@@ -212,7 +210,6 @@ instance = "InstanceInfo"
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
 "GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project, room), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}, mail /mail/folders/{mailbox}?thread=, chat /chat/{room}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }
 "GET /files/{id}" = { output = "FileEntry", access = "session" }
-"PUT /office/{id}/bytes" = { input = "raw body: the whole file; ?revision=&checkpoint=1&connection=", output = "SavedOffice; with ?connection= and an open editing session the saved version becomes the base of a new epoch (log cleared, every stream gets reset) and the response carries adopted {epoch, head, baseSeq} so the saver continues on that epoch; the bytes are opened in the sandboxed converter child before a version is stored; 409 revision_conflict, 422 unreadable_file, 423 locked, 403 viewer or protected, 413 too large", access = "session" }
 "GET /files/suggest" = { output = "FileList; ?q=", access = "session" }
 "GET /files/folders/{id}/children" = { output = "FolderView; folder browser of the move dialog", access = "session" }
 "GET /files/{id}/activity" = { output = "FileActivity[]; newest first, at most 100; 404 for people who cannot read the file", access = "session" }
@@ -250,13 +247,6 @@ instance = "InstanceInfo"
 "GET /instance/logo" = { output = "image/png; public, so the login page can show it; 404 without a logo", access = "public" }
 "PUT /files" = { input = "raw body; ?parentId=&name=&modifiedAt=&onConflict=rename|replace", output = "FileEntry", access = "session" }
 "GET /files/{id}/content" = { output = "bytes; Range; ETag; ?download=1", access = "session" }
-"GET /editing/{id}/stream" = { output = "text/event-stream; one update per CollabEvent as json, SSE id = op seq; ?since=<seq>&epoch=<n>&connection=<id>; hello first, then ops after since, presence, role, reset; closes with revoked when read access is lost; 404 for people who cannot read the file", access = "session" }
-"POST /editing/{id}/ops" = { input = "SubmitOps", output = "Submitted; 403 viewer, 404 stranger, 409 reset when the epoch is stale, 413 too large, 422 invalid, 429 throttled with Retry-After", access = "session" }
-"POST /editing/{id}/presence" = { input = "PresenceUpdate", output = "204; 413 above 1 KiB, 429 throttled", access = "session" }
-"POST /editing/{id}/lock" = { input = "?connection=", output = "{held: true, expiresAt} or {held: false, by, expiresAt}; the lock lasts a few seconds, is extended by the owner's operations and released when the connection leaves; while it is held, operations from other connections get 423 locked; 403 viewer, 404 stranger", access = "session" }
-"DELETE /editing/{id}/lock" = { input = "?connection=", output = "204; releases the lock of that connection, idempotent", access = "session" }
-"POST /editing/{id}/checkpoint/replay" = { input = "?epoch=&upToSeq=&revision=, no body", output = "CheckpointStored; the server replays the log in the sandboxed editor child on the original file, merges the result into the original package and stores a version; documents only (422 unsupported), 409 on a stale revision or log, 403 viewer, 404 stranger", access = "session" }
-"PUT /editing/{id}/checkpoint" = { input = "raw file bytes, at most 96 megabytes; ?epoch=&upToSeq=&revision=", output = "CheckpointStored; stores a file version through the file save path and moves the log base to upToSeq; editors only, 409 on a stale revision or epoch", access = "session" }
 "GET /files/{id}/thumbnail" = { output = "image; ?size=256|1024&v=etag", access = "session" }
 "GET /s/{token}/files/{id}/content" = { output = "bytes; Range; ?download=1", access = "public" }
 "GET /s/{token}/files/{id}/thumbnail" = { output = "image; ?size=256|1024", access = "public" }

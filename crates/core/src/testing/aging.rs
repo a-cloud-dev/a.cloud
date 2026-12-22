@@ -50,36 +50,15 @@ pub async fn cache_extract(db: &PgPool, blob: &str, extracted_at: i64) -> Result
     Ok(())
 }
 
-pub async fn folded_edit(db: &PgPool, file_id: i64, created_at: i64) -> Result<()> {
-    sqlx::query(
-        "INSERT INTO editing_docs (file_id, head, base_seq, base_etag, updated_at) \
-         VALUES ($1, 1, 1, 'etag', $2) ON CONFLICT (file_id) DO NOTHING",
-    )
-    .bind(file_id)
-    .bind(created_at)
-    .execute(db)
-    .await?;
-    sqlx::query(
-        "INSERT INTO editing_ops (file_id, epoch, seq, user_id, connection, client_op_id, \
-           base_seq, command, params, bytes, created_at) \
-         VALUES ($1, 1, 1, 0, 'c', 'op', 0, 'insert', '{}', 2, $2)",
-    )
-    .bind(file_id)
-    .bind(created_at)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-pub async fn leftovers(db: &PgPool) -> Result<[i64; 6]> {
-    let (shares, queue, messages, threads, extracts, edits) = sqlx::query_as(
+pub async fn leftovers(db: &PgPool) -> Result<[i64; 5]> {
+    let (shares, queue, messages, threads, extracts) = sqlx::query_as(
         "SELECT (SELECT count(*) FROM shares), (SELECT count(*) FROM mail_queue), \
            (SELECT count(*) FROM mail_messages), (SELECT count(*) FROM mail_threads), \
-           (SELECT count(*) FROM search_extract_cache), (SELECT count(*) FROM editing_ops)",
+           (SELECT count(*) FROM search_extract_cache)",
     )
     .fetch_one(db)
     .await?;
-    Ok([shares, queue, messages, threads, extracts, edits])
+    Ok([shares, queue, messages, threads, extracts])
 }
 
 pub async fn refuse_deleting(db: &PgPool, table: &str, id: i64) -> Result<()> {

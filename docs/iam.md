@@ -26,7 +26,6 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | files | A share cannot exceed the permissions its creator holds | `crates/core/src/shares/write.rs`, `shares/prune.rs` | mapped (ceiling stays: it is what stops privilege escalation) |
 | files | Create a public link, and open one | `crates/core/src/shares/write.rs` `create`, `shares/link.rs` `require_link_allowed` | iam (`files.share.link`). Opening evaluates the link's creator, so a rule that turns external sharing off, or bars a guest group, also closes the links that already exist (they answer not found) |
 | files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
-| office | Open and save a document, workbook or presentation | `server/src/http/handlers/office_editors.rs`, `server/src/support/office_save.rs` | iam (`office.doc.view`, `office.doc.comment`, `office.doc.edit`, evaluated on the file node with its effective bits) |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/core/src/teams/write.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
 | calendar, contacts | Collection role busy < view < edit < manage < owner | `crates/core/src/collections/roles.rs` | iam (`collections.items.read`, `collections.items.write`, `collections.sharing.manage`) through `Access.grants` and `Target.grants`; listings and DAV still read the role |
@@ -48,13 +47,13 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | --- | --- | --- |
 | `system` | site | The whole cloud. Holds site-wide actions such as creating links and managing rules |
 | `collection` | calendars, contacts | One calendar or address book (`dav_collections.id`) |
-| `node` | files, office | One file or folder. A rule applies to the app, not to one node |
+| `node` | files | One file or folder. A rule applies to the app, not to one node |
 | `room`, `mailbox` | chat, mail | Reserved; the app resolves the grant itself and passes it with `require_held` |
 | `plugin` | plugins | A resource of a kind that a plugin declares in its manifest |
 
 A kind belongs to exactly one **ladder**: the ordered roles of its app.
 
-**Actions.** A dotted id per app, for example `files.share.link`, `files.node.read`, `office.doc.edit`,
+**Actions.** A dotted id per app, for example `files.share.link`, `files.node.read`, `collections.items.write`,
 `collections.items.write`, `iam.manage`; actions of a plugin are `plugin:<plugin>:<kind>:<action>`. The
 built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the dashboard.
 `grantable = false` marks actions a rule may never give out (`iam.manage`).

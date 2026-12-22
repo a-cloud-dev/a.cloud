@@ -10,7 +10,6 @@ pub mod calendar;
 pub mod capabilities;
 pub mod chat;
 pub mod collections;
-pub mod editing;
 mod error;
 pub mod events;
 pub mod files;
@@ -66,7 +65,6 @@ use backup::Backups;
 use calendar::Calendars;
 use chat::Chat;
 use collections::Collections;
-use editing::Editing;
 use files::Files;
 use groups::Groups;
 use iam::Iam;
@@ -93,7 +91,6 @@ pub struct Cloud {
     pub calendars: Calendars,
     pub chat: Chat,
     pub collections: Collections,
-    pub editing: Editing,
     pub events: EventBus,
     pub files: Files,
     pub groups: Groups,
@@ -247,7 +244,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         transfers: transfers::Transfers::default(),
         tokens: Tokens::new(db.clone(), users.clone()),
         uploads: Uploads::open(data.join("uploads"), blobs)?,
-        editing: Editing::new(db.clone(), files.clone(), iam.clone()),
         files,
         users,
         db,

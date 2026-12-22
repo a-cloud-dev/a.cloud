@@ -12,10 +12,6 @@ pub struct CloudConfig {
     pub database_url: String,
     #[env("DATA_DIR", required)]
     pub data_dir: PathBuf,
-    #[env("OFFICE_BINARY")]
-    pub office_binary: Option<PathBuf>,
-    #[env("EDITOR_BINARY")]
-    pub editor_binary: Option<PathBuf>,
     #[env("EMBED_URL")]
     pub embed_url: Option<String>,
     #[env("EMBED_API_KEY")]
@@ -93,8 +89,6 @@ mod tests {
         CloudConfig {
             database_url: url.to_owned(),
             data_dir: PathBuf::from("/data"),
-            office_binary: None,
-            editor_binary: None,
             embed_url: None,
             embed_api_key: None,
             product_name: "a.cloud".to_owned(),

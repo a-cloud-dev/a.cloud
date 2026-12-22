@@ -111,7 +111,6 @@ impl Shares {
         let mut locked = self.files.begin_locked(user_id, &[node_id]).await?;
         locked.get(node_id)?.require(Permissions::READ)?;
         prune::leave_in(&mut locked.tx, user_id, node_id).await?;
-        crate::editing::announce_permissions(&mut locked.tx).await?;
         locked.tx.commit().await?;
         Ok(())
     }

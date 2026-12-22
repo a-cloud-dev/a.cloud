@@ -4,18 +4,9 @@ use crate::{bench, ci, drift, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--skip-wasm-size] [--skip-engines | --only-engines | --only-editor] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask wasm-size [--root <dir>]\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
-const SWITCHES: [&str; 8] = [
-    "create-admin",
-    "linux",
-    "only-editor",
-    "only-engines",
-    "release",
-    "skip-engines",
-    "skip-wasm-size",
-    "strict",
-];
+const SWITCHES: [&str; 4] = ["create-admin", "linux", "release", "strict"];
 
 pub struct Args {
     pub positional: Vec<String>,
@@ -61,10 +52,6 @@ impl Args {
 fn ci_options(args: &Args) -> ci::Options {
     let owned = |name| args.value(name).map(str::to_owned);
     ci::Options {
-        skip_wasm_size: args.has("skip-wasm-size"),
-        skip_engines: args.has("skip-engines"),
-        only_engines: args.has("only-engines"),
-        only_editor: args.has("only-editor"),
         changed: owned("changed"),
         title: owned("title"),
         jobs: owned("jobs"),
@@ -157,7 +144,6 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
         }
         "pr-title" => pr_title(&args, out),
         "plugin-deps" => ci::checks::plugin_deps(&ci::env::Env::new(&root), out),
-        "wasm-size" => crate::wasm_budget::run_budget(&root, out),
         "smoke" => smoke_command(&args, out),
         "bench" => bench_command(&args, out),
         "search-bench" => search_bench::run(&root, args.value("chunks"), out),

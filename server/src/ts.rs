@@ -80,8 +80,6 @@ pub fn export_api_types(directory: &Path) -> Result<(), ExportError> {
 }
 
 fn export_service_types(config: &Config) -> Result<(), ExportError> {
-    acloud_api::export_office_types(config)?;
-    acloud_api::export_editing_types(config)?;
     acloud_api::export_identity_types(config)?;
     acloud_api::export_iam_types(config)?;
     acloud_api::export_instance_types(config)?;

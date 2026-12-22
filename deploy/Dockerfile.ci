@@ -17,27 +17,14 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js install --global pnpm@10.6.3
 
-RUN case "$(uname -m)" in \
-        x86_64) arch=x86_64-linux; sum=2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489 ;; \
-        aarch64) arch=aarch64-linux; sum=89c07ea56faf38d0fbecf36ca8ec0721756716185f265b568e133d427f299bf8 ;; \
-        *) echo "no binaryen release for $(uname -m)" >&2; exit 1 ;; \
-       esac \
-    && curl --fail --silent --show-error --location --output /tmp/binaryen.tar.gz \
-        "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-$arch.tar.gz" \
-    && echo "$sum  /tmp/binaryen.tar.gz" | sha256sum --check \
-    && tar --extract --gzip --file /tmp/binaryen.tar.gz --directory /opt \
-    && ln -s /opt/binaryen-version_133/bin/wasm-opt /usr/local/bin/wasm-opt \
-    && rm /tmp/binaryen.tar.gz
-
 RUN rustup component add clippy rustfmt \
     && rustup target add wasm32-unknown-unknown \
     && cargo install --locked --version 0.22.3 cargo-deny \
-    && cargo install --locked --version 0.2.130 wasm-bindgen-cli \
     && rm -rf /usr/local/cargo/registry /usr/local/cargo/git
 
 RUN useradd --create-home --uid 10001 ci \
     && mkdir -p /usr/local/cargo/registry /usr/local/cargo/git \
-        /work/src/target /work/src/crates/editor/target /work/src/crates/engines/target \
+        /work/src/target \
     && chown -R ci:ci /usr/local/cargo /work
 
 COPY --chmod=0755 <<'EOF' /usr/local/bin/from-archive

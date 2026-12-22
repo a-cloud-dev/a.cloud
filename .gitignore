@@ -11,8 +11,6 @@ server/public/build/
 server/test-results/
 server/playwright-report/
 aud.log
-/server/public/engine-fonts
-/server/resources/js/generated/editor
 
 /server/tests/fixtures/lighthouse/
 

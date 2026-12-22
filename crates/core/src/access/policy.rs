@@ -136,11 +136,6 @@ fn find_policy<'a>(
     if let Some(found) = snapshot.policies.get(&(target_kind, target_id.to_owned())) {
         return Some(found);
     }
-    if target_kind == TargetKind::App && target_id == "office" {
-        return snapshot
-            .policies
-            .get(&(TargetKind::App, "files".to_owned()));
-    }
     None
 }
 
@@ -219,7 +214,6 @@ mod tests {
         assert_eq!(trust.zone_id, "public");
         assert!(trust.bound_by_container);
         assert!(!decide(&snapshot, &trust, TargetKind::App, "files").is_allowed());
-        assert!(!decide(&snapshot, &trust, TargetKind::App, "office").is_allowed());
         assert!(decide(&snapshot, &trust, TargetKind::App, "chat").is_allowed());
         assert!(!allowed_search_kinds(&snapshot, &trust).contains(&Kind::File));
     }

@@ -1,8 +1,8 @@
 [![a.cloud — Your team’s workspace. Your server. Watch the 48-second product film.](site/media/readme.webp)](https://a-cloud-dev.github.io/a.cloud/#film)
 
 <p align="center">
-  <strong>Write a brief and build a deck on your own server.</strong><br>
-  Open-source files, Office editors and search, with servers for mail, calendars, contacts and chat. Built with Rust and PostgreSQL.
+  <strong>Your files and your team on your own server.</strong><br>
+  Open-source files and search, with servers for mail, calendars, contacts and chat. Built with Rust and PostgreSQL.
 </p>
 
 <p align="center">
@@ -13,21 +13,12 @@
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-## Take a pitch from draft to launch
-
-[**Open the sample deck**](https://a-cloud-dev.github.io/a.cloud/#tour) in your browser. Press **⌘ K** or **Ctrl K** to jump to the funding slide and add a speaker note. No account needed.
-
-| [**01 &nbsp; Build your pitch**](https://a-cloud-dev.github.io/a.cloud/docs.html#office) | [**02 &nbsp; Ask about the open file**](https://a-cloud-dev.github.io/a.cloud/docs.html#agents) |
-| --- | --- |
-| [![Pitch deck open in the presentation editor](site/media/editor.webp)](https://a-cloud-dev.github.io/a.cloud/#tour) | [![Assistant alongside an open presentation](site/media/assistant.webp)](https://a-cloud-dev.github.io/a.cloud/docs.html#agents) |
-| Choose from 24 templates in English and German. Edit DOCX, XLSX, PPTX and PDF files in the browser. [Download the sample PPTX](site/media/pitch-en.pptx) | Find a picture in Drive and ask the assistant to put it on a slide. Pick local Ollama or a supported cloud provider and decide which actions need approval. |
-
 **Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). Calendars and contacts sync over CalDAV and CardDAV, and Matrix clients can sign in for chat. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
 
-**Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages.
+**Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail, and no editors for documents, spreadsheets, presentations or PDFs. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages and editors.
 
 > [!NOTE]
-> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Check [compatibility limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) for complex Office files, Matrix encryption and LiveKit calls.
+> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Check [compatibility limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) for Matrix encryption and LiveKit calls.
 
 ## Quick start
 
@@ -201,7 +192,7 @@ The server refuses issuers on private or insecure addresses, so a Keycloak on `l
 
 ## Previews of PDF and text files
 
-Thumbnails of PDF, text and Markdown files are made by a separate process, `acloud-render`, that gets the file on its standard input, has CPU, memory and core-dump limits, and a 15 second timeout. On Linux it also drops all file system access, TCP and UDP network access and signals to other processes with Landlock (the newest ABI the kernel knows, best effort) before it reads a byte. The same holds for the converter of documents, spreadsheets and presentations, `acloud-office`. Landlock needs kernel 5.13 or newer built with `CONFIG_SECURITY_LANDLOCK` and `landlock` in the active security modules (`lsm=` on the kernel command line, or the default list of your distribution). On a kernel without it the child processes refuse to run, so previews and Office files fail, unless you set `ACLOUD_ALLOW_UNCONFINED=1` (in `deploy/.env`, passed on by `compose.yml`); the server then logs a warning once per start that the child runs with CPU and memory limits only. Docker Desktop's virtual machine has no Landlock, Ubuntu 24.04 has. The Linux test that proves the confinement fails instead of skipping when the environment variable `CI` is set.
+Thumbnails of PDF, text and Markdown files are made by a separate process, `acloud-render`, that gets the file on its standard input, has CPU, memory and core-dump limits, and a 15 second timeout. On Linux it also drops all file system access, TCP and UDP network access and signals to other processes with Landlock (the newest ABI the kernel knows, best effort) before it reads a byte. The same holds for the text extractor, `acloud-extract`. Landlock needs kernel 5.13 or newer built with `CONFIG_SECURITY_LANDLOCK` and `landlock` in the active security modules (`lsm=` on the kernel command line, or the default list of your distribution). On a kernel without it the child processes refuse to run, so previews and text extraction fail, unless you set `ACLOUD_ALLOW_UNCONFINED=1` (in `deploy/.env`, passed on by `compose.yml`); the server then logs a warning once per start that the child runs with CPU and memory limits only. Docker Desktop's virtual machine has no Landlock, Ubuntu 24.04 has. The Linux test that proves the confinement fails instead of skipping when the environment variable `CI` is set.
 
 ## Throughput
 

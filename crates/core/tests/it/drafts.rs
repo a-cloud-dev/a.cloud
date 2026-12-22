@@ -204,7 +204,7 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
 }
 
 #[sqlx::test]
-async fn a_lock_held_by_somebody_else_blocks_session_saves_and_is_reported(db: PgPool) {
+async fn a_lock_held_by_somebody_else_blocks_session_saves(db: PgPool) {
     let w = world(db);
     let ann = user(&w, "ann").await;
     let bob = user(&w, "bob").await;
@@ -212,7 +212,6 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves_and_is_reported(db: P
     let docs = dir(&w, ann, root, "docs").await.node.id;
     share_with(&w, ann, docs, bob, Permissions::EDITOR).await;
     let id = file(&w, ann, docs, "c.docx", "x").await.node.id;
-    assert!(!w.cloud.files.is_locked_for(bob, id).await.unwrap());
     let lock = acloud_core::locks::NewLock {
         node_id: id,
         is_exclusive: true,
@@ -221,11 +220,6 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves_and_is_reported(db: P
         timeout: 600,
     };
     w.cloud.locks.acquire(ann, lock).await.unwrap();
-    assert!(w.cloud.files.is_locked_for(bob, id).await.unwrap());
-    assert!(
-        !w.cloud.files.is_locked_for(ann, id).await.unwrap(),
-        "the owner passes on the web"
-    );
     let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from("y"))]);
     let blob = w.cloud.files.blobs().store(stream, None).await.unwrap();
     let session = Session {

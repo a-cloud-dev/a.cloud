@@ -2,15 +2,8 @@ use crate::ci::plan::{Group, Lane, SELF, STEP, Step};
 use crate::ci::tools::Tool;
 
 const APP: &[Group] = &[Group::App];
-const EDITOR: &[Group] = &[Group::Editor];
-const ENGINES: &[Group] = &[Group::Engines];
 const ROOT: Option<Lane> = Some(Lane::Root);
-const EDIT: Option<Lane> = Some(Lane::Editor);
-const ENG: Option<Lane> = Some(Lane::Engines);
 const DENY: Option<Lane> = Some(Lane::Deny);
-const EDITOR_MANIFEST: Option<&str> = Some("crates/editor/Cargo.toml");
-const ENGINES_MANIFEST: Option<&str> = Some("crates/engines/Cargo.toml");
-const PDF_MANIFEST: Option<&str> = Some("crates/pdf/worker/Cargo.toml");
 
 pub const STEPS: &[Step] = &[
     Step {
@@ -72,13 +65,7 @@ pub const STEPS: &[Step] = &[
     Step {
         name: "test",
         groups: APP,
-        args: &[
-            "test",
-            "--workspace",
-            "--exclude",
-            "acloud-pdf",
-            "--no-fail-fast",
-        ],
+        args: &["test", "--workspace", "--no-fail-fast"],
         lane: ROOT,
         tools: &[Tool::WasmTarget, Tool::Database],
         runs_sandboxed_children: true,
@@ -111,151 +98,6 @@ pub const STEPS: &[Step] = &[
         lane: DENY,
         tools: &[Tool::CargoDeny],
         file: Some("deny.toml"),
-        ..STEP
-    },
-    Step {
-        name: "editor fmt",
-        groups: EDITOR,
-        args: &[
-            "fmt",
-            "--manifest-path",
-            "crates/editor/Cargo.toml",
-            "--all",
-            "--check",
-        ],
-        file: EDITOR_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "editor clippy",
-        groups: EDITOR,
-        args: &[
-            "clippy",
-            "--manifest-path",
-            "crates/editor/Cargo.toml",
-            "--all-targets",
-            "--",
-            "-D",
-            "warnings",
-        ],
-        lane: EDIT,
-        file: EDITOR_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "editor test",
-        groups: EDITOR,
-        args: &[
-            "test",
-            "--manifest-path",
-            "crates/editor/Cargo.toml",
-            "--no-fail-fast",
-        ],
-        lane: EDIT,
-        file: EDITOR_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "editor deny",
-        groups: EDITOR,
-        args: &[
-            "deny",
-            "--manifest-path",
-            "crates/editor/Cargo.toml",
-            "check",
-        ],
-        lane: DENY,
-        tools: &[Tool::CargoDeny],
-        file: EDITOR_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines fmt",
-        groups: ENGINES,
-        args: &[
-            "fmt",
-            "--manifest-path",
-            "crates/engines/Cargo.toml",
-            "--all",
-            "--check",
-        ],
-        file: ENGINES_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines clippy",
-        groups: ENGINES,
-        args: &[
-            "clippy",
-            "--manifest-path",
-            "crates/engines/Cargo.toml",
-            "--all-targets",
-            "--",
-            "-D",
-            "warnings",
-        ],
-        lane: ENG,
-        file: ENGINES_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines test",
-        groups: ENGINES,
-        args: &[
-            "test",
-            "--manifest-path",
-            "crates/engines/Cargo.toml",
-            "--no-fail-fast",
-        ],
-        lane: ENG,
-        file: ENGINES_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines deny",
-        groups: ENGINES,
-        args: &[
-            "deny",
-            "--manifest-path",
-            "crates/engines/Cargo.toml",
-            "check",
-        ],
-        lane: DENY,
-        tools: &[Tool::CargoDeny],
-        file: ENGINES_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines pdf worker build",
-        groups: ENGINES,
-        args: &[
-            "build",
-            "--manifest-path",
-            "crates/pdf/worker/Cargo.toml",
-            "--target-dir",
-            "target",
-        ],
-        lane: ROOT,
-        file: PDF_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "engines pdf test",
-        groups: ENGINES,
-        args: &["test", "-p", "acloud-pdf", "--no-fail-fast"],
-        lane: ROOT,
-        needs: &["engines pdf worker build"],
-        file: PDF_MANIFEST,
-        ..STEP
-    },
-    Step {
-        name: "wasm size",
-        groups: ENGINES,
-        program: SELF,
-        args: &["wasm-size"],
-        lane: ENG,
-        tools: &[Tool::WasmTarget, Tool::WasmBindgen, Tool::WasmOpt],
-        file: ENGINES_MANIFEST,
         ..STEP
     },
 ];

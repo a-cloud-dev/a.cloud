@@ -18,9 +18,6 @@ export const ACTION_SUMMARIES: Record<string, MessageKey | undefined> = {
   'files.node.delete': 'iam.action.files.node.delete',
   'files.node.share': 'iam.action.files.node.share',
   'files.share.federated': 'iam.action.files.share.federated',
-  'office.doc.view': 'iam.action.office.doc.view',
-  'office.doc.comment': 'iam.action.office.doc.comment',
-  'office.doc.edit': 'iam.action.office.doc.edit',
 }
 
 export const ROLE_SUMMARIES: Record<string, MessageKey | undefined> = {

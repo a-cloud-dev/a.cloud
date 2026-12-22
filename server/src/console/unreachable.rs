@@ -26,14 +26,12 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     let queued = failed.check("mail queue", cloud.mail.purge_finished(finished).await);
     let messages = failed.check("orphaned mail", cloud.mail.purge_orphans().await);
     let extracts = failed.check("text extracts", cloud.search.sweep_extract_cache().await);
-    let edits = failed.check("edit operations", cloud.editing.sweep().await);
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
     tracing::info!(
         shares,
         queued,
         messages,
         extracts,
-        edits,
         accounts,
         "unreachable data purged"
     );

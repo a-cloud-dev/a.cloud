@@ -2,7 +2,6 @@ use super::{
     ActionDef, ITEMS_READ, ITEMS_WRITE, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE,
     NODE_UPDATE, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
 };
-use super::{OFFICE_COMMENT, OFFICE_EDIT, OFFICE_VIEW};
 use crate::iam::model::Ladder;
 
 pub static ACTIONS: &[ActionDef] = &[
@@ -141,29 +140,5 @@ pub static ACTIONS: &[ActionDef] = &[
         summary: "Share with another server (federation)",
         grantable: true,
         bit: 0,
-    },
-    ActionDef {
-        id: OFFICE_VIEW,
-        ladder: Ladder::Files,
-        area: "Office",
-        summary: "Open a document, workbook or presentation",
-        grantable: true,
-        bit: 1,
-    },
-    ActionDef {
-        id: OFFICE_COMMENT,
-        ladder: Ladder::Files,
-        area: "Office",
-        summary: "Comment in a document",
-        grantable: true,
-        bit: 1,
-    },
-    ActionDef {
-        id: OFFICE_EDIT,
-        ladder: Ladder::Files,
-        area: "Office",
-        summary: "Change a document, workbook or presentation",
-        grantable: true,
-        bit: 2,
     },
 ];

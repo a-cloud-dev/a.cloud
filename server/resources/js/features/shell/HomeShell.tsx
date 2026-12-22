@@ -10,7 +10,6 @@ import { BarEnd, SkipLink, TopBar } from './Header'
 import { BarActions } from './BarActions'
 import { BarSearch } from './BarSearch'
 import { Assistant } from './Assistant'
-import { CreateGallery } from './CreateMenu'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
 
@@ -40,7 +39,6 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
         {me ? <Assistant /> : null}
       </div>
       {me ? <Overlays /> : null}
-      {me ? <CreateGallery /> : null}
       {phone ? <BottomNav items={bottomItems} label={t('app.bottomNav')} /> : null}
     </div>
   )

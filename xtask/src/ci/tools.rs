@@ -4,10 +4,6 @@ use std::path::Path;
 use std::time::Duration;
 
 const CARGO_DENY: &str = "0.22.3";
-const WASM_BINDGEN: &str = "0.2.130";
-const WASM_OPT: &str = "133";
-const BINARYEN_SHA256: &str = "ad66da82ac13f163e424b1643f16c6dfcccc98b5966296b43e52d3cab04f84a8";
-const BINARYEN: &str = "binaryen-version_133";
 const PNPM: &str = "10.6.3";
 const NODE_MAJOR: u32 = 24;
 const PYTHON: (u32, u32) = (3, 11);
@@ -22,8 +18,6 @@ pub enum Tool {
     Pnpm,
     CargoDeny,
     WasmTarget,
-    WasmBindgen,
-    WasmOpt,
     Chromium,
     Database,
     Docker,
@@ -39,18 +33,6 @@ fn has_version(found: Option<&str>, wanted: &str) -> bool {
     found.is_some_and(|line| line.split_whitespace().any(|word| word == wanted))
 }
 
-fn wasm_opt_hint(state: &Path) -> String {
-    let archive = format!("/tmp/{BINARYEN}-arm64-macos.tar.gz");
-    let target = state.join("binaryen");
-    let link = state.join("tools/bin/wasm-opt");
-    format!(
-        "curl --fail --location --output {archive} https://github.com/WebAssembly/binaryen/releases/download/version_{WASM_OPT}/{BINARYEN}-arm64-macos.tar.gz && echo '{BINARYEN_SHA256}  {archive}' | shasum -a 256 --check && mkdir -p {target} {bin} && tar -xzf {archive} -C {target} && ln -sf ../../binaryen/{BINARYEN}/bin/wasm-opt {link}",
-        target = target.display(),
-        bin = state.join("tools/bin").display(),
-        link = link.display(),
-    )
-}
-
 pub fn install_hint(tool: Tool, state: &Path) -> String {
     match tool {
         Tool::Python => "brew install python".to_owned(),
@@ -61,11 +43,6 @@ pub fn install_hint(tool: Tool, state: &Path) -> String {
             state.join("tools").display()
         ),
         Tool::WasmTarget => format!("rustup target add {WASM_TARGET}"),
-        Tool::WasmBindgen => format!(
-            "cargo install --locked --version {WASM_BINDGEN} --root {} wasm-bindgen-cli",
-            state.join("tools").display()
-        ),
-        Tool::WasmOpt => wasm_opt_hint(state),
         Tool::Chromium => "pnpm --dir server exec playwright install chromium".to_owned(),
         Tool::Docker => {
             "start a Docker engine and point DOCKER_HOST at it, see docs/ci.md".to_owned()
@@ -108,11 +85,6 @@ fn present(env: &Env, tool: Tool) -> bool {
                 .join(WASM_TARGET)
                 .is_dir()
         }),
-        Tool::WasmBindgen => has_version(
-            line("wasm-bindgen", &["--version"]).as_deref(),
-            WASM_BINDGEN,
-        ),
-        Tool::WasmOpt => has_version(line("wasm-opt", &["--version"]).as_deref(), WASM_OPT),
         Tool::Chromium => env
             .get("E2E_CHROMIUM")
             .or_else(|| {
@@ -144,12 +116,10 @@ pub fn missing(env: &Env, tools: &[Tool]) -> Option<String> {
 }
 
 pub fn versions(env: &Env) -> Vec<(&'static str, Option<String>)> {
-    let probes: [(&str, &str, &[&str]); 9] = [
+    let probes: [(&str, &str, &[&str]); 7] = [
         ("rustc", "rustc", &["--version"]),
         ("cargo", "cargo", &["--version"]),
         ("cargo-deny", "cargo", &["deny", "--version"]),
-        ("wasm-bindgen", "wasm-bindgen", &["--version"]),
-        ("wasm-opt", "wasm-opt", &["--version"]),
         ("node", "node", &["--version"]),
         ("pnpm", "pnpm", &["--version"]),
         ("python3", "python3", &["--version"]),
@@ -168,12 +138,8 @@ mod tests {
     #[test]
     fn versions_must_match_the_pin_exactly() {
         assert!(has_version(Some("cargo-deny 0.22.3"), CARGO_DENY));
-        assert!(has_version(
-            Some("wasm-opt version 133 (version_133)"),
-            WASM_OPT
-        ));
-        assert!(!has_version(Some("wasm-bindgen 0.2.13"), WASM_BINDGEN));
-        assert!(!has_version(None, WASM_OPT));
+        assert!(!has_version(Some("cargo-deny 0.22.30"), CARGO_DENY));
+        assert!(!has_version(None, CARGO_DENY));
     }
 
     #[test]
@@ -182,10 +148,6 @@ mod tests {
         assert_eq!(
             hint,
             "cargo install --locked --version 0.22.3 --root /state/tools cargo-deny"
-        );
-        assert!(
-            install_hint(Tool::WasmOpt, Path::new("/state"))
-                .contains("version_133/binaryen-version_133-arm64-macos.tar.gz")
         );
     }
 

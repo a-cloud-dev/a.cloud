@@ -9,11 +9,9 @@ import { CommandPalette, type PaletteGroup, type PaletteItem } from '@/ui/Comman
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
-import { creations } from './create'
 import { openOverlay, useOverlay } from './overlayState'
 import { useRecent } from '@/ui/hooks/recentItems'
-import { requestTemplateGallery } from '@/ui/hooks/useTemplateGallery'
-import { HistoryIcon, LayoutTemplateIcon, SearchIcon, SparklesIcon } from 'lucide-react'
+import { HistoryIcon, SearchIcon, SparklesIcon } from 'lucide-react'
 
 const EMPTY: SearchAnswer = { files: [], people: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }
 const MIN_QUERY = 2
@@ -41,8 +39,6 @@ export function Palette() {
     query,
   )
   const createItems: PaletteItem[] = [
-    ...creations.map((entry) => ({ id: entry.id, label: `${t('shell.new')}: ${t(entry.label)}`, icon: entry.icon, onSelect: () => entry.run({ t }) })),
-    { id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) },
     ...(props.aiEnabled === true ? [{ id: 'ai', label: t('shell.ai.open'), icon: SparklesIcon, onSelect: () => setAssistantOpen(!assistantOpen) }] : []),
   ]
   const create = matching(createItems, query)
