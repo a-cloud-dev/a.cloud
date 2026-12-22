@@ -123,7 +123,9 @@ export function translatorFor(locale: Locale): Translator {
 }
 
 export function useT(): Translator {
-  return translatorFor(useLocale())
+  const locale = useLocale()
+  const current = () => translatorFor(locale)
+  return useSyncExternalStore(subscribe, current, current)
 }
 
 export function useFormat(): Formatter {
