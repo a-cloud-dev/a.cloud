@@ -1,0 +1,28 @@
+package acloud:platform@1.0.0;
+
+interface search {
+    use types.{error, subject};
+
+    record entry {
+        id: string,
+        about: subject,
+        title: string,
+        text: string,
+        path: string,
+        changed-at: s64,
+    }
+
+    put: func(entries: list<entry>) -> result<_, error>;
+    remove: func(ids: list<string>) -> result<_, error>;
+}
+
+interface search-source {
+    use search.{entry};
+
+    record entry-page {
+        entries: list<entry>,
+        next: option<string>,
+    }
+
+    entries: func(after: option<string>, limit: u32) -> result<entry-page, string>;
+}

@@ -1,0 +1,21 @@
+package acloud:platform@1.0.0;
+
+interface events {
+    use types.{error, subject};
+
+    publish: func(name: string, subject: subject) -> result<_, error>;
+}
+
+interface event-handler {
+    use types.{subject};
+
+    record event {
+        id: string,
+        source: string,
+        name: string,
+        subject: subject,
+        at: s64,
+    }
+
+    handle: func(event: event) -> result<_, string>;
+}

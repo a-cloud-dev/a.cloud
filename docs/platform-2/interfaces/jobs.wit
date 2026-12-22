@@ -1,0 +1,25 @@
+package acloud:platform@1.0.0;
+
+interface jobs {
+    use types.{error};
+
+    record job {
+        name: string,
+        input: string,
+        run-at: option<s64>,
+        key: option<string>,
+    }
+
+    enqueue: func(job: job) -> result<_, error>;
+    cancel: func(name: string, key: string) -> result<bool, error>;
+}
+
+interface job-handler {
+    record run {
+        name: string,
+        input: string,
+        attempt: u32,
+    }
+
+    handle: func(run: run) -> result<_, string>;
+}

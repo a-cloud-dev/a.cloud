@@ -1,0 +1,18 @@
+package acloud:platform@1.0.0;
+
+interface directory {
+    use types.{error};
+
+    enum party-kind {
+        user,
+        group,
+    }
+
+    record party {
+        kind: party-kind,
+        id: string,
+        name: string,
+    }
+
+    find: func(text: string, limit: u32) -> result<list<party>, error>;
+}

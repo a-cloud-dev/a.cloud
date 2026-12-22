@@ -1,0 +1,16 @@
+package acloud:platform@1.0.0;
+
+interface notifications {
+    use types.{error, subject};
+
+    record notification {
+        kind: string,
+        about: subject,
+        path: string,
+        arguments: list<tuple<string, string>>,
+        key: option<string>,
+    }
+
+    send: func(recipients: list<string>, notification: notification) -> result<u32, error>;
+    withdraw: func(about: subject) -> result<_, error>;
+}
