@@ -20,6 +20,7 @@ import type { DeviceChoice } from './useMediaPreview'
 
 export type LiveStatus = 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'failed'
 export type DeviceKind = 'audioinput' | 'videoinput' | 'audiooutput'
+export type PersonEvent = 'joined' | 'left' | 'hand'
 export type LiveTicket = { url: string; token: string }
 
 export type LiveControls = {
@@ -46,6 +47,7 @@ type Options = {
   choice: DeviceChoice
   onStatus: (status: LiveStatus) => void
   onData: (topic: string, from: DataSender, text: string) => void
+  onPerson: (event: PersonEvent, name: string) => void
 }
 
 const IDLE: Live = { status: 'connecting', tiles: [], controls: null, reactions: [], connectedAt: null }
@@ -65,7 +67,7 @@ function controlsOf(room: Room, rememberReaction: (reaction: LiveReaction) => vo
     setCamera: async (on) => void (await local.setCameraEnabled(on)),
     setScreen: async (on) => void (await local.setScreenShareEnabled(on)),
     setHand: (on) => local.setAttributes({ [HAND_ATTRIBUTE]: on ? '1' : '' }),
-    useDevice: async (kind, id) => void (await room.switchActiveDevice(kind, id)),
+    useDevice: async (kind, id) => void (await room.switchActiveDevice(kind, id || 'default', id !== '')),
     leave: () => room.disconnect(),
     send: (topic, text, reliable) => local.publishData(writeData(crypto.randomUUID(), text, Date.now()), { reliable, topic }),
     sendReaction: async (emoji) => {
@@ -76,11 +78,12 @@ function controlsOf(room: Room, rememberReaction: (reaction: LiveReaction) => vo
   }
 }
 
-export function useLiveRoom({ ticket, choice, onStatus, onData }: Options): Live {
+export function useLiveRoom({ ticket, choice, onStatus, onData, onPerson }: Options): Live {
   const [live, setLive] = useState<Live>(IDLE)
   const chosen = useEffectEvent(() => choice)
   const report = useEffectEvent(onStatus)
   const receive = useEffectEvent(onData)
+  const tell = useEffectEvent(onPerson)
   const { url, token } = ticket === null || ticket === 'failed' ? { url: null, token: null } : ticket
   const status = ticket === 'failed' ? 'failed' : live.status
 
@@ -118,6 +121,14 @@ export function useLiveRoom({ ticket, choice, onStatus, onData }: Options): Live
         }
         const text = readData(payload)
         if (text !== null) receive(topic, { id: participant.identity, name }, text)
+      })
+      const announce = (event: PersonEvent, person: { name?: string; identity: string }) => {
+        if (!cancelled && room.state === lk.ConnectionState.Connected) tell(event, person.name || person.identity)
+      }
+      room.on(lk.RoomEvent.ParticipantConnected, (person) => announce('joined', person))
+      room.on(lk.RoomEvent.ParticipantDisconnected, (person) => announce('left', person))
+      room.on(lk.RoomEvent.ParticipantAttributesChanged, (changed, person) => {
+        if (changed[HAND_ATTRIBUTE] === '1' && !person.isLocal) announce('hand', person)
       })
       const refresh = () => setLive((previous) => ({ ...previous, tiles: tilesOf(lk, room) }))
       roomEvents(lk).forEach((event) => room.on(event, refresh))

@@ -32,7 +32,7 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Need | Component |
 | --- | --- |
 | Choosing microphone, camera and speakers with a preview | `DevicePreview`. The page keeps the value `{ micOn, camOn, micId, camId, speakerId }` |
-| A running call | `CallRoom`. It owns the media, the bar, the people panel, reactions and the keyboard; the page gives a ticket, texts, `side`, `banner` and `actions`. The LiveKit client loads when the call starts |
+| A running call | `CallRoom`. It owns the media, the bar, the people panel, reactions and the keyboard; the page gives a ticket, texts, `side`, `banner` and `actions`; an action names its `places`: `bar`, `more` (the menu), `title` or `alone` (the invitation while nobody else is there). The LiveKit client loads when the call starts |
 | Own messages between the people in a call | `data={{ topics }}`, `onData(topic, from, text)` and the command `send(topic, text, reliable)`. `CALL_LIMITS` holds the 2,000 characters and 500 messages; the topic `reaction` is taken |
 
 A page that opens the camera or a call needs the route middleware `needs_media`. Without it the page gets no camera, no microphone and no connection to LiveKit. Moving between pages with and without the flag is a full page load, because a document keeps the headers it was loaded with.

@@ -15,6 +15,7 @@ export type LiveTile = {
   camOn: boolean
   speaking: boolean
   handRaised: boolean
+  weak: boolean
   camera: Attachable | null
   screen: Attachable | null
   audio: Attachable | null
@@ -34,6 +35,7 @@ export function tileOf(lk: LiveKit, participant: Participant): LiveTile {
     camOn: Boolean(camera?.track && !camera.isMuted),
     speaking: participant.isSpeaking,
     handRaised: participant.attributes[HAND_ATTRIBUTE] === '1',
+    weak: participant.connectionQuality === lk.ConnectionQuality.Poor || participant.connectionQuality === lk.ConnectionQuality.Lost,
     camera: camera?.track ?? null,
     screen: screen?.track ?? null,
     audio: participant.isLocal ? null : (mic?.track ?? null),
@@ -61,6 +63,7 @@ export function roomEvents(lk: LiveKit) {
     event.ActiveSpeakersChanged,
     event.ParticipantAttributesChanged,
     event.ParticipantNameChanged,
+    event.ConnectionQualityChanged,
   ] as const
 }
 

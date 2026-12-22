@@ -34,7 +34,6 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `IconLink` | `href`, `icon`, `label`, `download`, `target` |
 | | `Tip` (new) | `label`, `side`, `align`, `children` |
 | | `RowButton` (new) | every button prop |
-| | `RoundButton` | `icon`, `label`, `tone`, `wide`, `pressed` |
 | | `ToolbarButton` | `icon`, `label`, `shortcut`, `pressed`, `menu`, `text`, `width` |
 | Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `children` |
 | | `DialogActions` | |
