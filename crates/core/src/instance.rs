@@ -22,10 +22,18 @@ const LINKS_OFF_RULE: &str = "External sharing is off";
 const NAME: &str = "instance.name";
 const LANGUAGE: &str = "instance.language";
 const START_PAGE: &str = "instance.start_page";
-const APPS_OFF: &str = "instance.apps_off";
+pub(crate) const APPS_OFF: &str = "instance.apps_off";
 const LINKS_ON: &str = "links.enabled";
 const LINK_EXPIRY: &str = "links.expiry_days";
 const LINK_PASSWORD: &str = "links.password_required";
+
+pub(crate) fn switched_off(stored: &str) -> Vec<String> {
+    stored
+        .split(',')
+        .filter(|app| SWITCHABLE_APPS.contains(app))
+        .map(str::to_owned)
+        .collect()
+}
 
 #[derive(Clone)]
 pub struct Instance {
@@ -117,11 +125,7 @@ impl Instance {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
-            disabled_apps: value(APPS_OFF, "")
-                .split(',')
-                .filter(|app| SWITCHABLE_APPS.contains(app))
-                .map(str::to_owned)
-                .collect(),
+            disabled_apps: switched_off(&value(APPS_OFF, "")),
             links_enabled: value(LINKS_ON, "true") != "false",
             link_expiry_days: value(LINK_EXPIRY, "0").parse::<i64>().unwrap_or(0).max(0),
             link_password_required: value(LINK_PASSWORD, "false") == "true",

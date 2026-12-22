@@ -6,6 +6,8 @@ mod csp;
 mod inertia;
 mod precompressed;
 mod recording;
+#[cfg(feature = "component-runtime")]
+mod settlement;
 pub mod zone;
 
 pub use admin_only::ensure_admin;
@@ -15,4 +17,6 @@ pub use compression::compression;
 pub use csp::{cache_build_assets, csp_headers};
 pub use inertia::HandleInertiaRequests;
 pub use recording::{audit_trail, audit_trail_stateless};
+#[cfg(feature = "component-runtime")]
+pub use settlement::settle_rights;
 pub use zone::ensure_zone_access;

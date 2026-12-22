@@ -1,6 +1,7 @@
 mod components;
 mod data;
 mod model;
+mod rights;
 mod store;
 
 use sqlx::PgPool;
@@ -19,6 +20,7 @@ pub use model::{
     InstalledPlugin, NewEntityLink, NewInstalledPlugin, PluginCollectionRow, PluginConfigEntry,
     PluginEntityLink, PluginGrant, PluginMount, PluginOutboxEvent, PluginRegistry,
 };
+pub use rights::{Actor, Rights, Settlement, Verdict};
 
 #[derive(Clone)]
 pub struct Plugins {

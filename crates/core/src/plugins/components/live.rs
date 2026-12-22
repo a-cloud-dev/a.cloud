@@ -43,17 +43,29 @@ impl Plugins {
             .fetch_optional(&self.db)
             .await?;
         if hop.is_none() {
-            sqlx::query(NOTE_DENIAL)
-                .bind(scope)
-                .bind(consumer)
-                .bind(interface)
-                .bind(unix_now())
-                .bind(DENIAL_AUDIT_WINDOW_SECONDS)
-                .bind(generation.to_string())
-                .execute(&self.db)
+            self.note_component_denial(scope, generation, consumer, interface)
                 .await?;
         }
         Ok(hop)
+    }
+
+    pub(crate) async fn note_component_denial(
+        &self,
+        scope: &str,
+        generation: i64,
+        consumer: &str,
+        interface: &str,
+    ) -> Result<()> {
+        sqlx::query(NOTE_DENIAL)
+            .bind(scope)
+            .bind(consumer)
+            .bind(interface)
+            .bind(unix_now())
+            .bind(DENIAL_AUDIT_WINDOW_SECONDS)
+            .bind(generation.to_string())
+            .execute(&self.db)
+            .await?;
+        Ok(())
     }
 
     pub async fn live_component(

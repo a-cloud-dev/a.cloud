@@ -93,6 +93,7 @@ dependencies = [
 name = "acloud-core"
 version = "0.5.3"
 dependencies = [
+ "arc-swap",
  "base64 0.23.1",
  "bcrypt",
  "blake3",

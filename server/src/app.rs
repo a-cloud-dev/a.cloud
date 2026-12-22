@@ -43,6 +43,8 @@ pub fn configure() -> ApplicationBuilder {
                 .append(laravel::http::layer(compression()))
                 .append(cache_build_assets)
                 .append(audit_trail_stateless);
+            #[cfg(feature = "component-runtime")]
+            middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
                 web.append(ensure_zone_access);
                 web.append(inertia::middleware(HandleInertiaRequests));
