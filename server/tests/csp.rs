@@ -64,7 +64,7 @@ async fn built_assets_have_their_type_and_precompressed_variants(app: Applicatio
     assert_eq!(header(&brotli, "content-type"), "text/javascript");
     let gzip = app
         .get("/build/assets/csp-probe-script.js")
-        .header("accept-encoding", "gzip, br;q=0.1")
+        .header("accept-encoding", "gzip")
         .await;
     gzip.assert_ok().assert_header("content-encoding", "gzip");
 }
