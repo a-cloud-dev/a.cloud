@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { SmileIcon } from 'lucide-react'
-import { Button } from '@/ui/Button'
-import { Popover } from '@/ui/Popover'
-import { RoundButton } from '@/ui/kit'
-import { CALL_REACTIONS } from '@/ui/hooks/liveSnapshot'
+import { Button } from '../Button'
+import { Popover } from '../Popover'
+import { RoundButton } from '../kit/RoundButton'
+import { CALL_REACTIONS } from '../hooks/liveSnapshot'
 
 type Props = {
   label: string

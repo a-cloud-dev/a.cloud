@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 export type DeviceOption = { id: string; label: string }
 export type DeviceLists = { microphones: DeviceOption[]; cameras: DeviceOption[]; speakers: DeviceOption[] }
-export type MediaProblem = 'denied' | 'unavailable' | null
-export type MediaChoice = { micId: string; camId: string; speakerId: string; micOn: boolean; camOn: boolean }
+export type MediaProblem = 'denied' | 'unavailable'
+export type DeviceChoice = { micId: string; camId: string; speakerId: string; micOn: boolean; camOn: boolean }
 
 const NO_DEVICES: DeviceLists = { microphones: [], cameras: [], speakers: [] }
 
@@ -15,9 +15,9 @@ function constraint(on: boolean, id: string): MediaTrackConstraints | boolean {
   return on ? (id ? { deviceId: { exact: id } } : true) : false
 }
 
-type Snapshot = { stream: MediaStream | null; problem: MediaProblem }
+type Snapshot = { stream: MediaStream | null; problem: MediaProblem | null }
 
-export function useMediaPreview(choice: MediaChoice, labels: { microphone: string; camera: string; speaker: string }): Snapshot & { devices: DeviceLists } {
+export function useMediaPreview(choice: DeviceChoice, labels: { microphone: string; camera: string; speaker: string }): Snapshot & { devices: DeviceLists } {
   const [snapshot, setSnapshot] = useState<Snapshot>({ stream: null, problem: null })
   const [devices, setDevices] = useState<DeviceLists>(NO_DEVICES)
   const { micOn, camOn, micId, camId } = choice

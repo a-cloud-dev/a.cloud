@@ -135,3 +135,34 @@ async fn with_calls_off_rooms_offer_no_call_and_the_token_route_is_not_found(app
         .await
         .assert_not_found();
 }
+
+#[laravel::test(app = calls_app)]
+async fn chat_pages_may_use_the_camera_and_reach_livekit(app: Application) {
+    support::member(&app, "root", true).await;
+    let alice = support::member(&app, "alice", false).await;
+    let bob = support::member(&app, "bob", false).await;
+    let room = open_room(&app, &alice, &bob).await;
+
+    for path in ["/chat".to_owned(), format!("/chat/{room}")] {
+        let page = app.get(&path).acting_as(&alice).await;
+        let csp = page.header("content-security-policy").unwrap_or_default();
+        let devices = page.header("permissions-policy").unwrap_or_default();
+        assert!(csp.contains("wss://meet.example.test"), "{path}: {csp}");
+        assert!(devices.contains("camera=(self)"), "{path}: {devices}");
+    }
+}
+
+#[laravel::test(app = support::app)]
+async fn with_calls_off_chat_pages_keep_the_strict_headers(app: Application) {
+    let alice = support::member(&app, "alice", false).await;
+
+    let page = app.get("/chat").acting_as(&alice).await;
+
+    let csp = page.header("content-security-policy").unwrap_or_default();
+    assert!(csp.contains("connect-src 'self';"), "{csp}");
+    assert!(!csp.contains("media-src"), "{csp}");
+    assert_eq!(
+        page.header("permissions-policy"),
+        Some("camera=(), microphone=(), geolocation=()")
+    );
+}

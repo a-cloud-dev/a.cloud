@@ -55,6 +55,7 @@ export const deMeet: Record<keyof typeof enMeet, string> = {
   'meet.chat.ephemeral': 'Nachrichten sind nur während des Anrufs sichtbar und werden danach gelöscht.',
   'meet.chat.write': 'Nachricht senden',
   'meet.chat.send': 'Nachricht senden',
+  'meet.chat.failed': 'Die Nachricht konnte nicht gesendet werden.',
   'meet.chat.off': 'Die Gastgeberin oder der Gastgeber hat Nachrichten von Teilnehmenden ausgeschaltet.',
   'meet.chat.allow': 'Teilnehmer dürfen Nachrichten senden',
   'meet.settings': 'Einstellungen',
