@@ -228,7 +228,7 @@ impl Worker {
         enforce: bool,
         relay: Option<&Relay>,
     ) -> Result<Vec<Outcome>, Outcome> {
-        let mut last = Outcome::Temporary("no mail exchanger could be reached".to_owned());
+        let mut last = Outcome::Unreachable("no mail exchanger could be reached".to_owned());
         for Target { host, addresses } in targets {
             for address in addresses {
                 let attempt = match relay {
@@ -239,7 +239,7 @@ impl Worker {
                 };
                 match attempt {
                     Ok(outcomes) => return Ok(outcomes),
-                    Err(outcome) => last = outcome,
+                    Err(outcome) => last = outcome.after(last),
                 }
             }
         }
@@ -295,7 +295,9 @@ impl Worker {
         let mail = &self.cloud.mail;
         let result = match outcome {
             Outcome::Delivered => mail.mark_delivered(queue_id, address).await,
-            Outcome::Temporary(reason) => mail.mark_temp_failure(queue_id, address, reason).await,
+            Outcome::Unreachable(reason) | Outcome::Temporary(reason) => {
+                mail.mark_temp_failure(queue_id, address, reason).await
+            }
             Outcome::Permanent(reason) => {
                 mail.mark_permanent_failure(queue_id, address, reason).await
             }

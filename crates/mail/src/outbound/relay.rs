@@ -8,7 +8,7 @@ use tokio_rustls::TlsConnector;
 use super::Outcome;
 use super::config::{DeliveryConfig, Relay, RelayTls};
 use super::route::Target;
-use super::send::{Delivery, classify, transaction};
+use super::send::{Delivery, classify, reach, transaction};
 
 pub async fn target(relay: &Relay) -> Result<Target, Outcome> {
     let addresses: Vec<_> = tokio::net::lookup_host((relay.host.as_str(), relay.port))
@@ -85,9 +85,7 @@ pub async fn attempt(
     delivery: &Delivery<'_>,
 ) -> Result<Vec<Outcome>, Outcome> {
     let connector: TlsConnector = super::sts::connector(config).map_err(Outcome::Temporary)?;
-    let client = SmtpClient::connect(SocketAddr::new(address, relay.port), config.connect_timeout)
-        .await
-        .map_err(|error| classify(&error))?;
+    let client = reach(config, SocketAddr::new(address, relay.port)).await?;
     match relay.tls {
         RelayTls::Implicit => {
             let mut secure = client
@@ -106,20 +104,22 @@ pub async fn attempt(
 
 pub async fn probe(config: &DeliveryConfig, relay: &Relay) -> Result<(), String> {
     let found = target(relay).await.map_err(|outcome| describe(&outcome))?;
-    let mut last = String::from("the relay could not be reached");
+    let mut last = Outcome::Unreachable("the relay could not be reached".to_owned());
     for address in found.addresses {
         match connect(config, relay, address).await {
             Ok(()) => return Ok(()),
-            Err(outcome) => last = describe(&outcome),
+            Err(outcome) => last = outcome.after(last),
         }
     }
-    Err(last)
+    Err(describe(&last))
 }
 
 fn describe(outcome: &Outcome) -> String {
     match outcome {
         Outcome::Delivered => String::new(),
-        Outcome::Temporary(text) | Outcome::Permanent(text) => text.clone(),
+        Outcome::Unreachable(text) | Outcome::Temporary(text) | Outcome::Permanent(text) => {
+            text.clone()
+        }
     }
 }
 
@@ -139,9 +139,7 @@ async fn connect(
     address: std::net::IpAddr,
 ) -> Result<(), Outcome> {
     let connector: TlsConnector = super::sts::connector(config).map_err(Outcome::Temporary)?;
-    let client = SmtpClient::connect(SocketAddr::new(address, relay.port), config.connect_timeout)
-        .await
-        .map_err(|error| classify(&error))?;
+    let client = reach(config, SocketAddr::new(address, relay.port)).await?;
     match relay.tls {
         RelayTls::Implicit => {
             let mut secure = client

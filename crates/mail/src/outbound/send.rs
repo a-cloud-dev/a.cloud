@@ -28,6 +28,15 @@ pub fn classify(error: &mail_send::Error) -> Outcome {
     }
 }
 
+pub async fn reach(
+    config: &DeliveryConfig,
+    address: SocketAddr,
+) -> Result<SmtpClient<tokio::net::TcpStream>, Outcome> {
+    SmtpClient::connect(address, config.connect_timeout)
+        .await
+        .map_err(|error| Outcome::Unreachable(error.to_string()))
+}
+
 pub fn normalize(raw: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len() + 16);
     let mut index = 0;
@@ -100,9 +109,7 @@ pub async fn attempt(
     enforce: bool,
 ) -> Result<Vec<Outcome>, Outcome> {
     let target = SocketAddr::new(address, config.smtp_port);
-    let mut client = SmtpClient::connect(target, config.connect_timeout)
-        .await
-        .map_err(|error| classify(&error))?;
+    let mut client = reach(config, target).await?;
     let greeting = client.read().await.map_err(|error| classify(&error))?;
     if greeting.code != 220 {
         return Err(Outcome::Temporary(format!(
