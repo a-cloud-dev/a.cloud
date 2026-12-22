@@ -47,7 +47,7 @@ async fn a_lock_expires_and_is_released_when_its_connection_leaves(db: PgPool) {
         s.w.cloud.iam.clone(),
     )
     .with_limits(Limits {
-        lock_seconds: 1,
+        lock_seconds: 2,
         ..Limits::default()
     });
     assert!(matches!(
