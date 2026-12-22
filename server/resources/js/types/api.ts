@@ -236,9 +236,11 @@ export type ComponentGenerationView = { generation: number, revision: number, ro
 
 export type ComponentMigrationView = { plugin: string, number: number, name: string, };
 
-export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, };
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, subscriptions: Array<ComponentSubscriptionView>, };
 
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
+
+export type ComponentSubscriptionView = { consumer: string, consumerDigest: string, source: string, name: string, approved: boolean, text: string | null, undeclared: boolean, };
 
 export type ComponentView = { id: number, name: string, };
 

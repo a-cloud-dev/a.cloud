@@ -147,6 +147,17 @@ CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugi
 CREATE INDEX plugin_work_due ON plugin_work (run_at) WHERE failed_at IS NULL;
 CREATE INDEX plugin_work_plugin ON plugin_work (plugin_id);
 
+CREATE TABLE plugin_component_subscriptions (
+    scope text NOT NULL REFERENCES plugin_component_scopes ON DELETE CASCADE,
+    consumer text NOT NULL,
+    consumer_digest text NOT NULL,
+    source text NOT NULL,
+    name text NOT NULL,
+    PRIMARY KEY (scope, consumer, consumer_digest, source, name),
+    FOREIGN KEY (consumer, consumer_digest)
+        REFERENCES plugin_component_artifacts(plugin_id, digest) ON DELETE CASCADE
+);
+
 CREATE TABLE plugin_job_schedules (
     scope text NOT NULL REFERENCES plugin_component_scopes ON DELETE CASCADE,
     plugin_id text NOT NULL,

@@ -107,7 +107,7 @@ pub use collection_sharing::{
 };
 pub use components::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
-    ComponentPlanView, ComponentRuntimeView, export_component_types,
+    ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, export_component_types,
 };
 pub use contacts::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,

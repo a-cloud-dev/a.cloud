@@ -6,8 +6,8 @@ use std::time::Duration;
 use acloud_core::capabilities::Capabilities;
 use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging, Cutover,
-    DEFAULT_COMPONENT_SCOPE,
+    Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
+    ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
 };
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
@@ -171,6 +171,9 @@ fn manifest() -> serde_json::Value {
         "capabilities": {"scopes": scopes},
         "subscriptions": [{"source": "notes", "name": "page.saved"},
             {"source": "platform", "name": "person.removed"}],
+        "events": [
+            {"name": "page.saved", "subject": "page", "text": "A page was saved."},
+            {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
             "roles": {"reader": ["read"]}}],
@@ -220,8 +223,29 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     ArtifactRef::new(plugin, digest)
 }
 
+pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
+    ComponentSubscription {
+        consumer: artifact.plugin.clone(),
+        consumer_digest: artifact.digest.clone(),
+        source: source.to_owned(),
+        name: name.to_owned(),
+        approved: true,
+        text: None,
+        undeclared: false,
+    }
+}
+
 async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
+    for artifact in artifacts {
+        for (source, name) in [("notes", "page.saved"), ("platform", "person.removed")] {
+            let approved = subscription(artifact, source, name);
+            plugins
+                .set_component_subscription(SCOPE, &approved, None)
+                .await
+                .unwrap();
+        }
+    }
     let generation = plugins
         .activate_component_generation(&Activation {
             scope: SCOPE,

@@ -10,6 +10,7 @@ use super::generations::{
     load_graph, lock_artifacts, lock_scope,
 };
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_components};
+use super::subscriptions::{ComponentSubscription, declared_subscriptions};
 
 const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
 
@@ -42,6 +43,7 @@ pub struct Rollback<'a> {
 pub struct ComponentPlan {
     pub revision: i64,
     pub graph: Graph,
+    pub subscriptions: Vec<ComponentSubscription>,
 }
 
 struct Switch<'a> {
@@ -62,7 +64,12 @@ impl Plugins {
         let found = load_candidates(&mut connection, scope, artifacts).await?;
         let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
         let graph = resolve_components(&found.components, &approved)?;
-        Ok(ComponentPlan { revision, graph })
+        let subscriptions = declared_subscriptions(&mut connection, scope, artifacts).await?;
+        Ok(ComponentPlan {
+            revision,
+            graph,
+            subscriptions,
+        })
     }
 
     pub async fn activate_component_generation(
@@ -148,6 +155,7 @@ async fn apply(tx: &mut PgConnection, switch: Switch<'_>) -> Result<Generation, 
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }
+    require_every_subscription(tx, activation).await?;
     let generation = Generation {
         scope: activation.scope.to_owned(),
         generation: state.active_generation + 1,
@@ -167,6 +175,22 @@ fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveErr
             interface: gone.interface.clone(),
             provider: gone.provider.clone(),
         }),
+        None => Ok(()),
+    }
+}
+
+async fn require_every_subscription(
+    tx: &mut PgConnection,
+    activation: Activation<'_>,
+) -> Result<(), ComponentError> {
+    let declared = declared_subscriptions(tx, activation.scope, activation.artifacts).await?;
+    match declared.into_iter().find(|one| !one.approved) {
+        Some(one) => Err(ResolveError::UnapprovedSubscription {
+            consumer: one.consumer,
+            source_plugin: one.source,
+            name: one.name,
+        }
+        .into()),
         None => Ok(()),
     }
 }

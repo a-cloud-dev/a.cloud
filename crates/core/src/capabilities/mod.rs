@@ -16,7 +16,7 @@ pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
-pub use work::{Delivery, NewJob, Work};
+pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 

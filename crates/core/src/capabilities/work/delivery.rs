@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -49,6 +51,15 @@ pub enum Work {
     Job {
         input: String,
     },
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Claim<'a> {
+    pub now: i64,
+    pub switched_off: &'a [String],
+    pub running: &'a BTreeMap<String, i64>,
+    pub per_plugin: i64,
+    pub limit: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,16 +185,22 @@ impl Capabilities {
     pub async fn claim_work(
         &self,
         scope: &str,
-        now: i64,
-        switched_off: &[String],
-        limit: i64,
+        claim: Claim<'_>,
     ) -> CapabilityResult<Vec<Delivery>> {
+        let (plugins, running): (Vec<&str>, Vec<i64>) = claim
+            .running
+            .iter()
+            .map(|(plugin, count)| (plugin.as_str(), *count))
+            .unzip();
         let rows: Vec<Claimed> = sqlx::query_as(CLAIM)
             .bind(scope)
-            .bind(now)
-            .bind(now + LEASE * MICROS)
-            .bind(switched_off)
-            .bind(limit)
+            .bind(claim.now)
+            .bind(claim.now + LEASE * MICROS)
+            .bind(claim.switched_off)
+            .bind(claim.limit)
+            .bind(plugins)
+            .bind(running)
+            .bind(claim.per_plugin)
             .fetch_all(&self.db)
             .await?;
         Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())

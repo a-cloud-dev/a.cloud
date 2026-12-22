@@ -1,7 +1,7 @@
 mod delivery;
 mod schedule;
 
-pub use delivery::{Delivery, Work};
+pub use delivery::{Claim, Delivery, Work};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -15,6 +15,11 @@ const DECLARED_JOB: &str = "SELECT EXISTS (
         jsonb_array_elements(coalesce(m.manifest_json -> 'jobs', '[]')) AS job
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND job ->> 'name' = $5)";
+const DECLARED_EVENT: &str = "SELECT EXISTS (
+    SELECT 1 FROM plugin_component_live_members m,
+        jsonb_array_elements(coalesce(m.manifest_json -> 'events', '[]')) AS event
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
+      AND event ->> 'name' = $5)";
 const WAITING: &str = "SELECT count(*) FROM plugin_work WHERE plugin_id = $1 AND failed_at IS NULL";
 const HAS_WAITING_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_work
     WHERE scope = $1 AND tenant = $2 AND plugin_id = $3 AND kind = 'job' AND name = $4
@@ -77,7 +82,7 @@ fn check_id(id: &str) -> CapabilityResult<()> {
     }
 }
 
-pub fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResult<Effect> {
+fn published(name: &str, subject_kind: &str, subject_id: &str) -> CapabilityResult<Effect> {
     check_name(name)?;
     check_name(subject_kind)?;
     check_id(subject_id)?;
@@ -114,15 +119,7 @@ impl Capabilities {
         if serde_json::from_str::<Value>(&job.input).is_err() {
             return Err(invalid("the input of a job is JSON"));
         }
-        let is_declared: bool = sqlx::query_scalar(DECLARED_JOB)
-            .bind(&invocation.scope)
-            .bind(invocation.generation)
-            .bind(&invocation.plugin)
-            .bind(&invocation.digest)
-            .bind(&job.name)
-            .fetch_one(&self.db)
-            .await?;
-        if !is_declared {
+        if !self.declares(DECLARED_JOB, invocation, &job.name).await? {
             return Err(invalid("the manifest does not declare this job"));
         }
         Ok(Effect {
@@ -132,6 +129,35 @@ impl Capabilities {
             run_at: job.run_at,
             payload: json!({"input": job.input}),
         })
+    }
+
+    pub async fn publishable(
+        &self,
+        invocation: &Invocation,
+        name: &str,
+        subject: (&str, &str),
+    ) -> CapabilityResult<Effect> {
+        let effect = published(name, subject.0, subject.1)?;
+        if !self.declares(DECLARED_EVENT, invocation, name).await? {
+            return Err(invalid("the manifest does not declare this event"));
+        }
+        Ok(effect)
+    }
+
+    async fn declares(
+        &self,
+        statement: &'static str,
+        invocation: &Invocation,
+        name: &str,
+    ) -> CapabilityResult<bool> {
+        Ok(sqlx::query_scalar(statement)
+            .bind(&invocation.scope)
+            .bind(invocation.generation)
+            .bind(&invocation.plugin)
+            .bind(&invocation.digest)
+            .bind(name)
+            .fetch_one(&self.db)
+            .await?)
     }
 
     pub async fn require_queue_room(&self, plugin: &str, adding: usize) -> CapabilityResult<()> {

@@ -16,3 +16,8 @@ date = "2026-12-22"
 
 [changelog.entries]
 en = ["First version."]
+
+[[events]]
+name = "note-added"
+subject = "note"
+text = "A note was added."

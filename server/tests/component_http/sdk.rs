@@ -13,6 +13,14 @@ async fn activate(world: &World, package: &[u8]) {
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
     assert_eq!(status, 204, "{body}");
+    let body = json!({
+        "consumer": PLUGIN, "consumerDigest": acloud_plugins::sha256_hex(package),
+        "source": PLUGIN, "name": "note-added", "approved": true,
+    });
+    let (status, body) = world
+        .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
+        .await;
+    assert_eq!(status, 204, "{body}");
     let artifacts = json!([{ "plugin": PLUGIN, "digest": acloud_plugins::sha256_hex(package) }]);
     let body = json!({ "artifacts": artifacts, "expectedRevision": world.revision().await });
     let (status, body) = world
@@ -66,12 +74,20 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
     let (status, body) = send(&world, "notes", None).await;
     assert_eq!(status, 200, "{body}");
     assert!(body.contains("\"lamp\""), "{body}");
-    for _ in 0..2 {
-        world.app.tick("plugin-work").await.expect("the tick");
-    }
-    let (status, body) = send(&world, "notes", None).await;
-    assert_eq!(status, 200, "{body}");
-    assert!(body.contains("\"followed lamp\""), "{body}");
+    let followed = async {
+        loop {
+            world.app.tick("plugin-work").await.expect("the tick");
+            let (status, body) = send(&world, "notes", None).await;
+            assert_eq!(status, 200, "{body}");
+            if body.contains("\"followed lamp\"") {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(20), followed)
+        .await
+        .expect("the event is heard and the job writes its note");
     let (status, body) = send(&world, "whoami", None).await;
     assert_eq!(
         (status, body.as_str()),

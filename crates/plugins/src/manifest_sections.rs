@@ -28,6 +28,14 @@ pub struct SubscriptionSection {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct EventSection {
+    pub name: String,
+    pub subject: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct JobSection {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

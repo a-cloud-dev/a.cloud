@@ -43,6 +43,14 @@ impl CoreAuthority {
         }
     }
 
+    async fn require_switched_on(&self, plugin: &str) -> Result<(), Denial> {
+        let settings = self.cloud.instance.read().await.map_err(unavailable)?;
+        if settings.disabled_apps.iter().any(|off| off == plugin) {
+            return Err(Denial::new("the app is turned off"));
+        }
+        Ok(())
+    }
+
     async fn require_access(&self, caller: &Caller, plugin: &str) -> Result<(), Denial> {
         match self.verdict(caller, plugin).await.map_err(unavailable)? {
             Verdict::Allowed => Ok(()),
@@ -104,7 +112,10 @@ impl CoreAuthority {
             .await
             .map_err(unavailable)?
             .ok_or_else(|| Denial::new("no approved binding"))?;
-        self.require_access(&hop.caller, &found.provider).await?;
+        match &hop.caller.identity {
+            Identity::User(_) => self.require_access(&hop.caller, &found.provider).await?,
+            Identity::Service(_) => self.require_switched_on(&found.provider).await?,
+        }
         Ok(Provider {
             plugin: PluginId::new(found.provider),
             digest: Digest::new(found.provider_digest),

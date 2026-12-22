@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Delivery, Work};
+use acloud_core::capabilities::{Claim, Delivery, Work};
 use acloud_core::identity::AuditFilter;
 use acloud_runtime::{Call, Identity, Val};
 
@@ -16,11 +17,14 @@ fn now() -> i64 {
 
 async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
-    let mut found = env
-        .capabilities
-        .claim_work(SCOPE, at, &[], 100)
-        .await
-        .unwrap();
+    let claim = Claim {
+        now: at,
+        switched_off: &[],
+        running: &BTreeMap::new(),
+        per_plugin: 100,
+        limit: 100,
+    };
+    let mut found = env.capabilities.claim_work(SCOPE, claim).await.unwrap();
     found.sort_by(|a, b| (&a.plugin, &a.name, a.id).cmp(&(&b.plugin, &b.name, b.id)));
     found
 }
@@ -143,6 +147,17 @@ async fn jobs_are_declared_and_a_key_replaces_the_waiting_one() {
         .filter(|line| line.contains("digest"))
         .collect();
     assert_eq!(jobs, ["notes digest 2"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_declared_events_are_published() {
+    let env = Env::new().await;
+
+    let lines = env
+        .notes(&[&["publish", "page.shredded", "page", "p1"]])
+        .await;
+
+    assert!(lines[0].starts_with("err:invalid:"), "{lines:?}");
 }
 
 async fn digest(env: &Env, at: i64) -> Option<Delivery> {

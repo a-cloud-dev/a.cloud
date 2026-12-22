@@ -14,4 +14,5 @@ mod load;
 mod platform;
 mod rules;
 mod sdk;
+mod work;
 mod world;

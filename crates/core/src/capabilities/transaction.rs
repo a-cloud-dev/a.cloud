@@ -97,7 +97,10 @@ impl PlatformTransaction {
     }
 
     pub async fn publish(&mut self, name: &str, kind: &str, id: &str) -> CapabilityResult<()> {
-        let effect = work::published(name, kind, id)?;
+        let effect = self
+            .capabilities
+            .publishable(&self.invocation, name, (kind, id))
+            .await?;
         self.emit(effect).await
     }
 

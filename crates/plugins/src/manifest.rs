@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use crate::error::{PluginError, Result};
 use crate::manifest_sections::{
-    ChangelogSection, JobSection, PeersSection, ScreenshotSection, SubscriptionSection,
+    ChangelogSection, EventSection, JobSection, PeersSection, ScreenshotSection,
+    SubscriptionSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +215,8 @@ pub struct PluginManifest {
     pub resources: Vec<ResourceSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subscriptions: Vec<SubscriptionSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<EventSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<JobSection>,
     #[serde(default)]

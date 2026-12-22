@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{JobSection, SubscriptionSection};
+use crate::manifest_sections::{EventSection, JobSection, SubscriptionSection};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
@@ -19,6 +19,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_subscriptions(&manifest.subscriptions),
         "subscriptions need a unique source and name",
+    )?;
+    require(
+        are_events(&manifest.events),
+        "events need a unique name, a subject kind and one sentence",
     )?;
     require(
         are_jobs(&manifest.jobs),
@@ -67,6 +71,15 @@ fn are_subscriptions(found: &[SubscriptionSection]) -> bool {
         && found
             .iter()
             .all(|one| valid_plugin_id(&one.source) && is_word(&one.name, 64, b"._-"))
+}
+
+fn are_events(found: &[EventSection]) -> bool {
+    are_distinct(found.iter().map(|one| &one.name))
+        && found.iter().all(|one| {
+            is_word(&one.name, 64, b"._-")
+                && is_word(&one.subject, 64, b"._-")
+                && is_text(&one.text)
+        })
 }
 
 fn is_interval(text: &str) -> bool {

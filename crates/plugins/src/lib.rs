@@ -32,7 +32,8 @@ pub use manifest::{
     EditorContribution, PluginManifest, SlotContribution, ToolContribution, valid_plugin_id,
 };
 pub use manifest_sections::{
-    ChangelogSection, JobSection, PeersSection, ScreenshotSection, SubscriptionSection,
+    ChangelogSection, EventSection, JobSection, PeersSection, ScreenshotSection,
+    SubscriptionSection,
 };
 pub use package::{
     ExtractedPackage, build_acpkg, sanitize_entry_path, sha256_hex, sign_bytes, verify_and_extract,
