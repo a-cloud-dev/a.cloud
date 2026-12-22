@@ -1,6 +1,5 @@
-use acloud_api::InstalledApp;
-use acloud_core::plugins::ComponentPageRef;
-use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, PluginId};
+use acloud_core::plugins::{ComponentPageRef, LivePage};
+use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, PluginId};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
@@ -42,9 +41,15 @@ impl Engine {
     }
 }
 
-fn page_name(page: &ComponentPageRef) -> String {
-    let name = page.manifest.get("name").and_then(|name| name.as_str());
-    name.unwrap_or_default().to_owned()
+fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
+    EntryRequest {
+        caller: caller.clone(),
+        generation: GenerationId::numbered(page.generation, 0),
+        plugin: PluginId::new(page.plugin.as_str()),
+        digest: Digest::new(page.digest.clone()),
+        interface: PAGE_INTERFACE.to_owned(),
+        function: HANDLER_FUNCTION.to_owned(),
+    }
 }
 
 fn denied(denial: Denial) -> RuntimeFailure {
@@ -57,26 +62,13 @@ impl Flight {
         Ok(found.map(|file| logo_address(plugin, &file.sha256)))
     }
 
-    pub(crate) async fn installed_apps(
-        &self,
-        caller: &Caller,
-    ) -> Result<Vec<InstalledApp>, RuntimeFailure> {
-        let lease = self.lease().await?;
-        let mut plugins: Vec<&String> = lease.serving.page_plugins.iter().collect();
-        plugins.sort();
-        let mut apps = Vec::new();
-        for plugin in plugins {
-            match self.engine().open_page(&lease, plugin, caller).await {
-                Ok((_, page)) => apps.push(InstalledApp {
-                    id: plugin.clone(),
-                    name: page_name(&page),
-                    logo: self.logo_of(plugin).await?,
-                }),
-                Err(RuntimeFailure::Call(acloud_runtime::Error::Denied(_))) => {}
-                Err(failure) => return Err(failure),
-            }
-        }
-        Ok(apps)
+    pub(crate) async fn may_open(&self, caller: &Caller, page: &LivePage) -> bool {
+        let entry = entry(caller, page);
+        self.engine()
+            .authority
+            .authorize_entry(&entry)
+            .await
+            .is_ok()
     }
 
     pub(crate) async fn open_page(

@@ -15,7 +15,6 @@ const GLUE: Step = Step {
     program: "sh",
     args: GLUE_SCRIPT,
     lane: Some(Lane::Editor),
-    needs: &["plugins"],
     tools: GLUE_TOOLS,
     ..STEP
 };
@@ -44,7 +43,6 @@ pub const STEPS: &[Step] = &[
             "0",
         ],
         needs: INSTALLED,
-        after: &["plugins"],
         tools: PNPM,
         file: WEB_PACKAGE,
         ..STEP
@@ -55,7 +53,6 @@ pub const STEPS: &[Step] = &[
         program: "pnpm",
         args: &["--dir", "server", "run", "typecheck"],
         needs: INSTALLED,
-        after: &["plugins"],
         tools: PNPM,
         file: WEB_PACKAGE,
         ..STEP
@@ -66,7 +63,6 @@ pub const STEPS: &[Step] = &[
         program: "pnpm",
         args: &["--dir", "server", "run", "test"],
         needs: INSTALLED,
-        after: &["plugins"],
         tools: PNPM,
         file: WEB_PACKAGE,
         ..STEP
@@ -77,7 +73,7 @@ pub const STEPS: &[Step] = &[
         program: "pnpm",
         args: &["--dir", "server", "run", "build"],
         needs: INSTALLED,
-        after: &["plugins", "test"],
+        after: &["test"],
         tools: PNPM,
         file: WEB_PACKAGE,
         ..STEP
@@ -87,7 +83,6 @@ pub const STEPS: &[Step] = &[
         groups: APP,
         program: SELF,
         args: &["verify"],
-        after: &["plugins"],
         ..STEP
     },
     Step {

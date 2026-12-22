@@ -1,10 +1,10 @@
 # Search: one box for everything
 
-Design only, 2026-12-16. Asked for by the owner: one search that finds files and their content (office documents, PDFs), wiki pages, project issues, mail, chat (unencrypted rooms), calendar events, contacts and people; unbelievably fast, scaling, with meaning-based search. No production code is written here. The indexers come after wiki, projects, mail and chat exist; this file is what they build against.
+One search over files and their content (office documents, PDFs), mail, chat (unencrypted rooms), calendar entries, contacts, people and the entries that plugins add, with optional meaning search. Sections 3 to 7 are the design of 2026-12-16 with its measurements.
 
-Marks: **[V]** verified by reading a source or running something in this session, **[A]** assumption or knowledge not re-checked now. Benchmark scripts and raw output live outside the repo in `/tmp/claude-0/s/946764347849/scratchpad/search-bench/`.
+Marks: **[V]** verified by reading a source or running something when this was designed, **[A]** assumption or knowledge not re-checked.
 
-## 0. Decision in ten lines
+## 1. Decisions
 
 1. **PostgreSQL only by default**: `tsvector` (German and English) for words, `pg_trgm` for prefix, substring and typos, `pgvector` HNSW for meaning, fused by reciprocal rank (RRF). No second datastore, no sync drift, backup and restore are the existing ones.
 2. **One chunk table in `crates/core`**, all SQL there. Text and vector rows are immutable; permissions are not stored per chunk but resolved at query time (see 4).
@@ -14,24 +14,7 @@ Marks: **[V]** verified by reading a source or running something in this session
 6. **Indexing by a transactional outbox** written in the same transaction as the domain change; workers claim with `FOR UPDATE SKIP LOCKED`; text and permission changes are searchable within seconds, vectors within minutes; embeddings are cached by content hash and model version.
 7. **The framework's `search` feature is not used for the index** (it is model-bound, key-only, single-type, English-only full text, scalar filters, global embedder), see 2. Its RRF formula equals ours; its `Vector` type and the HNSW migration helper are the only overlap.
 8. **Scale-out** in this order: `halfvec` and partial indexes, search on a read replica with verification on the primary, hash partitions of `chunk` with fan-out, an optional external engine behind one trait. Tantivy per replica is rejected as a default.
-9. **Interface**: one box in the suite header, instant results while typing from titles (p95 below 10 ms in the database), grouped by type with keyboard navigation; full page with facets; operators like `von:anna typ:ticket letzte woche`; optional "Fragen" with citations through an admin-configured LLM, fed only verified chunks.
-10. **Cost**: 1M chunks take about 5.1 GB on disk with `vector(384)` (measured) and about 3.5 GB with `halfvec` (derived); embedding them costs about 4 to 8 hours on four cores. Embedding, not querying, is the expensive part, so it is lazy, rate-limited and optional.
-
-## 1. What exists today [V]
-
-| Piece | State |
-| --- | --- |
-| `GET /search` | `crates/api/routes.toml` line 140: `SearchAnswer { files: FileEntry[], people: Person[], events: CalendarSearchHit[], late: string[] }`, `?q=&limit=` (at most 10 per part). Handler `server/src/http/handlers/global_search.rs` runs the three parts in parallel, each with a 400 ms timeout; a part that is slow or fails is empty and named in `late`. Caller: the start page (docs/home.md). |
-| Files | `crates/core/src/files/sql/search.sql`: case-insensitive substring `LIKE` on the file name (`lower(name COLLATE "und-x-icu") LIKE`), at most 2,000 candidates ordered by mtime, then the recursive share/trash check. GIN trigram index `nodes_search (owner_id, lower(name) gin_trgm_ops)` (migration 0005). Names only, never content. |
-| People | `crates/core/src/users.rs::list`: `strpos(lower(concat_ws(' ', username, display_name, email)), lower($1)) > 0`, a sequential scan, ordered by name. Fine for hundreds of users, not for ten thousand. |
-| Events | `crates/core/src/calendar/search.rs`: loads candidate objects and filters in Rust (`to_lowercase().contains`), limit 2,000 candidates, 50 hits. `dav_objects.search_text` has a trigram GIN (migration 0400) but this path does not use it. |
-| `pg_trgm` | Enabled in migration 0001; used by the two GIN indexes above only. No `tsvector`, no `unaccent`, no pgvector anywhere. |
-| File content | **Not extracted.** `crates/render` renders PDF pages and text to thumbnails with `hayro` (a renderer, not a text extractor) in a landlock and rlimit sandbox. `crates/office` parses DOCX, XLSX and PPTX into models and runs untrusted files in the sandboxed child `acloud-office`; there is no plain-text export command yet. Plain text, Markdown and code are read as bytes. |
-| Jobs | `crates/core/src/jobs.rs` is only `pg_advisory_xact_lock` ("run this sweep once across replicas"). It is not a queue. The app has `QUEUE_CONNECTION=sync` in `server/src/app.rs` and uses framework ticks (`with_ticks`) and console commands (`console/serve.rs`, `console/sweep.rs`). |
-| Core and the framework | `crates/core` has no `laravel` dependency [V, Cargo.toml], does its SQL with sqlx and has no framework models, so model events never fire for its writes. |
-| Blobs | `crates/core/src/blobs.rs` stores content-addressed (`hash`) [V]: the content hash is a ready key for extraction and embedding caches. |
-
-Consequence: there is no shared search substrate. Each type has its own ad hoc scan, none scales past some thousands of rows per person, and nothing reads content.
+9. **Cost**: 1M chunks take about 5.1 GB on disk with `vector(384)` (measured) and about 3.5 GB with `halfvec` (derived); embedding them costs about 4 to 8 hours on four cores. Embedding, not querying, is the expensive part, so it is lazy, rate-limited and optional.
 
 ## 2. Framework first: `laravel-rust` 0.3.0 `search` [V]
 
@@ -57,30 +40,9 @@ Where it cannot do what we need, with evidence:
 
 Conclusion: a bypass of the framework's search is justified and needs an allowlist entry in `cargo xtask verify` with this table as the reason (AGENTS.md rule 3). What stays framework: routes, `#[laravel::query]` for `?q=`, Inertia page props, ticks and console commands for workers, validation, rate limits. A custom `Engine` would not help: it would still be per model and key-only.
 
-## 3. Options compared
+## 3. Why PostgreSQL alone
 
-Measured numbers are in 6; unmarked-as-[A] statements for the other options are from knowledge, not measured here (no Tantivy or Meilisearch was installed in this session).
-
-| | (a) PostgreSQL only | (b) Tantivy embedded | (c) Meilisearch, Typesense, OpenSearch |
-| --- | --- | --- | --- |
-| Words, ranking | `ts_rank_cd`, no BM25 (BM25 only via extensions) | BM25, built-in German and English stemmers [A] | BM25-like, typo tolerance built in [A] |
-| Prefix, typos | `pg_trgm` and prefix `tsquery`: p95 below 26 ms at 300k titles [V] | Levenshtein automata, fast [A] | Best out of the box [A] |
-| Vectors | pgvector HNSW, same transaction and ACL as text [V] | none in the crate [A] | Meilisearch and Typesense have them; OpenSearch has kNN [A] |
-| Permission pre-filter | SQL predicates, same planner | fast-field filter, but ACL copied into the index and kept in sync | copied into the index; Meilisearch filter strings with huge OR lists degrade [A] |
-| Consistency | One transaction, one backup, one restore | Second source of truth per replica, rebuild on loss, replicas diverge | Second source of truth, async, own backup |
-| Footprint | Already deployed | In-process memory map; segment sync between replicas is ours | Separate container, 0.5 to several GB RAM, own upgrades |
-| Scale ceiling | One node: tens of millions of chunks with `halfvec` (see 6); then partitions | High per node; replication is ours | High; clustering is the vendor's (Meilisearch sharding is not free software [A]) |
-| Licence | PostgreSQL, pgvector (PostgreSQL licence) | MIT [V crates.io] | Meilisearch MIT with enterprise parts, Typesense GPL-3.0, OpenSearch Apache-2.0 [A] |
-
-Extensions inside PostgreSQL, not recommended as default:
-
-- **ParadeDB `pg_search`** (BM25 with top-k pushdown): AGPL-3.0, enterprise version commercial [V search result, pgxn]. a.cloud is AGPL-3.0-or-later, so the licence is compatible, but it adds an extension to the database image, is moving fast (0.2x series) and is the only part that would give true BM25. Revisit if `ts_rank_cd` quality is judged too weak.
-- **`pg_textsearch` v1.0** (Tiger Data, PostgreSQL licence, BM25) announced on postgresql.org [V]; I could not read its feature list (supported versions, language configs). Candidate to evaluate before `pg_search`.
-- **VectorChord**: dual AGPL-3.0 and Elastic License v2 [V search]; it targets very large vector sets; not needed below about 50M vectors per node.
-
-**Recommendation**: (a) by default, with the scale-out path in 9. (c) stays an optional backend behind one Rust trait in `crates/core` only if measurement at a real installation demands it; (b) is rejected as default because it doubles the permission and consistency problem for a latency gain we do not need (the database already answers prefix in 3 ms p50).
-
-Hard requirement found by measurement: **pgvector 0.8.0 or later** (iterative index scans). Ubuntu 24.04 `apt` offers 0.6.0 [V `apt-cache policy`], which returns too few rows with a filter (see 6.2). The database image in `deploy` must ship pgvector 0.8 or newer (I built v0.8.1 from source here).
+Tantivy would be a second source of truth per replica, with the permissions copied into it and kept in step. Meilisearch, Typesense and OpenSearch would add a container, a second backup and the same copy of the permissions. PostgreSQL answers prefix queries in 3 ms p50 (6.2), so the gain would not pay for that.
 
 ## 4. Permissions: the hard part
 
@@ -101,11 +63,11 @@ I first built the obvious design, `acl int4[]` per chunk with GIN, and measured 
 
 So permissions must not live in rows that carry vectors. Design:
 
-- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); for a wiki page its space; for an issue its project; for a mail message its mailbox; for a chat event its room; for a calendar object its collection; for a contact its address book. A GIN index serves `locators && $granted`.
-- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; wiki: spaces of membership; projects: memberships; mail: own mailboxes and shared mailboxes; chat: joined rooms; calendar and contacts: owned and shared collections; team folders and groups resolve to folders and members here).
+- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); for a mail message its mailbox; for a chat event its room; for a calendar object its collection; for a contact its address book; a plugin entry is its own document. A GIN index serves `locators && $granted`.
+- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; mail: own mailboxes and shared mailboxes; chat: joined rooms; calendar and contacts: owned and shared collections; team folders and groups resolve to folders and members here).
 - Therefore **share, unshare, group membership and team-folder changes need no reindexing at all**: they change what `$granted` returns. Only a move of a file or folder between containers rewrites the locators of its chunks (rare, bounded by the moved subtree, done by the outbox).
 - A size sanity check: a person in 3,000 chat rooms sends a 3,000-element array; that is fine. Above a few tens of thousands the domain returns the complement shape (own plus public) and the verification step does the rest [A].
-- **Exceptions below container level** (wiki page restrictions, private issues, private calendar events, files with their own link share) are indexed with a document locator `(kind, doc_id)` instead of the container locator, and found only through `$granted_docs` (the person's explicit document grants, small by nature). Changing a restriction rewrites that one document's chunks. Public and link markers: organisation-wide content carries the locator `ORG` which every signed-in person is granted; link shares are never searchable by the link holder (a link is not a person).
+- **Exceptions below container level** (private calendar events, files with their own link share, plugin entries) are indexed with a document locator `(kind, doc_id)` instead of the container locator, and found only through `$granted_docs` (the person's explicit document grants, small by nature). Changing a restriction rewrites that one document's chunks. Public and link markers: organisation-wide content carries the locator `ORG` which every signed-in person is granted; link shares are never searchable by the link holder (a link is not a person).
 
 Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same table: see 6.2; it equals the array design at query time and removes the write cost.
 
@@ -113,22 +75,21 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 
 | Type | Container (locator) | Resolved by | Special rules |
 | --- | --- | --- | --- |
-| Files | owner home and each ancestor folder | existing `grants` CTE (`crates/core/src/files`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights; mounts follow `is_mount` logic |
-| Wiki | space | space membership | restrictions inherited from parent page (document locator while restricted) [A, other agent is building it] |
-| Projects | project | project membership | private issues as document locators [A] |
-| Mail | mailbox | owner, plus members of a shared mailbox | per person: never another user's folder; Spam, Trash and Drafts are not indexed in v1; Bcc visible only in the sender's mailbox |
-| Chat | room | joined rooms only (not invited), unencrypted only | `m.room.history_visibility = joined` means events before the person joined stay hidden: verify compares the event position with the person's join position; a room that becomes encrypted is **purged from the index** the moment `m.room.encryption` is seen, and the outbox never accepts events of encrypted rooms |
-| Calendar | collection | owner and sharing roles | events masked or private for the viewer (`calendar/mask.rs`) are indexed as "busy" only or not at all: the indexer stores only the fields the strictest viewer may see in the title and puts the rest under a document locator for the owner |
+| Files | owner home and each ancestor folder | existing `grants` CTE (`crates/core/src/files`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
+| Mail | mailbox | owner, plus members of a shared mailbox | never another user's folder; Spam, Trash and Drafts are not indexed |
+| Chat | room | joined rooms only (not invited), unencrypted only | events outside the spans in which the person could see them stay hidden; a room that becomes encrypted is purged |
+| Calendar | collection | owner and sharing roles | events private for the viewer are not shown |
 | Contacts | address book | owner and shared books | |
-| People | the directory | everybody signed in, minus blocked and disabled | no vector; names by trigram; blocking per docs/chat.md applies |
+| People | the directory | everybody signed in, minus disabled and team accounts | no vector; names by trigram |
+| Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the plugin |
 
 ### 4.4 Verification
 
-`trait Visible { async fn verify(&self, who: i64, ids: &[i64]) -> Vec<(i64, Card)> }` per type in core: one SQL per type for the top candidates (at most 50 per type), returning title, path and the data the snippet needs only for allowed ids. Snippets (`ts_headline`) are computed after verification, from the chunk text. Cost measured: `ts_headline` for 20 hits adds under 1 ms p50 [V]. The verify SQL reuses the domain's own authorization (no second copy of the rules).
+`Search::verify` (`crates/core/src/search/verify.rs`) has one query per type for the top candidates and returns only the ids the person may see now; plugin entries go through `capabilities::visible_entries`. Snippets (`ts_headline`) are computed after verification. Cost measured: `ts_headline` for 20 hits adds under 1 ms p50 [V].
 
 ### 4.5 Tests that must exist
 
-1. Oracle test: a generated world (users, groups, nested folders, shares, team folders, wiki restrictions, projects, mailboxes, rooms, private events); for every user and every query of a fixed set, **hits are a subset of what the domain oracle allows**; with the index deliberately stale (permission change applied, worker not run) the subset still holds.
+1. Oracle test: a generated world (users, groups, nested folders, shares, team folders, mailboxes, rooms, private events); for every user and every query of a fixed set, **hits are a subset of what the domain oracle allows**; with the index deliberately stale (permission change applied, worker not run) the subset still holds.
 2. Canary test: documents contain a unique string; for all users without access, no endpoint (`/search` all modes, suggestions, "Fragen" context, errors, facets, logs) contains the canary or the hidden title.
 3. Revocation: unshare, leave room, remove group member, trash, delete account: hit disappears in the very next request without a worker running.
 4. E2EE: events of an encrypted room never reach the outbox; a room switching to encrypted loses all its chunks.
@@ -212,7 +173,7 @@ Words and titles:
 
 Hybrid: RRF in one SQL (words capped at 1,000 then top 50, kNN top 50): full scope **77 / 100 / 126**, personal scope 5.5 / 18 / 35. Parts alone: kNN limit 10 7.4 / 15.5 / 20, kNN limit 50 58 / 83 / 118, words top 50 19 / 34 / 84. Taking only the top 20 from the vector lane, and running lanes in parallel (5), brings broad-scope hybrid to roughly the slowest lane, about 30 to 60 ms [A, derived, not measured as one].
 
-Concurrency (mixed load: 40 percent title prefix, 30 percent words, 30 percent kNN; 4 shared cores at load average 17 to 22): 4 clients 238 queries/s (p50 13, p95 41 ms), 8 clients 346 queries/s (p50 18.5, p95 54), 16 clients 397 queries/s (p50 33, p95 96, p99 132). Order of magnitude: a single 4-core node serves several hundred searches per second; 10,000 users at one search per user per ten seconds is 1,000 per second at peak, hence read replicas in 9 [A].
+Concurrency (mixed load: 40 percent title prefix, 30 percent words, 30 percent kNN; 4 shared cores at load average 17 to 22): 4 clients 238 queries/s (p50 13, p95 41 ms), 8 clients 346 queries/s (p50 18.5, p95 54), 16 clients 397 queries/s (p50 33, p95 96, p99 132). Order of magnitude: a single 4-core node serves several hundred searches per second; 10,000 users at one search per user per ten seconds is 1,000 per second at peak, hence read replicas (10) [A].
 
 Writes (row with text, `tsv`, vector and two HNSW indexes): single-row insert 3.6 ms; 2,000-row `COPY` 25.8 s (13 ms per row; this test reinserted copies of existing vectors, which is the unfavourable case for HNSW); delete of 2,200 chunks 25 ms; ACL change 4 ms per chunk (4.2). Consequences: bulk backfill drops and rebuilds the HNSW indexes (351 s per million here) instead of inserting; steady state is a few hundred chunks per second per writer.
 
@@ -270,7 +231,7 @@ Sources: Hugging Face model API and model cards read today (licence, size, ONNX 
 | jina-embeddings-v3 and v5 (text-small, nano) | **CC-BY-NC-4.0** [V] | 572M, 596M, 212M | | | | **excluded**: non-commercial |
 | microsoft/harrier-oss-v1-0.6b, perplexity pplx-embed-v1-0.6b | MIT [V licence field] | 596M | | | newer (Mar and Jun 2026) [V dates]; an AACL 2026 audit says a Harrier model is in the global top half but collapses on some languages [V search summary] | not evaluated; candidates for the evaluation set |
 
-**Decision**: default `granite-embedding-97m-multilingual-r2`: Apache-2.0, 97M parameters, native 384 dimensions (no truncation loss, small index), explicit German training, 32k context (we chunk at about 200 tokens anyway), ONNX released by the vendor, fastest per core in my measurement with INT8. Upgrade path for sites with spare CPU or a GPU: `granite-embedding-311m-multilingual-r2` with Matryoshka truncation to 384 (the card shows 63.8 against 65.2 at 768), same column shape, a re-embedding job. EmbeddingGemma and Qwen3 stay available as admin choices (the table of models is data, not code). All of this is gated by one **quality evaluation** before release: a German and English query set against our own chunk types (which we generate, no personal data), NDCG@10 per candidate, float32 against INT8.
+**Decision**: default `granite-embedding-97m-multilingual-r2`: Apache-2.0, 97M parameters, native 384 dimensions (no truncation loss, small index), explicit German training, 32k context (we chunk at about 200 tokens anyway), ONNX released by the vendor, fastest per core in my measurement with INT8. Upgrade path for sites with spare CPU or a GPU: `granite-embedding-311m-multilingual-r2` with Matryoshka truncation to 384 (the card shows 63.8 against 65.2 at 768), same column shape, a re-embedding job. EmbeddingGemma and Qwen3 stay available as admin choices (the table of models is data, not code). Not done yet: one **quality evaluation**, a German and English query set against our own chunk types (which we generate, no personal data), NDCG@10 per candidate, float32 against INT8.
 
 Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cosine distance, vectors normalised. Quantisation levers: INT8 model weights (6.3); `halfvec` index (6.2); 1-bit index plus float rerank for 50M.
 
@@ -283,61 +244,33 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 | `candle` 0.11.1 [V] | pure Rust, no native library, but no INT8 VNNI path for BERT-style encoders [A]; would be 2 times slower here | rejected for bulk work |
 | Admin-configured OpenAI-compatible endpoint | zero local cost, no CPU needed | allowed, **default off** |
 
-- **`embed` service** (docs/services.md): same image, own process `acloud embed:serve` (like `mail:serve`), private network, own key at pairing, endpoint `POST /embed {model, kind: "query"|"passage", texts[]}`; shows in Admin, Services with model, version, queue depth, chunks per second. A crash of the native library must not take down the web process, and the web image stays free of the ONNX library. The server calls it for queries with a 100 ms budget and **falls back to words and titles** when it is down (search never blocks on it, as for the parts of `GET /search` today).
+- **`embed` service**: `crates/embed` is a client for any OpenAI-compatible endpoint and, with the feature `onnx`, the `acloud-embed` service on `fastembed` (`deploy/embed.md`, `deploy/compose.embed.yml`). The server falls back to words and titles when it is down.
 - Models are baked into the image or mounted; nothing is downloaded at run time; no telemetry.
-- **Privacy of the remote endpoint**: enabling it sends the text of every indexed chunk (files, wiki, issues, and, if allowed, mail and chat) to a third party. The admin page says exactly this, requires a deliberate confirmation, offers per-type switches with mail and chat off by default, writes an audit entry, and shows the endpoint host on the search settings page. A local OpenAI-compatible server (llama.cpp, Ollama, vLLM) is the privacy-preserving use of the same setting.
-- Model changes are versioned (9, re-embedding); queries always use the model of the active generation.
+- **Privacy of the remote endpoint**: enabling it sends the text of the indexed chunks to a third party. It needs a deliberate confirmation, mail and chat stay excluded unless listed, and it is audited. A local server (llama.cpp, Ollama, vLLM) is the privacy-preserving use of the same setting.
 
-## 9. Indexing
+## 9. What is built
 
-### 9.1 Outbox
-
-All in `crates/core`, new module `search`. One migration, numbers to be reserved by the orchestrator (suggest 0500 to 0519 [A]).
-
-```
-search_outbox(
-  id bigserial primary key, kind smallint, ref_id bigint, op smallint,
-  lane smallint, attempts int, run_after bigint, claimed_by text, claimed_at bigint)
-unique (kind, ref_id) where claimed_by is null
-```
-
-- A domain write calls `search::touch(&mut tx, Kind::File, id)` **inside its own transaction**: `INSERT ... ON CONFLICT (kind, ref_id) WHERE claimed_by IS NULL DO UPDATE SET run_after = least(...)` (coalescing; a burst of edits is one job; debounce 2 s for text edits as the framework does with 5 s).
-- Two lanes: **fast** (delete, move, restriction change, title, text, locators; target p95 5 s) and **slow** (extract file content, embed). Deletes and revocations are always fast.
-- Workers: `acloud search:work` (console command; or `ticks` in small installs) claim with `FOR UPDATE SKIP LOCKED LIMIT n`, wake on `LISTEN search_outbox` (the same pattern chat uses for sync, docs/chat.md section 2) and poll every second; any replica runs any number of workers. Retry with backoff, dead-letter after 10 tries visible in Admin. `Jobs::exclusive` (advisory lock) is kept for the single-leader tasks: backfill planning, model cut-over, orphan sweep.
-- The worker re-reads current domain state when it runs and writes the index to match (idempotent; a late or repeated job is harmless, same principle as `sync.rs`).
-
-### 9.2 Chunks, per type
-
-| Type | Document, title | Chunks |
+| Part | Where | Notes |
 | --- | --- | --- |
-| Files | name and path | text from extraction, about 200 tokens with 15 percent overlap, cut at headings and paragraphs (`text-splitter` 0.33, MIT [V crates.io]); max 2 MB of text and 2,000 chunks per file; names always indexed even when content is not |
-| Wiki | page title and path | per section under its heading |
-| Issues | key and title | title with description as chunk 1; every comment its own chunk; status, assignee, labels as filterable fields |
-| Mail | subject, sender, date | per message: reply quotes and signatures stripped, HTML to text after sanitising; long messages split; attachments by the file path below |
-| Chat | room name | sliding windows of up to 10 consecutive messages of one room within 10 minutes, not single messages (too short to embed); edits and redactions delete or replace |
-| Calendar | title | one chunk: title, place, description, attendee names |
-| Contacts | display name | one chunk: names, organisation, emails, notes |
-| People | name | none; names and emails by trigram in the title lane only |
+| Tables, configurations, outbox, triggers | `crates/core/migrations/0510_search_index.sql`, `0754_search_triggers.sql`, `0755_search_mail_chat_triggers.sql` | Text search configurations `search_german`, `search_english` and `search_simple` with `unaccent`. |
+| Vector tables | `0511_search_vectors.sql` | `halfvec(384)` with HNSW only when pgvector 0.8 or later is available; otherwise the vector lane stays off. |
+| Outbox | `crates/core/src/search/outbox.rs` | Written inside the domain transaction through triggers, so DAV, web and any later writer are covered. Coalescing, claim with `FOR UPDATE SKIP LOCKED`, backoff, dead letters after 10 tries, stale claims released after 5 minutes. |
+| Indexers | `index_files.rs`, `index_dav.rs`, `index_mail.rs`, `index_chat.rs` | Re-read the domain state when they run. Files index the name at once and the content in the slow lane, once per blob hash. One document per chat message. |
+| Plugin entries | the plugins' `search` service | `docs/platform-2/services.md`; indexed through plugin work. |
+| Query path | `query.rs`, `lanes.rs`, `fuse.rs`, `answer.rs`, `operators.rs` | Locator pre-filter, lanes in parallel with timeouts, RRF with k = 60, verification, snippets after verification. |
+| Extraction | `crates/extract` | Sandboxed child `acloud-extract` for PDF, DOCX, XLSX and PPTX; plain text, code and data files are read in core. No OCR. |
+| Embeddings and reranker | `embed.rs`, `rerank.rs`, `crates/embed` | Off by default. The reranker reorders the top 30 verified hits of a full search within 1.5 s and follows the same confirmation as embeddings. |
+| Worker and backfill | `acloud search:work`, `acloud search:backfill`, Admin, Search | `serve` runs the same work as a tick. Backfill queues in batches of 1,000 and waits above 5,000 pending jobs. |
+| API | `crates/api/routes.toml` | `GET /search`, `GET /search/instant`, `GET /search/full`, page `GET /search/results`. |
+| Benchmark | `cargo xtask search-bench [--chunks N]` | Generated corpus, enforces the `[search]` targets of `docs/quality-targets.toml` once the corpus is large enough. 100,000 chunks, release build: instant titles p95 19 ms, words p95 37 ms. |
 
-Every chunk's embedded text is prefixed with its title and path (`"Titel: … / Pfad: …\n"`) so short chunks keep their context [A, standard retrieval practice]; the stored and displayed text is without the prefix.
+Operators: `von:`, `an:`, `typ:`, `in:`, `vor:`, `nach:`, `am:`, date words in German and English, `"phrase"`, `-word`. Operators only narrow the result.
 
-### 9.3 Extraction (new work outside core; owners below)
+The vector tests in `crates/core/tests/search/vectors.rs` return early when pgvector 0.8 is missing.
 
-- Plain text, Markdown, code, CSV, JSON, ICS and vCard: read as UTF-8 with a size cap, in core.
-- **DOCX, XLSX, PPTX**: add a command `acloud-office text` to the existing sandboxed child that walks the model the converter already builds (`docx`, `xlsx`, `pptx` modules) and prints plain text with headings, sheet names, cell text, slide text and speaker notes. Same limits and confinement as `open`.
-- **PDF**: `crates/render` renders but cannot extract text [V]. Add text extraction in the same sandbox pattern (landlock plus rlimit, as render does), using `pdf-extract` 0.12 (MIT, on `lopdf`) or a `hayro`-based extractor [A, quality on German layout and ligatures to be tested]. Scanned PDFs and images (OCR) are out of scope for the first version; an optional OCR container is the later way.
-- Cache extraction by blob hash (blobs are content-addressed [V]) and embeddings by `(model_id, sha256(chunk text))`: copies, versions that did not change a paragraph, and re-shares cost nothing. Version-only changes of a file reindex only changed chunks.
-- Hostile input never runs in the server process: extraction is always the sandboxed child with timeout and memory limits.
+Not built: answering questions from the hits.
 
-### 9.4 Model change, backfill, backpressure
-
-- Tables per embedding generation: `chunk_vec_<n>(chunk_id, locators, emb halfvec(d))` with its own HNSW (locators copied: they are immutable, so duplication is free of the write problem of 4.2). `search_model(id, name, dims, state)` holds `building`, `active`, `retired`. A new generation is built in the background from the cache and the chunk text; queries keep using the active one; the cut-over is one setting change under `Jobs::exclusive`; the retired table is dropped after a day.
-- **Backfill**: on first enabling search, a planner job enqueues all documents of a type in id order into the slow lane in batches; fast lane for text first (a person gets word search within minutes), vectors later. Progress is shown in Admin ("Suche: 84 % Text, 12 % Bedeutung").
-- **Backpressure**: slow-lane depth above a limit pauses enqueueing of backfill (not of live changes); the embed service accepts a bounded queue and answers 429; workers use a CPU budget (setting: cores for embedding, default half); a missing vector degrades a chunk to words-only, it does not hide it.
-- **Replicas**: nothing is held in memory, any replica runs workers and queries; HNSW and GIN live in PostgreSQL.
-- Deletes: removal of a document deletes its chunks and `chunk_vec` rows in the same fast-lane job; account deletion enqueues all of the person's containers; retention and legal hold (docs/mail.md step 6) must call the same deletion path.
-
-### 9.5 Scale-out path [A, extrapolated from 6]
+## 10. Scale-out path [A, extrapolated from 6]
 
 1M chunks: 2.9 GB table with TOAST, 0.22 GB words, 2.0 GB HNSW as `vector` (about 1.1 GB as `halfvec`, 6.2). 50M chunks, linearly: about 250 GB with `vector`, about 175 GB with `halfvec` (56 GB HNSW, 38 GB vectors, 100 GB text and words), and the hot part (HNSW plus vectors) wants 64 to 128 GB RAM on one node. Steps, each only when the previous one is measured insufficient:
 
@@ -347,109 +280,15 @@ Every chunk's embedded text is prefixed with its title and path (`"Titel: … / 
 4. Embedding capacity: more `embed` containers (the work is embarrassingly parallel; 35 core-days for 50M), or the remote endpoint, or a GPU.
 5. Only then an external engine behind a trait; the contract (locators in, verified ids out) does not change.
 
-## 10. Interface
-
-- **One search box in the suite header** on every product page (not on Home, which has its own larger one, docs/home.md): `/` focuses it, Esc clears. Material component from `server/resources/js/ui` (a search field plus popover; if no such component exists it is added there, not built locally).
-- **Instant results** while typing, debounce 80 ms, after the second character: lane T only, grouped by type (Dateien, Seiten, Tickets, Mails, Chat, Termine, Kontakte, Personen), at most 3 per group, each row with icon, title, path or sender, date; up and down move through all rows across groups, Enter opens, Shift+Enter or "Alle Ergebnisse" opens the full page; recent searches and recent items when the box is empty. Typo tolerance comes from trigram `word_similarity` (6.2: p95 26 ms).
-- **Full results page** (`GET /search/results`, Inertia): ranked list with snippets and highlights, facets on the left (type with counts, person, date range, container such as folder, space, project, mailbox), sort by relevance or date, infinite paging by cursor. Facet counts come from the pre-filtered index and say "ungefähr" (4.1).
-- **Operators**: `von:anna` (from, owner, author, organiser), `an:`, `typ:ticket` (and German and English type names), `in:` (container by name), `vor:`/`nach:`/`am:` with dates and the fixed phrases `heute`, `gestern`, `diese Woche`, `letzte Woche`, `letzten Monat` (and English), `"exact phrase"`, `-word`. A small grammar in `crates/api`-independent core code, parsed server-side; the box shows recognised operators as chips; unknown `x:y` stays plain text. Operators only narrow the set (test 6 in 4.5).
-- **"Fragen" mode** (toggle beside the box; off unless the admin configured an LLM): retrieve top 8 to 12 verified chunks (lanes W and V and verification as usual), send them as context to an admin-configured OpenAI-compatible chat endpoint with an instruction to answer only from the context and cite by number; stream the answer over SSE; each citation `[n]` opens the source at the chunk. Permission safety: the model only ever receives chunks that passed verification for this person; citation numbers outside the supplied set are dropped; the prompt treats chunk text as data (no tools, no links followed, no markdown images, so a poisoned document cannot exfiltrate); one audit entry per question with the ids sent; per-person rate limit; the admin page states plainly that the chunk text leaves the installation unless the endpoint is local, with the same per-type switches as for embeddings. If the LLM is down the page falls back to normal results.
-
-## 11. Contract sketch: `GET /search` v2 (`crates/api` first)
-
-Compatible step: keep the current fields for Home, add `groups`; after Home and the header box use `groups`, drop the old three fields.
-
-```toml
-"GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,wiki,issue,mail,chat,event,contact,person&limit=&cursor=&from=&to=&in=; instant: titles only", access = "session", caller = "header search box, start page" }
-"GET /search/results" = { page = "search/Results", props = "query: SearchQuery, answer: SearchAnswer", access = "session" }
-"POST /search/ask" = { input = "AskRequest { q, kinds }", output = "SSE stream of AskEvent: sources[], delta, done; 404 when no LLM is configured", access = "session" }
-"GET /admin/search" = { page = "admin/Search", props = "settings: SearchSettings, progress: IndexProgress, services: EmbedStatus", access = "admin" }
-```
-
-```text
-SearchKind  = file | wiki | issue | mail | chat | event | contact | person
-SearchHit   { kind, id, title, path?, snippet?: { text, marks: [[start, end]] }, person?: Person,
-              modifiedAt, score, open: string, extra?: tagged union per kind }
-SearchGroup { kind, hits: SearchHit[], total: number, approximate: bool }
-SearchAnswer{ groups: SearchGroup[], facets: { kinds, people, dates }, parsed: Chip[],
-              correctedQuery?: string, semantic: bool, late: SearchKind[], tookMs: number,
-              nextCursor?: string }
-```
-
-`late` keeps today's meaning: a lane or type that timed out is named and never blocks the rest. `semantic: false` tells the page that meaning search was unavailable (embed service down or disabled) so it can show that quietly.
-
-## 12. Build plan
-
-| Step | Content | Path / owner | Usable result |
-| --- | --- | --- | --- |
-| 0 | Decide the open questions below; ship pgvector 0.8 or later in the database image; add the allowlist entry for bypassing framework search | `deploy`, `xtask` | database can hold vectors |
-| 1 | Contract: types and routes of 11, operator grammar types | `crates/api` | web and server agree |
-| 2 | Tables `chunk`, `search_outbox`, `search_model`; `search::touch`, `search::claim`, lanes T and W with locators and verification trait `Visible`; `search:work`; Files, People and Events as the first indexers replacing the three ad hoc scans | `crates/core/src/search`, `server/src/console` | `GET /search` v2 for titles and file names, fast, same permission tests |
-| 3 | Extraction: office text command, PDF text in a sandbox, text files; content search in files | `crates/office`, `crates/render` or a new `crates/extract` (owner decides, 9.3), core | words inside documents and PDFs |
-| 4 | Header box with instant results, full page with facets and operators | `server/resources/js/ui`, `server/resources/js/features/search` | one box for everything that exists |
-| 5 | Indexers for wiki, projects, mail, chat (unencrypted only, purge on encryption), each with its own container locators and `Visible` check; each lands with the feature that owns it | the owning agent, calling `search::touch` in its transactions | each new app searchable on day one |
-| 6 | `embed` service and lane V, `halfvec` tables, backfill, evaluation set and model decision, Admin page and progress | new `acloud embed:serve`, core, admin page | meaning search, hybrid |
-| 7 | "Fragen" with citations; optional reranker | server, `crates/api` | answers with sources |
-| 8 | Scale-out measures only when targets fail at a real size | core, `deploy` | |
-
-Tests per step: oracle, canary, revocation and encryption tests (4.5) in step 2 and again in each indexer of step 5; the latency benchmark (targets in 7) as an xtask bench from step 2 on; every user-visible feature gets its entry in `docs/feature-map.toml` with the test that proves it; Nextcloud clients' own search (`crates/dav/src/search.rs`, DAV SEARCH) is separate and untouched [A, not re-read].
-
-## 13. Owner decisions (2026-12-16)
-
-All recommendations taken:
+## 11. Owner decisions (2026-12-16)
 
 1. Meaning search is off by default. The admin switches on the local `embed` container.
-2. Remote embeddings and "Fragen" need an explicit admin confirmation. Mail and chat stay excluded by default.
+2. Remote embeddings need an explicit admin confirmation. Mail and chat stay excluded by default.
 3. `deploy` requires pgvector 0.8 or later.
-4. PDF and Office text extraction lives in a new crate `crates/extract`.
+4. PDF and Office text extraction lives in `crates/extract`.
 5. No extension beyond the default. BM25 extensions are evaluated only if quality is insufficient.
 6. EmbeddingGemma is not offered.
-7. Drafts, Spam and Trash are not indexed in the first version. Shared mailboxes are searched by their members.
+7. Drafts, Spam and Trash are not indexed. Shared mailboxes are searched by their members.
 8. Chat honours `history_visibility = joined` strictly.
-9. Migrations 0500 to 0519 are reserved for search.
 
-## 14. What was not done
-
-Tantivy, Meilisearch and Typesense were not installed or measured; their rows in 3 are knowledge. No cross-encoder was tested. Embedding quality (NDCG) was not measured, only throughput and a six-document sanity check; vector recall figures use synthetic vectors. The 50M figures are linear extrapolation. The wiki, project, mail and chat specifics in 4.3 follow the briefs and docs, not code that does not exist yet. Throughput and latency numbers come from a four-core machine shared with other builds and are pessimistic and noisy.
-
-## 15. Built so far (backend, 2026-12-16)
-
-| Part | Where | Notes |
-| --- | --- | --- |
-| Tables, configurations, outbox, triggers | `crates/core/migrations/0510_search_index.sql`, `0754_search_triggers.sql` | Text search configurations `search_german`, `search_english` and `search_simple` with `unaccent`; tables `search_doc`, `search_chunk`, `search_outbox`, `search_extract_cache`, `search_embedding_cache`. The triggers for files, calendar objects and contacts are in 0510. The triggers for wiki and projects must come after the tables of 0700 and 0750, so they are in 0754: the range 0500 to 0519 cannot hold them, and 0500 and 0501 are the mail migrations. |
-| Vector tables | `0511_search_vectors.sql` | `search_chunk_vec` with `halfvec(384)` and HNSW only when pgvector 0.8 or later is available; otherwise skipped with a notice and the vector lane stays off. |
-| Outbox | `crates/core/src/search/outbox.rs` | `search_touch` runs inside the domain transaction through triggers, so DAV, web and any later writer are covered; `search::touch` is the same call for domains that write without these tables (mail, chat). Coalescing per `(kind, ref_id, lane)`, claim with `FOR UPDATE SKIP LOCKED`, backoff, dead letters after 10 tries, stale claims released after 5 minutes. |
-| Indexers | `index_files.rs`, `index_wiki.rs`, `index_issues.rs`, `index_dav.rs` | Re-read the domain state when they run (idempotent). Files index the name at once and the content in the slow lane, once per blob hash. |
-| Query path | `query.rs`, `lanes.rs`, `fuse.rs`, `answer.rs`, `operators.rs` | Locator pre-filter, lanes titles, words, meaning and people in parallel with timeouts, RRF with k = 60, verification per type, snippets after verification. |
-| Verification | `verify.rs` | Per type one SQL on the domain's own functions: `share_bits`, `node_is_reachable`, `wiki_page_role`, `project_role` and the calendar sharing roles. |
-| Extraction | `crates/extract` | Sandboxed child `acloud-extract` for PDF, DOCX, XLSX and PPTX; plain text, code and data files are read in core. |
-| Embeddings | `embed.rs` | `Embedder` trait, settings with an audited confirmation for remote endpoints, mail and chat excluded, cache by `(model, sha256)`. No ONNX service is built yet. |
-| Worker | `server/src/console/search_work.rs` | The command `search:work` and a two-second tick in `serve`. |
-| API | `crates/api/routes.toml` | `GET /search` (instant groups) and `GET /search/full` (facets, snippets, cursor). |
-
-Added afterwards: mail and unencrypted chat indexers (`index_mail.rs`, `index_chat.rs`, migration `0755`; one document per chat message rather than windows of ten, edits applied, redactions removed, rooms purged on `m.room.encryption`), `crates/embed` (client for any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service on `fastembed`), `deploy/Dockerfile.db` (pgvector 0.8.1), `deploy/Dockerfile.embed`, `deploy/compose.embed.yml`, `deploy/embed.md`, the admin routes `GET` and `PUT /admin/search/settings`, and file hits that open the parent folder with `?select=<id>`.
-
-Reranker (added): `Reranker` trait in core, `search.rerank.enabled` set by the administrator through `PUT /admin/search/settings` (`rerank`), the top 30 verified hits of a full search are reordered by a cross-encoder with a 1.5 s budget, and `reranked` in the answer says so. `acloud-embed` serves `POST /v1/rerank` when `RERANK_MODEL_DIR` holds a model (for example `bge-reranker-v2-m3` as ONNX, with `RERANK_ONNX_FILE`); no new dependency, the same `fastembed`. It was smoke-tested with a tiny generated model only. With a remote endpoint the hits' title, path and snippet leave the installation, so it follows the same confirmation and per-type switches as embeddings.
-
-Benchmark (added): `cargo xtask search-bench [--chunks N]` runs `crates/core/tests/search_bench.rs` (ignored by default) on a generated corpus (Zipf words, 200 users, 100 shared folders, real `nodes` and `shares` so verification is included) and enforces the `[search]` targets once the corpus reaches `chunks_in_benchmark`. It measures instant titles and words; hybrid needs pgvector. This machine, release build: 100,000 chunks instant titles p95 19 ms, words p95 37 ms; debug build with 200,000 chunks 31 ms and 57 ms.
-
-Not done: the web interface for search, "Fragen", windows of chat messages.
-The vector tests in `crates/core/tests/search/vectors.rs` return early when pgvector 0.8 is missing; they have not run in the environment that wrote them.
-
-## 16. Overnight additions
-
-- Hit targets: `Hit.target` (file in its folder, issue by project key, mail thread in a mailbox of the person, chat room) is read only for verified hits; `GET /search/instant` is the titles-only endpoint with at most 3 hits per type.
-- Backfill: `acloud search:backfill` queues all existing data in batches of 1,000 and waits while more than 5,000 jobs are pending; `search:work` or `serve` indexes them.
-- Language checks: `crates/core/tests/search/language.rs`. German compounds are not split; `Zahlung` does find `Zahlungen` by stem, `nummer` finds `Rechnungsnummer` only through the title substring lane.
-- CI (reverted on the base for now; to be retried after the main merge): the PostgreSQL service container is replaced by a step that builds `deploy/Dockerfile.db` with `--build-arg PGVECTOR_SHA256=<hash>` (the build now refuses to run without the tarball checksum) on the official image from `public.ecr.aws/docker/library/postgres:17-alpine`. The earlier text: replaced by a step that builds `deploy/Dockerfile.db` on the official image from `public.ecr.aws/docker/library/postgres:17-alpine` and adds pgvector 0.8.1 from the GitHub release tarball, so no Docker Hub image is needed and the vector tests run in CI. Not run here (no Docker daemon): if the tarball download or the build fails in CI, the fallback is to skip the vector tests there and run them locally, because they return early without the extension.
-
-## 17. App search boxes
-
-| App | Own box | Platform search |
-| --- | --- | --- |
-| Files | name suggestions and `/files/search` (file names) | Shift+Enter opens `/search/results?kinds=file` |
-| Wiki | `/wiki/search` with space, label, author and date filters | Shift+Enter, `kinds=wiki` |
-| Mail | IMAP-style folder search | Shift+Enter, `kinds=mail` |
-| Contacts | live list filter | Shift+Enter, `kinds=contact` |
-| Projects | issue query language (fields, operators, sorting) | not deep-linked: the query language cannot be expressed as platform operators; issues are found in the platform search by key and text |
-| Chat | per-room search panel | not deep-linked: room scope |
+Tantivy, Meilisearch and Typesense were not installed or measured. Embedding quality was not measured. The 50M figures are linear extrapolation.

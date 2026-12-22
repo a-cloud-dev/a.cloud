@@ -102,12 +102,10 @@ fn containerised(host: Host, steps: Vec<&'static Step>) -> Vec<&'static Step> {
             .filter(|step| plan::runs_in_container(step))
             .collect();
     }
-    let needed = steps
-        .iter()
-        .any(|step| !plan::on_host_beside_container(step));
+    let needed = steps.iter().any(|step| plan::runs_in_container(step));
     let mut kept: Vec<&'static Step> = steps
         .into_iter()
-        .filter(|step| plan::on_host_beside_container(step))
+        .filter(|step| !plan::runs_in_container(step))
         .collect();
     if needed {
         kept.push(&plan::LINUX_STEP);

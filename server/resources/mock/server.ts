@@ -7,7 +7,6 @@ import { httpApi, visit, me, type Body } from './actions.ts'
 import { resolvePage, userOf, type PageResult, type Session } from './pages.ts'
 import { streams } from './streams.ts'
 import { createStore, type Store } from './store.ts'
-import { calendarApi, createCalendarMock } from './calendar.ts'
 import { createOfficeMock, officeApi, officePage } from './office.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
@@ -18,7 +17,11 @@ const port = Number(process.env.PORT ?? 4010)
 const MIME: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html' }
 
 let store: Store = createStore(false)
-let calendarMock = createCalendarMock()
+const PLUGIN_APPS = [
+  { id: 'notes', name: 'Notes', icon: 'note', href: '/apps/notes' },
+  { id: 'harbour', name: 'Harbour', icon: 'board', href: '/apps/harbour' },
+]
+
 let officeMock = createOfficeMock()
 const sessions = new Map<string, Session>()
 
@@ -123,7 +126,7 @@ function pageObject(result: Extract<PageResult, { component: string }>, session:
   session.errors = {}
   return {
     component: result.component,
-    props: { ...props, errors, product: 'a.cloud', calls: true, notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'project-4', source: 'project', kind: 'assigned', details: { key: 'WEB-12', summary: 'Fix the login redirect', actor: 'Lea Hoffmann' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }, { id: 'project-2', source: 'project', kind: 'commented', details: { key: 'WEB-9', summary: 'Dark mode contrast', actor: 'Jonas Brandt' }, at: Math.floor(Date.now() / 1000) - 90000, read: true }] } : null, me: user ? me(store, user) : null },
+    props: { ...props, errors, product: 'a.cloud', notifications: user ? { unread: 2, items: [{ id: 'account-1', source: 'account', app: 'account', kind: 'new_device', details: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1', address: '84.130.12.5' }, at: Math.floor(Date.now() / 1000) - 600, read: false }, { id: 'files-4', source: 'files', app: 'files', kind: 'shared', details: { by: 'Lea Hoffmann', name: 'Preisliste 2027.xlsx' }, at: Math.floor(Date.now() / 1000) - 7200, read: false }] } : null, me: user ? me(store, user) : null, pluginApps: user ? PLUGIN_APPS : [] },
     url,
     version: manifest()?.version ?? 'dev',
     flash: {},
@@ -155,7 +158,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   if (path === '/__mock/reset' && method === 'POST') {
     store = createStore(url.searchParams.get('fresh') === '1')
-    calendarMock = createCalendarMock()
     officeMock = createOfficeMock()
     resetPlugins()
     sessions.clear()
@@ -175,11 +177,6 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   const body: Body = method === 'GET' ? {} : await readJson(request)
   const wantsJson = !inertia && request.headers.accept?.includes('application/json') === true
-  const calendar = wantsJson && path.startsWith('/calendar') ? calendarApi(calendarMock, method, path, url.searchParams, body) : null
-  if (calendar) {
-    response.writeHead(calendar.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(calendar.body))
-    return
-  }
   const office = path.startsWith('/__mock/office') || (wantsJson && path.startsWith('/office/')) ? officeApi(officeMock, method, path, body) : null
   if (office) {
     response.writeHead(office.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(office.body))

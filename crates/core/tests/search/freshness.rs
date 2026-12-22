@@ -78,24 +78,31 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
 }
 
 #[sqlx::test]
-async fn wiki_issue_event_and_contact_edits_and_deletes_follow_within_one_cycle(db: PgPool) {
+async fn file_event_and_contact_edits_and_deletes_follow_within_one_cycle(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
-    let space = wiki_space(&w, alice, "FRS").await;
-    let page = wiki_page(&w, alice, space.id, "Zebratitel", "wikialtwort").await;
+    let document = page(&w, alice, "Zebratitel", "altinhalt").await;
     put_event(&w, alice, "e1", "Quasarevent", "").await;
     put_card(&w, alice, "c1", "Pinguinkontakt").await;
     index(&w).await;
-    for word in ["Zebratitel", "wikialtwort", "Quasarevent", "Pinguinkontakt"] {
+    for word in ["Zebratitel", "altinhalt", "Quasarevent", "Pinguinkontakt"] {
         assert_eq!(hits(&find(&w, alice, word).await).len(), 1, "{word}");
     }
-    sqlx::query(
-        "UPDATE wiki_pages SET title = 'Mangotitel', search_text = 'wikineuwort' WHERE id = $1",
-    )
-    .bind(page)
-    .execute(&w.db)
-    .await
-    .unwrap();
+    let root = root_id(&w, alice).await;
+    w.cloud
+        .files
+        .relocate(
+            alice,
+            document,
+            acloud_core::files::Target {
+                parent_id: root,
+                name: "Mangotitel.md".to_owned(),
+                is_overwrite: false,
+            },
+        )
+        .await
+        .unwrap();
+    file(&w, alice, root, "Mangotitel.md", "neuinhalt").await;
     put_event(&w, alice, "e1", "Tundraevent", "").await;
     sqlx::query("DELETE FROM dav_objects WHERE component = 'VCARD'")
         .execute(&w.db)
@@ -103,7 +110,7 @@ async fn wiki_issue_event_and_contact_edits_and_deletes_follow_within_one_cycle(
         .unwrap();
     index(&w).await;
     assert!(hits(&find(&w, alice, "Zebratitel").await).is_empty());
-    assert_eq!(hits(&find(&w, alice, "wikineuwort").await).len(), 1);
+    assert_eq!(hits(&find(&w, alice, "neuinhalt").await).len(), 1);
     assert!(hits(&find(&w, alice, "Quasarevent").await).is_empty());
     assert_eq!(hits(&find(&w, alice, "Tundraevent").await).len(), 1);
     assert!(hits(&find(&w, alice, "Pinguinkontakt").await).is_empty());
@@ -115,8 +122,7 @@ async fn the_backfill_queues_existing_data_once_and_the_worker_indexes_it(db: Pg
     let alice = user(&w, "alice").await;
     let root = root_id(&w, alice).await;
     file(&w, alice, root, "alpha.txt", "alphaword").await;
-    let space = wiki_space(&w, alice, "BKF").await;
-    wiki_page(&w, alice, space.id, "Giraffentitel", "text").await;
+    page(&w, alice, "Giraffentitel", "text").await;
     put_event(&w, alice, "b1", "Kamelentermin", "").await;
     sqlx::query("DELETE FROM search_outbox")
         .execute(&w.db)

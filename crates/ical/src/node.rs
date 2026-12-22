@@ -135,13 +135,6 @@ impl Node {
         }
     }
 
-    pub fn retain_props(&mut self, mut keep: impl FnMut(&Prop) -> bool) {
-        self.items.retain(|item| match item {
-            Item::Prop(prop) => keep(prop),
-            Item::Node(_) => true,
-        });
-    }
-
     pub fn nodes_mut(&mut self) -> impl Iterator<Item = &mut Node> {
         self.items.iter_mut().filter_map(|item| match item {
             Item::Node(node) => Some(node),

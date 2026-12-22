@@ -1,11 +1,7 @@
 use acloud_core::collections::Kind as Collection;
 use acloud_core::files::Condition;
-use acloud_core::projects::NewProject;
-use acloud_core::projects::model::NewIssue;
 use acloud_core::search::{Answer, Hit, Mode, Request};
 use acloud_core::secret::unix_now;
-use acloud_core::wiki::{Space, SpaceFields, SpaceStarter, blank_document};
-use serde_json::json;
 
 pub use crate::common::*;
 
@@ -45,7 +41,15 @@ pub fn hits(answer: &Answer) -> Vec<&Hit> {
 }
 
 pub fn titles(answer: &Answer) -> Vec<String> {
-    hits(answer).iter().map(|hit| hit.title.clone()).collect()
+    hits(answer)
+        .iter()
+        .map(|hit| {
+            hit.title
+                .strip_suffix(".md")
+                .unwrap_or(&hit.title)
+                .to_owned()
+        })
+        .collect()
 }
 
 pub async fn index(w: &World) {
@@ -93,88 +97,8 @@ pub async fn put_card(w: &World, owner: i64, uid: &str, name: &str) {
         .expect("card");
 }
 
-pub async fn wiki_space(w: &World, owner: i64, key: &str) -> Space {
-    w.cloud
-        .wiki
-        .create_space(
-            owner,
-            &SpaceFields {
-                key: key.to_owned(),
-                name: format!("Space {key}"),
-                color: "#1a73e8".to_owned(),
-                ..SpaceFields::default()
-            },
-            SpaceStarter::Blank,
-            "en",
-        )
-        .await
-        .expect("space")
-}
-
-pub async fn wiki_page(w: &World, user: i64, space: i64, title: &str, text: &str) -> i64 {
-    let page = w
-        .cloud
-        .wiki
-        .create_page(user, space, None, title, None, "en")
-        .await
-        .expect("page");
-    let mut model = blank_document();
-    model["doc"]["content"] =
-        json!([{"type": "paragraph", "content": [{"type": "text", "text": text}]}]);
-    w.cloud
-        .wiki
-        .publish(user, page, None, Some(model), None, "")
-        .await
-        .expect("publish");
-    page
-}
-
-pub async fn project(w: &World, owner: i64, key: &str) -> i64 {
-    w.cloud
-        .projects
-        .create(
-            owner,
-            &NewProject {
-                key: key.to_owned(),
-                name: format!("Project {key}"),
-                kind: "kanban".to_owned(),
-                color: None,
-                lead_id: None,
-                description: None,
-            },
-        )
-        .await
-        .expect("project")
-        .id
-}
-
-pub async fn issue(w: &World, user: i64, project: i64, summary: &str, description: &str) -> i64 {
-    let config = w
-        .cloud
-        .projects
-        .config(user, project)
-        .await
-        .expect("config");
-    let task = config
-        .types
-        .iter()
-        .find(|t| t.name == "Task")
-        .expect("type")
-        .id;
-    w.cloud
-        .projects
-        .create_issue(
-            user,
-            project,
-            &NewIssue {
-                type_id: task,
-                summary: summary.to_owned(),
-                description: Some(json!({"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": description}]}]})),
-                ..NewIssue::default()
-            },
-        )
-        .await
-        .expect("issue")
-        .issue
-        .id
+pub async fn page(w: &World, owner: i64, title: &str, text: &str) -> i64 {
+    let root = root_id(w, owner).await;
+    let written = file(w, owner, root, &format!("{title}.md"), text).await;
+    written.node.id
 }

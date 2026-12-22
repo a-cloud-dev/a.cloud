@@ -1,5 +1,5 @@
 use acloud_api::InstanceSettingsView;
-use acloud_core::instance::{InstanceChange, InstanceSettings, SWITCHABLE_APPS};
+use acloud_core::instance::{InstanceChange, InstanceSettings};
 use acloud_core::{Cloud, Error};
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -22,7 +22,6 @@ pub struct SettingsInput {
     language: String,
     #[validate(required.message("required"))]
     start_page: String,
-    disabled_apps: Vec<String>,
     links_enabled: bool,
     link_expiry_days: i64,
     link_password_required: bool,
@@ -33,11 +32,6 @@ fn view(found: InstanceSettings) -> InstanceSettingsView {
         name: found.name,
         language: found.language,
         start_page: found.start_page,
-        disabled_apps: found.disabled_apps,
-        switchable_apps: SWITCHABLE_APPS
-            .iter()
-            .map(|app| (*app).to_owned())
-            .collect(),
         links_enabled: found.links_enabled,
         link_expiry_days: found.link_expiry_days,
         link_password_required: found.link_password_required,
@@ -60,7 +54,6 @@ pub async fn update(
         name: input.name,
         language: input.language,
         start_page: input.start_page,
-        disabled_apps: input.disabled_apps,
         links_enabled: input.links_enabled,
         link_expiry_days: input.link_expiry_days,
         link_password_required: input.link_password_required,

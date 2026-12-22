@@ -1,10 +1,12 @@
-use acloud_core::identity::AuditFilter;
-use acloud_core::wiki::{Grantee, RestrictionSet, Role};
+use acloud_core::files::Permissions;
+use acloud_core::iam::Principal;
+use acloud_core::identity::{AuditEvent, AuditFilter};
+use acloud_core::shares::NewGrantee;
 use sqlx::PgPool;
 
 use crate::kit::*;
 
-async fn events(w: &World, prefix: &str) -> Vec<acloud_core::identity::AuditEvent> {
+async fn events(w: &World, prefix: &str) -> Vec<AuditEvent> {
     w.cloud
         .identity
         .audit
@@ -25,11 +27,12 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let space = space(&w, ann, "AU").await;
-    grant(&w, ann, space.id, ben, Role::Edit).await;
-    let page = published(&w, ann, space.id, None, "P", "p").await;
-    let made = crate::rule(&w.cloud, root, &crate::deny("tmp", &["wiki.page.comment"])).await;
-    let mut fields = crate::deny("tmp2", &["wiki.page.comment"]);
+    let ann_root = root_id(&w, ann).await;
+    let ben_root = root_id(&w, ben).await;
+    let hers = dir(&w, ann, ann_root, "d").await.node.id;
+    let his = dir(&w, ben, ben_root, "d").await.node.id;
+    let made = crate::rule(&w.cloud, root, &crate::deny("tmp", &["files.share.link"])).await;
+    let mut fields = crate::deny("tmp2", &["files.share.link"]);
     fields.enabled = false;
     w.cloud
         .iam
@@ -48,14 +51,14 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     }
     assert!(created.iter().all(|e| e.actor_name == "root"));
     assert!(events(&w, "iam.decision.").await.is_empty());
-    let set = RestrictionSet {
-        view: vec![Grantee::User(ben)],
-        edit: vec![],
-    };
+    let mut no_links = crate::deny("Ben may not link", &["files.share.link"]);
+    no_links.principal = Some(Principal::User(ben));
+    crate::rule(&w.cloud, root, &no_links).await;
+    let link = || terms(Permissions::VIEWER);
     assert!(
         w.cloud
-            .wiki
-            .set_restrictions(ben, page, &set)
+            .shares
+            .create(ben, his, NewGrantee::Link, link())
             .await
             .is_err()
     );
@@ -64,8 +67,12 @@ async fn rule_changes_and_rule_denials_are_audited(db: PgPool) {
     assert_eq!(denied[0].actor_name, "ben");
     assert_eq!(
         denied[0].details.0.get("action").map(String::as_str),
-        Some("wiki.page.restrict")
+        Some("files.share.link")
     );
-    assert!(w.cloud.wiki.set_restrictions(ann, page, &set).await.is_ok());
+    w.cloud
+        .shares
+        .create(ann, hers, NewGrantee::Link, link())
+        .await
+        .expect("others are unaffected");
     assert_eq!(events(&w, "iam.decision.deny").await.len(), 1);
 }

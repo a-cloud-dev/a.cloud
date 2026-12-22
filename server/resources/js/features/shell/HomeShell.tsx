@@ -9,7 +9,7 @@ import { Brand } from './Brand'
 import { BarEnd, SkipLink, TopBar } from './Header'
 import { BarActions } from './BarActions'
 import { BarSearch } from './BarSearch'
-import { CompanionRail } from './CompanionRail'
+import { Assistant } from './Assistant'
 import { CreateGallery } from './CreateMenu'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
@@ -29,7 +29,7 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
         {me ? <BarSearch /> : null}
         <BarEnd>
           {me ? <BarActions create /> : null}
-          {me ? <AppSwitcher apps={apps} current="home" counts={{ mail: props.badges?.mail ?? 0, chat: props.badges?.chat ?? 0 }} /> : null}
+          {me ? <AppSwitcher apps={apps} current="home" /> : null}
           {me ? <UserMenu me={me} /> : null}
         </BarEnd>
       </TopBar>
@@ -37,7 +37,7 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
         <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background outline-none">
           {children}
         </main>
-        {me ? <CompanionRail /> : null}
+        {me ? <Assistant /> : null}
       </div>
       {me ? <Overlays /> : null}
       {me ? <CreateGallery /> : null}

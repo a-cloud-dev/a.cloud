@@ -15,7 +15,7 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 | Signals | ten `signal-*` colours for status, type, priority, labels (8), avatars and app icons |
 | Radius | 4 (chips), 6 (controls, cards), 8 (dialogs, menus) |
 | Type | 12, 13, 14 (base), 16, 18, 20 |
-| Sizes | control 32, dense 28, row 36, toolbar 44, sidebar 224, panel 480, board column 280 |
+| Sizes | control 32, dense 28, row 36, toolbar 44, sidebar 224, panel 480 |
 
 ## Layers
 
@@ -51,7 +51,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `InlineInput` | `variant` (one of `plain`, `outlined`, `title`, `filled`), `multiline`, `width`, `height` |
 | | `DateField` | `plain`, `placeholder`, `compact`, `locale`, `label`, `value`, `onChange`, `openLabel`, `min`, `error` |
 | Layout | `Page` | `title`, `lead`, `actions`. Always the full width of the content area, so every page reaches the right edge |
-| | `AppHeader` | `title`, `leading`, `heading` (`h1` or `h2`), `live`, `sticky`, `gap`, `actions`, `children`. The toolbar-height header of the canvas apps (calendar, projects, chat); `children` sit after the title, `actions` at the end |
+| | `AppHeader` | `title`, `leading`, `heading` (`h1` or `h2`), `live`, `sticky`, `gap`, `actions`, `children`. The toolbar-height header of the canvas apps; `children` sit after the title, `actions` at the end |
 | | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `trailing` |
 | | `NavSection` (new) | `title`, `action`, `children` |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
@@ -79,7 +79,7 @@ The signal helpers in `ui/theme/signal` are `signalOf`, `LABEL_SIGNALS`, `AVATAR
 
 ## Content security policy
 
-Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/hooks/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or from a build plugin (`scripts/sonnerNonce.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
+Pages run with `style-src 'self' 'nonce-…'`. A library that injects `<style>` elements gets the nonce from `ui/hooks/csp.ts` (`__webpack_nonce__`, read by Radix scroll lock) or a build plugin removes the injection (`server/scripts/sonnerStylesheet.ts`). Never add `'unsafe-inline'` to `style-src`; `e2e/office-shell.spec.ts` fails on CSP errors.
 
 ## Material UI
 
@@ -113,8 +113,7 @@ Also in `ui/kit`: `DisclosureSection`, `GridPicker`, `SplitButton`, `Stepper`, `
    - Data comes as Inertia props, and changes are Inertia visits. Remove client caches, `useEffect` fetching and state that mirrors props.
    - Delete dead code, unused exports and unused i18n keys.
    - When two features build the same thing, it becomes one `ui/` component.
-3. The reference is Projekt's board, backlog and issue panel (`features/projects`).
-4. Prove it:
+3. Prove it:
    - Screenshots before and after at 1440x900, device scale 2.
    - `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` and `cargo xtask verify` all pass.
    - The feature's line count before and after.

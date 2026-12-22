@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { router } from '@inertiajs/react'
 import type { MailDomainView, Person } from '@/types/api'
-import { useMailT } from '@/features/mail/light'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
@@ -14,7 +13,6 @@ type Props = { domains: readonly MailDomainView[]; people: readonly Person[]; fi
 
 export function AddressDialog({ domains, people, fixed, onClose }: Props) {
   const t = useT()
-  const m = useMailT()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -29,7 +27,7 @@ export function AddressDialog({ domains, people, fixed, onClose }: Props) {
         kind: String(data.get('kind')),
       })
       router.reload({ only: ['addresses'] })
-      notify(m('mail.admin.added'))
+      notify(t('admin.mail.address.added'))
       onClose()
     } catch (failure) {
       setError(failureText(t, failure))
@@ -38,10 +36,10 @@ export function AddressDialog({ domains, people, fixed, onClose }: Props) {
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={m('mail.admin.add')} description={m('mail.admin.addBody')} width={480}>
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t('admin.mail.address.add')} description={t('admin.mail.address.addBody')} width={480}>
       <form onSubmit={submit} className="grid gap-3">
-        <TextField name="localPart" label={m('mail.admin.localPart')} error={error} autoFocus required autoComplete="off" />
-        <SelectField name="domain" label={m('mail.admin.domain')}>
+        <TextField name="localPart" label={t('admin.mail.address.localPart')} error={error} autoFocus required autoComplete="off" />
+        <SelectField name="domain" label={t('admin.mail.address.domain')}>
           {domains.map((domain) => (
             <option key={domain.id} value={domain.id}>
               {domain.name}
@@ -49,7 +47,7 @@ export function AddressDialog({ domains, people, fixed, onClose }: Props) {
           ))}
         </SelectField>
         {fixed ? null : (
-          <SelectField name="person" label={m('mail.admin.person')}>
+          <SelectField name="person" label={t('admin.mail.address.person')}>
             {people.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.displayName} ({person.username})
@@ -57,14 +55,14 @@ export function AddressDialog({ domains, people, fixed, onClose }: Props) {
             ))}
           </SelectField>
         )}
-        <SelectField name="kind" label={m('mail.admin.kind')}>
-          <option value="alias">{m('mail.admin.alias')}</option>
-          <option value="primary">{m('mail.admin.primary')}</option>
+        <SelectField name="kind" label={t('admin.mail.address.kind')}>
+          <option value="alias">{t('admin.mail.address.alias')}</option>
+          <option value="primary">{t('admin.mail.address.primary')}</option>
         </SelectField>
         <DialogActions>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" variant="filled" disabled={busy}>
-            {m('mail.admin.add')}
+            {t('admin.mail.address.add')}
           </Button>
         </DialogActions>
       </form>

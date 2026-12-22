@@ -1,14 +1,14 @@
-use std::collections::BTreeMap;
-
-use acloud_core::Error;
-use acloud_core::calendar::{
-    EventFields, EventPatch, Participant, ParticipantKind, ParticipantRole, ParticipationStatus,
-    Scope, Update,
-};
+use acloud_core::calendar::{Message, Prepared};
 use acloud_core::collections::Kind;
+use acloud_core::files::Condition;
+use acloud_ical::Node;
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
+
+pub(crate) const ALICE: &str = "mailto:alice@example.org";
+pub(crate) const BOB: &str = "mailto:bob@example.org";
+const EVE: &str = "mailto:eve@outside.example";
 
 pub(crate) struct Setup {
     pub(crate) world: World,
@@ -44,39 +44,69 @@ pub(crate) async fn setup(db: PgPool) -> Setup {
     }
 }
 
-pub(crate) fn days_ahead(days: i64) -> String {
-    (chrono::Utc::now() + chrono::Duration::days(days))
-        .format("%Y-%m-%dT10:00:00")
-        .to_string()
-}
-
-pub(crate) fn person(address: &str, owner: bool) -> (String, Participant) {
-    let roles = if owner {
-        vec![ParticipantRole::Owner]
-    } else {
-        vec![ParticipantRole::Attendee]
-    };
-    (
-        address.to_owned(),
-        Participant {
-            name: String::new(),
-            email: address.to_owned(),
-            roles,
-            participation_status: ParticipationStatus::NeedsAction,
-            kind: ParticipantKind::Individual,
-        },
+pub(crate) fn invitation(uid: &str, start: &str, organizer: &str, guests: &[&str]) -> String {
+    let guests: String = guests
+        .iter()
+        .map(|guest| format!("ATTENDEE;PARTSTAT=NEEDS-ACTION:{guest}\r\n"))
+        .collect();
+    format!(
+        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{start}\r\nDURATION:PT1H\r\nSUMMARY:Planung\r\nORGANIZER:{organizer}\r\nATTENDEE;PARTSTAT=ACCEPTED:{organizer}\r\n{guests}END:VEVENT\r\nEND:VCALENDAR\r\n"
     )
 }
 
-pub(crate) fn invitation(guests: &[&str]) -> EventFields {
-    let mut fields = EventFields::blank("2026-06-01T10:00:00");
-    fields.title = "Planung".to_owned();
-    fields.time_zone = Some("Europe/Berlin".to_owned());
-    fields.participants = BTreeMap::from_iter(
-        std::iter::once(person("alice@example.org", true))
-            .chain(guests.iter().map(|guest| person(guest, false))),
-    );
-    fields
+pub(crate) async fn save(setup: &Setup, owner: i64, uid: &str, data: &str) -> Prepared {
+    let cloud = &setup.world.cloud;
+    let existing = cloud
+        .collections
+        .object_by_uid(owner, Kind::Calendar, "personal", uid)
+        .await
+        .ok();
+    let writer = cloud.calendars.user_by_id(owner).await.unwrap();
+    let prepared = cloud
+        .calendars
+        .prepare(
+            &writer,
+            existing.as_ref().map(|found| found.data.as_str()),
+            Some(data),
+        )
+        .await
+        .unwrap();
+    let uri = existing.map_or_else(|| format!("{uid}.ics"), |found| found.uri);
+    cloud
+        .collections
+        .put(
+            owner,
+            Kind::Calendar,
+            "personal",
+            &uri,
+            prepared.text.as_deref().unwrap_or(data),
+            Condition::None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(cloud.calendars.deliver(&prepared).await, 0);
+    prepared
+}
+
+pub(crate) async fn remove(setup: &Setup, owner: i64, uid: &str) {
+    let cloud = &setup.world.cloud;
+    let found = cloud
+        .collections
+        .object_by_uid(owner, Kind::Calendar, "personal", uid)
+        .await
+        .unwrap();
+    let writer = cloud.calendars.user_by_id(owner).await.unwrap();
+    let prepared = cloud
+        .calendars
+        .prepare(&writer, Some(&found.data), None)
+        .await
+        .unwrap();
+    cloud
+        .collections
+        .remove(owner, Kind::Calendar, "personal", &found.uri, None)
+        .await
+        .unwrap();
+    assert_eq!(cloud.calendars.deliver(&prepared).await, 0);
 }
 
 pub(crate) async fn stored(setup: &Setup, owner: i64, uid: &str) -> String {
@@ -87,7 +117,46 @@ pub(crate) async fn stored(setup: &Setup, owner: i64, uid: &str) -> String {
         .object_by_uid(owner, Kind::Calendar, "personal", uid)
         .await
         .unwrap();
-    found.data
+    found.data.replace("\r\n ", "")
+}
+
+fn parsed(data: &str) -> Node {
+    acloud_ical::parse(data).unwrap()
+}
+
+pub(crate) fn status_of(data: &str, address: &str) -> String {
+    let root = parsed(data);
+    let event = root.nodes().find(|node| node.name == "VEVENT").unwrap();
+    let guest = event.all("ATTENDEE").find(|prop| prop.value == address);
+    guest
+        .and_then(|prop| prop.param("PARTSTAT"))
+        .unwrap_or_default()
+        .to_owned()
+}
+
+pub(crate) fn answered(data: &str, address: &str, status: &str) -> String {
+    let mut root = parsed(data);
+    for node in root.nodes_mut().filter(|node| node.name == "VEVENT") {
+        node.map_props(|prop| {
+            (prop.name == "ATTENDEE" && prop.value == address)
+                .then(|| prop.clone().with_param("PARTSTAT", status))
+        });
+    }
+    root.render()
+}
+
+pub(crate) async fn answer(setup: &Setup, guest: i64, uid: &str, address: &str, status: &str) {
+    let copy = stored(setup, guest, uid).await;
+    save(setup, guest, uid, &answered(&copy, address, status)).await;
+}
+
+pub(crate) async fn inbox(setup: &Setup, user: i64) -> Vec<Message> {
+    setup.world.cloud.calendars.inbox(user).await.unwrap()
+}
+
+async fn methods(setup: &Setup, user: i64) -> Vec<String> {
+    let found = inbox(setup, user).await;
+    found.into_iter().map(|message| message.method).collect()
 }
 
 #[sqlx::test]
@@ -95,39 +164,31 @@ async fn an_invitation_reaches_people_of_the_installation_and_says_who_was_not_n
     db: PgPool,
 ) {
     let setup = setup(db).await;
-    let calendars = &setup.world.cloud.calendars;
-    let created = calendars
-        .create(
-            setup.alice,
-            "personal",
-            &invitation(&["bob@example.org", "eve@outside.example"]),
-            &[],
-        )
-        .await
-        .unwrap();
+    let data = invitation("plan", "20260601T100000Z", ALICE, &[BOB, EVE]);
+    let prepared = save(&setup, setup.alice, "plan", &data).await;
     assert_eq!(
-        created.not_notified,
+        prepared.not_notified,
         vec!["eve@outside.example"],
         "outsiders are named, nobody pretends mail was sent"
     );
-    let uid = created.changes[0].after.as_ref().unwrap().uid.clone();
-    let mine = stored(&setup, setup.alice, &uid).await.replace("\r\n ", "");
+    let mine = stored(&setup, setup.alice, "plan").await;
     assert!(
         mine.contains("SCHEDULE-STATUS=1.2")
             && mine.contains("SCHEDULE-STATUS=5.1;X-ACLOUD-NOT-NOTIFIED=TRUE"),
         "{mine}"
     );
-    let copy = calendars.event(setup.bob, "personal", &uid).await.unwrap();
+    let copy = stored(&setup, setup.bob, "plan").await;
+    assert_eq!(status_of(&copy, BOB), "NEEDS-ACTION");
+    assert!(copy.contains("SUMMARY:Planung"), "{copy}");
+    let received = inbox(&setup, setup.bob).await;
     assert_eq!(
-        copy.fields.participants["bob@example.org"].participation_status,
-        ParticipationStatus::NeedsAction
+        (received.len(), received[0].method.as_str()),
+        (1, "REQUEST")
     );
-    assert!(copy.fields.title == "Planung");
-    let inbox = calendars.inbox(setup.bob).await.unwrap();
-    assert_eq!((inbox.len(), inbox[0].method.as_str()), (1, "REQUEST"));
-    assert!(inbox[0].data.contains("METHOD:REQUEST") && inbox[0].data.contains("BEGIN:VEVENT"));
+    assert!(received[0].data.contains("METHOD:REQUEST"));
+    assert!(received[0].data.contains("BEGIN:VEVENT"));
     assert!(
-        calendars.inbox(setup.alice).await.unwrap().is_empty(),
+        inbox(&setup, setup.alice).await.is_empty(),
         "the organiser gets no mail from himself"
     );
 }
@@ -135,83 +196,22 @@ async fn an_invitation_reaches_people_of_the_installation_and_says_who_was_not_n
 #[sqlx::test]
 async fn answering_is_written_to_the_organisers_event_and_nothing_loops(db: PgPool) {
     let setup = setup(db).await;
-    let calendars = &setup.world.cloud.calendars;
-    let created = calendars
-        .create(
-            setup.alice,
-            "personal",
-            &invitation(&["bob@example.org"]),
-            &[],
-        )
-        .await
-        .unwrap();
-    let uid = created.changes[0].after.as_ref().unwrap().uid.clone();
-    let answered = calendars
-        .rsvp(setup.bob, "personal", &uid, ParticipationStatus::Accepted)
-        .await
-        .unwrap();
-    assert!(answered.not_notified.is_empty());
-    let boss = calendars
-        .event(setup.alice, "personal", &uid)
-        .await
-        .unwrap();
+    let data = invitation("plan", "20260601T100000Z", ALICE, &[BOB]);
+    save(&setup, setup.alice, "plan", &data).await;
+
+    answer(&setup, setup.bob, "plan", BOB, "ACCEPTED").await;
+
+    let boss = stored(&setup, setup.alice, "plan").await;
+    assert_eq!(status_of(&boss, BOB), "ACCEPTED");
+    assert_eq!(methods(&setup, setup.alice).await, vec!["REPLY"]);
     assert_eq!(
-        boss.fields.participants["bob@example.org"].participation_status,
-        ParticipationStatus::Accepted
-    );
-    assert_eq!(
-        boss.sequence, 0,
-        "an answer does not rewrite the organiser's event"
-    );
-    let replies: Vec<_> = calendars
-        .inbox(setup.alice)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|message| message.method)
-        .collect();
-    assert_eq!(replies, vec!["REPLY"]);
-    assert_eq!(
-        calendars.inbox(setup.bob).await.unwrap().len(),
+        inbox(&setup, setup.bob).await.len(),
         1,
         "no second request came back"
     );
-    calendars
-        .rsvp(setup.bob, "personal", &uid, ParticipationStatus::Declined)
-        .await
-        .unwrap();
-    assert_eq!(
-        calendars
-            .event(setup.alice, "personal", &uid)
-            .await
-            .unwrap()
-            .fields
-            .participants["bob@example.org"]
-            .participation_status,
-        ParticipationStatus::Declined
-    );
-    assert!(matches!(
-        calendars
-            .rsvp(
-                setup.bob,
-                "personal",
-                &uid,
-                ParticipationStatus::NeedsAction
-            )
-            .await,
-        Err(Error::Invalid { .. })
-    ));
-    assert!(matches!(
-        calendars
-            .rsvp(
-                setup.mallory,
-                "personal",
-                &uid,
-                ParticipationStatus::Accepted
-            )
-            .await,
-        Err(Error::NotFound)
-    ));
+    answer(&setup, setup.bob, "plan", BOB, "DECLINED").await;
+    let boss = stored(&setup, setup.alice, "plan").await;
+    assert_eq!(status_of(&boss, BOB), "DECLINED");
 }
 
 #[sqlx::test]
@@ -219,163 +219,54 @@ async fn changes_and_cancellations_reach_participants_and_a_participant_may_only
     db: PgPool,
 ) {
     let setup = setup(db).await;
-    let calendars = &setup.world.cloud.calendars;
-    let created = calendars
-        .create(
-            setup.alice,
-            "personal",
-            &invitation(&["bob@example.org"]),
-            &[],
-        )
-        .await
-        .unwrap();
-    let uid = created.changes[0].after.as_ref().unwrap().uid.clone();
-    calendars
-        .rsvp(setup.bob, "personal", &uid, ParticipationStatus::Accepted)
-        .await
-        .unwrap();
-    let own = EventPatch {
-        alerts: Some(vec![acloud_core::calendar::AlertOffset {
-            minutes_before: 5,
-        }]),
-        ..EventPatch::default()
-    };
-    let bobs = calendars.event(setup.bob, "personal", &uid).await.unwrap();
-    calendars
-        .update(
-            setup.bob,
-            "personal",
-            &uid,
-            Update {
-                scope: Scope::All,
-                recurrence_id: None,
-                patch: &own,
-                rules: None,
-                move_to: None,
-                expected_sequence: bobs.sequence,
-            },
-        )
-        .await
-        .unwrap();
-    let rename = EventPatch {
-        title: Some("Meins".into()),
-        ..EventPatch::default()
-    };
-    let bobs = calendars.event(setup.bob, "personal", &uid).await.unwrap();
-    assert!(matches!(
-        calendars
-            .update(
-                setup.bob,
-                "personal",
-                &uid,
-                Update {
-                    scope: Scope::All,
-                    recurrence_id: None,
-                    patch: &rename,
-                    rules: None,
-                    move_to: None,
-                    expected_sequence: bobs.sequence
-                }
-            )
-            .await,
-        Err(Error::Forbidden)
-    ));
-    let mut sneaky = bobs.fields.participants.clone();
-    sneaky.insert(
-        "eve@outside.example".to_owned(),
-        person("eve@outside.example", false).1,
-    );
-    let more = EventPatch {
-        participants: Some(sneaky),
-        ..EventPatch::default()
-    };
+    let data = invitation("plan", "20260601T100000Z", ALICE, &[BOB]);
+    save(&setup, setup.alice, "plan", &data).await;
+    answer(&setup, setup.bob, "plan", BOB, "ACCEPTED").await;
+    let alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\nEND:VEVENT";
+    let own = stored(&setup, setup.bob, "plan").await;
+    save(&setup, setup.bob, "plan", &own.replace("END:VEVENT", alarm)).await;
+    let guests = format!("ATTENDEE:{EVE}\r\nATTENDEE:mailto:mallory@example.org\r\nEND:VEVENT");
+    let sneaky = stored(&setup, setup.bob, "plan").await;
+    let sent = save(
+        &setup,
+        setup.bob,
+        "plan",
+        &sneaky.replace("END:VEVENT", &guests),
+    )
+    .await;
+    assert!(sent.deliveries.is_empty(), "a guest cannot invite others");
+    assert!(inbox(&setup, setup.mallory).await.is_empty());
     assert!(
-        matches!(
-            calendars
-                .update(
-                    setup.bob,
-                    "personal",
-                    &uid,
-                    Update {
-                        scope: Scope::All,
-                        recurrence_id: None,
-                        patch: &more,
-                        rules: None,
-                        move_to: None,
-                        expected_sequence: bobs.sequence
-                    }
-                )
-                .await,
-            Err(Error::Forbidden)
-        ),
-        "a guest cannot invite others"
+        !stored(&setup, setup.alice, "plan")
+            .await
+            .contains("mallory")
     );
-    let moved = EventPatch {
-        start: Some("2026-06-02T11:00:00".into()),
-        title: Some("Verschoben".into()),
-        ..EventPatch::default()
-    };
-    let before = calendars
-        .event(setup.alice, "personal", &uid)
+
+    let moved = stored(&setup, setup.alice, "plan")
         .await
-        .unwrap();
-    calendars
-        .update(
-            setup.alice,
-            "personal",
-            &uid,
-            Update {
-                scope: Scope::All,
-                recurrence_id: None,
-                patch: &moved,
-                rules: None,
-                move_to: None,
-                expected_sequence: before.sequence,
-            },
-        )
-        .await
-        .unwrap();
-    let copy = calendars.event(setup.bob, "personal", &uid).await.unwrap();
+        .replace("20260601T100000Z", "20260602T110000Z")
+        .replace("SUMMARY:Planung", "SUMMARY:Verschoben");
+    save(&setup, setup.alice, "plan", &moved).await;
+
+    let copy = stored(&setup, setup.bob, "plan").await;
+    assert!(copy.contains("SUMMARY:Verschoben"), "{copy}");
+    assert!(copy.contains("DTSTART:20260602T110000Z"), "{copy}");
     assert_eq!(
-        (copy.fields.title.as_str(), copy.fields.start.as_str()),
-        ("Verschoben", "2026-06-02T11:00:00")
-    );
-    assert_eq!(
-        copy.fields.participants["bob@example.org"].participation_status,
-        ParticipationStatus::NeedsAction,
+        status_of(&copy, BOB),
+        "NEEDS-ACTION",
         "a new time asks again"
     );
-    assert_eq!(copy.fields.alerts.len(), 1, "his own alarm stays");
-    let methods: Vec<_> = calendars
-        .inbox(setup.bob)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|message| message.method)
-        .collect();
-    assert_eq!(methods, vec!["REQUEST", "REQUEST"]);
-    let current = calendars
-        .event(setup.alice, "personal", &uid)
-        .await
-        .unwrap();
-    calendars
-        .delete(
-            setup.alice,
-            "personal",
-            &uid,
-            Scope::All,
-            None,
-            Some(current.sequence),
-        )
-        .await
-        .unwrap();
+    assert_eq!(
+        copy.matches("BEGIN:VALARM").count(),
+        1,
+        "his own alarm stays"
+    );
+    assert_eq!(methods(&setup, setup.bob).await, vec!["REQUEST", "REQUEST"]);
+    remove(&setup, setup.alice, "plan").await;
     assert!(
-        stored(&setup, setup.bob, &uid)
+        stored(&setup, setup.bob, "plan")
             .await
             .contains("STATUS:CANCELLED")
     );
-    assert_eq!(
-        calendars.inbox(setup.bob).await.unwrap()[0].method,
-        "CANCEL"
-    );
+    assert_eq!(methods(&setup, setup.bob).await[0], "CANCEL");
 }

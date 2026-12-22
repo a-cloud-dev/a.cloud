@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { IamRuleView } from '@/types/api'
 import { draftOf, requestOf, type Data } from './model'
 import { RuleDialog } from './RuleDialog'
-import { actionsText, ruleName, ruleNote, scopeText, whenText, whoText } from './ruleText'
+import { actionsText, scopeText, whenText, whoText } from './ruleText'
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 
 type Dialog = { kind: 'edit'; rule: IamRuleView | null } | { kind: 'delete'; rule: IamRuleView } | null
@@ -72,10 +72,10 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                   <TableRow key={rule.id} data-row tabIndex={-1} data-state={rule.id === highlight ? 'selected' : undefined} className={ROW_CLASS} onClick={(event) => openRow(event, () => setDialog({ kind: 'edit', rule }))}>
                     <TableCell className="max-w-90 py-2 whitespace-normal">
                       <span className="flex items-center gap-2">
-                        <span className="text-base">{ruleName(t, rule)}</span>
+                        <span className="text-base">{rule.name}</span>
                         {rule.builtIn ? <Tag>{t('admin.permissions.builtIn')}</Tag> : null}
                       </span>
-                      {ruleNote(t, rule) ? <span className="block truncate text-sm text-muted-foreground">{ruleNote(t, rule)}</span> : null}
+                      {rule.description ? <span className="block truncate text-sm text-muted-foreground">{rule.description}</span> : null}
                     </TableCell>
                     <TableCell>
                       <StatusChip label={t(rule.effect === 'allow' ? 'admin.permissions.allow' : 'admin.permissions.deny')} signal={rule.effect === 'allow' ? 'green' : 'red'} />
@@ -85,12 +85,12 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                       <span className="block truncate text-sm">{[whoText(t, data, draft.who), scopeText(t, data, draft), when].filter(Boolean).join(' · ')}</span>
                     </TableCell>
                     <TableCell>
-                      <Switch checked={rule.enabled} label={t('admin.permissions.rules.enable', { name: ruleName(t, rule) })} onChange={(checked) => void toggle(rule, checked)} />
+                      <Switch checked={rule.enabled} label={t('admin.permissions.rules.enable', { name: rule.name })} onChange={(checked) => void toggle(rule, checked)} />
                     </TableCell>
                     <TableCell className="w-24 text-right">
                       <div className={`flex justify-end ${HOVER_ACTION}`}>
-                        <IconButton icon={PencilIcon} label={t('admin.permissions.rules.edit', { name: ruleName(t, rule) })} onClick={() => setDialog({ kind: 'edit', rule })} />
-                        {rule.builtIn ? null : <IconButton icon={Trash2Icon} label={t('admin.permissions.rules.delete', { name: ruleName(t, rule) })} onClick={() => setDialog({ kind: 'delete', rule })} />}
+                        <IconButton icon={PencilIcon} label={t('admin.permissions.rules.edit', { name: rule.name })} onClick={() => setDialog({ kind: 'edit', rule })} />
+                        {rule.builtIn ? null : <IconButton icon={Trash2Icon} label={t('admin.permissions.rules.delete', { name: rule.name })} onClick={() => setDialog({ kind: 'delete', rule })} />}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -103,9 +103,9 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
       {dialog?.kind === 'edit' ? <RuleDialog key={dialog.rule?.id ?? 'new'} data={data} rule={dialog.rule} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'delete' ? (
         <ConfirmDialog
-          title={t('admin.permissions.rules.deleteTitle', { name: ruleName(t, dialog.rule) })}
+          title={t('admin.permissions.rules.deleteTitle', { name: dialog.rule.name })}
           description={t('admin.permissions.rules.deleteBody')}
-          confirmLabel={t('admin.permissions.rules.delete', { name: ruleName(t, dialog.rule) })}
+          confirmLabel={t('admin.permissions.rules.delete', { name: dialog.rule.name })}
           cancelLabel={t('common.cancel')}
           onConfirm={() => remove(dialog.rule)}
           onCancel={() => setDialog(null)}

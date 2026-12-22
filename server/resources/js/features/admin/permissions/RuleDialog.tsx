@@ -13,7 +13,7 @@ import { errorFor, problemOf, type Problem } from './fieldErrors'
 import { draftOf, newDraft, requestOf, rolesOf, type Data, type Draft } from './model'
 import { RuleActions } from './RuleActions'
 import { WhereFields, WhoFields } from './RuleFields'
-import { appLabel, ruleName, ruleNote, sentence } from './ruleText'
+import { appLabel, sentence } from './ruleText'
 
 type State = { draft: Draft; problem: Problem | null; busy: boolean }
 type Move = { kind: 'patch'; patch: Partial<Draft> } | { kind: 'busy' } | { kind: 'fail'; problem: Problem }
@@ -48,8 +48,8 @@ export function RuleDialog({ data, rule, onClose }: { data: Data; rule: IamRuleV
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())} title={t(rule ? 'admin.permissions.editor.edit' : 'admin.permissions.editor.new')} description={locked ? t('admin.permissions.editor.builtIn') : undefined} width={640}>
       <form onSubmit={submit} className="grid gap-3">
         {problem && problem.field === null ? <Callout tone="warning">{problem.text}</Callout> : null}
-        <TextField label={t('admin.permissions.editor.name')} value={locked && rule ? ruleName(t, rule) : draft.name} onChange={(event) => set({ name: event.target.value })} disabled={locked} required autoFocus maxLength={120} error={errorFor(problem, 'name')} />
-        <TextField label={t('admin.permissions.editor.description')} value={locked && rule ? ruleNote(t, rule) : draft.description} onChange={(event) => set({ description: event.target.value })} disabled={locked} maxLength={1000} error={errorFor(problem, 'description')} />
+        <TextField label={t('admin.permissions.editor.name')} value={locked && rule ? rule.name : draft.name} onChange={(event) => set({ name: event.target.value })} disabled={locked} required autoFocus maxLength={120} error={errorFor(problem, 'name')} />
+        <TextField label={t('admin.permissions.editor.description')} value={locked && rule ? rule.description : draft.description} onChange={(event) => set({ description: event.target.value })} disabled={locked} maxLength={1000} error={errorFor(problem, 'description')} />
         {locked ? null : (
           <>
             <div className="flex flex-wrap items-end gap-3">

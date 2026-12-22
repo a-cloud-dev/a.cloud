@@ -130,12 +130,6 @@ impl Prop {
         self
     }
 
-    pub fn with_value(mut self, value: &str) -> Self {
-        self.source = None;
-        value.clone_into(&mut self.value);
-        self
-    }
-
     pub(crate) fn write(&self, out: &mut String) {
         if let Some(source) = &self.source {
             out.push_str(source);

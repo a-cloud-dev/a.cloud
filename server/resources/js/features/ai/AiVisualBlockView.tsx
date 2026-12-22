@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { BookOpenIcon, DownloadIcon, ExternalLinkIcon } from 'lucide-react'
+import { DownloadIcon, ExternalLinkIcon } from 'lucide-react'
 import type { AiBlockActionResponse, AiVisualBlock } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
@@ -118,14 +118,14 @@ function DataTable({ block }: { block: AiVisualBlock }) {
 
 export function AiVisualBlockView({ block }: { block: AiVisualBlock }) {
   const t = useT()
-  const [busy, setBusy] = useState<'drive' | 'wiki' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [exportedHref, setExportedHref] = useState<string | null>(null)
 
-  const exportBlock = async (kind: 'drive' | 'wiki') => {
-    setBusy(kind)
+  const exportBlock = async () => {
+    setBusy(true)
     try {
       const response = await call<AiBlockActionResponse>('post', '/ai/block/action', {
-        action: kind === 'drive' ? 'export_drive_csv' : 'export_wiki_page',
+        action: 'export_drive_csv',
         blockKind: 'visual',
         payload: block,
       })
@@ -134,7 +134,7 @@ export function AiVisualBlockView({ block }: { block: AiVisualBlock }) {
     } catch {
       notify(t('shell.ai.failed'))
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
@@ -159,11 +159,8 @@ export function AiVisualBlockView({ block }: { block: AiVisualBlock }) {
       )}
       {block.exportable ? (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
-          <Button variant="outlined" compact icon={DownloadIcon} disabled={busy !== null} onClick={() => void exportBlock('drive')}>
+          <Button variant="outlined" compact icon={DownloadIcon} disabled={busy} onClick={() => void exportBlock()}>
             {t('shell.ai.exportDrive')}
-          </Button>
-          <Button variant="outlined" compact icon={BookOpenIcon} disabled={busy !== null} onClick={() => void exportBlock('wiki')}>
-            {t('shell.ai.exportWiki')}
           </Button>
           {exportedHref ? (
             <Button variant="text" compact icon={ExternalLinkIcon} onClick={() => router.visit(exportedHref)}>

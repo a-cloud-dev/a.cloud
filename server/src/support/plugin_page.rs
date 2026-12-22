@@ -1,4 +1,5 @@
-use acloud_core::plugins::ComponentPageRef;
+use acloud_api::InstalledApp;
+use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_plugins::package::PageManifest;
 use serde::Serialize;
 
@@ -57,6 +58,18 @@ impl PluginRef {
             logo,
         })
     }
+}
+
+pub fn app(page: LivePage) -> Option<InstalledApp> {
+    let manifest: PageManifest = serde_json::from_value(page.manifest).ok()?;
+    let logo = page
+        .logo_digest
+        .map(|digest| logo_address(&page.plugin, &digest));
+    Some(InstalledApp {
+        id: page.plugin,
+        name: manifest.name,
+        logo,
+    })
 }
 
 pub fn address(plugin: &str, path: &str) -> Option<String> {

@@ -14,10 +14,6 @@ pub enum Target {
         parent: Option<i64>,
         folder: bool,
     },
-    Issue {
-        project_key: String,
-        key: String,
-    },
     Mail {
         mailbox: i64,
         thread: i64,
@@ -44,19 +40,15 @@ impl Search {
         verified: &[Fused],
     ) -> Result<HashMap<(i16, i64), Target>> {
         let file_ids = ids_of(verified, Kind::File);
-        let issue_ids = ids_of(verified, Kind::Issue);
         let mail_ids = ids_of(verified, Kind::Mail);
         let chat_ids = ids_of(verified, Kind::Chat);
-        let (files, issues, mail, chat) = tokio::try_join!(
+        let (files, mail, chat) = tokio::try_join!(
             self.file_targets(&file_ids),
-            self.issue_targets(&issue_ids),
             self.mail_targets(user, &mail_ids),
             self.chat_targets(&chat_ids),
         )?;
-        let mut found =
-            HashMap::with_capacity(files.len() + issues.len() + mail.len() + chat.len());
+        let mut found = HashMap::with_capacity(files.len() + mail.len() + chat.len());
         found.extend(files);
-        found.extend(issues);
         found.extend(mail);
         found.extend(chat);
         Ok(found)
@@ -74,25 +66,6 @@ impl Search {
         Ok(rows
             .into_iter()
             .map(|(id, parent, folder)| ((Kind::File.code(), id), Target::File { parent, folder }))
-            .collect())
-    }
-
-    async fn issue_targets(&self, ids: &[i64]) -> Result<Vec<((i16, i64), Target)>> {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let rows: Vec<(i64, String, String)> = sqlx::query_as(
-            "SELECT i.id, p.key, p.key || '-' || i.number FROM issues i
-             JOIN projects p ON p.id = i.project_id WHERE i.id = ANY($1)",
-        )
-        .bind(ids)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|(id, project_key, key)| {
-                ((Kind::Issue.code(), id), Target::Issue { project_key, key })
-            })
             .collect())
     }
 

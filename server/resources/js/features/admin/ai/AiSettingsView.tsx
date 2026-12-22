@@ -19,7 +19,7 @@ const DEFAULT_ENDPOINTS: Readonly<Record<AiProviderKind, string>> = {
   gemini: 'https://generativelanguage.googleapis.com',
 }
 
-const APPS = ['files', 'office', 'mail', 'calendar', 'chat', 'wiki', 'projects', 'contacts'] as const
+const APPS = ['files', 'office', 'mail', 'calendar', 'chat', 'contacts'] as const
 
 type FormState = {
   enabled: boolean

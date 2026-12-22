@@ -1,8 +1,8 @@
 [![a.cloud — Your team’s workspace. Your server. Watch the 48-second product film.](site/media/readme.webp)](https://a-cloud-dev.github.io/a.cloud/#film)
 
 <p align="center">
-  <strong>Write a brief, build a deck and plan the launch on your own server.</strong><br>
-  Open-source Office editors, files, mail and projects. Built with Rust and PostgreSQL.
+  <strong>Write a brief and build a deck on your own server.</strong><br>
+  Open-source files, Office editors and search, with servers for mail, calendars, contacts and chat. Built with Rust and PostgreSQL.
 </p>
 
 <p align="center">
@@ -15,17 +15,16 @@
 
 ## Take a pitch from draft to launch
 
-[**Open the sample deck**](https://a-cloud-dev.github.io/a.cloud/#tour) in your browser. Press **⌘ K** or **Ctrl K** to jump to the funding slide, add a speaker note and try approving a meeting in the simulated assistant. No account needed.
+[**Open the sample deck**](https://a-cloud-dev.github.io/a.cloud/#tour) in your browser. Press **⌘ K** or **Ctrl K** to jump to the funding slide and add a speaker note. No account needed.
 
 | [**01 &nbsp; Build your pitch**](https://a-cloud-dev.github.io/a.cloud/docs.html#office) | [**02 &nbsp; Ask about the open file**](https://a-cloud-dev.github.io/a.cloud/docs.html#agents) |
 | --- | --- |
 | [![Pitch deck open in the presentation editor](site/media/editor.webp)](https://a-cloud-dev.github.io/a.cloud/#tour) | [![Assistant alongside an open presentation](site/media/assistant.webp)](https://a-cloud-dev.github.io/a.cloud/docs.html#agents) |
 | Choose from 24 templates in English and German. Edit DOCX, XLSX, PPTX and PDF files in the browser. [Download the sample PPTX](site/media/pitch-en.pptx) | Find a picture in Drive and ask the assistant to put it on a slide. Pick local Ollama or a supported cloud provider and decide which actions need approval. |
-| **03 &nbsp; Plan the work** | **04 &nbsp; Make time for the review** |
-| [![Project board with work grouped by status](site/media/board-dark.webp)](https://a-cloud-dev.github.io/a.cloud/#apps) | [![Team calendar in week view](site/media/calendar.webp)](https://a-cloud-dev.github.io/a.cloud/#apps) |
-| Break the launch into issues, plan a sprint and keep decisions in the wiki. Open Companion to see your tasks and notes beside your work. | Share calendars, invite the team and follow up by email. Sync calendars and contacts to your phone with CalDAV and CardDAV. |
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). Calendars and contacts sync over CalDAV and CardDAV, and Matrix clients can sign in for chat. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+
+**Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages.
 
 > [!NOTE]
 > a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Check [compatibility limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) for complex Office files, Matrix encryption and LiveKit calls.
@@ -217,6 +216,8 @@ One 512 MB file, one WebDAV `PUT` and one `GET` with curl, three runs each. Ever
 | Docker Desktop, plain nginx serving the same file | HTTP/1.1 | | 94 to 131 |
 
 Reading the table: inside Docker Desktop the published port is the limit, since nginx serving a static file through it is no faster than a.cloud. On Linux or natively a.cloud is limited by the disk. HTTP/1.1 was faster than h2c for large bodies in both settings, which is why Traefik talks HTTP/1.1 to the backend by default. Traefik itself was not measured. `cargo xtask bench <url> --user <name> --password <app password>` repeats the upload and download measurement over HTTP/1.1.
+
+Memory under stalled clients, measured the same day with a release build: 600 stalled downloads held 195 MB over idle and 600 stalled uploads 35 MB. That relies on read buffers being allocated on the async workers and upload buffers not being allocated before the first full chunk arrives; allocating them on blocking threads held several times as much.
 
 ## Benchmarks
 

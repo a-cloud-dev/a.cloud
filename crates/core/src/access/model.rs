@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SUITE_APPS: [&str; 11] = [
-    "files", "office", "calendar", "chat", "meet", "contacts", "wiki", "mail", "projects", "ai",
-    "admin",
+pub const SUITE_APPS: [&str; 8] = [
+    "files", "office", "calendar", "chat", "contacts", "mail", "ai", "admin",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

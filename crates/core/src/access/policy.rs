@@ -147,8 +147,6 @@ fn find_policy<'a>(
 pub const fn app_for_search_kind(kind: Kind) -> &'static str {
     match kind {
         Kind::File => "files",
-        Kind::Wiki => "wiki",
-        Kind::Issue => "projects",
         Kind::Mail => "mail",
         Kind::Chat => "chat",
         Kind::Event => "calendar",

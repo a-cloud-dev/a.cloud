@@ -80,14 +80,6 @@ impl Target {
             Err(Error::Forbidden)
         }
     }
-
-    pub fn require_details(&self) -> Result<()> {
-        if self.grants.details {
-            Ok(())
-        } else {
-            Err(Error::Forbidden)
-        }
-    }
 }
 
 pub fn home_uri(uri: &str, owner_username: &str) -> String {

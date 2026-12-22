@@ -1,9 +1,9 @@
 use acloud_core::files::Permissions;
+use acloud_core::iam::{Kind, Principal, Resource};
 use acloud_core::secret::unix_now;
 use sqlx::PgPool;
 
-use crate::common::{dir, file, root_id, share_with, user, world};
-use crate::kit;
+use crate::kit::*;
 
 const ENTRIES: i64 = 2_000;
 
@@ -52,23 +52,25 @@ async fn listing_two_thousand_entries_makes_no_per_entry_check_and_one_write_mak
 
 #[sqlx::test]
 async fn one_check_costs_one_held_lookup_however_many_rules_exist(db: PgPool) {
-    let w = kit::world(db);
-    let root = kit::site_admin(&w, "root").await;
-    let ann = kit::user(&w, "ann").await;
-    let space = kit::space(&w, ann, "PF").await;
-    let page = kit::published(&w, ann, space.id, None, "P", "p").await;
+    let w = world(db);
+    let root = site_admin(&w, "root").await;
+    let ann = user(&w, "ann").await;
+    let ben = user(&w, "ben").await;
+    let ann_root = root_id(&w, ann).await;
+    let note = Resource {
+        kind: Kind::Node,
+        id: file(&w, ann, ann_root, "n.txt", "x").await.node.id,
+    };
     for n in 0..40 {
-        let fields = crate::deny(&format!("rule {n}"), &["wiki.page.comment"]);
+        let mut fields = crate::deny(&format!("rule {n}"), &["files.node.delete"]);
+        fields.principal = Some(Principal::User(ben));
         crate::rule(&w.cloud, root, &fields).await;
     }
-    w.cloud.wiki.page(ann, page).await.expect("warm");
     let iam = &w.cloud.iam;
+    let read = "files.node.read";
+    iam.require(ann, read, note).await.expect("warm");
     let (checks, lookups) = (iam.checks_made(), iam.lookups_made());
-    w.cloud.wiki.page(ann, page).await.expect("read");
+    iam.require(ann, read, note).await.expect("read");
     assert_eq!(iam.checks_made() - checks, 1);
-    assert_eq!(
-        iam.lookups_made() - lookups,
-        0,
-        "the page row already carries the role"
-    );
+    assert_eq!(iam.lookups_made() - lookups, 1, "the grant, once");
 }

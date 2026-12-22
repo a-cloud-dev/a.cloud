@@ -97,10 +97,6 @@ async fn write(
 impl Collections {
     async fn check_transfer(&self, user_id: i64, kind: Kind, plan: &Transfer<'_>) -> Result<()> {
         validate_uri(plan.new_object)?;
-        self.refuse_feed(user_id, kind, plan.to).await?;
-        if plan.is_move {
-            self.refuse_feed(user_id, kind, plan.from).await?;
-        }
         self.ensure_if_default(user_id, kind, plan.from).await?;
         self.ensure_if_default(user_id, kind, plan.to).await?;
         if plan.from == plan.to && plan.object == plan.new_object {

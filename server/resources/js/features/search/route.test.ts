@@ -34,7 +34,7 @@ test('an empty result suggests widening the search first and plain hints always'
 })
 
 test('an app search box deep-links into the platform search with its type preset', () => {
-  expect(appSearchHref(' budget ', 'wiki')).toBe('/search/results?q=budget&kinds=wiki')
+  expect(appSearchHref(' budget ', 'file')).toBe('/search/results?q=budget&kinds=file')
   expect(wantsEverywhere({ key: 'Enter', shiftKey: true })).toBe(true)
   expect(wantsEverywhere({ key: 'Enter', shiftKey: false })).toBe(false)
   expect(wantsEverywhere({ key: 'a', shiftKey: true })).toBe(false)

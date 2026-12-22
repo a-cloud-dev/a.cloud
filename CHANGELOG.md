@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+
+* The built-in web pages for Wiki, Projects, Calendar, Contacts, Chat, Meet and Mail. CalDAV, CardDAV, SMTP and IMAP, Matrix and LiveKit signalling stay.
+* The suite plugin mechanism (`scripts/suite_plugins.py`, `.suite-plugins.json`, `/suite-plugins`, the app switches `disabledApps`). The apps come back as plugins from the store.
+
 ## [0.5.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.2...v0.5.3) (2026-12-19)
 
 

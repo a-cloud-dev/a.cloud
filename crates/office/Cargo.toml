@@ -23,9 +23,7 @@ flate2 = "1"
 quick-xml.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-subsetter = "0.2.6"
 thiserror.workspace = true
-ttf-parser = "0.25.1"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]

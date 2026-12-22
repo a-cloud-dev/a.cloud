@@ -1,6 +1,5 @@
 #![expect(clippy::expect_used)]
 
-use crate::chat;
 use crate::support;
 use std::time::Duration;
 
@@ -203,62 +202,4 @@ async fn event_bus_pg_listen_notify_delivers_live_events(app: Application) {
     assert_eq!(received.channel, CHANNEL_PLUGINS_CHANGED);
     assert_eq!(received.payload, "paperless-ngx@1.0.0");
     assert_eq!(received.origin, cloud.events.origin());
-}
-
-fn assert_file_card_masked(shared: &serde_json::Value) {
-    assert_eq!(shared["file"]["access"]["state"], "zoneRestricted");
-    assert_eq!(shared["file"]["access"]["requiredZone"], "vpn");
-    assert_eq!(shared["file"]["access"]["zoneLabel"], "Corporate VPN");
-    assert_eq!(shared["file"]["masked"], true);
-    assert_eq!(shared["file"]["name"], "");
-}
-
-#[laravel::test(app = zone_app)]
-async fn chat_file_cards_are_zone_restricted_and_masked_on_clearweb(app: Application) {
-    let admin = support::member(&app, "admin", true).await;
-    let alice = support::member(&app, "alice", false).await;
-    let bob = support::member(&app, "bob", false).await;
-    let room = chat::group(&app, &alice, &[&bob]).await;
-    let file_id = seed_secret_file(&app, &alice).await;
-
-    app.post(format!("/chat/rooms/{room}/files"))
-        .acting_as(&alice)
-        .header("x-acloud-zone", "vpn")
-        .json(json!({ "fileId": file_id, "role": "viewer" }))
-        .await
-        .assert_redirect();
-
-    configure_vpn_files_policy(&app, &admin).await;
-
-    let res = app
-        .get(format!("/chat/{room}"))
-        .acting_as(&bob)
-        .header("x-acloud-zone", "public")
-        .await;
-    res.assert_ok();
-    let prop = res
-        .assert_inertia()
-        .prop("chat")
-        .expect("chat prop")
-        .clone();
-    let shared = prop["room"]["messages"]
-        .as_array()
-        .expect("messages")
-        .iter()
-        .find(|m| !m["file"].is_null())
-        .expect("shared file message");
-    assert_file_card_masked(shared);
-
-    let share_err: acloud_api::ZoneRestrictedError = serde_json::from_value(
-        app.post(format!("/chat/rooms/{room}/files"))
-            .acting_as(&alice)
-            .header("x-acloud-zone", "public")
-            .json(json!({ "fileId": file_id, "role": "viewer" }))
-            .await
-            .assert_forbidden()
-            .json(),
-    )
-    .expect("zone restricted chat share error");
-    assert_eq!(share_err.code, "zone_restricted");
-    assert_eq!(share_err.target, "files");
 }

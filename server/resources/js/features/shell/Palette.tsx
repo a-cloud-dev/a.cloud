@@ -1,25 +1,21 @@
 import { useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
-import type { SearchAnswer, SearchHit } from '@/types/api'
-import { visibleApps } from '@/apps/registry'
-import { useInstalledApps } from '@/apps/installed'
-import { AppLogo, APP_GLYPHS } from '@/apps/icons'
-import { startIn } from '@/features/connect/light'
+import type { SearchAnswer } from '@/types/api'
+import { useLauncher } from '@/apps/launcher'
 import { call } from '@/http/client'
 import { withQuery } from '@/http/url'
 import { useT } from '@/i18n'
-import { CommandPalette, type PaletteAction, type PaletteGroup, type PaletteItem } from '@/ui/CommandPalette'
-import { accessStateFor } from '@/ui/useAccess'
+import { CommandPalette, type PaletteGroup, type PaletteItem } from '@/ui/CommandPalette'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
-import { toggleCompanion, toggleCompanionAi, useCompanionLast, useCompanionTab } from './companionState'
+import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { creations } from './create'
 import { openOverlay, useOverlay } from './overlayState'
 import { useRecent } from '@/ui/hooks/recentItems'
 import { requestTemplateGallery } from '@/ui/hooks/useTemplateGallery'
-import { CalendarPlusIcon, HistoryIcon, LayoutTemplateIcon, MailIcon, MessageSquareIcon, PanelRightIcon, SearchIcon, SparklesIcon } from 'lucide-react'
+import { HistoryIcon, LayoutTemplateIcon, SearchIcon, SparklesIcon } from 'lucide-react'
 
-const EMPTY: SearchAnswer = { files: [], people: [], events: [], pages: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }
+const EMPTY: SearchAnswer = { files: [], people: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }
 const MIN_QUERY = 2
 
 function matching<T extends { label: string }>(items: T[], query: string): T[] {
@@ -27,56 +23,27 @@ function matching<T extends { label: string }>(items: T[], query: string): T[] {
   return needle === '' ? items : items.filter((item) => item.label.toLowerCase().includes(needle))
 }
 
-function hitActions(hit: SearchHit, t: ReturnType<typeof useT>): PaletteAction[] {
-  if (hit.kind === 'person' || hit.kind === 'contact') {
-    const email = hit.path.includes('@') ? hit.path : undefined
-    const person = { name: hit.title, email }
-    return [
-      { id: 'mail', label: t('connect.mail'), icon: MailIcon, onSelect: () => startIn('mail', { to: [person] }) },
-      { id: 'chat', label: t('connect.chat'), icon: MessageSquareIcon, onSelect: () => startIn('chat', { people: [person] }) },
-      { id: 'calendar', label: t('connect.meet'), icon: CalendarPlusIcon, onSelect: () => startIn('calendar', { guests: [person] }) },
-    ]
-  }
-  if (hit.kind === 'file') {
-    const file = { id: hit.id, name: hit.title, link: hit.open }
-    return [
-      { id: 'mail', label: t('connect.file.mail'), icon: MailIcon, onSelect: () => startIn('mail', { files: [file] }) },
-      { id: 'chat', label: t('connect.file.chat'), icon: MessageSquareIcon, onSelect: () => startIn('chat', { file }) },
-    ]
-  }
-  return []
-}
-
 export function Palette() {
   const t = useT()
-  const { props, url } = usePage()
-  const path = new URL(url, 'http://local').pathname
+  const { props } = usePage()
   const open = useOverlay() === 'palette'
   const [query, setQuery] = useState('')
   const recent = useRecent()
-  const installed = useInstalledApps()
-  const companionTab = useCompanionTab()
-  const companionLast = useCompanionLast()
+  const launcher = useLauncher()
+  const assistantOpen = useAssistantOpen()
   const text = query.trim()
   const answer = useAsyncResult<SearchAnswer>(text.length >= MIN_QUERY ? text : null, (q, signal) => call<SearchAnswer>('get', withQuery('/search', { q, mode: 'instant' }), undefined, signal), EMPTY, 180)
   const found = text.length >= MIN_QUERY ? answer : EMPTY
 
   const go = (href: string) => () => router.visit(href)
   const apps: PaletteItem[] = matching(
-    [
-      ...visibleApps(props.me?.isAdmin === true, props.calls, props.instance?.disabledApps, props.access)
-        .filter((app) => accessStateFor(props.access, app.id).allowed)
-        .map((app) => ({ id: app.id, label: t(app.label), icon: APP_GLYPHS[app.id], onSelect: go(app.home) })),
-      ...installed.map((app) => ({ id: `plugin:${app.id}`, label: app.name, icon: <AppLogo src={app.logo} size={16} />, onSelect: go(`/apps/${app.id}`) })),
-    ],
+    launcher.apps.filter((app) => !app.locked).map((app) => ({ id: app.id, label: app.label, icon: app.mark(16), onSelect: go(app.href) })),
     query,
   )
-  const disabled = props.instance?.disabledApps ?? []
   const createItems: PaletteItem[] = [
-    ...creations(props.calls, disabled).map((entry) => ({ id: entry.id, label: `${t('shell.new')}: ${t(entry.label)}`, icon: entry.icon, onSelect: () => entry.run({ t, path }) })),
-    ...(disabled.includes('files') ? [] : [{ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) }]),
-    ...(props.aiEnabled === true ? [{ id: 'ai', label: t('shell.ai.open'), icon: SparklesIcon, onSelect: () => toggleCompanionAi(companionTab) }] : []),
-    { id: 'companion', label: t('shell.palette.toggleCompanion'), icon: PanelRightIcon, onSelect: () => toggleCompanion(companionTab, companionLast) },
+    ...creations.map((entry) => ({ id: entry.id, label: `${t('shell.new')}: ${t(entry.label)}`, icon: entry.icon, onSelect: () => entry.run({ t }) })),
+    { id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) },
+    ...(props.aiEnabled === true ? [{ id: 'ai', label: t('shell.ai.open'), icon: SparklesIcon, onSelect: () => setAssistantOpen(!assistantOpen) }] : []),
   ]
   const create = matching(createItems, query)
   const groups: PaletteGroup[] = [
@@ -90,7 +57,6 @@ export function Palette() {
         label: hit.title,
         icon: KIND_ICON[hit.kind],
         hint: [hit.container, hit.path].filter((part) => part !== null && part !== '').join(' · '),
-        actions: hitActions(hit, t),
         onSelect: go(hit.open),
       })),
     })),

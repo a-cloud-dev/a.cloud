@@ -1,14 +1,11 @@
 mod address;
 mod compare;
 mod deliver;
-mod guard;
 mod inbox;
 mod notify;
-
-pub(super) use notify::{day_of, link};
 mod prepare;
 
-pub use address::{full, is_one_of, key_of, keys_of_user, plain};
+pub use address::{key_of, keys_of_user};
 pub use inbox::Message;
 
 #[derive(Clone, Debug)]
@@ -32,7 +29,6 @@ pub enum Delivery {
         uid: String,
         status: String,
         title: String,
-        day: Option<String>,
         who: String,
     },
 }
@@ -43,5 +39,3 @@ pub struct Prepared {
     pub deliveries: Vec<Delivery>,
     pub not_notified: Vec<String>,
 }
-
-pub(super) use guard::attendee_guard;

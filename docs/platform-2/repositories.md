@@ -13,7 +13,7 @@ Each repository has one audience and one reason to change.
 
 ## Direction
 
-`a.cloud` -> `sdk` <- `plugins`. The core never depends on `plugins`, not at build time and not in tests. Tests of the core use small fixture plugins of its own. `scripts/suite_plugins.py`, `plugins/native.lock` and `plugins/lighthouse.lock` disappear when Projects and Wiki have moved.
+`a.cloud` -> `sdk` <- `plugins`. The core never depends on `plugins`, not at build time and not in tests. Tests of the core use small fixture plugins of its own. The suite mechanism that compiled Projects and Wiki into the core is removed. `plugins/lighthouse.lock` only pins sources for the public catalog.
 
 ## Why the interfaces live in the SDK
 

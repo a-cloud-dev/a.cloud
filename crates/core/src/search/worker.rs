@@ -71,9 +71,6 @@ impl Search {
     async fn run_kind(&self, found: Kind, op: Op, slow: bool, id: i64) -> Result<()> {
         match found {
             Kind::File => self.run_file(op, slow, id).await,
-            Kind::Wiki if op == Op::Subtree => self.expand_wiki_page(id).await,
-            Kind::Wiki => self.index_wiki(id).await,
-            Kind::Issue => self.index_issue(id).await,
             Kind::Event | Kind::Contact => self.index_object(id, found).await,
             Kind::Mail => self.index_mail(id).await,
             Kind::Chat => self.index_chat(id).await,
@@ -83,8 +80,6 @@ impl Search {
 
     async fn run_internal(&self, code: i16, id: i64) -> Result<()> {
         match code {
-            kind::WIKI_SPACE_JOB => self.expand_wiki_space(id).await,
-            kind::PROJECT_JOB => self.expand_project(id).await,
             kind::MAILBOX_JOB => self.expand_mailbox(id).await,
             kind::ROOM_JOB => self.purge_room(id).await,
             _ => Ok(()),

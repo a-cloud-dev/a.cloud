@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 use crate::error::Result;
 
 use super::super::Plugins;
+use super::super::artwork::INSTALLED_ARTWORK;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentPage {
@@ -39,7 +40,36 @@ pub struct ComponentPageRef {
     pub bundle_digest: String,
 }
 
+#[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
+pub struct LivePage {
+    #[sqlx(rename = "plugin_id")]
+    pub plugin: String,
+    pub digest: String,
+    pub generation: i64,
+    #[sqlx(rename = "manifest_json")]
+    pub manifest: Value,
+    pub logo_digest: Option<String>,
+}
+
 impl Plugins {
+    pub async fn live_component_pages(&self, scope: &str) -> Result<Vec<LivePage>> {
+        Ok(sqlx::query_as(
+            "SELECT m.plugin_id, m.digest, m.generation, p.manifest_json, a.sha256 AS logo_digest
+             FROM plugin_component_scopes s
+             JOIN plugin_component_live_members m
+               ON (m.scope, m.generation) = (s.scope, s.active_generation)
+             JOIN plugin_component_pages p ON (p.plugin_id, p.digest) = (m.plugin_id, m.digest)
+             JOIN plugins i ON i.id = m.plugin_id
+             LEFT JOIN plugin_artwork a
+               ON (a.owner, a.app, a.path) = ($2, i.id, i.manifest_json->>'icon')
+             WHERE s.scope = $1 ORDER BY m.plugin_id",
+        )
+        .bind(scope)
+        .bind(INSTALLED_ARTWORK)
+        .fetch_all(&self.db)
+        .await?)
+    }
+
     pub async fn component_page(
         &self,
         plugin: &str,

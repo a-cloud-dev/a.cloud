@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use acloud_core::files::Permissions;
 use acloud_core::search::embed::Embedding;
 use acloud_core::search::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange};
 use sqlx::PgPool;
@@ -76,19 +77,16 @@ async fn meaning_search_finds_what_words_do_not_and_respects_permissions(db: PgP
     let alice = user(&w, "alice").await;
     let eve = user(&w, "eve").await;
     enabled(&w, alice).await;
-    let space = wiki_space(&w, alice, "VEC").await;
-    wiki_page(
+    page(
         &w,
         alice,
-        space.id,
         "Tierbedarf",
         "Hundefutter bestellen fuer das Lager",
     )
     .await;
-    wiki_page(
+    page(
         &w,
         alice,
-        space.id,
         "Urlaub",
         "Der Urlaub wird im Kalender eingetragen",
     )
@@ -112,8 +110,7 @@ async fn embeddings_are_cached_by_content_and_model_and_switched_off_means_no_se
     }
     let alice = user(&w, "alice").await;
     enabled(&w, alice).await;
-    let space = wiki_space(&w, alice, "CAC").await;
-    wiki_page(&w, alice, space.id, "Hunde", "Hundefutter").await;
+    page(&w, alice, "Hunde", "Hundefutter").await;
     index(&w).await;
     let cached: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM search_embedding_cache WHERE model = 'concepts-1'",
@@ -151,36 +148,17 @@ async fn a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks(db: PgPoo
     let alice = user(&w, "alice").await;
     let eve = user(&w, "eve").await;
     enabled(&w, alice).await;
-    let space = wiki_space(&w, alice, "OLD").await;
-    let page = wiki_page(
-        &w,
-        alice,
-        space.id,
-        "Katzenfutter",
-        "Katzenfutter bestellen",
-    )
-    .await;
+    let document = page(&w, alice, "Katzenfutter", "Katzenfutter bestellen").await;
     index(&w).await;
-    sqlx::query("INSERT INTO wiki_space_grants (space_id, user_id, role) VALUES ($1, $2, 1)")
-        .bind(space.id)
-        .bind(eve)
-        .execute(&w.db)
-        .await
-        .unwrap();
+    let root = root_id(&w, alice).await;
+    let share = share_with(&w, alice, root, eve, Permissions::READ).await;
+    index(&w).await;
     assert_eq!(
         titles(&find(&w, eve, "cat food").await),
         vec!["Katzenfutter".to_owned()]
     );
-    sqlx::query("DELETE FROM wiki_space_grants WHERE user_id = $1")
-        .bind(eve)
-        .execute(&w.db)
-        .await
-        .unwrap();
+    w.cloud.shares.delete(alice, share.id).await.unwrap();
     assert!(hits(&find(&w, eve, "cat food").await).is_empty());
-    sqlx::query("DELETE FROM wiki_pages WHERE id = $1")
-        .bind(page)
-        .execute(&w.db)
-        .await
-        .unwrap();
+    w.cloud.files.trash(alice, document).await.unwrap();
     assert!(hits(&find(&w, alice, "cat food").await).is_empty());
 }

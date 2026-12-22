@@ -4,7 +4,7 @@ Status: accepted. [architecture.md](architecture.md) states the target and what 
 
 ## ADR 001: Laravel owns ingress; wasmCloud is an embedded service
 
-The runtime is [wasmCloud v2.14.0](https://github.com/wasmCloud/wasmCloud/releases/tag/v2.14.0) as the library [wash-runtime](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/crates/wash-runtime/Cargo.toml) (Apache-2.0), with default integrations disabled and only the interfaces a feature needs. Its [workspace](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/Cargo.toml) uses Wasmtime 48, while the JSON host in `crates/plugins` uses Wasmtime 51. Neither version appears in the other's API types, and removing the JSON host leaves one.
+The runtime is [wasmCloud v2.14.0](https://github.com/wasmCloud/wasmCloud/releases/tag/v2.14.0) as the library [wash-runtime](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/crates/wash-runtime/Cargo.toml) (Apache-2.0), with default integrations disabled and only the interfaces a feature needs. Its [workspace](https://github.com/wasmCloud/wasmCloud/blob/v2.14.0/Cargo.toml) uses Wasmtime 48, which is the only Wasmtime in the server since the JSON host was removed.
 
 Laravel is the only production HTTP ingress; the embedded host has no listener. Arbitrary invocation through private upstream linked-call helpers is not an API guarantee. Memory, fuel, deadline, cancellation, reload and cleanup are each proven by their own test: a test that proves linking proves none of them.
 
@@ -43,7 +43,7 @@ RUSTSEC-2026-0620 reaches the server through `wash-runtime`, `async-nats` 0.49.1
 
 | Gate | Required evidence before making the runtime production-ready |
 |---|---|
-| One Wasmtime installation | The server dependency graph resolves to one Wasmtime version. The runtime stays behind its feature while the JSON host still adds a second one. |
+| One Wasmtime installation | The server dependency graph resolves to one Wasmtime version. |
 | Real WIT types | Inspect imports and exports on verified compiled artifacts and exercise the real typed linker as the final compatibility check. Matching manifest strings are not a type proof. A precisely named but incompatible component must fail admission without replacing the active digest. |
 | Per-call authorization | For every exported invocation and host import, re-evaluate the live caller, tenant, capability, provider resource policy and zone. Test revocation and disable after linking and overlapping authorized and unauthorized calls. Never reuse store authorization for another request. |
 | Independent plugin installation | Load a signed provider and a separately signed consumer through the normal install lifecycle, not as one package or a handcrafted joint submission. Test either installation order, missing and deactivated providers, independent compatible updates, rejected incompatible updates, preserving a working digest, and consumer cleanup on removal. |

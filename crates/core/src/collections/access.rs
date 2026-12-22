@@ -20,14 +20,6 @@ fn best(roles: &[String]) -> Option<Role> {
 }
 
 impl Collections {
-    pub(super) async fn role_on_collection(
-        &self,
-        collection_id: i64,
-        user: i64,
-    ) -> Result<Option<Role>> {
-        self.role_on(collection_id, user).await
-    }
-
     async fn role_on(&self, collection_id: i64, user: i64) -> Result<Option<Role>> {
         let rows: Vec<String> = sqlx::query_scalar(ROLES)
             .bind(collection_id)

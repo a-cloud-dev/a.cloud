@@ -1,6 +1,6 @@
 # Platform 2.0 performance baseline protocol
 
-Baseline revision: `39e8470ef2b3f79aaa1e471e61672993a0e40ba5`. No comparative run has been recorded yet. The JSON host in [wasm.rs](../../crates/plugins/src/wasm.rs) is being replaced; measure it once as a reference before it is removed.
+Baseline revision: `39e8470ef2b3f79aaa1e471e61672993a0e40ba5`. No comparative run has been recorded yet. The JSON host is removed; its reference measurement is in [platform-2-runtime-baseline.md](../test-reports/platform-2-runtime-baseline.md).
 
 Use one synthetic SQL-backed Projects issue-summary fixture with the same owner, membership check, data and response bytes. Test equivalent native call, the JSON host, embedded WIT call, component-to-component call through the broker, native provider behind the broker and authenticated loopback remote provider. Track layer-level time as well as end-to-end HTTP so guest overhead isn't hidden by unrelated UI or database setup. Keep failures visible separately, never filter timeouts out of latency results.
 

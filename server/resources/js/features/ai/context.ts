@@ -13,40 +13,22 @@ function numberOf(value: unknown): number | null {
 }
 
 function appFromPath(path: string): string {
-  const first = path.split('/').filter(Boolean)[0] ?? 'home'
-  if (first === 'office') return 'office'
-  if (first === 'files' || first === 'mail' || first === 'chat' || first === 'calendar' || first === 'wiki' || first === 'projects' || first === 'contacts' || first === 'meet') {
-    return first
-  }
-  return 'home'
+  const first = path.split('/').filter(Boolean)[0]
+  return first === 'office' || first === 'files' ? first : 'home'
 }
 
 export function detectAiContext(url: string, props: unknown): AiContext {
   const path = new URL(url, 'http://local').pathname
-  const app = appFromPath(path)
   const root = recordOf(props)
   const editor = recordOf(root.editor)
   const editorFile = recordOf(editor.file)
   const pluginView = recordOf(root.view)
   const pluginFile = recordOf(pluginView.file)
   const pluginEditor = recordOf(pluginView.editor)
-  const chat = recordOf(root.chat)
-  const room = recordOf(chat.room)
-  const thread = recordOf(root.thread)
-  const page = recordOf(root.page)
 
   const fileId = numberOf(editorFile.id) ?? numberOf(pluginFile.id)
   const fileKind = stringOf(editor.kind) ?? stringOf(pluginEditor.pluginId)
-  const roomId = stringOf(room.id)
-  const threadId = numberOf(thread.threadId)
-  const pageId = numberOf(page.id)
-  const title =
-    stringOf(editorFile.name) ??
-    stringOf(pluginFile.name) ??
-    stringOf(thread.subject) ??
-    stringOf(room.name) ??
-    stringOf(page.title) ??
-    null
+  const title = stringOf(editorFile.name) ?? stringOf(pluginFile.name)
 
-  return { app, path, title, fileId, fileKind, roomId, threadId, pageId }
+  return { app: appFromPath(path), path, title, fileId, fileKind, roomId: null, threadId: null, pageId: null }
 }

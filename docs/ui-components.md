@@ -60,9 +60,6 @@ The schema is `document/schema.ts`, the limits are in `document/limits.ts`: 20,0
 
 `@/features/connect/light` knows what a person, file or topic can lead to. Every app offers the same entries with the same words and icons, so people learn them once:
 
-- `PersonMenu` around every name or avatar: message, call, email, event, add to contacts.
-- `useConnect().file(…)`: send by email, share in chat, plan an event, make a ticket.
-- `useConnect().topic(…, 'mail')`: turn a mail, message, event, ticket or page into something else.
 - `startIn(app, intent)` opens the other app with the form already filled in. The app receives it with `useIntent(app, receive)`.
 
 The target opens ready to confirm: nothing has to be typed again, and nothing is sent before the user confirms.

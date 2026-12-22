@@ -19,19 +19,11 @@ pub(crate) struct Filter {
 
 pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
     let state = match &app.installed {
-        None if app.builtin.is_some() => StoreAppState::Installed,
         None => StoreAppState::Available,
         Some(record) if record.version != app.version => StoreAppState::Update,
         Some(_) => StoreAppState::Installed,
     };
-    let is_off = app.builtin.as_ref().map_or_else(
-        || app.installed.as_ref().is_some_and(|record| !record.enabled),
-        |builtin| builtin.is_off,
-    );
-    let home = app
-        .builtin
-        .as_ref()
-        .and_then(|builtin| builtin.home.as_ref());
+    let is_off = app.installed.as_ref().is_some_and(|record| !record.enabled);
     StoreCardView {
         id: app.id.clone(),
         name: localized(&app.listing.names, language, &app.name).to_owned(),
@@ -47,8 +39,7 @@ pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
         screenshot: screenshots(app, language).into_iter().next(),
         state,
         is_off,
-        is_builtin: app.builtin.is_some(),
-        open_url: home.filter(|_| !is_off).cloned(),
+        open_url: app.has_page.then(|| format!("/apps/{}", app.id)),
     }
 }
 
@@ -219,7 +210,7 @@ fn leading<'a>(catalog: &'a Catalog, today: &str) -> Option<&'a str> {
         .iter()
         .map(|app| Highlightable {
             id: &app.id,
-            is_installed: app.installed.is_some() || app.builtin.is_some(),
+            is_installed: app.installed.is_some(),
             changelog: &app.listing.changelog,
         })
         .collect();

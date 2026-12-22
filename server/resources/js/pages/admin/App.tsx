@@ -18,7 +18,7 @@ type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNod
 
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: !app.card.isBuiltin, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
+    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
   return all.filter((tab) => tab.shown)
@@ -43,7 +43,7 @@ function Header({ app }: { app: AdminAppView }) {
             {t('store.open')}
           </Button>
         ) : null}
-        {!card.isBuiltin && !app.isEnabled ? (
+        {!app.isEnabled ? (
           <Button variant="outlined" onClick={() => router.delete(`/admin/apps/${encodeURIComponent(card.id)}`)}>
             {t('store.uninstall')}
           </Button>

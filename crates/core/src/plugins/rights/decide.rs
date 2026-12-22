@@ -68,7 +68,7 @@ impl Snapshot {
             Err(reason) => return Answer::Decided(Verdict::Refused(reason)),
         };
         if let Who::Service(name) = actor.who {
-            return Answer::Decided(match self.service_refusal(name, question, target) {
+            return Answer::Decided(match service_refusal(name, question) {
                 Some(reason) => Verdict::Refused(reason),
                 None => Verdict::Allowed(hop),
             });
@@ -82,33 +82,13 @@ impl Snapshot {
         if account.is_disabled {
             return Answer::Decided(Verdict::Refused("the account is disabled"));
         }
-        Answer::Decided(
-            match self.restriction(actor.zone, account.is_admin, target) {
-                Some(reason) => Verdict::Refused(reason),
-                None => Verdict::Allowed(hop),
-            },
-        )
+        Answer::Decided(match self.restriction(actor.zone, target) {
+            Some(reason) => Verdict::Refused(reason),
+            None => Verdict::Allowed(hop),
+        })
     }
 
-    fn service_refusal(
-        &self,
-        name: &str,
-        question: Question<'_>,
-        target: &str,
-    ) -> Option<&'static str> {
-        match question {
-            Question::Enter { plugin, .. } => {
-                (plugin != name).then_some("a service acts only for its own plugin")
-            }
-            Question::Hop { .. } => self.is_off(target).then_some("the app is turned off"),
-        }
-    }
-
-    fn is_off(&self, plugin: &str) -> bool {
-        self.disabled_apps.iter().any(|app| app == plugin)
-    }
-
-    fn restriction(&self, zone: &str, is_admin: bool, plugin: &str) -> Option<&'static str> {
+    fn restriction(&self, zone: &str, plugin: &str) -> Option<&'static str> {
         let Some(zone) = self.zones.zones.iter().find(|found| found.id == zone) else {
             return Some("the network zone is unknown");
         };
@@ -128,8 +108,16 @@ impl Snapshot {
         if restricted {
             return Some("restricted in this network zone");
         }
-        let off = !is_admin && self.is_off(plugin);
-        off.then_some("the app is turned off")
+        None
+    }
+}
+
+fn service_refusal(name: &str, question: Question<'_>) -> Option<&'static str> {
+    match question {
+        Question::Enter { plugin, .. } => {
+            (plugin != name).then_some("a service acts only for its own plugin")
+        }
+        Question::Hop { .. } => None,
     }
 }
 

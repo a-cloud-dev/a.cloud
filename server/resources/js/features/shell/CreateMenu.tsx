@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react'
 import { ChevronDownIcon, LayoutTemplateIcon, PlusIcon } from 'lucide-react'
-import { usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { useAppBar, type AppPrimary } from '@/ui/hooks/appBar'
@@ -15,16 +14,13 @@ type Creating = { primary: AppPrimary | null; entries: MenuEntry[] }
 
 function useCreating(): Creating {
   const t = useT()
-  const { props, url } = usePage()
-  const path = new URL(url, 'http://local').pathname
   const { primary } = useAppBar()
   const contributed = useContributedNewEntries()
   const ids = new Set(contributed.map((entry) => entry.id))
-  const disabled = props.instance?.disabledApps ?? []
-  const global: MenuEntry[] = creations(props.calls, disabled)
+  const global: MenuEntry[] = creations
     .filter((entry) => !ids.has(entry.id) && t(entry.label) !== primary?.label)
-    .map((entry) => ({ id: entry.id, label: t(entry.label), icon: entry.icon, onSelect: () => entry.run({ t, path }) }))
-  if (!ids.has('templates') && !disabled.includes('files')) global.push({ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) })
+    .map((entry) => ({ id: entry.id, label: t(entry.label), icon: entry.icon, onSelect: () => entry.run({ t }) }))
+  if (!ids.has('templates')) global.push({ id: 'templates', label: t('shell.template.title'), icon: LayoutTemplateIcon, onSelect: () => requestTemplateGallery(null) })
   const here = contributed.filter((entry) => entry.kind !== 'separator')
   return { primary, entries: here.length > 0 ? [...here, { kind: 'separator', id: 'sep-global' }, ...global] : global }
 }

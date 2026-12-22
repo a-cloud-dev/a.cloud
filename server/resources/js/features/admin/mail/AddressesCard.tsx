@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { MailAddressView, MailDomainView, Person } from '@/types/api'
-import { useMailT } from '@/features/mail/light'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
@@ -20,7 +19,6 @@ type Props = { addresses: readonly MailAddressView[]; domains: readonly MailDoma
 
 export function AddressesCard({ addresses, domains, people, focus }: Props) {
   const t = useT()
-  const m = useMailT()
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<MailAddressView | null>(null)
   const shown = focus === null ? addresses : addresses.filter((address) => address.userId === focus)
@@ -29,7 +27,7 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
     try {
       await addressApi.remove(address.id)
       router.reload({ only: ['addresses'] })
-      notify(m('mail.admin.removed'))
+      notify(t('admin.mail.address.removed'))
     } catch (failure) {
       notifyError(failureText(t, failure))
     }
@@ -37,29 +35,29 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
   }
   const add = (
     <Button variant="filled" icon={PlusIcon} disabled={domains.length === 0} onClick={() => setAdding(true)}>
-      {m('mail.admin.add')}
+      {t('admin.mail.address.add')}
     </Button>
   )
   return (
-    <section aria-label={m('mail.admin.title')} className="grid gap-2">
-      <Toolbar label={m('mail.admin.title')} end={add}>
-        <h2 className="text-md font-semibold">{person ? m('mail.admin.titleFor', { name: person.displayName }) : m('mail.admin.title')}</h2>
+    <section aria-label={t('admin.mail.address.title')} className="grid gap-2">
+      <Toolbar label={t('admin.mail.address.title')} end={add}>
+        <h2 className="text-md font-semibold">{person ? t('admin.mail.address.titleFor', { name: person.displayName }) : t('admin.mail.address.title')}</h2>
         {person ? (
           <Button compact onClick={() => router.get('/admin/mail', {}, { preserveScroll: true })}>
-            {m('mail.admin.showAll')}
+            {t('admin.mail.address.showAll')}
           </Button>
         ) : null}
       </Toolbar>
       {shown.length === 0 ? (
-        <Empty layout="note" title={m('mail.admin.empty')}>{domains.length === 0 ? m('mail.admin.needDomain') : m('mail.admin.emptyBody')}</Empty>
+        <Empty layout="note" title={t('admin.mail.address.empty')}>{domains.length === 0 ? t('admin.mail.address.needDomain') : t('admin.mail.address.emptyBody')}</Empty>
       ) : (
         <TableCard>
-          <Table aria-label={m('mail.admin.title')}>
+          <Table aria-label={t('admin.mail.address.title')}>
             <TableHeader>
               <TableRow>
-                <TableHead>{m('mail.admin.address')}</TableHead>
-                <TableHead>{m('mail.admin.person')}</TableHead>
-                <TableHead>{m('mail.admin.kind')}</TableHead>
+                <TableHead>{t('admin.mail.address.address')}</TableHead>
+                <TableHead>{t('admin.mail.address.person')}</TableHead>
+                <TableHead>{t('admin.mail.address.kind')}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
@@ -68,9 +66,9 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
                 <TableRow key={address.id}>
                   <TableCell className="text-base">{address.address}</TableCell>
                   <TableCell className="text-muted-foreground">{address.userName}</TableCell>
-                  <TableCell>{address.kind === 'primary' ? <Tag strong>{m('mail.admin.primary')}</Tag> : <Tag>{m('mail.admin.alias')}</Tag>}</TableCell>
+                  <TableCell>{address.kind === 'primary' ? <Tag strong>{t('admin.mail.address.primary')}</Tag> : <Tag>{t('admin.mail.address.alias')}</Tag>}</TableCell>
                   <TableCell className="w-12 text-right">
-                    <IconButton small icon={Trash2Icon} label={m('mail.admin.remove', { address: address.address })} onClick={() => setRemoving(address)} />
+                    <IconButton small icon={Trash2Icon} label={t('admin.mail.address.remove', { address: address.address })} onClick={() => setRemoving(address)} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -81,9 +79,9 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
       {adding ? <AddressDialog domains={domains} people={people} fixed={person} onClose={() => setAdding(false)} /> : null}
       {removing ? (
         <ConfirmDialog
-          title={m('mail.admin.removeTitle', { address: removing.address })}
-          description={m('mail.admin.removeBody')}
-          confirmLabel={m('mail.admin.removeConfirm')}
+          title={t('admin.mail.address.removeTitle', { address: removing.address })}
+          description={t('admin.mail.address.removeBody')}
+          confirmLabel={t('admin.mail.address.removeConfirm')}
           cancelLabel={t('common.cancel')}
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}

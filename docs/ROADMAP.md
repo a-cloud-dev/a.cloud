@@ -10,18 +10,18 @@ Single sign-on through OpenID Connect, two-factor, passkeys, sessions, audit log
 
 ## Mail: our own server
 
-Decision of the owner, 2026-12-16: a.cloud gets its own mail server, part of the suite and built on our framework like WebDAV, CalDAV and Matrix. It replaces the earlier plan of a Stalwart fork. Stalwart is the reference for behaviour and for security, not a component. The brief, ready for whoever builds it, is `docs/mail.md`.
+Decision of the owner, 2026-12-16: a.cloud gets its own mail server, part of the suite and built on our framework like WebDAV, CalDAV and Matrix. It replaces the earlier plan of a Stalwart fork. Stalwart is the reference for behaviour and for security, not a component. Receiving, submission and IMAP are built (`crates/mail`); the brief with what is still open is `docs/mail.md`.
 
 - Stalwart is the reference, its free parser crates are the building blocks.
 - Must work with Thunderbird and Outlook, next to Apple and Android.
-- One account syncs mail, calendar, contacts and tasks; there is one calendar, one address book and one task list, all in our core.
-- Chat (Matrix inside our app, `docs/chat.md`) and video (optional LiveKit service) are joined to it: meeting link in the invitation, join from the event, the message and Home.
+- One account syncs mail, calendar, contacts and tasks; calendars and address books are in our core, served over CalDAV and CardDAV.
+- Chat (Matrix, `docs/chat.md`) and calls (optional LiveKit service) are served to Matrix clients.
 - Open for the owner: how far Outlook support goes beyond IMAP, and whether code under AGPL-3.0-only may be taken in.
 
-## Suite
+## Apps as plugins
 
-The shell is built for several apps from the start: today, mail, chat, calendar, files, contacts, tasks. An app appears in it only once it works. Order: files, calendar, contacts and documents, then chat, then mail, then tasks. `nextcloud-parity.toml` tracks the rest.
+The built-in web pages for wiki, projects, calendar, contacts, chat, meetings and mail are removed. They come back as plugins from the store. The server keeps files, office, search, store, administration, IAM, notifications, the assistant and the protocol servers. `nextcloud-parity.toml` tracks the rest.
 
 ## Later
 
-S3 blob storage, document editing, calls.
+Nothing decided yet.

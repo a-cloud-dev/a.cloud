@@ -1,5 +1,4 @@
 import type { MessageKey, Translator } from '@/i18n'
-import type { IamRuleView } from '@/types/api'
 import { ACTION_LABELS, APP_LABELS, groupName, parseKey, personName, resourceLabel, type Data, type Draft } from './model'
 import { ACTION_SUMMARIES, actionSummary } from './catalogueText'
 
@@ -45,20 +44,4 @@ export function sentence(t: Translator, data: Data, pieces: Pieces): string {
     scope: scopeText(t, data, pieces),
     when: when ? t('admin.permissions.sentence.when', { condition: when }) : '',
   })
-}
-
-const BUILT_IN: Record<string, { name: MessageKey; note: MessageKey }> = {
-  'wiki.restrict-admins-only': { name: 'admin.permissions.builtin.wikiRestrict.name', note: 'admin.permissions.builtin.wikiRestrict.note' },
-}
-
-type Named = Pick<IamRuleView, 'name' | 'description' | 'builtinKey'>
-
-export function ruleName(t: Translator, rule: Named): string {
-  const key = rule.builtinKey ? BUILT_IN[rule.builtinKey] : undefined
-  return key ? t(key.name) : rule.name
-}
-
-export function ruleNote(t: Translator, rule: Named): string {
-  const key = rule.builtinKey ? BUILT_IN[rule.builtinKey] : undefined
-  return key ? t(key.note) : rule.description
 }

@@ -1,21 +1,15 @@
-import { router } from '@inertiajs/react'
-import { call } from '@/http/client'
-import { notifyError } from '@/ui/hooks/snackbar'
-import { useLocale, useT, type Translator } from '@/i18n'
+import { useT, type Translator } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { deviceLabel } from '@/i18n/device'
 import { Icon, type LucideIcon } from '@/ui/Icon'
 import { useFormat } from '@/i18n'
-import { clock, shortDay } from './format'
 import type { WaitingItem } from './types'
-import { CalendarDaysIcon, CloudIcon, ShieldIcon, UsersIcon } from 'lucide-react'
+import { CloudIcon, ShieldIcon, UsersIcon } from 'lucide-react'
 
 type Line = { icon: LucideIcon; title: string; detail: string; action: string; href: string }
 
-function lineOf(item: WaitingItem, t: Translator, locale: 'de' | 'en', bytes: (n: number) => string): Line {
+function lineOf(item: WaitingItem, t: Translator, bytes: (n: number) => string): Line {
   switch (item.kind) {
-    case 'invitation':
-      return { icon: CalendarDaysIcon, title: t('home.waiting.invitation', { title: item.title }), detail: `${t('home.waiting.from', { name: item.organizer })} · ${shortDay(item.startMs, locale)}, ${clock(item.startMs, locale)}`, action: t('home.waiting.answer'), href: '/calendar' }
     case 'shared':
       return { icon: UsersIcon, title: t('home.waiting.shared', { name: item.name }), detail: t('home.waiting.from', { name: item.by }), action: t('home.waiting.open'), href: item.isDir ? `/files/folders/${item.fileId}` : `/files/shared` }
     case 'notice':
@@ -27,12 +21,7 @@ function lineOf(item: WaitingItem, t: Translator, locale: 'de' | 'en', bytes: (n
 
 export function Waiting({ items }: { items: WaitingItem[] }) {
   const t = useT()
-  const locale = useLocale()
   const format = useFormat()
-  const answer = (eventId: string, status: 'accepted' | 'declined') => {
-    const [calendar = '', ...rest] = eventId.split('/')
-    return call<null>('post', `/calendar/calendars/${encodeURIComponent(calendar)}/events/${encodeURIComponent(rest.join('/'))}/rsvp`, { status }).then(() => router.reload({ only: ['home'] }), () => notifyError(t('error.generic')))
-  }
   return (
     <section aria-labelledby="home-waiting">
       <h2 id="home-waiting" className="mb-2 text-base font-semibold">
@@ -40,7 +29,7 @@ export function Waiting({ items }: { items: WaitingItem[] }) {
       </h2>
       <ul className="divide-y divide-border">
         {items.map((item) => {
-          const line = lineOf(item, t, locale, format.bytes)
+          const line = lineOf(item, t, format.bytes)
           return (
             <li key={item.id} className="flex min-h-row flex-wrap items-center gap-x-3 gap-y-1 -mx-2 px-2 py-2 hover:bg-sidebar">
               <Icon icon={line.icon} size={16} className="text-muted-foreground" />
@@ -48,20 +37,9 @@ export function Waiting({ items }: { items: WaitingItem[] }) {
                 <p className="text-sm wrap-anywhere">{line.title}</p>
                 {line.detail !== '' ? <p className="text-xs text-muted-foreground">{line.detail}</p> : null}
               </div>
-              {item.kind === 'invitation' ? (
-                <div className="flex gap-1">
-                  <Button variant="tonal" compact onClick={() => void answer(item.eventId, 'accepted')}>
-                    {t('home.waiting.accept')}
-                  </Button>
-                  <Button variant="text" compact onClick={() => void answer(item.eventId, 'declined')}>
-                    {t('home.waiting.decline')}
-                  </Button>
-                </div>
-              ) : (
-                <Button variant="text" compact href={line.href}>
-                  {line.action}
-                </Button>
-              )}
+              <Button variant="text" compact href={line.href}>
+                {line.action}
+              </Button>
             </li>
           )
         })}

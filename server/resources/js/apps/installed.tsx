@@ -4,7 +4,7 @@ import type { InstalledApp } from '@/types/api'
 import { AppLogo } from './icons'
 
 export function useInstalledApps(): readonly InstalledApp[] {
-  return usePage<{ installedApps?: InstalledApp[] }>().props.installedApps ?? []
+  return usePage().props.installedApps ?? []
 }
 
 export const pluginApp = (app: { id: string; name: string; logo?: string | null }): SwitcherApp => ({

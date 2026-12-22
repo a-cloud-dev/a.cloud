@@ -27,8 +27,6 @@ const ENTRIES: &str = "SELECT e.id, e.tenant, e.plugin_id, e.about FROM plugin_s
         JOIN plugin_component_scopes s
             ON s.scope = m.scope AND s.active_generation = m.generation
         WHERE m.plugin_id = e.plugin_id)";
-const PERSON: &str = "SELECT is_admin,
-    coalesce((SELECT value FROM settings WHERE key = $2), '') FROM users WHERE id = $1";
 const REINDEX: &str = "SELECT acloud_plugin_host.put(m.plugin_id, $2, m.scope,
         jsonb_build_array(jsonb_build_object('kind', 'source', 'name', 'source', 'key', '',
             'payload', '{}'::jsonb)))
@@ -108,15 +106,9 @@ pub(crate) async fn visible_entries(
 ) -> crate::Result<HashSet<i64>> {
     let rows: Vec<(i64, String, String, Value)> =
         sqlx::query_as(ENTRIES).bind(ids).fetch_all(db).await?;
-    let Some(hidden) = hidden_apps(db, user).await? else {
-        return Ok(HashSet::new());
-    };
     let rules = PluginRules::load(db).await?;
     let mut visible = HashSet::new();
     for (id, tenant, plugin, about) in &rows {
-        if hidden.contains(plugin) {
-            continue;
-        }
         let audience = Audience { tenant, plugin };
         let seeing = audience
             .who_sees(db, &rules, &subject_pairs(about), &[user])
@@ -128,31 +120,12 @@ pub(crate) async fn visible_entries(
     Ok(visible)
 }
 
-async fn hidden_apps(db: &PgPool, user: i64) -> crate::Result<Option<Vec<String>>> {
-    let person: Option<(bool, String)> = sqlx::query_as(PERSON)
-        .bind(user)
-        .bind(crate::instance::APPS_OFF)
-        .fetch_optional(db)
-        .await?;
-    Ok(person.map(|(is_admin, apps_off)| {
-        if is_admin {
-            Vec::new()
-        } else {
-            crate::instance::switched_off(&apps_off)
-        }
-    }))
-}
-
 pub(crate) async fn readable_entries(db: &PgPool, user: i64) -> crate::Result<Vec<i64>> {
-    let Some(hidden) = hidden_apps(db, user).await? else {
-        return Ok(Vec::new());
-    };
     let opened = PluginLens::load(db, user).await?.opened();
     Ok(sqlx::query_scalar(READABLE)
         .bind(user)
         .bind(opened.plugins)
         .bind(opened.numbers)
-        .bind(hidden)
         .fetch_all(db)
         .await?)
 }

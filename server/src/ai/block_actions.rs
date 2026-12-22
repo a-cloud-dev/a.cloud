@@ -13,7 +13,6 @@ pub async fn run(
 ) -> Result<AiBlockActionResponse, String> {
     match request.action.as_str() {
         "export_drive_csv" => export_drive_csv(env, &request.payload).await,
-        "export_wiki_page" => export_wiki_page(env, &request.payload).await,
         other => Err(format!("unsupported block action `{other}`")),
     }
 }
@@ -128,54 +127,5 @@ async fn export_drive_csv(
         message: format!("In Drive gespeichert: {filename}"),
         href: Some(format!("/files?select={}", written.entry.node.id)),
         data: json!({"fileId": written.entry.node.id, "name": filename}),
-    })
-}
-
-async fn export_wiki_page(
-    env: &ToolEnv<'_>,
-    payload: &Value,
-) -> Result<AiBlockActionResponse, String> {
-    if !decide(env.snapshot, env.trust, TargetKind::App, "wiki").is_allowed() {
-        return Err("Wiki is restricted in your current network zone".to_owned());
-    }
-    let title = payload["title"].as_str().unwrap_or("AI Export");
-    let spaces = env
-        .cloud
-        .wiki
-        .spaces(env.account.user.id, "", false)
-        .await
-        .map_err(|e| e.to_string())?;
-    let space = spaces
-        .first()
-        .ok_or_else(|| "no editable wiki space found".to_owned())?;
-    let csv = build_csv(payload);
-    let body = payload["diagramSource"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .map_or(csv, str::to_owned);
-    let content = json!({
-        "type": "doc",
-        "content": [
-            {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": title}]},
-            {"type": "codeBlock", "content": [{"type": "text", "text": body}]}
-        ]
-    });
-    let page_id = env
-        .cloud
-        .wiki
-        .create_page(env.account.user.id, space.id, None, title, None, "")
-        .await
-        .map_err(|e| e.to_string())?;
-    let _ = env
-        .cloud
-        .wiki
-        .save_draft(env.account.user.id, page_id, title, &content)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(AiBlockActionResponse {
-        ok: true,
-        message: format!("Wiki-Seite „{title}“ erstellt"),
-        href: Some(format!("/wiki/pages/{page_id}")),
-        data: json!({"pageId": page_id, "spaceId": space.id}),
     })
 }

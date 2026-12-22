@@ -1,6 +1,5 @@
 import { router, usePage } from '@inertiajs/react'
 import type { MailAddressView, ProfileView as Profile } from '@/types/api'
-import { useMailT } from '@/features/mail/light'
 import { useFormat, useT } from '@/i18n'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
 import { Card } from '@/ui/Card'
@@ -15,7 +14,6 @@ const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, hasPassword: tr
 
 export function ProfileView({ profile = NO_PROFILE, addresses = [] }: { profile?: Profile; addresses?: MailAddressView[] }) {
   const t = useT()
-  const m = useMailT()
   const format = useFormat()
   const me = usePage().props.me
   if (!me) return null
@@ -32,13 +30,13 @@ export function ProfileView({ profile = NO_PROFILE, addresses = [] }: { profile?
           </Property>
         </Properties>
       </Card>
-      <Card title={m('mail.account.title')} description={m('mail.account.body')}>
+      <Card title={t('account.mail.title')} description={t('account.mail.body')}>
         {addresses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{m('mail.noAddress')}</p>
+          <p className="text-sm text-muted-foreground">{t('account.mail.none')}</p>
         ) : (
-          <Properties label={m('mail.account.title')}>
+          <Properties label={t('account.mail.title')}>
             {addresses.map((address) => (
-              <Property key={address.id} label={address.kind === 'primary' ? m('mail.admin.primary') : m('mail.admin.alias')}>
+              <Property key={address.id} label={address.kind === 'primary' ? t('account.mail.primary') : t('account.mail.alias')}>
                 {address.address}
               </Property>
             ))}

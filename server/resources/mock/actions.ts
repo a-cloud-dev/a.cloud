@@ -196,7 +196,7 @@ export function httpApi(store: Store, session: Session, method: string, path: st
   if (path === '/search') {
     const q = (query.get('q') ?? '').toLowerCase()
     const files = visibleTo(store, user).filter((node) => node.name.toLowerCase().includes(q)).slice(0, 5).map((node) => toEntry(store, user, node))
-    return json({ files, people: [], events: [], pages: [{ id: 3, spaceId: 1, spaceKey: 'ENG', spaceName: 'Engineering', title: `Handbook ${q}`, emoji: '', excerpt: '', lastEditor: null, lastEditedAt: null }], late: [] })
+    return json({ files, people: [], late: [] })
   }
   if (path === '/files/suggest') return json(suggest(store, user, query.get('q') ?? ''))
   if (path === '/share-targets') {

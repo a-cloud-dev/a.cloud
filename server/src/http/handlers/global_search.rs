@@ -1,20 +1,18 @@
 use std::time::Duration;
 
-use acloud_api::{Person, SearchAnswer, WikiPageHit};
+use acloud_api::{Person, SearchAnswer};
 use acloud_core::Cloud;
 use acloud_core::access::{TargetKind, decide};
 use acloud_core::files::PlaceFilter;
 use acloud_core::search::{Kind, Mode, Request};
 use acloud_core::secret::unix_now;
-use acloud_core::wiki::HitFilter;
 use laravel::config::Section;
 use laravel::prelude::*;
 
 use crate::config::ClusterConfig;
 use crate::http::Result;
-use crate::http::handlers::calendar_search::hits;
 use crate::http::middleware::zone;
-use crate::support::{Account, places, search_views, views, wiki_views};
+use crate::support::{Account, places, search_views, views};
 
 const PART_TIMEOUT: Duration = Duration::from_millis(400);
 const DEFAULT_LIMIT: u32 = 5;
@@ -109,29 +107,6 @@ async fn files(
     Ok(entries)
 }
 
-async fn events(
-    cloud: &Cloud,
-    me: i64,
-    query: &str,
-    limit: usize,
-) -> Result<Vec<acloud_api::CalendarSearchHit>> {
-    let found = cloud.calendars.search(me, query, limit, unix_now()).await?;
-    hits(&found)
-}
-
-async fn pages(cloud: &Cloud, me: i64, query: &str, limit: usize) -> Result<Vec<WikiPageHit>> {
-    let found = cloud
-        .wiki
-        .search(
-            me,
-            query,
-            &HitFilter::default(),
-            i64::try_from(limit).unwrap_or(5),
-        )
-        .await?;
-    Ok(found.into_iter().map(wiki_views::hit).collect())
-}
-
 fn or_empty<T>(result: std::result::Result<Vec<T>, String>, late: &mut Vec<String>) -> Vec<T> {
     result.unwrap_or_else(|name| {
         late.push(name);
@@ -202,19 +177,15 @@ async fn answer(
         })));
     }
     let can = |app| decide(&snapshot, &trust, TargetKind::App, app).is_allowed();
-    let (found, files, people, events, pages) = tokio::join!(
+    let (found, files, people) = tokio::join!(
         cloud.search.search_in_trust(&req, &snapshot, &trust),
         gated_part(can("files"), "files", files(&cloud, me, &query, limit)),
         gated_part(can("contacts"), "people", people(&cloud, me, &query, limit)),
-        gated_part(can("calendar"), "events", events(&cloud, me, &query, limit)),
-        gated_part(can("wiki"), "pages", pages(&cloud, me, &query, limit)),
     );
     let mut answer = search_views::answer(&found?, |offset| offset.to_string());
     let mut late = std::mem::take(&mut answer.late);
     answer.files = or_empty(files, &mut late);
     answer.people = or_empty(people, &mut late);
-    answer.events = or_empty(events, &mut late);
-    answer.pages = or_empty(pages, &mut late);
     answer.late = late;
 
     Ok(Json(answer))

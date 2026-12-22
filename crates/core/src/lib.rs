@@ -7,11 +7,9 @@ pub mod backup;
 mod batches;
 mod blobs;
 pub mod calendar;
-pub mod calls;
 pub mod capabilities;
 pub mod chat;
 pub mod collections;
-pub mod contacts;
 pub mod editing;
 mod error;
 pub mod events;
@@ -29,7 +27,6 @@ pub mod notifications;
 mod passwords;
 mod pipeline;
 pub mod plugins;
-pub mod projects;
 pub mod transfers;
 pub use pipeline::{BlobStream, Tap};
 pub mod profile;
@@ -48,7 +45,6 @@ pub mod tokens;
 mod transactions;
 pub mod uploads;
 pub mod users;
-pub mod wiki;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -68,10 +64,8 @@ use properties::Properties;
 use agents::Agents;
 use backup::Backups;
 use calendar::Calendars;
-use calls::Calls;
 use chat::Chat;
 use collections::Collections;
-use contacts::Contacts;
 use editing::Editing;
 use files::Files;
 use groups::Groups;
@@ -87,7 +81,6 @@ use teams::Teams;
 use tokens::Tokens;
 use uploads::Uploads;
 use users::Users;
-use wiki::Wiki;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -99,9 +92,7 @@ pub struct Cloud {
     pub blobs: Arc<Blobs>,
     pub calendars: Calendars,
     pub chat: Chat,
-    pub calls: Calls,
     pub collections: Collections,
-    pub contacts: Contacts,
     pub editing: Editing,
     pub events: EventBus,
     pub files: Files,
@@ -116,7 +107,6 @@ pub struct Cloud {
     pub mail: Mail,
     pub notifications: notifications::Notifications,
     pub plugins: plugins::Plugins,
-    pub projects: projects::Projects,
     pub properties: Properties,
     pub search: search::Search,
     pub settings: Settings,
@@ -126,7 +116,6 @@ pub struct Cloud {
     pub transfers: transfers::Transfers,
     pub uploads: Uploads,
     pub users: Users,
-    pub wiki: Wiki,
     pub db: PgPool,
 }
 
@@ -188,12 +177,6 @@ impl Cloud {
         auth_events::listen(db.clone(), users.clone());
         let identity = Identity::new(db.clone(), settings.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
-        let wiki = Wiki::new(
-            db.clone(),
-            notifications.clone(),
-            iam.clone(),
-            Arc::clone(&blobs),
-        );
         build_cloud(
             CoreBase {
                 db,
@@ -205,7 +188,6 @@ impl Cloud {
                 users,
                 identity,
                 notifications,
-                wiki,
             },
             data,
         )
@@ -222,7 +204,6 @@ struct CoreBase {
     users: Users,
     identity: Identity,
     notifications: notifications::Notifications,
-    wiki: Wiki,
 }
 
 fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
@@ -236,7 +217,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         users,
         identity,
         notifications,
-        wiki,
     } = base;
     let audit = identity.audit.clone();
     Ok(Cloud {
@@ -246,13 +226,11 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         blobs: Arc::clone(&blobs),
         calendars: calendars_of(&db, &iam, &notifications),
         chat: Chat::new(db.clone(), Arc::clone(&blobs)),
-        calls: Calls::new(db.clone(), iam.clone()),
         collections: Collections::new(db.clone(), iam.clone()),
-        contacts: Contacts::new(Collections::new(db.clone(), iam.clone())),
         plugins: plugins::Plugins::new(db.clone()),
         events,
         groups: Groups::new(db.clone()),
-        home: home_of(&db, &files, &iam, &identity, &wiki, &users, &notifications),
+        home: home_of(&db, &files, &identity, &users),
         instance: instance::Instance::new(db.clone(), settings.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone(), users.clone()),
@@ -261,7 +239,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         locks: Locks::new(db.clone()),
         mail: Mail::new(db.clone(), files.clone()),
         notifications,
-        projects: projects::Projects::new(db.clone(), files.clone(), iam.clone()),
         properties: Properties::new(db.clone()),
         search: search::Search::new(db.clone(), files.clone(), settings.clone(), audit),
         settings,
@@ -273,7 +250,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         editing: Editing::new(db.clone(), files.clone(), iam.clone()),
         files,
         users,
-        wiki,
         db,
     })
 }
@@ -291,21 +267,11 @@ fn open_blobs(
     Ok(Arc::new(store))
 }
 
-fn home_of(
-    db: &PgPool,
-    files: &Files,
-    iam: &Iam,
-    identity: &Identity,
-    wiki: &Wiki,
-    users: &Users,
-    notifications: &notifications::Notifications,
-) -> home::Home {
+fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> home::Home {
     home::Home::new(
         db.clone(),
         files.clone(),
-        calendars_of(db, iam, notifications),
         identity.notices.clone(),
-        wiki.clone(),
         users.clone(),
     )
 }

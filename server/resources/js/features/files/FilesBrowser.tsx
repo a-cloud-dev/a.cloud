@@ -11,7 +11,6 @@ import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
 import { useHotkeys } from '@/ui/hooks/useHotkeys'
 import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, uploads } from '@/features/upload'
-import { useConnect } from '@/features/connect/light'
 import { Viewer } from '@/features/viewer'
 import { BulkShareDialog, ShareDialog } from '@/features/share'
 import { BrowserSurface } from './BrowserSurface'
@@ -25,7 +24,6 @@ import { noDialog, reduceDialog } from './dialogState'
 import { availableActions } from './entryActions'
 import { applyFilters, isFiltering, noFilters, type Filters } from './filters'
 import { buildMenu } from './entryMenu'
-import { entryHref } from './light'
 import { moveEntries } from './fileVisits'
 import { emptySelection, prune, reduceSelection, selectOnly } from './selection'
 import { sortEntries } from './sorting'
@@ -97,15 +95,8 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     selectAll: (ids) => (cursor === null ? dispatchSelection({ type: 'selectAll', ordered: ids }) : selectEverything()),
     clear: () => dispatchSelection({ type: 'clear' }),
   }
-  const connect = useConnect()
   const actionContext = { view, inFolder: parentId !== null }
-  const menuFor = (target: readonly FileEntry[]) => {
-    const base = buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target))
-    const single = target.length === 1 ? target[0] : undefined
-    if (!single || single.isDir || view === 'trash') return base
-    const suite = connect.file({ id: single.id, name: single.name, link: entryHref(single) })
-    return suite.length > 0 ? [...base, { kind: 'separator' as const, id: 'sep-connect' }, ...suite] : base
-  }
+  const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target))
 
   useHotkeys((event) => {
     if (event.key === '?' && !event.metaKey && !event.ctrlKey) {

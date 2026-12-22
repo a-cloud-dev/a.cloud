@@ -115,11 +115,9 @@ export default function App({ app }: { app: StoreAppView }) {
           <div className="min-w-0 lg:col-span-3">
             <About app={app} />
           </div>
-          {app.card.isBuiltin ? null : (
-            <Section title={t('store.allows')} className="lg:col-span-2">
-              <PermissionList entries={app.permissions} />
-            </Section>
-          )}
+          <Section title={t('store.allows')} className="lg:col-span-2">
+            <PermissionList entries={app.permissions} />
+          </Section>
         </div>
         <Facts app={app} />
       </div>

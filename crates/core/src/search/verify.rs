@@ -9,11 +9,6 @@ const FILES: &str = "SELECT n.id FROM nodes n
     WHERE n.id = ANY($2) AND n.parent_id IS NOT NULL AND n.trashed_at IS NULL
       AND node_is_reachable(n.id)
       AND (n.owner_id = $1 OR share_bits($1, n.id, $3) > 0)";
-const WIKI: &str = "SELECT p.id FROM wiki_pages p JOIN wiki_spaces s ON s.id = p.space_id
-    WHERE p.id = ANY($2) AND p.state = 'current' AND s.state = 'current'
-      AND p.published_version IS NOT NULL AND wiki_page_role(p.id, $1) > 0";
-const ISSUES: &str =
-    "SELECT i.id FROM issues i WHERE i.id = ANY($2) AND project_role($1, i.project_id) > 0";
 const EVENTS: &str = "SELECT o.id FROM dav_objects o JOIN dav_collections c ON c.id = o.collection_id
     JOIN users u ON u.id = c.owner_id
     WHERE o.id = ANY($2) AND o.component = $3
@@ -44,8 +39,6 @@ impl Search {
                 .bind(user)
                 .bind(ids)
                 .bind(unix_now()),
-            Kind::Wiki => sqlx::query_scalar(WIKI).bind(user).bind(ids),
-            Kind::Issue => sqlx::query_scalar(ISSUES).bind(user).bind(ids),
             Kind::Event => sqlx::query_scalar(EVENTS)
                 .bind(user)
                 .bind(ids)

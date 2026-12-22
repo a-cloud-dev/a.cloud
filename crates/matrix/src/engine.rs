@@ -255,34 +255,14 @@ impl Matrix {
                 acloud_core::Error::NotFound => ApiError::not_found("Unknown room"),
                 other => other.into(),
             })?;
-        let left = out
-            .member
-            .as_ref()
-            .filter(|change| change.membership != acloud_core::chat::Membership::Join)
-            .map(|change| change.user_id);
         match self.append(&mut tx, out, &prepared).await {
             Ok(appended) => {
                 tx.commit().await?;
-                if let Some(user_id) = left {
-                    self.revoke_room_shares(room_id, user_id).await;
-                }
                 Ok(appended)
             }
             Err(error) => {
                 tx.rollback().await?;
                 Err(error)
-            }
-        }
-    }
-
-    async fn revoke_room_shares(&self, room_id: &str, user_id: i64) {
-        let Ok(found) = self.cloud.chat.room_file_shares(room_id, user_id).await else {
-            tracing::error!("room file shares could not be listed");
-            return;
-        };
-        for (sharer, share) in found {
-            if let Err(error) = self.cloud.shares.delete(sharer, share).await {
-                tracing::warn!(%error, share, "a room file share could not be removed");
             }
         }
     }

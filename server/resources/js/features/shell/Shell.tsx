@@ -16,7 +16,7 @@ import { BottomNav, type BottomItem } from './BottomNav'
 import { BarEnd, SkipLink, TopBar } from './Header'
 import { BarActions } from './BarActions'
 import { BarSearch } from './BarSearch'
-import { CompanionRail } from './CompanionRail'
+import { Assistant } from './Assistant'
 import { CreateGallery, SideCreate } from './CreateMenu'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
@@ -63,7 +63,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         <BarEnd>
           {me ? <BarActions create={canCreate && (!wide || collapsed)} /> : null}
           {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
-          {me ? <AppSwitcher apps={apps} current={app.id} counts={{ mail: props.badges?.mail ?? 0, chat: props.badges?.chat ?? 0 }} /> : null}
+          {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
           {me ? <UserMenu me={me} /> : null}
         </BarEnd>
       </TopBar>
@@ -89,7 +89,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background outline-none">
           {children}
         </main>
-        {me ? <CompanionRail /> : null}
+        {me ? <Assistant /> : null}
       </div>
       {phone && bottomItems ? <BottomNav items={bottomItems} label={t('app.bottomNav')} /> : null}
       {me ? <Overlays /> : null}

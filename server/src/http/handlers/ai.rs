@@ -3,8 +3,6 @@ use acloud_api::{
     AiContext, AiHistoryItem, AiPublicStatus,
 };
 use acloud_core::Cloud;
-use acloud_mail::web::WebMail;
-use acloud_matrix::Matrix;
 use axum::Extension;
 use laravel::http::sse::EventStream;
 use laravel::prelude::*;
@@ -107,8 +105,6 @@ pub async fn status(cloud: Inject<Cloud>) -> Result<Json<AiPublicStatus>> {
 pub async fn chat(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    webmail: Inject<WebMail>,
-    matrix: Inject<Matrix>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<Json<AiChatResponse>> {
@@ -119,8 +115,6 @@ pub async fn chat(
     let env = ToolEnv {
         account: &account,
         cloud: &cloud,
-        webmail: &webmail,
-        matrix: &matrix,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };
@@ -134,8 +128,6 @@ pub async fn chat(
 pub async fn chat_stream(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    webmail: Inject<WebMail>,
-    matrix: Inject<Matrix>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<EventStream> {
@@ -145,16 +137,12 @@ pub async fn chat_stream(
     }
     let req = to_chat_request(input);
     let cloud = Cloud::clone(&cloud);
-    let webmail = WebMail::clone(&webmail);
-    let matrix = Matrix::clone(&matrix);
     Ok(EventStream::channel(async move |sender| {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let runner = async move {
             let env = ToolEnv {
                 account: &account,
                 cloud: &cloud,
-                webmail: &webmail,
-                matrix: &matrix,
                 snapshot: &resolved.snapshot,
                 trust: &resolved.trust,
             };
@@ -175,8 +163,6 @@ pub async fn chat_stream(
 pub async fn confirm(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    webmail: Inject<WebMail>,
-    matrix: Inject<Matrix>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ConfirmInput>,
 ) -> Result<Json<AiConfirmResponse>> {
@@ -187,8 +173,6 @@ pub async fn confirm(
     let env = ToolEnv {
         account: &account,
         cloud: &cloud,
-        webmail: &webmail,
-        matrix: &matrix,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };
@@ -201,8 +185,6 @@ pub async fn confirm(
 pub async fn block_action(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    webmail: Inject<WebMail>,
-    matrix: Inject<Matrix>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<BlockActionInput>,
 ) -> Result<Json<AiBlockActionResponse>> {
@@ -213,8 +195,6 @@ pub async fn block_action(
     let env = ToolEnv {
         account: &account,
         cloud: &cloud,
-        webmail: &webmail,
-        matrix: &matrix,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };

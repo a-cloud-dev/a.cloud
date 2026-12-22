@@ -31,19 +31,6 @@ pub fn plain(value: &str) -> String {
         .unwrap_or_else(|| text.to_owned())
 }
 
-pub fn full(plain: &str) -> String {
-    let text = plain.trim();
-    if text.contains(['@', ':', '/']) {
-        format!("mailto:{text}")
-    } else {
-        format!("principal:principals/users/{text}")
-    }
-}
-
-pub fn is_one_of(plain: &str, keys: &[String]) -> bool {
-    key_of(&full(plain)).is_some_and(|key| keys.contains(&key))
-}
-
 pub fn keys_of_user(user: &User) -> Vec<String> {
     let mut keys = vec![format!("user:{}", user.username.to_lowercase())];
     if let Some(email) = user.email.as_deref().filter(|email| !email.is_empty()) {

@@ -42,7 +42,7 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
                 "apiKey": "secret-ollama-token",
                 "clearApiKey": false,
                 "confirmation": "write_only",
-                "disabledApps": ["mail"],
+                "disabledApps": ["office"],
                 "allowExternalMcp": true,
             }))
             .await
@@ -52,7 +52,7 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
     .expect("saved ai settings");
     assert!(saved.enabled);
     assert!(saved.has_api_key);
-    assert_eq!(saved.disabled_apps, vec!["mail".to_owned()]);
+    assert_eq!(saved.disabled_apps, vec!["office".to_owned()]);
 
     let updated: acloud_api::AiPublicStatus = serde_json::from_value(
         app.get("/ai/status")
@@ -63,5 +63,5 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
     )
     .expect("updated ai status");
     assert!(updated.enabled);
-    assert_eq!(updated.disabled_apps, vec!["mail".to_owned()]);
+    assert_eq!(updated.disabled_apps, vec!["office".to_owned()]);
 }

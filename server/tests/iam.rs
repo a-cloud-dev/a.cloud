@@ -20,8 +20,7 @@ async fn only_administrators_reach_the_iam_dashboard_data(app: Application) {
         .assert_inertia()
         .component("admin/Permissions")
         .has_count("catalogue.apps", Ladder::ALL.len())
-        .has_count("rules", 1)
-        .equals("rules.0.builtIn", true)
+        .has_count("rules", 0)
         .has("resources.0.label")
         .has("people.0.username")
         .has("groups");

@@ -29,7 +29,7 @@ fn file_read_specs() -> Vec<ToolSpec> {
             "search_suite",
             "files",
             false,
-            "Search across files, wiki pages, project issues, mail, events, contacts and plugins.",
+            "Search across files, mail, messages, events, contacts and plugins.",
             json!({"type":"object","properties":{"query":{"type":"string"},"kind":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}),
         ),
         static_spec(
@@ -57,7 +57,7 @@ fn file_read_specs() -> Vec<ToolSpec> {
             "render_visual_block",
             "home",
             false,
-            "Render a rich interactive chart, table, diagram or KPI grid inside the AI response with 1-click export to Drive or Wiki.",
+            "Render a rich interactive chart, table, diagram or KPI grid inside the AI response with 1-click export to Drive.",
             json!({
                 "type":"object",
                 "properties":{
@@ -76,82 +76,18 @@ fn file_read_specs() -> Vec<ToolSpec> {
     ]
 }
 
-fn suite_read_specs() -> Vec<ToolSpec> {
-    vec![
-        static_spec(
-            "list_today_events",
-            "calendar",
-            false,
-            "List today's calendar events for the user.",
-            json!({"type":"object","properties":{}}),
-        ),
-        static_spec(
-            "list_my_issues",
-            "projects",
-            false,
-            "List open project issues assigned to the user.",
-            json!({"type":"object","properties":{}}),
-        ),
-        static_spec(
-            "list_wiki_spaces",
-            "wiki",
-            false,
-            "List wiki spaces the user can view.",
-            json!({"type":"object","properties":{"query":{"type":"string"}}}),
-        ),
-        static_spec(
-            "list_mail_inbox",
-            "mail",
-            false,
-            "List latest emails in the user's inbox.",
-            json!({"type":"object","properties":{}}),
-        ),
-        static_spec(
-            "list_chat_rooms",
-            "chat",
-            false,
-            "List chat rooms with unread counts and recent previews.",
-            json!({"type":"object","properties":{}}),
-        ),
-    ]
-}
-
 fn write_specs() -> Vec<ToolSpec> {
-    vec![
-        static_spec(
-            "add_slide_image",
-            "office",
-            true,
-            "Insert a photo from Drive (image_file_id) into a PowerPoint presentation (file_id) on slide_number.",
-            json!({"type":"object","properties":{"file_id":{"type":"integer"},"image_file_id":{"type":"integer"},"slide_number":{"type":"integer"},"caption":{"type":"string"}},"required":["file_id","image_file_id","slide_number"]}),
-        ),
-        static_spec(
-            "create_issue",
-            "projects",
-            true,
-            "Create a new issue in a project by project_key and summary.",
-            json!({"type":"object","properties":{"project_key":{"type":"string"},"summary":{"type":"string"},"priority":{"type":"integer"}},"required":["project_key","summary"]}),
-        ),
-        static_spec(
-            "send_mail",
-            "mail",
-            true,
-            "Send an email from the user's own mail account.",
-            json!({"type":"object","properties":{"to":{"type":"string"},"subject":{"type":"string"},"body":{"type":"string"}},"required":["to","subject","body"]}),
-        ),
-        static_spec(
-            "send_chat_message",
-            "chat",
-            true,
-            "Send a text message to a chat room by room_id.",
-            json!({"type":"object","properties":{"room_id":{"type":"string"},"body":{"type":"string"}},"required":["room_id","body"]}),
-        ),
-    ]
+    vec![static_spec(
+        "add_slide_image",
+        "office",
+        true,
+        "Insert a photo from Drive (image_file_id) into a PowerPoint presentation (file_id) on slide_number.",
+        json!({"type":"object","properties":{"file_id":{"type":"integer"},"image_file_id":{"type":"integer"},"slide_number":{"type":"integer"},"caption":{"type":"string"}},"required":["file_id","image_file_id","slide_number"]}),
+    )]
 }
 
 pub static ALL_SPECS: LazyLock<Vec<ToolSpec>> = LazyLock::new(|| {
     let mut specs = file_read_specs();
-    specs.extend(suite_read_specs());
     specs.extend(write_specs());
     specs
 });

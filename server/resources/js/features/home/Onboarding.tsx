@@ -1,6 +1,6 @@
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { ClockIcon, FileUpIcon, MonitorSmartphoneIcon } from 'lucide-react'
+import { FileUpIcon, MonitorSmartphoneIcon } from 'lucide-react'
 
 export function Onboarding() {
   const t = useT()
@@ -16,9 +16,6 @@ export function Onboarding() {
         </Button>
         <Button variant="neutral" icon={MonitorSmartphoneIcon} href="/account/apps">
           {t('home.start.phone')}
-        </Button>
-        <Button variant="neutral" icon={ClockIcon} href="/calendar">
-          {t('home.start.event')}
         </Button>
       </div>
     </section>

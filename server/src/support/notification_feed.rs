@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use acloud_api::{NotificationFeed, NotificationItem};
 use acloud_core::{Cloud, Error};
 
@@ -32,28 +30,6 @@ async fn account_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<Notif
         .collect())
 }
 
-async fn project_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<NotificationItem>> {
-    let notices = cloud.projects.notices(user_id).await.map_err(failed)?;
-    Ok(notices
-        .into_iter()
-        .take(usize::try_from(PER_SOURCE).unwrap_or(10))
-        .map(|notice| NotificationItem {
-            id: format!("project-{}", notice.id),
-            app: "projects".to_owned(),
-            title: format!("{}: {}", notice.issue_key, notice.issue_summary),
-            href: Some("/projects/notifications".to_owned()),
-            kind: notice.kind,
-            details: BTreeMap::from([
-                ("key".to_owned(), notice.issue_key),
-                ("summary".to_owned(), notice.issue_summary),
-                ("actor".to_owned(), notice.actor_name.unwrap_or_default()),
-            ]),
-            at: notice.created_at,
-            read: notice.read,
-        })
-        .collect())
-}
-
 async fn pushed_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<NotificationItem>> {
     let notices = cloud
         .notifications
@@ -81,28 +57,13 @@ pub async fn feed(cloud: &Cloud, user_id: i64) -> laravel::Result<NotificationFe
         .silenced_apps(user_id)
         .await
         .map_err(failed)?;
-    let projects_enabled = !muted.iter().any(|app| app == "projects");
     let count_all = muted.is_empty();
-    let (account, project, pushed, account_unread, project_unread, suite_unread) = tokio::try_join!(
+    let (account, pushed, account_unread, suite_unread) = tokio::try_join!(
         account_items(cloud, user_id),
-        async {
-            if projects_enabled {
-                project_items(cloud, user_id).await
-            } else {
-                Ok(Vec::new())
-            }
-        },
         pushed_items(cloud, user_id),
         async {
             if count_all {
                 cloud.identity.notices.unread(user_id).await.map_err(failed)
-            } else {
-                Ok(0)
-            }
-        },
-        async {
-            if count_all {
-                cloud.projects.unread(user_id).await.map_err(failed)
             } else {
                 Ok(0)
             }
@@ -116,10 +77,9 @@ pub async fn feed(cloud: &Cloud, user_id: i64) -> laravel::Result<NotificationFe
         },
     )?;
     let mut items = account;
-    items.extend(project);
     items.extend(pushed.into_iter().filter(|item| !muted.contains(&item.app)));
     let unread = if count_all {
-        account_unread + project_unread + suite_unread
+        account_unread + suite_unread
     } else {
         i64::try_from(items.iter().filter(|item| !item.read).count()).unwrap_or(0)
     };
@@ -144,7 +104,6 @@ pub async fn mark_read(
             .map_err(|_| Error::invalid("id", "unknown notification"))?;
         return match source {
             "account" => cloud.identity.notices.mark_read(user_id, number).await,
-            "project" => cloud.projects.read_notices(user_id, Some(number)).await,
             "suite" => {
                 cloud
                     .notifications
@@ -157,9 +116,6 @@ pub async fn mark_read(
     let everything = app.is_none();
     if everything || app == Some("account") {
         cloud.identity.notices.mark_all_read(user_id).await?;
-    }
-    if everything || app == Some("projects") {
-        cloud.projects.read_notices(user_id, None).await?;
     }
     cloud.notifications.mark_read(user_id, None, app).await
 }

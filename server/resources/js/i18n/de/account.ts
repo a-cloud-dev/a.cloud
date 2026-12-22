@@ -214,4 +214,9 @@ export const deAccount = {
   'account.delete.confirm': 'Mein Konto löschen',
   'account.delete.wrongPassword': 'Das Passwort stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
   'account.delete.wrongName': 'Der Benutzername stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
+  'account.mail.title': 'Mail-Adressen',
+  'account.mail.body': 'Adressen, von denen du senden und unter denen du Mail empfängst.',
+  'account.mail.none': 'Du hast noch keine Mail-Adresse. Bitte einen Administrator, dir eine zuzuweisen.',
+  'account.mail.primary': 'Hauptadresse',
+  'account.mail.alias': 'Alias',
 } as const

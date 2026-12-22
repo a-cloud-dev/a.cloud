@@ -1,6 +1,6 @@
-# Calls (a.cloud Meet)
+# Calls (MatrixRTC with LiveKit)
 
-Calls are off until a LiveKit server is configured. a.cloud has no media server of its own: it issues short-lived access tokens, and the browsers talk to LiveKit.
+Calls are off until a LiveKit server is configured. a.cloud has no media server and no call page of its own: it is the MatrixRTC focus for Matrix clients such as Element Call, issues short-lived access tokens, and the clients talk to LiveKit.
 
 ## Switch on
 
@@ -14,7 +14,7 @@ COMPOSE_PROFILES=calls COMPOSE_FILE=compose.yml:compose.calls.yml docker compose
 
 With Traefik, add `compose.traefik.yml` and `compose.calls.traefik.yml` to `COMPOSE_FILE`, separated by colons. Traefik then terminates TLS for `LIVEKIT_HOST` and forwards to port 7880.
 
-Without `LIVEKIT_URL`, a.cloud starts as before and Meet is hidden everywhere. a.cloud refuses to start when `LIVEKIT_URL` is set but the key or secret is missing, the secret has fewer than 32 characters, or the URL does not start with `wss://` or `ws://`.
+Without `LIVEKIT_URL`, a.cloud starts as before with calls off. a.cloud refuses to start when `LIVEKIT_URL` is set but the key or secret is missing, the secret has fewer than 32 characters, or the URL does not start with `wss://` or `ws://`.
 
 ## Ports
 
@@ -31,25 +31,13 @@ Open 7881/tcp, 7882/udp and 3478/udp in the firewall of the host. LiveKit finds 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `LIVEKIT_URL` | empty (calls off) | public `wss://` address the browsers connect to |
+| `LIVEKIT_URL` | empty (calls off) | public `wss://` address the clients connect to |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | from `setup.sh` | shared between a.cloud and LiveKit; a.cloud signs access tokens with the secret |
 | `LIVEKIT_HOST` | none | DNS name for the Traefik router |
 | `LIVEKIT_TURN_DOMAIN` | `ACLOUD_HOST` | domain TURN announces |
 | `LIVEKIT_MAX_PARTICIPANTS` | 50 | people per room |
 | `LIVEKIT_CPUS`, `LIVEKIT_MEMORY` | 2, 1g | container limits |
 
-The pages with calls (`/meet/{code}`, `/chat` and `/chat/{room}`) set `Permissions-Policy` and `Content-Security-Policy` themselves; do not add a `Permissions-Policy` header at the reverse proxy.
+## What a.cloud does
 
-## Calls in chat (MatrixRTC)
-
-With calls switched on, a.cloud is also the MatrixRTC focus for Matrix clients such as Element Call, so no `lk-jwt-service` container is needed. `/.well-known/matrix/client` announces `<APP_URL>/livekit` as the LiveKit service, and `POST /livekit/sfu/get` hands a joined room member a short-lived token for that room's LiveKit room. It uses the same `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` as Meet. Without `LIVEKIT_URL` the well-known has no focus and the endpoint is a 404. The reverse proxy must pass `/livekit/` to a.cloud and must not add its own CORS headers there.
-
-## Browser test
-
-`server/resources/e2e/call.spec.ts` runs a call between two Chromium windows with generated camera, microphone and screen. It needs a LiveKit server and the test database, and is skipped without `LIVEKIT_URL`:
-
-```
-LIVEKIT_KEYS="e2ekey: e2esecret-e2esecret-e2esecret-e2esecret" livekit-server --bind 127.0.0.1 --node-ip 127.0.0.1
-cd server
-LIVEKIT_URL=ws://127.0.0.1:7880 LIVEKIT_API_KEY=e2ekey LIVEKIT_API_SECRET=e2esecret-e2esecret-e2esecret-e2esecret E2E_REAL=1 E2E_PORT=4020 pnpm exec playwright test call.spec.ts
-```
+With calls switched on, no `lk-jwt-service` container is needed. `/.well-known/matrix/client` announces `<APP_URL>/livekit` as the LiveKit service, and `POST /livekit/sfu/get` hands a joined room member a short-lived token for that room's LiveKit room. Without `LIVEKIT_URL` the well-known has no focus and the endpoint is a 404. The reverse proxy must pass `/livekit/` to a.cloud and must not add its own CORS headers there.

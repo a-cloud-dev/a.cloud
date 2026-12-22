@@ -6,14 +6,6 @@ type Reply = { status: number; body: unknown }
 const ACTIONS = [
   { id: 'files.share.link', app: 'site', area: 'Files', summary: 'Create links that anyone with the address can open', grantable: true },
   { id: 'iam.manage', app: 'site', area: 'Admin', summary: 'Edit rules and read the access explainer', grantable: false },
-  { id: 'wiki.page.view', app: 'wiki', area: 'Wiki', summary: 'Read pages', grantable: true },
-  { id: 'wiki.page.comment', app: 'wiki', area: 'Wiki', summary: 'Comment on pages', grantable: true },
-  { id: 'wiki.page.edit', app: 'wiki', area: 'Wiki', summary: 'Edit and create pages', grantable: true },
-  { id: 'wiki.page.restrict', app: 'wiki', area: 'Wiki', summary: 'Restrict who may view or edit a page', grantable: true },
-  { id: 'wiki.space.manage', app: 'wiki', area: 'Wiki', summary: 'Change space settings and grants', grantable: true },
-  { id: 'projects.project.view', app: 'projects', area: 'Projects', summary: 'See a project and its issues', grantable: true },
-  { id: 'projects.issue.edit', app: 'projects', area: 'Projects', summary: 'Create and change issues', grantable: true },
-  { id: 'projects.project.administer', app: 'projects', area: 'Projects', summary: 'Change project settings and members', grantable: true },
 ]
 
 const role = (name: string, level: number, summary: string, actions: string[]) => ({ name, level, summary, actions })
@@ -22,22 +14,16 @@ const CATALOGUE = {
   actions: ACTIONS,
   apps: [
     { app: 'site', label: 'Site', resourceKinds: ['system'], roles: [role('user', 1, 'A normal account.', ['files.share.link']), role('admin', 2, 'Runs the cloud and edits these rules.', ['files.share.link', 'iam.manage'])] },
-    { app: 'wiki', label: 'Wiki', resourceKinds: ['space', 'page'], roles: [role('view', 1, 'Can read.', ['wiki.page.view']), role('comment', 2, 'Can read and comment.', ['wiki.page.view', 'wiki.page.comment']), role('edit', 3, 'Can write pages.', ['wiki.page.view', 'wiki.page.comment', 'wiki.page.edit']), role('admin', 4, 'Manages the space.', ['wiki.page.view', 'wiki.page.comment', 'wiki.page.edit', 'wiki.page.restrict', 'wiki.space.manage'])] },
-    { app: 'projects', label: 'Projects', resourceKinds: ['project'], roles: [role('viewer', 1, 'Can look.', ['projects.project.view']), role('member', 2, 'Works on issues.', ['projects.project.view', 'projects.issue.edit']), role('admin', 3, 'Runs the project.', ['projects.project.view', 'projects.issue.edit', 'projects.project.administer'])] },
   ],
 }
 
 const RESOURCES = [
   { kind: 'system', id: 0, label: 'The whole cloud' },
-  { kind: 'space', id: 1, label: 'Engineering' },
-  { kind: 'space', id: 2, label: 'Company handbook' },
-  { kind: 'project', id: 1, label: 'Website relaunch' },
 ]
 
 type Rule = { id: number; name: string; description: string; effect: string; actions: string[]; principal: unknown; scope: unknown; condition: string; conditionRole: string | null; enabled: boolean; builtIn: boolean; builtinKey: string | null; createdAt: number; updatedAt: number }
 
 const rules: Rule[] = [
-  { id: 1, name: 'Only space admins may restrict pages', description: 'Editing a page is not enough to change who may see it.', effect: 'deny', actions: ['wiki.page.restrict'], principal: null, scope: null, condition: 'role_below', conditionRole: 'admin', enabled: true, builtIn: true, builtinKey: 'wiki.restrict-admins-only', createdAt: 1_700_000_000, updatedAt: 1_700_000_000 },
   { id: 2, name: 'No public links for Ada', description: '', effect: 'deny', actions: ['files.share.link'], principal: { kind: 'user', id: 1 }, scope: null, condition: 'always', conditionRole: null, enabled: true, builtIn: false, builtinKey: null, createdAt: 1_700_000_000, updatedAt: 1_700_000_000 },
 ]
 
@@ -94,7 +80,7 @@ export function iamApi(store: Store, method: string, path: string, body: Body): 
   const access = path.match(/^\/admin\/iam\/users\/(\d+)\/access$/)
   if (access) {
     const user = store.users.find((candidate) => candidate.id === Number(access[1])) ?? store.users[0]
-    return { status: 200, body: { user: { id: user?.id ?? 1, username: user?.username ?? 'admin', displayName: user?.displayName ?? 'Admin' }, holdings: [{ resource: { kind: 'system', id: 0 }, label: 'The whole cloud', role: 'admin', allowed: ['iam.manage'], denied: ['files.share.link'] }, { resource: { kind: 'space', id: 1 }, label: 'Engineering', role: 'edit', allowed: ['wiki.page.view', 'wiki.page.comment', 'wiki.page.edit'], denied: [] }] } }
+    return { status: 200, body: { user: { id: user?.id ?? 1, username: user?.username ?? 'admin', displayName: user?.displayName ?? 'Admin' }, holdings: [{ resource: { kind: 'system', id: 0 }, label: 'The whole cloud', role: 'admin', allowed: ['iam.manage'], denied: ['files.share.link'] }] } }
   }
   return null
 }

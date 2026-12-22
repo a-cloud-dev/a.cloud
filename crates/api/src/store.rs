@@ -43,7 +43,6 @@ pub struct StoreCardView {
     pub screenshot: Option<StorePictureView>,
     pub state: StoreAppState,
     pub is_off: bool,
-    pub is_builtin: bool,
     pub open_url: Option<String>,
 }
 

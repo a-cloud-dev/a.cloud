@@ -9,7 +9,7 @@ use laravel::container::Registrar;
 
 use super::extract::Extract;
 use super::{Accounts, Avatars, Office, Thumbnails};
-use acloud_mail::web::WebMail;
+use acloud_mail::submission::Submission;
 
 use crate::config::{CloudConfig, ClusterConfig, MailConfig};
 use crate::http::guards::AppPasswords;
@@ -47,7 +47,7 @@ pub fn register(app: &mut Registrar) {
         let settings = app.config().section::<MailConfig>();
         let keys: acloud_mail::smtp::KeyOpener =
             std::sync::Arc::new(|sealed| crate::identity::vault::open(sealed).ok());
-        Ok(WebMail::new(
+        Ok(Submission::new(
             (*app.resolve::<Cloud>().await?).clone(),
             &settings.hostname,
             keys,

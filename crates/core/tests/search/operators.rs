@@ -1,3 +1,4 @@
+use acloud_core::files::Permissions;
 use acloud_core::search::operators::parse;
 use acloud_core::search::{Kind, Mode};
 use sqlx::PgPool;
@@ -8,9 +9,9 @@ const NOW: i64 = 1_781_000_000;
 
 #[test]
 fn recognised_operators_become_chips_and_leave_the_text() {
-    let parsed = parse("von:anna typ:ticket \"exakte phrase\" -spam rechnung", NOW);
+    let parsed = parse("von:anna typ:kontakt \"exakte phrase\" -spam rechnung", NOW);
     assert_eq!(parsed.people, ["anna"]);
-    assert_eq!(parsed.kinds, [Kind::Issue]);
+    assert_eq!(parsed.kinds, [Kind::Contact]);
     assert_eq!(parsed.text, "\"exakte phrase\" -spam rechnung");
     assert_eq!(parsed.chips.len(), 2);
 }
@@ -91,16 +92,8 @@ async fn operators_only_narrow_never_widen(db: PgPool) {
     let alice = user(&w, "anna").await;
     let bob = user(&w, "bob").await;
     let root = root_id(&w, alice).await;
-    let space = wiki_space(&w, alice, "OPS").await;
-    wiki_page(&w, alice, space.id, "Bericht Alpha", "bericht alpha inhalt").await;
-    wiki_page(
-        &w,
-        bob,
-        wiki_space(&w, bob, "BOB").await.id,
-        "Bericht Beta",
-        "bericht beta inhalt",
-    )
-    .await;
+    page(&w, alice, "Bericht Alpha", "bericht alpha inhalt").await;
+    page(&w, bob, "Bericht Beta", "bericht beta inhalt").await;
     file(&w, alice, root, "bericht.txt", "bericht datei").await;
     index(&w).await;
     let base = find(&w, alice, "bericht").await;
@@ -123,14 +116,9 @@ async fn von_and_typ_select_by_author_and_kind(db: PgPool) {
     let w = world(db);
     let anna = user(&w, "anna").await;
     let bob = user(&w, "bob").await;
-    let shared = wiki_space(&w, anna, "SH").await;
-    sqlx::query("UPDATE wiki_spaces SET default_role = 3 WHERE id = $1")
-        .bind(shared.id)
-        .execute(&w.db)
-        .await
-        .unwrap();
-    wiki_page(&w, anna, shared.id, "Plan von Anna", "gemeinsamer plan").await;
-    wiki_page(&w, bob, shared.id, "Plan von Bob", "gemeinsamer plan").await;
+    let annas = page(&w, anna, "Plan von Anna", "gemeinsamer plan").await;
+    share_with(&w, anna, annas, bob, Permissions::READ).await;
+    page(&w, bob, "Plan von Bob", "gemeinsamer plan").await;
     let root = root_id(&w, anna).await;
     file(&w, anna, root, "plan.txt", "gemeinsamer plan").await;
     index(&w).await;
@@ -152,13 +140,13 @@ async fn von_and_typ_select_by_author_and_kind(db: PgPool) {
         ["Plan von Bob"]
     );
     assert_eq!(
-        titles(&find(&w, bob, "plan typ:seite von:bob").await),
+        titles(&find(&w, bob, "plan typ:datei von:bob").await),
         ["Plan von Bob"]
     );
-    assert!(hits(&find(&w, bob, "plan typ:datei").await).is_empty());
+    assert!(hits(&find(&w, bob, "plan typ:kontakt").await).is_empty());
     assert!(hits(&find(&w, bob, "plan von:niemand").await).is_empty());
     let mut ask = request(bob, "plan", Mode::Full);
-    ask.kinds = vec![Kind::File];
+    ask.kinds = vec![Kind::Contact];
     assert!(hits(&w.cloud.search.search(&ask).await.unwrap()).is_empty());
 }
 
@@ -166,9 +154,8 @@ async fn von_and_typ_select_by_author_and_kind(db: PgPool) {
 async fn filter_only_queries_browse_by_recency(db: PgPool) {
     let w = world(db);
     let anna = user(&w, "anna").await;
-    let space = wiki_space(&w, anna, "REC").await;
-    wiki_page(&w, anna, space.id, "Heutige Notiz", "text").await;
+    page(&w, anna, "Heutige Notiz", "text").await;
     index(&w).await;
-    assert!(titles(&find(&w, anna, "typ:seite heute").await).contains(&"Heutige Notiz".to_owned()));
-    assert!(hits(&find(&w, anna, "typ:seite gestern").await).is_empty());
+    assert!(titles(&find(&w, anna, "typ:datei heute").await).contains(&"Heutige Notiz".to_owned()));
+    assert!(hits(&find(&w, anna, "typ:datei gestern").await).is_empty());
 }

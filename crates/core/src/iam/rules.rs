@@ -94,13 +94,9 @@ impl Iam {
 
     async fn check_scope(&self, scope: Resource, ladder: super::model::Ladder) -> Result<()> {
         let table = match scope.kind {
-            Kind::Space => "wiki_spaces",
-            Kind::Page => "wiki_pages",
-            Kind::Project => "projects",
             Kind::Collection => "dav_collections",
-            Kind::Call => "call_rooms",
             Kind::System | Kind::Room | Kind::Mailbox | Kind::Node | Kind::Plugin => {
-                return Err(Error::invalid("scope", "use a space, page or project"));
+                return Err(Error::invalid("scope", "use a calendar or address book"));
             }
         };
         if scope.kind.ladder() != ladder {

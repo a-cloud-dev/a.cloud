@@ -2,12 +2,10 @@
 
 #[path = "../it/common.rs"]
 mod common;
-#[path = "../wiki/kit.rs"]
 mod kit;
 
 mod audit;
 mod collections;
-mod comments;
 mod coverage;
 mod escalation;
 mod explainer;

@@ -9,7 +9,7 @@ import { Page } from '@/ui/Page'
 import { SettingRow } from '@/ui/SettingRow'
 import { notify } from '@/ui/hooks/snackbar'
 import { LogoField } from './LogoField'
-import { draftOf, expiryOf, isDirty, toggled, type Draft } from './model'
+import { draftOf, expiryOf, isDirty, type Draft } from './model'
 
 type State = { draft: Draft; errors: Record<string, string>; busy: boolean }
 type Action = { type: 'draft'; patch: Partial<Draft> } | { type: 'errors'; errors: Record<string, string> } | { type: 'busy'; on: boolean }
@@ -18,16 +18,6 @@ function reduce(state: State, action: Action): State {
   if (action.type === 'draft') return { ...state, draft: { ...state.draft, ...action.patch }, errors: {} }
   if (action.type === 'errors') return { ...state, errors: action.errors, busy: false }
   return { ...state, busy: action.on }
-}
-
-const APP_LABELS: Record<string, MessageKey> = {
-  calendar: 'app.calendar',
-  chat: 'app.chat',
-  contacts: 'app.contacts',
-  mail: 'app.mail',
-  meet: 'app.meet',
-  projects: 'app.projects',
-  wiki: 'app.wiki',
 }
 
 function Form({ settings }: { settings: InstanceSettingsView }) {
@@ -69,13 +59,6 @@ function Form({ settings }: { settings: InstanceSettingsView }) {
             <option value="home">{t('home.title')}</option>
             <option value="files">{t('app.files')}</option>
           </SelectField>
-        </Card>
-        <Card title={t('admin.settings.apps')} description={t('admin.settings.appsBody')}>
-          {settings.switchableApps.map((app) => (
-            <SettingRow key={app} title={t(APP_LABELS[app] ?? 'app.files')}>
-              <Switch label={t('admin.settings.appOn', { app: t(APP_LABELS[app] ?? 'app.files') })} checked={!draft.disabledApps.includes(app)} onChange={(on) => patch({ disabledApps: toggled(draft.disabledApps, app, on) })} />
-            </SettingRow>
-          ))}
         </Card>
         <Card title={t('admin.settings.sharing')} description={t('admin.settings.sharingBody')}>
           <SettingRow title={t('admin.settings.links')} description={t('admin.settings.linksBody')}>

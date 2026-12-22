@@ -19,7 +19,6 @@ async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let claim = Claim {
         now: at,
-        switched_off: &[],
         running: &BTreeMap::new(),
         per_plugin: 100,
         limit: 100,

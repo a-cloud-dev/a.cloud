@@ -210,7 +210,6 @@ impl Collections {
     ) -> Result<Stored> {
         validate_uri(object_uri)?;
         let prepared = prepare(kind, data)?;
-        self.refuse_feed(user_id, kind, uri).await?;
         self.ensure_if_default(user_id, kind, uri).await?;
         let (mut tx, collection) = locked(self.pool(), user_id, kind, uri).await?;
         let existing: Option<Object> = sqlx::query_as(OBJECT)
@@ -269,7 +268,6 @@ impl Collections {
         object_uri: &str,
         if_match: Option<&str>,
     ) -> Result<()> {
-        self.refuse_feed(user_id, kind, uri).await?;
         self.ensure_if_default(user_id, kind, uri).await?;
         let (mut tx, collection) = locked(self.pool(), user_id, kind, uri).await?;
         let existing: Option<Object> = sqlx::query_as(OBJECT)

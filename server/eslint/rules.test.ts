@@ -205,11 +205,11 @@ describe('feature barrels', () => {
   })
 
   test('a feature may import the light entry of another feature', async () => {
-    expect(await lint("import { AddMeet } from '@/features/meet/light'\nexport const a = AddMeet\n", home)).toEqual([])
+    expect(await lint("import { ShareDialog } from '@/features/share/light'\nexport const a = ShareDialog\n", home)).toEqual([])
   })
 
   test('a feature may import the index of a listed edge', async () => {
-    expect(await lint("import { RichEditor } from '@/features/richtext'\nexport const a = RichEditor\n", 'resources/js/features/wiki/Sample.tsx')).toEqual([])
+    expect(await lint("import { ShareDialog } from '@/features/share'\nexport const a = ShareDialog\n", 'resources/js/features/files/Sample.tsx')).toEqual([])
   })
 
   test('apps and layouts may not import feature indexes except shell and upload', async () => {
