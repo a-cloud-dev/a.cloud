@@ -8,13 +8,16 @@ import { Shell, type SwitcherApp } from '@/features/shell'
 import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { accessStateFor } from '@/ui/useAccess'
+import type { PluginRef } from '@/remote/host/session'
+import { PluginNav, pluginBrand } from './pluginShell'
 import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
-  const { url, props, component } = usePage<{ view?: PluginEditorPageView }>()
+  const { url, props, component } = usePage<{ view?: PluginEditorPageView; plugin?: PluginRef }>()
   const view = component === 'plugins/Editor' ? props.view : undefined
   const path = new URL(url, 'http://local').pathname
+  const page = component === 'plugins/View' ? props.plugin : undefined
   const app = appForPath(path)
   const isAdmin = props.me?.isAdmin === true
   const describe = (entry: (typeof APPS)[number]): SwitcherApp => {
@@ -48,15 +51,19 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={editorBrand ?? activePlugin ?? describe(app)}
+        app={editorBrand ?? (page ? pluginBrand(page) : activePlugin) ?? describe(app)}
         apps={[
           ...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe),
           ...pluginApps,
         ]}
         nav={
-          <Suspense fallback={null}>
-            <Nav />
-          </Suspense>
+          page ? (
+            <PluginNav plugin={page} path={path} />
+          ) : (
+            <Suspense fallback={null}>
+              <Nav />
+            </Suspense>
+          )
         }
         contribute={Contribute ? <Contribute /> : undefined}
         search={Search && path !== '/files/home' ? <Search /> : undefined}

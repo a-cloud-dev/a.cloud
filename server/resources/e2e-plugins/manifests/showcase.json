@@ -1,0 +1,8 @@
+{
+  "name": "Showcase",
+  "icon": "board",
+  "nav": [
+    { "label": "Board", "icon": "board", "path": "/board" },
+    { "label": "First note", "icon": "note", "path": "/1" }
+  ]
+}

@@ -9,6 +9,7 @@ import { streams } from './streams.ts'
 import { createStore, type Store } from './store.ts'
 import { calendarApi, createCalendarMock } from './calendar.ts'
 import { createOfficeMock, officeApi, officePage } from './office.ts'
+import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const buildDir = join(root, 'public', 'build')
@@ -101,11 +102,21 @@ function renderHtml(page: object, component: string, nonce: string): string {
 ${tags}</head><body><script data-page="app" type="application/json">${json}</script><div id="app"></div></body></html>`
 }
 
+function picked(props: Record<string, unknown>, only: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(props).flatMap(([key, value]) => {
+      if (only.includes(key)) return [[key, value]]
+      const nested = only.filter((name) => name.startsWith(`${key}.`)).map((name) => name.slice(key.length + 1))
+      return nested.length > 0 && typeof value === 'object' && value !== null ? [[key, picked({ ...value }, nested)]] : []
+    }),
+  )
+}
+
 function pageObject(result: Extract<PageResult, { component: string }>, session: Session, url: string, request: IncomingMessage) {
   const user = userOf(store, session)
   const partial = request.headers['x-inertia-partial-component'] === result.component
   const only = String(request.headers['x-inertia-partial-data'] ?? '').split(',').filter(Boolean)
-  const props = partial && only.length > 0 ? Object.fromEntries(Object.entries(result.props).filter(([key]) => only.includes(key))) : result.props
+  const props = partial && only.length > 0 ? picked(result.props, only) : result.props
   const errors = session.errors
   session.errors = {}
   return {
@@ -124,6 +135,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   const setCookies: string[] = []
   const { session, xsrf } = sessionFor(request, setCookies)
   const nonce = randomBytes(12).toString('base64')
+  if (pluginAsset(request, response, path)) return
   const originalWriteHead = response.writeHead.bind(response)
   response.writeHead = (status: number, ...rest: never[]) => {
     if (setCookies.length > 0) response.setHeader('Set-Cookie', setCookies)
@@ -134,6 +146,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     store = createStore(url.searchParams.get('fresh') === '1')
     calendarMock = createCalendarMock()
     officeMock = createOfficeMock()
+    resetPlugins()
     sessions.clear()
     response.writeHead(204).end()
     return
@@ -166,6 +179,16 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     response.writeHead(api.status, { 'Content-Type': 'application/json' }).end(api.status === 204 ? undefined : JSON.stringify(api.body))
     return
   }
+  const called = request.headers['x-plugin-call'] === '1' ? pluginCall(path) : null
+  if (called) {
+    response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(called))
+    return
+  }
+  const own = method === 'GET' ? null : pluginVisit(session, path, body, String(request.headers['x-plugin-files'] ?? ''))
+  if (own !== null) {
+    response.writeHead(303, { Location: own }).end()
+    return
+  }
   if (method !== 'GET') {
     const result = visit(store, session, method, path, body, url.searchParams.get('back') ?? new URL(request.headers.referer ?? 'http://local/files').pathname + new URL(request.headers.referer ?? 'http://local/files').search)
     if (result.kind === 'errors') {
@@ -177,7 +200,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     response.writeHead(303, { Location: result.kind === 'redirect' ? result.to : '/files' }).end()
     return
   }
-  const result = officePage(officeMock, path) ?? resolvePage(store, session, path, url.searchParams)
+  const result = pluginPage(session, url, String(request.headers['x-inertia-partial-data'] ?? '').split(',')) ?? officePage(officeMock, path) ?? resolvePage(store, session, path, url.searchParams)
   if ('redirect' in result) {
     response.writeHead(inertia ? 303 : 302, { Location: result.redirect }).end()
     return

@@ -22,7 +22,11 @@ export default defineConfig({
         babel({ presets: [reactCompilerPreset()] }),
         compress(),
       ],
-  resolve: { alias: { '@': fileURLToPath(new URL('./resources/js', import.meta.url)) } },
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+    },
+  },
   server: { host: 'localhost' },
   build: {
     target: 'es2023',
@@ -40,5 +44,11 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx'], environment: 'node', testTimeout: 90_000, setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/features/calendar/engine/test-setup.ts'] },
+  test: {
+    testTimeout: 90_000,
+    projects: [
+      { extends: true, test: { name: 'node', include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx', '**/*.dom.test.tsx'], environment: 'node', setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/features/calendar/engine/test-setup.ts'] } },
+      { extends: true, test: { name: 'dom', include: ['resources/js/**/*.dom.test.tsx'], environment: 'happy-dom', setupFiles: ['resources/js/i18n/test-setup.ts'] } },
+    ],
+  },
 })

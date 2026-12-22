@@ -23,6 +23,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.3.0.tgz",
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/crimson-pro": "^5.3.1",
     "@fontsource-variable/dancing-script": "^5.3.1",
@@ -83,7 +84,8 @@
     "rrule": "^2.8.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
-    "temporal-polyfill": "^1.0.9"
+    "temporal-polyfill": "^1.0.9",
+    "valibot": "1.6.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -102,6 +104,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fast-check": "^4.11.0",
     "globals": "^17.15.0",
+    "happy-dom": "20.0.11",
     "laravel-vite-plugin": "^3.2.1",
     "rrule-temporal": "^2.3.2",
     "tailwindcss": "^4.3.5",
