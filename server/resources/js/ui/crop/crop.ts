@@ -18,5 +18,4 @@ export function cropSource(view: CropView): { sx: number; sy: number; size: numb
   return { sx: view.width / 2 - size / 2 - x / scale, sy: view.height / 2 - size / 2 - y / scale, size }
 }
 
-export const PHOTO_SIZE = 512
 export const MAX_ZOOM = 4
