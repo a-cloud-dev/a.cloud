@@ -1,0 +1,112 @@
+import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
+import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { IconButton } from '../Button'
+import { cn } from '../cn'
+import { useLoadOnChange } from '../hooks/useLoadOnChange'
+import { navItemClass } from '../NavItem'
+import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
+
+export type SortableTreeLabels = { tree: string; expand: string; collapse: string; untitled: string; addChild: string; moveKeys: string }
+
+type Props = {
+  row: TreeRow
+  labels: SortableTreeLabels
+  isCurrent: boolean
+  isReachable: boolean
+  sortable: boolean
+  over: TreeZone | null
+  register: (key: string, element: HTMLElement | null) => (() => void) | undefined
+  onFocus: (key: string) => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>, row: TreeRow) => void
+  onOpen: (key: string) => void
+  onToggle: (key: string, open: boolean) => void
+  onLoad?: (key: string) => void
+  onAdd?: (parentKey: string) => void
+  onDragStart: (event: DragEvent<HTMLElement>, node: TreeNode) => void
+  onDragOver: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
+  onDragLeave: () => void
+  onDrop: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
+}
+
+const ZONE_CLASS: Record<TreeZone, string> = {
+  inside: 'rounded-md ring-2 ring-primary',
+  before: 'before:absolute before:inset-x-0 before:top-0 before:z-10 before:h-0.5 before:bg-primary',
+  after: 'after:absolute after:inset-x-0 after:bottom-0 after:z-10 after:h-0.5 after:bg-primary',
+}
+
+function zoneOf(event: DragEvent<HTMLElement>): TreeZone {
+  const box = event.currentTarget.getBoundingClientRect()
+  return zoneAt(event.clientY - box.top, box.height)
+}
+
+function ownKeys(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+}
+
+export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+  const { node, depth, open } = row
+  const title = node.title || labels.untitled
+  useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
+    if (row.isWaiting) onLoad?.(node.key)
+  })
+  const follow = (event: MouseEvent<HTMLElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return
+    event.preventDefault()
+    onOpen(node.key)
+  }
+  const face = (
+    <>
+      <span aria-hidden className="w-4 shrink-0 text-center text-base leading-none">{node.emoji ?? ''}</span>
+      <span className={cn('flex-1 truncate', node.muted && 'text-subtle italic')}>{title}</span>
+    </>
+  )
+  const faceClass = 'flex h-full min-w-0 flex-1 items-center gap-1 text-inherit no-underline outline-none'
+  return (
+    <div
+      ref={(element) => register(node.key, element)}
+      role="treeitem"
+      aria-label={title}
+      aria-level={depth + 1}
+      aria-posinset={row.position}
+      aria-setsize={row.count}
+      aria-expanded={node.hasChildren ? open : undefined}
+      aria-selected={isCurrent}
+      aria-current={isCurrent ? 'page' : undefined}
+      aria-busy={row.isWaiting || undefined}
+      tabIndex={isReachable ? 0 : -1}
+      onFocus={() => onFocus(node.key)}
+      onKeyDown={(event) => onKeyDown(event, row)}
+      draggable={sortable}
+      onDragStart={(event) => onDragStart(event, node)}
+      onDragOver={(event) => onDragOver(event, node, zoneOf(event))}
+      onDragLeave={onDragLeave}
+      onDrop={(event) => onDrop(event, node, zoneOf(event))}
+      className={cn(navItemClass, 'group/row relative cursor-pointer gap-1', over && ZONE_CLASS[over])}
+      style={{ paddingLeft: 4 + depth * 12 }}
+    >
+      <span className="inline-flex size-5 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
+        {node.hasChildren ? (
+          <IconButton
+            small
+            tip={false}
+            tabIndex={-1}
+            icon={ChevronRightIcon}
+            label={open ? labels.collapse : labels.expand}
+            className={cn('size-5 text-subtle transition-transform duration-100', open && 'rotate-90')}
+            onClick={() => onToggle(node.key, !open)}
+          />
+        ) : null}
+      </span>
+      {node.href === undefined ? (
+        <span onClick={follow} className={faceClass}>{face}</span>
+      ) : (
+        <a href={node.href} tabIndex={-1} draggable={false} onClick={follow} className={faceClass}>{face}</a>
+      )}
+      {onAdd ? (
+        <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
+          <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />
+        </span>
+      ) : null}
+    </div>
+  )
+}

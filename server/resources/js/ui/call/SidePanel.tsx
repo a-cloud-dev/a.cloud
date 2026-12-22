@@ -1,27 +1,26 @@
 import type { ReactNode } from 'react'
 import { XIcon } from 'lucide-react'
 import { IconButton } from '../Button'
-import { cn } from '../cn'
 import { useIsPhone } from '../hooks/useMediaQuery'
 import { ResizablePane } from '../ResizablePane'
 
-type Props = { label: string; title: string; strong?: boolean; closeLabel: string; onClose: () => void; children: ReactNode }
+type Props = { label: string; title: string; closeLabel: string; onClose: () => void; children: ReactNode }
 
-export function SidePanel({ label, title, strong = false, closeLabel, onClose, children }: Props) {
-  const narrow = useIsPhone()
+export function SidePanel({ label, title, closeLabel, onClose, children }: Props) {
+  const phone = useIsPhone()
   return (
     <ResizablePane
       storageKey="meet-panel"
       side="right"
-      defaultWidth={360}
+      defaultWidth={340}
       minWidth={280}
       maxWidth={540}
-      disabled={narrow}
-      className="flex flex-none flex-col rounded-md bg-sidebar max-md:absolute max-md:inset-3 max-md:bottom-22 max-md:z-10 max-md:w-auto"
+      disabled={phone}
+      className="border-l border-border bg-background max-md:absolute max-md:inset-0 max-md:z-20 max-md:border-l-0"
       aria-label={label}
     >
-      <div className={cn('flex items-center justify-between px-4 py-3 text-base', strong && 'font-medium')}>
-        <span>{title}</span>
+      <div className="flex h-toolbar shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
+        <h2 className="truncate text-base font-semibold">{title}</h2>
         <IconButton icon={XIcon} label={closeLabel} onClick={onClose} />
       </div>
       {children}

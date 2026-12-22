@@ -1,103 +1,142 @@
+import { useRef } from 'react'
+import { UserPlusIcon } from 'lucide-react'
+import { Button } from '../Button'
 import type { LiveReaction, LiveTile } from '../hooks/liveSnapshot'
-import { VideoTrack } from './MediaTrack'
+import { useElementSize } from '../hooks/useElementSize'
 import { useIsPhone } from '../hooks/useMediaQuery'
-import { featuredTile, otherTiles } from './layout'
-import { LABEL, Tile } from './Tile'
+import { Icon } from '../Icon'
+import { ACTION_ICONS } from './actionIcons'
+import { actionsAt } from './actions'
+import { featuredTile, gridShape, otherTiles, shownTiles } from './layout'
+import { VideoTrack } from './MediaTrack'
 import { fill } from './text'
-import type { CallLabels, CallLayout } from './types'
+import { LABEL, Tile } from './Tile'
+import type { CallAction, CallLabels, CallLayout } from './types'
 
-export function columnsFor(count: number): number {
-  if (count <= 2) return Math.max(count, 1)
-  if (count <= 4) return 2
-  if (count <= 9) return 3
-  return 4
-}
+const GAP = 8
+const MOST = { phone: 6, wide: 16 }
 
 type Props = {
   tiles: LiveTile[]
   labels: CallLabels
   layout: CallLayout
   pinned: string | null
-  onPin: (identity: string) => void
   reactions: readonly LiveReaction[]
+  actions: readonly CallAction[]
+  onPin: (identity: string) => void
+  onPeople: () => void
 }
 
-function ReactionOverlay({ reactions }: { reactions: readonly LiveReaction[] }) {
-  if (reactions.length === 0) return null
+type TilesProps = Pick<Props, 'tiles' | 'labels' | 'pinned' | 'onPin'>
+
+function Reactions({ reactions }: { reactions: readonly LiveReaction[] }) {
   return (
-    <div aria-live="polite" className="pointer-events-none absolute bottom-4 left-4 z-10 flex flex-col gap-1.5">
+    <div aria-live="polite" className="pointer-events-none absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
       {reactions.slice(-5).map((reaction) => (
-        <div
-          key={reaction.id}
-          className="inline-flex items-center gap-2 self-start rounded-full bg-popover/90 px-3 py-1.5 text-sm text-popover-foreground shadow-md backdrop-blur-sm"
-        >
-          <span className="text-base leading-none">{reaction.emoji}</span>
-          <span className="max-w-36 truncate text-xs font-medium">{reaction.name}</span>
+        <div key={reaction.id} className="inline-flex animate-in items-center gap-2 rounded-md bg-popover px-2.5 py-1.5 text-sm text-popover-foreground shadow-md">
+          <span className="text-xl">{reaction.emoji}</span>
+          <span className="max-w-36 truncate font-medium">{reaction.name}</span>
         </div>
       ))}
     </div>
   )
 }
 
-export function Stage({ tiles, labels, layout, pinned, onPin, reactions }: Props) {
-  const phone = useIsPhone()
-  const presenter = tiles.find((tile) => tile.screen !== null)
-  const pinOf = (identity: string) => () => onPin(identity)
-  if (presenter?.screen) {
-    const name = presenter.isLocal ? labels.you : presenter.name
-    return (
-      <div className="relative flex min-h-0 min-w-0 flex-1 gap-3 max-md:flex-col">
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg bg-sidebar ring-1 ring-border">
-          <VideoTrack track={presenter.screen} contain label={fill(labels.presenting, { name })} />
-          <span className={LABEL}>{fill(labels.presenting, { name })}</span>
-        </div>
-        <div className="flex w-56 flex-col gap-2.5 overflow-y-auto max-md:w-auto max-md:flex-row">
-          {tiles.map((tile) => (
-            <Tile labels={labels} key={tile.identity} tile={tile} compact pinned={tile.identity === pinned} onPin={pinOf(tile.identity)} className="aspect-video flex-none max-md:w-40" />
-          ))}
-        </div>
-        <ReactionOverlay reactions={reactions} />
-      </div>
-    )
-  }
-  const pinnedTile = pinned ? tiles.find((tile) => tile.identity === pinned) : undefined
-  if ((pinnedTile || layout === 'speaker') && tiles.length > 1) {
-    const featured = featuredTile(tiles, pinned)
-    return (
-      <div className="relative flex min-h-0 min-w-0 flex-1 gap-3 max-md:flex-col">
-        {featured ? <Tile labels={labels} key={featured.identity} tile={featured} pinned={featured.identity === pinned} onPin={pinOf(featured.identity)} className="flex-1" /> : null}
-        <div className="flex w-56 flex-col gap-2.5 overflow-y-auto max-md:w-auto max-md:flex-row">
-          {otherTiles(tiles, featured).map((tile) => (
-            <Tile labels={labels} key={tile.identity} tile={tile} compact pinned={tile.identity === pinned} onPin={pinOf(tile.identity)} className="aspect-video flex-none max-md:w-40" />
-          ))}
-        </div>
-        <ReactionOverlay reactions={reactions} />
-      </div>
-    )
-  }
-  const remote = tiles.filter((tile) => !tile.isLocal)
-  const local = tiles.find((tile) => tile.isLocal)
-  if (layout === 'grid' && tiles.length === 2 && remote.length === 1 && local) {
-    const peer = remote[0]
-    if (peer) {
-      return (
-        <div className="relative flex min-h-0 min-w-0 flex-1">
-          <Tile labels={labels} tile={peer} pinned={peer.identity === pinned} onPin={pinOf(peer.identity)} className="flex-1" />
-          <div className="absolute right-4 bottom-4 z-10 aspect-video w-52 max-sm:right-2.5 max-sm:bottom-2.5 max-sm:w-32">
-            <Tile labels={labels} tile={local} compact pinned={local.identity === pinned} onPin={pinOf(local.identity)} className="size-full shadow-lg ring-1 ring-border" />
-          </div>
-          <ReactionOverlay reactions={reactions} />
-        </div>
-      )
-    }
-  }
-  const columns = Math.min(columnsFor(tiles.length), phone ? 2 : 4)
+function Alone({ labels, actions }: Pick<Props, 'labels' | 'actions'>) {
   return (
-    <div className="relative grid min-h-0 min-w-0 flex-1 auto-rows-fr gap-3" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {tiles.map((tile) => (
-        <Tile labels={labels} key={tile.identity} tile={tile} pinned={tile.identity === pinned} onPin={pinOf(tile.identity)} />
+    <div role="status" className="absolute top-4 left-1/2 z-10 flex w-11/12 max-w-md -translate-x-1/2 items-center gap-3 rounded-lg bg-popover p-3 text-popover-foreground shadow-md">
+      <span className="grid size-9 shrink-0 place-items-center rounded-md bg-selected text-selected-foreground">
+        <Icon icon={UserPlusIcon} size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold">{labels.alone}</p>
+        <p className="text-xs text-muted-foreground">{labels.aloneHint}</p>
+      </div>
+      {actionsAt(actions, 'alone').map((action) => (
+        <Button key={action.id} variant="filled" compact icon={ACTION_ICONS[action.icon]} onClick={action.onRun}>
+          {action.label}
+        </Button>
       ))}
-      <ReactionOverlay reactions={reactions} />
+    </div>
+  )
+}
+
+function Strip({ tiles, labels, pinned, onPin }: TilesProps) {
+  return (
+    <div className="flex w-52 shrink-0 flex-col gap-2 overflow-y-auto p-px max-md:w-auto max-md:flex-row max-md:overflow-x-auto">
+      {tiles.map((tile) => (
+        <Tile key={tile.identity} tile={tile} labels={labels} compact pinned={tile.identity === pinned} onPin={() => onPin(tile.identity)} className="aspect-video flex-none max-md:w-36" />
+      ))}
+    </div>
+  )
+}
+
+function Grid({ tiles, labels, pinned, onPin, onPeople }: TilesProps & Pick<Props, 'onPeople'>) {
+  const box = useRef<HTMLDivElement>(null)
+  const phone = useIsPhone()
+  const { shown, hidden } = shownTiles(tiles, phone ? MOST.phone : MOST.wide)
+  const { width, height } = gridShape(shown.length + (hidden > 0 ? 1 : 0), useElementSize(box), GAP)
+  return (
+    <div ref={box} className="flex min-h-0 min-w-0 flex-1 flex-wrap content-center items-center justify-center gap-2 overflow-hidden">
+      {shown.map((tile) => (
+        <div key={tile.identity} className="grid" style={{ width, height }}>
+          <Tile tile={tile} labels={labels} compact={height < 200} pinned={tile.identity === pinned} onPin={() => onPin(tile.identity)} />
+        </div>
+      ))}
+      {hidden > 0 ? (
+        <div className="grid" style={{ width, height }}>
+          <Button variant="tonal" className="h-full" onClick={onPeople}>
+            {fill(labels.others, { n: String(hidden) })}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Main({ tiles, labels, layout, pinned, onPin, onPeople }: Omit<Props, 'reactions' | 'actions'>) {
+  const presenter = tiles.find((tile) => tile.screen !== null && !tile.isLocal)
+  if (presenter?.screen) {
+    const text = fill(labels.presenting, { name: presenter.name })
+    return (
+      <>
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg bg-black ring-1 ring-border">
+          <VideoTrack track={presenter.screen} contain label={text} />
+          <span className={LABEL}>{text}</span>
+        </div>
+        <Strip tiles={tiles} labels={labels} pinned={pinned} onPin={onPin} />
+      </>
+    )
+  }
+  const local = tiles.find((tile) => tile.isLocal)
+  const isPinned = tiles.some((tile) => tile.identity === pinned)
+  const featured = featuredTile(tiles, pinned)
+  if (featured && tiles.length > 1 && (isPinned || layout === 'speaker')) {
+    return (
+      <>
+        <Tile tile={featured} labels={labels} pinned={featured.identity === pinned} onPin={() => onPin(featured.identity)} className="flex-1" />
+        <Strip tiles={otherTiles(tiles, featured)} labels={labels} pinned={pinned} onPin={onPin} />
+      </>
+    )
+  }
+  if (tiles.length === 2 && featured && local && featured !== local) {
+    return (
+      <div className="relative flex min-h-0 min-w-0 flex-1">
+        <Tile tile={featured} labels={labels} onPin={() => onPin(featured.identity)} className="flex-1" />
+        <Tile tile={local} labels={labels} compact onPin={() => onPin(local.identity)} className="absolute right-3 bottom-3 z-10 aspect-video w-56 shadow-lg max-sm:w-32" />
+      </div>
+    )
+  }
+  if (tiles.length === 1 && local) return <Tile tile={local} labels={labels} className="flex-1" />
+  return <Grid tiles={tiles} labels={labels} pinned={pinned} onPin={onPin} onPeople={onPeople} />
+}
+
+export function Stage({ reactions, actions, ...main }: Props) {
+  return (
+    <div className="relative flex min-h-0 min-w-0 flex-1 gap-2 max-md:flex-col">
+      <Main {...main} />
+      {main.tiles.length === 1 ? <Alone labels={main.labels} actions={actions} /> : null}
+      <Reactions reactions={reactions} />
     </div>
   )
 }

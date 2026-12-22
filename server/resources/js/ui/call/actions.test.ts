@@ -6,10 +6,10 @@ const calls: string[] = []
 const action = (id: string, extra: Partial<CallAction> = {}): CallAction => ({ id, label: id, icon: 'chat', onRun: () => calls.push(id), ...extra })
 
 test('actions sit in the bar unless they name their places', () => {
-  const actions = [action('chat'), action('copy', { places: ['title'] }), action('layout', { places: ['top', 'bar'] })]
+  const actions = [action('chat'), action('copy', { places: ['title'] }), action('layout', { places: ['more', 'bar'] })]
   expect(actionsAt(actions, 'bar').map((entry) => entry.id)).toEqual(['chat', 'layout'])
   expect(actionsAt(actions, 'title').map((entry) => entry.id)).toEqual(['copy'])
-  expect(actionsAt(actions, 'top').map((entry) => entry.id)).toEqual(['layout'])
+  expect(actionsAt(actions, 'more').map((entry) => entry.id)).toEqual(['layout'])
 })
 
 test('only actions with a key answer to the keyboard', () => {

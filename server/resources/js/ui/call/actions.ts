@@ -1,8 +1,6 @@
-import type { CallAction } from './types'
+import type { CallAction, CallPlace } from './types'
 
-type Place = 'title' | 'top' | 'bar'
-
-export function actionsAt(actions: readonly CallAction[], place: Place): CallAction[] {
+export function actionsAt(actions: readonly CallAction[], place: CallPlace): CallAction[] {
   return actions.filter((action) => (action.places ?? ['bar']).includes(place))
 }
 

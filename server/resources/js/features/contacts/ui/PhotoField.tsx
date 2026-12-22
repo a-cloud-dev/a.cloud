@@ -4,33 +4,27 @@ import { Frame } from '@/ui/Box'
 import { FilePicker } from '@/ui/FilePicker'
 import { IconButton } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
+import { ImageCropper } from '@/ui/ImageCropper'
 import { Menu } from '@/ui/Menu'
 import { useContactsT } from '../messages'
-import { isPhotoFile, pickPhoto, type Picked } from '../model/cropImage'
 import { ContactAvatar } from './ContactAvatar'
-import { CropDialog } from './CropDialog'
 import { CameraIcon, FileUpIcon, Trash2Icon } from 'lucide-react'
+
+const TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 type Props = { name: string; existing: { book: string; uid: string; etag: string } | null; photo: string | null | undefined; onChange: (photo: string | null) => void }
 
 export function PhotoField({ name, existing, photo, onChange }: Props) {
   const t = useContactsT()
   const input = useRef<HTMLInputElement>(null)
-  const [picked, setPicked] = useState<Picked | null>(null)
+  const [picked, setPicked] = useState<File | null>(null)
   const shown = photo === undefined ? existing : null
   const has = photo === undefined ? existing !== null : photo !== null
-  const choose = async (files: FileList) => {
+  const choose = (files: FileList) => {
     const file = files[0]
     if (!file) return
-    if (!isPhotoFile(file)) {
-      notifyError(t('con.photo.type'))
-      return
-    }
-    try {
-      setPicked(await pickPhoto(file))
-    } catch {
-      notifyError(t('con.photo.failed'))
-    }
+    if (TYPES.includes(file.type)) setPicked(file)
+    else notifyError(t('con.photo.type'))
   }
   return (
     <div className="relative size-16 shrink-0">
@@ -45,8 +39,17 @@ export function PhotoField({ name, existing, photo, onChange }: Props) {
           ]}
         />
       </Frame>
-      <FilePicker ref={input} onFiles={(files) => void choose(files)} />
-      <CropDialog picked={picked} onCancel={() => setPicked(null)} onDone={(url) => { setPicked(null); onChange(url) }} />
+      <FilePicker ref={input} onFiles={(files) => choose(files)} />
+      <ImageCropper
+        picture={picked}
+        labels={{ title: t('con.photo.crop'), move: t('con.photo.cropHint'), zoom: t('con.photo.zoom'), cancel: t('con.cancel'), apply: t('con.photo.apply') }}
+        onCancel={() => setPicked(null)}
+        onDone={(url) => {
+          setPicked(null)
+          onChange(url)
+        }}
+        onFailed={() => notifyError(t('con.photo.failed'))}
+      />
     </div>
   )
 }
