@@ -47,7 +47,7 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 | `acloud:matrix` | Rooms, events, media, calls in a room |
 | `acloud:media` | Rooms for voice, video and data without Matrix |
 
-- A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the core, and a phone sees the change like any other.
+- A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
 - All functions act for the current person with that person's rights. Two exceptions, each a grant of its own: `alarms.due` reads the alarms of everybody, `managed-collections` writes collections that belong to the plugin and that people can only read.
 - With the role `busy` the core hides title and details before the plugin sees them.
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
