@@ -1,0 +1,61 @@
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum Error {
+    #[error("denied: {0}")]
+    Denied(String),
+    #[error("overloaded: {0}")]
+    Overloaded(Limit),
+    #[error("deadline exceeded")]
+    Deadline,
+    #[error("budget exhausted: {0}")]
+    Budget(Resource),
+    #[error("guest trapped: {0}")]
+    Trap(String),
+    #[error("unavailable: {0}")]
+    Unavailable(String),
+    #[error("incompatible: {0}")]
+    Incompatible(String),
+    #[error("cancelled")]
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    Global,
+    Tenant,
+    Plugin,
+    Queue,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resource {
+    Fuel,
+    Memory,
+    CallDepth,
+    Hops,
+    ValueSize,
+}
+
+impl std::fmt::Display for Limit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Global => "global concurrent calls",
+            Self::Tenant => "tenant concurrent calls",
+            Self::Plugin => "plugin concurrent calls",
+            Self::Queue => "waiting calls",
+        })
+    }
+}
+
+impl std::fmt::Display for Resource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Fuel => "fuel",
+            Self::Memory => "memory",
+            Self::CallDepth => "call depth",
+            Self::Hops => "hops",
+            Self::ValueSize => "value size",
+        })
+    }
+}
+
+pub type Result<T, E = Error> = std::result::Result<T, E>;

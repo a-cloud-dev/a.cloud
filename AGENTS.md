@@ -8,6 +8,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
 | `crates/dav` | WebDAV under `/remote.php` | `core` |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary and the code that runs it | `sandbox` |
+| `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | nothing of ours |
 | `crates/pdf` | The protocol and job runner for PDF tools in a sandboxed child process. No HTTP, no database. | `sandbox` |
 | `crates/engines` | The pins of the ArtCraft engines (wordcraft, gridcraft, deckcraft, pdfcraft) and the one craft-libs revision, in a workspace of its own with its own `Cargo.lock`, `[patch]` and `deny.toml`, so the root lock keeps its versions. Docs: `docs/office-crates-spike.md`. | nothing of ours |
 | `crates/engines/word` | wasm size and build probe for the wordcraft engine | nothing of ours |

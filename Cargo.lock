@@ -319,6 +319,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-runtime"
+version = "0.5.3"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "blake3",
+ "bytes",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "wash-runtime",
+ "wasmparser 0.254.2",
+ "wasmtime 48.0.12",
+ "wasmtime-wasi",
+ "wat",
+ "wit-component",
+ "wit-parser",
+]
+
+[[package]]
 name = "acloud-sandbox"
 version = "0.5.3"
 dependencies = [
