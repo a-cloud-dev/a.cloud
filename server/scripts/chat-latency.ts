@@ -6,6 +6,7 @@ const login = process.env.E2E_LOGIN ?? 'admin'
 const password = process.env.E2E_PASSWORD ?? 'correct-horse-battery-staple'
 const wanted = Number(process.env.MESSAGES ?? 1000)
 const keys = Number(process.env.KEYS ?? 200)
+const spelling = process.env.SPELLCHECK !== 'off'
 const slowdown = Number(process.env.SLOWDOWN ?? 1)
 
 type Sample = { drawn: number; work: number }
@@ -64,6 +65,7 @@ async function typing(page: Page): Promise<Sample[]> {
       })
     })
   })
+  if (!spelling) await page.locator('[data-slot="auto-textarea"]').evaluate((field) => field.setAttribute('spellcheck', 'false'))
   await page.getByRole('textbox', { name: 'Message', exact: true }).click()
   for (let index = 0; index < keys; index += 1) await page.keyboard.press(index % 6 === 5 ? 'Space' : 'abcdefghij'.charAt(index % 10), { delay: 5 }).then(() => page.waitForTimeout(37 + (index % 9)))
   return page.evaluate(() => Reflect.get(window, 'samples'))
@@ -112,7 +114,7 @@ const samples = await typing(page)
 const drawn = samples.map((sample) => sample.drawn)
 const work = samples.map((sample) => sample.work)
 const frames = (await scrolling(page)).slice(1)
-console.log(JSON.stringify({ room, slowdown, opened: shown, ...counts, keys: samples.length }))
+console.log(JSON.stringify({ room, slowdown, spelling, opened: shown, ...counts, keys: samples.length }))
 console.log(`key to frame drawn: median ${ms(at(drawn, 0.5))}, 95th ${ms(at(drawn, 0.95))}, worst ${ms(Math.max(...drawn))}, within 16 ms ${share(drawn, 16)}`)
 console.log(`main thread work per key: median ${ms(at(work, 0.5))}, 95th ${ms(at(work, 0.95))}, worst ${ms(Math.max(...work))}, within 16 ms ${share(work, 16)}`)
 console.log(`scrolling: ${frames.length} frames, median ${ms(at(frames, 0.5))}, 95th ${ms(at(frames, 0.95))}, worst ${ms(Math.max(...frames))}, within 17 ms ${share(frames, 17)}, over 50 ms ${frames.filter((frame) => frame > 50).length}`)

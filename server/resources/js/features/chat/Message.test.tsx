@@ -3,18 +3,26 @@ import { describe, expect, test } from 'vitest'
 import { ChatContext, type MessageContext } from './context'
 import { messageOf, memberOf, reactionOf } from './fixtures'
 import { MessageRow } from './Message'
-import { menuEntries } from './MessageActions'
+import { MessageActions, menuEntries } from './MessageActions'
 import { chatTranslator } from './messages'
 
 const t = chatTranslator('en')
 const context: MessageContext = { t, roomId: '!room', members: [memberOf('Anna Weber', 'anna')], canSend: true, threadRoot: null, onReply: () => undefined, onEdit: () => undefined, onSave: () => undefined }
 
-function render(messages: ReturnType<typeof messageOf>[], canSend = true): string {
+function render(messages: ReturnType<typeof messageOf>[]): string {
   return renderToStaticMarkup(
-    <ChatContext value={{ ...context, canSend }}>
+    <ChatContext value={context}>
       {messages.map((message, index) => (
         <MessageRow key={message.id} message={message} first={index === 0} />
       ))}
+    </ChatContext>,
+  )
+}
+
+function toolbar(canSend = true): string {
+  return renderToStaticMarkup(
+    <ChatContext value={{ ...context, canSend }}>
+      <MessageActions message={messageOf()} />
     </ChatContext>,
   )
 }
@@ -31,14 +39,15 @@ describe('Message', () => {
   })
 
   test('the hover toolbar has react, reply and thread buttons', () => {
-    const html = render([messageOf()])
+    const html = toolbar()
     expect(html).toContain('aria-label="Add reaction"')
     expect(html).toContain('aria-label="Reply"')
     expect(html).toContain('aria-label="Reply in thread"')
   })
 
   test('without send rights there is no toolbar', () => {
-    expect(render([messageOf()], false)).not.toContain('role="toolbar"')
+    expect(toolbar(false)).toBe('')
+    expect(toolbar()).toContain('role="toolbar"')
   })
 
   test('edited messages are marked, deleted ones are replaced by a notice', () => {
