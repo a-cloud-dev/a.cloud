@@ -5,7 +5,7 @@ import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
 import { StatusChip } from '@/ui/kit'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { Toolbar } from '@/ui/Toolbar'
 import { useListKeys } from '@/ui/hooks/useListKeys'
 import { SIGNALS, knownId, messageOf, needsAttention, paramsOf } from './model'
@@ -52,13 +52,13 @@ export function HealthView({ checks }: { checks: HealthCheckView[] }) {
       {checks.length === 0 ? (
         <Empty layout="note" title={t('admin.health.empty')} />
       ) : (
-        <TableCard>
+        <Card flush>
           <ul aria-label={t('admin.health.title')} className="m-0 list-none p-0">
             {checks.map((check) => (
               <Row key={check.id} check={check} />
             ))}
           </ul>
-        </TableCard>
+        </Card>
       )}
     </Page>
   )

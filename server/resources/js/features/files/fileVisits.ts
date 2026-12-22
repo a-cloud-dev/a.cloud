@@ -15,6 +15,7 @@ type Step = {
   data?: Record<string, string | number | boolean>
   update?: EntryUpdate
   ids: ReadonlySet<number>
+  quiet?: boolean
 }
 
 function firstError(errors: Errors): string {
@@ -22,8 +23,12 @@ function firstError(errors: Errors): string {
   return typeof first === 'string' ? first : tNow('error.generic')
 }
 
-function visitStep(step: Step, onSuccess: () => void, onFailure: () => void): void {
+function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: string) => void): void {
   const { ids, update } = step
+  const fail = (problem: string) => {
+    if (!step.quiet) notifyError(problem)
+    onFailure(problem)
+  }
   router.visit(step.url, {
     method: step.method,
     data: step.data,
@@ -34,18 +39,13 @@ function visitStep(step: Step, onSuccess: () => void, onFailure: () => void): vo
     reset: ['entries'],
     optimistic: update ? (props) => patchEntries(props, ids, update) : undefined,
     onSuccess,
-    onError: (errors) => {
-      notifyError(firstError(errors))
-      onFailure()
-    },
+    onError: (errors) => fail(firstError(errors)),
     onHttpException: () => {
-      notifyError(tNow('error.generic'))
-      onFailure()
+      fail(tNow('error.generic'))
       return false
     },
     onNetworkError: () => {
-      notifyError(tNow('error.network'))
-      onFailure()
+      fail(tNow('error.network'))
       return false
     },
   })
@@ -97,26 +97,25 @@ export function emptyTrash(): void {
   )
 }
 
-export function renameEntry(entry: FileEntry, parentId: number, name: string, withUndo = true): void {
-  const ids = idSet([entry])
+export function renameEntry(entry: FileEntry, parentId: number, name: string, { undo = true, inline = false }: { undo?: boolean; inline?: boolean } = {}): Promise<string | null> {
   const step: Step = {
     method: 'post',
     url: `/files/${entry.id}/relocate`,
     data: { parentId, name },
-    update: (current) => ({ ...current, name }),
-    ids,
+    update: inline ? undefined : (current) => ({ ...current, name }),
+    ids: idSet([entry]),
+    quiet: inline,
   }
-  visitStep(
-    step,
-    () => {
-      if (withUndo) {
-        notify(tNow('toast.renamed'), {
-          action: { label: tNow('common.undo'), run: () => renameEntry({ ...entry, name }, parentId, entry.name, false) },
-        })
-      }
-    },
-    () => undefined,
-  )
+  return new Promise((resolve) => {
+    visitStep(
+      step,
+      () => {
+        if (undo) notify(tNow('toast.renamed'), { action: { label: tNow('common.undo'), run: () => void renameEntry({ ...entry, name }, parentId, entry.name, { undo: false }) } })
+        resolve(null)
+      },
+      resolve,
+    )
+  })
 }
 
 export function moveEntries(entries: readonly FileEntry[], fromParent: number, toParent: number, folderName: string, withUndo = true): void {
@@ -144,17 +143,6 @@ export function copyEntries(entries: readonly FileEntry[], parentId: number, sam
   runChain(steps, () => notify(tNowPlural('toast.copied', entries.length)))
 }
 
-export function createFolder(parentId: number, name: string, onDone: () => void, onError: (message: string) => void): void {
-  router.post(
-    '/files/folders',
-    { parentId, name },
-    {
-      preserveScroll: true,
-      preserveState: true,
-      only: RELOAD,
-      reset: ['entries'],
-      onSuccess: onDone,
-      onError: (errors) => onError(firstError(errors)),
-    },
-  )
+export function createFolder(parentId: number, name: string): Promise<string | null> {
+  return new Promise((resolve) => visitStep({ method: 'post', url: '/files/folders', data: { parentId, name }, ids: new Set(), quiet: true }, () => resolve(null), resolve))
 }

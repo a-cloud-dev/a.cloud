@@ -4,7 +4,7 @@ import { useFormat, useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
-import { Meter } from '@/ui/Meter'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { openRow } from '@/ui/hooks/useListKeys'
 import { StatusChip, Tag } from '@/ui/kit'
@@ -42,7 +42,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
       </TableCell>
       <TableCell className="hidden w-72 md:table-cell">
         <div className="flex items-center gap-2">
-          {quota ? <Meter className="w-16 shrink-0" value={used / quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
+          {quota ? <ProgressBar tone="meter" className="w-16 shrink-0" value={used / quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
           <span className="text-sm text-muted-foreground">{quota ? t('nav.storageUsedOf', { used: format.bytes(used), quota: format.bytes(quota) }) : format.bytes(used)}</span>
         </div>
       </TableCell>

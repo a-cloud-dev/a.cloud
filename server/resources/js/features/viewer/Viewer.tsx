@@ -75,7 +75,7 @@ function Stage({ item, url, downloadUrl }: { item: ViewerItem; url: string; down
         <div className="flex flex-col items-center gap-4">
           <FileTypeIcon mime={item.mime} name={item.name} isDir={false} size={96} />
           <p>{t('viewer.noPreview')}</p>
-          <p className="text-sm text-white/70">{format.bytes(item.size)}</p>
+          <p className="text-sm text-muted-foreground">{format.bytes(item.size)}</p>
           <Button variant="filled" icon={DownloadIcon} href={downloadUrl} download>
             {t('files.action.download')}
           </Button>
@@ -100,11 +100,11 @@ export default function Viewer({ items, openId, contentUrl, downloadUrl, onNavig
   if (!item) return null
   return (
     <FullscreenDialog label={item.name} onClose={onClose} onKeyDown={onKeyDown}>
-      <header className="flex h-14 items-center gap-3 bg-linear-to-b from-black/60 to-transparent px-3 text-white [&_button]:text-white [&_a]:text-white">
+      <header className="dark flex h-14 items-center gap-3 bg-linear-to-b from-black/60 to-transparent px-3 text-foreground">
         <IconButton icon={ArrowLeftIcon} label={t('viewer.close')} onClick={onClose} />
         <FileTypeIcon mime={item.mime} name={item.name} isDir={false} />
         <h2 className="min-w-0 flex-1 truncate text-base font-medium">{item.name}</h2>
-        <p aria-live="polite" className="hidden text-sm text-white/70 sm:block">
+        <p aria-live="polite" className="hidden text-sm text-muted-foreground sm:block">
           {t('viewer.position', { index: index + 1, total: items.length })}
         </p>
         {onShare ? <IconButton icon={UserPlusIcon} label={t('files.action.share')} onClick={() => onShare(item.id)} /> : null}
@@ -114,12 +114,12 @@ export default function Viewer({ items, openId, contentUrl, downloadUrl, onNavig
         <Stage item={item} url={contentUrl(item.id)} downloadUrl={downloadUrl(item.id)} />
       </div>
       {previous !== null ? (
-        <div className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-black/50 [&_button]:text-white">
+        <div className="dark absolute top-1/2 left-3 -translate-y-1/2 rounded-full bg-black/50">
           <IconButton icon={ChevronLeftIcon} label={t('viewer.previous')} onClick={() => onNavigate(previous)} />
         </div>
       ) : null}
       {next !== null ? (
-        <div className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-black/50 [&_button]:text-white">
+        <div className="dark absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-black/50">
           <IconButton icon={ChevronRightIcon} label={t('viewer.next')} onClick={() => onNavigate(next)} />
         </div>
       ) : null}

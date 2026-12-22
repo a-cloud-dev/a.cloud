@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { BoldIcon, HeadingIcon, ItalicIcon, LinkIcon, ListChecksIcon, ListIcon, ListOrderedIcon, Redo2Icon, RemoveFormattingIcon, StrikethroughIcon, UnderlineIcon, Undo2Icon } from 'lucide-react'
-import { Icon, type LucideIcon } from '../../Icon'
+import type { LucideIcon } from '../../Icon'
 import { ToolbarButton } from '../../kit'
 import { clearFormatting } from '../commands/clear'
 import { toggleList } from '../commands/lists'
@@ -15,7 +15,7 @@ type Props = { engine: TextEngine; labels: CompactToolbarLabels; onLink: () => v
 type ToolProps = { icon: LucideIcon; label: string; pressed?: boolean; disabled?: boolean; onClick: () => void }
 
 function Tool({ icon, label, pressed, disabled, onClick }: ToolProps) {
-  return <ToolbarButton icon={<Icon icon={icon} size={20} />} label={label} pressed={pressed} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick} />
+  return <ToolbarButton icon={icon} label={label} pressed={pressed} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick} />
 }
 
 export function CompactToolbar({ engine, labels, onLink }: Props) {

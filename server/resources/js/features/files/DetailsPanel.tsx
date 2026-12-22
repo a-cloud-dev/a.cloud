@@ -12,7 +12,7 @@ import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Icon } from '@/ui/Icon'
 import { Skeleton } from '@/ui/Skeleton'
 import { Properties, Property } from '@/ui/kit'
-import { PanelTabs } from '@/ui/PanelTabs'
+import { Tabs } from '@/ui/Tabs'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { fileKind } from '@/ui/fileKind'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
@@ -145,7 +145,7 @@ export function DetailsPanel({ entry, tab, onTab, onClose, onShare }: Props) {
         <h2 title={entry.name} className="min-w-0 flex-1 truncate text-base font-semibold">{entry.name}</h2>
         <IconButton icon={XIcon} label={t('common.close')} onClick={onClose} />
       </header>
-      <PanelTabs value={active} tabs={tabs.map((id) => ({ id, label: t(`details.tab.${id}`) }))} onChange={(next) => (isPanel(next) ? onTab(next) : undefined)} />
+      <Tabs value={active} tabs={tabs.map((id) => ({ id, label: t(`details.tab.${id}`) }))} onChange={(next) => (isPanel(next) ? onTab(next) : undefined)} />
       <div role="tabpanel" className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
         {active === 'details' ? <DetailsTab entry={entry} /> : null}
         {active === 'versions' ? <VersionsTab key={entry.id} entry={entry} /> : null}

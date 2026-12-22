@@ -1,8 +1,8 @@
 import { useId, useReducer, type ReactElement, type ReactNode } from 'react'
 import { Icon } from '../Icon'
-import { Popover, PopoverAnchor, PopoverContent } from '../shadcn/popover'
-import { cn } from '../shadcn/utils'
+import { Popover } from '../Popover'
 import { InlineInput } from './InlineInput'
+import { Option } from './Option'
 import { ChevronDownIcon } from 'lucide-react'
 
 export type ComboOption = { value: string; label: ReactNode; text: string }
@@ -32,8 +32,15 @@ export function Combobox({ label, value, options, onChange, onHighlight, width =
     onHighlight?.(shown[index]?.value ?? null)
   }
   return (
-    <Popover open={state.open && shown.length > 0}>
-      <PopoverAnchor asChild>
+    <Popover
+      focus="keep"
+      open={state.open && shown.length > 0}
+      size="match"
+      padding="list"
+      role="listbox"
+      side="bottom"
+      label={label}
+      anchor={
         <div style={{ width }}>
           {labelled ? <span aria-hidden="true" className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span> : null}
           <InlineInput
@@ -67,31 +74,29 @@ export function Combobox({ label, value, options, onChange, onHighlight, width =
                 close()
               }
             }}
-            endAdornment={<span className="inline-flex flex-none text-muted-foreground"><Icon icon={ChevronDownIcon} size={20} /></span>}
+            endAdornment={<span className="inline-flex flex-none text-subtle"><Icon icon={ChevronDownIcon} size={14} /></span>}
             inputProps={{ role: 'combobox', 'aria-expanded': state.open, 'aria-autocomplete': 'list', 'aria-controls': state.open ? listId : undefined, 'aria-activedescendant': state.open && shown[state.index] ? `${listId}-${state.index}` : undefined }}
           />
         </div>
-      </PopoverAnchor>
-      <PopoverContent id={listId} role="listbox" aria-label={label} side="bottom" align="start" sideOffset={4} onOpenAutoFocus={(event) => event.preventDefault()} onInteractOutside={(event) => event.preventDefault()} className="max-h-80 overflow-y-auto px-0 py-1" style={{ width: popupWidth ?? 'max-content', minWidth: width }}>
-        {shown.map((option, index) => (
-          <button
-            key={option.value}
-            id={`${listId}-${index}`}
-            type="button"
-            role="option"
-            aria-selected={option.value === value}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => pick(option)}
-            onMouseEnter={() => {
-              patch({ index })
-              onHighlight?.(option.value)
-            }}
-            className={cn('flex min-h-dense w-full cursor-pointer items-center justify-start gap-2 px-3 text-sm', option.value === value ? 'bg-accent font-medium' : index === state.index && 'bg-accent')}
-          >
-            {option.label}
-          </button>
-        ))}
-      </PopoverContent>
+      }
+      id={listId}
+      width={popupWidth}
+    >
+      {shown.map((option, index) => (
+        <Option
+          key={option.value}
+          id={`${listId}-${index}`}
+          selected={option.value === value}
+          active={index === state.index}
+          onPick={() => pick(option)}
+          onHover={() => {
+            patch({ index })
+            onHighlight?.(option.value)
+          }}
+        >
+          {option.label}
+        </Option>
+      ))}
     </Popover>
   )
 }

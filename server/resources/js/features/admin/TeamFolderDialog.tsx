@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { TeamFolderGroups } from './TeamFolderGroups'
 import { bytesFromGigabytes, gigabytesFromBytes } from './teamFolderQuota'
 
@@ -20,24 +21,6 @@ export function TeamFolderDialog({ folder, groups, onClose }: Props) {
     const data = new FormData(event.currentTarget)
     router.put(`/admin/team-folders/${folder.id}`, { name: String(data.get('name') ?? ''), quotaBytes: bytesFromGigabytes(String(data.get('quota') ?? '')) }, { ...keep, onSuccess: onClose })
   }
-  if (confirming) {
-    return (
-      <Dialog
-        open
-        onOpenChange={(open) => (open ? undefined : setConfirming(false))}
-        title={t('admin.teams.deleteTitle', { name: folder.name })}
-        description={t('admin.teams.deleteBody')}
-        actions={
-          <>
-            <Button onClick={() => setConfirming(false)}>{t('common.cancel')}</Button>
-            <Button variant="danger" onClick={() => router.delete(`/admin/team-folders/${folder.id}`, { ...keep, onSuccess: onClose })}>
-              {t('admin.teams.delete')}
-            </Button>
-          </>
-        }
-      />
-    )
-  }
   return (
     <Dialog
       open
@@ -45,11 +28,13 @@ export function TeamFolderDialog({ folder, groups, onClose }: Props) {
       title={folder.name}
       description={t('admin.teams.editBody')}
       width={640}
+      secondary={
+        <Button variant="danger" onClick={() => setConfirming(true)}>
+          {t('admin.teams.delete')}
+        </Button>
+      }
       actions={
         <>
-          <Button variant="danger" className="mr-auto" onClick={() => setConfirming(true)}>
-            {t('admin.teams.delete')}
-          </Button>
           <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" form="team-folder-form" variant="filled">
             {t('admin.teams.save')}
@@ -58,6 +43,16 @@ export function TeamFolderDialog({ folder, groups, onClose }: Props) {
       }
     >
       <div className="grid gap-5">
+        {confirming ? (
+          <InlineConfirm
+            title={t('admin.teams.deleteTitle', { name: folder.name })}
+            description={t('admin.teams.deleteBody')}
+            confirmLabel={t('admin.teams.delete')}
+            cancelLabel={t('common.cancel')}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => router.delete(`/admin/team-folders/${folder.id}`, { ...keep, onSuccess: onClose })}
+          />
+        ) : null}
         <form id="team-folder-form" onSubmit={save} className="grid gap-3 sm:grid-cols-2">
           <TextField name="name" label={t('admin.teams.name')} defaultValue={folder.name} required />
           <TextField name="quota" type="number" label={t('admin.teams.quota')} defaultValue={gigabytesFromBytes(folder.quotaBytes)} />

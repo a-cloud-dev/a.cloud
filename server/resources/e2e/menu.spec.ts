@@ -26,7 +26,7 @@ async function centre(locator: Locator): Promise<{ x: number; y: number }> {
 }
 
 async function settled(page: Page): Promise<void> {
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)))
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished)))
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
 }
 

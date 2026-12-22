@@ -24,7 +24,7 @@ export function Gallery({ items, columns = 4, selected = null, onPick, onHighlig
             onBlur={() => onHighlight?.(null)}
             className={cn(
               'flex cursor-pointer flex-col items-center gap-1 rounded-md border bg-transparent p-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40',
-              chosen ? 'border-primary bg-accent' : 'border-border',
+              chosen ? 'border-primary bg-selected hover:bg-selected' : 'border-border',
             )}
           >
             <span className="grid min-h-10 w-full place-items-center overflow-hidden">{item.preview}</span>

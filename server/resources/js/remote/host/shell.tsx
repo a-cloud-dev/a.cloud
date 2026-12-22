@@ -14,7 +14,7 @@ import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page } from '@/ui/Page'
-import { PanelTabs } from '@/ui/PanelTabs'
+import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
@@ -81,7 +81,7 @@ export function TabsPart({ session, node }: Shell<'Tabs'>) {
     return href === null ? [] : [{ id: item.id, label: item.label, href }]
   })
   if (links.length === items.length) return <TabLinks label={label} tabs={links} active={active ?? null} />
-  return <PanelTabs label={label} value={active ?? ''} tabs={items} bordered={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
+  return <Tabs label={label} value={active ?? ''} tabs={items} divided={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
 }
 
 export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {

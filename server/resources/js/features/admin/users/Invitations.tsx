@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { InvitationView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { ConfirmRow } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { BanIcon, MailPlusIcon } from 'lucide-react'
@@ -34,7 +34,7 @@ export function Invitations({ invitations, onInvite }: Props) {
   return (
     <>
       <p className="mb-2 text-sm text-muted-foreground">{t('admin.invite.pendingLead')}</p>
-      <TableCard>
+      <Card flush>
         <Table aria-label={t('admin.invite.pending')}>
           <TableHeader>
             <TableRow>
@@ -46,7 +46,8 @@ export function Invitations({ invitations, onInvite }: Props) {
           </TableHeader>
           <TableBody>
             {invitations.map((invitation) => (
-              <TableRow key={invitation.id} data-row tabIndex={-1} className={ROW_CLASS}>
+              <Fragment key={invitation.id}>
+              <TableRow data-row tabIndex={-1} className={ROW_CLASS}>
                 <TableCell>
                   <p className="truncate text-base">{invitation.displayName || invitation.email}</p>
                   {invitation.displayName ? <p className="truncate text-sm text-muted-foreground">{invitation.email}</p> : null}
@@ -61,23 +62,25 @@ export function Invitations({ invitations, onInvite }: Props) {
                   </div>
                 </TableCell>
               </TableRow>
+              {revoking?.id === invitation.id ? (
+                <ConfirmRow
+                  columns={4}
+                  title={t('admin.invite.revokeTitle', { email: invitation.email })}
+                  description={t('admin.invite.revokeBody')}
+                  confirmLabel={t('admin.invite.revoke')}
+                  cancelLabel={t('common.cancel')}
+                  onCancel={() => setRevoking(null)}
+                  onConfirm={() => {
+                    router.delete(`/admin/invitations/${invitation.id}`, { preserveScroll: true, preserveState: true, only: ['invitations'] })
+                    setRevoking(null)
+                  }}
+                />
+              ) : null}
+              </Fragment>
             ))}
           </TableBody>
         </Table>
-      </TableCard>
-      {revoking ? (
-        <ConfirmDialog
-          title={t('admin.invite.revokeTitle', { email: revoking.email })}
-          description={t('admin.invite.revokeBody')}
-          confirmLabel={t('admin.invite.revoke')}
-          cancelLabel={t('common.cancel')}
-          onCancel={() => setRevoking(null)}
-          onConfirm={() => {
-            router.delete(`/admin/invitations/${revoking.id}`, { preserveScroll: true, preserveState: true, only: ['invitations'] })
-            setRevoking(null)
-          }}
-        />
-      ) : null}
+      </Card>
     </>
   )
 }

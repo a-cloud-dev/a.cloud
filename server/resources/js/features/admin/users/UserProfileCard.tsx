@@ -4,7 +4,7 @@ import { useFormat, useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { Meter } from '@/ui/Meter'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { Properties, Property, StatusChip, Tag } from '@/ui/kit'
 import { PencilIcon, RotateCcwKeyIcon, Trash2Icon, UserCheckIcon, UserXIcon } from 'lucide-react'
 
@@ -40,7 +40,7 @@ export function UserProfileCard({ user, self, onAct }: Props) {
         <Property label={t('admin.user.created')}>{format.date(user.createdAt)}</Property>
         <Property label={t('admin.user.storage')}>
           <span className="flex items-center gap-2">
-            {quota ? <Meter className="w-24 shrink-0" value={used / quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
+            {quota ? <ProgressBar tone="meter" className="w-24 shrink-0" value={used / quota} label={t('admin.users.usageOf', { name: user.displayName })} /> : null}
             <span className="text-muted-foreground">{quota ? t('nav.storageUsedOf', { used: format.bytes(used), quota: format.bytes(quota) }) : format.bytes(used)}</span>
           </span>
         </Property>

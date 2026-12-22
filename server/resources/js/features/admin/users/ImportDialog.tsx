@@ -9,10 +9,10 @@ import { Callout } from '@/ui/Callout'
 import { Dialog, DialogActions } from '@/ui/Dialog'
 import { Checkbox } from '@/ui/Fields'
 import { saveText } from '@/ui/hooks/saveText'
-import { TextFileButton } from '@/ui/TextFileButton'
+import { FileButton } from '@/ui/FileButton'
 import { InlineInput, StatusChip } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { problemText, readyCount, resultCsv } from './importModel'
 import { DownloadIcon, FileUpIcon } from 'lucide-react'
 
@@ -67,7 +67,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <p className="text-sm text-muted-foreground">{t('admin.import.columns')}</p>
           <InlineInput variant="outlined" multiline label={t('admin.import.paste')} placeholder={t('admin.import.sample')} value={csv} onChange={(event) => dispatch({ type: 'csv', csv: event.target.value })} height={200} />
           <div className="flex flex-wrap items-center gap-3">
-            <TextFileButton icon={FileUpIcon} label={t('admin.import.file')} accept=".csv,text/csv,text/plain" onText={(text) => dispatch({ type: 'csv', csv: text })} />
+            <FileButton icon={FileUpIcon} label={t('admin.import.file')} accept=".csv,text/csv,text/plain" onPick={(file) => void file.text().then((text) => dispatch({ type: 'csv', csv: text }))} />
             <Checkbox label={t('admin.import.allOrNothing')} checked={strict} onChange={(event) => dispatch({ type: 'strict', strict: event.target.checked })} />
           </div>
           {error ? <Callout tone="warning">{error}</Callout> : null}
@@ -82,7 +82,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <div className="grid gap-3">
           <p className="text-sm text-muted-foreground">{step.kind === 'preview' ? t('admin.import.rows', { ok: readyCount(step.result.rows), n: step.result.rows.length }) : t('admin.import.done', { n: step.result.created })}</p>
           {step.kind === 'done' && step.result.rows.some((row) => row.generatedPassword) ? <Callout tone="warning">{t('admin.import.passwords')}</Callout> : null}
-          <TableCard className="max-h-96 overflow-y-auto">
+          <Card flush className="max-h-96 overflow-y-auto">
             <Table aria-label={t('admin.import.title')}>
               <TableHeader>
                 <TableRow>
@@ -111,7 +111,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </TableBody>
             </Table>
-          </TableCard>
+          </Card>
           {error ? <Callout tone="warning">{error}</Callout> : null}
           <DialogActions>
             {step.kind === 'preview' ? (

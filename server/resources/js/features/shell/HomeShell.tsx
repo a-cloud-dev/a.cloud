@@ -24,7 +24,7 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
     <div data-app="home" className="flex h-dvh flex-col bg-background text-foreground">
       <SkipLink />
       <TopBar>
-        <Brand icon={<LogoMark size={28} />} name={props.product} href="/home" />
+        <Brand icon={<LogoMark size={24} />} name={props.product} href="/home" />
         {me ? <BarSearch /> : null}
         <BarEnd>
           {me ? <BarActions create /> : null}

@@ -45,9 +45,11 @@ export function EntryTile({ entry, index, selected, active, binding }: Props) {
           <RowCheck checked={selected} onChange={binding.onToggle} label={t('files.selectEntry', { name: entry.name })} />
         </div>
         <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} shared={entry.isShared} size={18} />
-        <Button compact variant="text" className="min-w-0 flex-1 justify-start px-0 font-medium hover:underline" onClick={binding.onNameClick} onDoubleClick={(event) => event.stopPropagation()}>
-          <span className="truncate">{entry.name}</span>
-        </Button>
+        {binding.editor ?? (
+          <Button compact variant="name" onClick={binding.onNameClick} onDoubleClick={(event) => event.stopPropagation()}>
+            <span className="truncate">{entry.name}</span>
+          </Button>
+        )}
         {entry.isStarred ? <Icon icon={StarIcon} filled size={14} className="text-signal-amber" /> : null}
         <div onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
           <Menu align="end" onOpenChange={(open) => { if (open) binding.onContextMenu() }} trigger={<IconButton small icon={EllipsisVerticalIcon} label={t('files.moreActions')} />} entries={binding.menu()} />

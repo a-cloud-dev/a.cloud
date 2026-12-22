@@ -1,5 +1,6 @@
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
-import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
+import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { cn } from '../cn'
 import { useLoadOnChange } from '../hooks/useLoadOnChange'
@@ -86,15 +87,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
     >
       <span className="inline-flex size-5 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
         {node.hasChildren ? (
-          <IconButton
-            small
-            tip={false}
-            tabIndex={-1}
-            icon={ChevronRightIcon}
-            label={open ? labels.collapse : labels.expand}
-            className={cn('size-5 text-subtle transition-transform duration-100', open && 'rotate-90')}
-            onClick={() => onToggle(node.key, !open)}
-          />
+          <ExpandButton dense open={open} tip={false} tabIndex={-1} label={open ? labels.collapse : labels.expand} onClick={() => onToggle(node.key, !open)} />
         ) : null}
       </span>
       {node.href === undefined ? (

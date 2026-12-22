@@ -28,7 +28,7 @@ export function ReactionButton({ label, text, size, disabled, onPick }: Props) {
       side={size === 'labelled' ? 'bottom' : 'top'}
       align="center"
       label={label}
-      className="p-1"
+      padding="list"
       trigger={
         <span className="inline-flex">
           <BarButton icon={SmileIcon} label={label} text={text} size={size} pressed={open} tone={open ? 'active' : 'neutral'} disabled={disabled} />

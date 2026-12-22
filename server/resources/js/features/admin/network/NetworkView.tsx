@@ -152,7 +152,7 @@ export function NetworkView({ network }: { network: NetworkAdminView }) {
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <StatusChip
               tone="success"
-              icon={<ShieldCheckIcon className="size-3.5" />}
+              icon={ShieldCheckIcon}
               label={`${t('admin.network.currentZone')}: ${network.currentZone.label} (${network.currentZone.id})`}
             />
             <StatusChip

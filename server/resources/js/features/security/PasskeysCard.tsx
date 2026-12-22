@@ -5,6 +5,7 @@ import { identityApi } from '@/http/identity'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Card } from '@/ui/Card'
+import { FieldRow } from '@/ui/FieldRow'
 import { TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { createPasskey } from '@/ui/hooks/passkey'
@@ -38,12 +39,11 @@ export function PasskeysCard({ security }: { security: SecurityOverview }) {
           ))}
         </List>
       )}
-      <div className="flex max-w-md items-start gap-2">
-        <TextField label={t('passkeys.name')} value={name} onChange={(event) => setName(event.target.value)} error={failed ? t('passkeys.failed') : null} />
-        <Button variant="tonal" className="mt-5" onClick={() => void add()}>
+      <FieldRow action={<Button variant="tonal" onClick={() => void add()}>
           {t('passkeys.add')}
-        </Button>
-      </div>
+        </Button>}>
+<TextField label={t('passkeys.name')} value={name} onChange={(event) => setName(event.target.value)} error={failed ? t('passkeys.failed') : null} />
+</FieldRow>
     </Card>
   )
 }

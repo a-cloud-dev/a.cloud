@@ -5,7 +5,7 @@ import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { Toolbar } from '@/ui/Toolbar'
 import { SearchField } from '@/ui/kit'
 import { useDebouncedCallback } from '@/ui/hooks/useDebouncedCallback'
@@ -93,7 +93,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
           {query ? t('admin.users.empty.search', { q: query }) : filtered ? t('admin.users.filter.none') : t('admin.users.empty.body')}
         </Empty>
       ) : (
-        <TableCard
+        <Card flush
           footer={
             <>
               <span className="mr-1 text-sm text-muted-foreground">{t('admin.users.range', { from: format.number(offset + 1), to: format.number(offset + users.length) })}</span>
@@ -103,7 +103,7 @@ export function UsersView({ users, query, offset, hasMore = false, deleted = [],
           }
         >
           <UsersTable users={users} onAct={(user, kind) => dispatch({ type: 'open', dialog: { kind, user } })} />
-        </TableCard>
+        </Card>
       )}
       {tab === 'people' ? <DeletedAccounts accounts={deleted} /> : null}
       <UserDialogs dialog={dialog} users={users} teams={teams} onClose={() => dispatch({ type: 'close' })} />

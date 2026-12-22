@@ -144,7 +144,7 @@ export function AiPanel() {
         {state.entries.length === 0 ? (
           <div className="flex flex-col gap-2 pt-2">
             {suggestions.map((prompt) => (
-              <Button key={prompt} variant="outlined" compact className="h-auto justify-start py-2 text-left text-xs whitespace-normal" onClick={() => void submit(prompt)}>
+              <Button key={prompt} variant="outlined" wrap onClick={() => void submit(prompt)}>
                 {prompt}
               </Button>
             ))}

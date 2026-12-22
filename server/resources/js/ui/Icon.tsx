@@ -5,10 +5,12 @@ export type { LucideIcon }
 
 export const ICON_STROKE = 1.75
 
-type Props = { icon: LucideIcon; filled?: boolean; size?: number; className?: string }
+const TINT = 0.18
 
-export function Icon({ icon: Glyph, filled = false, size = 24, className }: Props) {
-  return <Glyph size={size} strokeWidth={ICON_STROKE} fill={filled ? 'currentColor' : 'none'} color="currentColor" aria-hidden="true" focusable="false" className={className} style={{ flex: 'none' }} />
+type Props = { icon: LucideIcon; filled?: boolean; tinted?: boolean; size?: number; className?: string }
+
+export function Icon({ icon: Glyph, filled = false, tinted = false, size = 24, className }: Props) {
+  return <Glyph size={size} strokeWidth={ICON_STROKE} fill={filled || tinted ? 'currentColor' : 'none'} fillOpacity={tinted ? TINT : undefined} color="currentColor" aria-hidden="true" focusable="false" className={className} style={{ flex: 'none' }} />
 }
 
 export function glyph(icon: LucideIcon | ReactElement | undefined, size = 20): ReactNode {

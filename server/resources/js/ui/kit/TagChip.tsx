@@ -1,14 +1,15 @@
 import { XIcon } from 'lucide-react'
 import { cn } from '../shadcn/utils'
+import { CHIP } from './chip'
 
-type Props = { label: string; selected?: boolean; onClick?: () => void; onDelete?: () => void; deleteLabel?: string }
+type Props = { label: string; selected?: boolean; onClick?: () => void; onDelete?: () => void; deleteLabel?: string; hint?: string }
 
-export function TagChip({ label, selected, onClick, onDelete, deleteLabel }: Props) {
+export function TagChip({ label, selected, onClick, onDelete, deleteLabel, hint }: Props) {
   const tone = selected ? 'bg-selected text-selected-foreground' : 'bg-muted text-foreground'
   return (
-    <span data-slot="tag-chip" className={cn('inline-flex h-5.5 shrink-0 items-center gap-0.5 rounded-sm text-xs font-medium', tone)}>
+    <span data-slot="tag-chip" className={cn(CHIP, 'h-5.5 gap-0.5', tone)}>
       {onClick ? (
-        <button type="button" onClick={onClick} className="h-full cursor-pointer rounded-sm px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40">
+        <button type="button" title={hint} aria-pressed={selected} onClick={onClick} className="h-full cursor-pointer rounded-sm px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40">
           {label}
         </button>
       ) : (

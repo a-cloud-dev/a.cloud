@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 import { TextArea, type TextAreaProps } from './TextArea'
 
-const texts = { toolbar: 'Formatting', bold: 'Bold', italic: 'Italic', link: 'Link', list: 'List', quote: 'Quote', image: 'Insert picture', linkPrompt: 'Address', linkText: 'text', boldText: 'bold', italicText: 'emphasis' }
+const texts = { toolbar: 'Formatting', bold: 'Bold', italic: 'Italic', link: 'Link', list: 'List', quote: 'Quote', image: 'Insert picture', linkPrompt: 'Address', linkSave: 'Insert', linkCancel: 'Cancel', linkText: 'text', boldText: 'bold', italicText: 'emphasis' }
 
 const render = (props: Partial<TextAreaProps>) => renderToStaticMarkup(<TextArea label="Message" value="Hello" onChange={() => undefined} texts={texts} {...props} />)
 

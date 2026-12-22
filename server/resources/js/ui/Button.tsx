@@ -6,15 +6,22 @@ import { Button as Base, type ButtonProps as BaseProps } from './shadcn/button'
 import { Tooltip as KitTooltip } from './kit/Tooltip'
 import { cn } from './shadcn/utils'
 
-type Variant = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger' | 'raised' | 'fab' | 'neutral' | 'quiet'
+type Variant = 'filled' | 'tonal' | 'outlined' | 'text' | 'danger' | 'raised' | 'fab' | 'neutral' | 'quiet' | 'name' | 'field'
 
-type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & {
+type Tone = 'default' | 'muted' | 'accent' | 'danger'
+
+type OneIcon = { icon?: LucideIcon; endIcon?: never } | { icon?: never; endIcon?: LucideIcon }
+
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & OneIcon & {
   variant?: Variant
-  icon?: LucideIcon
-  endIcon?: LucideIcon
   align?: 'start' | 'center'
+  tone?: Tone
   compact?: boolean
+  large?: boolean
   block?: boolean
+  square?: boolean
+  wrap?: boolean
+  flush?: boolean
   href?: string
   download?: boolean
   target?: string
@@ -31,6 +38,28 @@ const VARIANTS: Record<Variant, BaseProps['variant']> = {
   fab: 'outline',
   text: 'ghost',
   quiet: 'ghost',
+  name: 'link',
+  field: 'outline',
+}
+
+const SHAPES: Partial<Record<Variant, string>> = {
+  raised: 'h-10 px-4 shadow-xs',
+  fab: 'h-10 px-4 shadow-xs',
+  name: 'min-w-0 shrink justify-start px-0 text-foreground',
+  field: 'bg-background font-normal text-muted-foreground',
+}
+
+const TONES: Record<Tone, string> = {
+  default: '',
+  muted: 'text-muted-foreground',
+  accent: 'text-primary [&_svg]:text-current',
+  danger: 'text-destructive hover:text-destructive [&_svg]:text-current',
+}
+
+const ICON_TONES = {
+  default: '',
+  accent: 'text-primary hover:text-primary [&_svg]:text-current',
+  favorite: 'text-signal-amber hover:text-signal-amber aria-pressed:bg-transparent [&_svg]:text-current',
 }
 
 type AnchorProps = { href: string; download?: boolean; target?: string; children: ReactNode }
@@ -51,11 +80,10 @@ function Anchor({ href, download, target, children, ...rest }: AnchorProps) {
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'text', icon, endIcon, align = 'center', compact, block, href, download, target, children, type = 'button', className, ...rest },
+  { variant = 'text', icon, endIcon, align = 'center', tone = 'default', compact, large, block, square, wrap, flush, href, download, target, children, type = 'button', className, ...rest },
   ref,
 ) {
-  const raised = variant === 'raised' || variant === 'fab'
-  const classes = cn(block && 'w-full', align === 'start' && 'justify-start', raised && 'h-10 px-4 shadow-xs', className)
+  const classes = cn(block && 'w-full', align === 'start' && 'justify-start gap-2 px-2', SHAPES[variant], TONES[tone], large && 'h-10', square && 'w-control px-0 text-md', wrap && 'h-auto justify-start py-2 text-left whitespace-normal', flush && '-ml-2', className)
   const size = compact ? 'sm' : 'default'
   const content = (
     <>
@@ -95,17 +123,18 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & 
   label: string
   filled?: boolean
   small?: boolean
+  tone?: keyof typeof ICON_TONES
   tipAlign?: 'start' | 'center' | 'end'
   tip?: boolean
   dot?: boolean
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, filled, small, tipAlign = 'center', tip = true, dot, type = 'button', className, ...rest },
+  { icon, label, filled, small, tone = 'default', className, tipAlign = 'center', tip = true, dot, type = 'button', ...rest },
   ref,
 ) {
   const button = (
-    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={label} className={cn(dot && 'relative', className)} {...rest}>
+    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={label} className={cn(ICON_TONES[tone], dot && 'relative', className)} {...rest}>
       <Icon icon={icon} filled={filled} size={small ? 16 : 18} />
       {dot ? <span aria-hidden="true" data-slot="button-dot" className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
     </Base>
