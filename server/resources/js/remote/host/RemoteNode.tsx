@@ -13,6 +13,7 @@ import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
+import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteNameField } from './names.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -209,6 +210,10 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <BoardPart session={session} node={node} />
     case 'Table':
       return <RemoteTable session={session} id={id} props={node.props} events={node.events} />
+    case 'TitleField':
+      return <RemoteTitleField session={session} id={id} props={node.props} events={node.events} />
+    case 'Tree':
+      return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
     case 'Callout':
       return (
         <Callout tone={node.props.tone} title={node.props.title}>

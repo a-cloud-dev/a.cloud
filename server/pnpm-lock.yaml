@@ -169,7 +169,7 @@ importers:
 packages:
 
   '@a-cloud/ui@file:vendor/a-cloud-ui-0.14.0.tgz':
-    resolution: {integrity: sha512-gy0DUY6WMGAxMgNbKdpzBRPmBO6igacnk1WKZn1vcvsVn7Gcpa1qEiiIFZxdKNVJ9Lpr2NKWjOfxICTR5o5u/Q==, tarball: file:vendor/a-cloud-ui-0.14.0.tgz}
+    resolution: {integrity: sha512-SXxcv68a5elgo8BvX46dF+Ma+pX6t9gE4eAjYipwVP2FQcsfeJXLGGtREj4POvhf84CxaY2SCfAou/TQfYrERg==, tarball: file:vendor/a-cloud-ui-0.14.0.tgz}
     version: 0.14.0
     engines: {node: '>=22.18'}
     hasBin: true

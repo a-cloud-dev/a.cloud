@@ -16,8 +16,8 @@ export const cleanup = () => {
   unmount = () => {}
 }
 
-export async function draw(wires: WireNode[], files: Record<string, string> = {}) {
-  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
+export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object) {
+  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], [2]], ...wires], roots: [1] }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
   const session: Session = {
@@ -35,7 +35,7 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   const container = globalThis.document.createElement('div')
   globalThis.document.body.append(container)
   const root = createRoot(container)
-  await act(async () => root.render(<RemoteNode session={session} id={2} />))
+  await act(async () => root.render(<RemoteNode session={session} id={page ? 1 : 2} />))
   unmount = () => {
     act(() => root.unmount())
     container.remove()

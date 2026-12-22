@@ -1873,7 +1873,7 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-elements"
 area = "plugins"
-title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file"
+title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, large document titles, page trees and a readable width"
 status = "done"
 endpoints = []
 tests = [
@@ -1882,6 +1882,9 @@ tests = [
   "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
   "server/resources/js/remote/host/tables.dom.test.tsx::a name is typed in place and saved with Enter",
   "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
+  "server/resources/js/remote/host/documents.dom.test.tsx::is typed in large letters without a box and saved on leaving",
+  "server/resources/js/remote/host/documents.dom.test.tsx::shows one mark per entry and opens branches, which it keeps",
+  "server/resources/js/remote/host/documents.dom.test.tsx::a readable page holds a column in the middle",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

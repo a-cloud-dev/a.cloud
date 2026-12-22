@@ -2,6 +2,7 @@ import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
+import { Icon } from '../Icon'
 import { cn } from '../cn'
 import { useLoadOnChange } from '../hooks/useLoadOnChange'
 import { navItemClass } from '../NavItem'
@@ -57,7 +58,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   }
   const face = (
     <>
-      <span aria-hidden className="w-4 shrink-0 text-center text-base leading-none">{node.emoji ?? ''}</span>
+      <span aria-hidden className="inline-flex w-4 shrink-0 justify-center text-base leading-none">{node.icon ? <Icon icon={node.icon} size={14} className="text-muted-foreground" /> : (node.emoji ?? '')}</span>
       <span className={cn('flex-1 truncate', node.muted && 'text-subtle italic')}>{title}</span>
     </>
   )

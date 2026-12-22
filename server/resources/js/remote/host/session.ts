@@ -183,6 +183,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     state: () => state,
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
+    follow: (href: string) => router.visit(href),
     file: (key: string): string | undefined => {
       const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined
       return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
