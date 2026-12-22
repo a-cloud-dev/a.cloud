@@ -35,7 +35,10 @@ function LinkSettings({ link, labels, roleLabel, roles, locale, onChange }: Prop
           onSubmit={(event) => {
             event.preventDefault()
             const value = new FormData(event.currentTarget).get('password')
-            if (typeof value === 'string' && value.length > 0) onChange({ kind: 'password', password: value })
+            if (typeof value !== 'string' || value.length === 0) return
+            event.currentTarget.reset()
+            setEditing(false)
+            onChange({ kind: 'password', password: value })
           }}
         >
           <TextField name="password" type="password" label={link.hasPassword ? labels.changePassword : labels.newPassword} autoComplete="new-password" autoFocus={editing} />

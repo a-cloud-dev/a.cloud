@@ -107,7 +107,7 @@ function Session({ ticket, choice, onChoice, title, frame = 'window', layout, pi
       <CallStrips status={status} sharing={me?.screen != null} labels={labels} onStop={toggleScreen} />
       <div className="relative flex min-h-0 flex-1">
         <div className="relative flex min-h-0 min-w-0 flex-1 bg-sidebar p-2">
-          <Stage tiles={tiles} labels={labels} layout={layout} pinned={pinned} actions={actions} onPin={togglePin} onPeople={compact ? null : togglePeople} reactions={reactions} />
+          <Stage tiles={tiles} labels={labels} layout={layout} pinned={pinned} actions={actions} onPin={togglePin} onPeople={togglePeople} reactions={reactions} />
           {banner}
         </div>
         {side ? (

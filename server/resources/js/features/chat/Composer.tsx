@@ -38,9 +38,9 @@ export function Composer({ roomId, roomName, placeholder, members, t, disabled =
     if (!file) return
     dispatch({ type: 'start', file })
     chatApi
-      .upload(file, (percent) => dispatch({ type: 'progress', percent }))
-      .then((result) => dispatch({ type: 'done', attached: result }))
-      .catch(() => dispatch({ type: 'fail' }))
+      .upload(file, (percent) => dispatch({ type: 'progress', file, percent }))
+      .then((result) => dispatch({ type: 'done', file, attached: result }))
+      .catch(() => dispatch({ type: 'fail', file }))
   }
 
   const submit = (text: string) =>

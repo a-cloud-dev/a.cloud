@@ -24,7 +24,7 @@ type Props = {
   reactions: readonly LiveReaction[]
   actions: readonly CallAction[]
   onPin: (identity: string) => void
-  onPeople: (() => void) | null
+  onPeople: () => void
 }
 
 type TilesProps = Pick<Props, 'tiles' | 'labels' | 'pinned' | 'onPin'>
@@ -85,7 +85,7 @@ function Grid({ tiles, labels, pinned, onPin, onPeople }: TilesProps & Pick<Prop
       ))}
       {hidden > 0 ? (
         <div className="grid" style={{ width, height }}>
-          <Button variant="tonal" className="h-full" onClick={() => onPeople?.()}>
+          <Button variant="tonal" className="h-full" onClick={onPeople}>
             {fill(labels.others, { n: String(hidden) })}
           </Button>
         </div>
