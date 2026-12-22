@@ -1,10 +1,10 @@
 # Fast calls between plugins
 
-A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy become cheap. All numbers below are goals until the state table says they were measured.
+A call from one plugin to another should cost so little that nobody designs around it. It still crosses a sandbox: memory is separate, values are copied once, and the right to call is checked every time. This page says how that check and that copy become cheap. The goals are below; the state table says what was measured.
 
-## Where the time goes today
+## Where the time went before
 
-| Step | Today | Problem |
+| Step | Before | Problem |
 | --- | --- | --- |
 | Check the right to call | At least two SQL queries per hop | Dominates everything else |
 | Prepare the provider | A fresh store per hop | Repeated for every call of one request |
@@ -61,11 +61,147 @@ Linking components directly inside one store is the comparison to beat. It is us
 
 A benchmark compares a hop with a native function call, a direct component link and the broker, idle and under load, with p50 and p99. Tests revoke a right between two calls of one request, on another node, with a cut notification channel and with an expired lease. A regression of more than 20 % fails the local check.
 
+## Which rights come from where
+
+| Check | Answered from |
+| --- | --- |
+| May this caller enter this plugin | The snapshot |
+| May this plugin call that interface, and which provider it reaches | The snapshot |
+| Account disabled, admin, network zone, exposure policy, app switched off | The snapshot |
+| Approvals, revoked edges, members and digests of a generation, trust | The snapshot |
+| A platform call: grant of a capability, rights on a resource, deny rules, group membership, declared kinds | The database, on every call |
+
+A user or generation that the snapshot does not know yet is looked up in the database. A refused hop is also written to the database as before.
+
+Deny rules, group membership, resource shares and declared kinds are not in the snapshot, so it cannot keep them alive after a revocation. Whoever moves one of them into it has to add its table to the revision triggers first (`iam_rules`, `group_members`, the resource tables; accounts and artifacts are covered) and a test that revokes it.
+
+## How the rights check stays correct
+
+The database holds one revision. Deferred triggers raise it once in every transaction that changes something a check reads, including plain SQL, and announce it on the channel `acloud_plugin_rights`.
+
+A node renews its lease every 500 ms: in one statement it locks the revision row for reading and records itself and the revision it holds. That lock waits for every uncommitted change and makes every later change wait for the renewal. A lease counts from the moment before the renewal started, on the node's own monotonic clock and also on its wall clock, and is trusted for 3 s. A new snapshot is installed only while the node's row is still there.
+
+The request that changed a right calls `settle_rights` before it answers. It waits until every node row shows the new revision, at most 4 s on its own monotonic clock, then removes the rows that did not, and says how many there were.
+
+### A node that does not answer
+
+A node that died, or cannot reach the database, keeps its row. The request that changed a right then takes 4 s. What holds during those 4 s:
+
+- The request has not been answered, so nothing is reported as done. The server logs how many nodes did not confirm. The answer to the administrator does not name them.
+- The silent node may still use its old snapshot while its lease lasts, at most 3 s. The revocation is committed but not yet effective there.
+- After that it has no lease. It asks the database, which already has the revocation, and if it cannot, it denies.
+
+Proof, all in `crates/core/tests/component_activation/rights.rs`:
+
+| Statement | Test |
+| --- | --- |
+| The request is not answered while a node is unconfirmed, the node is counted, and without its lease it denies | `a_node_that_cannot_confirm_is_reported_and_denies_without_its_lease` |
+| Without a lease a node uses the database, not old rights | `an_expired_lease_asks_the_database` |
+| A dead node delays one request by one lease and is then removed | `a_dead_node_delays_the_request_for_one_lease_only` |
+| An unreachable database ends in denial | `an_unreachable_database_ends_in_denial` |
+| A node stopped inside a transaction holds no request up | `a_node_stopped_inside_a_transaction_holds_no_request_up` |
+
+The renewal is one statement, so a node that stops cannot keep the lock on the revision. The removal of a silent node skips a row that is locked: its lease has run out by then either way.
+
+Why no revoked right is used after that request returned:
+
+- A node that acknowledged holds the new snapshot or a newer one.
+- A node that did not acknowledge holds a lease that started before the change committed, so before the request began to wait. The request waited 4 s, the lease is trusted for 3 s.
+- A renewal that starts after the commit reads the new revision, so it cannot extend an old snapshot.
+- No clock of one machine is compared with a clock of another. The second of difference covers drift between monotonic clocks.
+- A lost channel or a failed or slow renewal drops the snapshot. Correctness does not depend on the notification: the heartbeat reads the revision itself.
+- A check looks at the lease before and after it evaluates, so a process paused in between asks again.
+- Without a lease the check reads the database. If that fails, the call is denied.
+
+Limits of the argument:
+
+- A machine that is suspended so that both its monotonic and its wall clock stand still cannot notice it. No lease based on time can.
+- `session_replication_role = replica` and writing with triggers disabled bypass the revision. Both need a database superuser or the table owner.
+- A change made by a console command or a background job reaches every node with the next heartbeat or notification, but the command does not wait for it. Only HTTP requests wait.
+- A hop that was already allowed keeps running. Revocation decides what starts, it does not stop what runs.
+
+## Instances within one request
+
+A provider keeps its instance for the next call of the same request when the whole call path and the digest are the same. Its globals and memory survive between those calls. This is allowed only within one request: nothing is kept for another request, user or tenant. The path is stricter than the goal above, so two plugins that call one provider never meet in its memory. A trap, a refused call or any other error discards the instance. Fuel is set for every call, the memory limit holds for the life of the instance, and a platform session still ends with the hop that opened it.
+
+## Values
+
+Functions with one of the parameter lists `(list<u8>)`, `(string)`, `(u32)`, `(u64)` or `(string, list<u8>)` and one result of `list<u8>`, `string`, `u32` or `result<list<u8>, string>` are bound with Wasmtime's typed functions when the plugin is linked. Bytes and text are copied as blocks, and the size limit counts them as before and is checked before the copy.
+
+Records, variants and lists of records still travel as one value per field. Copying them as blocks would need an implementation of `ComponentType` or `Lift` for a layout known only at run time. Those are `unsafe` traits, and this workspace forbids `unsafe`.
+
+## Budgets
+
+Calls to other plugins and calls to the platform are counted apart, each per chain: 256 hops and 10,000 platform calls. Neither can be spent for the other. A platform call costs the broker under 13 µs (10,000 calls of an empty provider finished within 0.13 s at load average 22) and a statement at least one database round trip of 61 to 73 µs, so 10,000 of them take about a second: the deadline and the fuel stay the real bound, and the count stops a runaway loop.
+
+## Direct linking
+
+A consumer and a provider composed into one component and run in one store cost 0.04 µs for a small repeated call, so the broker's repeated hop is about a hundred times dearer. It is not used:
+
+- There is no place for the host to check the right to call, or to write the audit record, unless a host function sits between the two, which is the broker again.
+- Fuel and memory are limited per store, so both plugins would share one limit.
+- A trap poisons the whole store, so a provider could take its caller down.
+
+## Start-up cost and pre-initialisation
+
+A provider pays for start-up on the first call of each request: the store, the instance, and whatever the guest itself does before it can answer. The SDK measured about 33,000 of 38,000 fuel for a small request. Parked instances remove it only for the second and later call of one request. Copy-on-write memory images should not change it: they save the host copying data segments, and fuel counts only instructions the guest runs.
+
+Proposal, not implemented. Wasmtime ships Wizer as the crate `wasmtime-wizer`, with component support in the 48 series (`Wizer::instrument_component`, then `snapshot_component`).
+
+1. At install, after the signature of the author's component is verified, the platform instruments it: every core module exports its globals and memories through an extra accessor instance.
+2. It instantiates the instrumented component in the sandbox and calls the export `wizer-initialize`, which the SDK generates.
+3. It reads memories and globals and writes a new component in which they are the initial data. The init export is removed.
+
+Signature and digest: the author signs the original. The platform stores it unchanged and stores the result as a derived artifact with its own digest, linked to the digest of the original and to the Wizer and Wasmtime versions. Approvals, grants and audit keep naming the signed original. The derived digest is only what the loader checks before it runs the bytes. A derived artifact is never accepted from outside, and after an engine update it is built again from the original.
+
+What a plugin may not do while it initialises:
+
+- Call any import. The platform links only functions that trap, so there is no database, network, file, clock or random number, and no identity.
+- Use `table.set`, `table.grow`, `table.fill`, `table.copy`, `table.init`, `elem.drop`, `data.drop`, garbage-collected mutation or reference types. Wizer rejects such a module. It cannot snapshot `v128` globals in components.
+- Keep a resource handle or a stream. Only memories and globals survive.
+- Run without limits: fuel, memory and time are bounded, and a failed initialisation fails the install.
+
+Whatever it computes is the same for every user and tenant, so it must not depend on anything about them. Random seeds taken during initialisation would be the same everywhere: hash seeds and keys have to be drawn on first use. This needs a check in the SDK and a note to authors.
+
+Until then start-up counts against the fuel of the chain. The plugin decides how large it is, and work that is free is work without a limit.
+
+To verify before building it: whether Rust and componentize-js guests pass the validation above, and how much of the 33,000 fuel remains.
+
+## The regression check
+
+`cargo xtask ci` runs `hop_regression` in release. It never compares a time with a recorded time. Each round measures a control and the broker next to each other, and the result is the median of their ratios:
+
+| Case | Control in the same round |
+| --- | --- |
+| Small value, first hop | A new store with a direct component link and one call |
+| Small value, repeated hop | The same |
+| 100 records, repeated hop | A repeated call over a direct link |
+| 1 MiB, repeated hop | Two plain copies of 1 MiB |
+
+A ratio more than 20 % above its recorded reference fails, after three attempts. The references are constants in `crates/runtime/tests/suite/hop_regression.rs`. They are estimates: calibrate them on a machine with a load average below 6. At load 22 the check measured 0.45, 0.15, 18.2 and 0.94 against references of 0.75, 0.22, 18 and 1.1. A change that makes a case faster on purpose lowers its reference.
+
 ## State
+
+Release build, 10 cores, load average 16 to 29 from other work, so single values are noisy. Medians of three runs. "Before" is one run at load average 20.
+
+| Case | Goal | Before | Now | Verdict |
+| --- | --- | --- | --- | --- |
+| Small value, first hop in a request | 15 µs | 13 to 15 µs | 10 to 17 µs | Met in two of three runs |
+| Small value, provider already used | 2 µs | 12 to 13 µs | 3.6 to 5.4 µs | **Missed** |
+| 100 records, repeated | none | 64 to 67 µs | 46 to 66 µs | One value per field, as before |
+| 1 MiB of bytes, repeated | 2 × two plain copies (50 to 125 µs) | 82 to 128 ms | 55 to 67 µs | Met |
+| 1 MiB of bytes, first | the same | 85 to 126 ms | 263 to 319 µs | **Missed** |
+| SQL queries for the right to call | 0 | at least 2 | 0 | Met for entry and hop |
+| Rights check, against PostgreSQL | none | 276 to 371 µs, 2 ms at p99 | 0.6 µs | Measured in `acloud-core`, not through the broker |
+| Revocation effective everywhere | before the request returns | not guaranteed | 7 to 8 ms, 4 s with a silent node | Met for HTTP requests |
+| Regression of more than 20 % fails the local check | yes | no check | check runs and passes | **Open: references not calibrated** |
+
+For comparison, a direct component link takes 0.04 µs for a small repeated call.
 
 | Part | State |
 | --- | --- |
-| Rights in memory with revision and lease | Not implemented |
-| Provider instance per request | Not implemented |
-| Block copy of lists | Not implemented |
-| Comparison benchmark | Not implemented |
+| Rights in memory with revision and lease | Implemented |
+| Provider instance per request | Implemented |
+| Block copy of lists | Bytes and text only |
+| Separate budgets for plugin and platform calls | Implemented. `platform_call_benchmark` is faulty: it times the setup with the calls and prints 0 |
+| Pre-initialisation at install | Proposal |
