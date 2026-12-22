@@ -65,4 +65,18 @@ describe('formatted text of a plugin page', () => {
     expect(view.container.querySelector('[contenteditable="true"]')?.textContent).toContain('live')
     expect(view.sent).toEqual([])
   })
+
+  test('looks the same while read and while written', async () => {
+    const around = async (props: object, events: string[]) => {
+      const view = await draw([[2, 'RichText', { label: 'Notes', value: paragraph('same'), ...props }, events, []]])
+      await shown(view.container)
+      const holder = view.container.querySelector('.ProseMirror')?.parentElement
+      const classes = [holder?.className, holder?.parentElement?.parentElement?.className]
+      cleanup()
+      return classes
+    }
+
+    expect(await around({ readOnly: true }, ['change'])).toEqual(await around({}, ['change']))
+    expect(await around({}, [])).toEqual(await around({}, ['change']))
+  })
 })
