@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.5.4](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.3...v0.5.4) (2026-12-22)
+
+
+### Features
+
+* **pages:** add a browsable public extension catalog ([#48](https://github.com/a-cloud-dev/a.cloud/issues/48)) ([e5f45ef](https://github.com/a-cloud-dev/a.cloud/commit/e5f45ef48970e1ad3e5fdf75775d218f871b37ab))
+* **plugins:** open native Wiki and Projects and share core editor controls ([#42](https://github.com/a-cloud-dev/a.cloud/issues/42)) ([7339f66](https://github.com/a-cloud-dev/a.cloud/commit/7339f669f5d2a2d484e724711ee44ea9b13fed2a))
+* **site:** give extensions dedicated App Store pages ([#52](https://github.com/a-cloud-dev/a.cloud/issues/52)) ([bd8be3e](https://github.com/a-cloud-dev/a.cloud/commit/bd8be3e9b474974ca8d313b9f36a2564fa50a21f))
+* **store:** unify official extension marks ([#51](https://github.com/a-cloud-dev/a.cloud/issues/51)) ([39e8470](https://github.com/a-cloud-dev/a.cloud/commit/39e8470ef2b3f79aaa1e471e61672993a0e40ba5))
+
+
+### Bug Fixes
+
+* **ci:** stabilize dependency, PostgreSQL and TeX checks ([#74](https://github.com/a-cloud-dev/a.cloud/issues/74)) ([f4920f7](https://github.com/a-cloud-dev/a.cloud/commit/f4920f7497f4d4560c65e9d9f0347cde9424e469))
+* **projects:** pin reviewed native issue authorization update ([#81](https://github.com/a-cloud-dev/a.cloud/issues/81)) ([4d61edd](https://github.com/a-cloud-dev/a.cloud/commit/4d61edd00ff04541c147ebe538abb116d5b1b92d))
+
+
+### Refactoring
+
+* **plugins:** remove relocated application source from core ([#73](https://github.com/a-cloud-dev/a.cloud/issues/73)) ([49643c3](https://github.com/a-cloud-dev/a.cloud/commit/49643c334415ce7791daace645efb99899007f73))
+
 ## [0.5.3](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.2...v0.5.3) (2026-12-19)
 
 

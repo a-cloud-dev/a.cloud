@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-editor"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "acloud-editor-protocol",
  "base64 0.22.1",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-editor-child"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "acloud-editor",
  "acloud-editor-protocol",
@@ -42,7 +42,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-editor-protocol"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-editor-wasm"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "acloud-editor",
  "serde",
@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-sandbox"
-version = "0.5.3"
+version = "0.5.4"
 dependencies = [
  "landlock",
  "rlimit",
