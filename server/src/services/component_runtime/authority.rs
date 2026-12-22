@@ -52,7 +52,7 @@ impl CoreAuthority {
         Ok(())
     }
 
-    async fn require_access(&self, caller: &Caller, plugin: &str) -> Result<(), Denial> {
+    pub(super) async fn require_access(&self, caller: &Caller, plugin: &str) -> Result<(), Denial> {
         match self.verdict(caller, plugin).await.map_err(unavailable)? {
             Verdict::Allowed => Ok(()),
             Verdict::Refused(reason) => Err(Denial::new(reason)),

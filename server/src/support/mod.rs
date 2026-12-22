@@ -32,6 +32,7 @@ pub mod office_new;
 pub mod office_save;
 pub mod pictures;
 pub mod places;
+pub mod plugin_page;
 pub mod project_views;
 pub mod project_work;
 pub mod public_tree;

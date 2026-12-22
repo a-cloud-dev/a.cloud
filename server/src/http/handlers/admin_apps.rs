@@ -269,6 +269,7 @@ async fn earlier(
         registry_id: record.source_registry_id.clone(),
         actor,
         artwork: None,
+        page: None,
         expected_revision,
         turn_on: false,
         migrations: Vec::new(),

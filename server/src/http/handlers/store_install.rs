@@ -222,6 +222,7 @@ fn app_install(
         imports,
         exports,
         migrations: component.migrations,
+        page: component.page,
         registry_id: Some(offered.registry.id.clone()),
         actor,
         capabilities: offer

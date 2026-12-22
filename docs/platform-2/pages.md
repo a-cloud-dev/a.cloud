@@ -1,6 +1,6 @@
 # Pages of plugins
 
-Status: direction decided. The proof of concept runs in the browser builds of Playwright against the mock server. The server side and the run against the real core are open.
+Status: pages of installed plugins run on the server.
 
 An author writes React with the components of a.cloud. The code runs in a worker without network, storage, document or session. It describes a tree of components; the core checks the tree and draws it with its own components. Pages therefore look and behave like the core, in dark mode, on phones and with a screen reader, and change together with it.
 
@@ -39,7 +39,7 @@ Code of a plugin never runs in the document of the isolated frame. Tested there,
 
 ## Still to build on the server
 
-The routes `/plugin-realm` and the bundle, the call of `acloud:page`, uploads and files of a page as blobs, and `watch`. Until then pages run only against the mock server, and nothing updates live.
+Uploads and files of a page as blobs, and `watch`: a page that names files is refused and nothing updates live.
 
 ## Accepted when
 

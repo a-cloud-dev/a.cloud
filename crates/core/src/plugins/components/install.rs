@@ -11,6 +11,7 @@ use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph};
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
+use super::page::{ComponentPage, store_page};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
@@ -29,6 +30,7 @@ pub struct ComponentInstall<'a> {
     pub capabilities: &'a [RequestedCapability<'a>],
     pub connections: &'a [ComponentEdge],
     pub artwork: Option<&'a [PluginArtwork]>,
+    pub page: Option<&'a ComponentPage>,
     pub expected_revision: i64,
     pub cutover: Cutover,
     pub turn_on: bool,
@@ -132,6 +134,10 @@ impl Plugins {
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;
+        if let Some(page) = install.page {
+            let artifact = install.staging.artifact;
+            store_page(&mut tx, artifact.plugin_id, artifact.digest, page).await?;
+        }
         replace_grants(&mut tx, install).await?;
         replace_approvals(&mut tx, install).await?;
         if let Some(artwork) = install.artwork {

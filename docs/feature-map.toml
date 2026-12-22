@@ -3667,3 +3667,29 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Store, app page, Install or Update"
+
+[[feature]]
+id = "plugins.pages"
+area = "plugins"
+title = "A person opens the page of an installed app, drawn with the components of a.cloud from its own data, changes it with a form and is kept out without the right"
+status = "planned"
+endpoints = [
+  "GET /apps/{plugin}",
+  "POST /apps/{plugin}",
+  "PUT /apps/{plugin}",
+  "PATCH /apps/{plugin}",
+  "DELETE /apps/{plugin}",
+  "GET /apps/{plugin}/{*path}",
+  "POST /apps/{plugin}/{*path}",
+  "PUT /apps/{plugin}/{*path}",
+  "PATCH /apps/{plugin}/{*path}",
+  "DELETE /apps/{plugin}/{*path}",
+  "GET /apps/{plugin}/bundle/{file}",
+  "GET /plugin-realm",
+]
+tests = [
+  "server/tests/component_http/pages.rs::a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"

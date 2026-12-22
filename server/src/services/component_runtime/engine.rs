@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
 
 use acloud_core::{Cloud, plugins::DEFAULT_COMPONENT_SCOPE};
-use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime};
+use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime, Val};
 use tokio::task::JoinHandle;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -9,17 +9,27 @@ use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Refusal, Serving};
+use super::page_wire::{self, PageVisit};
 use super::platform::Services;
 use super::wire::{self, HttpReply, HttpRequest};
+use crate::support::plugin_page::PageAnswer;
 
 pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
+pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
 const HANDLER_FUNCTION: &str = "handle";
 const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
+
+struct Endpoint {
+    interface: &'static str,
+    missing: &'static str,
+    exported: bool,
+}
 
 pub(super) struct Engine {
     pub(super) runtime: Arc<Runtime>,
     pub(super) cloud: Cloud,
     pub(super) services: Services,
+    pub(super) authority: Arc<CoreAuthority>,
     pub(super) audit: Arc<AuditQueue>,
     audit_writer: JoinHandle<()>,
     pub(super) serving: RwLock<Option<Arc<Serving>>>,
@@ -45,13 +55,15 @@ impl Engine {
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
         let platform = services.platform.clone();
-        let runtime = Runtime::start_with_platform(limits(), authority, audit.clone(), platform)
-            .await
-            .map_err(|error| laravel::Error::new(500, error))?;
+        let runtime =
+            Runtime::start_with_platform(limits(), authority.clone(), audit.clone(), platform)
+                .await
+                .map_err(|error| laravel::Error::new(500, error))?;
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
             services,
+            authority,
             audit,
             audit_writer,
             serving: RwLock::default(),
@@ -79,19 +91,59 @@ impl Engine {
         request: HttpRequest,
         cancel: CancellationToken,
     ) -> Result<HttpReply, RuntimeFailure> {
-        let serving = &lease.serving;
-        let target = format!("{HANDLER_INTERFACE}#{HANDLER_FUNCTION}");
-        if !serving.http_plugins.contains(plugin) {
-            let missing = acloud_runtime::Error::Unavailable("no HTTP endpoint".to_owned());
+        let endpoint = Endpoint {
+            interface: HANDLER_INTERFACE,
+            missing: "no HTTP endpoint",
+            exported: lease.serving.http_plugins.contains(plugin),
+        };
+        let args = vec![wire::request_value(request)];
+        let results = self
+            .call(lease, plugin, endpoint, caller, args, cancel)
+            .await?;
+        wire::reply(results).ok_or(RuntimeFailure::Malformed)
+    }
+
+    pub(super) async fn handle_page(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        caller: Caller,
+        visit: PageVisit,
+        cancel: CancellationToken,
+    ) -> Result<PageAnswer, RuntimeFailure> {
+        let endpoint = Endpoint {
+            interface: PAGE_INTERFACE,
+            missing: "no page",
+            exported: lease.serving.page_plugins.contains(plugin),
+        };
+        let args = vec![page_wire::visit_value(visit)];
+        let results = self
+            .call(lease, plugin, endpoint, caller, args, cancel)
+            .await?;
+        page_wire::answer(results).ok_or(RuntimeFailure::Malformed)
+    }
+
+    async fn call(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        endpoint: Endpoint,
+        caller: Caller,
+        args: Vec<Val>,
+        cancel: CancellationToken,
+    ) -> Result<Vec<Val>, RuntimeFailure> {
+        if !endpoint.exported {
+            let target = format!("{}#{HANDLER_FUNCTION}", endpoint.interface);
+            let missing = acloud_runtime::Error::Unavailable(endpoint.missing.to_owned());
             self.audit.failed(&caller, plugin, &target, &missing);
             return Err(RuntimeFailure::NoEndpoint);
         }
         let call = Call {
-            generation: serving.id.clone(),
+            generation: lease.serving.id.clone(),
             plugin: PluginId::new(plugin),
-            interface: HANDLER_INTERFACE.to_owned(),
+            interface: endpoint.interface.to_owned(),
             function: HANDLER_FUNCTION.to_owned(),
-            args: vec![wire::request_value(request)],
+            args,
             caller,
         };
         let budget = Budget {
@@ -103,7 +155,7 @@ impl Engine {
             .invoke(call, budget, cancel)
             .await
             .map_err(RuntimeFailure::Call)?;
-        wire::reply(reply.results).ok_or(RuntimeFailure::Malformed)
+        Ok(reply.results)
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {
