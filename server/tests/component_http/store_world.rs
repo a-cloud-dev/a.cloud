@@ -34,7 +34,7 @@ pub fn release(id: &'static str, version: &'static str, fixture: Fixture) -> Rel
         id,
         version,
         fixture,
-        scopes: r#""files:read""#,
+        scopes: r#""acloud:platform/config""#,
         sections: "",
         assets: vec![("assets/icon.svg", ICON.to_vec())],
     }

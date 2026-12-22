@@ -110,8 +110,6 @@ pub struct PluginManifest {
     #[serde(flatten)]
     pub listing: Listing,
     #[serde(default)]
-    pub readme: Option<String>,
-    #[serde(default)]
     pub network: NetworkSection,
     #[serde(default)]
     pub capabilities: CapabilitiesSection,

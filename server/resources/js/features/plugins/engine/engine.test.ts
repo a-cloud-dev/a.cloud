@@ -91,7 +91,7 @@ test('lists what changes against the active generation', () => {
 })
 
 test('keeps unknown capabilities and never reads inherited names', () => {
-  expect(capabilityMessage('files:read')).toBe('admin.engine.cap.filesRead')
+  expect(capabilityMessage('acloud:platform/config')).toBe('admin.engine.cap.platformConfig')
   expect(capabilityMessage('vendor:unheard')).toBe('admin.engine.cap.unknown')
   expect(capabilityMessage('constructor')).toBe('admin.engine.cap.unknown')
 })

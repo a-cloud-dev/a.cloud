@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 16] = [
+pub(super) const CAPABILITIES: [Capability; 8] = [
     declared(
         "http",
         (
@@ -29,73 +29,6 @@ pub(super) const CAPABILITIES: [Capability; 16] = [
             "Mit {host} verbinden",
             "Tauscht Daten mit dieser Adresse außerhalb deines Servers aus",
         ),
-    ),
-    declared(
-        "files:read",
-        ("Read your files", "To open and show their content"),
-        (
-            "Deine Dateien lesen",
-            "Um ihren Inhalt zu öffnen und anzuzeigen",
-        ),
-    ),
-    declared(
-        "files:write",
-        ("Create and change files", "To save your work"),
-        ("Dateien anlegen und ändern", "Um deine Arbeit zu speichern"),
-    ),
-    declared(
-        "users:read",
-        (
-            "Find people by name",
-            "For example to assign or mention them",
-        ),
-        (
-            "Personen beim Namen finden",
-            "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
-        ),
-    ),
-    declared(
-        "mail:send",
-        ("Send e-mail", "Messages go out through your server"),
-        (
-            "E-Mails senden",
-            "Die Nachrichten gehen über deinen Server hinaus",
-        ),
-    ),
-    declared(
-        "events:emit",
-        (
-            "Tell other apps when something happens",
-            "So they can react to it",
-        ),
-        (
-            "Anderen Apps Bescheid geben, wenn etwas passiert",
-            "Damit sie darauf reagieren können",
-        ),
-    ),
-    declared(
-        "entity:links",
-        (
-            "Link entries to each other",
-            "For example a file with a task",
-        ),
-        (
-            "Einträge miteinander verknüpfen",
-            "Zum Beispiel eine Datei mit einer Aufgabe",
-        ),
-    ),
-    declared(
-        "storage:kv",
-        ("Remember its own settings", "Kept on your server"),
-        (
-            "Eigene Einstellungen speichern",
-            "Bleiben auf deinem Server",
-        ),
-    ),
-    declared(
-        "storage:collections",
-        ("Store its own content", "Kept on your server"),
-        ("Eigene Inhalte speichern", "Bleiben auf deinem Server"),
     ),
     declared(
         SERVICE_IDENTITY_CAPABILITY,

@@ -23,16 +23,3 @@ spec:
     - name: http
       port: 80
       targetPort: http
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{ .Release.Name }}-worker-plugins-vpn
-spec:
-  selector:
-    app.kubernetes.io/name: acloud
-    app.kubernetes.io/component: worker-plugins-vpn
-  ports:
-    - name: http
-      port: 8080
-      targetPort: http
