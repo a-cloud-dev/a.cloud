@@ -191,20 +191,11 @@ async fn a_backup_and_restore_carries_every_chat_table(db: PgPool) {
         );
     }
 
-    let name = format!(
-        "acloud_t_{}_{}",
-        acloud_core::secret::unix_now(),
-        acloud_core::secret::random_token(10).to_lowercase()
-    );
-    sqlx::query(&format!("CREATE DATABASE \"{name}\""))
-        .execute(&s.db)
-        .await
-        .unwrap();
     let url = std::env::var("DATABASE_URL").unwrap();
-    let (server, _) = url.rsplit_once('/').unwrap();
+    let scratch = acloud_core::testing::create_database(&url).await.unwrap();
     let data = tempfile::tempdir().unwrap();
     let other = Cloud::open(&CloudConfig {
-        database_url: format!("{server}/{name}"),
+        database_url: scratch.url.clone(),
         data: data.path().to_path_buf(),
         max_connections: 4,
     })

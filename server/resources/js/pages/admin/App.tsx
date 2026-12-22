@@ -1,0 +1,94 @@
+import { Head, router, usePage } from '@inertiajs/react'
+import type { ReactNode } from 'react'
+import type { AdminAppView } from '@/types/api'
+import SuiteLayout from '@/layouts/SuiteLayout'
+import { AppMark, appHref, AppVersions, PermissionList } from '@/features/store/light'
+import { useT } from '@/i18n'
+import type { MessageKey } from '@/i18n'
+import { PageTitle } from '@/ui/AppHeader'
+import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
+import { Crumbs } from '@/ui/Crumbs'
+import { Switch } from '@/ui/Fields'
+import { Page } from '@/ui/Page'
+import { StatusChip } from '@/ui/kit/StatusChip'
+import { TabLinks } from '@/ui/kit/TabLinks'
+
+type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
+
+function tabsOf(app: AdminAppView): Tab[] {
+  const all: Tab[] = [
+    { id: 'permissions', label: 'store.permissions', shown: !app.card.isBuiltin, body: () => <PermissionList entries={app.permissions} /> },
+    { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
+  ]
+  return all.filter((tab) => tab.shown)
+}
+
+function Header({ app }: { app: AdminAppView }) {
+  const t = useT()
+  const { card } = app
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-4">
+      <AppMark card={card} />
+      <div className="min-w-48 flex-1">
+        <PageTitle size="lg">{card.name}</PageTitle>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <StatusChip label={t(app.isEnabled ? 'store.active' : 'store.off')} tone={app.isEnabled ? 'success' : 'neutral'} />
+          {t('store.version')} {app.installedVersion}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-3">
+        {card.openUrl ? (
+          <Button variant="outlined" href={card.openUrl}>
+            {t('store.open')}
+          </Button>
+        ) : null}
+        {!card.isBuiltin && !app.isEnabled ? (
+          <Button variant="outlined" onClick={() => router.delete(`/admin/apps/${encodeURIComponent(card.id)}`)}>
+            {t('store.uninstall')}
+          </Button>
+        ) : null}
+        <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />
+      </div>
+    </div>
+  )
+}
+
+export default function App({ app }: { app: AdminAppView }) {
+  const t = useT()
+  const url = new URL(usePage().url, 'http://local')
+  const tabs = tabsOf(app)
+  const active = tabs.find((tab) => tab.id === url.searchParams.get('tab')) ?? tabs[0]
+  const id = app.card.id
+  const trail = [
+    { id: 'admin', label: t('app.admin'), href: '/admin' },
+    { id: 'apps', label: t('store.appsCrumb'), href: '/store?section=installed' },
+    { id: 'app', label: app.card.name },
+  ]
+  return (
+    <Page>
+      <Head title={app.card.name} />
+      <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
+        <Crumbs items={trail} label={t('store.crumbs')} />
+        <Header app={app} />
+        {app.card.state === 'update' ? (
+          <Callout title={t('store.available', { version: app.card.version })}>
+            <Button variant="filled" href={`${appHref(id)}?install=true`}>
+              {t('store.update')}
+            </Button>
+          </Callout>
+        ) : null}
+        {active ? (
+          <>
+            <div className="border-b border-border">
+              <TabLinks tabs={tabs.map((tab) => ({ id: tab.id, label: t(tab.label), href: `${url.pathname}?tab=${tab.id}` }))} active={active.id} label={app.card.name} />
+            </div>
+            {active.body()}
+          </>
+        ) : null}
+      </div>
+    </Page>
+  )
+}
+
+App.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>

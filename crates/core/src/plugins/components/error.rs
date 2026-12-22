@@ -12,8 +12,12 @@ pub enum ComponentError {
     UnknownGeneration { generation: i64 },
     #[error("{plugin} belongs to another signing authority")]
     ForeignPublisher { plugin: String },
+    #[error("component admission is no longer authorized")]
+    AdmissionRefused,
     #[error("the artifact does not declare this")]
     NotDeclared,
+    #[error("this version of a.cloud does not support the permission {capability}")]
+    UnsupportedCapability { capability: String },
     #[error(transparent)]
     Core(#[from] crate::Error),
 }

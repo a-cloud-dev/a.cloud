@@ -1,21 +1,16 @@
 use serde_json::Value;
 
 use crate::error::{Error, Result};
-use crate::events::CHANNEL_PLUGINS_CHANGED;
 use crate::secret::unix_now;
 
 use super::Plugins;
-use super::model::{
-    InstalledPlugin, NewInstalledPlugin, PluginConfigEntry, PluginGrant, PluginRegistry,
-};
-
-const RETAINED: &str = include_str!("../../sql/plugins/component_plugin_retained.sql");
+use super::model::{InstalledPlugin, PluginRegistry, is_registry_key};
 
 impl Plugins {
     pub async fn list_registries(&self) -> Result<Vec<PluginRegistry>> {
         let rows = sqlx::query_as::<_, PluginRegistry>(
-            "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at \
-             FROM plugin_registries ORDER BY name ASC",
+            "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
+             sync_error FROM plugin_registries ORDER BY name ASC",
         )
         .fetch_all(&self.db)
         .await?;
@@ -23,6 +18,7 @@ impl Plugins {
     }
 
     pub async fn upsert_registry(&self, registry: &PluginRegistry) -> Result<PluginRegistry> {
+        require_key(&registry.public_key_ed25519)?;
         let row = sqlx::query_as::<_, PluginRegistry>(
             "INSERT INTO plugin_registries \
              (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
@@ -31,8 +27,20 @@ impl Plugins {
                  name = excluded.name, \
                  url = excluded.url, \
                  public_key_ed25519 = excluded.public_key_ed25519, \
-                 enabled = excluded.enabled \
-             RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at",
+                 enabled = excluded.enabled, \
+                 etag = CASE WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.etag ELSE '' END, \
+                 cached_index_json = CASE \
+                     WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.cached_index_json ELSE '{}' END, \
+                 synced_at = CASE \
+                     WHEN (plugin_registries.url, plugin_registries.public_key_ed25519) \
+                     = (excluded.url, excluded.public_key_ed25519) \
+                     THEN plugin_registries.synced_at END \
+             RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, \
+                       synced_at, sync_error",
         )
         .bind(&registry.id)
         .bind(&registry.name)
@@ -47,12 +55,27 @@ impl Plugins {
         Ok(row)
     }
 
+    pub async fn record_registry_sync(&self, id: &str, error: &str) -> Result<()> {
+        sqlx::query("UPDATE plugin_registries SET sync_error = $2 WHERE id = $1")
+            .bind(id)
+            .bind(error)
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
     pub async fn update_registry_cache(
         &self,
         id: &str,
         etag: &str,
         index_json: &Value,
     ) -> Result<()> {
+        let key: Option<String> =
+            sqlx::query_scalar("SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&self.db)
+                .await?;
+        require_key(&key.ok_or(Error::NotFound)?)?;
         sqlx::query(
             "UPDATE plugin_registries \
              SET etag = $2, cached_index_json = $3, synced_at = $4 \
@@ -91,217 +114,15 @@ impl Plugins {
         .await?;
         Ok(row)
     }
+}
 
-    pub async fn upsert_plugin(&self, plugin: &NewInstalledPlugin) -> Result<InstalledPlugin> {
-        let now = unix_now();
-        let status = if plugin.enabled { "active" } else { "disabled" };
-        let row = sqlx::query_as::<_, InstalledPlugin>(
-            "INSERT INTO plugins \
-             (id, version, source_registry_id, runtime, manifest_json, package_blob_hash, \
-              package_sha256, enabled, status, last_error, installed_by, installed_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, $11) \
-             ON CONFLICT (id) DO UPDATE SET \
-                 version = excluded.version, \
-                 source_registry_id = excluded.source_registry_id, \
-                 runtime = excluded.runtime, \
-                 manifest_json = excluded.manifest_json, \
-                 package_blob_hash = excluded.package_blob_hash, \
-                 package_sha256 = excluded.package_sha256, \
-                 enabled = excluded.enabled, \
-                 status = excluded.status, \
-                 last_error = NULL, \
-                 updated_at = excluded.updated_at \
-             RETURNING id, version, source_registry_id, runtime, manifest_json, \
-                       package_blob_hash, package_sha256, enabled, status, last_error, \
-                       installed_by, installed_at, updated_at",
-        )
-        .bind(&plugin.id)
-        .bind(&plugin.version)
-        .bind(&plugin.source_registry_id)
-        .bind(&plugin.runtime)
-        .bind(&plugin.manifest_json)
-        .bind(&plugin.package_blob_hash)
-        .bind(&plugin.package_sha256)
-        .bind(plugin.enabled)
-        .bind(status)
-        .bind(plugin.installed_by)
-        .bind(now)
-        .fetch_one(&self.db)
-        .await?;
-        let _ = self
-            .events
-            .publish(CHANNEL_PLUGINS_CHANGED, &format!("install:{}", row.id))
-            .await;
-        Ok(row)
-    }
-
-    pub async fn set_enabled(&self, id: &str, enabled: bool) -> Result<InstalledPlugin> {
-        let status = if enabled { "active" } else { "disabled" };
-        let row = sqlx::query_as::<_, InstalledPlugin>(
-            "UPDATE plugins SET enabled = $2, status = $3, updated_at = $4 \
-             WHERE id = $1 \
-             RETURNING id, version, source_registry_id, runtime, manifest_json, \
-                       package_blob_hash, package_sha256, enabled, status, last_error, \
-                       installed_by, installed_at, updated_at",
-        )
-        .bind(id)
-        .bind(enabled)
-        .bind(status)
-        .bind(unix_now())
-        .fetch_optional(&self.db)
-        .await?
-        .ok_or(Error::NotFound)?;
-        let _ = self
-            .events
-            .publish(CHANNEL_PLUGINS_CHANGED, &format!("toggle:{id}"))
-            .await;
-        Ok(row)
-    }
-
-    pub async fn set_status(&self, id: &str, status: &str, error: Option<&str>) -> Result<()> {
-        sqlx::query(
-            "UPDATE plugins SET status = $2, last_error = $3, updated_at = $4 WHERE id = $1",
-        )
-        .bind(id)
-        .bind(status)
-        .bind(error)
-        .bind(unix_now())
-        .execute(&self.db)
-        .await?;
+fn require_key(candidate: &str) -> Result<()> {
+    if is_registry_key(candidate) {
         Ok(())
-    }
-
-    pub async fn delete_plugin(&self, id: &str) -> Result<bool> {
-        let retained: bool = sqlx::query_scalar(RETAINED)
-            .bind(id)
-            .fetch_one(&self.db)
-            .await?;
-        if retained {
-            return Err(Error::invalid(
-                "plugin",
-                "a retained component generation still uses this plugin",
-            ));
-        }
-        let result = sqlx::query("DELETE FROM plugins WHERE id = $1")
-            .bind(id)
-            .execute(&self.db)
-            .await?;
-        if result.rows_affected() > 0 {
-            let _ = self
-                .events
-                .publish(CHANNEL_PLUGINS_CHANGED, &format!("delete:{id}"))
-                .await;
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    pub async fn replace_grants(
-        &self,
-        plugin_id: &str,
-        scopes: &[String],
-        granted_by: Option<i64>,
-    ) -> Result<Vec<PluginGrant>> {
-        let now = unix_now();
-        let mut tx = self.db.begin().await?;
-        sqlx::query("DELETE FROM plugin_grants WHERE plugin_id = $1")
-            .bind(plugin_id)
-            .execute(&mut *tx)
-            .await?;
-        for scope in scopes {
-            sqlx::query(
-                "INSERT INTO plugin_grants (plugin_id, scope, resource, granted_by, granted_at) \
-                 VALUES ($1, $2, '*', $3, $4) ON CONFLICT DO NOTHING",
-            )
-            .bind(plugin_id)
-            .bind(scope)
-            .bind(granted_by)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
-        }
-        tx.commit().await?;
-        self.list_grants(plugin_id).await
-    }
-
-    pub async fn list_grants(&self, plugin_id: &str) -> Result<Vec<PluginGrant>> {
-        let rows = sqlx::query_as::<_, PluginGrant>(
-            "SELECT plugin_id, scope, resource, granted_by, granted_at \
-             FROM plugin_grants WHERE plugin_id = $1 ORDER BY scope ASC",
-        )
-        .bind(plugin_id)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows)
-    }
-
-    pub async fn list_configs(
-        &self,
-        plugin_id: &str,
-        scope_kind: &str,
-        scope_id: &str,
-    ) -> Result<Vec<PluginConfigEntry>> {
-        let rows = sqlx::query_as::<_, PluginConfigEntry>(
-            "SELECT plugin_id, scope_kind, scope_id, key, value_ciphertext, is_secret, updated_at \
-             FROM plugin_configs \
-             WHERE plugin_id = $1 AND scope_kind = $2 AND scope_id = $3 \
-             ORDER BY key ASC",
-        )
-        .bind(plugin_id)
-        .bind(scope_kind)
-        .bind(scope_id)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows)
-    }
-
-    pub async fn save_configs(
-        &self,
-        plugin_id: &str,
-        scope_kind: &str,
-        scope_id: &str,
-        entries: &[(String, String, bool)],
-        clear_keys: &[String],
-    ) -> Result<()> {
-        let now = unix_now();
-        let mut tx = self.db.begin().await?;
-        for key in clear_keys {
-            sqlx::query(
-                "DELETE FROM plugin_configs \
-                 WHERE plugin_id = $1 AND scope_kind = $2 AND scope_id = $3 AND key = $4",
-            )
-            .bind(plugin_id)
-            .bind(scope_kind)
-            .bind(scope_id)
-            .bind(key)
-            .execute(&mut *tx)
-            .await?;
-        }
-        for (key, value, is_secret) in entries {
-            sqlx::query(
-                "INSERT INTO plugin_configs \
-                 (plugin_id, scope_kind, scope_id, key, value_ciphertext, is_secret, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7) \
-                 ON CONFLICT (plugin_id, scope_kind, scope_id, key) DO UPDATE SET \
-                     value_ciphertext = excluded.value_ciphertext, \
-                     is_secret = excluded.is_secret, \
-                     updated_at = excluded.updated_at",
-            )
-            .bind(plugin_id)
-            .bind(scope_kind)
-            .bind(scope_id)
-            .bind(key)
-            .bind(value)
-            .bind(*is_secret)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
-        }
-        tx.commit().await?;
-        let _ = self
-            .events
-            .publish(CHANNEL_PLUGINS_CHANGED, &format!("config:{plugin_id}"))
-            .await;
-        Ok(())
+    } else {
+        Err(Error::invalid(
+            "publicKey",
+            "a registry needs its Ed25519 public key (64 hex characters)",
+        ))
     }
 }

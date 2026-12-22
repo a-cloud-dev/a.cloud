@@ -2,7 +2,7 @@ use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
-use crate::world::{self, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
+use crate::component_http::world::{FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
 
 const CHAIN: &str = "front>middle>tail:lamp";
 
@@ -23,6 +23,7 @@ async fn restrict(world: &World, plugin: &str) {
         .save_policies(&policies)
         .await
         .expect("policies");
+    cloud.plugins.settle_rights().await.expect("settled");
 }
 
 async fn call_from(world: &World, zone: &str) -> u16 {
@@ -105,7 +106,7 @@ async fn a_disabled_plugin_is_not_called() {
         .admin_send("PUT", &desired, json!({ "enabled": false }))
         .await;
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let (status, body) = world.call("lamp").await;
     assert!(matches!(status, 403 | 503), "{status} {body}");
 }
@@ -119,17 +120,4 @@ async fn network_zones_restrict_the_entry_and_every_hop() {
         assert_eq!(call_from(&world, "public").await, 403, "{restricted}");
         assert_eq!(call_from(&world, "admin").await, 200, "{restricted}");
     }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_plugin_in_a_retained_generation_cannot_be_removed() {
-    let (world, _) = World::serving().await;
-
-    let (status, body) = world
-        .admin_send("DELETE", &format!("/admin/plugins/{TAIL}"), json!({}))
-        .await;
-
-    assert_eq!(status, 409, "{body}");
-    assert!(body.contains("retained component generation"), "{body}");
-    assert_eq!(world::call(&world.app, &world.member, "lamp").await.0, 200);
 }

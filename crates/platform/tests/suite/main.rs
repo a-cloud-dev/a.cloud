@@ -35,6 +35,8 @@ mod services;
 #[cfg(test)]
 mod shared;
 #[cfg(test)]
+mod steps;
+#[cfg(test)]
 mod store;
 #[cfg(test)]
 mod unmanaged;

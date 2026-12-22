@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::events::events;
+use crate::audit::events::events;
 use crate::support;
 
 #[laravel::test(app = support::app)]

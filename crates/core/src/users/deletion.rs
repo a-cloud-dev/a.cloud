@@ -1,5 +1,6 @@
 use sqlx::PgConnection;
 
+use super::expiry::Only;
 use super::{User, Users, lock_admin_set, require_an_admin};
 use crate::files::transfer::move_account_tree;
 use crate::secret::unix_now;
@@ -120,7 +121,8 @@ impl Users {
             let now = unix_now();
             keep(tx, id, now).await?;
             return Ok(Outcome::Kept {
-                purge_after: now + retention_days.max(1) * SECONDS_PER_DAY,
+                purge_after: now
+                    .saturating_add(retention_days.max(1).saturating_mul(SECONDS_PER_DAY)),
             });
         };
         if to_owner == id {
@@ -181,38 +183,6 @@ impl Users {
         self.invalidate();
         Ok(restored)
     }
-
-    pub async fn purge(&self, id: i64) -> Result<()> {
-        let is_deleted: Option<bool> = sqlx::query_scalar(
-            "SELECT deleted_at IS NOT NULL FROM users WHERE id = $1 AND NOT is_team",
-        )
-        .bind(id)
-        .fetch_optional(&self.db)
-        .await?;
-        if is_deleted != Some(true) {
-            return Err(Error::NotFound);
-        }
-        self.erase(id).await
-    }
-
-    pub async fn purge_expired(&self, retention_days: i64) -> Result<u64> {
-        let cutoff = unix_now() - retention_days.max(1) * SECONDS_PER_DAY;
-        let ids: Vec<i64> = sqlx::query_scalar(
-            "SELECT id FROM users WHERE deleted_at IS NOT NULL AND deleted_at < $1 AND NOT is_team",
-        )
-        .bind(cutoff)
-        .fetch_all(&self.db)
-        .await?;
-        let mut purged = 0;
-        for id in ids {
-            match self.erase(id).await {
-                Ok(()) => purged += 1,
-                Err(Error::NotFound) => {}
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(purged)
-    }
 }
 
 impl Users {
@@ -230,28 +200,7 @@ impl Users {
                 "the account still owns files; transfer them or keep the account",
             ));
         }
-        self.erase(id).await
-    }
-
-    pub(crate) async fn erase(&self, id: i64) -> Result<()> {
-        let _turn = self.gate.enter(&[id]).await;
-        let mut tx = self.db.begin().await?;
-        sqlx::query("SELECT pg_advisory_xact_lock($1)::text")
-            .bind(id)
-            .fetch_one(&mut *tx)
-            .await?;
-        let deleted = sqlx::query("DELETE FROM users WHERE id = $1 AND NOT is_team")
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-        if deleted.rows_affected() == 0 {
-            return Err(Error::NotFound);
-        }
-        lock_admin_set(&mut tx).await?;
-        require_an_admin(&mut tx).await?;
-        tx.commit().await?;
-        self.invalidate();
-        Ok(())
+        self.erase(id, Only::Any).await
     }
 }
 

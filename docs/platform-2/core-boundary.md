@@ -80,3 +80,5 @@ The mail server and the Matrix server leave the core together with the apps Mail
 ## Order
 
 Projects, Wiki, Contacts, Calendar, Chat with Calls and the Matrix service, Mail with the mail service, Drive interface with home and AI panel, the editors.
+
+The TeX editor is missing until it is ported; the server compile and the TeX project APIs stay.

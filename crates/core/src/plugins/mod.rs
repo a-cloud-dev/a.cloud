@@ -1,35 +1,32 @@
+mod artwork;
 mod components;
-mod data;
 mod model;
 mod rights;
 mod store;
+pub use artwork::{INSTALLED_ARTWORK, release_day};
 
 use sqlx::PgPool;
 
-use crate::events::EventBus;
-
 pub use components::{
-    Activation, ArtifactRef, BoundEdge, ComponentArtifact, ComponentBlob, ComponentCandidate,
-    ComponentEdge, ComponentError, ComponentFailure, ComponentGrant, ComponentHop, ComponentImport,
-    ComponentPlan, ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
-    Generation, Graph, KEPT_EARLIER_GENERATIONS, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES,
-    MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, ResolveError, Rollback,
-    SERVICE_IDENTITY_CAPABILITY, resolve_components,
+    Activation, ArtifactRef, BoundEdge, CapabilitySentence, ComponentArtifact, ComponentBlob,
+    ComponentCandidate, ComponentEdge, ComponentError, ComponentFailure, ComponentGrant,
+    ComponentGrantRecord, ComponentHop, ComponentImport, ComponentInstall, ComponentPlan,
+    ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
+    InstalledComponent, KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, MAX_COMPONENT_DEPTH,
+    MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, RequestedCapability,
+    ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, capability_sentence,
+    component_interface_offers, is_known_capability, resolve_components,
 };
-pub use model::{
-    InstalledPlugin, NewEntityLink, NewInstalledPlugin, PluginCollectionRow, PluginConfigEntry,
-    PluginEntityLink, PluginGrant, PluginMount, PluginOutboxEvent, PluginRegistry,
-};
-pub use rights::{Actor, Rights, Settlement, Verdict, Who};
+pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
+pub use rights::{Actor, PROVIDER_OFF, Rights, Settlement, Verdict, Who};
 
 #[derive(Clone)]
 pub struct Plugins {
     pub(crate) db: PgPool,
-    pub(crate) events: EventBus,
 }
 
 impl Plugins {
-    pub(crate) fn new(db: PgPool, events: EventBus) -> Self {
-        Self { db, events }
+    pub(crate) fn new(db: PgPool) -> Self {
+        Self { db }
     }
 }

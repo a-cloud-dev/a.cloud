@@ -1,5 +1,5 @@
-use crate::calendar::ics::{Node, Prop};
 use crate::users::User;
+use acloud_ical::{Node, Prop};
 
 const PRINCIPAL_MARKERS: [&str; 2] = ["/principals/users/", "principal:principals/users/"];
 

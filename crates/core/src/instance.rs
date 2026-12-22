@@ -35,6 +35,14 @@ pub(crate) fn switched_off(stored: &str) -> Vec<String> {
         .collect()
 }
 
+pub(crate) async fn switched_off_apps(db: &PgPool) -> Result<Vec<String>> {
+    let stored: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
+        .bind(APPS_OFF)
+        .fetch_optional(db)
+        .await?;
+    Ok(switched_off(&stored.unwrap_or_default()))
+}
+
 #[derive(Clone)]
 pub struct Instance {
     db: PgPool,
@@ -89,6 +97,10 @@ impl Instance {
         if let Ok(mut guard) = self.cache.write() {
             *guard = None;
         }
+    }
+
+    pub async fn switched_off_apps(&self) -> Result<Vec<String>> {
+        switched_off_apps(&self.db).await
     }
 
     pub async fn read(&self) -> Result<InstanceSettings> {

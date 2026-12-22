@@ -14,7 +14,6 @@ pub async fn run(
     match request.action.as_str() {
         "export_drive_csv" => export_drive_csv(env, &request.payload).await,
         "export_wiki_page" => export_wiki_page(env, &request.payload).await,
-        "plugin_action" => invoke_plugin(env, &request.payload).await,
         other => Err(format!("unsupported block action `{other}`")),
     }
 }
@@ -178,31 +177,5 @@ async fn export_wiki_page(
         message: format!("Wiki-Seite „{title}“ erstellt"),
         href: Some(format!("/wiki/pages/{page_id}")),
         data: json!({"pageId": page_id, "spaceId": space.id}),
-    })
-}
-
-async fn invoke_plugin(
-    env: &ToolEnv<'_>,
-    payload: &Value,
-) -> Result<AiBlockActionResponse, String> {
-    let plugin_id = payload["pluginId"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .ok_or("missing pluginId")?;
-    let action = payload["action"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .ok_or("missing action")?;
-    let inner = payload.get("payload").cloned().unwrap_or_else(|| json!({}));
-    let resp = env
-        .plugins
-        .invoke(plugin_id, action, &inner, None, env.snapshot, env.trust)
-        .await
-        .map_err(|e| e.to_string())?;
-    Ok(AiBlockActionResponse {
-        ok: resp.ok,
-        message: resp.message.unwrap_or_else(|| "Ausgeführt".to_owned()),
-        href: None,
-        data: resp.data,
     })
 }

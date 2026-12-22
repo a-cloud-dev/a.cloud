@@ -106,7 +106,7 @@ export function MailApp({ mailboxes, list, thread, senders, settings, rules, vac
         {thread ? <ReaderPane thread={thread} actions={reader} /> : <NothingOpen />}
       </div>
       <Suspense fallback={null}>
-        {compose ? <ComposeWindow key={compose.init.id} init={compose.init} senders={senders} large={compose.large} minimized={compose.minimized} /> : null}
+        {compose ? <ComposeWindow key={compose.init.id} compose={compose} senders={senders} /> : null}
         {settingsOpen ? <SettingsDialog settings={settings} onClose={() => setSettingsOpen(false)} /> : null}
       </Suspense>
     </>

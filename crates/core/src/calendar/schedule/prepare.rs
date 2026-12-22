@@ -4,10 +4,10 @@ use super::compare::{
 };
 use super::{Delivery, Prepared};
 use crate::Result;
-use crate::calendar::ics::{self, Item, Node};
 use crate::calendar::read::{events, master};
 use crate::calendar::service::Calendars;
 use crate::users::User;
+use acloud_ical::{Item, Node};
 
 const MAX_DELIVERIES: usize = 100;
 impl Calendars {
@@ -22,8 +22,8 @@ impl Calendars {
             deliveries: Vec::new(),
             not_notified: Vec::new(),
         };
-        let old_root = old.and_then(|text| ics::parse(text).ok());
-        let new_root = new.and_then(|text| ics::parse(text).ok());
+        let old_root = old.and_then(|text| acloud_ical::parse(text).ok());
+        let new_root = new.and_then(|text| acloud_ical::parse(text).ok());
         let Some(reference) = new_root.as_ref().or(old_root.as_ref()) else {
             return Ok(pass());
         };

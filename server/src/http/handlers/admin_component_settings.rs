@@ -1,5 +1,4 @@
 use acloud_core::capabilities::{CapabilityError, SettingValue};
-use laravel::http::StatusCode;
 use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::Value;
@@ -24,14 +23,14 @@ pub(crate) async fn write(
     Params(plugin): Params<String>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<SettingInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     let value = input.value.map(setting_value).transpose()?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
         .configure(&plugin, &input.name, value.as_ref(), operator.user.id)
         .await
         .map_err(refused)?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
 fn setting_value(value: Value) -> Result<SettingValue> {

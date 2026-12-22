@@ -5,6 +5,7 @@ use sqlx::{PgConnection, PgPool};
 
 mod csv;
 pub mod deletion;
+pub mod expiry;
 mod filter;
 pub mod import;
 pub mod invitations;

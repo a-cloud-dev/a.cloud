@@ -1,0 +1,226 @@
+pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
+
+pub(super) struct Capability {
+    pub(super) name: &'static str,
+    pub(super) english: (&'static str, &'static str),
+    pub(super) german: (&'static str, &'static str),
+}
+
+const fn declared(
+    name: &'static str,
+    english: (&'static str, &'static str),
+    german: (&'static str, &'static str),
+) -> Capability {
+    Capability {
+        name,
+        english,
+        german,
+    }
+}
+
+pub(super) const CAPABILITIES: [Capability; 21] = [
+    declared(
+        "http",
+        (
+            "Connect to {host}",
+            "Exchanges data with this address outside your server",
+        ),
+        (
+            "Mit {host} verbinden",
+            "Tauscht Daten mit dieser Adresse außerhalb deines Servers aus",
+        ),
+    ),
+    declared(
+        "files:read",
+        ("Read your files", "To open and show their content"),
+        (
+            "Deine Dateien lesen",
+            "Um ihren Inhalt zu öffnen und anzuzeigen",
+        ),
+    ),
+    declared(
+        "files:write",
+        ("Create and change files", "To save your work"),
+        ("Dateien anlegen und ändern", "Um deine Arbeit zu speichern"),
+    ),
+    declared(
+        "users:read",
+        (
+            "Find people by name",
+            "For example to assign or mention them",
+        ),
+        (
+            "Personen beim Namen finden",
+            "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
+        ),
+    ),
+    declared(
+        "mail:send",
+        ("Send e-mail", "Messages go out through your server"),
+        (
+            "E-Mails senden",
+            "Die Nachrichten gehen über deinen Server hinaus",
+        ),
+    ),
+    declared(
+        "events:emit",
+        (
+            "Tell other apps when something happens",
+            "So they can react to it",
+        ),
+        (
+            "Anderen Apps Bescheid geben, wenn etwas passiert",
+            "Damit sie darauf reagieren können",
+        ),
+    ),
+    declared(
+        "entity:links",
+        (
+            "Link entries to each other",
+            "For example a file with a task",
+        ),
+        (
+            "Einträge miteinander verknüpfen",
+            "Zum Beispiel eine Datei mit einer Aufgabe",
+        ),
+    ),
+    declared(
+        "storage:kv",
+        ("Remember its own settings", "Kept on your server"),
+        (
+            "Eigene Einstellungen speichern",
+            "Bleiben auf deinem Server",
+        ),
+    ),
+    declared(
+        "storage:collections",
+        ("Store its own content", "Kept on your server"),
+        ("Eigene Inhalte speichern", "Bleiben auf deinem Server"),
+    ),
+    declared(
+        SERVICE_IDENTITY_CAPABILITY,
+        (
+            "Act under its own name",
+            "Works even when nobody is signed in",
+        ),
+        (
+            "Unter eigenem Namen handeln",
+            "Arbeitet auch, wenn niemand angemeldet ist",
+        ),
+    ),
+    declared(
+        "acloud:platform/identity",
+        (
+            "Know who is using it",
+            "Your name and groups, so it can greet and address you",
+        ),
+        (
+            "Wissen, wer es benutzt",
+            "Dein Name und deine Gruppen, um dich anzusprechen",
+        ),
+    ),
+    declared(
+        "acloud:platform/authorization",
+        (
+            "Share its entries with people",
+            "Who may see them follows your sharing",
+        ),
+        (
+            "Seine Einträge mit Personen teilen",
+            "Wer sie sieht, richtet sich nach deinen Freigaben",
+        ),
+    ),
+    declared(
+        "acloud:platform/sql",
+        (
+            "Keep its own database",
+            "Kept on your server, apart from other apps",
+        ),
+        (
+            "Eine eigene Datenbank führen",
+            "Bleibt auf deinem Server, getrennt von anderen Apps",
+        ),
+    ),
+    declared(
+        "acloud:platform/config",
+        ("Read its settings", "What an administrator set for it"),
+        (
+            "Seine Einstellungen lesen",
+            "Was die Verwaltung dafür eingestellt hat",
+        ),
+    ),
+    declared(
+        "acloud:platform/events",
+        (
+            "Tell other apps when something happens",
+            "They only hear it when you allow it",
+        ),
+        (
+            "Anderen Apps Bescheid geben, wenn etwas passiert",
+            "Sie hören es nur, wenn du es erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/jobs",
+        (
+            "Work in the background",
+            "For example at a set time, also when nobody has it open",
+        ),
+        (
+            "Im Hintergrund arbeiten",
+            "Zum Beispiel zu festen Zeiten, auch wenn es niemand geöffnet hat",
+        ),
+    ),
+    declared(
+        "acloud:platform/notifications",
+        (
+            "Send you notifications",
+            "Only about things you are allowed to see",
+        ),
+        (
+            "Dir Benachrichtigungen senden",
+            "Nur über Dinge, die du sehen darfst",
+        ),
+    ),
+    declared(
+        "acloud:platform/directory",
+        (
+            "Find people and groups by name",
+            "For example to assign or mention them",
+        ),
+        (
+            "Personen und Gruppen beim Namen finden",
+            "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
+        ),
+    ),
+    declared(
+        "acloud:platform/search",
+        (
+            "Show its content in the search",
+            "Only to people who are allowed to see it",
+        ),
+        (
+            "Seine Inhalte in der Suche zeigen",
+            "Nur für Personen, die sie sehen dürfen",
+        ),
+    ),
+    declared(
+        "acloud:platform/live",
+        ("Update open pages", "So changes appear without reloading"),
+        (
+            "Offene Seiten aktualisieren",
+            "Damit Änderungen ohne Neuladen erscheinen",
+        ),
+    ),
+    declared(
+        "acloud:platform/blobs",
+        (
+            "Keep files of its own",
+            "For example attachments, kept on your server",
+        ),
+        (
+            "Eigene Dateien aufbewahren",
+            "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
+        ),
+    ),
+];

@@ -5,6 +5,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 use crate::access::{ZoneSnapshot, load_zones};
 use crate::error::Result;
 use crate::instance::{APPS_OFF, switched_off};
+use crate::transactions::begin_snapshot;
 
 use super::super::components::ComponentHop;
 
@@ -55,9 +56,7 @@ struct AccountRow {
 
 impl Snapshot {
     pub(super) async fn load(db: &PgPool, accounts: Accounts) -> Result<Self> {
-        let mut tx = db
-            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            .await?;
+        let mut tx = begin_snapshot(db).await?;
         let revision = sqlx::query_scalar("SELECT revision FROM plugin_rights_revision")
             .fetch_one(&mut *tx)
             .await?;

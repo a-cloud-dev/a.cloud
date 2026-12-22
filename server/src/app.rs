@@ -1,4 +1,5 @@
 use laravel::Application;
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::foundation::Host;
 use laravel::inertia;
@@ -7,7 +8,7 @@ use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
 use crate::http::errors;
 use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
-    csp_headers, ensure_zone_access,
+    csp_headers, ensure_zone_access, isolate_plugin_bytes, reload_when_media_changes,
 };
 use crate::{app_key, routes, services};
 
@@ -38,15 +39,17 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, config| {
             let proxies = &config.section::<CloudConfig>().trusted_proxies;
             let _ = middleware.try_trust_proxies(proxies.iter());
+            middleware.replace(EncryptCookies::except([services::store::language::COOKIE]));
             middleware
                 .append(csp_headers)
+                .append(isolate_plugin_bytes)
                 .append(laravel::http::layer(compression()))
                 .append(cache_build_assets)
                 .append(audit_trail_stateless);
-            #[cfg(feature = "component-runtime")]
             middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
                 web.append(ensure_zone_access);
+                web.append(reload_when_media_changes);
                 web.append(inertia::middleware(HandleInertiaRequests));
                 web.append(audit_trail);
             });
@@ -55,13 +58,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_errors(errors::configure)
         .with_ticks(register_ticks)
         .booted(|container| async move { validate(&container).await });
-    #[cfg(feature = "component-runtime")]
-    let builder = services::component_runtime::ComponentRuntime::new().register(builder);
-    builder
+    services::component_runtime::ComponentRuntime::new().register(builder)
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {
-    #[cfg(feature = "component-runtime")]
     ticks
         .every(seconds(1), crate::console::plugin_work)
         .name("plugin-work")

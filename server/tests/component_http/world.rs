@@ -6,7 +6,6 @@ use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::{RegistryPackageEntry, build_acpkg, sha256_hex, sign_bytes};
 use app::support::Account;
-use axum::{Router, routing::get};
 use ed25519_dalek::SigningKey;
 use laravel::Application;
 use laravel::container::Container;
@@ -14,7 +13,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::fixtures::{self, Fixture};
+use crate::component_http::fixtures::{self, Fixture};
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -125,7 +124,7 @@ impl World {
         let (world, digests) = Self::installed().await;
         world.approve_chain(&digests).await;
         let (status, body) = world.activate(&digests).await;
-        assert_eq!(status, 200, "{body}");
+        assert_eq!(status, 302, "{body}");
         (world, digests)
     }
 
@@ -174,12 +173,23 @@ impl World {
             .expect("an audit record")
     }
 
-    pub async fn status(&self) -> Value {
-        let (status, body) = self
-            .admin_send("GET", "/admin/plugins/components", json!({}))
+    pub async fn engine(&self, app: &Application, select: &str) -> Value {
+        let response = app
+            .get(format!("/admin/store?select={select}"))
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
             .await;
-        assert_eq!(status, 200, "{body}");
-        serde_json::from_str(&body).expect("status json")
+        response.assert_ok();
+        response
+            .assert_inertia()
+            .component("admin/Store")
+            .prop("engine")
+            .cloned()
+            .expect("engine props")
+    }
+
+    pub async fn status(&self) -> Value {
+        self.engine(&self.app, "").await["runtime"].clone()
     }
 
     pub async fn revision(&self) -> i64 {
@@ -187,73 +197,66 @@ impl World {
     }
 
     pub async fn install(&self, id: &str, version: &str, fixture: Fixture) -> String {
-        let package = package(id, version, fixture, "", &[]);
-        let (status, body) = self.offer(id, version, &package).await;
+        self.install_asking(id, version, fixture, "").await
+    }
+
+    pub async fn install_asking(
+        &self,
+        id: &str,
+        version: &str,
+        fixture: Fixture,
+        asks: &str,
+    ) -> String {
+        let package = package(id, version, fixture, asks, &[]);
+        let (status, body) = self.submit(id, version, &package).await;
         assert_eq!(status, 200, "{body}");
         let desired = format!("/admin/plugins/{id}/component-desired");
         let (status, body) = self
             .admin_send("PUT", &desired, json!({ "enabled": true }))
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
         sha256_hex(&package)
     }
 
-    pub async fn offer(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
-        let package = package.to_vec();
-        let digest = sha256_hex(&package);
+    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind package server");
-        let url = format!(
-            "http://{}/component.acpkg",
-            listener.local_addr().expect("address")
-        );
+        let url = "https://registry.invalid/component.acpkg";
         let entry: RegistryPackageEntry = serde_json::from_value(json!({
             "id": id, "name": id, "version": version, "runtime": "component",
-            "downloadUrl": url, "sha256": digest,
-            "signatureEd25519": sign_bytes(&package, &signer),
+            "downloadUrl": url, "sha256": sha256_hex(package),
+            "signatureEd25519": sign_bytes(package, &signer),
         }))
         .expect("registry entry");
-        let registry = format!("{id}-{version}-registry");
+        let name = format!("{id}-{version}-registry");
+        let registry = PluginRegistry {
+            id: name.clone(),
+            name,
+            url: url.to_owned(),
+            public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
+            enabled: true,
+            etag: String::new(),
+            cached_index_json: json!({"packages": [entry]}),
+            synced_at: None,
+            sync_error: String::new(),
+        };
         self.app
             .resolve::<Cloud>()
             .await
             .plugins
-            .upsert_registry(&PluginRegistry {
-                id: registry.clone(),
-                name: registry.clone(),
-                url,
-                public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
-                enabled: true,
-                etag: String::new(),
-                cached_index_json: json!([entry]),
-                synced_at: None,
-            })
+            .upsert_registry(&registry)
             .await
             .expect("seed registry");
-        let routes = Router::new().route(
-            "/component.acpkg",
-            get(move || {
-                let bytes = package.clone();
-                async move { bytes }
-            }),
-        );
-        let serving = tokio::spawn(async move { axum::serve(listener, routes).await });
-        let outcome = self.stage(id, &registry).await;
-        serving.abort();
-        outcome
-    }
-
-    async fn stage(&self, id: &str, registry: &str) -> (u16, String) {
-        let trust = format!("/admin/store/registries/{registry}/component-trust");
+        let trust = format!("/admin/store/registries/{}/component-trust", registry.id);
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
-        assert_eq!(status, 204, "{body}");
-        let install = format!("/admin/store/{id}/install");
-        self.admin_send("POST", &install, json!({ "registryId": registry }))
-            .await
+        assert_eq!(status, 302, "{body}");
+        let staged =
+            app::testing::stage_component(&self.app, &registry, &entry, package.to_vec()).await;
+        match staged {
+            Ok(()) => (200, String::new()),
+            Err(reason) => (422, reason),
+        }
     }
 
     pub async fn approval(
@@ -270,7 +273,7 @@ impl World {
         let (status, body) = self
             .admin_send("PUT", "/admin/plugins/components/approvals", edge)
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
 
     pub async fn approve_chain(&self, digests: &Digests) {
@@ -340,7 +343,7 @@ pub fn package(
     );
     let mut all = vec![("component.wasm", component.as_slice())];
     all.extend_from_slice(files);
-    build_acpkg(&manifest, None, &all).expect("build package")
+    build_acpkg(&manifest, &all).expect("build package")
 }
 
 fn seed(id: &str) -> u8 {

@@ -1,5 +1,3 @@
-#![cfg(feature = "component-preview")]
-
 use std::error::Error;
 
 use acloud_plugins::{
@@ -60,7 +58,7 @@ const EVENT_LIST: &[u8] = include_bytes!("fixtures/sdk-c01af24/events.toml");
 fn admit(manifest: &str) -> Result<Result<ComponentAdmission, PluginError>, Box<dyn Error>> {
     let component = wat::parse_str("(component)")?;
     let files: [(&str, &[u8]); 2] = [("component.wasm", &component), ("events.toml", EVENT_LIST)];
-    let bytes = build_acpkg(manifest, None, &files)?;
+    let bytes = build_acpkg(manifest, &files)?;
     let signer = SigningKey::from_bytes(&[3; 32]);
     let key = hex::encode(signer.verifying_key().to_bytes());
     let signature = hex::encode(signer.sign(&bytes).to_bytes());
@@ -91,7 +89,7 @@ fn every_section_the_sdk_writes_is_read() -> Result<(), Box<dyn Error>> {
         manifest.notifications["assigned"]["de"],
         "{title} gehört dir"
     );
-    assert_eq!(manifest.screenshots[0].file, "assets/board.png");
+    assert_eq!(manifest.listing.screenshots[0].file(), "assets/board.png");
     Ok(())
 }
 

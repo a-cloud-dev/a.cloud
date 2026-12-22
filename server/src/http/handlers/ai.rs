@@ -5,7 +5,6 @@ use acloud_api::{
 use acloud_core::Cloud;
 use acloud_mail::web::WebMail;
 use acloud_matrix::Matrix;
-use acloud_plugins::PluginManager;
 use axum::Extension;
 use laravel::http::sse::EventStream;
 use laravel::prelude::*;
@@ -110,7 +109,6 @@ pub async fn chat(
     cloud: Inject<Cloud>,
     webmail: Inject<WebMail>,
     matrix: Inject<Matrix>,
-    plugins: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<Json<AiChatResponse>> {
@@ -123,7 +121,6 @@ pub async fn chat(
         cloud: &cloud,
         webmail: &webmail,
         matrix: &matrix,
-        plugins: &plugins,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };
@@ -139,7 +136,6 @@ pub async fn chat_stream(
     cloud: Inject<Cloud>,
     webmail: Inject<WebMail>,
     matrix: Inject<Matrix>,
-    plugins: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ChatInput>,
 ) -> Result<EventStream> {
@@ -151,7 +147,6 @@ pub async fn chat_stream(
     let cloud = Cloud::clone(&cloud);
     let webmail = WebMail::clone(&webmail);
     let matrix = Matrix::clone(&matrix);
-    let plugins = PluginManager::clone(&plugins);
     Ok(EventStream::channel(async move |sender| {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let runner = async move {
@@ -160,7 +155,6 @@ pub async fn chat_stream(
                 cloud: &cloud,
                 webmail: &webmail,
                 matrix: &matrix,
-                plugins: &plugins,
                 snapshot: &resolved.snapshot,
                 trust: &resolved.trust,
             };
@@ -183,7 +177,6 @@ pub async fn confirm(
     cloud: Inject<Cloud>,
     webmail: Inject<WebMail>,
     matrix: Inject<Matrix>,
-    plugins: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<ConfirmInput>,
 ) -> Result<Json<AiConfirmResponse>> {
@@ -196,7 +189,6 @@ pub async fn confirm(
         cloud: &cloud,
         webmail: &webmail,
         matrix: &matrix,
-        plugins: &plugins,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };
@@ -211,7 +203,6 @@ pub async fn block_action(
     cloud: Inject<Cloud>,
     webmail: Inject<WebMail>,
     matrix: Inject<Matrix>,
-    plugins: Inject<PluginManager>,
     Extension(resolved): Extension<ResolvedZone>,
     Valid(input): Valid<BlockActionInput>,
 ) -> Result<Json<AiBlockActionResponse>> {
@@ -224,7 +215,6 @@ pub async fn block_action(
         cloud: &cloud,
         webmail: &webmail,
         matrix: &matrix,
-        plugins: &plugins,
         snapshot: &resolved.snapshot,
         trust: &resolved.trust,
     };

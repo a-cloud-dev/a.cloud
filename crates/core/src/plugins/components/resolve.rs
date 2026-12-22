@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::held::Held;
 use super::interface::Interface;
 
 pub const MAX_COMPONENT_NODES: usize = 128;
@@ -129,13 +130,21 @@ pub fn resolve_components(
     candidates: &[ComponentCandidate],
     approved: &[ComponentEdge],
 ) -> Result<Graph, ResolveError> {
-    let nodes = index(candidates)?;
+    resolve_keeping(candidates, approved, &Held::default())
+}
+
+pub(super) fn resolve_keeping(
+    candidates: &[ComponentCandidate],
+    approved: &[ComponentEdge],
+    held: &Held,
+) -> Result<Graph, ResolveError> {
+    let nodes = index(candidates, held)?;
     let mut edges = Vec::new();
     for node in nodes.values() {
         let mut imports: Vec<&ComponentImport> = node.candidate.imports.iter().collect();
         imports.sort_by(|a, b| a.interface.cmp(&b.interface));
         for import in imports {
-            edges.extend(bind(&nodes, approved, node, import)?);
+            edges.extend(bind(&nodes, approved, held, node, import)?);
         }
     }
     if edges.len() > MAX_COMPONENT_EDGES {
@@ -154,7 +163,10 @@ pub fn resolve_components(
     Ok(Graph { order, edges })
 }
 
-fn index(candidates: &[ComponentCandidate]) -> Result<BTreeMap<&str, Node<'_>>, ResolveError> {
+fn index<'a>(
+    candidates: &'a [ComponentCandidate],
+    held: &Held,
+) -> Result<BTreeMap<&'a str, Node<'a>>, ResolveError> {
     if candidates.len() > MAX_COMPONENT_NODES {
         return Err(ResolveError::TooManyNodes {
             count: candidates.len(),
@@ -164,7 +176,7 @@ fn index(candidates: &[ComponentCandidate]) -> Result<BTreeMap<&str, Node<'_>>, 
     sorted.sort_by(|a, b| a.artifact.plugin.cmp(&b.artifact.plugin));
     let mut nodes = BTreeMap::new();
     for candidate in sorted {
-        let node = admit(candidate)?;
+        let node = admit(candidate, held)?;
         let plugin = candidate.artifact.plugin.as_str();
         if nodes.insert(plugin, node).is_some() {
             return Err(ResolveError::DuplicatePlugin {
@@ -175,9 +187,9 @@ fn index(candidates: &[ComponentCandidate]) -> Result<BTreeMap<&str, Node<'_>>, 
     Ok(nodes)
 }
 
-fn admit(candidate: &ComponentCandidate) -> Result<Node<'_>, ResolveError> {
+fn admit<'a>(candidate: &'a ComponentCandidate, held: &Held) -> Result<Node<'a>, ResolveError> {
     let plugin = candidate.artifact.plugin.clone();
-    if !candidate.enabled {
+    if !candidate.enabled && !held.has_member(&plugin) {
         return Err(ResolveError::DisabledPlugin { plugin });
     }
     if !candidate.trusted {
@@ -206,6 +218,7 @@ fn admit(candidate: &ComponentCandidate) -> Result<Node<'_>, ResolveError> {
 fn bind(
     nodes: &BTreeMap<&str, Node<'_>>,
     approved: &[ComponentEdge],
+    held: &Held,
     consumer: &Node<'_>,
     import: &ComponentImport,
 ) -> Result<Option<BoundEdge>, ResolveError> {
@@ -216,19 +229,11 @@ fn bind(
             interface: import.interface.clone(),
         });
     };
-    let chosen: BTreeSet<&str> = approved
-        .iter()
-        .filter(|edge| {
-            edge.consumer == own.plugin
-                && edge.consumer_digest == own.digest
-                && edge.interface == import.interface
-                && edge.provider != own.plugin
-                && nodes
-                    .get(edge.provider.as_str())
-                    .is_some_and(|p| p.candidate.artifact.digest == edge.provider_digest)
-        })
-        .map(|edge| edge.provider.as_str())
-        .collect();
+    let named = approved_providers(nodes, approved, own, &import.interface);
+    let (chosen, off): (Vec<&str>, Vec<&str>) = named.into_iter().partition(|provider| {
+        nodes.get(provider).is_some_and(|p| p.candidate.enabled)
+            || held.has_connection(&own.plugin, &import.interface, provider)
+    });
     let usable: Vec<(&ArtifactRef, &str)> = chosen
         .iter()
         .filter_map(|provider| nodes.get(provider))
@@ -251,7 +256,12 @@ fn bind(
         })),
         [] => match chosen.first() {
             Some(provider) => Err(failure(provider)),
-            None if import.required => Err(unbound(nodes, own, &wanted, &import.interface)),
+            None if import.required => Err(match off.first() {
+                Some(provider) => ResolveError::DisabledPlugin {
+                    plugin: (*provider).to_owned(),
+                },
+                None => unbound(nodes, own, &wanted, &import.interface),
+            }),
             None => Ok(None),
         },
         several => Err(ResolveError::AmbiguousProvider {
@@ -260,6 +270,27 @@ fn bind(
             providers: several.iter().map(|(p, _)| p.plugin.clone()).collect(),
         }),
     }
+}
+
+fn approved_providers<'a>(
+    nodes: &BTreeMap<&str, Node<'_>>,
+    approved: &'a [ComponentEdge],
+    own: &ArtifactRef,
+    interface: &str,
+) -> BTreeSet<&'a str> {
+    approved
+        .iter()
+        .filter(|edge| {
+            edge.consumer == own.plugin
+                && edge.consumer_digest == own.digest
+                && edge.interface == interface
+                && edge.provider != own.plugin
+                && nodes
+                    .get(edge.provider.as_str())
+                    .is_some_and(|p| p.candidate.artifact.digest == edge.provider_digest)
+        })
+        .map(|edge| edge.provider.as_str())
+        .collect()
 }
 
 fn best_export<'a>(node: &Node<'a>, wanted: &Interface) -> Option<&'a str> {

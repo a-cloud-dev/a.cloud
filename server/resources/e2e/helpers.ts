@@ -46,7 +46,7 @@ export async function rootFolderId(page: Page): Promise<number> {
   return id
 }
 
-async function xsrf(page: Page): Promise<string> {
+export async function xsrf(page: Page): Promise<string> {
   const cookie = (await page.context().cookies()).find((entry) => entry.name === 'XSRF-TOKEN')
   if (!cookie) throw new Error('no XSRF cookie')
   return decodeURIComponent(cookie.value)

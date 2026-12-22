@@ -1,22 +1,15 @@
-import { describe, expect, test } from 'vitest'
-import { encodeReaction, parseReaction } from './liveSnapshot'
-import { formatCallDuration } from './useCallTimer'
+import { expect, test } from 'vitest'
+import { CALL_LIMITS, readData, writeData } from './liveSnapshot'
 
-describe('liveSnapshot reactions and call duration', () => {
-  test('round-trips a live reaction payload cleanly', () => {
-    const encoded = encodeReaction({ id: 'r1', name: 'Ada', emoji: '🎉', at: 1700000000000 })
-    expect(parseReaction(encoded, 'Ada')).toEqual({ id: 'r1', name: 'Ada', emoji: '🎉', at: 1700000000000 })
-  })
+const bytes = (text: string) => new TextEncoder().encode(text)
 
-  test('rejects malformed or empty reaction payloads', () => {
-    expect(parseReaction(new TextEncoder().encode('{bad json'), 'Ada')).toBeNull()
-    expect(parseReaction(new TextEncoder().encode(JSON.stringify({ id: 'r1', emoji: '   ', at: 1 })), 'Ada')).toBeNull()
-    expect(parseReaction(new TextEncoder().encode(JSON.stringify({ id: 12, emoji: '👍', at: 1 })), 'Ada')).toBeNull()
-  })
+test('data keeps its text and is cut at 2,000 characters when it is written and when it is read', () => {
+  expect(readData(writeData('1', 'Grüße 👋', 5))).toBe('Grüße 👋')
+  expect(CALL_LIMITS.characters).toBe(2000)
+  expect(readData(writeData('1', 'a'.repeat(2001), 5))).toHaveLength(2000)
+  expect(readData(bytes(JSON.stringify({ text: 'a'.repeat(9000) })))).toHaveLength(2000)
+})
 
-  test('formats seconds into MM:SS and H:MM:SS', () => {
-    expect(formatCallDuration(0)).toBe('00:00')
-    expect(formatCallDuration(65)).toBe('01:05')
-    expect(formatCallDuration(3661)).toBe('1:01:01')
-  })
+test('data that is no message is dropped', () => {
+  for (const text of ['', '{', 'null', '[]', '{}', '{"text":5}']) expect(readData(bytes(text))).toBeNull()
 })

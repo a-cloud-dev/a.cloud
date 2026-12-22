@@ -10,9 +10,7 @@ import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { Skeleton } from '@/ui/Skeleton'
 import { EditorHost } from '@/ui/editor/EditorHost'
-import type { EngineAssetOverride } from '@/ui/editor/engine/loader'
 import { EngineSession } from '@/ui/editor/engine/session'
-import type { PluginEditorView } from '@/types/api'
 import { useEngineSession } from '@/ui/hooks/useEngineSession'
 import { useRunWhen } from '@/ui/hooks/useRunWhen'
 import { useSubscription } from '@/ui/hooks/useSubscription'
@@ -61,36 +59,16 @@ function profileOf(editor: OfficeEditorProps): Profile {
   return PROFILES[editor.kind] ?? { kind: 'document', adapter: documentAdapter, format: 'docx' }
 }
 
-function pluginEngineFor(kind: EngineKind, pluginEditors: readonly PluginEditorView[]): EngineAssetOverride | undefined {
-  const matched = pluginEditors.find(
-    (item) => item.mode === 'engine' && item.id === kind && item.access.state === 'available',
-  )
-  if (!matched) return undefined
-  const entry = matched.entry.replace(/^\/+/, '')
-  const dir = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : ''
-  const base = `/plugin-assets/${encodeURIComponent(matched.pluginId)}/${encodeURIComponent(matched.pluginVersion)}`
-  return {
-    workerUrl: `${base}/${entry}`,
-    wasmUrl: `${base}/${dir}acloud_editor_wasm_bg.wasm`,
-  }
-}
-
-async function start(
-  editor: OfficeEditorProps,
-  generation: number,
-  pluginEditors: readonly PluginEditorView[],
-): Promise<{ session: EngineSession; extra: Extra }> {
+async function start(editor: OfficeEditorProps, generation: number): Promise<{ session: EngineSession; extra: Extra }> {
   const revision = generation > 0 ? await latestRevision(editor.file.id) : editor.revision
   const slot = new LinkSlot()
   const port = createBytesPort(editor.file.id, slot.link)
   const profile = profileOf(editor)
-  const engineOverride = pluginEngineFor(profile.kind, pluginEditors)
   const session = await EngineSession.open(
     profile.kind,
     editor.file.name,
     await port.loadModel(),
     editor.kind === 'spreadsheet' || editor.kind === 'pdf' ? [] : await loadFonts(),
-    engineOverride,
   )
   if (editor.kind === 'document') session.setAutocorrect(autocorrectPreferred())
   const controller = new SaveController<Uint8Array, BytesChange>({
@@ -189,10 +167,9 @@ export default function EnginePage({ editor }: { editor: OfficeEditorProps }) {
   const labels = useEditorLabels()
   const t = useT()
   const page = usePage()
-  const pluginEditors = page.props.pluginEditors ?? []
   const isAdmin = page.props.me?.isAdmin ?? false
   const [generation, reopen] = useReducer((count: number) => count + 1, 0)
-  const load = useEngineSession(editor.file.id * 1000 + generation, () => start(editor, generation, pluginEditors))
+  const load = useEngineSession(editor.file.id * 1000 + generation, () => start(editor, generation))
   if (load.kind === 'loading' || load.kind === 'failed' || (load.kind === 'ready' && load.extra.generation !== generation)) {
     const failed = load.kind === 'failed'
     const mark = kindMark(editor.kind)

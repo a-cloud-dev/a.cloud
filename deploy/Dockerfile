@@ -85,6 +85,7 @@ COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates crates
 COPY server server
 COPY xtask xtask
+COPY vendor vendor
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
@@ -99,6 +100,7 @@ COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates crates
 COPY server server
 COPY xtask xtask
+COPY vendor vendor
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
     cargo build --profile ${PROFILE} --locked --package acloud --package acloud-render --package acloud-office --package acloud-extract
 

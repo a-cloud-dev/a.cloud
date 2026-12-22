@@ -1,5 +1,6 @@
 import { useReducer } from 'react'
 import { Icon } from '@/ui/Icon'
+import { lazyView } from '@/ui/lazyView'
 import { SideList, type SideEntry } from '@/ui/SideList'
 import { contactsApi } from '../data/contactsApi'
 import { STARRED } from '../model/display'
@@ -7,10 +8,11 @@ import { addPendingLabel, mergeLabels, removePendingLabel, usePendingLabels } fr
 import { hrefOf, listView } from '../model/route'
 import { useContactActions } from '../state/actions'
 import { refresh, useContacts } from '../state/context'
-import { BookShareDialog } from './BookShareDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { LabelDialog } from './LabelDialog'
 import { BookUserIcon, FileUpIcon, SparklesIcon, StarIcon, TagIcon, UserIcon, UsersIcon } from 'lucide-react'
+
+const BookShareDialog = lazyView(() => import('./BookShareDialog').then((module) => module.BookShareDialog), null)
 
 type Dialog =
   | { kind: 'none' }

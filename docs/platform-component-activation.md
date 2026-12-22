@@ -3,7 +3,9 @@
 `crates/core` stores signed component artifacts, operator approvals, immutable
 deployment generations, capability grants and their audit trail. It does not
 load or run a component. `crates/runtime` runs them, and the server connects the
-two behind the build feature `component-runtime`.
+two. The engine is always part of the server: `serve` starts it, and a server
+that cannot start it stops with `the plugin engine could not start`. With no
+active generation the server runs and plugin calls answer 503.
 
 ## Scope
 
@@ -63,7 +65,9 @@ one does not contain unchanged. A generation that was pruned answers nothing.
 ## Grants
 
 A grant is per scope, plugin, capability and optional exact resource, and
-denies by default. The named digest has to declare it in `capabilities.scopes`,
+denies by default. Only the names in `KNOWN_CAPABILITIES` can be granted or
+count; anything else is refused and shown as not supported, so a name that gains
+a meaning later never inherits an older approval. The named digest has to declare it in `capabilities.scopes`,
 or for `http` in `capabilities.http`, and at lookup the member of the
 generation has to declare it too. Acting without a user needs a grant of
 `service-identity`. The host still applies the user's own permissions.
@@ -87,8 +91,8 @@ The engine starts after boot, stops once on shutdown after running calls end and
 refuses to start again. The active generation is prepared at start and whenever
 a call finds that another one is active, so several server processes may share a
 database. A process never serves an outdated generation: while the active one
-cannot be prepared, calls answer 503, the reason is logged and shown by
-`GET /admin/plugins/components`, and preparation is tried again after 30 seconds.
+cannot be prepared, calls answer 503, the reason is logged and shown on
+the plugin engine page, and preparation is tried again after 30 seconds.
 
 Activation and rollback plan, prepare the exact planned generation, commit by
 revision and only then retire the previous one once its calls have ended.
@@ -97,6 +101,28 @@ Every entry call and every hop asks the core again: live membership, approval,
 account state, network zone rules for the app and plugin, and the disabled apps.
 A database error denies. Scope and tenant are `default`; identity and zone come
 from the verified session.
+
+## Administration
+
+The plugin store (`/admin/store`, tab Plugin engine) is the only control. Its
+data are the Inertia prop `engine`, its actions Inertia visits that redirect
+back. Choosing versions puts `?select=plugin:digest,...` in the address, and the
+server answers with the review: the bindings that are compatible, the plan and
+why it cannot be activated. Permissions and bindings are allowed one at a time
+before activation.
+
+A change against an outdated revision comes back as `errors.revision`, a refused
+generation or an unknown one as `errors.generation`; nothing is applied. Revoking,
+switching a plugin off, distrusting a source, rolling back and an immediate
+cutover ask for confirmation first. Capabilities and interfaces the page does not
+know are shown by their raw name.
+
+The Installed and Catalog tabs name the version that runs and, separately, a
+newer staged one with a link to its review.
+
+Grants are recorded and checked against the manifest. No platform capability
+exists yet, so a grant other than `service-identity` changes nothing a plugin can
+do.
 
 ## HTTP ingress
 
@@ -116,8 +142,10 @@ capabilities yet.
 
 ## Tests
 
+The browser spec needs a built server binary and frontend.
 
 ```sh
 DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud-core --test component_activation
-DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud --features component-runtime --test component_http
+DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud --test component_http
+E2E_REAL=1 pnpm --dir server exec playwright test plugin-engine
 ```

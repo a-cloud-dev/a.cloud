@@ -8,7 +8,7 @@ export function viewerKind(item: Pick<ViewerItem, 'mime' | 'name'>): ViewerKind 
   if (mime === 'application/pdf') return 'pdf'
   if (mime.startsWith('video/')) return 'video'
   if (mime.startsWith('audio/')) return 'audio'
-  if (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') return 'text'
+  if (mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml' || /\.(tex|ltx|bib)$/i.test(name)) return 'text'
   return 'none'
 }
 

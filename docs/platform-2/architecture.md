@@ -55,8 +55,9 @@ A binding names where its provider runs: embedded, or an authenticated remote no
 
 | Part | State |
 | --- | --- |
-| Signed component admission, versioned generations, graph activation and rollback | Behind the feature `component-runtime` |
-| Broker, reused workloads, invocation context, HTTP ingress | Behind the feature `component-runtime` |
+| Signed component admission, versioned generations, graph activation and rollback | Implemented, always built in |
+| Broker, reused workloads, invocation context, HTTP ingress | Implemented, always built in |
+| Administration page for the engine | Implemented |
 | Platform capabilities as WIT | Not implemented |
 | Remote placement | Not implemented |
 | Removal of the JSON host in `crates/plugins` | Not started |

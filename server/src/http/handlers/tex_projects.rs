@@ -1,12 +1,9 @@
 use acloud_api::{
-    CreateTexProjectResponse, ResourceAccess, TexPresenceResponse, TexProjectTemplate,
-    TexProjectView,
+    CreateTexProjectResponse, TexPresenceResponse, TexProjectTemplate, TexProjectView,
 };
 use acloud_core::files::Target;
 use acloud_core::iam::catalogue::{OFFICE_EDIT, OFFICE_VIEW};
 use acloud_core::{Cloud, Error};
-use acloud_plugins::PluginManager;
-use axum::Extension;
 use laravel::prelude::*;
 
 use super::tex_presence;
@@ -15,7 +12,6 @@ use super::tex_project_tree::{
     revisions, segments, view,
 };
 use super::tex_templates::template;
-use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::support::Account;
 
@@ -64,28 +60,11 @@ pub struct PresenceInput {
     line: u32,
 }
 
-pub(super) fn require_plugin(manager: &PluginManager, zone: &ResolvedZone) -> Result<()> {
-    let available = manager
-        .active_editors(&zone.snapshot, &zone.trust)
-        .into_iter()
-        .any(|editor| {
-            editor.plugin_id == "tex" && matches!(editor.access, ResourceAccess::Available)
-        });
-    if available {
-        Ok(())
-    } else {
-        Err(laravel::abort(404).into())
-    }
-}
-
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<NewProject>,
 ) -> Result<Json<CreateTexProjectResponse>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let name = input.name.trim();
     if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
@@ -126,10 +105,7 @@ pub async fn show(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;
@@ -147,11 +123,8 @@ pub async fn add(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<AddProjectFile>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     let parts = segments(&input.path).ok_or_else(|| Failure::invalid("path", "invalid_path"))?;
@@ -172,11 +145,8 @@ pub async fn rename(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<RenameProjectFile>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     if input.path == "main.tex" || input.next_path == "main.tex" {
@@ -217,11 +187,8 @@ pub async fn destroy(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<ProjectPathInput>,
 ) -> Result<Json<TexProjectView>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let project = require_editable_project(&cloud, user, id).await?;
     if input.path == "main.tex" {
@@ -241,11 +208,8 @@ pub async fn presence(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<i64>,
     cloud: Inject<Cloud>,
-    manager: Inject<PluginManager>,
-    Extension(zone): Extension<ResolvedZone>,
     Valid(input): Valid<PresenceInput>,
 ) -> Result<Json<TexPresenceResponse>> {
-    require_plugin(&manager, &zone)?;
     let user = account.user.id;
     let entry = cloud.files.find(user, id).await?;
     cloud.iam.require(user, OFFICE_VIEW, resource(id)).await?;

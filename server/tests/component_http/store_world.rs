@@ -1,0 +1,314 @@
+use std::collections::HashMap;
+use std::io::Cursor;
+use std::sync::{Arc, RwLock};
+
+use acloud_plugins::sdk::build_signed_registry_index;
+use acloud_plugins::{build_acpkg, sign_bytes};
+use axum::Router;
+use axum::extract::State;
+use axum::http::{StatusCode, Uri};
+use axum::response::{IntoResponse, Redirect, Response};
+use ed25519_dalek::SigningKey;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::world::World;
+
+pub const REGISTRY: &str = "fixtures";
+pub const ICON: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#345"/></svg>"##;
+
+type Files = Arc<RwLock<HashMap<String, Vec<u8>>>>;
+
+pub struct Release {
+    pub id: &'static str,
+    pub version: &'static str,
+    pub fixture: Fixture,
+    pub scopes: &'static str,
+    pub assets: Vec<(&'static str, Vec<u8>)>,
+}
+
+pub fn release(id: &'static str, version: &'static str, fixture: Fixture) -> Release {
+    Release {
+        id,
+        version,
+        fixture,
+        scopes: r#""files:read""#,
+        assets: vec![("assets/icon.svg", ICON.to_vec())],
+    }
+}
+
+pub fn picture(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    image::DynamicImage::new_rgb8(width, height)
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("png");
+    bytes.into_inner()
+}
+
+impl Release {
+    pub fn package(&self) -> Vec<u8> {
+        let Self {
+            id,
+            version,
+            scopes,
+            ..
+        } = self;
+        let mut manifest = format!(
+            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\n\
+             entry = \"component.wasm\"\ncategory = \"tools\"\nauthor = \"Unknown Maker\"\n"
+        );
+        for (path, _) in &self.assets {
+            if path.ends_with("icon.svg") {
+                manifest.push_str(&format!("icon = \"{path}\"\n"));
+            }
+        }
+        manifest.push_str(&format!(
+            "[names]\nen = \"App {id}\"\nde = \"Programm {id}\"\n"
+        ));
+        manifest.push_str(&format!("[capabilities]\nscopes = [{scopes}]\n"));
+        for (path, _) in &self.assets {
+            if path.ends_with(".png") {
+                manifest.push_str(&format!(
+                    "[[screenshots]]\nfile = \"{path}\"\n[screenshots.alt]\nen = \"A screen\"\n"
+                ));
+            }
+        }
+        let component = fixtures::build(self.fixture).expect("build the guest component");
+        let mut files: Vec<(&str, &[u8])> = vec![("component.wasm", &component)];
+        files.extend(
+            self.assets
+                .iter()
+                .map(|(path, bytes)| (*path, bytes.as_slice())),
+        );
+        build_acpkg(&manifest, &files).expect("build package")
+    }
+}
+
+pub struct Shelf {
+    pub url: String,
+    pub files: Files,
+    signer: SigningKey,
+    serving: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Shelf {
+    fn drop(&mut self) {
+        self.serving.abort();
+    }
+}
+
+const MOVED_TO: &[u8] = b"moved-to:";
+
+async fn serve(State(files): State<Files>, uri: Uri) -> Response {
+    match files.read().expect("files").get(uri.path()) {
+        Some(bytes) => match bytes.strip_prefix(MOVED_TO) {
+            Some(target) => Redirect::temporary(&String::from_utf8_lossy(target)).into_response(),
+            None => bytes.clone().into_response(),
+        },
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+impl Shelf {
+    pub async fn open() -> Self {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind registry");
+        let url = format!("http://{}", listener.local_addr().expect("address"));
+        let files = Files::default();
+        let router = Router::new().fallback(serve).with_state(files.clone());
+        let serving = tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        Self {
+            url,
+            files,
+            signer: SigningKey::from_bytes(&[42; 32]),
+            serving,
+        }
+    }
+
+    pub fn key(&self) -> String {
+        hex::encode(self.signer.verifying_key().to_bytes())
+    }
+
+    pub fn put(&self, path: &str, bytes: Vec<u8>) {
+        self.files
+            .write()
+            .expect("files")
+            .insert(path.to_owned(), bytes);
+    }
+
+    pub fn publish(&self, releases: &[Release]) {
+        let mut packages = Vec::new();
+        for release in releases {
+            let name = format!("{}-{}.acpkg", release.id, release.version);
+            packages.push((name, release.package()));
+            for (asset, content) in &release.assets {
+                let path = format!("/{}/{}/{asset}", release.id, release.version);
+                self.put(&path, content.clone());
+            }
+        }
+        self.publish_packages(&packages);
+    }
+
+    pub fn redirect(&self, path: &str, target: &str) {
+        self.put(path, [MOVED_TO, target.as_bytes()].concat());
+    }
+
+    pub fn publish_packages(&self, built: &[(String, Vec<u8>)]) {
+        self.publish_packages_at(&self.url, built);
+    }
+
+    pub fn publish_packages_at(&self, base: &str, built: &[(String, Vec<u8>)]) {
+        let dir = tempfile::tempdir().expect("package folder");
+        let mut packages = Vec::new();
+        for (name, bytes) in built {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).expect("write package");
+            packages.push(path);
+            self.put(&format!("/{name}"), bytes.clone());
+        }
+        let (_, index, _) = build_signed_registry_index("Fixtures", base, &packages, &self.signer)
+            .expect("signed index");
+        self.sign(index);
+    }
+
+    fn sign(&self, index: String) {
+        let signature = sign_bytes(index.as_bytes(), &self.signer);
+        self.put("/index.json.sig", signature.into_bytes());
+        self.put("/index.json", index.into_bytes());
+    }
+}
+
+impl World {
+    pub async fn subscribe(&self, shelf: &Shelf) {
+        let (status, body) = self
+            .admin_send(
+                "POST",
+                "/admin/store/registries",
+                json!({
+                    "name": "Fixtures",
+                    "url": format!("{}/index.json", shelf.url),
+                    "publicKeyEd25519": shelf.key(),
+                }),
+            )
+            .await;
+        assert_eq!(status, 200, "{body}");
+        let trust = format!("/admin/store/registries/{REGISTRY}/component-trust");
+        let (status, body) = self
+            .admin_send("PUT", &trust, json!({ "trusted": true }))
+            .await;
+        assert_eq!(status, 302, "{body}");
+    }
+
+    pub async fn sync(&self) -> Value {
+        let path = format!("/admin/store/registries/{REGISTRY}/sync");
+        let (status, body) = self.admin_send("POST", &path, json!({})).await;
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str(&body).expect("store view")
+    }
+
+    pub async fn page(&self, path: &str, component: &str, prop: &str) -> Value {
+        let response = self
+            .app
+            .get(path)
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
+            .await;
+        response.assert_ok();
+        response
+            .assert_inertia()
+            .component(component)
+            .prop(prop)
+            .cloned()
+            .expect("page props")
+    }
+
+    pub async fn offer(&self, id: &str) -> Value {
+        let path = format!("/store/apps/{id}?install=true");
+        self.page(&path, "store/App", "app").await["offer"].clone()
+    }
+
+    pub async fn take(&self, id: &str, request: Value) -> (u16, String) {
+        let path = format!("/store/apps/{id}/install");
+        self.admin_send("POST", &path, request).await
+    }
+
+    pub async fn take_offer(&self, id: &str) {
+        let offer = self.offer(id).await;
+        assert_eq!(offer["blocked"], Value::Null, "{offer}");
+        let (status, body) = self.take(id, confirming(&offer)).await;
+        assert_eq!(status, 302, "{body}");
+    }
+
+    pub async fn traces(&self) -> (Value, usize) {
+        let cloud = self.app.resolve::<acloud_core::Cloud>().await;
+        let plugins = &cloud.plugins;
+        let inventory = plugins.component_inventory().await.expect("inventory");
+        let grants = plugins.component_grants("default").await.expect("grants");
+        let approvals = plugins
+            .component_approvals("default")
+            .await
+            .expect("approvals");
+        let rows = json!({
+            "plugins": plugins.list_plugins().await.expect("plugins").len(),
+            "artifacts": inventory.len(),
+            "grants": grants.len(),
+            "approvals": approvals.len(),
+            "revision": plugins.component_revision("default").await.expect("revision"),
+        });
+        (rows, count_files(&self.database.blob_directory()))
+    }
+}
+
+pub fn edges(view: &Value) -> Value {
+    view["connections"]
+        .as_array()
+        .expect("connections")
+        .iter()
+        .map(|connection| connection["edge"].clone())
+        .collect()
+}
+
+pub fn wanted(version: &Value) -> Vec<Value> {
+    version["permissions"]
+        .as_array()
+        .expect("permissions")
+        .iter()
+        .map(|view| view["permission"].clone())
+        .collect()
+}
+
+pub fn confirming(offer: &Value) -> Value {
+    let each = |list: &str, part: &str| -> Vec<Value> {
+        offer[list]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|view| view[part].clone())
+            .collect()
+    };
+    json!({
+        "registryId": offer["registryId"],
+        "sha256": offer["sha256"],
+        "expectedRevision": offer["revision"],
+        "permissions": each("permissions", "permission"),
+        "connections": each("connections", "edge"),
+        "choices": [],
+        "turnOn": offer["turnsOn"],
+    })
+}
+
+fn count_files(folder: &std::path::Path) -> usize {
+    std::fs::read_dir(folder).map_or(0, |entries| {
+        entries
+            .flatten()
+            .map(|entry| {
+                let path = entry.path();
+                if path.is_dir() { count_files(&path) } else { 1 }
+            })
+            .sum()
+    })
+}

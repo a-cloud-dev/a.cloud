@@ -16,6 +16,7 @@ acloud-core = { path = "crates/core" }
 acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
+acloud-ical = { path = "crates/ical" }
 acloud-mail = { path = "crates/mail" }
 acloud-matrix = { path = "crates/matrix" }
 acloud-mcp = { path = "crates/mcp" }
@@ -82,6 +83,30 @@ debug = false
 opt-level = 3
 
 [profile.dev.package.blowfish]
+opt-level = 3
+
+[profile.dev.package.brotli]
+opt-level = 3
+
+[profile.dev.package.xtask]
+opt-level = 3
+
+[profile.dev.package.brotli-decompressor]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.num-bigint-dig]
 opt-level = 3
 
 [patch.crates-io]

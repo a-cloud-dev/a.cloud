@@ -4,9 +4,10 @@ mod calls_enabled;
 mod compression;
 mod csp;
 mod inertia;
+mod page_media;
+mod plugin_bytes;
 mod precompressed;
 mod recording;
-#[cfg(feature = "component-runtime")]
 mod settlement;
 pub mod zone;
 
@@ -16,9 +17,9 @@ pub use calls_enabled::ensure_calls;
 pub use compression::compression;
 pub use csp::{cache_build_assets, csp_headers};
 pub use inertia::HandleInertiaRequests;
+pub use page_media::{needs_media, reload_when_media_changes};
+pub use plugin_bytes::isolate_plugin_bytes;
 pub use recording::{audit_trail, audit_trail_stateless};
-#[cfg(feature = "component-runtime")]
 pub(crate) use settlement::settle;
-#[cfg(feature = "component-runtime")]
 pub use settlement::settle_rights;
 pub use zone::ensure_zone_access;

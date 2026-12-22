@@ -1,9 +1,7 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-#[path = "support/chat.rs"]
-mod chat;
-mod support;
-
+use crate::chat;
+use crate::support;
 use std::time::Duration;
 
 use acloud_core::files::{Condition, Put};

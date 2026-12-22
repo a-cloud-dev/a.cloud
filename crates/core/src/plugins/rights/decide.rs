@@ -34,6 +34,7 @@ pub enum Verdict<T> {
 
 pub(super) const NOT_ACTIVE: &str = "the plugin is not active";
 pub(super) const NO_BINDING: &str = "no approved binding";
+pub const PROVIDER_OFF: &str = "unavailable: the provider is switched off";
 pub(super) const NO_ACCOUNT: &str = "the account does not exist";
 
 #[derive(Clone, Copy)]

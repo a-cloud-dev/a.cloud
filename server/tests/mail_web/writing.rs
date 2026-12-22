@@ -4,7 +4,7 @@ use laravel::http::client::Attachment;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::world::{fields, send_as, setup, stored};
+use crate::mail_web::world::{fields, send_as, setup, stored};
 
 async fn text_of(cloud: &Cloud, message: &MailboxMessage) -> String {
     String::from_utf8_lossy(&cloud.mail.raw(&message.blob).await.expect("raw")).to_lowercase()

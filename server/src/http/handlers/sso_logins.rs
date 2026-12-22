@@ -7,7 +7,6 @@ use laravel::inertia;
 use laravel::prelude::*;
 
 use crate::http::Result;
-#[cfg(feature = "component-runtime")]
 use crate::http::middleware::settle;
 use crate::identity::challenge::{self, PendingLogin, PendingSso};
 use crate::identity::login::{self, Arrival, ERROR_KEY, PENDING_LINK_KEY, SignIn};
@@ -77,7 +76,6 @@ pub async fn callback(
         .links
         .resolve(&provider, &claims, linking)
         .await?;
-    #[cfg(feature = "component-runtime")]
     settle(&cloud).await?;
     match resolution {
         Resolution::SignedIn { .. } if linking.is_some() => {

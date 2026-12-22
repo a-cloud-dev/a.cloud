@@ -5,9 +5,9 @@ use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
 use serde_json::{Value, json};
 
-use crate::fixtures::Fixture;
+use super::fixtures::Fixture;
+use super::world::{self, World};
 use crate::support;
-use crate::world::{self, World};
 
 const BUSY: &str = "worker-busy";
 const LISTENER: &str = "worker-listener";
@@ -23,13 +23,13 @@ const KEEPS_PAGES: &str = "[capabilities]\nscopes = [\"acloud:platform/identity\
 
 async fn install(world: &World, id: &str, fixture: Fixture, sections: &str) -> String {
     let package = world::package(id, "1.0.0", fixture, sections, &[]);
-    let (status, body) = world.offer(id, "1.0.0", &package).await;
+    let (status, body) = world.submit(id, "1.0.0", &package).await;
     assert_eq!(status, 200, "{body}");
     let desired = format!("/admin/plugins/{id}/component-desired");
     let (status, body) = world
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     acloud_plugins::sha256_hex(&package)
 }
 
@@ -52,7 +52,7 @@ async fn hear_removals(world: &World, digest: &str, approved: bool) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
 }
 
 async fn invocation(world: &World, plugin: &str, digest: &str, principal: Principal) -> Invocation {
@@ -127,7 +127,7 @@ async fn hanging_work_of_one_plugin_does_not_hold_up_another() {
     assert_eq!(status, 422, "a subscription needs approval: {body}");
     hear_removals(&world, &listener, true).await;
     let (status, body) = activate(&world, &members).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
 
     enqueue(&world, BUSY, &busy, "1", 50).await;
     tick(&world).await;
@@ -156,7 +156,7 @@ async fn a_handler_calls_a_peer_only_over_an_approved_connection_and_as_no_perso
     let edge = ((CALLER, caller.as_str()), (VAULT, vault.as_str()));
     world.approval(edge.0, VAULT_INTERFACE, edge.1, true).await;
     let (status, body) = activate(&world, &members).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
     for interface in ["identity", "authorization"] {
         let body = json!({
             "plugin": VAULT, "digest": vault,
@@ -165,7 +165,7 @@ async fn a_handler_calls_a_peer_only_over_an_approved_connection_and_as_no_perso
         let (status, body) = world
             .admin_send("PUT", "/admin/plugins/components/grants", body)
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
     let cloud = world.app.resolve::<Cloud>().await;
     let owner = Principal::User(world.member.user.id);

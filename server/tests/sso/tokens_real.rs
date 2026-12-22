@@ -8,7 +8,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::keycloak::{ISSUER, now};
+use crate::sso::keycloak::{ISSUER, now};
 
 async fn keycloak_id_token(client: &str, secret: &str, user: &str) -> String {
     let answer: Value = reqwest::Client::new()
@@ -72,7 +72,7 @@ fn payload_with_other_subject(token: &str) -> String {
     )
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
 async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: Application) {
     let oidc = Oidc::new(NetworkPolicy {
@@ -89,7 +89,7 @@ async fn a_genuine_keycloak_token_validates_against_the_published_key_set(_app: 
     assert_eq!(claims["groups"].as_array().map(Vec::len), Some(2));
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
 async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are_wrong(
     _app: Application,
@@ -137,7 +137,7 @@ async fn real_keycloak_tokens_fail_when_audience_issuer_payload_or_algorithm_are
     }
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 #[ignore = "needs Keycloak: docker compose -f server/tests/keycloak/compose.yml up -d"]
 async fn a_real_keycloak_token_is_refused_after_it_expires(_app: Application) {
     let oidc = Oidc::new(NetworkPolicy {

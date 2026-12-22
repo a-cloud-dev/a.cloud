@@ -1,6 +1,6 @@
 use laravel::testing::prelude::*;
 
-use crate::world::{FRONT, World};
+use crate::component_http::world::{FRONT, World};
 
 fn path(rest: &str) -> String {
     format!("/plugins/{FRONT}/api/{rest}")

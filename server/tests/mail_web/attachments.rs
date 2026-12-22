@@ -5,7 +5,7 @@ use bytes::Bytes;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{send_as, setup, stored};
+use crate::mail_web::world::{send_as, setup, stored};
 
 async fn put_file(cloud: &Cloud, user: i64, name: &str, body: &str) -> i64 {
     let blob = cloud
@@ -90,7 +90,7 @@ async fn formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pic
     );
     let form = [(
         "fields",
-        crate::world::fields(
+        crate::mail_web::world::fields(
             "alice@here.example",
             "bob@here.example",
             json!({ "body": "Hi **bold** ![logo](inline:1)" }),
@@ -114,7 +114,7 @@ async fn formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pic
     let shown = page.text();
     assert!(shown.contains("?inline=1") && !shown.contains("cid:inline1"));
     let wrong = laravel::http::client::Attachment::from_data(b"<script>".to_vec(), "x.html");
-    let bad = crate::world::fields("alice@here.example", "bob@here.example", json!({}));
+    let bad = crate::mail_web::world::fields("alice@here.example", "bob@here.example", json!({}));
     app.post("/mail/send")
         .acting_as(&s.alice)
         .attach("inline[]", wrong)

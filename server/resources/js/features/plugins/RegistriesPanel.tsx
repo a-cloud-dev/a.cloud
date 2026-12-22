@@ -1,10 +1,11 @@
 import { useReducer } from 'react'
 import { PlusIcon, RefreshCwIcon } from 'lucide-react'
-import type { PluginRegistryView, PluginStoreView } from '@/types/api'
+import type { PluginRegistryView } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { TextField } from '@/ui/Fields'
 import { StatusChip } from '@/ui/kit'
@@ -15,7 +16,6 @@ type Props = {
   syncingId: string | null
   onAdded: (created: PluginRegistryView) => void
   onSync: (registryId: string) => void
-  onSynced?: (store: PluginStoreView) => void
 }
 
 type FormState = {
@@ -23,9 +23,12 @@ type FormState = {
   url: string
   key: string
   saving: boolean
+  unreachable: PluginRegistryView | null
 }
 
-const EMPTY: FormState = { name: '', url: '', key: '', saving: false }
+const REGISTRY_KEY = /^[0-9a-fA-F]{64}$/
+
+const EMPTY: FormState = { name: '', url: '', key: '', saving: false, unreachable: null }
 
 function merge(state: FormState, patch: Partial<FormState>): FormState {
   return { ...state, ...patch }
@@ -37,16 +40,20 @@ export function RegistriesPanel({ registries, syncingId, onAdded, onSync }: Prop
 
   const addRegistry = async () => {
     if (!form.name.trim() || !form.url.trim()) return
+    if (!REGISTRY_KEY.test(form.key.trim())) {
+      notifyError(t('admin.store.registryKeyRequired'))
+      return
+    }
     patch({ saving: true })
     try {
       const created = await call<PluginRegistryView>('post', '/admin/store/registries', {
         name: form.name.trim(),
         url: form.url.trim(),
-        publicKeyEd25519: form.key.trim() || null,
+        publicKeyEd25519: form.key.trim(),
       })
-      patch(EMPTY)
+      patch({ ...EMPTY, unreachable: created.syncError === null ? null : created })
       onAdded(created)
-      notify(t('admin.store.registryAdded'))
+      if (created.syncError === null) notify(t('admin.store.registryAdded'))
     } catch {
       patch({ saving: false })
       notifyError(t('admin.store.saveFailed'))
@@ -56,6 +63,11 @@ export function RegistriesPanel({ registries, syncingId, onAdded, onSync }: Prop
   return (
     <Card title={t('admin.store.registries')} description={t('admin.store.registriesBody')}>
       <div className="flex flex-col gap-4">
+        {form.unreachable === null || registries.some((found) => found.id === form.unreachable?.id && found.syncedAt !== null) ? null : (
+          <Callout tone="danger" title={t('admin.store.registryUnreachable', { name: form.unreachable.name })}>
+            <p className="break-words font-mono text-xs">{form.unreachable.syncError}</p>
+          </Callout>
+        )}
         {registries.map((reg) => (
           <Frame key={reg.id} className="p-3">
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">

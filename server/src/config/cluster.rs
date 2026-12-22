@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::sync::RwLock;
 
 use acloud_core::S3Config;
@@ -54,8 +53,6 @@ pub struct ClusterConfig {
     pub s3_force_path_style: bool,
     #[env("EVENT_BUS_URL")]
     pub event_bus_url: Option<String>,
-    #[env("ACLOUD_PLUGIN_WORKERS")]
-    pub plugin_workers: Option<String>,
 }
 
 impl ClusterConfig {
@@ -109,23 +106,6 @@ impl ClusterConfig {
             secret_key: self.s3_secret_key.clone().unwrap_or_default(),
             force_path_style: self.s3_force_path_style,
         })
-    }
-
-    pub fn plugin_worker_map(&self) -> BTreeMap<String, String> {
-        let mut out = BTreeMap::new();
-        let Some(raw) = self.plugin_workers.as_deref() else {
-            return out;
-        };
-        for pair in raw.split(',') {
-            if let Some((zone, url)) = pair.split_once('=') {
-                let z = zone.trim().to_ascii_lowercase();
-                let u = url.trim().to_owned();
-                if !z.is_empty() && (u.starts_with("http://") || u.starts_with("https://")) {
-                    out.insert(z, u);
-                }
-            }
-        }
-        out
     }
 
     pub fn problems(&self) -> Vec<String> {

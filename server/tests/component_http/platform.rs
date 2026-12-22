@@ -1,11 +1,11 @@
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::fixtures::Fixture;
-use crate::world::{self, World};
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::world::{self, World};
 
 const NOTES: &str = "notes";
-const INTERFACES: [&str; 5] = ["identity", "authorization", "sql", "config", "log"];
+const INTERFACES: [&str; 4] = ["identity", "authorization", "sql", "config"];
 const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
 const SECOND: &str = include_str!("../fixtures/components/sql/0002_done.sql");
 const BROKEN: &str = include_str!("../fixtures/components/sql/broken.sql");
@@ -33,13 +33,13 @@ async fn release(world: &World, version: &str, extra: &str, migrations: &[&str])
         .map(|(path, sql)| (path.as_str(), sql.as_bytes()))
         .collect();
     let package = world::package(NOTES, version, Fixture::Notes, &sections(extra), &files);
-    let (status, body) = world.offer(NOTES, version, &package).await;
+    let (status, body) = world.submit(NOTES, version, &package).await;
     assert_eq!(status, 200, "{body}");
     let desired = format!("/admin/plugins/{NOTES}/component-desired");
     let (status, body) = world
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     acloud_plugins::sha256_hex(&package)
 }
 
@@ -61,12 +61,12 @@ async fn grant(world: &World, digest: &str, interface: &str, granted: bool) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/grants", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
 }
 
 async fn served(world: &World, digest: &str, migrations: &[&str]) {
     let (status, body) = switch(world, digest).await;
-    assert_eq!(status, 200, "{body} {migrations:?}");
+    assert_eq!(status, 302, "{body} {migrations:?}");
     for interface in INTERFACES {
         grant(world, digest, interface, true).await;
     }
@@ -94,19 +94,15 @@ async fn add(world: &World, title: &str) -> (u16, String) {
 }
 
 async fn plan(world: &World, digest: &str) -> Value {
-    let body = json!({ "artifacts": [{ "plugin": NOTES, "digest": digest }] });
-    let (status, body) = world
-        .admin_send("POST", "/admin/plugins/components/plan", body)
-        .await;
-    assert_eq!(status, 200, "{body}");
-    serde_json::from_str::<Value>(&body).expect("plan json")["migrations"].clone()
+    let engine = world.engine(&world.app, &format!("{NOTES}:{digest}")).await;
+    engine["review"]["plan"]["migrations"].clone()
 }
 
 async fn assert_settings_apply(world: &World) {
     let settings = format!("/admin/plugins/{NOTES}/component-settings");
     let written = json!({ "name": "greeting", "value": "good day" });
     let (status, body) = world.admin_send("PUT", &settings, written.clone()).await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     assert_eq!(
         get(world, "notes").await,
         (200, "good day:\"lamp\"".to_owned())
@@ -133,7 +129,7 @@ async fn a_guest_uses_the_platform_over_http() {
         json!([{ "plugin": NOTES, "number": 1, "name": "step" }])
     );
     let (status, body) = switch(&world, &digest).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
     assert_eq!(plan(&world, &digest).await, json!([]));
     assert_eq!(get(&world, "whoami").await, (403, "denied".to_owned()));
 
@@ -187,7 +183,7 @@ async fn an_older_version_returns_only_when_the_schema_allows_it() {
 
         let (status, body) = world.rollback(1).await;
 
-        assert_eq!(status, if allowed { 200 } else { 409 }, "{body}");
+        assert_eq!(status, if allowed { 302 } else { 409 }, "{body}");
         assert_eq!(get(&world, "notes").await.0, 200);
     }
 }
@@ -196,11 +192,11 @@ async fn an_older_version_returns_only_when_the_schema_allows_it() {
 async fn a_package_is_refused_when_its_manifest_or_migrations_are_wrong() {
     let world = World::new().await;
     let unlisted = world::package(NOTES, "1.0.0", Fixture::Notes, "", &[]);
-    let (status, body) = world.offer(NOTES, "1.0.0", &unlisted).await;
+    let (status, body) = world.submit(NOTES, "1.0.0", &unlisted).await;
     assert_eq!(status, 422, "{body}");
 
     let files: [(&str, &[u8]); 1] = [("migrations/0001_step.sql", b"GRANT ALL ON notes TO PUBLIC")];
     let dangerous = world::package(NOTES, "1.0.1", Fixture::Notes, &sections(""), &files);
-    let (status, body) = world.offer(NOTES, "1.0.1", &dangerous).await;
+    let (status, body) = world.submit(NOTES, "1.0.1", &dangerous).await;
     assert_eq!(status, 422, "{body}");
 }

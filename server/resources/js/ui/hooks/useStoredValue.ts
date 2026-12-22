@@ -24,6 +24,10 @@ export function browserLanguage(): string {
   return navigator.language
 }
 
+export function writeCookie(name: string, value: string): void {
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`
+}
+
 export function setDocumentLanguage(code: string): void {
   document.documentElement.lang = code
 }

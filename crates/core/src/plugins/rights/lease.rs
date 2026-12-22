@@ -7,6 +7,7 @@ use sqlx::postgres::PgListener;
 use tokio::sync::oneshot;
 
 use crate::error::Result;
+use crate::transactions::begin;
 
 use super::snapshot::{Accounts, Snapshot};
 use super::{HEARTBEAT, LEASE, LEAVE, TRUSTED};
@@ -130,7 +131,7 @@ impl Keeper {
     }
 
     async fn confirm(&self, revision: i64, next: Option<Arc<Held>>) -> Result<()> {
-        let mut tx = self.db.begin().await?;
+        let mut tx = begin(&self.db).await?;
         let confirmed = sqlx::query("UPDATE plugin_rights_nodes SET revision = $2 WHERE node = $1")
             .bind(&self.node)
             .bind(revision)

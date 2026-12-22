@@ -12,7 +12,7 @@ const KEY: AppKey<'static> = AppKey {
     value: "base64:test-key-for-the-backup-tests",
     from_environment: true,
 };
-const BLOBS: &str = "acloud:platform/blobs";
+const BLOBS: &str = "files:read";
 const TABLES: [&str; 13] = [
     "plugins",
     "plugin_component_authorities",

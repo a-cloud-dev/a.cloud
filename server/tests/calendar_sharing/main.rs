@@ -1,11 +1,10 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
+use crate::support;
 mod books;
 mod invites;
 mod notices;
 mod roles;
-#[path = "../support/mod.rs"]
-mod support;
 
 use acloud_core::Cloud;
 use acloud_core::identity::AuditFilter;

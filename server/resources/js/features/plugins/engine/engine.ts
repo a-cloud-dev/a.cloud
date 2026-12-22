@@ -1,0 +1,111 @@
+import type { MessageKey } from '@/i18n'
+import type { ComponentArtifactView, ComponentEngineView, ComponentGrantView, ComponentRequestView, ComponentVersionView } from '@/types/api'
+
+export type Selection = Readonly<Record<string, string>>
+
+export type EnginePlugin = { id: string; name: string; enabled: boolean; versions: ComponentVersionView[] }
+
+export type VersionState = 'active' | 'installed' | 'disabled' | 'untrusted'
+
+export type Change = { kind: 'added' | 'removed' | 'replaced'; plugin: string }
+
+export type Requirement = ComponentRequestView & { plugin: string; digest: string; granted: boolean }
+
+export type Failure = { kind: 'conflict' | 'refused' | 'other'; reason: string | null }
+
+const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
+  ['http', 'admin.engine.cap.http'],
+  ['files:read', 'admin.engine.cap.filesRead'],
+  ['files:write', 'admin.engine.cap.filesWrite'],
+  ['users:read', 'admin.engine.cap.usersRead'],
+  ['mail:send', 'admin.engine.cap.mailSend'],
+  ['events:emit', 'admin.engine.cap.eventsEmit'],
+  ['entity:links', 'admin.engine.cap.entityLinks'],
+  ['storage:kv', 'admin.engine.cap.storageKv'],
+  ['storage:collections', 'admin.engine.cap.storageCollections'],
+  ['service-identity', 'admin.engine.cap.serviceIdentity'],
+  ['acloud:platform/identity', 'admin.engine.cap.platformIdentity'],
+  ['acloud:platform/authorization', 'admin.engine.cap.platformAuthorization'],
+  ['acloud:platform/sql', 'admin.engine.cap.platformSql'],
+  ['acloud:platform/config', 'admin.engine.cap.platformConfig'],
+  ['acloud:platform/events', 'admin.engine.cap.platformEvents'],
+  ['acloud:platform/jobs', 'admin.engine.cap.platformJobs'],
+  ['acloud:platform/notifications', 'admin.engine.cap.platformNotifications'],
+  ['acloud:platform/directory', 'admin.engine.cap.platformDirectory'],
+  ['acloud:platform/search', 'admin.engine.cap.platformSearch'],
+  ['acloud:platform/live', 'admin.engine.cap.platformLive'],
+  ['acloud:platform/blobs', 'admin.engine.cap.platformBlobs'],
+])
+
+export const capabilityMessage = (capability: string): MessageKey => CAPABILITIES.get(capability) ?? 'admin.engine.cap.unknown'
+
+export const shortDigest = (digest: string): string => digest.slice(0, 12)
+
+export function groupPlugins(versions: readonly ComponentVersionView[]): EnginePlugin[] {
+  const ids = [...new Set(versions.map((version) => version.plugin))]
+  return ids.map((id) => {
+    const own = versions.filter((version) => version.plugin === id)
+    const latest = own[own.length - 1]
+    return { id, name: latest?.name ?? id, enabled: latest?.enabled ?? false, versions: own }
+  })
+}
+
+export function versionState(version: ComponentVersionView, active: readonly ComponentArtifactView[]): VersionState {
+  if (!version.trusted) return 'untrusted'
+  if (!version.enabled) return 'disabled'
+  return active.some((member) => member.plugin === version.plugin && member.digest === version.digest) ? 'active' : 'installed'
+}
+
+const toSelection = (members: readonly ComponentArtifactView[]): Selection => Object.fromEntries(members.map((member) => [member.plugin, member.digest]))
+
+export const initialSelection = (engine: ComponentEngineView): Selection => toSelection(engine.review?.selection ?? engine.runtime?.active?.order ?? [])
+
+export function select(selection: Selection, plugin: string, digest: string): Selection {
+  const others = Object.entries(selection).filter(([id]) => id !== plugin)
+  return Object.fromEntries(digest === '' ? others : [...others, [plugin, digest]])
+}
+
+export const encodeSelection = (selection: Selection): string =>
+  Object.entries(selection)
+    .map(([plugin, digest]) => `${plugin}:${digest}`)
+    .sort()
+    .join(',')
+
+export const matchesReview = (selection: Selection, engine: ComponentEngineView): boolean =>
+  engine.review !== null && encodeSelection(selection) === encodeSelection(toSelection(engine.review.selection))
+
+export function changes(active: readonly ComponentArtifactView[], next: readonly ComponentArtifactView[]): Change[] {
+  const before = toSelection(active)
+  const after = toSelection(next)
+  const added = next.filter((member) => before[member.plugin] === undefined)
+  const replaced = next.filter((member) => before[member.plugin] !== undefined && before[member.plugin] !== member.digest)
+  const removed = active.filter((member) => after[member.plugin] === undefined)
+  return [
+    ...added.map((member): Change => ({ kind: 'added', plugin: member.plugin })),
+    ...replaced.map((member): Change => ({ kind: 'replaced', plugin: member.plugin })),
+    ...removed.map((member): Change => ({ kind: 'removed', plugin: member.plugin })),
+  ]
+}
+
+export const coveringGrant = (grants: readonly ComponentGrantView[], plugin: string, request: ComponentRequestView): ComponentGrantView | undefined =>
+  grants.find((grant) => grant.plugin === plugin && grant.capability === request.capability && grant.resource === request.resource) ??
+  grants.find((grant) => grant.plugin === plugin && grant.capability === request.capability && grant.resource === null)
+
+export function requirements(engine: ComponentEngineView): Requirement[] {
+  return (engine.review?.selection ?? []).flatMap((member) => {
+    const version = engine.versions.find((found) => found.plugin === member.plugin && found.digest === member.digest)
+    return (version?.requests ?? []).map((request) => ({
+      ...request,
+      plugin: member.plugin,
+      digest: member.digest,
+      granted: request.supported && coveringGrant(engine.grants, member.plugin, request) !== undefined,
+    }))
+  })
+}
+
+export function failureOf(errors: Readonly<Record<string, string>>): Failure | null {
+  if (errors.revision !== undefined) return { kind: 'conflict', reason: null }
+  if (errors.generation !== undefined) return { kind: 'refused', reason: errors.generation }
+  const reason = Object.values(errors)[0]
+  return reason === undefined ? null : { kind: 'other', reason }
+}

@@ -29,6 +29,7 @@ type TitleProps = {
   children: ReactNode
   size?: 'base' | 'md' | 'lg' | 'xl'
   live?: boolean
+  level?: 'h1' | 'h2'
   className?: string
 }
 
@@ -39,10 +40,10 @@ const TITLE_SIZE = {
   xl: 'text-xl font-semibold tracking-tight',
 }
 
-export function PageTitle({ children, size = 'xl', live, className }: TitleProps) {
+export function PageTitle({ children, size = 'xl', live, level: Level = 'h1', className }: TitleProps) {
   return (
-    <h1 data-slot="page-title" aria-live={live ? 'polite' : undefined} className={cn(TITLE_SIZE[size], className)}>
+    <Level data-slot="page-title" aria-live={live ? 'polite' : undefined} className={cn(TITLE_SIZE[size], className)}>
       {children}
-    </h1>
+    </Level>
   )
 }

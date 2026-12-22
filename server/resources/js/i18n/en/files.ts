@@ -1,13 +1,4 @@
 export const enFiles = {
-  'files.new.tex': 'New TeX project',
-  'files.tex.title': 'New TeX project',
-  'files.tex.name': 'Project name',
-  'files.tex.template': 'Template',
-  'files.tex.blank': 'Blank',
-  'files.tex.article': 'Article',
-  'files.tex.journal': 'Journal (two columns)',
-  'files.tex.thesis': 'Thesis (report)',
-  'files.tex.path': 'Creates Drive/TeX/{name}/main.tex.',
   'files.new': 'New',
   'files.new.folder': 'New folder',
   'files.new.upload': 'File upload',

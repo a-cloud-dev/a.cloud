@@ -13,6 +13,12 @@ struct Release {
     needs_store: bool,
 }
 
+fn declares_sql(manifest: &Value) -> bool {
+    manifest["capabilities"]["scopes"]
+        .as_array()
+        .is_some_and(|scopes| scopes.iter().any(|scope| scope == INTERFACE))
+}
+
 impl SqlHost {
     async fn release(&self, plugin: &str, digest: &str) -> CapabilityResult<Release> {
         let rows: Vec<(i64, String, String)> = sqlx::query_as(
@@ -32,10 +38,7 @@ impl SqlHost {
         .bind(digest)
         .fetch_one(&self.inner.admin)
         .await?;
-        let declares_sql = manifest["capabilities"]["scopes"]
-            .as_array()
-            .is_some_and(|scopes| scopes.iter().any(|scope| scope == INTERFACE));
-        let needs_store = declares_sql || !rows.is_empty();
+        let needs_store = declares_sql(&manifest) || !rows.is_empty();
         let migrations = rows
             .into_iter()
             .map(|(number, name, statements)| Migration {
@@ -61,6 +64,25 @@ impl SqlHost {
         let mut connection = self.inner.admin.acquire().await?;
         let waiting = pending(&mut connection, plugin, &release.migrations).await?;
         Ok(waiting.into_iter().cloned().collect())
+    }
+
+    pub async fn prepare_package(
+        &self,
+        plugin: &str,
+        manifest: &Value,
+        migrations: &[Migration],
+    ) -> CapabilityResult<()> {
+        let has_store: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM plugin_sql_schemas WHERE plugin_id = $1)",
+        )
+        .bind(plugin)
+        .fetch_one(&self.inner.admin)
+        .await?;
+        if !has_store && !declares_sql(manifest) && migrations.is_empty() {
+            return Ok(());
+        }
+        let compatible_from = manifest["database"]["compatible_from"].as_i64();
+        self.upgrade(plugin, migrations, compatible_from).await
     }
 
     pub async fn prepare_release(&self, plugin: &str, digest: &str) -> CapabilityResult<()> {

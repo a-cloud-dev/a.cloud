@@ -4,8 +4,9 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 
 | Path | Owns | May depend on |
 | --- | --- | --- |
-| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | nothing of ours |
+| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | `ical` |
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
+| `crates/ical` | Reading and writing iCalendar and vCard: the lossless property tree and the contact fields read from it. Pure functions on text with fixed limits, also built for `wasm32-wasip2`. No HTTP, no database, no clock. | nothing of ours |
 | `crates/dav` | WebDAV under `/remote.php` | `core` |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary and the code that runs it | `sandbox` |
 | `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | nothing of ours |
@@ -32,7 +33,7 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/mail` | The mail protocols: receiving SMTP, submission, IMAP, delivery to other servers. Speaks to hostile input, so limits everywhere. No HTTP, no SQL. | `core` |
 | `crates/mail/fuzz` | cargo-fuzz targets for the SMTP and IMAP parsing paths, run on nightly and outside the workspace | `mail` |
 | `crates/matrix` | Matrix client-server API under `/_matrix` for chat, on Ruma types | `core` |
-| `crates/plugins` | Signed `.acpkg` packages, Ed25519 verification, Wasmtime AOT runtime, HTTP sidecar adapter, capability guard, registry sync | `core`, `api` |
+| `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `core`, `api` |
 | `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `matrix`, `mcp`, `office`, `plugins`, `render`, `platform`, `runtime`, `tex-compiler` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |

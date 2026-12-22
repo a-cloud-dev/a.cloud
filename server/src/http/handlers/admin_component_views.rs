@@ -8,7 +8,9 @@ use acloud_core::plugins::{
 };
 
 use crate::http::Failure;
-use crate::services::component_runtime::{PendingMigration, RuntimeFailure, SchemaFailure, Status};
+use crate::services::component_runtime::{
+    PROVIDER_OFF, PendingMigration, RuntimeFailure, SchemaFailure, Status,
+};
 
 pub(super) fn plan(plan: ComponentPlan, pending: Vec<PendingMigration>) -> ComponentPlanView {
     ComponentPlanView {
@@ -87,13 +89,15 @@ fn edge(edge: BoundEdge) -> ComponentEdgeView {
 pub(super) fn component_failure(error: ComponentError) -> Failure {
     match error {
         ComponentError::Resolve(problem) => Failure::invalid("generation", problem.to_string()),
-        conflict @ (ComponentError::Conflict { .. } | ComponentError::ForeignPublisher { .. }) => {
-            Failure::from(laravel::abort_with(409, conflict.to_string()))
+        ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
+        foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused) => {
+            Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
-        ComponentError::UnknownArtifact { .. } | ComponentError::UnknownGeneration { .. } => {
-            Failure::from(laravel::abort(404))
+        unknown @ (ComponentError::UnknownArtifact { .. }
+        | ComponentError::UnknownGeneration { .. }) => {
+            Failure::invalid("generation", unknown.to_string())
         }
-        refused @ ComponentError::NotDeclared => {
+        refused @ (ComponentError::NotDeclared | ComponentError::UnsupportedCapability { .. }) => {
             Failure::invalid("capability", refused.to_string())
         }
         ComponentError::Core(error) => error.into(),
@@ -114,6 +118,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             tracing::error!(%error, "cannot prepare a component generation");
             return Failure::invalid("generation", "cannot be prepared");
         }
+        RuntimeFailure::Call(Engine::Denied(ref reason)) if reason == PROVIDER_OFF => 503,
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
         RuntimeFailure::Call(Engine::Deadline) => 504,
         RuntimeFailure::Call(

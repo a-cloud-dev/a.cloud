@@ -1,18 +1,18 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::World;
+use super::world::World;
 
 const PLUGIN: &str = "sdk-probe";
 
 async fn activate(world: &World, package: &[u8]) {
-    let (status, body) = world.offer(PLUGIN, "0.1.0", package).await;
+    let (status, body) = world.submit(PLUGIN, "0.1.0", package).await;
     assert_eq!(status, 200, "{body}");
     let desired = format!("/admin/plugins/{PLUGIN}/component-desired");
     let (status, body) = world
         .admin_send("PUT", &desired, json!({ "enabled": true }))
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let body = json!({
         "consumer": PLUGIN, "consumerDigest": acloud_plugins::sha256_hex(package),
         "source": PLUGIN, "name": "note-added", "approved": true,
@@ -20,13 +20,13 @@ async fn activate(world: &World, package: &[u8]) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let artifacts = json!([{ "plugin": PLUGIN, "digest": acloud_plugins::sha256_hex(package) }]);
     let body = json!({ "artifacts": artifacts, "expectedRevision": world.revision().await });
     let (status, body) = world
         .admin_send("POST", "/admin/plugins/components/activate", body)
         .await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
 }
 
 async fn grant_all(world: &World, package: &[u8]) {
@@ -39,7 +39,7 @@ async fn grant_all(world: &World, package: &[u8]) {
         let (status, body) = world
             .admin_send("PUT", "/admin/plugins/components/grants", body)
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
 }
 

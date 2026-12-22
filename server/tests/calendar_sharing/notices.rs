@@ -58,18 +58,6 @@ fn last(found: &[(String, String)]) -> Option<&str> {
     found.last().map(|item| item.0.as_str())
 }
 
-async fn links(app: &Application, user: i64) -> Vec<String> {
-    let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .notifications
-        .list(user, 50)
-        .await
-        .expect("list")
-        .into_iter()
-        .filter_map(|notice| notice.href)
-        .collect()
-}
-
 #[laravel::test(app = support::app)]
 async fn an_invitation_reaches_the_invitee_and_nobody_else(app: Application) {
     let scene = scene(&app).await;

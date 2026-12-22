@@ -6,12 +6,11 @@ pub mod account_totp;
 pub mod address_books;
 pub mod admin;
 pub mod admin_ai;
+pub mod admin_apps;
 pub mod admin_audit;
-#[cfg(feature = "component-runtime")]
+mod admin_component_engine;
 pub mod admin_component_settings;
-#[cfg(feature = "component-runtime")]
 mod admin_component_views;
-#[cfg(feature = "component-runtime")]
 pub mod admin_components;
 pub mod admin_health;
 pub mod admin_invitations;
@@ -25,8 +24,6 @@ pub mod admin_security;
 pub mod admin_settings;
 pub mod admin_sso;
 pub mod admin_store;
-#[cfg(feature = "component-runtime")]
-mod admin_store_components;
 pub mod admin_store_registry;
 pub mod admin_store_views;
 pub mod admin_users;
@@ -109,10 +106,7 @@ pub mod office_bytes;
 pub mod office_creations;
 pub mod office_editors;
 pub mod passkey_logins;
-#[cfg(feature = "component-runtime")]
 pub mod plugin_api;
-pub mod plugin_editor;
-pub mod plugin_runtime;
 pub mod profile;
 pub mod project_dashboard;
 pub mod project_issues;
@@ -140,6 +134,8 @@ pub mod sso_backchannel;
 pub mod sso_links;
 pub mod sso_logins;
 pub mod starred_files;
+pub mod store;
+pub mod store_install;
 pub mod team_folder_groups;
 pub mod team_folders;
 pub mod tex_compile;

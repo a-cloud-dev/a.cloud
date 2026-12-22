@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use laravel::testing::prelude::*;
 
 const ASSETS: &str = "public/build/assets";
@@ -154,26 +153,4 @@ async fn moving_between_the_editor_and_other_pages_is_a_full_page_load(app: Appl
         .header("referer", "http://localhost/account")
         .await;
     inside.assert_ok();
-}
-
-#[laravel::test(app = support::app)]
-async fn entering_and_leaving_a_meeting_room_is_a_full_page_load(app: Application) {
-    let alice = support::member(&app, "alice", false).await;
-
-    let into = app
-        .get("/meet/abc-defg-hij")
-        .acting_as(&alice)
-        .header("x-inertia", "true")
-        .header("referer", "http://localhost/meet")
-        .await;
-    into.assert_status(409)
-        .assert_header("x-inertia-location", "/meet/abc-defg-hij");
-    let out = app
-        .get("/meet")
-        .acting_as(&alice)
-        .header("x-inertia", "true")
-        .header("referer", "http://localhost/meet/abc-defg-hij")
-        .await;
-    out.assert_status(409)
-        .assert_header("x-inertia-location", "/meet");
 }

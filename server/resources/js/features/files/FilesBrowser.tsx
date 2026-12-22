@@ -96,7 +96,6 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     setParams,
     selectAll: (ids) => (cursor === null ? dispatchSelection({ type: 'selectAll', ordered: ids }) : selectEverything()),
     clear: () => dispatchSelection({ type: 'clear' }),
-    pluginEditors: page.props.pluginEditors ?? [],
   }
   const connect = useConnect()
   const actionContext = { view, inFolder: parentId !== null }

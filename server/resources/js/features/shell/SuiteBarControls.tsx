@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react'
 import { PanelRightIcon, SparklesIcon } from 'lucide-react'
-import { APPS, pluginSwitcherApps, visibleApps } from '@/apps/registry'
+import { APPS, visibleApps } from '@/apps/registry'
 import { AppIcon } from '@/apps/icons'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
@@ -39,7 +39,6 @@ export function SuiteBarControls({ current }: { current: string }) {
         ),
       }
     }),
-    ...pluginSwitcherApps(props.pluginApps, props.access),
   ]
   return (
     <>

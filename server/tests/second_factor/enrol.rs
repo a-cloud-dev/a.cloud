@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::helpers::{code_for, enrol};
+use crate::second_factor::helpers::{code_for, enrol};
 use crate::support;
 
 #[laravel::test(app = support::app)]
@@ -9,7 +9,7 @@ async fn an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_re
     app: Application,
 ) {
     let account = support::member(&app, "alice", false).await;
-    let login = crate::helpers::password_login(&app, "alice").await;
+    let login = crate::second_factor::helpers::password_login(&app, "alice").await;
     let setup = app
         .post("/account/security/totp")
         .with_cookies_from(&login)
@@ -36,7 +36,7 @@ async fn an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_re
         .json(json!({ "code": "000000" }))
         .await
         .assert_status(422);
-    let cloud = crate::helpers::cloud(&app).await;
+    let cloud = crate::second_factor::helpers::cloud(&app).await;
     assert!(
         !cloud
             .identity
@@ -73,7 +73,7 @@ async fn an_authenticator_needs_a_valid_code_before_it_counts_and_returns_ten_re
 async fn the_secret_is_stored_encrypted_and_never_shown_again(app: Application) {
     let account = support::member(&app, "alice", false).await;
     let enrolled = enrol(&app, &account).await;
-    let cloud = crate::helpers::cloud(&app).await;
+    let cloud = crate::second_factor::helpers::cloud(&app).await;
 
     let state = cloud
         .identity

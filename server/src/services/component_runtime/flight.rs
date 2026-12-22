@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use acloud_core::capabilities::{CapabilityError, SettingValue};
-use acloud_core::plugins::{ArtifactRef, ComponentPlan, DEFAULT_COMPONENT_SCOPE};
+use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Status, Switch};
+use super::install::AppInstall;
 use super::platform::PendingMigration;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
@@ -53,18 +54,21 @@ impl Flight {
             .map_err(|_| RuntimeFailure::Stopped)?
     }
 
-    pub(crate) async fn plan(
+    pub(crate) async fn install(
         &self,
-        artifacts: &[ArtifactRef],
-    ) -> Result<(ComponentPlan, Vec<PendingMigration>), RuntimeFailure> {
-        let plan = self
-            .engine
-            .cloud
-            .plugins
-            .plan_component_generation(DEFAULT_COMPONENT_SCOPE, artifacts)
-            .await?;
-        let pending = self.engine.services.pending(&plan.graph.order).await?;
-        Ok((plan, pending))
+        install: AppInstall,
+    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+        let flight = self.clone();
+        tokio::spawn(async move { flight.engine.install_app(install).await })
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn pending(
+        &self,
+        order: &[ArtifactRef],
+    ) -> Result<Vec<PendingMigration>, RuntimeFailure> {
+        Ok(self.engine.services.pending(order).await?)
     }
 
     pub(crate) async fn configure(

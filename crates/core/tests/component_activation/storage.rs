@@ -32,8 +32,21 @@ async fn blobs_of_retained_generations_survive_the_sweep(db: PgPool) -> TestResu
     let used = world.live_blob(1, "base").await?.ok_or("base missing")?;
     let unused = world.stage(spec("spare")).await?;
     let spare = blake3::hash(b"spare@1.0.0").to_hex().to_string();
-    assert!(world.plugins.delete_plugin("base").await.is_err());
-    assert!(world.plugins.delete_plugin(&unused.plugin).await?);
+    assert!(
+        world
+            .plugins
+            .uninstall_component("base", None)
+            .await
+            .is_err()
+    );
+    world
+        .plugins
+        .set_component_desired_enabled(&unused.plugin, false, None)
+        .await?;
+    world
+        .plugins
+        .uninstall_component(&unused.plugin, None)
+        .await?;
     sweep(&world).await?;
     assert!(world.cloud.blobs.path(&used)?.exists());
     assert!(!world.cloud.blobs.path(&spare)?.exists());

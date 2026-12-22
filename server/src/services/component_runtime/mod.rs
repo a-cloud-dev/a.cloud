@@ -11,14 +11,17 @@ mod failure;
 mod flight;
 mod generations;
 mod headers;
+mod install;
 mod platform;
 mod wire;
 mod work;
 
+pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
+pub(crate) use install::{AppInstall, Code};
 pub(crate) use platform::{PendingMigration, SchemaFailure};
 pub(crate) use wire::{HttpReply, HttpRequest};
 

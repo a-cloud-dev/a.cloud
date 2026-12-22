@@ -1,6 +1,8 @@
-#[cfg(feature = "component-runtime")]
 use std::future::Future;
 
+use acloud_core::Cloud;
+use acloud_core::plugins::{ComponentArtifact, ComponentStaging, PluginRegistry};
+use acloud_plugins::RegistryPackageEntry;
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
@@ -24,7 +26,6 @@ pub fn configure() -> ApplicationBuilder {
         ])
 }
 
-#[cfg(feature = "component-runtime")]
 pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
         let cloud = container.resolve::<acloud_core::Cloud>().await?;
@@ -36,7 +37,6 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
     })
 }
 
-#[cfg(feature = "component-runtime")]
 pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
     app.resolve::<crate::services::component_runtime::ComponentRuntime>()
         .await
@@ -44,7 +44,6 @@ pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
         .await
 }
 
-#[cfg(feature = "component-runtime")]
 pub async fn serve_with_component_runtime<T>(
     app: &Application,
     serve_and_drain: impl Future<Output = laravel::Result<T>>,
@@ -54,4 +53,49 @@ pub async fn serve_with_component_runtime<T>(
         .await
         .run(app, serve_and_drain)
         .await
+}
+
+pub async fn stage_component(
+    app: &Application,
+    registry: &PluginRegistry,
+    entry: &RegistryPackageEntry,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    let cloud = app.resolve::<Cloud>().await;
+    let authority = registry.public_key_ed25519.to_ascii_lowercase();
+    let package = crate::services::store::package::admit(bytes, entry, authority)
+        .await
+        .map_err(|error| error.to_string())?;
+    let component = package.component;
+    let (imports, exports) = component.interfaces?;
+    let code = Ok::<_, std::io::Error>(component.code);
+    let stored = cloud
+        .blobs
+        .store(futures_util::stream::iter([code]), None)
+        .await
+        .map_err(|error| error.to_string())?;
+    let manifest = serde_json::to_value(&package.manifest).map_err(|e| e.to_string())?;
+    let staging = ComponentStaging {
+        artifact: ComponentArtifact {
+            plugin_id: &package.manifest.id,
+            version: &package.manifest.version,
+            digest: &component.digest,
+            blob_hash: &stored.hash,
+            authority: &component.authority,
+        },
+        manifest: &manifest,
+        imports: &imports,
+        exports: &exports,
+        migrations: &component.migrations,
+        registry_id: Some(&registry.id),
+        actor: None,
+    };
+    let is_admitted = cloud
+        .plugins
+        .stage_component_artifact(&staging)
+        .await
+        .map_err(|error| error.to_string())?;
+    is_admitted
+        .then_some(())
+        .ok_or_else(|| "the artifact was not admitted".to_owned())
 }

@@ -16,38 +16,20 @@
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
 "PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
 "PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
-"GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView", access = "admin" }
-"GET /admin/store/{id}" = { returns = "PluginDetailView (installed plugin details, grants, config values and zone policy)", access = "admin" }
-"POST /admin/store/{id}/install" = { input = "InstallPluginRequest", returns = "PluginCatalogItemView (newly installed plugin)", access = "admin" }
-"POST /admin/store/upload" = { returns = "PluginCatalogItemView (uploaded and verified .acpkg plugin)", access = "admin" }
+"GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
+"GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
+"GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }
+"GET /admin/apps/{id}" = { page = "admin/App", props = "app: AdminAppView", access = "admin" }
 "POST /admin/store/registries" = { input = "CreateRegistryRequest", returns = "PluginRegistryView (added plugin registry)", access = "admin" }
 "POST /admin/store/registries/{id}/sync" = { returns = "PluginStoreView (synced plugin store snapshot)", access = "admin" }
-"PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "204 after updating component registry trust", access = "admin" }
-"PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "204 after updating desired component state", access = "admin" }
-"GET /admin/plugins/components" = { returns = "ComponentRuntimeView", access = "admin" }
-"PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "204 after approving or revoking one edge", access = "admin" }
-"PUT /admin/plugins/components/grants" = { input = "{plugin, digest, capability, resource?: string, granted: boolean}", returns = "204 after granting or revoking a declared capability", access = "admin" }
-"PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "204 after writing one instance setting of a component plugin", access = "admin" }
-"POST /admin/plugins/components/plan" = { input = "{artifacts: {plugin, digest}[]}", returns = "ComponentPlanView", access = "admin" }
-"POST /admin/plugins/components/activate" = { input = "{artifacts, expectedRevision: number, cutover?: drain | revoke}", returns = "ComponentGenerationView", access = "admin" }
-"POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "ComponentGenerationView", access = "admin" }
-"GET /admin/store/catalog/{id}/readme" = { returns = "String (cached catalog plugin README markdown)", access = "admin" }
-"PUT /admin/plugins/{id}/enabled" = { input = "TogglePluginRequest", returns = "PluginCatalogItemView (toggled plugin state)", access = "admin" }
-"PUT /admin/plugins/{id}/config" = { input = "UpdatePluginConfigRequest", returns = "PluginDetailView (updated plugin config and zone exposure policy)", access = "admin" }
-"POST /admin/plugins/{id}/test" = { returns = "PluginTestConnectionResponse (plugin health and connectivity probe)", access = "admin" }
-"DELETE /admin/plugins/{id}" = { returns = "boolean ok status after uninstalling a plugin", access = "admin" }
-"GET /apps/{plugin}" = { page = "plugins/App", props = "plugin: PluginCatalogItemView, path: string", access = "session" }
-"GET /apps/{plugin}/{*path}" = { page = "plugins/App", props = "plugin: PluginCatalogItemView, path: string", access = "session" }
-"POST /plugins/{plugin}/action" = { input = "PluginActionRequest", returns = "PluginActionResponse (result of invoking a plugin action)", access = "session" }
-"GET /plugins/slots" = { returns = "PluginSlotsResponse (?target= active plugin UI slots evaluated against the caller's network zone)", access = "session" }
-"GET /plugins/links" = { returns = "PluginEntityLinksResponse (?targetKind=&targetIds= materialized plugin entity badges evaluated against the caller's network zone)", access = "session" }
-"GET /files/mounts" = { returns = "PluginMountsResponse (virtual plugin drive mounts available to the signed-in user and network zone)", access = "session" }
-"GET /files/{id}/edit/{plugin}" = { page = "plugins/Editor", props = "view: PluginEditorPageView", access = "session" }
-"PUT /files/{id}/plugin-bytes" = { returns = "FileEntry (updated file entry saved from a filetype editor plugin)", access = "session" }
-"POST /plugins/{plugin}/webhooks/{hook}" = { returns = "PluginActionResponse (inbound webhook dispatch result)", access = "public" }
-"GET /p/{plugin}/{*path}" = { page = "plugins/Public", props = "plugin: PluginCatalogItemView, path: string, data: unknown", access = "public" }
-"POST /p/{plugin}/{*path}" = { returns = "PluginActionResponse (public plugin form or route submission result)", access = "public" }
-"GET /plugin-assets/{plugin}/{version}/{*file}" = { returns = "immutable plugin UI asset with sandbox CSP", access = "public" }
+"PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin" }
+"PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
+"PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
+"PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
+"PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
+"PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
+"POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
+"POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
 "GET /files" = { page = "files/Folder", props = "folder: FileEntry, crumbs: Crumb[], entries: EntryPage (the home folder); ?sort&dir&kind&people&modified&after&select", access = "session" }
 "GET /files/home" = { page = "files/Home", props = "home: FilesHome", access = "session" }
 "GET /files/folders/{id}" = { page = "files/Folder", props = "folder: FileEntry, crumbs: Crumb[], entries: EntryPage; ?sort&dir&kind&people&modified&after; ?select=<entry id> marks that entry selected in the list (the web reads it from the url)", access = "session" }
@@ -124,6 +106,10 @@ me = "Me | null"
 instance = "InstanceInfo"
 
 [visits]
+"POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
+"PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
+"DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
+"POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin" }
 "POST /setup" = { input = "SetupRequest", access = "guest" }
 "POST /login" = { input = "LoginRequest", access = "guest" }
 "POST /logout" = { access = "session" }
@@ -171,13 +157,13 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
-"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", access = "session" }
-"GET /files/{id}/tex-project" = { output = "TexProjectView", access = "session" }
-"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", access = "session" }
-"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", access = "session" }
-"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", access = "session" }
-"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", access = "session" }
-"POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", access = "session" }
+"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
+"GET /files/{id}/tex-project" = { output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
+"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
+"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
+"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
+"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
+"POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
@@ -447,6 +433,7 @@ instance = "InstanceInfo"
 "POST /admin/search/backfill" = { output = "SearchSettings; starts the backfill of all existing files, pages, issues, events, contacts, mail and chat messages unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
 
 [streams]
+"GET /store/artwork/{sha256}" = { returns = "a stored picture or video of an app under a sandboxing policy, with byte ranges", access = "admin", caller = "images and video of the store pages" }
 "POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session" }
 "GET /avatars/{id}" = { output = "image/png; any signed-in person; private, revalidated; 404 when the person has no picture", access = "session" }
 "GET /account/export.zip" = { output = "a zip download of the profile, settings, contacts, calendars and the list of files; the signed-in person only; three per hour", access = "session" }

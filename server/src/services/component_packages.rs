@@ -1,17 +1,9 @@
-use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::capabilities::sql::{Migration, check_migrations};
-use acloud_core::plugins::{
-    ComponentArtifact, ComponentError, ComponentImport, ComponentStaging, InstalledPlugin,
-    PluginRegistry,
-};
-use acloud_plugins::package::{ComponentAdmission, verify_component_package};
-use acloud_plugins::{PluginError, PluginManifest, RegistryPackageEntry};
+use acloud_core::plugins::{ComponentError, ComponentImport};
+use acloud_plugins::package::ComponentAdmission;
+use acloud_plugins::{PluginError, PluginManifest};
 use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
-use bytes::Bytes;
-use futures_util::stream;
-
-pub(crate) struct TrustedAuthority(String);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StagingError {
@@ -29,122 +21,7 @@ impl From<acloud_core::Error> for StagingError {
     }
 }
 
-pub(crate) async fn trusted_authority(
-    cloud: &Cloud,
-    registry: &PluginRegistry,
-) -> Result<TrustedAuthority, StagingError> {
-    let candidate = registry.public_key_ed25519.trim().to_ascii_lowercase();
-    if !registry.enabled
-        || candidate.len() != 64
-        || !candidate.bytes().all(|b| b.is_ascii_hexdigit())
-        || !cloud
-            .plugins
-            .is_component_authority_trusted(&candidate)
-            .await?
-    {
-        return Err(denied(
-            "component registry signing authority is not trusted",
-        ));
-    }
-    Ok(TrustedAuthority(candidate))
-}
-
-pub(crate) async fn stage_registry_package(
-    cloud: &Cloud,
-    registry: &PluginRegistry,
-    entry: &RegistryPackageEntry,
-    authority: &TrustedAuthority,
-    actor: i64,
-    bytes: &[u8],
-) -> Result<InstalledPlugin, StagingError> {
-    require_staging(registry, entry, authority)?;
-    let authority = authority.0.as_str();
-    let admitted =
-        verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
-    let manifest = admitted.manifest();
-    require_selected(manifest, entry)?;
-    let manifest_json = document(manifest)?;
-    let (imports, exports) = interfaces(admitted.component(), manifest).await?;
-    let migrations = migrations(manifest, &admitted)?;
-    let blob_hash = store_component(cloud, admitted.component()).await?;
-    let is_staged = cloud
-        .plugins
-        .stage_component_artifact(&ComponentStaging {
-            artifact: ComponentArtifact {
-                plugin_id: &manifest.id,
-                version: &manifest.version,
-                digest: admitted.sha256(),
-                blob_hash: &blob_hash,
-                authority,
-            },
-            manifest: &manifest_json,
-            imports: &imports,
-            exports: &exports,
-            migrations: &migrations,
-            registry_id: Some(&registry.id),
-            actor: Some(actor),
-        })
-        .await?;
-    if !is_staged {
-        return Err(denied("component admission is no longer authorized"));
-    }
-    cloud
-        .plugins
-        .get_plugin(&manifest.id)
-        .await?
-        .ok_or_else(|| PluginError::NotFound(manifest.id.clone()).into())
-}
-
-fn require_staging(
-    registry: &PluginRegistry,
-    entry: &RegistryPackageEntry,
-    authority: &TrustedAuthority,
-) -> Result<(), StagingError> {
-    let is_authorized = entry.runtime == "component"
-        && registry.enabled
-        && registry
-            .public_key_ed25519
-            .trim()
-            .eq_ignore_ascii_case(&authority.0);
-    if is_authorized {
-        Ok(())
-    } else {
-        Err(denied("component staging is not authorized"))
-    }
-}
-
-fn require_selected(
-    manifest: &PluginManifest,
-    entry: &RegistryPackageEntry,
-) -> Result<(), StagingError> {
-    if (manifest.id.as_str(), manifest.version.as_str()) == (&*entry.id, &*entry.version) {
-        return Ok(());
-    }
-    Err(PluginError::InvalidPackage(
-        "signed component identity differs from the selected registry entry".to_owned(),
-    )
-    .into())
-}
-
-fn document(manifest: &PluginManifest) -> Result<serde_json::Value, StagingError> {
-    serde_json::to_value(manifest)
-        .map_err(|error| PluginError::InvalidManifest(error.to_string()).into())
-}
-
-async fn store_component(cloud: &Cloud, component: &[u8]) -> Result<String, StagingError> {
-    let limit = Limits::default().max_component_bytes;
-    let bytes = Bytes::copy_from_slice(component);
-    let stored = cloud
-        .blobs
-        .store(
-            stream::iter([Ok::<Bytes, std::io::Error>(bytes)]),
-            i64::try_from(limit).ok(),
-        )
-        .await?;
-    Ok(stored.hash)
-}
-
-async fn interfaces(
+pub(crate) async fn interfaces(
     component: &[u8],
     manifest: &PluginManifest,
 ) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
@@ -230,7 +107,7 @@ fn declared(
     (imports, exports)
 }
 
-fn migrations(
+pub(crate) fn migrations(
     manifest: &PluginManifest,
     admitted: &ComponentAdmission,
 ) -> Result<Vec<Migration>, StagingError> {
@@ -255,8 +132,4 @@ fn migrations(
     }
     check_migrations(&migrations).map_err(|error| StagingError::Refused(error.to_string()))?;
     Ok(migrations)
-}
-
-fn denied(reason: &str) -> StagingError {
-    PluginError::CapabilityDenied(reason.to_owned()).into()
 }

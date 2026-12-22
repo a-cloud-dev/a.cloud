@@ -81,7 +81,7 @@ Only for development. `deploy/compose.build.yml` adds the source builds and name
 docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 ```
 
-The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). Releases are built by `.github/workflows/image.yml` and `db-image.yml` when a version tag such as `v0.5.1` is pushed.
+The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off, so pushing a version tag currently publishes nothing (see `docs/ci.md`).
 
 ### Sending mail from a home connection
 
@@ -230,9 +230,10 @@ Requires the Rust toolchain from `rust-version` in `Cargo.toml`, PostgreSQL, Nod
 export DATABASE_URL=postgres://acloud@127.0.0.1:5499/acloud
 cargo xtask verify            # every rule of AGENTS.md as a check, with file:line and the fix
 cargo xtask verify --only react
-cargo xtask ci                # fmt, clippy, tests, web lint, typecheck, test, build, verify
+cargo xtask ci --linux        # every merge check, locally, Rust checks on Linux in Docker (docs/ci.md)
+cargo xtask ci-db status      # the private PostgreSQL the checks use
 cargo xtask smoke http://127.0.0.1:8080 --user NAME --password APP_PASSWORD_OR_PASSWORD
 cargo xtask nextcloud-drift   # recorded upstream files that changed since the pinned commit
 ```
 
-Tests run against a real PostgreSQL from `DATABASE_URL`. `AGENTS.md` describes the layout and the rules; the rules are enforced by `xtask`, not by prose. Continuous integration (`.github/workflows/ci.yml`) runs `cargo xtask ci`; a weekly workflow runs `cargo xtask nextcloud-drift`.
+Tests run against a real PostgreSQL from `DATABASE_URL`. `AGENTS.md` describes the layout and the rules; the rules are enforced by `xtask`, not by prose. GitHub Actions is switched off for the organisation, so GitHub runs no checks: run `cargo xtask ci` before every merge and keep `target/ci/report.json` as evidence (`docs/ci.md`). `cargo xtask nextcloud-drift` is no longer run on a schedule; run it by hand.

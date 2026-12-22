@@ -43,6 +43,7 @@ mod search;
 mod security;
 mod sharing;
 mod start;
+mod store;
 mod suite;
 mod teams;
 mod wiki;
@@ -74,8 +75,8 @@ pub use ai::{
     AiActionCard, AiBlock, AiBlockAction, AiBlockActionRequest, AiBlockActionResponse,
     AiChartSeries, AiChatRequest, AiChatResponse, AiConfirmRequest, AiConfirmResponse,
     AiConfirmationPolicy, AiContext, AiEntityCard, AiHistoryItem, AiImageAttachment, AiMetaPair,
-    AiPendingAction, AiPluginBlock, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent,
-    AiTestResult, AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
+    AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
+    AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
 pub use calendar::{
     AlertOffset, CalendarEventView, EventFields, EventKind, EventPatch, EventStatus,
@@ -106,8 +107,11 @@ pub use collection_sharing::{
     UpdateCollectionShare, export_dav_types,
 };
 pub use components::{
-    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
-    ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView, export_component_types,
+    ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
+    ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
+    ComponentImportView, ComponentMigrationView, ComponentPlanView, ComponentProviderView,
+    ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
+    ComponentSubscriptionView, ComponentVersionView, export_component_types,
 };
 pub use contacts::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,
@@ -166,13 +170,7 @@ pub use notifications::{
 };
 pub use office::*;
 pub use plugins::{
-    CreateRegistryRequest, InstallPluginRequest, PluginActionRequest, PluginActionResponse,
-    PluginCatalogItemView, PluginConfigFieldType, PluginConfigFieldView, PluginDetailView,
-    PluginEditorPageView, PluginEditorView, PluginEntityLinkView, PluginEntityLinksResponse,
-    PluginGrantView, PluginMountView, PluginMountsResponse, PluginNavItem, PluginRegistryView,
-    PluginRuntime, PluginSlotMode, PluginSlotView, PluginSlotsResponse, PluginStatus,
-    PluginStoreView, PluginTestConnectionResponse, TogglePluginRequest, UpdatePluginConfigRequest,
-    export_plugin_types,
+    CreateRegistryRequest, PluginRegistryView, PluginStoreView, export_plugin_types,
 };
 pub use projects::*;
 pub use projects_issue_requests::*;
@@ -195,6 +193,12 @@ pub use sharing::{
 pub use start::{
     AdminNote, CompanionView, HomeDay, HomeEvent, HomeEvents, HomeIssue, HomeView,
     StartPageRequest, WaitingItem, export_start_types,
+};
+pub use store::{
+    AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
+    StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
+    StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreReleaseView,
+    StoreSection, export_store_types,
 };
 pub use suite::{
     HomeChat, HomeChatRoom, HomeMail, HomeMailRow, Preferences, SuiteBadges, ThemeRequest,

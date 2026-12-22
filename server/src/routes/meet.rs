@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     meet_events, meet_guests, meet_pages, meet_requests, meet_rooms, meet_tokens,
 };
-use crate::http::middleware::ensure_calls;
+use crate::http::middleware::{ensure_calls, needs_media};
 use crate::identity::guard::bound_session;
 
 pub fn routes(route: &mut Router) {
@@ -29,7 +29,9 @@ fn members(route: &mut Router) {
 }
 
 fn open(route: &mut Router) {
-    route.get("/meet/{code}", meet_pages::show);
+    route
+        .get("/meet/{code}", meet_pages::show)
+        .middleware(needs_media);
     route
         .post("/meet/{code}/guest", meet_guests::store)
         .middleware(Throttle::per_minute(10).bucket("meet-guest"));

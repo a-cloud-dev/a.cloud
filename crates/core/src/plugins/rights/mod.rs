@@ -16,7 +16,7 @@ use crate::secret::random_token;
 use super::Plugins;
 use super::components::ComponentHop;
 
-pub use decide::{Actor, Verdict, Who};
+pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
 use lease::{Held, Keeper};
 pub use settle::Settlement;
@@ -95,7 +95,11 @@ impl Rights {
                 self.plugins
                     .note_component_denial(actor.scope, actor.generation, consumer, interface)
                     .await?;
-                Verdict::Refused(NO_BINDING)
+                let is_off = self
+                    .plugins
+                    .is_component_provider_off(actor.scope, actor.generation, consumer, interface)
+                    .await?;
+                Verdict::Refused(if is_off { PROVIDER_OFF } else { NO_BINDING })
             }
             Verdict::Refused(reason) => Verdict::Refused(reason),
         })

@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use super::card;
 use super::checks::check_fields;
 use super::model::{ContactFields, DuplicateGroup, LabeledValue};
 use super::service::{Changed, Contacts, parse_card, remove_op, stamp};
@@ -11,6 +10,7 @@ use super::write;
 use crate::collections::{Action, Kind, Op};
 use crate::files::Condition;
 use crate::{Error, Result};
+use acloud_ical::card;
 
 const MIN_PHONE_DIGITS: usize = 7;
 
@@ -130,7 +130,7 @@ fn suggestion(group: &[&ContactFields]) -> ContactFields {
     }
 }
 
-fn photo_url(node: &crate::calendar::ics::Node) -> Option<String> {
+fn photo_url(node: &acloud_ical::Node) -> Option<String> {
     card::photo(node)
         .map(|(media, bytes)| format!("data:{media};base64,{}", STANDARD.encode(bytes)))
 }

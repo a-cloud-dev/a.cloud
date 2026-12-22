@@ -1,11 +1,8 @@
-#![cfg(feature = "component-preview")]
-
 use std::error::Error;
 
 use acloud_plugins::{
     error::PluginError,
-    manifest::PluginManifest,
-    package::{build_acpkg, sha256_hex, verify_and_extract, verify_component_package},
+    package::{build_acpkg, sha256_hex, verify_component_package},
 };
 use ed25519_dalek::{Signer, SigningKey};
 
@@ -42,20 +39,12 @@ fn admits_two_independent_components_only_in_the_explicit_api() -> Result<(), Bo
         (other_manifest.as_str(), other_component, 7),
     ] {
         let component = wat::parse_str(wat)?;
-        let bytes = build_acpkg(manifest, None, &[(ENTRY, &component)])?;
+        let bytes = build_acpkg(manifest, &[(ENTRY, &component)])?;
         let (digest, key, signature) = sign(&bytes, seed);
         let admitted = verify_component_package(&bytes, &digest, &key, &signature)?;
         assert_eq!(admitted.manifest().runtime, "component");
         assert_eq!(admitted.sha256(), digest);
         assert_eq!(admitted.component(), component);
-        assert!(matches!(
-            PluginManifest::parse_toml(manifest),
-            Err(PluginError::InvalidManifest(_))
-        ));
-        assert!(matches!(
-            verify_and_extract(&bytes, Some(&digest), Some((&key, &signature))),
-            Err(PluginError::InvalidManifest(_))
-        ));
     }
     Ok(())
 }
@@ -63,7 +52,7 @@ fn admits_two_independent_components_only_in_the_explicit_api() -> Result<(), Bo
 #[test]
 fn requires_digest_and_detached_signature_from_a_trusted_key() -> Result<(), Box<dyn Error>> {
     let component = wat::parse_str(COMPONENT)?;
-    let bytes = build_acpkg(COMPONENT_MANIFEST, None, &[(ENTRY, &component)])?;
+    let bytes = build_acpkg(COMPONENT_MANIFEST, &[(ENTRY, &component)])?;
     let (digest, key, signature) = sign(&bytes, 3);
     let (_, unexpected_key, _) = sign(&bytes, 7);
     for (expected, trusted, detached) in [
@@ -78,7 +67,6 @@ fn requires_digest_and_detached_signature_from_a_trusted_key() -> Result<(), Box
     }
     let different_contents = build_acpkg(
         COMPONENT_MANIFEST,
-        None,
         &[(ENTRY, &component), ("asset.txt", b"changed")],
     )?;
     assert!(matches!(
@@ -113,7 +101,7 @@ fn rejects_missing_ambiguous_malformed_or_core_wasm_entries() -> Result<(), Box<
         (COMPONENT_MANIFEST, invalid.as_slice()),
         (COMPONENT_MANIFEST, core_file.as_slice()),
     ] {
-        let bytes = build_acpkg(manifest, None, entries)?;
+        let bytes = build_acpkg(manifest, entries)?;
         let (digest, key, signature) = sign(&bytes, 3);
         assert!(verify_component_package(&bytes, &digest, &key, &signature).is_err());
     }
@@ -124,7 +112,7 @@ fn rejects_missing_ambiguous_malformed_or_core_wasm_entries() -> Result<(), Box<
 fn rejects_an_implicit_entry_even_when_default_artifact_exists() -> Result<(), Box<dyn Error>> {
     let component = wat::parse_str(COMPONENT)?;
     let implicit = COMPONENT_MANIFEST.replace("entry = \"components/plugin.wasm\"", "");
-    let bytes = build_acpkg(&implicit, None, &[("plugin.wasm", &component)])?;
+    let bytes = build_acpkg(&implicit, &[("plugin.wasm", &component)])?;
     let (digest, key, signature) = sign(&bytes, 3);
     assert!(matches!(
         verify_component_package(&bytes, &digest, &key, &signature),
@@ -134,15 +122,11 @@ fn rejects_an_implicit_entry_even_when_default_artifact_exists() -> Result<(), B
 }
 
 #[test]
-fn preserves_legacy_admission_without_admitting_it_as_a_component() -> Result<(), Box<dyn Error>> {
+fn a_package_of_the_old_host_is_refused_with_its_reason() -> Result<(), Box<dyn Error>> {
     let wasm = wat::parse_str("(module)")?;
-    let bytes = build_acpkg(LEGACY_MANIFEST, Some(&wasm), &[])?;
+    let bytes = build_acpkg(LEGACY_MANIFEST, &[("plugin.wasm", &wasm)])?;
     let (digest, key, signature) = sign(&bytes, 3);
-    let legacy = verify_and_extract(&bytes, Some(&digest), Some((&key, &signature)))?;
-    assert_eq!(legacy.wasm.as_deref(), Some(wasm.as_slice()));
-    assert!(matches!(
-        verify_component_package(&bytes, &digest, &key, &signature),
-        Err(PluginError::InvalidManifest(_))
-    ));
+    let refused = verify_component_package(&bytes, &digest, &key, &signature);
+    assert!(refused.is_err_and(|error| error.to_string().contains("old plugin format")));
     Ok(())
 }

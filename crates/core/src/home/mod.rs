@@ -52,10 +52,11 @@ pub struct Home {
     notices: Notices,
     wiki: Wiki,
     users: Users,
+    patience: Duration,
 }
 
-async fn within<T>(part: impl Future<Output = crate::Result<T>>) -> Option<T> {
-    match tokio::time::timeout(PART_TIMEOUT, part).await {
+async fn within<T>(patience: Duration, part: impl Future<Output = crate::Result<T>>) -> Option<T> {
+    match tokio::time::timeout(patience, part).await {
         Ok(Ok(found)) => Some(found),
         Ok(Err(error)) => {
             tracing::warn!(%error, "a part of the start page failed");
@@ -84,7 +85,13 @@ impl Home {
             notices,
             wiki,
             users,
+            patience: PART_TIMEOUT,
         }
+    }
+
+    #[must_use]
+    pub fn with_patience(self, patience: Duration) -> Self {
+        Self { patience, ..self }
     }
 
     pub async fn read(&self, reader: Reader<'_>) -> HomeParts {
@@ -93,10 +100,13 @@ impl Home {
 
     pub async fn read_at(&self, reader: Reader<'_>, now: i64) -> HomeParts {
         let (events, waiting, recent, wiki, notes) = tokio::join!(
-            within(self.events(reader, now)),
-            within(self.waiting(reader, now)),
-            within(self.files.recent(reader.id, RECENT_FILES)),
-            within(self.wiki.recently_updated(reader.id, RECENT_WIKI_PAGES)),
+            within(self.patience, self.events(reader, now)),
+            within(self.patience, self.waiting(reader, now)),
+            within(self.patience, self.files.recent(reader.id, RECENT_FILES)),
+            within(
+                self.patience,
+                self.wiki.recently_updated(reader.id, RECENT_WIKI_PAGES)
+            ),
             self.admin_notes(reader, now),
         );
 
@@ -114,7 +124,7 @@ impl Home {
             return None;
         }
 
-        within(self.notes(now)).await
+        within(self.patience, self.notes(now)).await
     }
 
     pub async fn start_page(&self, user_id: i64) -> crate::Result<String> {

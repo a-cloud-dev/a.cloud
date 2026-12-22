@@ -8,7 +8,6 @@ publish.workspace = true
 
 [features]
 default = ["runtime"]
-component-preview = ["wasmparser/component-model"]
 runtime = [
     "dep:acloud-api",
     "dep:acloud-core",
@@ -18,7 +17,6 @@ runtime = [
     "dep:tokio",
     "dep:tracing",
     "dep:url",
-    "dep:wasmtime",
 ]
 
 [dependencies]
@@ -28,6 +26,8 @@ bytes = { workspace = true, optional = true }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 futures-util = { workspace = true, optional = true }
 hex = "0.4"
+image.workspace = true
+quick-xml.workspace = true
 getrandom = "0.4"
 reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde.workspace = true
@@ -40,9 +40,7 @@ tokio = { workspace = true, optional = true }
 toml = "1"
 tracing = { workspace = true, optional = true }
 url = { version = "2", optional = true }
-wasmparser = { version = "0.258", default-features = false, features = ["std", "validate", "simd"] }
-wasmtime = { optional = true, version = "51", default-features = false, features = ["cranelift", "runtime", "cache", "pooling-allocator"] }
-wat = "1"
+wasmparser = { version = "0.258", default-features = false, features = ["std", "validate", "simd", "component-model"] }
 zeroize = "1"
 zstd = "0.14"
 
@@ -52,3 +50,6 @@ path = "src/bin/acloud_plugin.rs"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+wat = "1"

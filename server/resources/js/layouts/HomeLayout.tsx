@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { usePage } from '@inertiajs/react'
-import { pluginSwitcherApps, visibleApps, suiteBottom } from '@/apps/registry'
+import { visibleApps, suiteBottom } from '@/apps/registry'
 import { AppIcon } from '@/apps/icons'
 import { HomeShell } from '@/features/shell'
 import { useT } from '@/i18n'
@@ -21,7 +21,6 @@ export default function HomeLayout({ children }: { children: ReactNode }) {
         icon: <AppIcon app={entry.id} />,
       }
     }),
-    ...pluginSwitcherApps(props.pluginApps, props.access),
   ]
   return (
     <HomeShell apps={apps} bottomItems={suiteBottom(path, t, { mail: props.badges?.mail, chat: props.badges?.chat })}>

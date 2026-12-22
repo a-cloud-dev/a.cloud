@@ -4,10 +4,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_audit, admin_health, admin_invitations, admin_mail, admin_mail_addresses,
-    admin_mail_relay, admin_network, admin_search, admin_second_factors, admin_security,
-    admin_settings, admin_sso, admin_store, admin_store_registry, admin_users, group_members,
-    groups, iam, team_folder_groups, team_folders, user_deletions, user_passwords, users,
+    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_mail,
+    admin_mail_addresses, admin_mail_relay, admin_network, admin_search, admin_second_factors,
+    admin_security, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
+    group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
+    user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::bound_session;
@@ -29,11 +30,33 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(administration_system);
-    #[cfg(feature = "component-runtime")]
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(component_routes);
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(app_pages);
+    route
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(store_routes);
+}
+
+fn app_pages(route: &mut Router) {
+    route.get("/apps/{id}", admin_apps::show);
+    route.put("/apps/{id}/enabled", admin_apps::set_enabled);
+    route.delete("/apps/{id}", admin_apps::remove);
+    route.post("/apps/{id}/version", admin_apps::set_version);
+}
+
+fn store_routes(route: &mut Router) {
+    route.get("/store", store::index);
+    route.get("/store/apps/{id}", store::show);
+    route.get("/store/artwork/{sha256}", store::artwork);
+    route
+        .post("/store/apps/{id}/install", store_install::install)
+        .middleware(LimitBody::bytes(64 * 1024));
 }
 
 fn administration(route: &mut Router) {
@@ -124,24 +147,11 @@ fn administration_system(route: &mut Router) {
     route.put("/network/zones", admin_network::update_zones);
     route.put("/network/policies", admin_network::update_policies);
     route.get("/store", admin_store::index);
-    route.get("/store/{id}", admin_store::show);
-    route.post("/store/{id}/install", admin_store::install);
-    route
-        .post("/store/upload", admin_store::upload)
-        .middleware(LimitBody::megabytes(16));
     route.post("/store/registries", admin_store_registry::add_registry);
     route.post(
         "/store/registries/{id}/sync",
         admin_store_registry::sync_registry,
     );
-    route.get(
-        "/store/catalog/{id}/readme",
-        admin_store_registry::catalog_readme,
-    );
-    route.put("/plugins/{id}/enabled", admin_store::toggle);
-    route.put("/plugins/{id}/config", admin_store::update_config);
-    route.post("/plugins/{id}/test", admin_store::test);
-    route.delete("/plugins/{id}", admin_store::destroy);
     route.get("/health", admin_health::show);
     route.put("/security/password-policy", admin_security::password_policy);
     route.delete("/security/sessions", admin_security::end_sessions);
@@ -150,7 +160,6 @@ fn administration_system(route: &mut Router) {
     route.post("/search/backfill", admin_search::backfill);
 }
 
-#[cfg(feature = "component-runtime")]
 fn component_routes(route: &mut Router) {
     use crate::http::handlers::admin_components as components;
 
@@ -169,7 +178,6 @@ fn component_routes(route: &mut Router) {
             crate::http::handlers::admin_component_settings::write,
         )
         .middleware(LimitBody::bytes(8 * 1024));
-    route.get("/plugins/components", components::status);
     route
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));
@@ -182,9 +190,6 @@ fn component_routes(route: &mut Router) {
     route
         .put("/plugins/components/grants", components::grant)
         .middleware(LimitBody::bytes(4 * 1024));
-    route
-        .post("/plugins/components/plan", components::plan)
-        .middleware(LimitBody::bytes(64 * 1024));
     route
         .post("/plugins/components/activate", components::activate)
         .middleware(LimitBody::bytes(64 * 1024));

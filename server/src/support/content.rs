@@ -28,7 +28,7 @@ pub struct Stored<'a> {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-enum Span {
+pub(crate) enum Span {
     Whole,
     Part { start: u64, end: u64 },
     Unsatisfiable,
@@ -112,7 +112,7 @@ fn matches_etag(headers: &HeaderMap, quoted: &str) -> bool {
         })
 }
 
-fn choose_span(headers: &HeaderMap, quoted: &str, size: u64) -> Span {
+pub(crate) fn choose_span(headers: &HeaderMap, quoted: &str, size: u64) -> Span {
     let range = headers
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok());

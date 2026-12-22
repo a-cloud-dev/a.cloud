@@ -1,7 +1,8 @@
 use laravel::http::header::{HeaderName, HeaderValue};
-use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
+use laravel::http::{Method, Next, Request, Response, middleware};
 use laravel::view;
 
+use super::page_media::{PageMedia, full_load};
 use crate::config::CallsConfig;
 
 const NONCE_LENGTH: usize = 32;
@@ -12,17 +13,10 @@ const HSTS: &str = "max-age=31536000; includeSubDomains";
 const OFFICE_PAGE_PREFIX: &str = "/office/";
 const WORKER_POLICY: &str =
     "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'";
-const MEET_PAGE_PREFIX: &str = "/meet/";
-const INERTIA_LOCATION: &str = "x-inertia-location";
 
 fn is_office_page(path: &str) -> bool {
     path.strip_prefix(OFFICE_PAGE_PREFIX)
         .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|byte| byte.is_ascii_digit()))
-}
-
-fn is_meet_page(path: &str) -> bool {
-    path.strip_prefix(MEET_PAGE_PREFIX)
-        .is_some_and(|rest| !rest.is_empty() && !rest.contains('/'))
 }
 
 fn referer_path(referer: &str) -> &str {
@@ -46,50 +40,32 @@ fn needs_full_load(request: &Request) -> bool {
 #[derive(PartialEq, Eq)]
 enum PageKind {
     Plain,
-    Tex,
     Office,
-    Meet,
 }
 
 fn page_kind(path: &str) -> PageKind {
-    if path
-        .strip_prefix("/files/")
-        .and_then(|rest| rest.strip_suffix("/edit/tex"))
-        .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-    {
-        PageKind::Tex
-    } else if is_office_page(path) {
+    if is_office_page(path) {
         PageKind::Office
-    } else if is_meet_page(path) {
-        PageKind::Meet
     } else {
         PageKind::Plain
     }
 }
 
-fn full_load(request: &Request) -> Response {
-    let target = request
+pub(super) fn request_target(request: &Request) -> String {
+    request
         .uri()
         .path_and_query()
-        .map_or_else(|| request.path().to_owned(), ToString::to_string);
-    let mut response = Response::new((StatusCode::CONFLICT, ""));
-    if let Ok(value) = HeaderValue::from_str(&target) {
-        response
-            .headers_mut()
-            .insert(HeaderName::from_static(INERTIA_LOCATION), value);
-    }
-
-    response
+        .map_or_else(|| request.path().to_owned(), ToString::to_string)
 }
 
-fn page_policy(nonce: &str, path: &str) -> String {
+fn page_policy(nonce: &str, path: &str, needs_media: bool) -> String {
     let (eval, worker) = if is_office_page(path) {
         (" 'wasm-unsafe-eval'", " worker-src 'self';")
     } else {
         ("", "")
     };
 
-    let (connect, media) = if is_meet_page(path) {
+    let (connect, media) = if needs_media {
         let sources = laravel::config().section::<CallsConfig>().connect_sources();
         (
             format!("'self' {}", sources.join(" ")),
@@ -99,16 +75,10 @@ fn page_policy(nonce: &str, path: &str) -> String {
         ("'self'".to_owned(), "")
     };
 
-    let overleaf = if page_kind(path) == PageKind::Tex {
-        " https://www.overleaf.com/docs"
-    } else {
-        ""
-    };
-
     format!(
         "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'{eval}; style-src 'self' 'nonce-{nonce}'; \
          style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src {connect}; \
-         object-src 'none'; base-uri 'self'; form-action 'self'{overleaf}; frame-ancestors 'none';{worker}{media}"
+         object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';{worker}{media}"
     )
 }
 
@@ -121,27 +91,30 @@ fn is_wasm_asset(path: &str) -> bool {
 }
 
 #[middleware]
-pub async fn csp_headers(request: Request, next: Next) -> Response {
+pub async fn csp_headers(mut request: Request, next: Next) -> Response {
     if needs_full_load(&request) {
-        return full_load(&request);
+        return full_load(&request_target(&request));
     }
     let nonce = laravel::str::random(NONCE_LENGTH);
     view::use_csp_nonce(&nonce);
     let is_https = request.is_secure() || laravel::config().app.url.starts_with("https://");
     let path = request.path().to_owned();
+    let media = PageMedia::default();
+    request.extensions_mut().insert(media.clone());
 
     let mut response = next.run(request).await;
+    let needs_media = media.is_needed();
     let policy = if is_script_asset(&path) {
         WORKER_POLICY.to_owned()
     } else {
-        page_policy(&nonce, &path)
+        page_policy(&nonce, &path, needs_media)
     };
     set_default(&mut response, "content-security-policy", &policy);
     if is_wasm_asset(&path) && response.status().is_success() {
         replace(&mut response, "content-type", "application/wasm");
     }
     set_default(&mut response, "referrer-policy", "same-origin");
-    let devices = if is_meet_page(&path) {
+    let devices = if needs_media {
         "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
     } else {
         "camera=(), microphone=(), geolocation=()"
@@ -182,26 +155,5 @@ fn set_default(response: &mut Response, name: &'static str, value: &str) {
     }
     if let Ok(value) = HeaderValue::from_str(value) {
         response.headers_mut().insert(name, value);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_tex_editor_can_submit_to_overleaf() {
-        assert!(
-            page_policy("test", "/files/123/edit/tex")
-                .contains("form-action 'self' https://www.overleaf.com/docs;")
-        );
-        for path in [
-            "/files",
-            "/files/123/edit/other",
-            "/files/x/edit/tex",
-            "/files/123/edit/tex/more",
-        ] {
-            assert!(page_policy("test", path).contains("form-action 'self';"));
-        }
     }
 }

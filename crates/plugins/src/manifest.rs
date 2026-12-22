@@ -1,13 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::error::{PluginError, Result};
-use crate::manifest_sections::{
-    ChangelogSection, EventSection, JobSection, PeersSection, ScreenshotSection,
-    SubscriptionSection,
-};
+use crate::listing::Listing;
+use crate::manifest_sections::{EventSection, JobSection, PeersSection, SubscriptionSection};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,78 +70,7 @@ pub struct ConfigSection {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SlotContribution {
-    #[serde(default)]
-    pub id: String,
-    pub target: String,
-    #[serde(default = "default_slot_mode")]
-    pub mode: String,
-    #[serde(default)]
-    pub entry: String,
-    #[serde(default)]
-    pub title: String,
-}
-
-fn default_slot_mode() -> String {
-    "declarative".to_owned()
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EditorContribution {
-    #[serde(default)]
-    pub id: String,
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub extensions: Vec<String>,
-    #[serde(default)]
-    pub mime_types: Vec<String>,
-    #[serde(default = "default_editor_mode")]
-    pub mode: String,
-    #[serde(default)]
-    pub entry: String,
-    #[serde(default)]
-    pub capabilities: Vec<String>,
-}
-
-fn default_editor_mode() -> String {
-    "canvas".to_owned()
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ToolContribution {
-    pub name: String,
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub write: bool,
-    #[serde(default = "default_tool_params")]
-    pub parameters: Value,
-}
-
-fn default_tool_params() -> Value {
-    serde_json::json!({"type": "object", "properties": {}})
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ContributesSection {
-    #[serde(default)]
-    pub smart_links: Vec<String>,
-    #[serde(default)]
-    pub webhooks: Vec<String>,
-    #[serde(default)]
-    pub automation_triggers: Vec<String>,
-    #[serde(default)]
-    pub automation_actions: Vec<String>,
-    #[serde(default)]
-    pub slots: Vec<SlotContribution>,
-    #[serde(default)]
-    pub editors: Vec<EditorContribution>,
-    #[serde(default)]
-    pub ai_tools: Vec<ToolContribution>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub component_actions: Vec<String>,
 }
@@ -179,26 +105,10 @@ pub struct PluginManifest {
     pub min_acloud: String,
     #[serde(default = "default_category")]
     pub category: String,
-    #[serde(default = "default_runtime")]
     pub runtime: String,
-    #[serde(default = "default_entry")]
     pub entry: String,
-    #[serde(default)]
-    pub http_endpoint: Option<String>,
-    #[serde(default)]
-    pub icon: Option<String>,
-    #[serde(default)]
-    pub screenshots: Vec<ScreenshotSection>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub names: BTreeMap<String, String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub summaries: BTreeMap<String, String>,
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub descriptions: BTreeMap<String, String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub changelog: Vec<ChangelogSection>,
-    #[serde(default)]
-    pub video: Option<String>,
+    #[serde(flatten)]
+    pub listing: Listing,
     #[serde(default)]
     pub readme: Option<String>,
     #[serde(default)]
@@ -235,27 +145,12 @@ fn default_category() -> String {
     "productivity".to_owned()
 }
 
-fn default_runtime() -> String {
-    "wasm".to_owned()
-}
-
-fn default_entry() -> String {
-    "plugin.wasm".to_owned()
-}
-
 impl PluginManifest {
-    pub fn parse_toml(raw: &str) -> Result<Self> {
-        let parsed: Self =
-            toml::from_str(raw).map_err(|error| PluginError::InvalidManifest(error.to_string()))?;
-        parsed.validate()?;
-        Ok(parsed)
-    }
-
-    #[cfg(feature = "component-preview")]
     pub(crate) fn parse_component_toml(raw: &str) -> Result<Self> {
         let table = raw
             .parse::<toml::Table>()
             .map_err(|error| PluginError::InvalidManifest(error.to_string()))?;
+        require_component_runtime(table.get("runtime").and_then(toml::Value::as_str))?;
         if !matches!(table.get("entry"), Some(toml::Value::String(_))) {
             return Err(PluginError::InvalidManifest(
                 "component runtime requires an explicit entry".to_owned(),
@@ -264,11 +159,10 @@ impl PluginManifest {
         let manifest: Self = toml::Value::Table(table)
             .try_into()
             .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
-        manifest.validate_for_runtime(true)?;
+        manifest.validate()?;
         Ok(manifest)
     }
 
-    #[cfg(feature = "component-preview")]
     pub fn component_action_path(&self, action: &str) -> Option<String> {
         let actions = &self.contributes.component_actions;
         (self.runtime == "component"
@@ -278,11 +172,7 @@ impl PluginManifest {
         .then(|| format!("/actions/{action}"))
     }
 
-    pub fn validate(&self) -> Result<()> {
-        self.validate_for_runtime(false)
-    }
-
-    fn validate_for_runtime(&self, component_admission: bool) -> Result<()> {
+    fn validate(&self) -> Result<()> {
         if !valid_plugin_id(&self.id) {
             return Err(PluginError::InvalidManifest(format!(
                 "invalid plugin id `{}`",
@@ -299,31 +189,24 @@ impl PluginManifest {
                 "plugin version must be 1..=32 characters".to_owned(),
             ));
         }
-        let runtime_supported = if component_admission {
-            self.runtime == "component" && self.http_endpoint.is_none()
-        } else {
-            matches!(self.runtime.as_str(), "wasm" | "http" | "builtin")
-        };
-        if !runtime_supported {
-            return Err(PluginError::InvalidManifest(format!(
-                "unsupported runtime `{}`",
-                self.runtime
-            )));
-        }
-        if self.runtime == "http" && self.http_endpoint.as_deref().unwrap_or("").is_empty() {
+        self.listing.check()?;
+        if !valid_component_actions(&self.contributes.component_actions) {
             return Err(PluginError::InvalidManifest(
-                "http runtime requires http_endpoint".to_owned(),
-            ));
-        }
-        let actions = &self.contributes.component_actions;
-        if (!component_admission && !actions.is_empty()) || !valid_component_actions(actions) {
-            return Err(PluginError::InvalidManifest(
-                "component actions must be unique valid IDs on a component manifest (at most 64)"
-                    .to_owned(),
+                "component actions must be unique valid IDs (at most 64)".to_owned(),
             ));
         }
         Ok(())
     }
+}
+
+pub fn require_component_runtime(runtime: Option<&str>) -> Result<()> {
+    if runtime == Some("component") {
+        return Ok(());
+    }
+    Err(PluginError::InvalidManifest(format!(
+        "this package uses the old plugin format (runtime `{}`), which a.cloud no longer runs; it needs a component version",
+        runtime.unwrap_or("wasm")
+    )))
 }
 
 pub fn valid_plugin_id(id: &str) -> bool {
@@ -342,7 +225,7 @@ fn valid_component_actions(actions: &[String]) -> bool {
             .all(|name| valid_plugin_id(name) && names.insert(name))
 }
 
-#[cfg(all(test, feature = "component-preview"))]
+#[cfg(test)]
 mod action_tests {
     use super::PluginManifest;
 
@@ -391,11 +274,17 @@ mod action_tests {
         assert!(
             PluginManifest::parse_component_toml(&manifest(&format!("[{over_limit}]"))).is_err()
         );
-        assert!(
-            PluginManifest::parse_toml(
-                &manifest("['refresh']").replace("runtime = 'component'", "runtime = 'wasm'")
-            )
-            .is_err()
-        );
+    }
+
+    #[test]
+    fn a_package_in_the_old_format_is_refused_by_name() {
+        for runtime in ["wasm", "http", "builtin"] {
+            let raw = manifest("[]").replace("'component'", &format!("'{runtime}'"));
+            let refused = PluginManifest::parse_component_toml(&raw);
+            assert!(
+                refused.is_err_and(|error| error.to_string().contains("old plugin format")),
+                "{runtime}"
+            );
+        }
     }
 }

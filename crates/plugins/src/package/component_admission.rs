@@ -5,13 +5,14 @@ use crate::manifest::{PluginManifest, ResourceSection};
 
 mod component_sections;
 
-use super::{extract_files, manifest_text, sanitize_entry_path, verify_package_bytes};
+use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
 #[derive(Debug)]
 pub struct ComponentAdmission {
     manifest: PluginManifest,
     sha256: String,
     component: Vec<u8>,
+    files: BTreeMap<String, Vec<u8>>,
     migrations: Vec<PackageMigration>,
 }
 
@@ -38,6 +39,10 @@ impl ComponentAdmission {
         &self.component
     }
 
+    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.files
+    }
+
     pub fn migrations(&self) -> &[PackageMigration] {
         &self.migrations
     }
@@ -49,12 +54,9 @@ pub fn verify_component_package(
     trusted_public_key: &str,
     signature: &str,
 ) -> Result<ComponentAdmission> {
-    let sha256 = verify_package_bytes(
-        bytes,
-        Some(expected_sha256),
-        Some((trusted_public_key, signature)),
-    )?;
-    let mut files = extract_files(bytes, true)?;
+    let sha256 = checked_sha256(bytes, Some(expected_sha256))?;
+    verify_signature(bytes, trusted_public_key, signature)?;
+    let mut files = extract_files(bytes)?;
     let manifest = PluginManifest::parse_component_toml(manifest_text(&files)?)?;
     if sanitize_entry_path(&manifest.entry)? != manifest.entry || manifest.entry == "manifest.toml"
     {
@@ -73,7 +75,7 @@ pub fn verify_component_package(
     wasmparser::Validator::new()
         .validate_all(&component)
         .map_err(|error| PluginError::InvalidPackage(format!("invalid component: {error}")))?;
-    let migrations = migrations(files)?;
+    let migrations = migrations(&files)?;
     require_reachable_floor(&manifest, &migrations)?;
     require_sound_resources(&manifest.resources)?;
     component_sections::require_sound(&manifest)?;
@@ -81,6 +83,7 @@ pub fn verify_component_package(
         manifest,
         sha256,
         component,
+        files,
         migrations,
     })
 }
@@ -114,12 +117,12 @@ fn migration(path: &str, rest: &str, content: Vec<u8>) -> Result<PackageMigratio
     })
 }
 
-fn migrations(files: BTreeMap<String, Vec<u8>>) -> Result<Vec<PackageMigration>> {
+fn migrations(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<PackageMigration>> {
     let mut found = files
-        .into_iter()
+        .iter()
         .filter_map(|(path, content)| {
-            let rest = path.strip_prefix(MIGRATIONS)?.to_owned();
-            Some(migration(&path, &rest, content))
+            let rest = path.strip_prefix(MIGRATIONS)?;
+            Some(migration(path, rest, content.clone()))
         })
         .collect::<Result<Vec<_>>>()?;
     found.sort_by_key(|migration| migration.number);
