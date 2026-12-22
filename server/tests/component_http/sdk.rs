@@ -1,0 +1,75 @@
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+use crate::world::World;
+
+const PLUGIN: &str = "sdk-probe";
+
+async fn activate(world: &World, package: &[u8]) {
+    let (status, body) = world.offer(PLUGIN, "0.1.0", package).await;
+    assert_eq!(status, 200, "{body}");
+    let desired = format!("/admin/plugins/{PLUGIN}/component-desired");
+    let (status, body) = world
+        .admin_send("PUT", &desired, json!({ "enabled": true }))
+        .await;
+    assert_eq!(status, 204, "{body}");
+    let artifacts = json!([{ "plugin": PLUGIN, "digest": acloud_plugins::sha256_hex(package) }]);
+    let body = json!({ "artifacts": artifacts, "expectedRevision": world.revision().await });
+    let (status, body) = world
+        .admin_send("POST", "/admin/plugins/components/activate", body)
+        .await;
+    assert_eq!(status, 200, "{body}");
+}
+
+async fn grant_all(world: &World, package: &[u8]) {
+    let digest = acloud_plugins::sha256_hex(package);
+    for interface in ["identity", "sql"] {
+        let body = json!({
+            "plugin": PLUGIN, "digest": digest,
+            "capability": format!("acloud:platform/{interface}"), "granted": true,
+        });
+        let (status, body) = world
+            .admin_send("PUT", "/admin/plugins/components/grants", body)
+            .await;
+        assert_eq!(status, 204, "{body}");
+    }
+}
+
+async fn send(world: &World, path: &str, note: Option<&str>) -> (u16, String) {
+    let url = format!("/plugins/{PLUGIN}/api/{path}");
+    let request = match note {
+        Some(title) => world
+            .app
+            .post(&url)
+            .json(json!({ "title": title, "done": false })),
+        None => world.app.get(&url),
+    };
+    let response = request
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("content-type", "application/json")
+        .await;
+    (response.status().as_u16(), response.text())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a package built with fixtures/sdk-probe/build.sh"]
+async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
+    let path = std::env::var("ACLOUD_SDK_PACKAGE").expect("ACLOUD_SDK_PACKAGE");
+    let package = std::fs::read(path).expect("the built package");
+    let world = World::new().await;
+    activate(&world, &package).await;
+    grant_all(&world, &package).await;
+
+    let (status, body) = send(&world, "notes", Some("lamp")).await;
+    assert_eq!(status, 200, "{body}");
+    let (status, body) = send(&world, "notes", None).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body.contains("\"lamp\""), "{body}");
+    let (status, body) = send(&world, "whoami", None).await;
+    assert_eq!(
+        (status, body.as_str()),
+        (200, "\"component-member\""),
+        "{body}"
+    );
+}

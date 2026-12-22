@@ -3,6 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, ResourceSection};
 
+mod component_sections;
+
 use super::{extract_files, manifest_text, sanitize_entry_path, verify_package_bytes};
 
 #[derive(Debug)]
@@ -74,6 +76,7 @@ pub fn verify_component_package(
     let migrations = migrations(files)?;
     require_reachable_floor(&manifest, &migrations)?;
     require_sound_resources(&manifest.resources)?;
+    component_sections::require_sound(&manifest)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,

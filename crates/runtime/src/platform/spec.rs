@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path};
 
 use wasmtime::component::types::Type;
-use wit_parser::{Resolve, Type as Wit, TypeDefKind};
+use wit_parser::{Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
     error::Result,
@@ -59,9 +59,20 @@ impl PlatformInterface {
     }
 
     pub fn parse(source: &str) -> std::result::Result<Vec<Self>, WitError> {
+        Self::parse_package(&[("platform.wit", source)])
+    }
+
+    pub fn parse_package(files: &[(&str, &str)]) -> std::result::Result<Vec<Self>, WitError> {
+        let mut sources = SourceMap::new();
+        for (name, source) in files {
+            sources.push(Path::new(name), *source);
+        }
         let mut resolve = Resolve::new();
+        let group = sources
+            .parse()
+            .map_err(|(_, error)| WitError(format!("{error}")))?;
         let package = resolve
-            .push_source("platform.wit", source)
+            .push_group(group)
             .map_err(|error| WitError(format!("{error:#}")))?;
         resolve.packages[package]
             .interfaces
@@ -124,6 +135,7 @@ fn is_fault(error: &Spec) -> bool {
     names
         == [
             ("denied", false),
+            ("not-found", false),
             ("invalid", true),
             ("conflict", true),
             ("limit", true),

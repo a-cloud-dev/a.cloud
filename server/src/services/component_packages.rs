@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::capabilities::sql::{Migration, check_migrations};
 use acloud_core::plugins::{
     ComponentArtifact, ComponentError, ComponentImport, ComponentStaging, InstalledPlugin,
@@ -155,7 +156,7 @@ async fn interfaces(
     .map_err(|_| StagingError::Refused("component inspection stopped".to_owned()))?
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
-    Ok(declared(&shape))
+    Ok(declared(&shape, manifest))
 }
 
 fn is_offered(interface: &str) -> bool {
@@ -179,12 +180,8 @@ fn require_listed_platform_imports(
                 "this platform interface does not exist",
             ));
         }
-        if !manifest
-            .capabilities
-            .scopes
-            .iter()
-            .any(|scope| scope == listed)
-        {
+        let scopes = &manifest.capabilities.scopes;
+        if !FREE_INTERFACES.contains(&listed) && !scopes.iter().any(|scope| scope == listed) {
             return Err(refused(
                 &import.name,
                 "the manifest does not list this import",
@@ -198,14 +195,27 @@ fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
-fn declared(shape: &ComponentShape) -> (Vec<ComponentImport>, Vec<String>) {
+fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
+    let peer = interface
+        .strip_prefix("plugin:")
+        .and_then(|rest| rest.split_once('/'))
+        .map(|(plugin, _)| plugin);
+    peer.is_some_and(|peer| manifest.peers.optional.iter().any(|found| found == peer))
+}
+
+fn declared(
+    shape: &ComponentShape,
+    manifest: &PluginManifest,
+) -> (Vec<ComponentImport>, Vec<String>) {
     let imports = shape
         .imports
         .iter()
         .filter(|import| {
             import.kind == InterfaceKind::Business && import.function_names().next().is_some()
         })
-        .map(|import| ComponentImport::new(import.name.clone(), true))
+        .map(|import| {
+            ComponentImport::new(import.name.clone(), !is_optional(manifest, &import.name))
+        })
         .collect();
     let exports = shape
         .exports

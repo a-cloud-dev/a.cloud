@@ -13,4 +13,5 @@ mod lifecycle;
 mod load;
 mod platform;
 mod rules;
+mod sdk;
 mod world;

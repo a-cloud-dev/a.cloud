@@ -9,6 +9,7 @@ pub mod sql;
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
+pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
 pub use settings::{SettingValue, declared_settings};

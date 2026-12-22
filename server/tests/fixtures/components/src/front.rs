@@ -1,9 +1,15 @@
 use std::hint::black_box;
 
-use exports::acloud::http::handler::{Guest, Header, Method, Request, Response};
+use exports::acloud::http::handler::{
+    AnswerBody, Content, Guest, Header, Method, Request, Response,
+};
 
 wit_bindgen::generate!({
-    path: ["../../../../crates/api/wit/acloud-http", "wit"],
+    path: [
+        "../../../../crates/platform/wit",
+        "../../../../crates/api/wit/acloud-http",
+        "wit",
+    ],
     world: "vendor:chain/front",
     generate_all,
 });
@@ -49,8 +55,15 @@ fn echo(request: &Request) -> String {
         .iter()
         .map(|header| format!("{}={}\n", header.name, header.value))
         .collect();
-    let body = String::from_utf8_lossy(&request.body);
+    let body = text(&request.body);
     format!("{method} {}\n{headers}\n{body}", request.query)
+}
+
+fn text(body: &Content) -> String {
+    match body {
+        Content::Bytes(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+        Content::Blob(blob) => format!("blob {}", blob.id),
+    }
 }
 
 fn hostile() -> Response {
@@ -91,7 +104,7 @@ fn response(status: u16, headers: Vec<Header>, body: &str) -> Response {
     Response {
         status,
         headers,
-        body: body.as_bytes().to_vec(),
+        body: AnswerBody::Bytes(body.as_bytes().to_vec()),
     }
 }
 

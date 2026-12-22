@@ -4,7 +4,7 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-use self::acloud::platform::{authorization, config, identity, log, sql};
+use self::acloud::platform::{authorization, config, identity, log, sql, transactions};
 
 struct Probe;
 
@@ -18,6 +18,7 @@ macro_rules! errors {
     ($module:ident) => {
         |error| match error {
             $module::Error::Denied => failed("denied", ""),
+            $module::Error::NotFound => failed("not-found", ""),
             $module::Error::Invalid(message) => failed("invalid", &message),
             $module::Error::Conflict(message) => failed("conflict", &message),
             $module::Error::Limit(message) => failed("limit", &message),
@@ -79,9 +80,9 @@ fn database(step: &[&str], all: &[String]) -> Option<Result<String, String>> {
                 .map(|affected| affected.to_string())
                 .map_err(errors!(sql))
         }
-        ["begin"] => sql::begin().map(done).map_err(errors!(sql)),
-        ["commit"] => sql::commit().map(done).map_err(errors!(sql)),
-        ["rollback"] => sql::rollback().map(done).map_err(errors!(sql)),
+        ["begin"] => transactions::begin().map(done).map_err(errors!(transactions)),
+        ["commit"] => transactions::commit().map(done).map_err(errors!(transactions)),
+        ["rollback"] => transactions::rollback().map(done).map_err(errors!(transactions)),
         _ => return None,
     })
 }

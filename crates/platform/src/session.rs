@@ -53,6 +53,7 @@ impl PlatformSession for Session {
             "config" => access::config(capabilities, invocation, function, args).await,
             "log" => access::log(invocation, function, args),
             "sql" => sql::call(&mut ready.sql, function, args).await,
+            "transactions" => sql::transaction(&mut ready.sql, function, args).await,
             _ => Err(malformed()),
         }
     }

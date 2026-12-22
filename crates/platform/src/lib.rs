@@ -14,7 +14,9 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
-pub const WIT: [(&str, &str); 5] = [
+pub const WIT: [(&str, &str); 7] = [
+    ("types", include_str!("../wit/types.wit")),
+    ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
     ("authorization", include_str!("../wit/authorization.wit")),
     ("sql", include_str!("../wit/sql.wit")),
@@ -30,10 +32,7 @@ pub struct Platform {
 
 impl Platform {
     pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, WitError> {
-        let mut interfaces = Vec::new();
-        for (_, source) in WIT {
-            interfaces.extend(PlatformInterface::parse(source)?);
-        }
+        let interfaces = PlatformInterface::parse_package(&WIT)?;
         Ok(Arc::new(Self {
             capabilities,
             sql,

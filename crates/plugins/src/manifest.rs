@@ -4,8 +4,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::manifest_sections::{
+    ChangelogSection, JobSection, PeersSection, ScreenshotSection, SubscriptionSection,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct NetworkSection {
     #[serde(default = "default_zone")]
     pub default_min_zone: String,
@@ -26,6 +30,7 @@ fn default_worker_pool() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CapabilitiesSection {
     #[serde(default)]
     pub http: Vec<String>,
@@ -34,6 +39,7 @@ pub struct CapabilitiesSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ConfigFieldSpec {
     #[serde(rename = "type", default = "default_field_type")]
     pub field_type: String,
@@ -52,6 +58,7 @@ fn default_field_type() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ConfigSection {
     #[serde(default)]
     pub instance: BTreeMap<String, ConfigFieldSpec>,
@@ -64,6 +71,7 @@ pub struct ConfigSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SlotContribution {
     #[serde(default)]
     pub id: String,
@@ -81,6 +89,7 @@ fn default_slot_mode() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EditorContribution {
     #[serde(default)]
     pub id: String,
@@ -103,6 +112,7 @@ fn default_editor_mode() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ToolContribution {
     pub name: String,
     #[serde(default)]
@@ -118,6 +128,7 @@ fn default_tool_params() -> Value {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ContributesSection {
     #[serde(default)]
     pub smart_links: Vec<String>,
@@ -138,12 +149,14 @@ pub struct ContributesSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DatabaseSection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compatible_from: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceSection {
     pub kind: String,
     pub actions: Vec<String>,
@@ -152,6 +165,7 @@ pub struct ResourceSection {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PluginManifest {
     pub id: String,
     pub name: String,
@@ -173,7 +187,15 @@ pub struct PluginManifest {
     #[serde(default)]
     pub icon: Option<String>,
     #[serde(default)]
-    pub screenshots: Vec<String>,
+    pub screenshots: Vec<ScreenshotSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub names: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub descriptions: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changelog: Vec<ChangelogSection>,
     #[serde(default)]
     pub video: Option<String>,
     #[serde(default)]
@@ -190,6 +212,16 @@ pub struct PluginManifest {
     pub database: DatabaseSection,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resources: Vec<ResourceSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subscriptions: Vec<SubscriptionSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<JobSection>,
+    #[serde(default)]
+    pub peers: PeersSection,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub secrets: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notifications: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 fn default_min_acloud() -> String {

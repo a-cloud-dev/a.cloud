@@ -114,7 +114,7 @@ impl PluginManifest {
         let screenshots = self
             .screenshots
             .iter()
-            .map(|path| asset_url(path))
+            .map(|shot| asset_url(&shot.file))
             .collect();
         let video_url = self.video.as_deref().map(asset_url);
         let readme_url = self.readme.as_deref().map(asset_url);

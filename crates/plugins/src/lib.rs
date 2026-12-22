@@ -10,6 +10,7 @@ pub mod http_sidecar;
 #[cfg(feature = "runtime")]
 pub mod manager;
 pub mod manifest;
+mod manifest_sections;
 #[cfg(feature = "runtime")]
 mod manifest_views;
 pub mod package;
@@ -29,6 +30,9 @@ pub use http_sidecar::HttpSidecar;
 pub use manager::{InstallOptions, LoadedPlugin, PluginManager};
 pub use manifest::{
     EditorContribution, PluginManifest, SlotContribution, ToolContribution, valid_plugin_id,
+};
+pub use manifest_sections::{
+    ChangelogSection, JobSection, PeersSection, ScreenshotSection, SubscriptionSection,
 };
 pub use package::{
     ExtractedPackage, build_acpkg, sanitize_entry_path, sha256_hex, sign_bytes, verify_and_extract,
