@@ -37,7 +37,7 @@ test('Drive stores a native Word comment and the Review pane reopens it', async 
   await expect(page.getByTestId('engine-input')).toBeFocused()
 
   await page.mouse.click(frame.x + 90, frame.y + 100, { button: 'right' })
-  await page.getByRole('menuitem', { name: 'New Comment', exact: true }).click()
+  await page.getByRole('menuitem', { name: /^New Comment/ }).click()
   await expect(composer).toBeFocused()
   await close.click()
   const mac = await page.evaluate(() => /Mac/i.test(navigator.platform))
