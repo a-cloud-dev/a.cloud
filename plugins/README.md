@@ -1,9 +1,15 @@
 # Develop a plugin
 
-From the a.cloud checkout, start with an existing plugin.
+Forms, GitHub Projects and Paperless sources live in [a-cloud-dev/plugins](https://github.com/a-cloud-dev/plugins). Build and edit plugins in that checkout. To run the core's plugin integration tests, first materialize the pinned native suite and offline test fixtures from the core root:
 
 ```sh
-cargo plugin dev plugins/forms
+python3 scripts/suite_plugins.py --test-fixtures
+```
+
+The preparation command fetches the commits in the lock files. Individual tests read only the generated fixtures and do not fetch package sources.
+
+```sh
+acloud-plugin dev ../plugins/plugins/forms
 ```
 
 Or scaffold a plugin in a fresh directory and start the watcher.
@@ -21,7 +27,7 @@ The watcher checks the modification time and size of files every 200 ms. It watc
 
 The CLI assembles WAT, checks the package and validates the WebAssembly binary. A successful build replaces `target/dev.acpkg` inside the plugin directory. If a build fails, the previous package stays in place. Correct the error and save again. Stop the watcher with Ctrl+C.
 
-Development packages are unsigned. To run one, upload it to **Admin → Plugin Store** on a local test instance. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](registry/README.md).
+Development packages are unsigned. To run one, upload it to **Admin → Plugin Store** on a local test instance. The watcher does not install plugins or check host-specific imports and exports. For distribution, see [signed builds](../docs/plugin-registry.md).
 
 ## Work from another repository
 
