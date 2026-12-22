@@ -16,7 +16,7 @@ export const cleanup = () => {
   unmount = () => {}
 }
 
-export async function draw(wires: WireNode[]) {
+export async function draw(wires: WireNode[], files: Record<string, string> = {}) {
   let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
@@ -25,6 +25,7 @@ export async function draw(wires: WireNode[]) {
     node: (id) => tree.nodes.get(id),
     link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
+    file: (key) => files[key],
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)

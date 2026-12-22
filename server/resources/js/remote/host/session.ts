@@ -8,6 +8,7 @@ import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
+import { UI_LEVEL } from '@a-cloud/ui/contract'
 
 export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
@@ -138,7 +139,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!shown) return
     remembered = readRemembered(stored())
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL })
   }
 
   const receive = (message: GuestMessage) => {

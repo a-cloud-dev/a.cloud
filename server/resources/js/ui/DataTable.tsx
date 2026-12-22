@@ -1,0 +1,154 @@
+import { useRef, type ReactNode } from 'react'
+import { Link } from '@inertiajs/react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { IconButton } from './Button'
+import { RowCheck } from './RowCheck'
+import { SortButton } from './StateButtons'
+import { TableCell, TableHead, TableHeader, TableRow } from './Table'
+import { cn } from './shadcn/utils'
+
+export type DataColumn<R> = {
+  key: string
+  title: string
+  grow?: boolean
+  end?: boolean
+  sort?: { direction: 'asc' | 'desc' | null; toggle: () => void }
+  cell: (row: R, pressable: boolean) => ReactNode
+}
+
+type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; allLabel: string; rowLabel: (row: R) => string }
+type Paging = { range: string; previousLabel: string; nextLabel: string; previous?: () => void; next?: () => void }
+
+type Props<R extends { id: string }> = {
+  label: string
+  columns: readonly DataColumn<R>[]
+  rows: readonly R[]
+  struck?: (row: R) => boolean
+  href?: (row: R) => string | undefined
+  onPress?: (row: R) => void
+  actions?: (row: R) => ReactNode
+  selection?: Selection<R>
+  paging?: Paging
+}
+
+const ROW_HEIGHT = 36
+const FIRST_VIEW = { width: 800, height: 600 }
+const PRESS = 'max-w-full cursor-pointer truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
+
+function Head<R extends { id: string }>({ columns, rows, actions, selection }: Props<R>) {
+  const chosen = new Set(selection?.selected)
+  const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
+  return (
+    <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_var(--color-border)]">
+      <tr aria-rowindex={1}>
+        {selection ? (
+          <TableHead className="w-10">
+            <RowCheck label={selection.allLabel} checked={all || (chosen.size > 0 && 'indeterminate')} onChange={(checked) => selection.onChange(checked ? rows.map((row) => row.id) : [])} />
+          </TableHead>
+        ) : null}
+        {columns.map((column) => (
+          <TableHead
+            key={column.key}
+            className={cn(column.grow ? undefined : 'w-36', column.end && 'text-right')}
+            aria-sort={column.sort?.direction ? (column.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
+          >
+            {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
+          </TableHead>
+        ))}
+        {actions ? <TableHead className="w-28" /> : null}
+      </tr>
+    </TableHeader>
+  )
+}
+
+function Line<R extends { id: string }>({ row, at, columns, struck, href, onPress, actions, selection }: Props<R> & { row: R; at: number }) {
+  const link = href?.(row)
+  const pressable = link !== undefined || onPress !== undefined
+  const checked = selection?.selected.includes(row.id) ?? false
+  const content = (column: DataColumn<R>, first: boolean) => {
+    const drawn = column.cell(row, first && pressable)
+    if (!first || !pressable) return drawn
+    if (onPress)
+      return (
+        <button type="button" className={PRESS} onClick={() => onPress(row)}>
+          {drawn}
+        </button>
+      )
+    return (
+      <Link href={link ?? ''} className={PRESS}>
+        {drawn}
+      </Link>
+    )
+  }
+  return (
+    <TableRow data-row={row.id} data-state={checked ? 'selected' : undefined} aria-rowindex={at + 2} className={struck?.(row) ? 'text-muted-foreground line-through' : undefined}>
+      {selection ? (
+        <TableCell>
+          <RowCheck label={selection.rowLabel(row)} checked={checked} onChange={(next) => selection.onChange(next ? [...selection.selected, row.id] : selection.selected.filter((id) => id !== row.id))} />
+        </TableCell>
+      ) : null}
+      {columns.map((column, index) => (
+        <TableCell key={column.key} className={cn('truncate', column.end && 'text-right tabular-nums')}>
+          {content(column, index === 0)}
+        </TableCell>
+      ))}
+      {actions ? (
+        <TableCell>
+          <span className="flex justify-end gap-1">{actions(row)}</span>
+        </TableCell>
+      ) : null}
+    </TableRow>
+  )
+}
+
+function Pages({ range, previousLabel, nextLabel, previous, next }: Paging) {
+  return (
+    <div data-slot="table-paging" className="flex h-row shrink-0 items-center justify-end gap-1 border-t border-border px-2 text-xs text-muted-foreground tabular-nums">
+      <span className="mr-2">{range}</span>
+      <IconButton small icon={ChevronLeftIcon} label={previousLabel} disabled={!previous} onClick={() => previous?.()} />
+      <IconButton small icon={ChevronRightIcon} label={nextLabel} disabled={!next} onClick={() => next?.()} />
+    </div>
+  )
+}
+
+const Gap = ({ height, span }: { height: number; span: number }) =>
+  height > 0 ? (
+    <tr aria-hidden>
+      <td colSpan={span} style={{ height }} />
+    </tr>
+  ) : null
+
+export function DataTable<R extends { id: string }>(props: Props<R>) {
+  'use no memo'
+  const { label, columns, rows, actions, selection, paging } = props
+  const scroll = useRef<HTMLDivElement>(null)
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroll.current,
+    getItemKey: (index) => rows[index]?.id ?? index,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 8,
+    initialRect: FIRST_VIEW,
+  })
+  const shown = virtualizer.getVirtualItems()
+  const span = columns.length + (actions ? 1 : 0) + (selection ? 1 : 0)
+  return (
+    <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
+      <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
+        <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full min-w-xl table-fixed border-collapse text-sm">
+          <Head {...props} />
+          <tbody>
+            <Gap height={shown[0]?.start ?? 0} span={span} />
+            {shown.map((item) => {
+              const row = rows[item.index]
+              return row ? <Line key={row.id} {...props} row={row} at={item.index} /> : null
+            })}
+            <Gap height={virtualizer.getTotalSize() - (shown.at(-1)?.end ?? 0)} span={span} />
+          </tbody>
+        </table>
+      </div>
+      {paging ? <Pages {...paging} /> : null}
+    </div>
+  )
+}

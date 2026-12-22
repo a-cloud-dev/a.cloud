@@ -15,6 +15,7 @@ type Props = {
   icon?: LucideIcon | ReactElement
   selectTo?: number
   creates?: boolean
+  problem?: string
   saveLabel: string
   cancelLabel: string
   onSave: (name: string) => Problem | Promise<Problem>
@@ -23,23 +24,24 @@ type Props = {
 
 type State = { typed: string | null; error: string | null; busy: boolean }
 
-export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, saveLabel, cancelLabel, onSave, onCancel }: Props) {
+export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, problem, saveLabel, cancelLabel, onSave, onCancel }: Props) {
   const [state, setState] = useState<State>({ typed: null, error: null, busy: false })
   const box = useRef<HTMLDivElement>(null)
   const sending = useRef(false)
   const note = useId()
   const value = state.typed ?? initial
   const name = value.trim()
+  const shown = state.error ?? problem
   const save = async () => {
     if (sending.current) return
     if (name === '' || (!creates && name === initial)) return onCancel()
     sending.current = true
     setState({ ...state, busy: true })
-    const problem = await onSave(name)
+    const refused = await onSave(name)
     sending.current = false
-    setState((current) => ({ ...current, busy: false, error: problem ?? null }))
+    setState((current) => ({ ...current, busy: false, error: refused ?? null }))
   }
-  useOutsideClick(box, () => (name === '' || name === initial ? onCancel() : void save()), !state.busy && state.error === null)
+  useOutsideClick(box, () => (name === '' || name === initial ? onCancel() : void save()), !state.busy && !shown)
   const onKeyDown = (event: KeyboardEvent) => {
     event.stopPropagation()
     if (event.key === 'Escape') {
@@ -67,8 +69,8 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
         autoFocus
         autoComplete="off"
         aria-label={label}
-        aria-invalid={state.error ? true : undefined}
-        aria-describedby={state.error ? note : undefined}
+        aria-invalid={shown ? true : undefined}
+        aria-describedby={shown ? note : undefined}
         placeholder={placeholder}
         value={value}
         onFocus={(event) => event.currentTarget.setSelectionRange(0, selectTo ?? event.currentTarget.value.length)}
@@ -77,9 +79,9 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
       />
       <IconButton small icon={CheckIcon} label={saveLabel} disabled={state.busy || name === ''} onClick={() => void save()} />
       <IconButton small icon={XIcon} label={cancelLabel} onClick={onCancel} />
-      {state.error ? (
+      {shown ? (
         <p id={note} role="alert" className="absolute top-full left-0 z-20 mt-1 rounded-md border border-destructive bg-popover px-2 py-1 text-xs text-destructive shadow-md">
-          {state.error}
+          {shown}
         </p>
       ) : null}
     </div>

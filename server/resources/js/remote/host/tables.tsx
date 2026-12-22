@@ -1,0 +1,99 @@
+import type { PropsOf } from '@a-cloud/ui/contract'
+import { useT } from '@/i18n'
+import { DataTable, type DataColumn } from '@/ui/DataTable'
+import { Empty } from '@/ui/Empty'
+import { Row } from '@/ui/Stack'
+import { ActionButton } from './actions.tsx'
+import { useDraft } from './draft.ts'
+import { MarkView, Marks } from './marks.tsx'
+import type { Session } from './session.ts'
+
+type Props = { session: Session; id: number; props: PropsOf<'Table'>; events: readonly string[] }
+type Line = PropsOf<'Table'>['rows'][number]
+type Cell = Line['cells'][number]
+
+const words = (cell: Cell | undefined): string => {
+  if (cell === undefined) return ''
+  if (typeof cell === 'string') return cell
+  if (Array.isArray(cell)) return cell.map((mark) => words(mark)).join(' ')
+  if (cell.kind === 'text') return cell.text
+  return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
+}
+
+function CellView({ session, cell, links }: { session: Session; cell: Cell | undefined; links: boolean }) {
+  if (cell === undefined || typeof cell === 'string') return cell ?? null
+  if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} />
+  return (
+    <Row gap={1} align="start">
+      <Marks session={session} marks={cell} links={links} />
+    </Row>
+  )
+}
+
+function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
+  const sorts = events.includes('sort')
+  return props.columns.map((column, at) => {
+    const active = props.sort?.column === column.key
+    return {
+      key: column.key,
+      title: column.title,
+      grow: column.grow,
+      end: column.align === 'end',
+      sort:
+        column.sortable && sorts
+          ? {
+              direction: active ? (props.sort?.descending ? 'desc' : 'asc') : null,
+              toggle: () => void session.emit(id, 'sort', { column: column.key, descending: active && !props.sort?.descending }),
+            }
+          : undefined,
+      cell: (line, pressable) => <CellView session={session} cell={line.cells[at]} links={!pressable} />,
+    }
+  })
+}
+
+function pagingFor({ session, id, props: { page }, events }: Props, t: ReturnType<typeof useT>) {
+  if (!page) return undefined
+  const listens = events.includes('page')
+  return {
+    range: t('plugin.table.range', { from: page.from, to: page.to, total: page.total }),
+    previousLabel: t('plugin.table.previous'),
+    nextLabel: t('plugin.table.next'),
+    previous: page.from > 1 && listens ? () => void session.emit(id, 'page', 'previous') : undefined,
+    next: page.to < page.total && listens ? () => void session.emit(id, 'page', 'next') : undefined,
+  }
+}
+
+export function RemoteTable({ session, id, props, events }: Props) {
+  const t = useT()
+  const listens = (name: string) => events.includes(name)
+  const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], listens('select'), 'select')
+
+  if (props.rows.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
+
+  const columns = columnsFor({ session, id, props, events })
+
+  return (
+    <DataTable
+      label={props.label}
+      columns={columns}
+      rows={props.rows}
+      struck={(line) => line.struck === true}
+      href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
+      onPress={listens('press') ? (line) => void session.emit(id, 'press', line.id) : undefined}
+      actions={
+        props.rows.some((line) => line.actions?.length)
+          ? (line) =>
+              line.actions?.map((action) => (
+                <ActionButton key={action.id} action={action} listens={listens('action')} onClick={() => void session.emit(id, 'action', { row: line.id, action: action.id })} />
+              ))
+          : undefined
+      }
+      selection={
+        props.selectable
+          ? { selected, onChange: select, allLabel: t('plugin.table.selectAll'), rowLabel: (line) => t('plugin.table.select', { name: words(line.cells[0]) }) }
+          : undefined
+      }
+      paging={pagingFor({ session, id, props, events }, t)}
+    />
+  )
+}

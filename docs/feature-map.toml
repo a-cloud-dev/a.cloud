@@ -1871,6 +1871,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-elements"
+area = "plugins"
+title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/tables.dom.test.tsx::a thousand rows draw only those in view",
+  "server/resources/js/remote/host/tables.dom.test.tsx::rows are chosen one by one or all at once",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a name is typed in place and saved with Enter",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

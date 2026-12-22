@@ -50,14 +50,14 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
     case 'FileLink': {
       if (node.props.node !== undefined) {
         return (
-          <Button variant="text" href={filesAddress(node.props.node, node.props.name ?? '')}>
+          <Button variant="text" className="self-start" href={filesAddress(node.props.node, node.props.name ?? '')}>
             {node.props.label}
           </Button>
         )
       }
       const source = node.props.file === undefined ? undefined : session.file(node.props.file)
       return source ? (
-        <Button variant="text" href={source} download>
+        <Button variant="text" className="self-start" href={source} download>
           {node.props.label}
         </Button>
       ) : null

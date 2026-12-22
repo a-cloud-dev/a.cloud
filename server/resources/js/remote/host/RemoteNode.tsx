@@ -13,6 +13,8 @@ import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
+import { RemoteNameField } from './names.tsx'
+import { RemoteTable } from './tables.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
@@ -79,7 +81,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       if (children.length === 0) return node.props.empty ? <Empty layout="note" title={node.props.empty} /> : null
       return <List label={node.props.label}>{children}</List>
     case 'ListItem': {
-      const href = node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined)
+      const source = node.props.file === undefined ? undefined : session.file(node.props.file)
+      const href = source ?? (node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined))
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
@@ -101,6 +104,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           actions={actions.revealed}
           selected={node.props.selected}
           href={href}
+          download={source !== undefined}
           onClick={onPress}
         />
       )
@@ -203,6 +207,16 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'Board':
       return <BoardPart session={session} node={node} />
+    case 'Table':
+      return <RemoteTable session={session} id={id} props={node.props} events={node.events} />
+    case 'Callout':
+      return (
+        <Callout tone={node.props.tone} title={node.props.title}>
+          {children}
+        </Callout>
+      )
+    case 'NameField':
+      return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'FileField':
     case 'Image':
     case 'FileLink':
