@@ -4,7 +4,7 @@ interface blobs {
     use types.{error, blob};
 
     resource upload {
-        constructor(name: string, media-type: string);
+        create: static func(name: string, media-type: string) -> result<upload, error>;
         write: func(chunk: list<u8>) -> result<_, error>;
         finish: static func(upload: upload) -> result<blob, error>;
     }

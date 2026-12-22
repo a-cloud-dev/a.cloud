@@ -26,7 +26,7 @@ Status: contract fixed for version 1.0.0, not implemented. These files replace t
 | `http-client` | Hosts stand in the grant. A header can name a secret, its value never reaches the plugin. Large answers arrive as a blob |
 | `secrets` | Can be set, used and removed, never read |
 | `directory` | Finds only people and groups the current person may see |
-| `acloud:page` | `input` and `props` are JSON. `only` names the props an Inertia partial reload asks for. The platform makes the Inertia answer, a plugin never writes its headers. `done` answers without loading anything again, `data` returns a value to the caller |
+| `acloud:page` | `input` and `props` are JSON. `only` names the props an Inertia partial reload asks for. The platform makes the Inertia answer, a plugin never writes its headers. `invalid` names fields with their message, the field `""` is the form as a whole. `done` answers without loading anything again, `data` returns a value to the caller |
 | Files on a page | `visit.files` are finished uploads; the bytes never pass through the plugin. A component names a file by its `key` in `page.files`; the platform serves it to this viewer only, with safe headers and for a limited time |
 | `watch` | The platform checks the right to `about` once more and loads only the props in `only` again. Changes in quick succession become one reload |
 | Visitors without an account | Only on routes the manifest names as public and an administrator approved. `identity` answers `anonymous`, `visitor` is a random id the platform keeps per browser session. Rate limits count per visitor |
@@ -34,7 +34,7 @@ Status: contract fixed for version 1.0.0, not implemented. These files replace t
 | `directory.lookup` | Names for ids that are already known, at most 200. Unknown and invisible ones are missing in the answer |
 | `acloud:shell` | Optional exports: a number for the navigation and entries for the home page. The platform asks all plugins at once with a short time limit. Links such as entries of the New menu or for a person stand in the manifest |
 | `render` | Runs in the sandboxed office child of the core. `content` is the document of the component `RichText` |
-| Uploads and downloads over HTTP | `acloud:http@1.1.0` adds `blob` as a second kind of body to request and response |
+| Uploads and downloads over HTTP | `acloud:http` changes in place, since nothing is deployed: a request above 256 KiB arrives as a blob, an answer can be the id of a blob |
 
 ## Ports to protocols
 
@@ -60,6 +60,9 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 ## Additions to interfaces that exist
 
 - `authorization`: a resource can name a parent. Who may share the parent manages its children. `everyone` can be granted a right.
+- `transactions`: `begin`, `commit` and `rollback` move out of `sql` into an interface of their own that needs no grant, because events, jobs and notifications belong to the transaction too.
+- `identity`: the kind of actor `anonymous`.
 - `sql`: full-text search of PostgreSQL is allowed in queries and migrations. The SDK offers statements with bound parameters besides its simple queries.
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
+- `log`, `types` and `transactions` need no grant and are not listed for approval.
