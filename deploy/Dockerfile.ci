@@ -1,0 +1,74 @@
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS node
+
+FROM rust:1.99-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-17 rsync \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        texlive-latex-base texlive-latex-recommended texlive-xetex texlive-luatex texlive-bibtex-extra biber fonts-lmodern lld \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN node /usr/local/lib/node_modules/npm/bin/npm-cli.js install --global pnpm@10.6.3
+
+RUN case "$(uname -m)" in \
+        x86_64) arch=x86_64-linux; sum=2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489 ;; \
+        aarch64) arch=aarch64-linux; sum=89c07ea56faf38d0fbecf36ca8ec0721756716185f265b568e133d427f299bf8 ;; \
+        *) echo "no binaryen release for $(uname -m)" >&2; exit 1 ;; \
+       esac \
+    && curl --fail --silent --show-error --location --output /tmp/binaryen.tar.gz \
+        "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-$arch.tar.gz" \
+    && echo "$sum  /tmp/binaryen.tar.gz" | sha256sum --check \
+    && tar --extract --gzip --file /tmp/binaryen.tar.gz --directory /opt \
+    && ln -s /opt/binaryen-version_133/bin/wasm-opt /usr/local/bin/wasm-opt \
+    && rm /tmp/binaryen.tar.gz
+
+RUN rustup component add clippy rustfmt \
+    && rustup target add wasm32-unknown-unknown \
+    && cargo install --locked --version 0.22.3 cargo-deny \
+    && cargo install --locked --version 0.2.130 wasm-bindgen-cli \
+    && rm -rf /usr/local/cargo/registry /usr/local/cargo/git
+
+RUN useradd --create-home --uid 10001 ci \
+    && mkdir -p /usr/local/cargo/registry /usr/local/cargo/git \
+        /work/src/target /work/src/crates/editor/target /work/src/crates/engines/target \
+    && chown -R ci:ci /usr/local/cargo /work
+
+COPY --chmod=0755 <<'EOF' /usr/local/bin/from-archive
+#!/bin/sh
+set -eu
+cd /work/src
+exec 9> .lock
+flock --nonblock 9 || { echo "another run is using the acloud-ci volumes" >&2; exit 1; }
+incoming=$(mktemp -d)
+tar -x -C "$incoming"
+(cd "$incoming" && find . ! -type d) | sed 's|^\./||' | LC_ALL=C sort > /tmp/manifest
+if [ -f .manifest ]; then
+    LC_ALL=C comm -23 .manifest /tmp/manifest | tr '\n' '\0' | xargs -0 -r rm -f --
+fi
+rsync --recursive --links --perms --checksum "$incoming/" ./
+rm -rf "$incoming" .git
+cp /tmp/manifest .manifest
+git init --quiet
+GIT_LITERAL_PATHSPECS=1 git add --force --pathspec-from-file=.manifest
+exec "$@"
+EOF
+
+ENV CARGO_BUILD_JOBS=5 \
+    CARGO_INCREMENTAL=0 \
+    CARGO_PROFILE_DEV_DEBUG=line-tables-only \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=lld" \
+    ACLOUD_CI_CONTAINER=1 \
+    CI=true \
+    LARAVEL_BYPASS_ENV_CHECK=1 \
+    PATH=/usr/lib/postgresql/17/bin:$PATH
+
+USER ci
+WORKDIR /work/src
+ENTRYPOINT ["from-archive"]

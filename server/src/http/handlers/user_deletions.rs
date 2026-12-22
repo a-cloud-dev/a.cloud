@@ -14,7 +14,9 @@ pub fn deleted_view(
         username: account.user.username.clone(),
         display_name: account.user.display_name.clone(),
         deleted_at: account.deleted_at,
-        purge_at: account.deleted_at + days * 86_400,
+        purge_at: account
+            .deleted_at
+            .saturating_add(days.saturating_mul(86_400)),
         files: account.plan.files,
         bytes: account.plan.bytes,
     }

@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used, clippy::panic)]
+
 use std::fmt::Write as _;
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
@@ -135,6 +137,8 @@ impl Drop for Running {
     }
 }
 
+const ALLOW_UNCONFINED: &str = "ACLOUD_ALLOW_UNCONFINED";
+
 pub fn command(environment: &[(&'static str, String)]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acloud"));
     command
@@ -145,6 +149,7 @@ pub fn command(environment: &[(&'static str, String)]) -> Command {
                 .iter()
                 .map(|(name, value)| (*name, value.as_str())),
         )
+        .envs(std::env::var_os(ALLOW_UNCONFINED).map(|value| (ALLOW_UNCONFINED, value)))
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 

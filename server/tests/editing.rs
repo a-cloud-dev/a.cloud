@@ -1,7 +1,7 @@
-#![expect(dead_code, clippy::expect_used, clippy::panic)]
+#![expect(clippy::expect_used, clippy::panic)]
 
-#[path = "binary_http/client.rs"]
-mod client;
+use crate::client;
+use crate::running;
 #[path = "editing/corpus.rs"]
 mod corpus;
 #[path = "editing/more.rs"]
@@ -12,11 +12,8 @@ mod replay;
 mod replay_kinds;
 #[path = "editing/replay_pdf.rs"]
 mod replay_pdf;
-#[path = "binary_http/running.rs"]
-mod running;
 #[path = "editing/saves.rs"]
 mod saves;
-mod support;
 
 use std::time::Duration;
 

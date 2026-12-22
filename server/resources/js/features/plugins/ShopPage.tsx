@@ -5,7 +5,6 @@ import type { PluginCatalogItemView, PluginDetailView, PluginRegistryView, Plugi
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
-import { FilePicker } from '@/ui/FilePicker'
 import { Page } from '@/ui/Page'
 import { PanelTabs } from '@/ui/PanelTabs'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
@@ -14,7 +13,8 @@ import { PluginConfigDialog } from './PluginConfigDialog'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
-import { storeApi } from './storeApi'
+import { UploadPluginDialog } from './UploadPluginDialog'
+import { refusal, storeApi } from './storeApi'
 
 type Tab = 'installed' | 'catalog' | 'registries'
 
@@ -28,6 +28,7 @@ type State = {
   readme: string | null
   readmeLoading: boolean
   readmeFailed: boolean
+  uploadOpen: boolean
   uploading: boolean
   syncingId: string | null
   busyId: string | null
@@ -44,6 +45,7 @@ function initial(store: PluginStoreView): State {
     readme: null,
     readmeLoading: false,
     readmeFailed: false,
+    uploadOpen: false,
     uploading: false,
     syncingId: null,
     busyId: null,
@@ -57,7 +59,6 @@ function merge(state: State, patch: Partial<State>): State {
 export function ShopPage({ store }: { store: PluginStoreView }) {
   const t = useT()
   const [state, patch] = useReducer(merge, store, initial)
-  const fileRef = useRef<HTMLInputElement>(null)
   const previewAbort = useRef<AbortController | null>(null)
 
   const refresh = () => router.reload({ only: ['store', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
@@ -111,17 +112,16 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     }
   }
 
-  const onUpload = async (file: File | undefined) => {
-    if (!file) return
+  const onUpload = async (file: File, signature: string) => {
     patch({ uploading: true })
     try {
-      const added = await storeApi.upload(file)
-      patch({ uploading: false, installed: [...state.installed.filter((p) => p.builtin || p.id !== added.id), added] })
+      const added = await storeApi.upload(file, signature)
+      patch({ uploading: false, uploadOpen: false, installed: [...state.installed.filter((p) => p.builtin || p.id !== added.id), added] })
       notify(t('admin.store.uploaded', { name: added.name }))
       refresh()
-    } catch {
+    } catch (cause) {
       patch({ uploading: false })
-      notifyError(t('admin.store.uploadFailed'))
+      notifyError(refusal(cause) ?? t('admin.store.uploadFailed'))
     }
   }
 
@@ -169,9 +169,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       })
       notify(t('admin.store.installedOk', { name: installed.name }))
       refresh()
-    } catch {
+    } catch (cause) {
       patch({ busyId: null })
-      notifyError(t('admin.store.installFailed'))
+      notifyError(refusal(cause) ?? t('admin.store.installFailed'))
     }
   }
 
@@ -191,8 +191,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
               {t('admin.store.syncCatalog')}
             </Button>
           ) : null}
-          <FilePicker ref={fileRef} accept=".acpkg" onFiles={(files) => void onUpload(files[0])} />
-          <Button variant="filled" icon={UploadIcon} disabled={state.uploading} onClick={() => fileRef.current?.click()}>
+          <Button variant="filled" icon={UploadIcon} onClick={() => patch({ uploadOpen: true })}>
             {t('admin.store.upload')}
           </Button>
         </>
@@ -268,6 +267,14 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
           />
         ) : null}
       </div>
+
+      {state.uploadOpen ? (
+        <UploadPluginDialog
+          busy={state.uploading}
+          onClose={() => patch({ uploadOpen: false })}
+          onUpload={(file, signature) => void onUpload(file, signature)}
+        />
+      ) : null}
 
       {state.preview ? (
         <PluginPreviewDialog

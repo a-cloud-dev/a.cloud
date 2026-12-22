@@ -1,9 +1,5 @@
-#![expect(clippy::expect_used, dead_code)]
-
-#[path = "support/chat.rs"]
-mod chat;
-mod support;
-
+use crate::chat;
+use crate::support;
 use chat::{group, page, say, trio};
 use laravel::testing::prelude::*;
 use serde_json::json;

@@ -1,5 +1,7 @@
 use sqlx::{Connection, PgConnection};
 
+pub mod aging;
+
 use crate::Result;
 use crate::secret::{random_token, unix_now};
 
@@ -68,6 +70,11 @@ pub async fn empty_database(base_url: &str) -> Result<String> {
     Ok(create_database(base_url).await?.keep())
 }
 
+fn created_at(name: &str) -> Option<i64> {
+    let (stamp, _) = name.strip_prefix(PREFIX)?.split_once('_')?;
+    stamp.parse().ok()
+}
+
 async fn drop_leftovers(admin: &mut PgConnection) -> Result<()> {
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT d.datname, (SELECT count(*) FROM pg_stat_activity a WHERE a.datname = d.datname) \
@@ -77,11 +84,9 @@ async fn drop_leftovers(admin: &mut PgConnection) -> Result<()> {
     .await?;
     let now = unix_now();
     for (name, sessions) in rows {
-        let created: i64 = name
-            .strip_prefix(PREFIX)
-            .and_then(|rest| rest.split('_').next())
-            .and_then(|stamp| stamp.parse().ok())
-            .unwrap_or(0);
+        let Some(created) = created_at(&name) else {
+            continue;
+        };
         let is_stale = created + STALE_AFTER_SECONDS < now;
         let is_idle = sessions == 0 && created + IDLE_AFTER_SECONDS < now;
         if is_stale || is_idle {
@@ -109,4 +114,17 @@ pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result
         .execute(db)
         .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_name_with_a_timestamp_has_an_age() {
+        assert_eq!(created_at("acloud_t_1700000000_ab12"), Some(1_700_000_000));
+        assert_eq!(created_at("acloud_t_wiki_ab12"), None);
+        assert_eq!(created_at("acloud_t_1700000000"), None);
+        assert_eq!(created_at("acloud"), None);
+    }
 }

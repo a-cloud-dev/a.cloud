@@ -16,14 +16,15 @@ use crate::error::{PluginError, Result};
 use crate::host_api::HostBridge;
 use crate::http_sidecar::HttpSidecar;
 use crate::manifest::PluginManifest;
-use crate::package::{ExtractedPackage, verify_and_extract};
+use crate::package::{ExtractedPackage, extract_installed};
 use crate::registry::RegistryClient;
 use crate::wasm::{DEFAULT_FUEL, WasmCall, WasmHost};
+
+mod trust;
 
 #[derive(Clone, Debug, Default)]
 pub struct InstallOptions {
     pub expected_sha256: Option<String>,
-    pub signature: Option<(String, String)>,
     pub source_registry_id: Option<String>,
     pub installed_by: Option<i64>,
     pub granted_scopes: Option<Vec<String>>,
@@ -73,13 +74,10 @@ impl PluginManager {
     pub async fn install_acpkg(
         &self,
         bytes: &[u8],
+        signature_hex: &str,
         options: InstallOptions,
     ) -> Result<InstalledPlugin> {
-        let sig_ref = options
-            .signature
-            .as_ref()
-            .map(|(pub_key, sig)| (pub_key.as_str(), sig.as_str()));
-        let extracted = verify_and_extract(bytes, options.expected_sha256.as_deref(), sig_ref)?;
+        let extracted = self.verify_trusted(bytes, signature_hex, &options).await?;
         if let Some(wasm_bytes) = &extracted.wasm {
             self.wasm
                 .warm(&extracted.manifest.id, &extracted.sha256, wasm_bytes)?;
@@ -191,9 +189,7 @@ impl PluginManager {
         file.read_to_end(&mut bytes)
             .await
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        let expected =
-            (!record.package_sha256.is_empty()).then_some(record.package_sha256.as_str());
-        let extracted = verify_and_extract(&bytes, expected, None)?;
+        let extracted = extract_installed(&bytes, &record.package_sha256)?;
         if let Some(wasm_bytes) = &extracted.wasm {
             self.wasm.warm(&record.id, &extracted.sha256, wasm_bytes)?;
         }

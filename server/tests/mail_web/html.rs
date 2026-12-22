@@ -2,7 +2,7 @@ use acloud_core::mail::Query;
 use bytes::Bytes;
 use laravel::testing::prelude::*;
 
-use crate::world::{Setup, setup};
+use crate::mail_web::world::{Setup, setup};
 
 async fn deliver(s: &Setup, subject: &str, html: &str) -> (i64, i64, i64) {
     let raw = format!(

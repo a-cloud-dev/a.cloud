@@ -5,7 +5,9 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry};
+use acloud_plugins::{
+    FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry, require_public_key,
+};
 use axum::Extension;
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
@@ -40,6 +42,15 @@ fn map_error(error: PluginError) -> Failure {
     }
 }
 
+fn require_registry_key(key: &str) -> Result<()> {
+    require_public_key(key).map_err(|_| {
+        Failure::invalid(
+            "publicKeyEd25519",
+            "a registry needs its Ed25519 public key (64 hex characters) so that its packages can be verified",
+        )
+    })
+}
+
 pub async fn add_registry(
     Authenticated(_account): Authenticated<Account>,
     cloud: Inject<Cloud>,
@@ -54,6 +65,7 @@ pub async fn add_registry(
         .unwrap_or_default()
         .trim()
         .to_owned();
+    require_registry_key(&pub_key)?;
     let created = cloud
         .plugins
         .upsert_registry(&PluginRegistry {
@@ -102,6 +114,7 @@ pub async fn sync_registry(
         .into_iter()
         .find(|row| row.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    require_registry_key(&reg.public_key_ed25519)?;
     let outcome = manager
         .registry()
         .fetch_index_if_changed(&reg.url, &reg.public_key_ed25519, Some(&reg.etag))
@@ -165,6 +178,17 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
     }
 }
 
+fn is_local_page(url: &str) -> bool {
+    url.starts_with('/')
+        && !url.starts_with("//")
+        && !url.contains(['\\', '%'])
+        && !url.contains("..")
+}
+
+fn is_package_media(url: &str) -> bool {
+    is_local_page(url) && (url.starts_with("/plugin-assets/") || url.starts_with("/suite-plugins/"))
+}
+
 pub fn catalog_from_registries(
     registries: &[PluginRegistry],
     installed_map: &BTreeMap<String, PluginCatalogItemView>,
@@ -184,13 +208,13 @@ pub fn catalog_from_registries(
                 .map(|_| format!("/admin/store/catalog/{}/readme", entry.id));
             let icon_url = existing
                 .and_then(|e| e.icon_url.clone())
-                .or_else(|| entry.icon_url.filter(|u| u.starts_with('/')));
+                .or_else(|| entry.icon_url.filter(|u| is_package_media(u)));
             let screenshots = entry
                 .screenshots
                 .into_iter()
-                .filter(|u| u.starts_with('/'))
+                .filter(|u| is_package_media(u))
                 .collect();
-            let video_url = entry.video_url.filter(|u| u.starts_with('/'));
+            let video_url = entry.video_url.filter(|u| is_package_media(u));
             catalog.push(PluginCatalogItemView {
                 id: entry.id,
                 name: entry.name,
@@ -205,7 +229,7 @@ pub fn catalog_from_registries(
                 screenshots,
                 video_url,
                 readme_url,
-                home_url: entry.home_url.filter(|u| u.starts_with('/')),
+                home_url: entry.home_url.filter(|u| is_local_page(u)),
                 author: entry.author,
                 registry_id: Some(reg.id.clone()),
                 min_zone: entry.min_zone,

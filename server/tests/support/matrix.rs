@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used)]
+
 use std::net::SocketAddr;
 
 use acloud_core::Cloud;

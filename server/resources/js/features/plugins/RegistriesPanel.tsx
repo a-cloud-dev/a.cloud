@@ -25,6 +25,8 @@ type FormState = {
   saving: boolean
 }
 
+const REGISTRY_KEY = /^[0-9a-fA-F]{64}$/
+
 const EMPTY: FormState = { name: '', url: '', key: '', saving: false }
 
 function merge(state: FormState, patch: Partial<FormState>): FormState {
@@ -37,12 +39,16 @@ export function RegistriesPanel({ registries, syncingId, onAdded, onSync }: Prop
 
   const addRegistry = async () => {
     if (!form.name.trim() || !form.url.trim()) return
+    if (!REGISTRY_KEY.test(form.key.trim())) {
+      notifyError(t('admin.store.registryKeyRequired'))
+      return
+    }
     patch({ saving: true })
     try {
       const created = await call<PluginRegistryView>('post', '/admin/store/registries', {
         name: form.name.trim(),
         url: form.url.trim(),
-        publicKeyEd25519: form.key.trim() || null,
+        publicKeyEd25519: form.key.trim(),
       })
       patch(EMPTY)
       onAdded(created)

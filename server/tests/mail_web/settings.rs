@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::setup;
+use crate::mail_web::world::setup;
 
 #[laravel::test(app = crate::support::app)]
 async fn the_signature_is_kept_per_person_and_comes_with_the_page(app: Application) {

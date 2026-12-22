@@ -14,6 +14,12 @@ type Dragged = Extract<Draft, { to: XY }>
 
 export type Pending = { command: 'annot.note' | 'annot.freetext'; params: Record<string, unknown> }
 
+type PointerClaim = {
+  pointerType: string
+  preventDefault: () => void
+  currentTarget: { focus: (options: FocusOptions) => void; ownerDocument: { getSelection: () => { removeAllRanges: () => void } | null } }
+}
+
 type Options = { session: EngineSession; layout: PageLayout; css: number; tool: ToolId | null; readOnly: boolean; disarm: () => void; ask: (pending: Pending) => void }
 
 const MIN_DRAG = 4
@@ -37,6 +43,13 @@ function finishShape(session: EngineSession, tool: ToolId, draft: Dragged, ask: 
   if (tool === 'line') runCommand(session, 'annot.line', { page, from: draft.from, to: draft.to, arrow: true })
 }
 
+export function claimMousePointer(event: PointerClaim): void {
+  if (event.pointerType !== 'mouse') return
+  event.preventDefault()
+  event.currentTarget.ownerDocument.getSelection()?.removeAllRanges()
+  event.currentTarget.focus({ preventScroll: true })
+}
+
 export function useGestures({ session, layout, css, tool, readOnly, disarm, ask }: Options) {
   const [draft, setDraft] = useState<Draft | null>(null)
   const current = useRef<Draft | null>(null)
@@ -54,9 +67,10 @@ export function useGestures({ session, layout, css, tool, readOnly, disarm, ask 
     return { page: slot.index, at }
   }
   const down = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target instanceof HTMLElement && event.target.closest('[data-pdf-control]'))) return
+    if (event.button !== 0 || (event.target instanceof Element && event.target.closest('[data-pdf-control]'))) return
     const hit = locate(event)
     if (!hit) return
+    claimMousePointer(event)
     event.currentTarget.setPointerCapture(event.pointerId)
     if (tool === null) {
       put({ kind: 'select', page: hit.page, from: hit.at, to: hit.at })

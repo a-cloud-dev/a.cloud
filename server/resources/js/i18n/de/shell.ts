@@ -166,6 +166,7 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.plugins.links': 'Verknüpfte Einträge',
   'shell.plugins.loading': 'Plugin wird geladen…',
   'shell.plugins.empty': 'Noch keine Plugin-Ausgabe.',
+  'shell.plugins.unsupported': 'Dieser Teil des Plugins nutzt eine Technik, die nicht mehr unterstützt wird. Bitte das Plugin aktualisieren.',
   'shell.hotkeys.ai': 'KI-Assistent öffnen',
   'zone.onlyVia': 'Nur über {zone} verfügbar',
   'zone.protectedItem': 'Geschütztes Element',

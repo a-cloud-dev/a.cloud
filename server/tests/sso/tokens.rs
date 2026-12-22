@@ -15,7 +15,7 @@ use p256::elliptic_curve::Generate;
 use p256::pkcs8::EncodePrivateKey;
 use serde_json::{Value, json};
 
-use crate::keycloak::now;
+use crate::sso::keycloak::now;
 
 const CLIENT: &str = "acloud";
 const NONCE: &str = "nonce-value";
@@ -191,7 +191,7 @@ fn claim_cases(signer: &Signer) -> Vec<(&'static str, String, TokenError)> {
     ]
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 async fn a_valid_token_passes(_app: Application) {
     let signer = Signer::new("k1");
     let idp = Idp::start(vec![signer.jwk.clone()]).await;
@@ -207,7 +207,7 @@ async fn a_valid_token_passes(_app: Application) {
     assert_eq!(outcome, Ok(()));
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 async fn every_claim_attack_is_refused(_app: Application) {
     let signer = Signer::new("k1");
     let idp = Idp::start(vec![signer.jwk.clone()]).await;
@@ -247,7 +247,7 @@ fn key_confusion(signer: &Signer) -> String {
     encode(&header, &claims(), &key).expect("hs256")
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 async fn forged_signatures_none_and_key_confusion_are_refused(_app: Application) {
     let signer = Signer::new("k1");
     let rogue = Signer::new("k1");
@@ -291,7 +291,7 @@ async fn forged_signatures_none_and_key_confusion_are_refused(_app: Application)
     }
 }
 
-#[laravel::test(app = crate::keycloak::app)]
+#[laravel::test(app = crate::sso::keycloak::app)]
 async fn signing_keys_rotate_without_a_restart_and_unknown_keys_cannot_hammer_the_endpoint(
     _app: Application,
 ) {

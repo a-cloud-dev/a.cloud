@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use acloud_core::wiki::{Grantee, RestrictionSet, SpaceFields, SpaceStarter, blank_document};
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};

@@ -5,7 +5,7 @@ use webauthn_authenticator_rs::WebauthnAuthenticator;
 use webauthn_authenticator_rs::softpasskey::SoftPasskey;
 use webauthn_rs::prelude::{CreationChallengeResponse, RequestChallengeResponse};
 
-use crate::helpers::{cloud, password_login};
+use crate::second_factor::helpers::{cloud, password_login};
 use crate::support;
 
 fn origin() -> url::Url {

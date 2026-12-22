@@ -1,7 +1,7 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
+use crate::trust;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -138,6 +138,7 @@ async fn invalid_signature_rejected_and_signed_acpkg_runs_with_zone_and_sandbox_
     let admin = support::member(&app, "admin", true).await;
     let alice = support::member(&app, "alice", false).await;
     let (pkg, pub_hex, sig_hex) = build_signed("demo-echo", "vpn", ECHO_WAT);
+    trust::trust_plugin_key(&app, &pub_hex).await;
 
     let mut tampered = pkg.clone();
     if let Some(last) = tampered.last_mut() {
@@ -146,7 +147,6 @@ async fn invalid_signature_rejected_and_signed_acpkg_runs_with_zone_and_sandbox_
     app.post("/admin/store/upload")
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .header("accept", "application/json")
         .body(tampered)
@@ -157,7 +157,6 @@ async fn invalid_signature_rejected_and_signed_acpkg_runs_with_zone_and_sandbox_
         app.post("/admin/store/upload")
             .acting_as(&admin)
             .header("x-acloud-zone", "admin")
-            .header("x-acloud-public-key", &pub_hex)
             .header("x-acloud-signature", &sig_hex)
             .header("accept", "application/json")
             .body(pkg)
@@ -201,11 +200,11 @@ async fn infinite_loop_wasm_is_killed_by_fuel_limit(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let alice = support::member(&app, "alice", false).await;
     let (pkg, pub_hex, sig_hex) = build_signed("looper", "public", LOOP_WAT);
+    trust::trust_plugin_key(&app, &pub_hex).await;
 
     app.post("/admin/store/upload")
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .body(pkg)
         .await
@@ -245,12 +244,13 @@ async fn hot_reload_and_capability_guard_work_across_second_instance_via_event_b
     tokio::time::sleep(Duration::from_millis(150)).await;
 
     let (pkg, pub_hex, sig_hex) = build_signed("hot-demo", "public", ECHO_WAT);
+    trust::trust_plugin_key(&app, &pub_hex).await;
     manager_a
         .install_acpkg(
             &pkg,
+            &sig_hex,
             InstallOptions {
                 expected_sha256: None,
-                signature: Some((pub_hex, sig_hex)),
                 source_registry_id: None,
                 installed_by: None,
                 granted_scopes: Some(vec!["files:read".to_owned()]),

@@ -10,6 +10,7 @@ use acloud_matrix::Matrix;
 use acloud_plugins::PluginManager;
 use serde_json::Value;
 
+use crate::ai::plugin_blocks;
 use crate::ai::providers::ToolSpec;
 use crate::ai::settings::StoredAiSettings;
 use crate::ai::{tools_files, tools_specs, tools_suite};
@@ -250,6 +251,14 @@ async fn dispatch_plugin_tool(
         .get("blocks")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
+    let installed = env
+        .cloud
+        .plugins
+        .get_plugin(plugin_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    let version = installed.map(|plugin| plugin.version).unwrap_or_default();
+    let blocks = plugin_blocks::confine(plugin_id, &version, blocks);
     let summary = response
         .message
         .unwrap_or_else(|| format!("{plugin_id}:{tool_name}"));

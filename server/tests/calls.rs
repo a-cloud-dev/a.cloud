@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;

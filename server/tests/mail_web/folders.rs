@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{post_json, setup};
+use crate::mail_web::world::{post_json, setup};
 
 async fn make(app: &Application, who: &app::support::Account, name: &str) -> i64 {
     let created = post_json(app, who, "/mail/folders", json!({ "name": name })).await;

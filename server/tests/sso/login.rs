@@ -10,7 +10,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::keycloak::{
+use crate::sso::keycloak::{
     self, add_provider, cloud, fresh_login, groups_of, path_of, set_email, sso_login,
 };
 use crate::support;

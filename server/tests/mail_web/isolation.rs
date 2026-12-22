@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{post_json, send_as, setup};
+use crate::mail_web::world::{post_json, send_as, setup};
 
 #[laravel::test(app = crate::support::app)]
 async fn a_person_never_reads_or_changes_the_mail_of_another(app: Application) {

@@ -4,7 +4,7 @@ import { ExternalLinkIcon } from 'lucide-react'
 import type { AiActionCard, AiBlock, AiBlockActionResponse, AiEntityCard, AiPluginBlock } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
-import { DeclarativeSlot, RemoteUiHost, SandboxedCanvas } from '@/features/plugins/light'
+import { SlotContent } from '@/features/plugins/light'
 import { Frame } from '@/ui/Box'
 import { Button } from '@/ui/Button'
 import { Properties, Property, StatusChip } from '@/ui/kit'
@@ -107,13 +107,7 @@ function PluginSlotBlockView({ slot }: { slot: AiPluginBlock }) {
     <ZoneGate target={slot.pluginId} kind="plugin" title={slot.title} compact>
       <Frame tone="card" className="flex flex-col gap-2 p-2.5">
         <span className="text-xs font-semibold text-foreground">{slot.title}</span>
-        {slot.mode === 'canvas' ? (
-          <SandboxedCanvas pluginId={slot.pluginId} pluginVersion={slot.pluginVersion} entry={slot.entry} title={slot.title} heightClass="h-64" />
-        ) : slot.mode === 'remote-ui' ? (
-          <RemoteUiHost pluginId={slot.pluginId} pluginVersion={slot.pluginVersion} entry={slot.entry} context={ctx} />
-        ) : (
-          <DeclarativeSlot pluginId={slot.pluginId} entry={slot.entry} context={ctx} />
-        )}
+        <SlotContent slot={slot} context={ctx} canvasClass="h-64" />
       </Frame>
     </ZoneGate>
   )

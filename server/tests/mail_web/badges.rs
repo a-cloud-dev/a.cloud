@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{post_json, setup};
+use crate::mail_web::world::{post_json, setup};
 
 async fn badge(app: &Application, who: &app::support::Account) -> i64 {
     let html = app

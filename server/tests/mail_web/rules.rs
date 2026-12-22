@@ -2,7 +2,7 @@ use acloud_core::mail::Role;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::world::{box_id, post_json, setup};
+use crate::mail_web::world::{box_id, post_json, setup};
 
 fn rule(target: Option<i64>) -> serde_json::Value {
     json!({ "field": "subject", "contains": "Quarterly", "action": if target.is_some() { "move" } else { "star" }, "targetId": target, "enabled": true })

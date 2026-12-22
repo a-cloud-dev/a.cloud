@@ -4,7 +4,10 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-use acloud_plugins::{sdk::pack_plugin_dir, verify_and_extract};
+use ed25519_dalek::SigningKey;
+
+use acloud_plugins::sdk::{generate_keypair_hex, pack_plugin_dir, parse_signing_key};
+use acloud_plugins::{PackageSignature, verify_and_extract};
 
 type Snapshot = BTreeMap<PathBuf, (SystemTime, u64)>;
 
@@ -37,23 +40,53 @@ fn inputs(dir: &Path) -> io::Result<Snapshot> {
     Ok(snapshot)
 }
 
-fn rebuild(dir: &Path, out: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let start = Instant::now();
-    if dir.join("plugin.wat").is_file() && dir.join("plugin.wasm").is_file() {
-        return Err("select one source: plugin.wat or plugin.wasm, not both".into());
-    }
-    let built = pack_plugin_dir(dir, None)?;
-    let extracted = verify_and_extract(&built.bytes, Some(&built.sha256), None)?;
-    if let Some(module) = extracted.wasm {
-        wasmparser::validate(&module)?;
-    }
-    let parent = out
+struct DevKey {
+    signing: SigningKey,
+    public_key_hex: String,
+}
+
+fn persist(path: &Path, bytes: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+    let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("missing output directory"))?;
     fs::create_dir_all(parent)?;
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
-    tmp.write_all(&built.bytes)?;
-    tmp.persist(out)?;
+    tmp.write_all(bytes)?;
+    tmp.persist(path)?;
+    Ok(())
+}
+
+fn dev_key(dir: &Path) -> Result<DevKey, Box<dyn std::error::Error>> {
+    let path = dir.join("target/dev-signing.key");
+    if !path.is_file() {
+        let (secret, _) = generate_keypair_hex()?;
+        persist(&path, secret.as_bytes())?;
+    }
+    let signing = parse_signing_key(&fs::read_to_string(path)?)?;
+    let public_key_hex = hex::encode(signing.verifying_key().to_bytes());
+    Ok(DevKey {
+        signing,
+        public_key_hex,
+    })
+}
+
+fn rebuild(dir: &Path, out: &Path, key: &DevKey) -> Result<(), Box<dyn std::error::Error>> {
+    let start = Instant::now();
+    if dir.join("plugin.wat").is_file() && dir.join("plugin.wasm").is_file() {
+        return Err("select one source: plugin.wat or plugin.wasm, not both".into());
+    }
+    let built = pack_plugin_dir(dir, Some(&key.signing))?;
+    let signature_hex = built.signature.ok_or("the package was not signed")?;
+    let signature = PackageSignature {
+        public_key_hex: &key.public_key_hex,
+        signature_hex: &signature_hex,
+    };
+    let extracted = verify_and_extract(&built.bytes, Some(&built.sha256), signature)?;
+    if let Some(module) = extracted.wasm {
+        wasmparser::validate(&module)?;
+    }
+    persist(out, &built.bytes)?;
+    persist(&out.with_extension("acpkg.sig"), signature_hex.as_bytes())?;
     super::out_line(&format!(
         "{} v{} → {} ({:.1} ms)",
         built.manifest.id,
@@ -73,14 +106,18 @@ pub fn run(args: &[String]) -> Result<(), String> {
         return Err(format!("missing {path}/plugin.toml"));
     }
     let out = dir.join("target/dev.acpkg");
-    super::out_line("Watching plugin sources. Local unsigned packages only. Press Ctrl+C to stop.");
+    let key = dev_key(dir).map_err(|error| error.to_string())?;
+    super::out_line(&format!(
+        "Watching plugin sources. Press Ctrl+C to stop.\nPackages are signed with a local development key. Trust its public key on a local test server: {}",
+        key.public_key_hex
+    ));
     let mut previous = None;
     loop {
         let current = inputs(dir).map_err(|error| error.to_string());
         if previous.as_ref() != Some(&current) {
             match &current {
                 Ok(_) => {
-                    if let Err(error) = rebuild(dir, &out) {
+                    if let Err(error) = rebuild(dir, &out, &key) {
                         super::err_line(&format!("build failed: {error}"));
                     }
                 }
@@ -104,19 +141,21 @@ mod tests {
         let dir = tmp.path();
         init_plugin_dir(dir, "demo", "Demo", "vpn")?;
         let out = dir.join("target/dev.acpkg");
+        let key = dev_key(dir)?;
+        assert_eq!(key.public_key_hex, dev_key(dir)?.public_key_hex);
         let before = inputs(dir)?;
-        rebuild(dir, &out)?;
+        rebuild(dir, &out, &key)?;
         assert_eq!(before, inputs(dir)?);
         let original = fs::read(&out)?;
         fs::write(dir.join("plugin.wat"), "invalid")?;
-        assert!(rebuild(dir, &out).is_err());
+        assert!(rebuild(dir, &out, &key).is_err());
         assert_eq!(original, fs::read(&out)?);
         fs::write(dir.join("plugin.wat"), "(module)")?;
         fs::write(dir.join("plugin.wasm"), wat::parse_str("(module)")?)?;
-        assert!(rebuild(dir, &out).is_err());
+        assert!(rebuild(dir, &out, &key).is_err());
         fs::remove_file(dir.join("plugin.wat"))?;
         fs::write(dir.join("plugin.wasm"), b"broken")?;
-        assert!(rebuild(dir, &out).is_err());
+        assert!(rebuild(dir, &out, &key).is_err());
         assert_eq!(original, fs::read(&out)?);
         fs::write(dir.join("plugin.wasm"), wat::parse_str("(module)")?)?;
         fs::create_dir(dir.join("assets/nested"))?;
@@ -124,8 +163,13 @@ mod tests {
         fs::write(&asset, "updated")?;
         let changed = inputs(dir)?;
         assert_ne!(before, changed);
-        rebuild(dir, &out)?;
-        let package = verify_and_extract(&fs::read(out)?, None, None)?;
+        rebuild(dir, &out, &key)?;
+        let signature_hex = fs::read_to_string(out.with_extension("acpkg.sig"))?;
+        let signature = PackageSignature {
+            public_key_hex: &key.public_key_hex,
+            signature_hex: &signature_hex,
+        };
+        let package = verify_and_extract(&fs::read(out)?, None, signature)?;
         assert_eq!(package.files["assets/nested/page.txt"], b"updated");
         fs::remove_file(asset)?;
         assert_ne!(inputs(dir)?, changed);

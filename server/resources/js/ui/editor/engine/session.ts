@@ -1,6 +1,6 @@
 import { later } from '@/ui/timers'
 import { buildMenu, shortcutIndex, type MenuTab } from './commands'
-import { openBackend, type EngineAssetOverride } from './loader'
+import { openBackend } from './loader'
 import { EngineFailure } from './worker'
 import type { CommandDescriptor, CommittedOp, PendingOp, EngineBackend, EngineKind, EngineState, HistoryMode, Outcome, Raster, TileQuery, ViewInfo } from './types'
 
@@ -55,9 +55,8 @@ export class EngineSession {
     name: string,
     bytes: Uint8Array,
     fonts: readonly Uint8Array[] = [],
-    override?: EngineAssetOverride,
   ): Promise<EngineSession> {
-    const opened = await openBackend(kind, name, bytes, fonts, override)
+    const opened = await openBackend(kind, name, bytes, fonts)
     const session = await EngineSession.fromBackend(opened.backend, kind)
     session.stop = opened.stop
     return session
