@@ -7,6 +7,7 @@ import { useRegisterHotkeys } from '@/ui/hooks/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
+import { filesAddress } from './files.tsx'
 import type { Session } from './session.ts'
 
 type Extra = Extract<TreeNode, { type: 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover' }>
@@ -47,7 +48,14 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
       return source ? <img src={source} alt={node.props.alt} loading="lazy" className="max-w-full self-start rounded-md" /> : null
     }
     case 'FileLink': {
-      const source = session.file(node.props.file)
+      if (node.props.node !== undefined) {
+        return (
+          <Button variant="text" href={filesAddress(node.props.node, node.props.name ?? '')}>
+            {node.props.label}
+          </Button>
+        )
+      }
+      const source = node.props.file === undefined ? undefined : session.file(node.props.file)
       return source ? (
         <Button variant="text" href={source} download>
           {node.props.label}
