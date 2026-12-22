@@ -1,9 +1,26 @@
+use acloud_core::Cloud;
+use acloud_core::capabilities::Capabilities;
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::secret::unix_now;
+use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
 use super::world::World;
 
 const PLUGIN: &str = "sdk-probe";
+const INTERFACES: [&str; 10] = [
+    "identity",
+    "authorization",
+    "sql",
+    "events",
+    "jobs",
+    "notifications",
+    "directory",
+    "search",
+    "live",
+    "blobs",
+];
 
 async fn activate(world: &World, package: &[u8]) {
     let (status, body) = world.submit(PLUGIN, "0.1.0", package).await;
@@ -31,7 +48,7 @@ async fn activate(world: &World, package: &[u8]) {
 
 async fn grant_all(world: &World, package: &[u8]) {
     let digest = acloud_plugins::sha256_hex(package);
-    for interface in ["identity", "sql", "events", "jobs"] {
+    for interface in INTERFACES {
         let body = json!({
             "plugin": PLUGIN, "digest": digest,
             "capability": format!("acloud:platform/{interface}"), "granted": true,
@@ -88,10 +105,58 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
     tokio::time::timeout(std::time::Duration::from_secs(20), followed)
         .await
         .expect("the event is heard and the job writes its note");
+    let (status, body) = send(&world, "spill", Some("unused")).await;
+    assert_ne!(status, 200, "a lost transaction is an error: {body}");
+    let (status, notes) = send(&world, "notes", None).await;
+    assert_eq!(status, 200, "{notes}");
+    assert!(!notes.contains("the spill"), "{notes}");
+    all_five_services(&world).await;
     let (status, body) = send(&world, "whoami", None).await;
     assert_eq!(
         (status, body.as_str()),
         (200, "\"component-member\""),
         "{body}"
     );
+}
+
+async fn bell(world: &World) -> Vec<String> {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let listed = cloud.notifications.list(world.admin.user.id, 20).await;
+    listed
+        .expect("the bell")
+        .into_iter()
+        .map(|one| one.title)
+        .collect()
+}
+
+async fn found(world: &World, account: &Account, word: &str) -> String {
+    let cloud = world.app.resolve::<Cloud>().await;
+    Capabilities::new(cloud.db.clone())
+        .prepare_work(DEFAULT_COMPONENT_SCOPE, unix_now() * 1_000_000)
+        .await
+        .expect("the plugin's entries");
+    cloud.search.index_now().await.expect("the index");
+    let url = format!("/search/full?q={word}");
+    world.app.get(&url).acting_as(account).await.text()
+}
+
+async fn all_five_services(world: &World) {
+    let cloud = world.app.resolve::<Cloud>().await;
+    let capabilities = Capabilities::new(cloud.db.clone());
+    let mut changes = capabilities.live_changes().await.expect("listening");
+
+    let (status, body) = send(world, "announce/component-admin", Some("lantern")).await;
+    assert_eq!(status, 200, "{body}");
+    let id: String = serde_json::from_str(&body).expect("a blob id");
+
+    let change = tokio::time::timeout(std::time::Duration::from_secs(10), changes.recv())
+        .await
+        .expect("a change in time")
+        .expect("an open channel");
+    assert_eq!(change.plugin, PLUGIN);
+    assert_eq!(bell(world).await, ["lantern was announced"]);
+    let hits = found(world, &world.admin, "lantern").await;
+    assert!(hits.contains("lantern"), "{hits}");
+    let (status, body) = send(world, &format!("copies/{id}"), None).await;
+    assert_eq!((status, body.as_str()), (200, "\"lantern\""), "{body}");
 }

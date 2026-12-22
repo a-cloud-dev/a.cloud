@@ -4,7 +4,9 @@ use std::time::Duration;
 use acloud_core::Cloud;
 use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{RegistryPackageEntry, build_acpkg, sha256_hex, sign_bytes};
+use acloud_plugins::{
+    RegistryPackageEntry, artwork, build_acpkg, sha256_hex, sign_bytes, verify_component_package,
+};
 use app::support::Account;
 use ed25519_dalek::SigningKey;
 use laravel::Application;
@@ -221,12 +223,13 @@ impl World {
     pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
         let url = "https://registry.invalid/component.acpkg";
-        let entry: RegistryPackageEntry = serde_json::from_value(json!({
+        let mut entry: RegistryPackageEntry = serde_json::from_value(json!({
             "id": id, "name": id, "version": version, "runtime": "component",
             "downloadUrl": url, "sha256": sha256_hex(package),
             "signatureEd25519": sign_bytes(package, &signer),
         }))
         .expect("registry entry");
+        list(&mut entry, package, &signer);
         let name = format!("{id}-{version}-registry");
         let registry = PluginRegistry {
             id: name.clone(),
@@ -348,4 +351,19 @@ pub fn package(
 
 fn seed(id: &str) -> u8 {
     id.bytes().fold(7, u8::wrapping_add)
+}
+
+fn list(entry: &mut RegistryPackageEntry, package: &[u8], signer: &SigningKey) {
+    let key = hex::encode(signer.verifying_key().to_bytes());
+    let Ok(admitted) =
+        verify_component_package(package, &entry.sha256, &key, &entry.signature_ed25519)
+    else {
+        return;
+    };
+    let listing = admitted.manifest().listing.clone();
+    entry.artwork = artwork::declared(&listing)
+        .into_iter()
+        .filter_map(|(role, path)| artwork::describe(role, path, admitted.files().get(path)?).ok())
+        .collect();
+    entry.listing = listing;
 }

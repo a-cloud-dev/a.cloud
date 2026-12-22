@@ -189,3 +189,58 @@ fn a_function_with_a_column_list_is_not_a_common_table() {
         assert!(statement(text).is_err(), "{text}");
     }
 }
+
+#[derive(serde::Deserialize)]
+struct Queries {
+    reads: Vec<String>,
+    writes: Vec<String>,
+    refused: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct Texts {
+    accepted: Vec<String>,
+    refused: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct Conformance {
+    queries: Queries,
+    migrations: Texts,
+    expressions: Texts,
+}
+
+fn listed() -> Conformance {
+    toml::from_str(include_str!("conformance.toml")).unwrap()
+}
+
+fn assert_each(texts: &[String], holds: impl Fn(&str) -> bool) {
+    for text in texts {
+        assert!(holds(text), "{text}");
+    }
+}
+
+#[test]
+fn the_queries_the_sdk_tests_against_hold_here_too() {
+    let queries = listed().queries;
+
+    assert_each(
+        &queries.reads,
+        |text| matches!(statement(text), Ok(c) if !c.writes),
+    );
+    assert_each(
+        &queries.writes,
+        |text| matches!(statement(text), Ok(c) if c.writes),
+    );
+    assert_each(&queries.refused, |text| statement(text).is_err());
+}
+
+#[test]
+fn the_migrations_and_expressions_the_sdk_tests_against_hold_here_too() {
+    let list = listed();
+
+    assert_each(&list.migrations.accepted, |text| migration(text).is_ok());
+    assert_each(&list.migrations.refused, |text| migration(text).is_err());
+    assert_each(&list.expressions.accepted, |text| expression(text).is_ok());
+    assert_each(&list.expressions.refused, |text| expression(text).is_err());
+}

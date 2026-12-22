@@ -19,6 +19,8 @@ mod lists;
 #[cfg(test)]
 mod live;
 #[cfg(test)]
+mod lost;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;

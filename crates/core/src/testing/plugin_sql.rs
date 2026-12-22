@@ -42,6 +42,9 @@ pub const CAST_TEXT: &str = "SELECT CAST($1 AS text)";
 
 pub const ONE: &str = "SELECT 1";
 
+pub const HUGE_VALUE: &str = "WITH RECURSIVE n AS (SELECT CAST('x' AS text) AS v, 0 AS i
+    UNION ALL SELECT v || v, i + 1 FROM n WHERE i < 22) SELECT v FROM n WHERE i = 22";
+
 pub const TITLES: &str = "SELECT title FROM notes ORDER BY id";
 
 pub const SET_TENANT: &str = "SELECT set_config('acloud.tenant', 'beta', false)";
