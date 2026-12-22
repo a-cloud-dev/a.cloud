@@ -9,6 +9,7 @@ import { frame } from '../../timers'
 import type { LoadedDocument } from '../model/load'
 import { serializeDocument } from '../model/serialize'
 import type { DocumentModel } from '../model/wire'
+import { KnownReferences } from '../paste/references'
 import { sanitizePastedHtml } from '../paste/sanitize'
 import { commentMarks, commentMarksKey } from '../plugins/commentMarks'
 import { docComments } from '../plugins/commentRanges'
@@ -47,10 +48,12 @@ export class TextEngine {
   private cancelMeasure: (() => void) | null = null
   private readonly sheet = new StyleSheetHost()
   private readonly listeners = new Set<Listener>()
+  private readonly known = new KnownReferences()
 
   constructor(private readonly options: EngineOptions) {
     const { loaded } = options
     this.state = EditorState.create({ doc: loaded.doc, plugins: this.plugins() })
+    this.known.remember(this.state.doc)
     this.toolbar = computeToolbarState(this.state, loaded.resolver)
     this.outline = computeOutline(this.state.doc)
   }
@@ -92,7 +95,7 @@ export class TextEngine {
     const view = new EditorView(element, {
       state: this.state,
       editable: () => !this.options.readOnly,
-      transformPastedHTML: (html) => sanitizePastedHtml(html),
+      transformPastedHTML: (html) => sanitizePastedHtml(html, this.known),
       dispatchTransaction: (tr) => this.apply(tr),
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': this.options.label, lang: this.options.lang, spellcheck: 'true' },
       handleDOMEvents: {
@@ -115,6 +118,7 @@ export class TextEngine {
     this.view?.updateState(next)
     let notify = false
     if (tr.docChanged) {
+      this.known.remember(next.doc)
       if (!silent && next.doc !== before.doc) this.options.onChange()
       const outline = computeOutline(next.doc)
       if (!sameOutline(outline, this.outline)) {

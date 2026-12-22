@@ -37,11 +37,13 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       defining: true,
       isolating: true,
       attrs: { id: { default: null }, open: { default: true } },
+      parseDOM: [{ tag: 'div[data-open]', getAttrs: (dom) => ({ open: dom.getAttribute('data-open') !== 'false' }) }],
       toDOM: (node) => ['div', { class: styles.expand, 'data-open': String(node.attrs.open !== false) }, 0],
     },
     expandTitle: {
       content: 'inline*',
       defining: true,
+      parseDOM: [{ tag: 'div[data-expand-title]' }],
       toDOM: () => ['div', { class: styles.expandTitle, 'data-expand-title': 'true' }, 0],
     },
     codeBlock: {
@@ -77,7 +79,8 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       atom: true,
       selectable: true,
       attrs: { text: { default: '' }, color: { default: 'grey' } },
-      toDOM: (node) => ['span', { class: `${styles.status} ${styles[`status_${String(node.attrs.color)}`] ?? ''}`, 'data-status': 'true' }, String(node.attrs.text).toUpperCase()],
+      parseDOM: [{ tag: 'span[data-status]', priority: 60, getAttrs: (dom) => ({ text: dom.getAttribute('data-text') ?? '', color: dom.getAttribute('data-color') ?? 'grey' }) }],
+      toDOM: (node) => ['span', { class: `${styles.status} ${styles[`status_${String(node.attrs.color)}`] ?? ''}`, 'data-status': 'true', 'data-text': String(node.attrs.text), 'data-color': String(node.attrs.color) }, String(node.attrs.text).toUpperCase()],
     },
     mention: {
       group: 'inline',
@@ -85,6 +88,7 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       atom: true,
       selectable: true,
       attrs: { userId: { default: 0 }, label: { default: '' } },
+      parseDOM: [{ tag: 'span[data-user]', priority: 60, getAttrs: (dom) => ({ userId: Number(dom.getAttribute('data-user')), label: dom.textContent ?? '' }) }],
       toDOM: (node) => ['span', { class: styles.mention, 'data-user': String(node.attrs.userId) }, String(node.attrs.label)],
     },
     ...extraNodes(context),
