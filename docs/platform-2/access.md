@@ -1,0 +1,46 @@
+# Access to plugin resources
+
+Status: decided, not implemented. The first version of `authorization` has the gaps named below. No plugin with shared data ships before they are closed.
+
+## One place for membership
+
+Who may see or change a resource of a plugin is stored and decided by the core, never in a table of the plugin. A project, a wiki space and a calendar use the same grants. Administration, permission explorer, audit and revocation then cover every app, and a plugin cannot get it wrong on its own.
+
+A plugin defines kinds, actions and roles in its manifest. A role is a named set of actions. The core knows no role by name.
+
+## What has to change
+
+| Gap today | Rule |
+| --- | --- |
+| The creator stays owner with every right until they transfer it | A resource is personal (one owner) or shared (no owner, initial grants). In a shared resource the creator is a member like any other and can be removed |
+| Nobody guards the last manager | A change that leaves a shared resource without anyone holding `share` is refused, also when two happen at once |
+| Deny rules of IAM are not read for plugin resources | The same evaluation as for core resources: grants first, then rules, a deny wins. Explorer and simulator list the kinds and actions of plugins |
+| No list of what a person may access | `accessible(kind, action, page)` returns ids and actions of the caller |
+| No question about another person | `allowed(resource, action, people)`, at most 100, for own resources only. The caller must hold a right on the resource, or be the plugin's service identity |
+| Background work has no identity | A service identity per plugin and tenant. It has no rights of a person, cannot act as one, and every call is audited as the plugin |
+
+A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
+
+## Lists
+
+A list joins thousands of rows with the caller's rights. The first version passes the ids from `accessible` as one JSON parameter. They are valid for one request and are never kept longer.
+
+It is measured with 1,000 accessible projects and 100,000 issues. If a page then takes longer than 5 ms above the same query with a local membership table, the alternative is a read-only view of the caller's rights inside the plugin's database schema, filled from the session the host opened. That view is a new trust boundary and needs its own review.
+
+## People
+
+`directory` finds and names people and groups. It is a separate capability with its own approval, because a list of all people is personal data. It returns an id and a display name; address and user name only with a further approval.
+
+## Budgets
+
+Calls to the platform and calls to other plugins are counted separately. Many rows go through one batch statement. Long work such as an import is a job.
+
+## Tests before the first app
+
+- A removed creator loses access at the next call.
+- Two managers who remove each other at the same time: one stays.
+- An IAM deny rule hides a resource in reads, lists, search and by key.
+- A site administrator without a grant sees nothing.
+- Two tenants with equal ids never see each other.
+- The service identity cannot read as a person, and cannot ask about resources of another plugin.
+- A plugin cannot learn from errors or timing classes whether a resource of another plugin exists.
