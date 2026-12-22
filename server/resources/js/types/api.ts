@@ -524,6 +524,8 @@ export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, }
 
 export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
+export type InstalledApp = { id: string, name: string, logo: string | null, };
+
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
 export type InstanceSettingsView = { name: string, language: string, startPage: string, disabledApps: Array<string>, switchableApps: Array<string>, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, logoVersion: number | null, };

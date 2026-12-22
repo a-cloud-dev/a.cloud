@@ -6,12 +6,14 @@ import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { AccountPage } from './AccountPage'
+import { useInstalledApps } from '@/apps/installed'
 
 export function NotificationsView({ apps }: { apps: NotificationPreference[] }) {
   const t = useT()
+  const installed = useInstalledApps()
   const labelOf = (app: string) => {
     const known = APPS.find((entry) => entry.id === app)
-    return known ? t(known.label) : app
+    return known ? t(known.label) : (installed.find((entry) => entry.id === app)?.name ?? app)
   }
   return (
     <AccountPage title={t('account.notifications.title')} lead={t('account.notifications.body')}>

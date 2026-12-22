@@ -79,8 +79,17 @@ pub struct DeleteAccountRequest {
     pub username: Option<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+pub struct InstalledApp {
+    pub id: String,
+    pub name: String,
+    pub logo: Option<String>,
+}
+
 pub fn export_instance_types(config: &Config) -> Result<(), ExportError> {
     InstanceInfo::export_all(config)?;
+    InstalledApp::export_all(config)?;
     InstanceSettingsView::export_all(config)?;
     UpdateInstanceSettings::export_all(config)?;
     ProfileView::export_all(config)?;

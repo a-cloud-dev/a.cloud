@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react'
 import { PanelRightIcon, SparklesIcon } from 'lucide-react'
 import { APPS, visibleApps } from '@/apps/registry'
 import { AppIcon } from '@/apps/icons'
+import { pluginApp, useInstalledApps } from '@/apps/installed'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
 import { cn } from '@/ui/cn'
@@ -18,6 +19,7 @@ export function SuiteBarControls({ current }: { current: string }) {
   const t = useT()
   const { props } = usePage()
   const me = props.me
+  const installed = useInstalledApps()
   const companionTab = useCompanionTab()
   const companionLast = useCompanionLast()
   useAccountTheme(props.preferences?.theme)
@@ -39,6 +41,7 @@ export function SuiteBarControls({ current }: { current: string }) {
         ),
       }
     }),
+    ...installed.map(pluginApp),
   ]
   return (
     <>

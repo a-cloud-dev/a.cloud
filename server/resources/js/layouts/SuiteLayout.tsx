@@ -7,8 +7,9 @@ import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { accessStateFor } from '@/ui/useAccess'
 import type { PluginRef } from '@/remote/host/session'
-import { PluginNav, pluginBrand } from './pluginShell'
+import { PluginNav } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
+import { pluginApp, useInstalledApps } from '@/apps/installed'
 import { APP_SIGNALS, SIGNAL_TEXT } from '@/ui/theme/signal'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
@@ -17,6 +18,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
   const path = new URL(url, 'http://local').pathname
   const page = component === 'plugins/View' ? props.plugin : undefined
   const app = appForPath(path)
+  const installed = useInstalledApps()
   const isAdmin = props.me?.isAdmin === true
   const describe = (entry: (typeof APPS)[number]): SwitcherApp => {
     const state = accessStateFor(props.access, entry.id)
@@ -39,9 +41,9 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={page ? pluginBrand(page) : describe(app)}
+        app={page ? pluginApp(page) : describe(app)}
         canCreate={app.hasNoCreate !== true}
-        apps={visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe)}
+        apps={[...visibleApps(isAdmin, props.calls, props.instance?.disabledApps, props.access).map(describe), ...installed.map(pluginApp)]}
         nav={
           page ? (
             <>

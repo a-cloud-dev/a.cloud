@@ -76,7 +76,8 @@ async function readJson(request: IncomingMessage): Promise<Body> {
 }
 
 function serveStatic(request: IncomingMessage, response: ServerResponse, path: string): boolean {
-  const file = path.startsWith('/build/') ? join(buildDir, normalize(path.slice(7))) : path === '/favicon.svg' ? join(root, 'public', 'favicon.svg') : null
+  const isPublic = path === '/favicon.svg' || path.startsWith('/suite-plugins/')
+  const file = path.startsWith('/build/') ? join(buildDir, normalize(path.slice(7))) : isPublic ? join(root, 'public', normalize(path)) : null
   if (!file || !file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) return false
   const accepts = String(request.headers['accept-encoding'] ?? '')
   const variant = accepts.includes('br') && existsSync(`${file}.br`) ? 'br' : accepts.includes('gzip') && existsSync(`${file}.gz`) ? 'gzip' : null

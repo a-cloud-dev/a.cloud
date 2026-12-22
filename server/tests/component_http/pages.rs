@@ -11,6 +11,7 @@ use crate::support;
 
 const PLUGIN: &str = "page-probe";
 const HOME: &str = "/apps/page-probe";
+const ICON: &str = include_str!("../fixtures/page-probe/assets/icon.svg");
 
 async fn installed(package: Vec<u8>) -> (World, Shelf) {
     let world = World::new().await;
@@ -102,6 +103,22 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
         .json(json!({ "title": "Lamp" }))
         .await;
     assert_eq!(upload.status().as_u16(), 501);
+
+    let logo = plugin["logo"].as_str().expect("the logo");
+    let apps = shown(&world, &world.member, HOME, "installedApps").await;
+    assert_eq!(
+        apps,
+        json!([{ "id": PLUGIN, "name": "Page probe", "logo": logo }])
+    );
+    let file = world.app.get(logo).acting_as(&world.member).await;
+    file.assert_ok()
+        .assert_header("content-type", "image/svg+xml")
+        .assert_header("x-content-type-options", "nosniff");
+    assert_eq!(file.text(), ICON);
+    let other_file = format!("{HOME}/logo/{}", "0".repeat(64));
+    assert_eq!(status(&world, &world.member, &other_file).await, 404);
+    let unsigned = world.app.get(logo).await.status();
+    assert!(!unsigned.is_success(), "{unsigned}");
 
     let bundle = plugin["bundle"].as_str().expect("the bundle");
     assert_eq!(status(&world, &world.member, bundle).await, 200);

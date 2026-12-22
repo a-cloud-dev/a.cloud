@@ -38,10 +38,15 @@ pub struct PluginRef {
     manifest: PageManifest,
     digest: String,
     bundle: String,
+    logo: Option<String>,
+}
+
+pub fn logo_address(plugin: &str, sha256: &str) -> String {
+    format!("/apps/{plugin}/logo/{sha256}")
 }
 
 impl PluginRef {
-    pub fn new(id: &str, page: ComponentPageRef) -> Result<Self> {
+    pub fn new(id: &str, page: ComponentPageRef, logo: Option<String>) -> Result<Self> {
         let manifest = serde_json::from_value(page.manifest)
             .map_err(|error| Failure::from(laravel::Error::new(500, error)))?;
         Ok(Self {
@@ -49,6 +54,7 @@ impl PluginRef {
             manifest,
             bundle: format!("/apps/{id}/bundle/{}.js", page.bundle_digest),
             digest: page.bundle_digest,
+            logo,
         })
     }
 }

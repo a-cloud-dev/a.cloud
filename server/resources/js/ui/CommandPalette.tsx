@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, ReactElement } from 'react'
 import { IconButton } from './Button'
 import { glyph, type LucideIcon } from './Icon'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './shadcn/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './shadcn/dialog'
 
 export type PaletteAction = { id: string; label: string; icon: LucideIcon; onSelect: () => void }
-export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
+export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon | ReactElement; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
 export type PaletteGroup = { id: string; heading: string; items: readonly PaletteItem[] }
 
 type Props = {

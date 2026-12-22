@@ -12,6 +12,8 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', trap: 'trouble', noise: 'trouble' }
 
+const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/suite-plugins/projects/assets/icon.svg', import.meta.url)) }
+
 let data = createPluginData()
 let log: string[] = []
 let next: string | null = null
@@ -29,6 +31,21 @@ const read = (name: string): Buffer | null => (existsSync(`${fixtures}${name}.js
 const manifestOf = (bundle: string): PageManifest => v.parse(pageManifest, JSON.parse(readFileSync(`${manifests}${bundle}.json`, 'utf8')))
 
 const digestOf = (name: string): string => createHash('sha256').update(read(name) ?? '').digest('hex')
+
+function logoOf(id: string): string | null {
+  const file = LOGOS[id]
+  if (!file) return null
+  return `/apps/${id}/logo/${createHash('sha256').update(readFileSync(file)).digest('hex')}`
+}
+
+function serveLogo(response: ServerResponse, path: string): boolean {
+  const id = /^\/apps\/([a-z]+)\/logo\/[0-9a-f]{64}$/.exec(path)?.[1] ?? ''
+  const file = LOGOS[id]
+  if (!file) return false
+  if (path !== logoOf(id)) response.writeHead(404).end()
+  else response.writeHead(200, { 'content-type': 'image/svg+xml', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }).end(readFileSync(file))
+  return true
+}
 
 const uploaded = (id: string) => uploads[Number(id.slice(1)) - 1]
 
@@ -68,7 +85,7 @@ export function pluginAsset(request: IncomingMessage, response: ServerResponse, 
     return true
   }
   log.push(`${request.method} ${request.url}`)
-  if (serveFiles(request, response, path)) return true
+  if (serveLogo(response, path) || serveFiles(request, response, path)) return true
   if (path === '/plugin-realm') {
     const realm = realmDocument()
     response.writeHead(200, realm.headers).end(realm.body)
@@ -98,7 +115,10 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   if (!page) return { status: 404, message: 'Not found' }
   const digest = digestOf(bundle)
   const files = Object.fromEntries(data.received.map((file) => [named(file), `/apps/${id}/files/${file}`]))
-  return { component: 'plugins/View', props: { plugin: { id, ...manifestOf(bundle), digest, bundle: `/apps/${id}/bundle/${digest}.js` }, files, ...page } }
+  const manifest = manifestOf(bundle)
+  const logo = logoOf(id)
+  const installedApps = logo ? [{ id, name: manifest.name, logo }] : []
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo }, installedApps, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

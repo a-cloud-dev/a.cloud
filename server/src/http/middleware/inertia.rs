@@ -3,7 +3,9 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
 use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
+use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone;
+use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
 use crate::support::{Account, notification_feed, suite, views};
 
 pub struct HandleInertiaRequests;
@@ -48,6 +50,7 @@ impl inertia::Middleware for HandleInertiaRequests {
                 }
             },
         );
+        let installed_apps = installed_apps(request, account.as_ref()).await?;
         let me_cloud = cloud.clone();
         let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
             let Some(account) = account else {
@@ -69,7 +72,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let password_min_length = acloud_core::users::minimum_password_length();
 
         Ok(
-            props! { product, calls, aiEnabled => ai_enabled, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
+            props! { product, calls, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
         )
     }
 
@@ -80,6 +83,31 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn configure(&self, config: inertia::Config) -> inertia::Config {
         config.encrypt_history(true)
     }
+}
+
+async fn installed_apps(
+    request: &Request,
+    account: Option<&Account>,
+) -> laravel::Result<Vec<acloud_api::InstalledApp>> {
+    let (Some(account), Some(zone)) = (account, request.extension::<zone::ResolvedZone>()) else {
+        return Ok(Vec::new());
+    };
+    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let found = async {
+        runtime
+            .flight()
+            .await?
+            .installed_apps(&caller(account, zone))
+            .await
+    };
+    Ok(match found.await {
+        Ok(apps) => apps,
+        Err(RuntimeFailure::NotServing | RuntimeFailure::Stopped) => Vec::new(),
+        Err(error) => {
+            tracing::warn!(%error, "the installed apps cannot be listed");
+            Vec::new()
+        }
+    })
 }
 
 async fn access_context(

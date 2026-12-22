@@ -14,7 +14,20 @@ pub fn release_day(unix: i64) -> String {
         .unwrap_or_default()
 }
 
+const LOGO: &str = "SELECT a.app, a.path, a.sha256, a.blob_hash, a.media_type, a.size
+    FROM plugins p
+    JOIN plugin_artwork a ON a.owner = $1 AND a.app = p.id AND a.path = p.manifest_json->>'icon'
+    WHERE p.id = $2";
+
 impl Plugins {
+    pub async fn logo(&self, plugin: &str) -> Result<Option<PluginArtwork>> {
+        Ok(sqlx::query_as(LOGO)
+            .bind(INSTALLED_ARTWORK)
+            .bind(plugin)
+            .fetch_optional(&self.db)
+            .await?)
+    }
+
     pub async fn replace_artwork(&self, owner: &str, files: &[PluginArtwork]) -> Result<()> {
         let mut tx = self.db.begin().await?;
         sqlx::query("DELETE FROM plugin_artwork WHERE owner = $1")

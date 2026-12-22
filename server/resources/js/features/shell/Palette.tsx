@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { SearchAnswer, SearchHit } from '@/types/api'
 import { visibleApps } from '@/apps/registry'
-import { APP_GLYPHS } from '@/apps/icons'
+import { useInstalledApps } from '@/apps/installed'
+import { AppLogo, APP_GLYPHS } from '@/apps/icons'
 import { startIn } from '@/features/connect/light'
 import { call } from '@/http/client'
 import { withQuery } from '@/http/url'
@@ -53,6 +54,7 @@ export function Palette() {
   const open = useOverlay() === 'palette'
   const [query, setQuery] = useState('')
   const recent = useRecent()
+  const installed = useInstalledApps()
   const companionTab = useCompanionTab()
   const companionLast = useCompanionLast()
   const text = query.trim()
@@ -61,9 +63,12 @@ export function Palette() {
 
   const go = (href: string) => () => router.visit(href)
   const apps: PaletteItem[] = matching(
-    visibleApps(props.me?.isAdmin === true, props.calls, props.instance?.disabledApps, props.access)
-      .filter((app) => accessStateFor(props.access, app.id).allowed)
-      .map((app) => ({ id: app.id, label: t(app.label), icon: APP_GLYPHS[app.id], onSelect: go(app.home) })),
+    [
+      ...visibleApps(props.me?.isAdmin === true, props.calls, props.instance?.disabledApps, props.access)
+        .filter((app) => accessStateFor(props.access, app.id).allowed)
+        .map((app) => ({ id: app.id, label: t(app.label), icon: APP_GLYPHS[app.id], onSelect: go(app.home) })),
+      ...installed.map((app) => ({ id: `plugin:${app.id}`, label: app.name, icon: <AppLogo src={app.logo} size={16} />, onSelect: go(`/apps/${app.id}`) })),
+    ],
     query,
   )
   const disabled = props.instance?.disabledApps ?? []
