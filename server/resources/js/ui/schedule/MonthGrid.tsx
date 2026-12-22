@@ -1,45 +1,52 @@
 import { useRef, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { RowButton } from '@/ui/kit'
-import { cn } from '@/ui/cn'
-import { SIGNAL_BG } from '@/ui/theme/signal'
-import { useElementSize } from '@/ui/hooks/useElementSize'
-import { useEnv } from '../state/env'
-import type { Cell, Emit, MachineState } from '../interaction/machine'
-import type { Occurrence } from '../engine/occurrence'
-import { dayNumberOf, isoWeekNumber, isoWeekday, zoneTable, ymdOfDay } from '../engine/time'
-import { layoutMonthWeek } from '../layout/month'
-import { DEFAULT_COLOR, signalFor } from '../ui/palette'
+import { cn } from '../cn'
+import { fill } from '../fill'
+import { useElementSize } from '../hooks/useElementSize'
+import type { FocusRegistry } from '../hooks/useFocusRegistry'
+import { RowButton } from '../kit/RowButton'
+import { SIGNAL_BG } from '../theme/signal'
+import { useScheduleText } from './context'
+import { byStart, type Item } from './items'
+import type { Cell, Emit, MachineState } from './machine'
+import { dayNumberOf, isoWeekNumber, isoWeekday, zoneTable, ymdOfDay } from './time'
+import { layoutMonthWeek } from './month'
 import { chipClass, SignalBar } from './chip'
 import { clamp } from './geometry'
 import { useGridInteraction, intervalOf } from './gridInteraction'
+import { weekdayShown } from './range'
+import type { ScheduleAnchor } from './types'
 
 type Props = {
   weekStarts: readonly number[]
   anchorMonth: number
-  occurrences: readonly Occurrence[]
-  colors: ReadonlyMap<string, string>
-  editableCalendars: ReadonlySet<string>
+  now: number
+  items: readonly Item[]
+  itemMap: ReadonlyMap<string, Item>
   selectedId: string | null
   compact: boolean
-  weekStart: number
-  onEmit: (emit: Emit, at: { x: number; y: number }) => void
+  hiddenWeekdays: readonly number[]
+  weekNumbers: boolean
+  canCreate: boolean
+  canChange: boolean
+  onEmit: (emit: Emit, at: ScheduleAnchor) => void
   onGotoDay: (day: number) => void
-  onEventKey: (occurrence: Occurrence, event: KeyboardEvent<HTMLElement>) => void
-  register: (id: string, element: HTMLElement | null) => void
+  onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
+  register: FocusRegistry['register']
 }
 
 const HEADER_PX = 30
 const LINE_PX = 20
 
-export function MonthView(props: Props) {
-  const { fmt, t, displayZone: zone, now, prefs } = useEnv()
+export function MonthGrid(props: Props) {
+  const { fmt, labels, zone } = useScheduleText()
+  const { items, itemMap } = props
   const rootRef = useRef<HTMLDivElement>(null)
   const weeksRef = useRef<HTMLDivElement>(null)
   const size = useElementSize(weeksRef)
   const rowHeight = props.weekStarts.length > 0 ? size.height / props.weekStarts.length : 100
   const capacity = props.compact ? 3 : Math.max(1, Math.floor((rowHeight - HEADER_PX) / LINE_PX))
   const first = props.weekStarts[0] ?? 0
-  const shown = Array.from({ length: 7 }, (_, column) => column).filter((column) => prefs.showWeekends || isoWeekday(first + column) < 6)
+  const shown = Array.from({ length: 7 }, (_, column) => column).filter((column) => weekdayShown(first + column, props.hiddenWeekdays))
   const count = shown.length
   const posOf = (column: number) => shown.indexOf(column)
   const spanOf = (from: number, to: number): [number, number] | null => {
@@ -48,18 +55,17 @@ export function MonthView(props: Props) {
     const tail = inside[inside.length - 1]
     return head === undefined || tail === undefined ? null : [head, tail]
   }
-  const numbers = !props.compact && prefs.showWeekNumbers
-  const occurrenceMap = new Map(props.occurrences.map((occurrence) => [occurrence.id, occurrence]))
-  const today = dayNumberOf(zoneTable(zone).instantToLocal(now))
+  const numbers = !props.compact && props.weekNumbers
+  const today = dayNumberOf(zoneTable(zone).instantToLocal(props.now))
   const month = ymdOfDay(props.anchorMonth).month
   const itemTop = props.compact ? 24 : HEADER_PX
   const lineHeight = props.compact ? 10 : LINE_PX
   const interaction = useGridInteraction({
-    days: [],
     zone,
     hourHeight: 48,
-    occurrences: occurrenceMap,
-    canEdit: (occurrence) => props.editableCalendars.has(occurrence.calendarId),
+    items: itemMap,
+    canCreate: props.canCreate,
+    canChange: props.canChange,
     rootRef,
     scrollRef: null,
     topInset: () => 0,
@@ -75,6 +81,7 @@ export function MonthView(props: Props) {
     },
     onEmit: props.onEmit,
   })
+  const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : ([...items].sort(byStart)[0]?.key ?? null)
   const ghost = useSyncExternalStore(interaction.store.subscribe, () => intervalOf(interaction.store.get()), () => null)
 
   const columns = { gridTemplateColumns: numbers ? `2.25rem repeat(${count}, minmax(0, 1fr))` : `repeat(${count}, minmax(0, 1fr))` }
@@ -88,8 +95,8 @@ export function MonthView(props: Props) {
       {...interaction.handlers}
       onKeyDown={(event) => {
         const id = event.target instanceof Element ? event.target.closest('[data-occ]')?.getAttribute('data-occ') : null
-        const occurrence = id ? occurrenceMap.get(id) : undefined
-        if (occurrence) props.onEventKey(occurrence, event)
+        const item = id ? itemMap.get(id) : undefined
+        if (item) props.onItemKey(item, event)
       }}
     >
       <div className="grid flex-none border-b border-border py-1.5" style={columns} role="row">
@@ -102,7 +109,7 @@ export function MonthView(props: Props) {
       </div>
       <div ref={weeksRef} className="flex min-h-0 flex-1 flex-col">
         {props.weekStarts.map((weekFirst) => {
-          const week = layoutMonthWeek(props.occurrences, weekFirst, capacity)
+          const week = layoutMonthWeek(items, weekFirst, capacity)
           return (
             <div key={weekFirst} className="grid min-h-0 flex-1 border-b border-border" style={{ gridTemplateColumns: numbers ? '2.25rem 1fr' : '1fr' }} role="row">
               {numbers ? <div className="pt-2 pr-1 text-right text-xs text-subtle">{isoWeekNumber(weekFirst + 3)}</div> : null}
@@ -115,7 +122,7 @@ export function MonthView(props: Props) {
                     <div
                       key={day}
                       role="gridcell"
-                      aria-label={t('cal.gridCell', { day: fmt.dayLong(day), count: week.totals[column] ?? 0 })}
+                      aria-label={fill(labels.cell, { day: fmt.dayLong(day), count: week.totals[column] ?? 0 })}
                       className={cn('border-l border-border pt-1 text-center', isoWeekday(day) >= 6 && 'bg-sidebar', ymd.month !== month && 'text-subtle')}
                     >
                       <RowButton
@@ -129,48 +136,48 @@ export function MonthView(props: Props) {
                         .map((bar) => ({ bar, span: spanOf(bar.fromColumn, bar.toColumn) }))
                         .filter(({ span }) => span !== null && span[0] === column)
                         .map(({ bar, span }) => {
-                          const o = bar.occurrence
+                          const { key, entry, startMs, endMs, startDay, endDay } = bar.item
+                          const title = entry.title || labels.untitled
                           const visibleSpan = (span ? posOf(span[1]) - posOf(span[0]) : 0) + 1
-                          const signal = signalFor(o.color ?? props.colors.get(o.calendarId) ?? DEFAULT_COLOR)
                           return (
                             <div
-                              key={`${o.id}@${bar.fromColumn}`}
-                              ref={(element) => props.register(`${o.id}`, element)}
+                              key={`${key}@${bar.fromColumn}`}
+                              ref={(element) => props.register(key, element)}
                               role="button"
-                              tabIndex={-1}
-                              data-occ={o.id}
-                              className={cn(chipClass(o, props.selectedId === o.id), 'h-4.5 truncate text-left text-xs leading-4.5 font-medium whitespace-nowrap', props.compact ? 'h-1.5 pl-1.5' : 'pr-1.5 pl-2.5', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
+                              tabIndex={tabbableId === key ? 0 : -1}
+                              data-occ={key}
+                              className={cn(chipClass(entry, props.selectedId === key), 'h-4.5 truncate text-left text-xs leading-4.5 font-medium whitespace-nowrap', props.compact ? 'h-1.5 pl-1.5' : 'pr-1.5 pl-2.5', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                               style={{ top: itemTop + bar.lane * lineHeight, left: `calc(${(posOf(column) / count) * 100}% + 2px)`, width: `calc(${(visibleSpan / count) * 100}% - 4px)` }}
-                              title={o.title}
-                              aria-label={`${o.title}, ${fmt.dateTimeRange(o.startMs, o.endMs, o.allDay, o.startDay, o.endDay)}`}
+                              title={title}
+                              aria-label={`${title}, ${fmt.dateTimeRange(startMs, endMs, entry.allDay, startDay, endDay)}`}
                             >
-                              <SignalBar signal={signal} />
-                              {props.compact ? null : o.title}
+                              <SignalBar signal={entry.color} />
+                              {props.compact ? null : title}
                             </div>
                           )
                         })}
                       {week.lines
                         .filter((line) => line.column === column)
                         .map((line) => {
-                          const o = line.occurrence
-                          const signal = signalFor(o.color ?? props.colors.get(o.calendarId) ?? DEFAULT_COLOR)
+                          const { key, entry, startMs } = line.item
+                          const title = entry.title || labels.untitled
                           return (
                             <div
-                              key={`${o.id}@${line.column}`}
-                              ref={(element) => props.register(o.id, element)}
+                              key={`${key}@${line.column}`}
+                              ref={(element) => props.register(key, element)}
                               role="button"
-                              tabIndex={-1}
-                              data-occ={o.id}
-                              className={cn('absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', o.myStatus === 'declined' && 'line-through opacity-60', props.selectedId === o.id && 'ring-2 ring-primary', props.compact && 'h-2 px-0')}
+                              tabIndex={tabbableId === key ? 0 : -1}
+                              data-occ={key}
+                              className={cn('absolute box-border flex h-4.5 cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm px-1 text-xs leading-4.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60', entry.declined && 'line-through opacity-60', props.selectedId === key && 'ring-2 ring-primary', props.compact && 'h-2 px-0')}
                               style={{ top: itemTop + line.lane * lineHeight, left: `calc(${(posOf(line.column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
-                              title={`${o.title}\n${fmt.time(o.startMs)}`}
-                              aria-label={`${o.title}, ${fmt.time(o.startMs)}`}
+                              title={`${title}\n${fmt.time(startMs)}`}
+                              aria-label={`${title}, ${fmt.time(startMs)}`}
                             >
-                              <span className={cn('size-2 flex-none rounded-full', SIGNAL_BG[signal], props.compact && 'size-1.5')} />
+                              <span className={cn('size-2 flex-none rounded-full', SIGNAL_BG[entry.color], props.compact && 'size-1.5')} />
                               {props.compact ? null : (
                                 <>
-                                  <span className="flex-none text-subtle">{fmt.time(o.startMs)}</span>
-                                  <span className="truncate font-medium">{o.title}</span>
+                                  <span className="flex-none text-subtle">{fmt.time(startMs)}</span>
+                                  <span className="truncate font-medium">{title}</span>
                                 </>
                               )}
                             </div>
@@ -182,7 +189,7 @@ export function MonthView(props: Props) {
                           style={{ top: itemTop + (capacity - 1) * lineHeight, left: `calc(${(posOf(column) / count) * 100}% + 2px)`, width: `calc(${100 / count}% - 4px)` }}
                           onClick={() => props.onGotoDay(weekFirst + column)}
                         >
-                          {t('cal.moreCount', { n: week.more[column] ?? 0 })}
+                          {fill(labels.more, { n: week.more[column] ?? 0 })}
                         </RowButton>
                       ) : null}
                     </div>

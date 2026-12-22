@@ -2326,6 +2326,17 @@ route = "/chat/{room}"
 control = "Attach menu, From Files; Save to Files on a file message"
 
 [[feature]]
+id = "calendar.keyboard"
+area = "calendar"
+title = "Reach, open, move and resize events with the keyboard in every view of the calendar, and cancel a drag with Escape"
+status = "done"
+endpoints = ["PUT /calendar/calendars/{calendar}/events/{uid}"]
+tests = ["server/resources/e2e/calendar.spec.ts::the keyboard moves an event to the next day, keeps the focus on it and opens it from the month", "server/resources/e2e/calendar.spec.ts::Escape during a drag leaves the event where it was", "server/resources/js/ui/schedule/items.test.ts::up and down go by a quarter of an hour, left and right by a day", "server/resources/js/ui/ScheduleGrid.test.tsx::has exactly one entry in the tab order, the selected one when there is one"]
+[feature.ui]
+route = "/calendar"
+control = "Calendar grid"
+
+[[feature]]
 id = "calendar.year-view"
 area = "calendar"
 title = "Overview of the whole year with a marker on every day that has events, opening the day or the month"

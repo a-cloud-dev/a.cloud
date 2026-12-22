@@ -1,5 +1,5 @@
-import type { Interval } from '../interaction/machine'
-import type { Config } from '../interaction/machine'
+import type { Interval } from './machine'
+import type { Config } from './machine'
 
 export const GUTTER_PX = 56
 export const PHONE_GUTTER_PX = 40

@@ -1,9 +1,8 @@
 import { packBars } from './bars'
-import { isBar } from './kinds'
-import type { Occurrence } from '../engine/occurrence'
+import { isBar, type Item } from './items'
 
 export type MonthBar = {
-  occurrence: Occurrence
+  item: Item
   fromColumn: number
   toColumn: number
   lane: number
@@ -11,13 +10,13 @@ export type MonthBar = {
   continuesAfter: boolean
 }
 
-export type MonthLine = { occurrence: Occurrence; column: number; lane: number; continuesBefore: boolean; continuesAfter: boolean }
+export type MonthLine = { item: Item; column: number; lane: number; continuesBefore: boolean; continuesAfter: boolean }
 
 export type MonthWeek = { weekStart: number; bars: MonthBar[]; lines: MonthLine[]; more: number[]; totals: number[] }
 
 function placeDay(
-  barEntries: readonly { occurrence: Occurrence; lane: number }[],
-  lines: readonly Occurrence[],
+  barEntries: readonly { item: Item; lane: number }[],
+  lines: readonly Item[],
   capacity: number,
 ): { bars: Map<string, number>; lines: Map<string, number>; total: number } {
   const total = barEntries.length + lines.length
@@ -25,30 +24,30 @@ function placeDay(
   const slots: (string | null)[] = Array.from({ length: Math.max(0, visible) }, () => null)
   const barLanes = new Map<string, number>()
   const lineLanes = new Map<string, number>()
-  const overflowing: Occurrence[] = []
+  const overflowing: Item[] = []
   for (const entry of barEntries) {
     if (entry.lane < slots.length) {
-      slots[entry.lane] = entry.occurrence.id
-      barLanes.set(entry.occurrence.id, entry.lane)
-    } else overflowing.push(entry.occurrence)
+      slots[entry.lane] = entry.item.key
+      barLanes.set(entry.item.key, entry.lane)
+    } else overflowing.push(entry.item)
   }
-  const fill = (occurrence: Occurrence, into: Map<string, number>) => {
+  const fill = (item: Item, into: Map<string, number>) => {
     const free = slots.indexOf(null)
     if (free === -1) return
-    slots[free] = occurrence.id
-    into.set(occurrence.id, free)
+    slots[free] = item.key
+    into.set(item.key, free)
   }
-  overflowing.forEach((occurrence) => fill(occurrence, barLanes))
-  lines.forEach((occurrence) => fill(occurrence, lineLanes))
+  overflowing.forEach((item) => fill(item, barLanes))
+  lines.forEach((item) => fill(item, lineLanes))
   return { bars: barLanes, lines: lineLanes, total }
 }
 
-export function layoutMonthWeek(occurrences: readonly Occurrence[], weekStart: number, capacity: number): MonthWeek {
+export function layoutMonthWeek(items: readonly Item[], weekStart: number, capacity: number): MonthWeek {
   const weekEnd = weekStart + 7
-  const barSegments = packBars(occurrences, weekStart, weekEnd)
-  const lineSource = occurrences
+  const barSegments = packBars(items, weekStart, weekEnd)
+  const lineSource = items
     .filter((o) => !isBar(o) && o.startDay < weekEnd && o.endDay > weekStart)
-    .sort((a, b) => a.startMs - b.startMs || (a.id < b.id ? -1 : 1))
+    .sort((a, b) => a.startMs - b.startMs || (a.key < b.key ? -1 : 1))
   const bars: MonthBar[] = []
   const lines: MonthLine[] = []
   const more: number[] = []
@@ -56,7 +55,7 @@ export function layoutMonthWeek(occurrences: readonly Occurrence[], weekStart: n
   const perDayBars = new Map<string, Map<number, number>>()
   for (let column = 0; column < 7; column += 1) {
     const day = weekStart + column
-    const barEntries = barSegments.filter((s) => s.startDay <= day && s.endDay > day).map((s) => ({ occurrence: s.occurrence, lane: s.lane }))
+    const barEntries = barSegments.filter((s) => s.startDay <= day && s.endDay > day).map((s) => ({ item: s.item, lane: s.lane }))
     const dayLines = lineSource.filter((o) => day >= o.startDay && day < o.endDay)
     const placed = placeDay(barEntries, dayLines, capacity)
     totals.push(placed.total)
@@ -66,14 +65,14 @@ export function layoutMonthWeek(occurrences: readonly Occurrence[], weekStart: n
       days.set(column, lane)
       perDayBars.set(id, days)
     })
-    for (const occurrence of dayLines) {
-      const lane = placed.lines.get(occurrence.id)
+    for (const item of dayLines) {
+      const lane = placed.lines.get(item.key)
       if (lane === undefined) continue
-      lines.push({ occurrence, column, lane, continuesBefore: day > occurrence.startDay, continuesAfter: day < occurrence.endDay - 1 })
+      lines.push({ item, column, lane, continuesBefore: day > item.startDay, continuesAfter: day < item.endDay - 1 })
     }
   }
   for (const segment of barSegments) {
-    const days = perDayBars.get(segment.occurrence.id)
+    const days = perDayBars.get(segment.item.key)
     if (!days) continue
     let run: MonthBar | null = null
     for (let column = segment.startDay - weekStart; column < segment.endDay - weekStart; column += 1) {
@@ -88,7 +87,7 @@ export function layoutMonthWeek(occurrences: readonly Occurrence[], weekStart: n
         continue
       }
       run = {
-        occurrence: segment.occurrence,
+        item: segment.item,
         fromColumn: column,
         toColumn: column,
         lane,

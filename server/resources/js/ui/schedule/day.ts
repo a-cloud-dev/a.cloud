@@ -1,5 +1,5 @@
-import { isBar, type Occurrence } from './kinds'
-import { MS_DAY, MS_MINUTE, zoneTable, type ZoneTable } from '../engine/time'
+import { isBar, type Item } from './items'
+import { MS_DAY, MS_MINUTE, zoneTable, type ZoneTable } from './time'
 
 export type DayShape = {
   day: number
@@ -10,7 +10,7 @@ export type DayShape = {
 }
 
 export type Segment = {
-  occurrence: Occurrence
+  item: Item
   day: number
   startMinute: number
   endMinute: number
@@ -50,17 +50,17 @@ export function dayShape(zone: string, day: number): DayShape {
   return { day, startMs, endMs, lengthMinutes, irregular: { kind, fromMinute: Math.min(oldWall, newWall), toMinute: Math.max(oldWall, newWall) } }
 }
 
-export function segmentsForDay(occurrences: readonly Occurrence[], zone: string, day: number): Segment[] {
+export function segmentsForDay(items: readonly Item[], zone: string, day: number): Segment[] {
   const table = zoneTable(zone)
   const out: Segment[] = []
-  for (const occurrence of occurrences) {
-    if (isBar(occurrence)) continue
-    if (day < occurrence.startDay || day >= occurrence.endDay) continue
-    const first = day === occurrence.startDay
-    const last = day === occurrence.endDay - 1
-    const startMinute = first ? wallMinute(table, day, occurrence.startMs) : 0
-    const endMinute = last ? wallMinute(table, day, occurrence.endMs) : 1440
-    out.push({ occurrence, day, startMinute, endMinute, continuesBefore: !first, continuesAfter: !last })
+  for (const item of items) {
+    if (isBar(item)) continue
+    if (day < item.startDay || day >= item.endDay) continue
+    const first = day === item.startDay
+    const last = day === item.endDay - 1
+    const startMinute = first ? wallMinute(table, day, item.startMs) : 0
+    const endMinute = last ? wallMinute(table, day, item.endMs) : 1440
+    out.push({ item, day, startMinute, endMinute, continuesBefore: !first, continuesAfter: !last })
   }
   return out
 }

@@ -4,14 +4,16 @@ import type { CalendarEnv } from '../state/env'
 import type { Guest } from '../state/editorDraft'
 import type { CalendarMessageKey } from '../messages'
 import type { ViewAction, ViewState } from '../state/viewState'
-import type { Emit, Interval } from '../interaction/machine'
+import type { ScheduleAnchor, ScheduleChange, ScheduleSpan } from '@/ui/ScheduleGrid'
+import { intervalOfSpan } from '@/ui/schedule/items'
+import type { Interval } from '@/ui/schedule/machine'
 import { canEdit, type CalendarEvent, type Participant, type ParticipationStatus } from '../engine/model'
 import type { Occurrence } from '../engine/occurrence'
 import { deleteOccurrence, editOccurrence, type EntityChange, type Scope } from '../engine/series'
 import type { QuickParse } from '../nlp/parse'
 import { MS_MINUTE } from '../engine/time'
 import { loadParser } from '../nlp/loader'
-import { cloneFromOccurrence, intervalToPatch, newEventFromInterval, occurrenceInterval } from './commit'
+import { cloneFromOccurrence, intervalToPatch, newEventFromInterval } from './commit'
 
 type Context = {
   env: CalendarEnv
@@ -88,7 +90,7 @@ export function createActions(ctx: Context) {
     announce(env.t('cal.announce.moved', { title: occurrence.title, when: env.fmt.dayLong(Math.floor(interval.start / 1440)) }))
   }
 
-  const openQuick = (interval: Interval, at: { x: number; y: number; side?: 'left' | 'right' }, people: string[] = [], title = '', extra?: { description?: string; guests?: Guest[] }) => {
+  const openQuick = (interval: Interval, at: ScheduleAnchor, people: string[] = [], title = '', extra?: { description?: string; guests?: Guest[] }) => {
     loadParser()
     dispatch({
       type: 'quick',
@@ -106,30 +108,14 @@ export function createActions(ctx: Context) {
     })
   }
 
-  const handleEmit = (emit: Emit, at: { x: number; y: number; side?: 'left' | 'right' }) => {
-    switch (emit.kind) {
-      case 'click-slot': {
-        const start = emit.cell.allDay ? Math.floor(emit.cell.minute / 1440) * 1440 : Math.floor(emit.cell.minute / 30) * 30
-        openQuick({ start, end: start + (emit.cell.allDay ? 1440 : 60), allDay: emit.cell.allDay }, at)
-        break
-      }
-      case 'create':
-        openQuick(emit.interval, at)
-        break
-      case 'click-event':
-        dispatch({ type: 'select', id: emit.id })
-        dispatch({ type: 'popover', value: { occurrenceId: emit.id, ...at } })
-        break
-      case 'move':
-        moveOrResize(emit.id, emit.interval, emit.copy, 'moved')
-        break
-      case 'resize':
-        moveOrResize(emit.id, emit.interval, false, 'resized')
-        break
-      case 'cancelled':
-        break
-    }
+  const open = (id: string, at: ScheduleAnchor) => {
+    dispatch({ type: 'select', id })
+    dispatch({ type: 'popover', value: { occurrenceId: id, x: at.x, y: at.y } })
   }
+
+  const createAt = (span: ScheduleSpan, at: ScheduleAnchor) => openQuick(intervalOfSpan(span, zone), at)
+
+  const change = (id: string, span: ScheduleSpan, { kind, copy }: ScheduleChange) => moveOrResize(id, intervalOfSpan(span, zone), copy, kind === 'move' ? 'moved' : 'resized')
 
   const saveQuick = () => {
     const quick = view.quick
@@ -191,12 +177,5 @@ export function createActions(ctx: Context) {
     store.commit('edited', editOccurrence(occurrence.source, occurrence.recurrenceId, { participants }, 'all', newId), { kind: 'rsvp', event: occurrence.source, status })
   }
 
-  const nudge = (occurrence: Occurrence, minutes: number, resize: boolean) => {
-    const base = occurrenceInterval(occurrence, zone)
-    const step = occurrence.allDay ? minutes * 1440 : minutes
-    const next: Interval = resize ? { ...base, end: Math.max(base.start + (base.allDay ? 1440 : 15), base.end + step) } : { ...base, start: base.start + step, end: base.end + step }
-    moveOrResize(occurrence.id, next, false, resize ? 'resized' : 'moved')
-  }
-
-  return { handleEmit, saveQuick, remove, requestDelete, rsvp, nudge, openQuick, commitEdit, requestEdit, announce }
+  return { open, createAt, change, saveQuick, remove, requestDelete, rsvp, openQuick, commitEdit, requestEdit, announce }
 }

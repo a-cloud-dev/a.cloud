@@ -1,21 +1,21 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { createMachineStore, type MachineStore } from '../interaction/store'
-import { isDragging, type Cell, type Emit, type Interval, type MachineState, type Point, type Target } from '../interaction/machine'
-import type { Occurrence } from '../engine/occurrence'
-import { useAutoScroll } from '@/ui/hooks/useAutoScroll'
-import { useTouchLock } from '@/ui/hooks/useTouchLock'
-import { later } from '@/ui/timers'
+import { createMachineStore, type MachineStore } from './machineStore'
+import { isDragging, type Cell, type Emit, type Interval, type MachineState, type Point, type Target } from './machine'
+import { intervalOfSpan, type Item } from './items'
+import { useAutoScroll } from '../hooks/useAutoScroll'
+import { useHotkeys } from '../hooks/useHotkeys'
+import { useTouchLock } from '../hooks/useTouchLock'
+import { later } from '../timers'
 import { machineConfig } from './geometry'
-import { occurrenceInterval } from './commit'
 
 const LONG_PRESS_MS = 420
 
 type Params = {
-  days: readonly number[]
   zone: string
   hourHeight: number
-  occurrences: ReadonlyMap<string, Occurrence>
-  canEdit: (occurrence: Occurrence) => boolean
+  items: ReadonlyMap<string, Item>
+  canCreate: boolean
+  canChange: boolean
   rootRef: RefObject<HTMLDivElement | null>
   scrollRef: RefObject<HTMLDivElement | null> | null
   topInset: () => number
@@ -25,24 +25,22 @@ type Params = {
 
 export type GridInteraction = {
   store: MachineStore
-  dragging: boolean
   handlers: {
     onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void
     onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => void
     onPointerCancel: () => void
   }
-  cancel: () => void
 }
 
 function targetOf(element: Element | null, params: Params): Target | 'readonly' | null {
   const eventElement = element?.closest('[data-occ]')
   const id = eventElement?.getAttribute('data-occ')
-  if (!id) return { kind: 'slot' }
-  const occurrence = params.occurrences.get(id)
-  if (!occurrence) return null
-  if (!params.canEdit(occurrence)) return 'readonly'
-  const interval = occurrenceInterval(occurrence, params.zone)
+  if (!id) return params.canCreate ? { kind: 'slot' } : null
+  const item = params.items.get(id)
+  if (!item) return null
+  if (!item.entry.editable || !params.canChange) return 'readonly'
+  const interval = intervalOfSpan(item.entry, params.zone)
   const handle = element?.closest('[data-handle]')?.getAttribute('data-handle')
   if (handle === 'start' || handle === 'end') return { kind: 'handle', id, interval, edge: handle }
   return { kind: 'event', id, interval }
@@ -56,7 +54,7 @@ export function useGridInteraction(params: Params): GridInteraction {
   const readonlyPress = useRef<string | null>(null)
   const cancelPress = useRef<() => void>(() => undefined)
   const locked = useRef(false)
-  const dragging = useSyncExternalStore(store.subscribe, () => isDragging(store.get()))
+  const dragging = useSyncExternalStore(store.subscribe, () => isDragging(store.get()), () => false)
   const config = machineConfig(params.hourHeight)
 
   const cellAt = (clientX: number, clientY: number): Cell => params.cellAt(clientX, clientY, store.get())
@@ -74,6 +72,11 @@ export function useGridInteraction(params: Params): GridInteraction {
     if (last) run({ type: 'move', point: { x: last.x, y: last.y, cell: cellAt(last.x, last.y) }, modifiers: { copy: last.copy } }, last)
   })
   useTouchLock(params.rootRef, locked)
+  useHotkeys((event) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    run({ type: 'cancel' }, { x: 0, y: 0 })
+  }, dragging)
 
   const finishPress = () => {
     cancelPress.current()
@@ -82,7 +85,6 @@ export function useGridInteraction(params: Params): GridInteraction {
 
   return {
     store,
-    dragging,
     handlers: {
       onPointerDown: (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return
@@ -134,10 +136,6 @@ export function useGridInteraction(params: Params): GridInteraction {
         readonlyPress.current = null
         run({ type: 'cancel' }, { x: 0, y: 0 })
       },
-    },
-    cancel: () => {
-      finishPress()
-      run({ type: 'cancel' }, { x: 0, y: 0 })
     },
   }
 }

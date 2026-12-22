@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import fc from 'fast-check'
-import { Temporal } from './temporal'
+import { Temporal } from '@/ui/schedule/temporal'
 import {
   addMonthsToDay,
   dayOfYmd,

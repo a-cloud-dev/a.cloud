@@ -1,9 +1,10 @@
 import { memo, type ReactNode } from 'react'
-import { RowButton } from '@/ui/kit'
-import { cn } from '@/ui/cn'
-import { useEnv } from '../state/env'
-import type { BarSegment } from '../layout/bars'
-import { DEFAULT_COLOR, signalFor } from '../ui/palette'
+import { cn } from '../cn'
+import { fill } from '../fill'
+import type { FocusRegistry } from '../hooks/useFocusRegistry'
+import { RowButton } from '../kit/RowButton'
+import type { BarSegment } from './bars'
+import { useScheduleText } from './context'
 import { gutterColumns } from './geometry'
 import { chipClass, SignalBar } from './chip'
 
@@ -14,18 +15,16 @@ type Props = {
   second: boolean
   days: readonly number[]
   bars: readonly BarSegment[]
-  colors: ReadonlyMap<string, string>
   selectedId: string | null
   expanded: boolean
   onToggle: () => void
-  register: (id: string, element: HTMLElement | null) => void
+  register: FocusRegistry['register']
   tabbableId: string | null
-  moreLabel: (n: number) => string
   ghost: ReactNode
 }
 
-export const AllDayRow = memo(function AllDayRow({ second, days, bars, colors, selectedId, expanded, onToggle, register, tabbableId, moreLabel, ghost }: Props) {
-  const { fmt, t } = useEnv()
+export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, register, tabbableId, ghost }: Props) {
+  const { fmt, labels } = useScheduleText()
   const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0)
   const limit = expanded ? laneCount : Math.min(laneCount, COLLAPSED_LANES)
   const rows = Math.max(1, limit + (laneCount > COLLAPSED_LANES ? 1 : 0))
@@ -39,25 +38,25 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, colors, s
         {days.map((day, index) => {
           const mine = bars.filter((bar) => bar.lane < limit && Math.max(bar.startDay, first) === day)
           return (
-            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${t('cal.allDay')}`} className="border-l border-border">
+            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${labels.allDay}`} className="border-l border-border">
               {index === 0 ? ghost : null}
               {mine.map((bar) => {
-                const occurrence = bar.occurrence
-                const signal = signalFor(occurrence.color ?? colors.get(occurrence.calendarId) ?? DEFAULT_COLOR)
+                const { key, entry } = bar.item
+                const title = entry.title || labels.untitled
                 return (
                   <div
-                    key={occurrence.id}
-                    ref={(element) => register(occurrence.id, element)}
+                    key={key}
+                    ref={(element) => register(key, element)}
                     role="button"
-                    tabIndex={tabbableId === occurrence.id ? 0 : -1}
-                    className={cn(chipClass(occurrence, selectedId === occurrence.id), 'h-5 truncate pr-1.5 pl-2.5 text-xs leading-5 font-medium whitespace-nowrap', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
+                    tabIndex={tabbableId === key ? 0 : -1}
+                    className={cn(chipClass(entry, selectedId === key), 'h-5 truncate pr-1.5 pl-2.5 text-xs leading-5 font-medium whitespace-nowrap', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                     style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
-                    data-occ={occurrence.id}
-                    aria-label={`${occurrence.title}, ${t('cal.allDay')}`}
-                    title={occurrence.title}
+                    data-occ={key}
+                    aria-label={`${title}, ${labels.allDay}`}
+                    title={title}
                   >
-                    <SignalBar signal={signal} />
-                    {occurrence.title || t('cal.noTitle')}
+                    <SignalBar signal={entry.color} />
+                    {title}
                   </div>
                 )
               })}
@@ -68,7 +67,7 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, colors, s
                   className="absolute z-1 min-h-0 w-auto text-xs font-medium text-muted-foreground"
                   style={{ top: 4 + limit * LANE_HEIGHT, left: `calc(${(index / count) * 100}% + 4px)` }}
                 >
-                  {expanded ? '–' : moreLabel(hidden[index] ?? 0)}
+                  {expanded ? '–' : fill(labels.more, { n: hidden[index] ?? 0 })}
                 </RowButton>
               ) : null}
             </div>

@@ -1,55 +1,58 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { RowButton } from '@/ui/kit'
-import { cn } from '@/ui/cn'
-import { useElementSize } from '@/ui/hooks/useElementSize'
-import { useInitialScroll } from '@/ui/hooks/useInitialScroll'
-import { useEnv } from '../state/env'
-import type { Emit, Interval } from '../interaction/machine'
-import type { Occurrence } from '../engine/occurrence'
-import { isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from '../engine/time'
-import { packBars } from '../layout/bars'
-import { dayShape } from '../layout/day'
-import { layoutDays } from '../layout/timegrid'
+import { cn } from '../cn'
+import { fill } from '../fill'
+import { useElementSize } from '../hooks/useElementSize'
+import type { FocusRegistry } from '../hooks/useFocusRegistry'
+import { useInitialScroll } from '../hooks/useInitialScroll'
+import { RowButton } from '../kit/RowButton'
+import type { Signal } from '../theme/signal'
+import { useScheduleText } from './context'
+import { byStart, type Item } from './items'
+import type { Emit } from './machine'
+import { isoWeekNumber, MS_DAY, MS_HOUR, zoneTable } from './time'
+import { packBars } from './bars'
+import { dayShape } from './day'
+import { layoutDays } from './timegrid'
 import { AllDayRow } from './AllDayRow'
-import { DayColumns, type Lane } from './DayColumns'
-import { AllDayGhosts, TimedGhosts } from './DragLayer'
+import { DayColumns } from './DayColumns'
+import { AllDayGhosts, TimedGhosts } from './Ghosts'
 import { useGridInteraction } from './gridInteraction'
 import { clamp, gutterColumns, MINUTES_PER_DAY } from './geometry'
+import type { ScheduleAnchor, ScheduleDraft, ScheduleLane, ScheduleSpan, ScheduleWorkHours } from './types'
 
-export type TimeGridProps = {
+type Props = {
   days: readonly number[]
-  occurrences: readonly Occurrence[]
-  colors: ReadonlyMap<string, string>
-  editableCalendars: ReadonlySet<string>
+  now: number
+  items: readonly Item[]
+  itemMap: ReadonlyMap<string, Item>
   hourHeight: number
   selectedId: string | null
-  pending: Interval | null
-  pendingTitle: string
-  suggestion: Interval | null
-  lanes: readonly Lane[]
-  createColor: string
+  draft: ScheduleDraft | null
+  suggestion: ScheduleSpan | null
+  newColor: Signal
+  lanes: readonly ScheduleLane[]
   secondZone: string | null
-  workStart: number
-  workEnd: number
+  workHours: ScheduleWorkHours
   scrollKey: string
-  onEmit: (emit: Emit, at: { x: number; y: number }) => void
-  onGotoDay: (day: number) => void
-  onEventKey: (occurrence: Occurrence, event: KeyboardEvent<HTMLElement>) => void
-  register: (id: string, element: HTMLElement | null) => void
   showWeek: boolean
+  canCreate: boolean
+  canChange: boolean
+  onEmit: (emit: Emit, at: ScheduleAnchor) => void
+  onGotoDay: (day: number) => void
+  onItemKey: (item: Item, event: KeyboardEvent<HTMLElement>) => void
+  register: FocusRegistry['register']
 }
 
-export function TimeGrid(props: TimeGridProps) {
-  const { days, hourHeight } = props
-  const env = useEnv()
-  const { fmt, t, displayZone: zone } = env
+export function TimeGrid(props: Props) {
+  const { days, hourHeight, items, itemMap, now } = props
+  const { fmt, labels, zone } = useScheduleText()
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLDivElement>(null)
   const daysRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const daysSize = useElementSize(daysRef)
-  const anchorFor = (emit: Emit, at: { x: number; y: number }): { x: number; y: number; side?: 'left' | 'right' } => {
+  const anchorFor = (emit: Emit, at: ScheduleAnchor): ScheduleAnchor => {
     const area = daysRef.current?.getBoundingClientRect()
     const start = emit.kind === 'create' ? emit.interval.start : emit.kind === 'click-slot' ? emit.cell.minute : null
     const allDay = emit.kind === 'create' ? emit.interval.allDay : emit.kind === 'click-slot' ? emit.cell.allDay : true
@@ -61,15 +64,14 @@ export function TimeGrid(props: TimeGridProps) {
     const y = Math.max(area.top, top - 20)
     return index >= days.length / 2 ? { x: area.left + index * width - 8, y, side: 'left' } : { x: area.left + (index + 1) * width + 8, y, side: 'right' }
   }
-  const occurrenceMap = new Map(props.occurrences.map((occurrence) => [occurrence.id, occurrence]))
-  const layouts = layoutDays(props.occurrences, zone, days, (20 / hourHeight) * 60)
-  const bars = packBars(props.occurrences, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1)
+  const layouts = layoutDays(items, zone, days, (20 / hourHeight) * 60)
+  const bars = packBars(items, days[0] ?? 0, (days[days.length - 1] ?? 0) + 1)
   const interaction = useGridInteraction({
-    days,
     zone,
     hourHeight,
-    occurrences: occurrenceMap,
-    canEdit: (occurrence) => props.editableCalendars.has(occurrence.calendarId),
+    items: itemMap,
+    canCreate: props.canCreate,
+    canChange: props.canChange,
     rootRef,
     scrollRef,
     topInset: () => headRef.current?.getBoundingClientRect().bottom ?? 0,
@@ -84,14 +86,14 @@ export function TimeGrid(props: TimeGridProps) {
     },
     onEmit: (emit, at) => props.onEmit(emit, anchorFor(emit, at)),
   })
-  const nowHour = (zoneTable(zone).instantToLocal(env.now) % MS_DAY) / MS_HOUR
-  const initialHour = days.includes(Math.floor(zoneTable(zone).instantToLocal(env.now) / MS_DAY)) ? Math.max(0, Math.min(7.5, nowHour - 3)) : 7.5
+  const nowHour = (zoneTable(zone).instantToLocal(now) % MS_DAY) / MS_HOUR
+  const initialHour = days.includes(Math.floor(zoneTable(zone).instantToLocal(now) / MS_DAY)) ? Math.max(0, Math.min(7.5, nowHour - 3)) : 7.5
   useInitialScroll(scrollRef, hourHeight * initialHour, props.scrollKey)
-  const sorted = [...props.occurrences].filter((o) => o.startDay < (days[days.length - 1] ?? 0) + 1).sort((a, b) => a.startMs - b.startMs)
-  const tabbableId = props.selectedId && occurrenceMap.has(props.selectedId) ? props.selectedId : (sorted[0]?.id ?? null)
-  const todayDay = Math.floor(zoneTable(zone).instantToLocal(env.now) / MS_DAY)
+  const sorted = [...items].filter((o) => o.startDay < (days[days.length - 1] ?? 0) + 1).sort(byStart)
+  const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
+  const todayDay = Math.floor(zoneTable(zone).instantToLocal(now) / MS_DAY)
   const todayIndex = days.indexOf(todayDay)
-  const nowMinute = (zoneTable(zone).instantToLocal(env.now) - todayDay * MS_DAY) / 60_000
+  const nowMinute = (zoneTable(zone).instantToLocal(now) - todayDay * MS_DAY) / 60_000
   const firstDay = days[0] ?? 0
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)
@@ -101,20 +103,20 @@ export function TimeGrid(props: TimeGridProps) {
       ref={rootRef}
       className="relative flex h-full min-h-0 flex-col bg-background outline-none select-none touch-pan-y"
       role="grid"
-      aria-label={t('cal.grid', { range: fmt.rangeTitle(firstDay, days[days.length - 1] ?? firstDay) })}
+      aria-label={fill(labels.grid, { range: fmt.rangeTitle(firstDay, days[days.length - 1] ?? firstDay) })}
       aria-colcount={days.length}
       aria-rowcount={3}
       {...interaction.handlers}
       onKeyDown={(event) => {
         const id = event.target instanceof Element ? event.target.closest('[data-occ]')?.getAttribute('data-occ') : null
-        const occurrence = id ? occurrenceMap.get(id) : undefined
-        if (occurrence) props.onEventKey(occurrence, event)
+        const item = id ? itemMap.get(id) : undefined
+        if (item) props.onItemKey(item, event)
       }}
     >
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-x-hidden overflow-y-scroll overscroll-contain">
         <div ref={headRef} className="sticky top-0 z-6 bg-background" role="rowgroup">
           <div className="grid border-b border-border" style={gutterColumns(props.secondZone !== null)} role="row">
-            <div className="flex items-end justify-center pb-2 text-xs text-subtle">{props.showWeek ? t('cal.week', { n: isoWeekNumber(firstDay) }) : null}</div>
+            <div className="flex items-end justify-center pb-2 text-xs text-subtle">{props.showWeek ? fill(labels.week, { n: isoWeekNumber(firstDay) }) : null}</div>
             <div className="grid" style={columns}>
               {days.map((day) => {
                 const shape = dayShape(zone, day)
@@ -128,7 +130,7 @@ export function TimeGrid(props: TimeGridProps) {
                     >
                       {fmt.dayNumber(day)}
                     </RowButton>
-                    {shape.lengthMinutes !== 1440 ? <span className="rounded-sm bg-muted px-1.5 text-xs text-muted-foreground">{shape.lengthMinutes < 1440 ? t('cal.dstShort') : t('cal.dstLong')}</span> : null}
+                    {shape.lengthMinutes !== 1440 ? <span className="rounded-sm bg-muted px-1.5 text-xs text-muted-foreground">{shape.lengthMinutes < 1440 ? labels.shortDay : labels.longDay}</span> : null}
                   </div>
                 )
               })}
@@ -138,25 +140,12 @@ export function TimeGrid(props: TimeGridProps) {
             second={props.secondZone !== null}
             days={days}
             bars={bars}
-            colors={props.colors}
             selectedId={props.selectedId}
             expanded={expanded}
             onToggle={() => setExpanded(!expanded)}
             register={props.register}
             tabbableId={tabbableId}
-            moreLabel={(n) => t('cal.moreCount', { n })}
-            ghost={
-              <AllDayGhosts
-                days={days}
-                store={interaction.store}
-                occurrences={occurrenceMap}
-                colors={props.colors}
-                createColor={props.createColor}
-                pending={props.pending}
-                pendingTitle={props.pendingTitle}
-                hourHeight={hourHeight}
-              />
-            }
+            ghost={<AllDayGhosts days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} />}
           />
         </div>
         <div className="relative grid" role="row" style={{ ...gutterColumns(props.secondZone !== null), height: 24 * hourHeight }}>
@@ -183,17 +172,12 @@ export function TimeGrid(props: TimeGridProps) {
               layouts={layouts}
               hourHeight={hourHeight}
               dayWidth={daysSize.width / Math.max(1, days.length)}
-              zone={zone}
-              colors={props.colors}
-              editableCalendars={props.editableCalendars}
               selectedId={props.selectedId}
               tabbableId={tabbableId}
               store={interaction.store}
               lanes={props.lanes}
-              workStart={props.workStart}
-              workEnd={props.workEnd}
+              workHours={props.workHours}
               register={props.register}
-              today={todayDay}
             />
             {todayIndex >= 0 ? (
               <div
@@ -202,17 +186,7 @@ export function TimeGrid(props: TimeGridProps) {
                 aria-hidden="true"
               />
             ) : null}
-            <TimedGhosts
-              days={days}
-              store={interaction.store}
-              occurrences={occurrenceMap}
-              colors={props.colors}
-              createColor={props.createColor}
-              pending={props.pending}
-              pendingTitle={props.pendingTitle}
-              suggestion={props.suggestion}
-              hourHeight={hourHeight}
-            />
+            <TimedGhosts days={days} store={interaction.store} items={itemMap} newColor={props.newColor} draft={props.draft} suggestion={props.suggestion} hourHeight={hourHeight} />
           </div>
         </div>
       </div>

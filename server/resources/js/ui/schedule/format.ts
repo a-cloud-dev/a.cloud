@@ -1,4 +1,4 @@
-import { MS_DAY } from '../engine/time'
+import { MS_DAY } from './time'
 
 const cache = new Map<string, Intl.DateTimeFormat>()
 

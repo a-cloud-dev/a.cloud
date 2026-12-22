@@ -1,4 +1,4 @@
-import type { Formatter } from './format'
+import type { Formatter } from '@/ui/schedule/format'
 import { dayNumberOfMinute, minuteOfDayOf } from './minutes'
 
 export function minutesToLabel(range: { start: number; end: number; allDay: boolean }, fmt: Formatter): string {

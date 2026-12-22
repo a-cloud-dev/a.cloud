@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import fc from 'fast-check'
-import { makeOccurrence } from '../engine/build'
-import { MS_DAY, MS_HOUR, MS_MINUTE, parseLocal, zoneTable } from '../engine/time'
+import { itemOf, type Item } from './items'
+import { dayOfIso, formatLocalDate, MS_DAY, MS_HOUR, MS_MINUTE, zoneTable } from './time'
 import { packColumns, type PackItem } from './columns'
 import { dayShape } from './day'
 import { layoutMonthWeek } from './month'
@@ -13,6 +13,15 @@ const itemsArb = fc
   .map((rows) => rows.map((row, index): PackItem => ({ id: `e${index}`, start: row.start, end: Math.min(1440, row.start + row.length) })))
 
 const MIN = 15
+
+const localMs = (date: string, hour = 0, minute = 0) => dayOfIso(date) * MS_DAY + hour * MS_HOUR + minute * MS_MINUTE
+
+function item(key: string, startMs: number, endMs: number, { zone = 'UTC', allDay = false }: { zone?: string; allDay?: boolean } = {}): Item {
+  const text = (ms: number) => (allDay ? formatLocalDate(Math.floor(ms / MS_DAY)) : new Date(ms).toISOString())
+  const made = itemOf({ key, title: key, start: text(startMs), end: text(endMs), allDay, color: 'blue', state: 'firm', editable: true }, zone)
+  if (!made) throw new Error('an invalid span')
+  return made
+}
 
 function effective(item: PackItem) {
   return { start: item.start, end: Math.max(item.end, item.start + MIN) }
@@ -108,40 +117,40 @@ describe('column packing', () => {
 
 describe('days with daylight saving', () => {
   test('Berlin spring and autumn days have 23 and 25 hours with a marked irregular hour', () => {
-    const spring = dayShape('Europe/Berlin', parseLocal('2026-03-29T00:00:00') / MS_DAY)
-    const autumn = dayShape('Europe/Berlin', parseLocal('2026-10-25T00:00:00') / MS_DAY)
+    const spring = dayShape('Europe/Berlin', dayOfIso('2026-03-29'))
+    const autumn = dayShape('Europe/Berlin', dayOfIso('2026-10-25'))
     expect(spring.lengthMinutes).toBe(23 * 60)
     expect(spring.irregular).toEqual({ kind: 'gap', fromMinute: 120, toMinute: 180 })
     expect(autumn.lengthMinutes).toBe(25 * 60)
     expect(autumn.irregular).toEqual({ kind: 'fold', fromMinute: 120, toMinute: 180 })
-    expect(dayShape('Europe/Berlin', parseLocal('2026-06-01T00:00:00') / MS_DAY).irregular).toBeNull()
+    expect(dayShape('Europe/Berlin', dayOfIso('2026-06-01')).irregular).toBeNull()
   })
 
   test('an event across the gap is drawn in wall clock minutes', () => {
     const table = zoneTable('Europe/Berlin')
-    const start = table.localToInstant(parseLocal('2026-03-29T01:30:00'))
-    const end = table.localToInstant(parseLocal('2026-03-29T03:30:00'))
+    const start = table.localToInstant(localMs('2026-03-29', 1, 30))
+    const end = table.localToInstant(localMs('2026-03-29', 3, 30))
     expect((end - start) / MS_MINUTE).toBe(60)
-    const occurrence = makeOccurrence('gap', start, end, { zone: 'Europe/Berlin' })
-    const layout = layoutDay([occurrence], 'Europe/Berlin', parseLocal('2026-03-29T00:00:00') / MS_DAY, 15)
+    const entry = item('gap', start, end, { zone: 'Europe/Berlin' })
+    const layout = layoutDay([entry], 'Europe/Berlin', dayOfIso('2026-03-29'), 15)
     expect(layout.blocks).toHaveLength(1)
     expect(layout.blocks[0]).toMatchObject({ startMinute: 90, endMinute: 210 })
   })
 
   test('an event across midnight is split into two continuing blocks', () => {
-    const day = parseLocal('2026-12-15T00:00:00') / MS_DAY
+    const day = dayOfIso('2026-12-15')
     const start = day * MS_DAY + 22 * MS_HOUR
-    const occurrence = makeOccurrence('night', start, start + 4 * MS_HOUR)
-    const first = layoutDay([occurrence], 'UTC', day, 15).blocks[0]
-    const second = layoutDay([occurrence], 'UTC', day + 1, 15).blocks[0]
+    const entry = item('night', start, start + 4 * MS_HOUR)
+    const first = layoutDay([entry], 'UTC', day, 15).blocks[0]
+    const second = layoutDay([entry], 'UTC', day + 1, 15).blocks[0]
     expect(first).toMatchObject({ startMinute: 1320, endMinute: 1440, continuesAfter: true, continuesBefore: false })
     expect(second).toMatchObject({ startMinute: 0, endMinute: 120, continuesBefore: true, continuesAfter: false })
   })
 })
 
-const WEEK = parseLocal('2026-12-14T00:00:00') / MS_DAY
+const WEEK = dayOfIso('2026-12-14')
 
-const occurrenceArb = fc.record({
+const rowArb = fc.record({
   start: fc.integer({ min: 0, max: 7 * 24 * 2 - 1 }),
   length: fc.integer({ min: 0, max: 24 * 2 * 9 }),
   allDay: fc.boolean(),
@@ -152,22 +161,22 @@ type Row = { start: number; length: number; allDay: boolean }
 function withIds(rows: Row[]) {
   return rows.map(({ start, length, allDay }, index) => {
     const startMs = WEEK * MS_DAY + start * 30 * MS_MINUTE
-    return makeOccurrence(`id${index}`, startMs, startMs + (allDay ? Math.max(1, Math.ceil(length / 48)) * MS_DAY : length * 30 * MS_MINUTE), { allDay })
+    return item(`id${index}`, startMs, startMs + (allDay ? Math.max(1, Math.ceil(length / 48)) * MS_DAY : length * 30 * MS_MINUTE), { allDay })
   })
 }
 
 describe('month layout', () => {
   test('per day drawn plus hidden equals the real count, nothing is drawn twice', () => {
     fc.assert(
-      fc.property(fc.array(occurrenceArb, { maxLength: 60 }), fc.integer({ min: 1, max: 6 }), (raw, capacity) => {
+      fc.property(fc.array(rowArb, { maxLength: 60 }), fc.integer({ min: 1, max: 6 }), (raw, capacity) => {
         const list = withIds(raw)
         const week = layoutMonthWeek(list, WEEK, capacity)
         for (let column = 0; column < 7; column += 1) {
           const day = WEEK + column
           const expected = list.filter((o) => o.startDay <= day && o.endDay > day).length
           expect(week.totals[column]).toBe(expected)
-          const drawnBars = week.bars.filter((b) => b.fromColumn <= column && b.toColumn >= column).map((b) => b.occurrence.id)
-          const drawnLines = week.lines.filter((l) => l.column === column).map((l) => l.occurrence.id)
+          const drawnBars = week.bars.filter((b) => b.fromColumn <= column && b.toColumn >= column).map((b) => b.item.key)
+          const drawnLines = week.lines.filter((l) => l.column === column).map((l) => l.item.key)
           const all = [...drawnBars, ...drawnLines]
           expect(new Set(all).size).toBe(all.length)
           expect(all.length + (week.more[column] ?? 0)).toBe(expected)
@@ -185,7 +194,7 @@ describe('month layout', () => {
 
   test('a week with three weeks long all-day bars shows them clipped with continuation flags', () => {
     const start = (WEEK - 7) * MS_DAY
-    const bar = makeOccurrence('trip', start, start + 21 * MS_DAY, { allDay: true })
+    const bar = item('trip', start, start + 21 * MS_DAY, { allDay: true })
     const week = layoutMonthWeek([bar], WEEK, 4)
     expect(week.bars).toHaveLength(1)
     expect(week.bars[0]).toMatchObject({ fromColumn: 0, toColumn: 6, continuesBefore: true, continuesAfter: true })
@@ -193,7 +202,7 @@ describe('month layout', () => {
 
   test('shows +N more with the right N', () => {
     const base = WEEK * MS_DAY + 9 * MS_HOUR
-    const list = Array.from({ length: 7 }, (_, i) => makeOccurrence(`t${i}`, base + i * MS_MINUTE * 5, base + i * MS_MINUTE * 5 + MS_HOUR))
+    const list = Array.from({ length: 7 }, (_, i) => item(`t${i}`, base + i * MS_MINUTE * 5, base + i * MS_MINUTE * 5 + MS_HOUR))
     const week = layoutMonthWeek(list, WEEK, 4)
     expect(week.more[0]).toBe(4)
     expect(week.lines.filter((l) => l.column === 0)).toHaveLength(3)
@@ -203,7 +212,7 @@ describe('month layout', () => {
 describe('bar lanes', () => {
   test('bars that overlap in days never share a lane', () => {
     fc.assert(
-      fc.property(fc.array(occurrenceArb, { maxLength: 30 }), (raw) => {
+      fc.property(fc.array(rowArb, { maxLength: 30 }), (raw) => {
         const segments = packBars(withIds(raw), WEEK, WEEK + 7)
         for (const a of segments) {
           for (const b of segments) {
@@ -219,12 +228,12 @@ describe('bar lanes', () => {
 describe('time grid layout', () => {
   test('no timed event is lost and none is drawn twice per day', () => {
     fc.assert(
-      fc.property(fc.array(occurrenceArb, { maxLength: 60 }), (raw) => {
+      fc.property(fc.array(rowArb, { maxLength: 60 }), (raw) => {
         const list = withIds(raw).filter((o) => !o.allDay && o.endMs - o.startMs < MS_DAY)
         for (let column = 0; column < 7; column += 1) {
           const day = WEEK + column
-          const blocks = layoutDay(list, 'UTC', day, 15).blocks.map((b) => b.occurrence.id)
-          const expected = list.filter((o) => o.startDay <= day && o.endDay > day).map((o) => o.id)
+          const blocks = layoutDay(list, 'UTC', day, 15).blocks.map((b) => b.item.key)
+          const expected = list.filter((o) => o.startDay <= day && o.endDay > day).map((o) => o.key)
           expect([...blocks].sort()).toEqual([...expected].sort())
         }
       }),
