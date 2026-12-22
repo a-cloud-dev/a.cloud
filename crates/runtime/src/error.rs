@@ -1,3 +1,5 @@
+use crate::platform::FaultKind;
+
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("denied: {0}")]
@@ -16,6 +18,10 @@ pub enum Error {
     Incompatible(String),
     #[error("cancelled")]
     Cancelled,
+    #[error("platform call refused: {0}")]
+    Refused(FaultKind),
+    #[error("a transaction is open, calls to other plugins are refused")]
+    TransactionOpen,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

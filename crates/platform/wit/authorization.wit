@@ -1,0 +1,33 @@
+package acloud:platform@1.0.0;
+
+interface authorization {
+    variant error {
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    record resource-ref {
+        owner: string,
+        kind: string,
+        id: string,
+    }
+
+    variant grantee {
+        user(string),
+        group(string),
+    }
+
+    record share-entry {
+        id: s64,
+        grantee: grantee,
+        actions: list<string>,
+    }
+
+    check: func(target: resource-ref, action: string) -> result<bool, error>;
+    grant: func(kind: string, id: string, recipient: grantee, actions: list<string>) -> result<share-entry, error>;
+    grants: func(kind: string, id: string) -> result<list<share-entry>, error>;
+    revoke: func(share: s64) -> result<_, error>;
+}

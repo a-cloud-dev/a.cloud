@@ -1,0 +1,32 @@
+package acloud:platform@1.0.0;
+
+interface identity {
+    variant error {
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    enum actor-kind {
+        user,
+        service,
+    }
+
+    record actor {
+        id: string,
+        display-name: string,
+        language: option<string>,
+        time-zone: option<string>,
+        kind: actor-kind,
+    }
+
+    record person {
+        id: string,
+        display-name: string,
+    }
+
+    current: func() -> result<actor, error>;
+    lookup: func(ids: list<string>) -> result<list<person>, error>;
+}

@@ -5,11 +5,12 @@ use crate::{
     limits::Limits,
 };
 
-pub(crate) fn check(values: &[Val], limits: &Limits) -> Result<()> {
+pub(crate) fn check(values: &[Val], limits: &Limits) -> Result<usize> {
     let mut budget = limits.max_value_bytes;
     values
         .iter()
-        .try_for_each(|value| measure(value, limits.max_value_depth, &mut budget))
+        .try_for_each(|value| measure(value, limits.max_value_depth, &mut budget))?;
+    Ok(limits.max_value_bytes - budget)
 }
 
 fn spend(budget: &mut usize, bytes: usize) -> Result<()> {

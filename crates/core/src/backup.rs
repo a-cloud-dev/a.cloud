@@ -33,6 +33,7 @@ pub struct Manifest {
     pub created_at: i64,
     pub migrations: Vec<i64>,
     pub tables: Vec<TableEntry>,
+    pub plugin_tables: Vec<TableEntry>,
     pub blob_count: u64,
     pub blob_bytes: u64,
     pub key_fingerprint: String,

@@ -20,6 +20,7 @@ use crate::{
     broker::{BrokerPlugin, anchor},
     error::{Error, Result},
     limits::Limits,
+    platform::{self, PlatformInterface, PlatformProvider},
     shape::{ComponentShape, InterfaceKind, incompatible},
 };
 
@@ -27,6 +28,7 @@ pub(crate) struct Loader {
     pub(crate) host: Arc<Host>,
     pub(crate) plugin: Arc<BrokerPlugin>,
     pub(crate) limits: Limits,
+    pub(crate) platform: Option<Arc<dyn PlatformProvider>>,
 }
 
 struct Running {
@@ -46,7 +48,7 @@ pub(crate) struct Loaded {
 impl Loader {
     pub(crate) async fn load(&self, workload_id: String, bytes: Bytes) -> Result<Loaded> {
         let imports = admission::scan(&bytes, self.limits.max_component_bytes)?;
-        let business = business(&imports)?;
+        let business = served(&imports, self.offered())?;
         self.plugin.serve(&business);
         let content = blake3::hash(&bytes);
         let response = self
@@ -81,6 +83,12 @@ impl Loader {
         }
     }
 
+    fn offered(&self) -> &[PlatformInterface] {
+        self.platform
+            .as_deref()
+            .map_or(&[], |provider| provider.interfaces())
+    }
+
     async fn describe(
         &self,
         workload: &ResolvedWorkload,
@@ -95,6 +103,7 @@ impl Loader {
             .ok_or_else(|| incompatible("workload has no component"))?;
         let shape =
             admission::inspect(component.engine(), &component, self.limits.max_value_depth)?;
+        platform::check_imports(&shape, self.offered())?;
         let pre = workload
             .instantiate_pre(&component_id)
             .await
@@ -103,13 +112,16 @@ impl Loader {
     }
 }
 
-fn business(imports: &[String]) -> Result<Vec<String>> {
+fn served(imports: &[String], offered: &[PlatformInterface]) -> Result<Vec<String>> {
     imports
         .iter()
         .filter_map(|name| match admission::kind(name) {
             InterfaceKind::Wasi => None,
-            InterfaceKind::Platform => Some(Err(Error::Unavailable(format!(
-                "{name}: no platform capability provider"
+            InterfaceKind::Platform if offered.iter().any(|known| known.name() == name) => {
+                Some(Ok(name.clone()))
+            }
+            InterfaceKind::Platform => Some(Err(incompatible(format!(
+                "{name}: the platform does not offer this interface"
             )))),
             InterfaceKind::Business if name.contains(':') && name.contains('@') => {
                 Some(Ok(name.clone()))

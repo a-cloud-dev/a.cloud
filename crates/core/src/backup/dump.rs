@@ -8,6 +8,7 @@ use super::secure::{lock_down, private_directory, write_private};
 use super::{
     AppKey, Backups, FORMAT, Manifest, TableEntry, fingerprint, key_path, manifest_path, table_path,
 };
+use crate::capabilities::sql::dump_plugin_tables;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -57,17 +58,15 @@ async fn dump_table(conn: &mut PgConnection, dir: &Path, table: &str) -> Result<
     })
 }
 
+struct Snapshot {
+    migrations: Vec<i64>,
+    tables: Vec<TableEntry>,
+    plugin_tables: Vec<TableEntry>,
+    hashes: Vec<String>,
+}
+
 impl Backups {
-    pub async fn create(&self, dir: &Path, key: AppKey<'_>) -> Result<Manifest> {
-        if tokio::fs::try_exists(manifest_path(dir)).await? {
-            return Err(Error::invalid(
-                "backup",
-                "the directory already holds a backup",
-            ));
-        }
-        let _hold = self.hold_sweep().await?;
-        private_directory(dir)?;
-        private_directory(&dir.join("tables"))?;
+    async fn snapshot(&self, dir: &Path) -> Result<Snapshot> {
         let mut conn = self.db.acquire().await?;
         let mut tx = conn.begin().await?;
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -85,14 +84,40 @@ impl Backups {
         for name in &names {
             tables.push(dump_table(&mut tx, dir, name).await?);
         }
+        let plugin_tables = dump_plugin_tables(&mut tx, dir).await?;
         let hashes: Vec<String> = sqlx::query_scalar(BLOBS).fetch_all(&mut *tx).await?;
         tx.rollback().await?;
+        Ok(Snapshot {
+            migrations,
+            tables,
+            plugin_tables,
+            hashes,
+        })
+    }
+
+    pub async fn create(&self, dir: &Path, key: AppKey<'_>) -> Result<Manifest> {
+        if tokio::fs::try_exists(manifest_path(dir)).await? {
+            return Err(Error::invalid(
+                "backup",
+                "the directory already holds a backup",
+            ));
+        }
+        let _hold = self.hold_sweep().await?;
+        private_directory(dir)?;
+        private_directory(&dir.join("tables"))?;
+        let Snapshot {
+            migrations,
+            tables,
+            plugin_tables,
+            hashes,
+        } = self.snapshot(dir).await?;
         let blob_bytes = self.copy_blobs(dir, &hashes).await?;
         let manifest = Manifest {
             format: FORMAT,
             created_at: unix_now(),
             migrations,
             tables,
+            plugin_tables,
             blob_count: u64::try_from(hashes.len()).unwrap_or(0),
             blob_bytes,
             key_fingerprint: fingerprint(key.value),

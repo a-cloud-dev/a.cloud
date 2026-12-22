@@ -1,0 +1,64 @@
+mod audit;
+mod authorization;
+mod grant;
+mod identity;
+mod log;
+mod settings;
+pub mod sql;
+
+pub use authorization::{Grantee, Resource, ResourceShare};
+pub use identity::{Actor, ActorKind, Person};
+pub use log::{Level, LogLine};
+pub use settings::{SettingValue, declared_settings};
+
+use sqlx::PgPool;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CapabilityError {
+    #[error("denied")]
+    Denied,
+    #[error("{0}")]
+    Invalid(String),
+    #[error("{0}")]
+    Conflict(String),
+    #[error("{0}")]
+    Limit(String),
+    #[error("unavailable")]
+    Unavailable,
+}
+
+pub type CapabilityResult<T> = Result<T, CapabilityError>;
+
+impl From<sqlx::Error> for CapabilityError {
+    fn from(error: sqlx::Error) -> Self {
+        tracing::error!(%error, "a platform capability failed in the database");
+        Self::Unavailable
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Principal {
+    User(i64),
+    Service(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invocation {
+    pub scope: String,
+    pub generation: i64,
+    pub tenant: String,
+    pub plugin: String,
+    pub digest: String,
+    pub principal: Principal,
+}
+
+#[derive(Clone)]
+pub struct Capabilities {
+    db: PgPool,
+}
+
+impl Capabilities {
+    pub fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+}

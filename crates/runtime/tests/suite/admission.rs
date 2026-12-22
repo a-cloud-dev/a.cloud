@@ -53,7 +53,7 @@ async fn ambient_wasi_and_platform_imports_are_refused() {
     .await;
 
     assert!(matches!(sockets, Error::Incompatible(_)), "{sockets:?}");
-    assert!(matches!(platform, Error::Unavailable(_)), "{platform:?}");
+    assert!(matches!(platform, Error::Incompatible(_)), "{platform:?}");
 }
 
 #[test]

@@ -8,6 +8,7 @@ use super::secure::write_private;
 use super::{
     AppKey, Backups, FORMAT, Manifest, Restored, fingerprint, key_path, manifest_path, table_path,
 };
+use crate::capabilities::sql::restore_plugin_tables;
 use crate::{Error, Result};
 
 const CHUNK: usize = 1 << 20;
@@ -258,6 +259,7 @@ impl Backups {
         guard(&mut conn, dir, &manifest).await?;
         self.restore_blobs(dir).await?;
         let rows = load_all(&mut conn, dir, &manifest).await?;
+        restore_plugin_tables(&self.db, dir, &manifest.plugin_tables).await?;
         self.remember_restored_backup(&manifest).await;
         if let Some(value) = install {
             write_private(&self.data.join("app.key"), value.as_bytes())?;

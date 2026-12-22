@@ -15,4 +15,6 @@ mod generations;
 #[cfg(test)]
 mod limits;
 #[cfg(test)]
+mod platform;
+#[cfg(test)]
 mod world;

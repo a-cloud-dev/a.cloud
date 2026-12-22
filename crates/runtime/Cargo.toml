@@ -16,6 +16,7 @@ tokio = { workspace = true, features = ["sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 wash-runtime = { version = "=2.14.0", default-features = false }
 wasmparser = "=0.254.2"
+wit-parser = "=0.254.2"
 wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model", "async"] }
 wasmtime-wasi = { version = "=48.0.12", default-features = false, features = ["p2"] }
 
@@ -24,7 +25,6 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tokio-util.workspace = true
 wat = "1"
 wit-component = "=0.254.2"
-wit-parser = "=0.254.2"
 
 [lints]
 workspace = true

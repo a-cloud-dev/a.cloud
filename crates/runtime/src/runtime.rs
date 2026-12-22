@@ -22,6 +22,7 @@ use crate::{
     generation::{GenerationData, GenerationSpec, Member, PreparedPlugin},
     limits::Limits,
     load::Loader,
+    platform::PlatformProvider,
     pool::{Lease, Pool, Probe},
     recording::Recording,
     shape::incompatible,
@@ -86,13 +87,37 @@ impl Runtime {
         authorizer: Arc<dyn Authorizer>,
         audit: Arc<dyn AuditSink>,
     ) -> Result<Self> {
-        let core = Arc::new(Core::new(limits.clone(), authorizer, audit));
+        Self::launch(limits, authorizer, audit, None).await
+    }
+
+    pub async fn start_with_platform(
+        limits: Limits,
+        authorizer: Arc<dyn Authorizer>,
+        audit: Arc<dyn AuditSink>,
+        platform: Arc<dyn PlatformProvider>,
+    ) -> Result<Self> {
+        Self::launch(limits, authorizer, audit, Some(platform)).await
+    }
+
+    async fn launch(
+        limits: Limits,
+        authorizer: Arc<dyn Authorizer>,
+        audit: Arc<dyn AuditSink>,
+        platform: Option<Arc<dyn PlatformProvider>>,
+    ) -> Result<Self> {
+        let core = Arc::new(Core::new(
+            limits.clone(),
+            authorizer,
+            audit,
+            platform.clone(),
+        ));
         let plugin = Arc::new(BrokerPlugin::new(&core));
         let host = engine::host(&limits, plugin.clone()).await?;
         let pool = Pool::new(Loader {
             host: host.clone(),
             plugin,
             limits,
+            platform,
         });
         Ok(Self {
             core,

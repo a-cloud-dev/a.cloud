@@ -7,6 +7,7 @@ use crate::{
     error::{Error, Resource, Result},
     execute::Target,
     frame::Frame,
+    platform,
     recording::{Hop, Recording},
     state::Core,
     values,
@@ -66,6 +67,9 @@ async fn route(
     params: &[Val],
 ) -> Result<Vec<Val>> {
     frame.chain.take_hop(core.limits.max_hops)?;
+    if platform::holds_transaction(&frame.session).await {
+        return Err(Error::TransactionOpen);
+    }
     if frame.path.len() >= core.limits.max_call_depth {
         return Err(Error::Budget(Resource::CallDepth));
     }

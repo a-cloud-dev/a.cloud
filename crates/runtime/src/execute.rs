@@ -8,6 +8,7 @@ use crate::{
     error::{Error, Resource, Result},
     frame::Frame,
     memory::{self, MemoryRefusal},
+    platform,
     pool::Loaded,
     state::Core,
 };
@@ -32,8 +33,10 @@ impl Core {
             Err(error) => return (Err(error), fuel),
         };
         let store_id = store.data().active_ctx.store_id.clone();
+        let session = frame.session.clone();
         let registered = self.register(store_id, frame);
         let outcome = call(&mut store, &target, args).await;
+        platform::close(&session).await;
         let remaining = store.get_fuel().unwrap_or(0);
         drop(store);
         drop(registered);

@@ -1,0 +1,98 @@
+mod access;
+mod convert;
+mod session;
+mod sql;
+
+use std::sync::Arc;
+
+use acloud_core::capabilities::{
+    Capabilities, CapabilityError, Invocation as CoreInvocation, Principal, sql::SqlHost,
+};
+use acloud_runtime::{
+    Fault, FaultKind, Identity, Invocation, PlatformInterface, PlatformProvider, PlatformSession,
+    WitError,
+};
+use async_trait::async_trait;
+
+pub const WIT: [(&str, &str); 5] = [
+    ("identity", include_str!("../wit/identity.wit")),
+    ("authorization", include_str!("../wit/authorization.wit")),
+    ("sql", include_str!("../wit/sql.wit")),
+    ("config", include_str!("../wit/config.wit")),
+    ("log", include_str!("../wit/log.wit")),
+];
+
+pub struct Platform {
+    capabilities: Capabilities,
+    sql: SqlHost,
+    interfaces: Vec<PlatformInterface>,
+}
+
+impl Platform {
+    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, WitError> {
+        let mut interfaces = Vec::new();
+        for (_, source) in WIT {
+            interfaces.extend(PlatformInterface::parse(source)?);
+        }
+        Ok(Arc::new(Self {
+            capabilities,
+            sql,
+            interfaces,
+        }))
+    }
+}
+
+fn fault(error: CapabilityError) -> Fault {
+    match error {
+        CapabilityError::Denied => Fault::new(FaultKind::Denied, ""),
+        CapabilityError::Invalid(message) => Fault::new(FaultKind::Invalid, message),
+        CapabilityError::Conflict(message) => Fault::new(FaultKind::Conflict, message),
+        CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),
+        CapabilityError::Unavailable => Fault::new(FaultKind::Unavailable, ""),
+    }
+}
+
+fn unavailable() -> Fault {
+    Fault::new(FaultKind::Unavailable, "")
+}
+
+fn core_invocation(invocation: &Invocation) -> Result<CoreInvocation, Fault> {
+    let principal = match &invocation.caller.identity {
+        Identity::User(id) => Principal::User(id.parse().map_err(|_| unavailable())?),
+        Identity::Service(name) => Principal::Service(name.to_string()),
+    };
+    Ok(CoreInvocation {
+        scope: invocation.caller.scope.as_str().to_owned(),
+        generation: invocation
+            .generation
+            .as_str()
+            .parse()
+            .map_err(|_| unavailable())?,
+        tenant: invocation.caller.tenant.as_str().to_owned(),
+        plugin: invocation.plugin.as_str().to_owned(),
+        digest: invocation.digest.as_str().to_owned(),
+        principal,
+    })
+}
+
+#[async_trait]
+impl PlatformProvider for Platform {
+    fn interfaces(&self) -> &[PlatformInterface] {
+        &self.interfaces
+    }
+
+    async fn authorize(&self, invocation: &Invocation, interface: &str) -> Result<(), Fault> {
+        self.capabilities
+            .require_grant(&core_invocation(invocation)?, interface)
+            .await
+            .map_err(fault)
+    }
+
+    fn session(&self, invocation: &Invocation) -> Box<dyn PlatformSession> {
+        Box::new(session::Session::new(
+            self.capabilities.clone(),
+            &self.sql,
+            core_invocation(invocation),
+        ))
+    }
+}

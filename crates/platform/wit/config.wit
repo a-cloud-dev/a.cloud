@@ -1,0 +1,19 @@
+package acloud:platform@1.0.0;
+
+interface config {
+    variant error {
+        denied,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    variant value {
+        text(string),
+        integer(s64),
+        boolean(bool),
+    }
+
+    get: func(name: string) -> result<option<value>, error>;
+}
