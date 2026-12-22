@@ -11,6 +11,7 @@ use crate::{
     generation::GenerationData,
     platform::SessionSlot,
     types::{Caller, Digest, PluginId},
+    warm::Warm,
 };
 
 pub(crate) struct Chain {
@@ -18,6 +19,8 @@ pub(crate) struct Chain {
     pub(crate) generation: Arc<GenerationData>,
     pub(crate) deadline: Instant,
     hops: AtomicU32,
+    platform_calls: AtomicU32,
+    pub(crate) warm: Warm,
     failure: OnceLock<Error>,
 }
 
@@ -28,6 +31,8 @@ impl Chain {
             generation,
             deadline,
             hops: AtomicU32::new(0),
+            platform_calls: AtomicU32::new(0),
+            warm: Warm::default(),
             failure: OnceLock::new(),
         }
     }
@@ -41,11 +46,21 @@ impl Chain {
     }
 
     pub(crate) fn take_hop(&self, max: u32) -> Result<()> {
-        if self.hops.fetch_add(1, Ordering::Relaxed) >= max {
-            return Err(Error::Budget(Resource::Hops));
-        }
-        Ok(())
+        take(&self.hops, max, Resource::Hops)
     }
+
+    pub(crate) fn take_platform_call(&self, max: u32) -> Result<()> {
+        take(&self.platform_calls, max, Resource::PlatformCalls)
+    }
+}
+
+fn take(counter: &AtomicU32, max: u32, resource: Resource) -> Result<()> {
+    counter
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+            (used < max).then_some(used + 1)
+        })
+        .map(|_| ())
+        .map_err(|_| Error::Budget(resource))
 }
 
 #[derive(Clone)]

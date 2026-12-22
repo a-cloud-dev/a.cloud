@@ -14,8 +14,9 @@ mod headers;
 mod install;
 mod platform;
 mod wire;
+mod work;
 
-pub(crate) use authority::PROVIDER_OFF;
+pub(crate) use acloud_core::plugins::PROVIDER_OFF;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use generations::{Status, Switch, Target};

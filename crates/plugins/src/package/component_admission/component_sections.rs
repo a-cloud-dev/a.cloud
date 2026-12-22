@@ -1,0 +1,176 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::error::{PluginError, Result};
+use crate::manifest::{PluginManifest, valid_plugin_id};
+use crate::manifest_sections::{EventSection, JobSection, SubscriptionSection};
+
+const PLATFORM: &str = "platform";
+const MAX_ENTRIES: usize = 64;
+const MAX_HOSTS: usize = 32;
+const MAX_TEXT: usize = 500;
+
+pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
+    require(manifest.id != PLATFORM, "the id `platform` is the server's")?;
+    let hosts = &manifest.capabilities.http;
+    require(
+        hosts.len() <= MAX_HOSTS && hosts.iter().all(|host| is_host(host)),
+        "capabilities.http lists host names such as api.example.org",
+    )?;
+    require(
+        are_subscriptions(&manifest.subscriptions),
+        "subscriptions need a unique source and name",
+    )?;
+    require(
+        are_events(&manifest.events),
+        "events need a unique name, a subject kind and one sentence",
+    )?;
+    require(
+        are_jobs(&manifest.jobs),
+        "jobs need unique names and at most one of every = \"15m\" or daily = \"03:00\"",
+    )?;
+    require(
+        are_peers(&manifest.id, &manifest.peers.optional),
+        "peers.optional lists other plugins",
+    )?;
+    require(
+        are_peers(&manifest.id, &manifest.peers.listens),
+        "peers.listens lists other plugins",
+    )?;
+    require(
+        are_heard(manifest),
+        "every plugin a subscription names stands in peers.listens or peers.optional",
+    )?;
+    require(
+        are_secrets(&manifest.secrets),
+        "secrets need a name of a-z 0-9 _ - and a label",
+    )?;
+    require(
+        are_notifications(&manifest.notifications),
+        "notifications need English and the same gaps in every language",
+    )
+}
+
+fn require(is_sound: bool, reason: &str) -> Result<()> {
+    if is_sound {
+        Ok(())
+    } else {
+        Err(PluginError::InvalidManifest(reason.to_owned()))
+    }
+}
+
+fn is_word(text: &str, limit: usize, marks: &[u8]) -> bool {
+    (1..=limit).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || marks.contains(&b))
+}
+
+fn is_host(host: &str) -> bool {
+    host.len() <= 253 && host.contains('.') && host.split('.').all(|part| is_word(part, 63, b"-"))
+}
+
+fn are_distinct<T: Ord>(found: impl ExactSizeIterator<Item = T>) -> bool {
+    let count = found.len();
+    count <= MAX_ENTRIES && found.collect::<BTreeSet<T>>().len() == count
+}
+
+fn are_subscriptions(found: &[SubscriptionSection]) -> bool {
+    are_distinct(found.iter().map(|one| (&one.source, &one.name)))
+        && found
+            .iter()
+            .all(|one| valid_plugin_id(&one.source) && is_word(&one.name, 64, b"._-"))
+}
+
+fn are_events(found: &[EventSection]) -> bool {
+    are_distinct(found.iter().map(|one| &one.name))
+        && found.iter().all(|one| {
+            is_word(&one.name, 64, b"._-")
+                && is_word(&one.subject, 64, b"._-")
+                && is_text(&one.text)
+        })
+}
+
+fn is_interval(text: &str) -> bool {
+    let number = text.strip_suffix(['m', 'h', 'd']);
+    number.is_some_and(|digits| {
+        digits.bytes().all(|b| b.is_ascii_digit())
+            && digits.parse::<u16>().is_ok_and(|count| count > 0)
+    })
+}
+
+fn is_time(text: &str) -> bool {
+    let below = |part: &str, limit: u8| {
+        part.len() == 2
+            && part.bytes().all(|b| b.is_ascii_digit())
+            && part.parse::<u8>().is_ok_and(|n| n < limit)
+    };
+    text.split_once(':')
+        .is_some_and(|(hour, minute)| below(hour, 24) && below(minute, 60))
+}
+
+fn is_schedule(job: &JobSection) -> bool {
+    match (&job.every, &job.daily) {
+        (None, None) => true,
+        (Some(every), None) => is_interval(every),
+        (None, Some(daily)) => is_time(daily),
+        (Some(_), Some(_)) => false,
+    }
+}
+
+fn are_jobs(found: &[JobSection]) -> bool {
+    are_distinct(found.iter().map(|job| &job.name))
+        && found
+            .iter()
+            .all(|job| is_word(&job.name, 64, b"._-") && is_schedule(job))
+}
+
+fn are_peers(own: &str, found: &[String]) -> bool {
+    are_distinct(found.iter())
+        && found
+            .iter()
+            .all(|peer| valid_plugin_id(peer) && peer != own)
+}
+
+fn are_heard(manifest: &PluginManifest) -> bool {
+    let peers = &manifest.peers;
+    manifest.subscriptions.iter().all(|one| {
+        let source = &one.source;
+        source == PLATFORM
+            || source == &manifest.id
+            || peers.listens.contains(source)
+            || peers.optional.contains(source)
+    })
+}
+
+fn is_text(text: &str) -> bool {
+    !text.trim().is_empty() && text.len() <= MAX_TEXT
+}
+
+fn are_secrets(found: &BTreeMap<String, String>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(name, label)| is_word(name, 40, b"_-") && is_text(label))
+}
+
+fn gaps(text: &str) -> BTreeSet<&str> {
+    text.split('{')
+        .skip(1)
+        .filter_map(|part| part.split_once('}').map(|(gap, _)| gap))
+        .collect()
+}
+
+fn are_translations(texts: &BTreeMap<String, String>) -> bool {
+    texts.get("en").is_some_and(|english| {
+        texts
+            .values()
+            .all(|text| is_text(text) && gaps(text) == gaps(english))
+    })
+}
+
+fn are_notifications(found: &BTreeMap<String, BTreeMap<String, String>>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(kind, texts)| is_word(kind, 40, b"_-") && are_translations(texts))
+}

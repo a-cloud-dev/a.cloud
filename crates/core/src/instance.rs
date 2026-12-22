@@ -22,12 +22,12 @@ const LINKS_OFF_RULE: &str = "External sharing is off";
 const NAME: &str = "instance.name";
 const LANGUAGE: &str = "instance.language";
 const START_PAGE: &str = "instance.start_page";
-const APPS_OFF: &str = "instance.apps_off";
+pub(crate) const APPS_OFF: &str = "instance.apps_off";
 const LINKS_ON: &str = "links.enabled";
 const LINK_EXPIRY: &str = "links.expiry_days";
 const LINK_PASSWORD: &str = "links.password_required";
 
-fn parse_apps_off(stored: &str) -> Vec<String> {
+pub(crate) fn switched_off(stored: &str) -> Vec<String> {
     stored
         .split(',')
         .filter(|app| SWITCHABLE_APPS.contains(app))
@@ -40,7 +40,7 @@ pub(crate) async fn switched_off_apps(db: &PgPool) -> Result<Vec<String>> {
         .bind(APPS_OFF)
         .fetch_optional(db)
         .await?;
-    Ok(parse_apps_off(&stored.unwrap_or_default()))
+    Ok(switched_off(&stored.unwrap_or_default()))
 }
 
 #[derive(Clone)]
@@ -137,7 +137,7 @@ impl Instance {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
-            disabled_apps: parse_apps_off(&value(APPS_OFF, "")),
+            disabled_apps: switched_off(&value(APPS_OFF, "")),
             links_enabled: value(LINKS_ON, "true") != "false",
             link_expiry_days: value(LINK_EXPIRY, "0").parse::<i64>().unwrap_or(0).max(0),
             link_password_required: value(LINK_PASSWORD, "false") == "true",

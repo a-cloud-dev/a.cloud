@@ -5,13 +5,18 @@ mod identity;
 mod log;
 mod settings;
 pub mod sql;
+mod transaction;
+mod work;
 
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
+pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
 pub use settings::{SettingValue, declared_settings};
+pub use transaction::PlatformTransaction;
+pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 

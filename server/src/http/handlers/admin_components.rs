@@ -1,6 +1,7 @@
 use acloud_core::Cloud;
 use acloud_core::plugins::{
-    ArtifactRef, ComponentEdge, ComponentGrant, Cutover, DEFAULT_COMPONENT_SCOPE,
+    ArtifactRef, ComponentEdge, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE,
 };
 use laravel::prelude::*;
 use laravel::validation::Valid;
@@ -108,6 +109,47 @@ pub(crate) async fn desired_state(
         .plugins
         .set_component_desired_enabled(&plugin, input.enabled, Some(operator.user.id))
         .await?;
+    Ok(Redirect::back())
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SubscriptionInput {
+    #[validate(required)]
+    consumer: String,
+    #[validate(required)]
+    consumer_digest: String,
+    #[validate(required)]
+    source: String,
+    #[validate(required)]
+    name: String,
+    approved: bool,
+}
+
+pub(crate) async fn subscription(
+    Authenticated(operator): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<SubscriptionInput>,
+) -> Result<Redirect> {
+    let subscription = ComponentSubscription {
+        consumer: input.consumer,
+        consumer_digest: input.consumer_digest,
+        source: input.source,
+        name: input.name,
+        approved: input.approved,
+        text: None,
+        undeclared: false,
+    };
+    cloud
+        .plugins
+        .set_component_subscription(
+            DEFAULT_COMPONENT_SCOPE,
+            &subscription,
+            Some(operator.user.id),
+        )
+        .await
+        .map_err(views::component_failure)?;
     Ok(Redirect::back())
 }
 

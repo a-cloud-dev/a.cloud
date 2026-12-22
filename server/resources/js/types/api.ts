@@ -252,7 +252,7 @@ export type ComponentImportView = { interface: string, required: boolean, };
 
 export type ComponentMigrationView = { plugin: string, number: number, name: string, };
 
-export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, };
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, subscriptions: Array<ComponentSubscriptionView>, };
 
 export type ComponentProviderView = { plugin: string, digest: string, version: string, approved: boolean, };
 
@@ -263,6 +263,8 @@ export type ComponentReviewView = { selection: Array<ComponentArtifactView>, bin
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
 
 export type ComponentSourceView = { registry: string, name: string, key: string, trusted: boolean, };
+
+export type ComponentSubscriptionView = { consumer: string, consumerDigest: string, source: string, name: string, approved: boolean, text: string | null, undeclared: boolean, };
 
 export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
 

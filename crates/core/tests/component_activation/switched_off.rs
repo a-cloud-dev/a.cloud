@@ -18,11 +18,7 @@ async fn serving(world: &World) -> TestResult<Chain> {
 }
 
 async fn is_live(world: &World, generation: i64, plugin: &str) -> TestResult<bool> {
-    Ok(world
-        .plugins
-        .live_component(SCOPE, generation, plugin)
-        .await?
-        .is_some())
+    Ok(world.live_blob(generation, plugin).await?.is_some())
 }
 
 fn is_refused_as_off<T>(outcome: Result<T, ComponentError>, wanted: &str) -> bool {

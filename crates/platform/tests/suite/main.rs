@@ -3,6 +3,8 @@ mod bench;
 #[cfg(test)]
 mod delegation;
 #[cfg(test)]
+mod free;
+#[cfg(test)]
 mod guest;
 #[cfg(test)]
 mod harness;
@@ -23,8 +25,12 @@ mod services;
 #[cfg(test)]
 mod shared;
 #[cfg(test)]
+mod steps;
+#[cfg(test)]
 mod store;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod work;

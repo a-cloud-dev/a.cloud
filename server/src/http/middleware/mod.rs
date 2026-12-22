@@ -8,6 +8,7 @@ mod page_media;
 mod plugin_bytes;
 mod precompressed;
 mod recording;
+mod settlement;
 pub mod zone;
 
 pub use admin_only::ensure_admin;
@@ -19,4 +20,6 @@ pub use inertia::HandleInertiaRequests;
 pub use page_media::{needs_media, reload_when_media_changes};
 pub use plugin_bytes::isolate_plugin_bytes;
 pub use recording::{audit_trail, audit_trail_stateless};
+pub(crate) use settlement::settle;
+pub use settlement::settle_rights;
 pub use zone::ensure_zone_access;

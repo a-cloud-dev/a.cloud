@@ -92,6 +92,8 @@ fn operators_casts_catalogs_and_other_schemas_are_refused() {
         "SELECT * FROM public.users",
         "SELECT * FROM acloud_plugin_host.record_migration",
         "SELECT acloud_plugin_host.tenant()",
+        "SELECT acloud_plugin_host.emit($1, $2)",
+        "SELECT acloud_plugin_host.put($1, $2, $3, $4)",
     ]);
 }
 

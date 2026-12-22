@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, path::Path};
 
 use wasmtime::component::types::Type;
-use wit_parser::{Resolve, Type as Wit, TypeDefKind};
+use wit_parser::{InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
     error::Result,
@@ -59,13 +59,25 @@ impl PlatformInterface {
     }
 
     pub fn parse(source: &str) -> std::result::Result<Vec<Self>, WitError> {
+        Self::parse_package(&[("platform.wit", source)])
+    }
+
+    pub fn parse_package(files: &[(&str, &str)]) -> std::result::Result<Vec<Self>, WitError> {
+        let mut sources = SourceMap::new();
+        for (name, source) in files {
+            sources.push(Path::new(name), *source);
+        }
         let mut resolve = Resolve::new();
+        let group = sources
+            .parse()
+            .map_err(|(_, error)| WitError(format!("{error}")))?;
         let package = resolve
-            .push_source("platform.wit", source)
+            .push_group(group)
             .map_err(|error| WitError(format!("{error:#}")))?;
         resolve.packages[package]
             .interfaces
             .values()
+            .filter(|id| !is_exported_by_plugins(&resolve, **id))
             .map(|id| {
                 let name = resolve
                     .id_of(*id)
@@ -93,6 +105,18 @@ impl PlatformInterface {
                 .all(|(spec, ty)| same(spec, ty))
             && matches!(signature.results.as_slice(), [ty] if same(&wanted.result, ty))
     }
+}
+
+fn is_exported_by_plugins(resolve: &Resolve, interface: InterfaceId) -> bool {
+    resolve.interfaces[interface]
+        .functions
+        .values()
+        .any(|found| {
+            matches!(
+                found.result.map(|ty| spec(resolve, ty)),
+                Some(Ok(Spec::Result(_, Some(error)))) if *error == Spec::String
+            )
+        })
 }
 
 fn function(
@@ -124,6 +148,7 @@ fn is_fault(error: &Spec) -> bool {
     names
         == [
             ("denied", false),
+            ("not-found", false),
             ("invalid", true),
             ("conflict", true),
             ("limit", true),

@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 15] = [
+pub(super) const CAPABILITIES: [Capability; 16] = [
     declared(
         "http",
         (
@@ -150,11 +150,25 @@ pub(super) const CAPABILITIES: [Capability; 15] = [
         ),
     ),
     declared(
-        "acloud:platform/log",
-        ("Write to the server log", "So problems can be found"),
+        "acloud:platform/events",
         (
-            "Ins Serverprotokoll schreiben",
-            "Damit Fehler gefunden werden",
+            "Tell other apps when something happens",
+            "They only hear it when you allow it",
+        ),
+        (
+            "Anderen Apps Bescheid geben, wenn etwas passiert",
+            "Sie hören es nur, wenn du es erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/jobs",
+        (
+            "Work in the background",
+            "For example at a set time, also when nobody has it open",
+        ),
+        (
+            "Im Hintergrund arbeiten",
+            "Zum Beispiel zu festen Zeiten, auch wenn es niemand geöffnet hat",
         ),
     ),
 ];

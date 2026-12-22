@@ -209,6 +209,9 @@ impl SqlHost {
         statements.push(format!(
             "GRANT EXECUTE ON FUNCTION acloud_plugin_host.tenant() TO \"{role}\""
         ));
+        statements.push(format!(
+            "GRANT EXECUTE ON FUNCTION acloud_plugin_host.emit(text, jsonb) TO \"{role}\""
+        ));
         run(tx, &statements).await?;
         limit_temporary_files(tx, &role, limits.temp_file_kib).await?;
         require_restricted(tx, &role, schema).await?;

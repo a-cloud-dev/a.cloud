@@ -46,6 +46,7 @@ pub fn configure() -> ApplicationBuilder {
                 .append(laravel::http::layer(compression()))
                 .append(cache_build_assets)
                 .append(audit_trail_stateless);
+            middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
                 web.append(ensure_zone_access);
                 web.append(reload_when_media_changes);
@@ -61,6 +62,10 @@ pub fn configure() -> ApplicationBuilder {
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {
+    ticks
+        .every(seconds(1), crate::console::plugin_work)
+        .name("plugin-work")
+        .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     let cluster = config.section::<ClusterConfig>();
     if cluster.has_any_role(&["worker-storage", "files"]) {

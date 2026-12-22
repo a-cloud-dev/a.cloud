@@ -1,9 +1,11 @@
 use acloud_api::{
     ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
-    ComponentPlanView, ComponentRuntimeView,
+    ComponentPlanView, ComponentRuntimeView, ComponentSubscriptionView,
 };
 use acloud_core::capabilities::CapabilityError;
-use acloud_core::plugins::{ArtifactRef, BoundEdge, ComponentError, ComponentPlan, Generation};
+use acloud_core::plugins::{
+    ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
+};
 
 use crate::http::Failure;
 use crate::services::component_runtime::{
@@ -16,6 +18,19 @@ pub(super) fn plan(plan: ComponentPlan, pending: Vec<PendingMigration>) -> Compo
         revision: plan.revision,
         order: plan.graph.order.into_iter().map(artifact).collect(),
         edges: plan.graph.edges.into_iter().map(edge).collect(),
+        subscriptions: plan.subscriptions.into_iter().map(subscription).collect(),
+    }
+}
+
+fn subscription(found: ComponentSubscription) -> ComponentSubscriptionView {
+    ComponentSubscriptionView {
+        consumer: found.consumer,
+        consumer_digest: found.consumer_digest,
+        source: found.source,
+        name: found.name,
+        approved: found.approved,
+        text: found.text,
+        undeclared: found.undeclared,
     }
 }
 
@@ -120,7 +135,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
-        RuntimeFailure::Corrupt => 500,
+        RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) => 500,
     };
     if status >= 500 {
         tracing::warn!(%error, status, "component call failed");

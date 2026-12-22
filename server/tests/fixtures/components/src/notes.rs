@@ -1,10 +1,12 @@
-use self::acloud::platform::{authorization, config, identity, log, sql};
-use exports::acloud::http::handler::{Guest, Header, Method, Request, Response};
+use self::acloud::platform::{authorization, config, identity, log, sql, transactions};
+use exports::acloud::http::handler::{
+    AnswerBody, Content, Guest, Header, Method, Request, Response,
+};
 
 wit_bindgen::generate!({
     path: [
-        "../../../../crates/api/wit/acloud-http",
         "../../../../crates/platform/wit",
+        "../../../../crates/api/wit/acloud-http",
         "wit-notes",
     ],
     world: "vendor:notes/app@1.0.0",
@@ -17,7 +19,7 @@ impl Guest for Notes {
     fn handle(request: Request) -> Response {
         let outcome = match (request.method, request.path.as_str()) {
             (Method::Get, "/whoami") => whoami(),
-            (Method::Post, "/notes") => add(&String::from_utf8_lossy(&request.body)),
+            (Method::Post, "/notes") => add(&text(&request.body)),
             (Method::Get, "/notes") => list(),
             (Method::Get, "/check") => check(&request.query),
             _ => Err((404, String::new())),
@@ -35,6 +37,7 @@ macro_rules! errors {
     ($module:ident) => {
         |error| match error {
             $module::Error::Denied => (403, "denied".to_owned()),
+            $module::Error::NotFound => (404, "not found".to_owned()),
             $module::Error::Invalid(reason) => (422, reason),
             $module::Error::Conflict(reason) => (409, reason),
             $module::Error::Limit(reason) => (429, reason),
@@ -43,19 +46,26 @@ macro_rules! errors {
     };
 }
 
+fn text(body: &Content) -> String {
+    match body {
+        Content::Bytes(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+        Content::Blob(_) => String::new(),
+    }
+}
+
 fn whoami() -> Outcome {
     let actor = identity::current().map_err(errors!(identity))?;
     Ok(actor.display_name)
 }
 
 fn add(title: &str) -> Outcome {
-    sql::begin().map_err(errors!(sql))?;
+    transactions::begin().map_err(errors!(transactions))?;
     let rows = sql::query(
         include_str!("../sql/add.sql"),
         &[sql::Value::Text(title.to_owned())],
     )
     .map_err(errors!(sql))?;
-    sql::commit().map_err(errors!(sql))?;
+    transactions::commit().map_err(errors!(transactions))?;
     let Some([sql::Value::Int64(id)]) = rows.rows.first().map(Vec::as_slice) else {
         return Err((500, "no id".to_owned()));
     };
@@ -99,7 +109,7 @@ fn response(status: u16, body: String) -> Response {
             name: "content-type".to_owned(),
             value: "text/plain".to_owned(),
         }],
-        body: body.into_bytes(),
+        body: AnswerBody::Bytes(body.into_bytes()),
     }
 }
 

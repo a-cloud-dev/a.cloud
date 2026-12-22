@@ -25,6 +25,7 @@
 "PUT /admin/store/registries/{id}/component-trust" = { input = "{trusted: boolean}", returns = "redirect back after updating component registry trust", access = "admin" }
 "PUT /admin/plugins/{id}/component-desired" = { input = "{enabled: boolean}", returns = "redirect back after updating desired component state", access = "admin" }
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
+"PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }

@@ -6,3 +6,9 @@ mod middle;
 mod notes;
 #[cfg(feature = "tail")]
 mod tail;
+#[cfg(feature = "caller")]
+mod caller;
+#[cfg(feature = "hang")]
+mod hang;
+#[cfg(feature = "vault")]
+mod vault;

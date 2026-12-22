@@ -24,9 +24,21 @@ interface files {
         next: option<string>,
     }
 
+    record folder-grant {
+        folder: entry,
+        person: string,
+        since: s64,
+    }
+
+    record folder-grant-page {
+        grants: list<folder-grant>,
+        next: option<string>,
+    }
+
     get: func(id: string) -> result<entry, error>;
     children: func(folder: option<string>, after: option<string>, limit: u32) -> result<entry-page, error>;
     open: func(id: string) -> result<blob, error>;
     create: func(folder: option<string>, name: string, content: string) -> result<entry, error>;
     replace: func(id: string, content: string, expected-version: string) -> result<entry, error>;
+    granted: func(after: option<string>, limit: u32) -> result<folder-grant-page, error>;
 }

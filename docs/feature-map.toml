@@ -3622,6 +3622,7 @@ endpoints = [
   "PUT /admin/plugins/{id}/component-desired",
   "GET /admin/store",
   "PUT /admin/plugins/components/approvals",
+  "PUT /admin/plugins/components/subscriptions",
   "PUT /admin/plugins/components/grants",
   "PUT /admin/plugins/{id}/component-settings",
   "POST /admin/plugins/components/activate",

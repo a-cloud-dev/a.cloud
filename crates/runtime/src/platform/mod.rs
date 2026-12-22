@@ -18,6 +18,7 @@ pub use spec::{PlatformInterface, WitError};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultKind {
     Denied,
+    NotFound,
     Invalid,
     Conflict,
     Limit,
@@ -34,6 +35,7 @@ impl FaultKind {
     pub fn case(self) -> &'static str {
         match self {
             Self::Denied => "denied",
+            Self::NotFound => "not-found",
             Self::Invalid => "invalid",
             Self::Conflict => "conflict",
             Self::Limit => "limit",

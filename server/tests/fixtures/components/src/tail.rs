@@ -5,7 +5,11 @@ use wasip2::{clocks::monotonic_clock, random::random};
 
 #[cfg(not(feature = "wrong-shape"))]
 wit_bindgen::generate!({
-    path: ["../../../../crates/api/wit/acloud-http", "wit"],
+    path: [
+        "../../../../crates/platform/wit",
+        "../../../../crates/api/wit/acloud-http",
+        "wit",
+    ],
     world: "vendor:chain/end",
     generate_all,
 });

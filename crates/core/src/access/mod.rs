@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use sqlx::{FromRow, PgPool};
+use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
 use crate::events::{CHANNEL_ACCESS_CHANGED, EventBus};
@@ -157,50 +157,55 @@ impl Access {
     }
 
     async fn load_snapshot(&self) -> Result<ZoneSnapshot> {
-        let (zone_rows, policy_rows) = tokio::try_join!(
-            sqlx::query_as::<_, ZoneRow>(
-                "SELECT id, label, rank, cidrs, proxy_header_value \
-                 FROM network_zones ORDER BY rank ASC, id ASC",
-            )
-            .fetch_all(&self.db),
-            sqlx::query_as::<_, PolicyRow>(
-                "SELECT target_kind, target_id, min_zone_id, outside_ui, \
-                        mask_metadata, allow_cross_zone_write_only \
-                 FROM exposure_policies ORDER BY target_kind ASC, target_id ASC",
-            )
-            .fetch_all(&self.db),
-        )?;
-        let zones = zone_rows
-            .into_iter()
-            .map(|row| NetworkZone {
-                id: row.id,
-                label: row.label,
-                rank: row.rank,
-                cidrs: row.cidrs,
-                proxy_header_value: row.proxy_header_value,
-            })
-            .collect();
-        let mut policies = BTreeMap::new();
-        for row in policy_rows {
-            if let (Some(target_kind), Some(outside_ui)) = (
-                TargetKind::parse(&row.target_kind),
-                OutsideUi::parse(&row.outside_ui),
-            ) {
-                policies.insert(
-                    (target_kind, row.target_id.clone()),
-                    ExposurePolicy {
-                        target_kind,
-                        target_id: row.target_id,
-                        min_zone_id: row.min_zone_id,
-                        outside_ui,
-                        mask_metadata: row.mask_metadata,
-                        allow_cross_zone_write_only: row.allow_cross_zone_write_only,
-                    },
-                );
-            }
-        }
-        Ok(ZoneSnapshot { zones, policies })
+        let mut connection = self.db.acquire().await?;
+        load_zones(&mut connection).await
     }
+}
+
+pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnapshot> {
+    let zone_rows = sqlx::query_as::<_, ZoneRow>(
+        "SELECT id, label, rank, cidrs, proxy_header_value \
+         FROM network_zones ORDER BY rank ASC, id ASC",
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    let policy_rows = sqlx::query_as::<_, PolicyRow>(
+        "SELECT target_kind, target_id, min_zone_id, outside_ui, \
+                mask_metadata, allow_cross_zone_write_only \
+         FROM exposure_policies ORDER BY target_kind ASC, target_id ASC",
+    )
+    .fetch_all(&mut *connection)
+    .await?;
+    let zones = zone_rows
+        .into_iter()
+        .map(|row| NetworkZone {
+            id: row.id,
+            label: row.label,
+            rank: row.rank,
+            cidrs: row.cidrs,
+            proxy_header_value: row.proxy_header_value,
+        })
+        .collect();
+    let mut policies = BTreeMap::new();
+    for row in policy_rows {
+        if let (Some(target_kind), Some(outside_ui)) = (
+            TargetKind::parse(&row.target_kind),
+            OutsideUi::parse(&row.outside_ui),
+        ) {
+            policies.insert(
+                (target_kind, row.target_id.clone()),
+                ExposurePolicy {
+                    target_kind,
+                    target_id: row.target_id,
+                    min_zone_id: row.min_zone_id,
+                    outside_ui,
+                    mask_metadata: row.mask_metadata,
+                    allow_cross_zone_write_only: row.allow_cross_zone_write_only,
+                },
+            );
+        }
+    }
+    Ok(ZoneSnapshot { zones, policies })
 }
 
 fn validate_zones(zones: &[NetworkZone]) -> Result<()> {

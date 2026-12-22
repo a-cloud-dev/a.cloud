@@ -42,9 +42,11 @@ fn require_a_right(
     found: &[Person],
     rules: &PluginRules,
     resource: &Resource,
-    asked: (i64, &Declared),
+    asked: (Option<i64>, &Declared),
 ) -> CapabilityResult<()> {
-    let (caller, declared) = asked;
+    let (Some(caller), declared) = asked else {
+        return Ok(());
+    };
     let holds_one = found.iter().any(|person| {
         person.person == caller
             && declared
@@ -74,7 +76,7 @@ impl Capabilities {
                 "at most {MAX_LOOKUP} people in one question"
             )));
         }
-        let user = self.require_user(invocation).await?;
+        let user = self.asking(invocation).await?;
         let declared = self.declared(invocation, kind).await?;
         declared.require_known(action)?;
         let resource = owned(invocation, kind, id);
@@ -97,10 +99,10 @@ impl Capabilities {
         tenant: &str,
         resource: &Resource,
         asked: &[i64],
-        caller: i64,
+        caller: Option<i64>,
     ) -> Result<Vec<Person>, sqlx::Error> {
         let mut wanted = asked.to_vec();
-        wanted.push(caller);
+        wanted.extend(caller);
         sqlx::query_as(PEOPLE)
             .bind(tenant)
             .bind(&resource.owner)

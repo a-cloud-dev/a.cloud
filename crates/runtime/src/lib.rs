@@ -13,14 +13,17 @@ mod inspect;
 mod limits;
 mod load;
 mod memory;
+mod payload;
 mod platform;
 mod pool;
 mod recording;
 mod runtime;
 mod shape;
 mod state;
+mod typed;
 mod types;
 mod values;
+mod warm;
 
 pub use audit::{AuditSink, EntryRecord, HopRecord};
 pub use auth::{Authorizer, Denial, EntryRequest, HopRequest, Provider};

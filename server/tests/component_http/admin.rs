@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use laravel::testing::prelude::*;
 use serde_json::Value;
@@ -320,4 +321,14 @@ fn the_engine_tab_describes_every_known_capability() {
         assert!(is_described, "{capability} has no description");
     }
     assert!(page.contains("['service-identity', "));
+}
+
+#[test]
+fn every_platform_interface_can_be_granted_or_is_free() {
+    for (name, _) in acloud_platform::WIT {
+        let interface = format!("acloud:platform/{name}");
+        let is_offered = FREE_INTERFACES.contains(&interface.as_str())
+            || KNOWN_CAPABILITIES.contains(&interface.as_str());
+        assert!(is_offered, "{interface} cannot be installed");
+    }
 }

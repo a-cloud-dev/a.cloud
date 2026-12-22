@@ -13,6 +13,7 @@ mod inventory;
 mod live;
 mod resolve;
 mod serving;
+mod subscriptions;
 mod switches;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
@@ -26,7 +27,7 @@ pub use grants::{
 };
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
-pub use live::{ComponentHop, LiveComponent};
+pub use live::ComponentHop;
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
@@ -34,6 +35,7 @@ pub use resolve::{
 };
 
 pub use serving::{ComponentBlob, ComponentFailure};
+pub use subscriptions::ComponentSubscription;
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;

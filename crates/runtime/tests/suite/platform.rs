@@ -18,7 +18,7 @@ const SQL: &str = "acloud:platform/sql@1.0.0";
 fn declared(functions: &str) -> String {
     format!(
         "interface sql {{
-           variant error {{ denied, invalid(string), conflict(string), limit(string), unavailable }}
+           variant error {{ denied, not-found, invalid(string), conflict(string), limit(string), unavailable }}
            {functions} }}"
     )
 }
@@ -238,9 +238,14 @@ async fn a_withdrawn_grant_is_a_typed_answer_on_the_next_call() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn platform_calls_count_against_hops_and_fuel() {
+async fn platform_calls_have_their_own_budget_and_spend_fuel() {
+    let platform = harness(Limits {
+        max_platform_calls: 1,
+        ..Limits::default()
+    })
+    .await;
     let hops = harness(Limits {
-        max_hops: 1,
+        max_hops: 0,
         ..Limits::default()
     })
     .await;
@@ -250,6 +255,9 @@ async fn platform_calls_count_against_hops_and_fuel() {
     })
     .await;
 
+    let exhausted = Err(Error::Budget(Resource::PlatformCalls));
+    assert_eq!(platform.run(4, LONG).await, exhausted);
+    assert_eq!(hops.run(0, LONG).await, Ok(Val::U32(0)));
     assert_eq!(hops.run(4, LONG).await, Err(Error::Budget(Resource::Hops)));
     assert_eq!(fuel.run(0, LONG).await, Err(Error::Budget(Resource::Fuel)));
 }
