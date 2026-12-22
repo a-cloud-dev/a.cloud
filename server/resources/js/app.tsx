@@ -14,6 +14,7 @@ function Labels({ children }: { children: ReactNode }) {
 }
 
 let current = ''
+let documentHasMedia = false
 
 router.on('navigate', (event) => {
   current = event.detail.page.component
@@ -26,6 +27,7 @@ router.on('httpException', (event) => {
 })
 
 router.on('before', (event) => {
+  if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = 'on'
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
@@ -34,12 +36,15 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
-    withApp: (app) => (
-      <>
-        <Labels>{app}</Labels>
-        <SnackbarHost />
-        <ConfirmHost />
-      </>
-    ),
+    withApp: (app, { page }) => {
+      documentHasMedia = page.props.needsMedia === true
+      return (
+        <>
+          <Labels>{app}</Labels>
+          <SnackbarHost />
+          <ConfirmHost />
+        </>
+      )
+    },
   }),
 )

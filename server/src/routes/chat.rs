@@ -6,6 +6,7 @@ use crate::http::handlers::{
     chat_calls, chat_events, chat_files, chat_hits, chat_media, chat_messages, chat_pages,
     chat_rooms, chat_settings, chat_thumbnails,
 };
+use crate::http::middleware::needs_media;
 use crate::identity::guard::bound_session;
 
 const UPLOAD_MEGABYTES: usize = 100;
@@ -17,7 +18,9 @@ pub fn routes(route: &mut Router) {
 }
 
 fn members(route: &mut Router) {
-    route.get("/chat", chat_pages::index);
+    route
+        .get("/chat", chat_pages::index)
+        .middleware(needs_media);
     route
         .get("/chat/events", chat_events::show)
         .middleware(Timeout::none());
@@ -31,7 +34,9 @@ fn members(route: &mut Router) {
         .post("/chat/uploads", chat_media::store)
         .middleware((LimitBody::megabytes(UPLOAD_MEGABYTES), Timeout::none()));
     route.get("/chat/hit/{position}", chat_hits::show);
-    route.get("/chat/{room}", chat_pages::show);
+    route
+        .get("/chat/{room}", chat_pages::show)
+        .middleware(needs_media);
     route
         .post("/chat/rooms", chat_rooms::store)
         .middleware(Throttle::per_minute(20).bucket("chat-create"));
