@@ -171,10 +171,11 @@ def main():
     args = parser.parse_args()
     lock = tomllib.loads(LOCK.read_text())
     files, rows = {}, []
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as created:
+        tmp = Path(created).resolve()
         for name in NAMES:
             pin = lock[name]
-            repo = args.source or Path(tmp) / pin["commit"]
+            repo = args.source or tmp / pin["commit"]
             if not args.source and not repo.exists():
                 repo.mkdir()
                 checkout(repo, pin["commit"])
@@ -186,7 +187,7 @@ def main():
             print(f"{name} {meta['base'][-1]} ({len(sources)} files)")
         if args.test_fixtures:
             revision = tomllib.loads(FIXTURE_LOCK.read_text())["commit"]
-            repo = Path(tmp) / revision
+            repo = tmp / revision
             if not repo.exists():
                 repo.mkdir()
                 checkout(repo, revision)

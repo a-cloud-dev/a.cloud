@@ -12,6 +12,18 @@ const MAX_PHOTOS: usize = 25;
 const MAX_WIKI_DEPTH: usize = 32;
 const MAX_WIKI_BYTES: usize = 64 * 1024;
 
+const fn app_of(kind: Kind) -> Option<&'static str> {
+    match kind {
+        Kind::Wiki => Some("wiki"),
+        Kind::Issue => Some("projects"),
+        Kind::Mail => Some("mail"),
+        Kind::Chat => Some("chat"),
+        Kind::Event => Some("calendar"),
+        Kind::Contact => Some("contacts"),
+        Kind::File | Kind::Person | Kind::Plugin => None,
+    }
+}
+
 pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
     let query = args.text("query")?;
     let limit = usize::try_from(args.opt_int("limit")?.unwrap_or(15).clamp(1, 30))
@@ -36,10 +48,14 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             now: acloud_core::secret::unix_now(),
         })
         .await?;
+    let off = ctx.cloud.instance.switched_off_apps().await?;
     let mut hits = Vec::with_capacity(limit);
     for hit in answer.groups.into_iter().flat_map(|g| g.hits) {
         if hits.len() >= limit {
             break;
+        }
+        if app_of(hit.kind).is_some_and(|app| off.iter().any(|name| name == app)) {
+            continue;
         }
         if hit.kind == Kind::File && !ctx.cloud.agents.allows(ctx.session, hit.id).await? {
             continue;

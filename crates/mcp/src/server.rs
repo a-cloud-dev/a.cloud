@@ -86,7 +86,9 @@ impl AgentServer {
         name: &str,
         arguments: &JsonObject,
     ) -> CallToolResponse {
-        let policy = self.policy().await;
+        let Ok(policy) = self.policy().await else {
+            return failure("the request could not be completed");
+        };
         if !policy.allow_external_mcp {
             self.audit(session, name, "external mcp disabled", "denied")
                 .await;
@@ -155,7 +157,14 @@ impl AgentServer {
         }
     }
 
-    async fn policy(&self) -> McpPolicy {
+    async fn policy(&self) -> acloud_core::Result<McpPolicy> {
+        let off = self.cloud.instance.switched_off_apps().await?;
+        let mut policy = self.ai_policy().await;
+        policy.disabled_apps.extend(off);
+        Ok(policy)
+    }
+
+    async fn ai_policy(&self) -> McpPolicy {
         let now = Instant::now();
         if let Ok(guard) = POLICY_CACHE.read()
             && let Some((at, cached)) = guard.as_ref()
@@ -220,7 +229,10 @@ impl ServerHandler for AgentServer {
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         let session = session_of(&context)?;
-        let policy = self.policy().await;
+        let policy = self
+            .policy()
+            .await
+            .map_err(|_| ErrorData::internal_error("the request could not be completed", None))?;
         let tools = if policy.allow_external_mcp {
             tools::definitions(session.scopes, &policy.disabled_apps)
         } else {

@@ -18,3 +18,9 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 | `log_min_duration_statement` | 1000 ms | `PG_LOG_MIN_DURATION_STATEMENT` |
 
 `PG_MEMORY_MB` replaces the measured memory. Any other setting goes after the command, as with the plain PostgreSQL image: `command: ["postgres", "-c", "log_statement=ddl"]`. In `deploy/compose.yml` the memory comes from `DB_MEMORY` (1g by default); raise it and the settings follow.
+
+## Connections per app process
+
+Each app process opens up to `DB_MAX_CONNECTIONS` connections for requests, plus one more that every event-bus subscriber of the process shares (`LISTEN`/`NOTIFY`, fan-out in the process). With NATS as the event bus, that extra connection does not exist. Set `PG_MAX_CONNECTIONS` to at least `processes * (DB_MAX_CONNECTIONS + 1)`, plus headroom for migrations, backups and `psql`.
+
+Inside `DB_MAX_CONNECTIONS`, four other listeners each hold one connection for the life of the process when their feature is in use: sign-in invalidation, collaborative editing, Matrix sync and IMAP.

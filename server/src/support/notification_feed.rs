@@ -76,14 +76,11 @@ async fn pushed_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<Notifi
 }
 
 pub async fn feed(cloud: &Cloud, user_id: i64) -> laravel::Result<NotificationFeed> {
-    let muted: Vec<String> = cloud
+    let muted = cloud
         .notifications
-        .enabled_apps(user_id)
+        .silenced_apps(user_id)
         .await
-        .map_err(failed)?
-        .into_iter()
-        .filter_map(|(app, enabled)| (!enabled).then_some(app))
-        .collect();
+        .map_err(failed)?;
     let projects_enabled = !muted.iter().any(|app| app == "projects");
     let count_all = muted.is_empty();
     let (account, project, pushed, account_unread, project_unread, suite_unread) = tokio::try_join!(
