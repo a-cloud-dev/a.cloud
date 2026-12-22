@@ -9,10 +9,7 @@ export function draggedIds(): readonly number[] {
   return dragging
 }
 
-export function beginEntryDrag(event: DragEvent, ids: readonly number[], label: string): void {
-  dragging = ids
-  event.dataTransfer.effectAllowed = 'copyMove'
-  event.dataTransfer.setData(ENTRY_DRAG_TYPE, ids.join(','))
+export function showDragLabel(event: DragEvent, label: string): void {
   const ghost = document.createElement('div')
   ghost.textContent = label
   ghost.style.cssText =
@@ -20,6 +17,13 @@ export function beginEntryDrag(event: DragEvent, ids: readonly number[], label: 
   document.body.append(ghost)
   event.dataTransfer.setDragImage(ghost, 12, 12)
   later(() => ghost.remove(), 0)
+}
+
+export function beginEntryDrag(event: DragEvent, ids: readonly number[], label: string): void {
+  dragging = ids
+  event.dataTransfer.effectAllowed = 'copyMove'
+  event.dataTransfer.setData(ENTRY_DRAG_TYPE, ids.join(','))
+  showDragLabel(event, label)
 }
 
 export function endEntryDrag(): void {
