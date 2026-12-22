@@ -14,18 +14,29 @@ The core holds only what every plugin needs or what must not be left to a plugin
 | App shell, navigation, the component library `ui`, theme, icons, language, accessibility rules | One look for every app |
 | Administration | Operators need it when a plugin is broken |
 
+## Ports and protocols stay for now
+
+The core offers ports, plugins hold the business logic. A port is a general interface under `acloud:platform`. A protocol server that needs a socket, a long connection or a strict standard stays native in the core and speaks to plugins through a port.
+
+| Protocol | Stays in the core | Belongs to the plugin |
+| --- | --- | --- |
+| WebDAV, CalDAV, CardDAV | Requests, locks, sync tokens, sign-in of clients | What a calendar or contact is, its rules and its data |
+| IMAP, SMTP | Connections, parsing, delivery, TLS | Mailboxes, folders, rules, search, interface |
+| Matrix, calls signalling | Federation and media connections | Rooms, messages, moderation, interface |
+| Office, PDF and TeX engines | Sandboxed child processes | Editors and document workflows |
+
+A port carries protocol terms such as resource, version, message or bytes, never the terms of one app. Whether a protocol later moves into a plugin package is decided after the apps have moved, with measurements.
+
 ## Leaves
 
 | App | Today |
 | --- | --- |
 | Projects, Wiki | Source already in the plugins repository, still compiled into the core |
-| Calendar, Contacts, with CalDAV and CardDAV | `crates/core`, `crates/dav`, `server` |
-| Chat, Calls and Meet, Matrix | `crates/core`, `crates/matrix`, `server` |
-| Mail | `crates/core`, `crates/mail`, `server` |
+| Calendar, Contacts | `crates/core`, `server` |
+| Chat, Calls and Meet | `crates/core`, `server` |
+| Mail | `crates/core`, `server` |
 | Drive interface, home page widgets, AI panel | `server`, `server/resources` |
-| Documents, Sheets, Slides, PDF, TeX | `crates/office`, `crates/editor`, `crates/pdf`, `crates/tex-compiler`, `server` |
-
-Native engines and network protocols that cannot run in a component stay native processes. They belong to the plugin's package or a named provider behind the broker, not to the core.
+| Editors for documents, sheets, slides, PDF and TeX | `crates/editor`, `server`, `server/resources` |
 
 ## Rules
 
