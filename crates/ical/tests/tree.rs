@@ -1,4 +1,4 @@
-use super::ics::*;
+use acloud_ical::{Prop, escape, parse, unescape};
 
 const SAMPLE: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Arbeit\r\nBEGIN:VEVENT\r\nUID:1\r\nDESCRIPTION:Eine sehr lange Zeile die ueber die Grenze von fuenfundsiebzig Zeichen\r\n  hinausgeht\r\nATTENDEE;CN=\"Doe; Jane\":mailto:j@example.org\r\nX-UNKNOWN;FOO=bar:keep me\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
 

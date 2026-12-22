@@ -1,9 +1,9 @@
-use super::ics::{self, Node};
 use super::range;
 use super::read::master;
 use super::schedule::{key_of as address_key, keys_of_user as address_keys};
 use super::service::{Calendars, MAX_RANGE_SECONDS};
 use crate::{Error, Result};
+use acloud_ical::Node;
 
 const MAX_PEOPLE: usize = 50;
 const EXPANSION: usize = 5_000;
@@ -124,7 +124,7 @@ impl Calendars {
                 .in_range(person, &collection.uri, Some("VEVENT"), Some((from, to)))
                 .await?;
             for object in rows {
-                let Ok(root) = ics::parse(&object.data) else {
+                let Ok(root) = acloud_ical::parse(&object.data) else {
                     continue;
                 };
                 let Some(status) = master(&root).ok().and_then(|head| status_of(head, &keys))

@@ -1,6 +1,6 @@
 use chrono::NaiveDateTime;
 
-use super::ics::{self, Node};
+use acloud_ical::Node;
 
 use super::model::{EventPatch, EventView, Occurrence, RecurrenceRule, Scope};
 
@@ -84,14 +84,14 @@ fn change_of(done: &Done, owner_name: Option<&str>) -> Result<Change> {
     let calendar = calendar_id(&done.calendar, owner_name);
     match &done.after {
         Some(object) => {
-            let event = view(&ics::parse(&object.data)?, &calendar)?;
+            let event = view(&acloud_ical::parse(&object.data)?, &calendar)?;
             Ok(Change {
                 id: event.id.clone(),
                 after: Some(event),
             })
         }
         None => {
-            let root = ics::parse(done.before.as_deref().unwrap_or_default())?;
+            let root = acloud_ical::parse(done.before.as_deref().unwrap_or_default())?;
             let event = view(&root, &calendar)?;
             Ok(Change {
                 id: event.id,
@@ -145,7 +145,7 @@ impl Calendars {
             .collections
             .object_by_uid(target.owner, Kind::Calendar, &target.uri, uid)
             .await?;
-        let root = ics::parse(&object.data)?;
+        let root = acloud_ical::parse(&object.data)?;
         match visibility(target.role, &object.class) {
             Visibility::Hidden => Err(Error::NotFound),
             Visibility::Masked if writing => Err(Error::Forbidden),
@@ -202,7 +202,7 @@ impl Calendars {
             answer.is_truncated = true;
             return Ok(false);
         }
-        let Ok(root) = ics::parse(&object.data) else {
+        let Ok(root) = acloud_ical::parse(&object.data) else {
             return Ok(true);
         };
         let Ok(event) = view(&root, calendar) else {

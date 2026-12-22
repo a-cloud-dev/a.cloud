@@ -1,6 +1,5 @@
 use super::checks::{check_patch, check_rules};
 use super::finish::finish;
-use super::ics::{Item, Node, Prop};
 use super::model::{EventFields, EventPatch, ParticipationStatus, RecurrenceRule, Scope};
 use super::read::view;
 use super::schedule::attendee_guard;
@@ -12,6 +11,7 @@ use crate::collections::{Action, Kind, Object, Op, Target};
 use crate::files::Condition;
 use crate::secret::random_token;
 use crate::{Error, Result};
+use acloud_ical::{Item, Node, Prop};
 
 impl Calendars {
     pub async fn create(

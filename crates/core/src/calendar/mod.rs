@@ -3,15 +3,10 @@ mod admin;
 mod checks;
 #[cfg(test)]
 mod differential_rrule_tests;
-#[cfg(test)]
-mod differential_tests;
 mod edit;
 mod feed;
 mod finish;
 mod freebusy;
-pub mod ics;
-#[cfg(test)]
-mod ics_tests;
 mod invitations;
 mod mask;
 pub mod model;

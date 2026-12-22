@@ -1,6 +1,6 @@
-use super::ics::{self, Item, Node, Prop};
 use crate::Result;
 use crate::collections::Role;
+use acloud_ical::{Item, Node, Prop};
 
 const KEEP: [&str; 12] = [
     "UID",
@@ -64,5 +64,5 @@ pub fn mask(root: &Node) -> Node {
 }
 
 pub fn mask_text(data: &str) -> Result<String> {
-    Ok(mask(&ics::parse(data)?).render())
+    Ok(mask(&acloud_ical::parse(data)?).render())
 }
