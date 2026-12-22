@@ -4,7 +4,7 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-use acloud::platform::{authorization, config, identity, log, sql};
+use self::acloud::platform::{authorization, config, identity, log, sql};
 
 struct Probe;
 
@@ -94,6 +94,17 @@ fn shown_share(share: &authorization::ShareEntry) -> String {
     format!("{}|{to}|{}", share.id, share.actions.join(","))
 }
 
+fn grant(kind: &str, id: &str, to: &str, actions: &str) -> Result<String, String> {
+    let to = match to.strip_prefix("group:") {
+        Some(group) => authorization::Grantee::Group(group.to_owned()),
+        None => authorization::Grantee::User(to.to_owned()),
+    };
+    let actions: Vec<String> = actions.split(',').map(str::to_owned).collect();
+    authorization::grant(kind, id, &to, &actions)
+        .map(|share| share.id.to_string())
+        .map_err(errors!(authorization))
+}
+
 fn sharing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["check", owner, kind, id, action] => {
@@ -106,12 +117,16 @@ fn sharing(step: &[&str]) -> Option<Result<String, String>> {
                 .map(|held| held.to_string())
                 .map_err(errors!(authorization))
         }
-        ["grant", kind, id, user, action] => {
-            let to = authorization::Grantee::User((*user).to_owned());
-            authorization::grant(kind, id, &to, &[(*action).to_owned()])
-                .map(|share| share.id.to_string())
-                .map_err(errors!(authorization))
-        }
+        ["register", kind, id] => authorization::register(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["transfer", kind, id, user] => authorization::transfer(kind, id, user)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["unregister", kind, id] => authorization::unregister(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["grant", kind, id, to, actions] => grant(kind, id, to, actions),
         ["grants", kind, id] => authorization::grants(kind, id)
             .map(|shares| shares.iter().map(shown_share).collect::<Vec<_>>().join(";"))
             .map_err(errors!(authorization)),

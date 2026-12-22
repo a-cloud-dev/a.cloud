@@ -81,6 +81,49 @@ pub(crate) async fn authorization(
     function: &str,
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
+    match function {
+        "register" | "transfer" | "unregister" => {
+            ownership(capabilities, invocation, function, args).await
+        }
+        _ => sharing(capabilities, invocation, function, args).await,
+    }
+}
+
+async fn ownership(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let outcome = match (function, args) {
+        ("register", [kind, id]) => {
+            capabilities
+                .register(invocation, text(kind)?, text(id)?)
+                .await
+        }
+        ("transfer", [kind, id, owner]) => {
+            let owner = text(owner)?.parse().map_err(|_| malformed())?;
+            capabilities
+                .transfer(invocation, text(kind)?, text(id)?, owner)
+                .await
+        }
+        ("unregister", [kind, id]) => {
+            capabilities
+                .unregister(invocation, text(kind)?, text(id)?)
+                .await
+        }
+        _ => return Err(malformed()),
+    };
+    outcome.map_err(fault)?;
+    Ok(None)
+}
+
+async fn sharing(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
     match (function, args) {
         ("check", [target, action]) => {
             let resource = Resource {

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 
@@ -8,7 +10,18 @@ pub struct ComponentAdmission {
     manifest: PluginManifest,
     sha256: String,
     component: Vec<u8>,
+    migrations: Vec<PackageMigration>,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageMigration {
+    pub number: i64,
+    pub name: String,
+    pub statements: String,
+}
+
+const MIGRATIONS: &str = "migrations/";
+const MAX_MIGRATION_NAME: usize = 100;
 
 impl ComponentAdmission {
     pub fn manifest(&self) -> &PluginManifest {
@@ -21,6 +34,10 @@ impl ComponentAdmission {
 
     pub fn component(&self) -> &[u8] {
         &self.component
+    }
+
+    pub fn migrations(&self) -> &[PackageMigration] {
+        &self.migrations
     }
 }
 
@@ -54,9 +71,71 @@ pub fn verify_component_package(
     wasmparser::Validator::new()
         .validate_all(&component)
         .map_err(|error| PluginError::InvalidPackage(format!("invalid component: {error}")))?;
+    let migrations = migrations(files)?;
+    require_reachable_floor(&manifest, &migrations)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
         component,
+        migrations,
     })
+}
+
+fn misnamed(path: &str) -> PluginError {
+    PluginError::InvalidPackage(format!(
+        "`{path}` is not named migrations/<number>_<name>.sql"
+    ))
+}
+
+fn migration(path: &str, rest: &str, content: Vec<u8>) -> Result<PackageMigration> {
+    let (number, name) = rest
+        .strip_suffix(".sql")
+        .and_then(|stem| stem.split_once('_'))
+        .ok_or_else(|| misnamed(path))?;
+    let is_digits = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+    let is_name = (1..=MAX_MIGRATION_NAME).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+    let number = number.parse::<i64>().ok().filter(|number| *number > 0);
+    let (Some(number), true, true) = (number, is_digits, is_name) else {
+        return Err(misnamed(path));
+    };
+    let statements = String::from_utf8(content)
+        .map_err(|_| PluginError::InvalidPackage(format!("`{path}` is not UTF-8")))?;
+    Ok(PackageMigration {
+        number,
+        name: name.to_owned(),
+        statements,
+    })
+}
+
+fn migrations(files: BTreeMap<String, Vec<u8>>) -> Result<Vec<PackageMigration>> {
+    let mut found = files
+        .into_iter()
+        .filter_map(|(path, content)| {
+            let rest = path.strip_prefix(MIGRATIONS)?.to_owned();
+            Some(migration(&path, &rest, content))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    found.sort_by_key(|migration| migration.number);
+    if found.windows(2).any(|two| two[0].number == two[1].number) {
+        return Err(PluginError::InvalidPackage(
+            "two migrations have the same number".to_owned(),
+        ));
+    }
+    Ok(found)
+}
+
+fn require_reachable_floor(
+    manifest: &PluginManifest,
+    migrations: &[PackageMigration],
+) -> Result<()> {
+    let newest = migrations.last().map_or(0, |migration| migration.number);
+    match manifest.database.compatible_from {
+        Some(floor) if !(0..=newest).contains(&floor) => Err(PluginError::InvalidManifest(
+            format!("database.compatible_from must be between 0 and {newest}"),
+        )),
+        _ => Ok(()),
+    }
 }

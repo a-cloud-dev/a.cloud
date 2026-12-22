@@ -9,6 +9,7 @@ use super::audit::AuditQueue;
 use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Refusal, Serving};
+use super::platform::Services;
 use super::wire::{self, HttpReply, HttpRequest};
 
 pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
@@ -18,6 +19,7 @@ const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 pub(super) struct Engine {
     pub(super) runtime: Arc<Runtime>,
     pub(super) cloud: Cloud,
+    pub(super) services: Services,
     pub(super) audit: Arc<AuditQueue>,
     audit_writer: JoinHandle<()>,
     pub(super) serving: RwLock<Option<Arc<Serving>>>,
@@ -36,21 +38,19 @@ fn limits() -> Limits {
     }
 }
 
-fn rejected_before_entry(error: &acloud_runtime::Error) -> bool {
-    matches!(
-        error,
-        acloud_runtime::Error::Unavailable(_) | acloud_runtime::Error::Incompatible(_)
-    )
-}
-
 impl Engine {
-    pub(super) async fn start(cloud: Cloud) -> acloud_runtime::Result<Self> {
+    pub(super) async fn start(cloud: Cloud) -> laravel::Result<Self> {
+        let services = Services::start(&cloud).await.map_err(laravel::Error::msg)?;
         let authority = Arc::new(CoreAuthority::new(cloud.clone()));
         let (audit, audit_writer) = AuditQueue::start(cloud.clone());
-        let runtime = Runtime::start(limits(), authority, audit.clone()).await?;
+        let platform = services.platform.clone();
+        let runtime = Runtime::start_with_platform(limits(), authority, audit.clone(), platform)
+            .await
+            .map_err(|error| laravel::Error::new(500, error))?;
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
+            services,
             audit,
             audit_writer,
             serving: RwLock::default(),
@@ -90,7 +90,7 @@ impl Engine {
             interface: HANDLER_INTERFACE.to_owned(),
             function: HANDLER_FUNCTION.to_owned(),
             args: vec![wire::request_value(request)],
-            caller: caller.clone(),
+            caller,
         };
         let budget = Budget {
             timeout: CALL_TIMEOUT,
@@ -100,12 +100,7 @@ impl Engine {
             .runtime
             .invoke(call, budget, cancel)
             .await
-            .map_err(|error| {
-                if rejected_before_entry(&error) {
-                    self.audit.failed(&caller, plugin, &target, &error);
-                }
-                RuntimeFailure::Call(error)
-            })?;
+            .map_err(RuntimeFailure::Call)?;
         wire::reply(reply.results).ok_or(RuntimeFailure::Malformed)
     }
 

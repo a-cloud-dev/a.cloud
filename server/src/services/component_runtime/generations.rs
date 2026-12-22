@@ -3,7 +3,8 @@ use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
 use acloud_core::plugins::{
-    Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph, Rollback,
+    Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
+    Rollback,
 };
 use acloud_runtime::{Artifact, Digest, Edge, GenerationId, GenerationSpec, PluginId};
 use bytes::Bytes;
@@ -102,7 +103,30 @@ impl Engine {
             + 1;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph).await?;
-        let outcome = match &switch.target {
+        if let Err(error) = self.services.upgrade(&graph.order).await {
+            self.retire(Arc::new(prepared));
+            return Err(error.into());
+        }
+        let outcome = self.commit(&switch).await;
+        match outcome {
+            Ok(generation) if generation.generation == number && generation.graph == graph => {
+                self.install(prepared);
+                Ok(generation)
+            }
+            Ok(generation) => {
+                self.retire(Arc::new(prepared));
+                Ok(generation)
+            }
+            Err(error) => {
+                self.retire(Arc::new(prepared));
+                Err(error.into())
+            }
+        }
+    }
+
+    async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
+        let plugins = &self.cloud.plugins;
+        match &switch.target {
             Target::Artifacts(artifacts) => {
                 plugins
                     .activate_component_generation(&Activation {
@@ -124,20 +148,6 @@ impl Engine {
                         actor: Some(switch.actor),
                     })
                     .await
-            }
-        };
-        match outcome {
-            Ok(generation) if generation.generation == number && generation.graph == graph => {
-                self.install(prepared);
-                Ok(generation)
-            }
-            Ok(generation) => {
-                self.retire(Arc::new(prepared));
-                Ok(generation)
-            }
-            Err(error) => {
-                self.retire(Arc::new(prepared));
-                Err(error.into())
             }
         }
     }
@@ -186,7 +196,7 @@ impl Engine {
 
     async fn prepare(&self, number: i64, graph: &Graph) -> Result<Serving, RuntimeFailure> {
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
-        let id = GenerationId::new(format!("{number}:{sequence}"));
+        let id = GenerationId::numbered(number, sequence);
         let prepared = self
             .runtime
             .prepare(GenerationSpec {

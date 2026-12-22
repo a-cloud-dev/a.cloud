@@ -1,11 +1,13 @@
 mod allow;
 mod backup;
+mod bounded;
 mod errors;
 mod gate;
 mod lexer;
 mod migrate;
 mod pool;
 mod purge;
+mod release;
 mod roles;
 mod run;
 mod session;
@@ -13,7 +15,7 @@ mod values;
 mod verify;
 
 pub use backup::{dump_plugin_tables, restore_plugin_tables};
-pub use migrate::Migration;
+pub use migrate::{Migration, check_migrations};
 pub use session::SqlSession;
 pub use values::{Column, ColumnType, Rows, SqlValue};
 
@@ -76,7 +78,7 @@ struct Inner {
     admin: PgPool,
     vault: Arc<dyn SecretVault>,
     limits: SqlLimits,
-    pools: Mutex<HashMap<(String, String), PgPool>>,
+    pools: Mutex<HashMap<(String, String), Login>>,
     active: Arc<Semaphore>,
     sizes: Mutex<HashMap<String, (Instant, i64)>>,
 }
@@ -84,6 +86,18 @@ struct Inner {
 #[derive(Clone)]
 pub struct SqlHost {
     inner: Arc<Inner>,
+}
+
+#[derive(Clone)]
+struct Login {
+    pool: PgPool,
+    bounded: Arc<bounded::Bounded>,
+}
+
+impl SqlLimits {
+    fn exchange_bytes(&self) -> usize {
+        self.max_result_bytes.saturating_mul(8) + 1024 * 1024
+    }
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -107,11 +121,11 @@ impl SqlHost {
     pub fn open_connections(&self, plugin: &str, tenant: &str) -> (u32, usize) {
         locked(&self.inner.pools)
             .get(&(plugin.to_owned(), tenant.to_owned()))
-            .map_or((0, 0), |pool| (pool.size(), pool.num_idle()))
+            .map_or((0, 0), |login| (login.pool.size(), login.pool.num_idle()))
     }
 
     async fn forget(&self, plugin: &str) {
-        let dropped: Vec<PgPool> = {
+        let dropped: Vec<Login> = {
             let mut pools = locked(&self.inner.pools);
             let keys: Vec<_> = pools
                 .keys()
@@ -120,8 +134,8 @@ impl SqlHost {
                 .collect();
             keys.iter().filter_map(|key| pools.remove(key)).collect()
         };
-        for pool in dropped {
-            pool.close().await;
+        for login in dropped {
+            login.pool.close().await;
         }
         locked(&self.inner.sizes).remove(plugin);
     }

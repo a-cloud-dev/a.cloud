@@ -22,8 +22,10 @@ impl CoreAuthority {
     }
 
     async fn entered(&self, entry: &EntryRequest) -> Result<(), Denial> {
-        let number =
-            generation_number(entry.generation.as_str()).ok_or_else(|| Denial::new(UNAVAILABLE))?;
+        let number = entry
+            .generation
+            .number()
+            .ok_or_else(|| Denial::new(UNAVAILABLE))?;
         let (caller, plugin) = (&entry.caller, entry.plugin.as_str());
         let live = self
             .cloud
@@ -82,8 +84,10 @@ impl CoreAuthority {
     }
 
     async fn bound(&self, hop: &HopRequest) -> Result<Provider, Denial> {
-        let number =
-            generation_number(hop.generation.as_str()).ok_or_else(|| Denial::new(UNAVAILABLE))?;
+        let number = hop
+            .generation
+            .number()
+            .ok_or_else(|| Denial::new(UNAVAILABLE))?;
         let found = self
             .cloud
             .plugins
@@ -121,10 +125,6 @@ pub(super) fn user_id(caller: &Caller) -> Option<i64> {
         Identity::User(id) => id.parse().ok(),
         Identity::Service(_) => None,
     }
-}
-
-fn generation_number(id: &str) -> Option<i64> {
-    id.split_once(':')?.0.parse().ok()
 }
 
 fn unavailable(error: acloud_core::Error) -> Denial {

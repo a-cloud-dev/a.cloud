@@ -169,19 +169,26 @@ impl Runtime {
         budget: Budget,
         cancel: CancellationToken,
     ) -> Result<Reply> {
-        let admitted = self.admit(&call.generation)?;
-        let entry = self.entry(&admitted, &call)?;
         let timeout = budget.timeout.min(self.core.limits.max_timeout);
         let fuel = budget.fuel.min(self.core.limits.max_fuel);
         let deadline = Instant::now() + timeout;
+        let admitted = self.admit(&call.generation);
+        let entry = entry_request(admitted.as_ref().ok(), &call);
         let mut recording = Recording::new(self.core.audit.clone(), deadline, entry);
-        let outcome = {
-            let run = self.run(&admitted, &mut recording, call, deadline, fuel);
-            tokio::select! {
-                biased;
-                () = cancel.cancelled() => Err(Error::Cancelled),
-                result = tokio::time::timeout_at(deadline, run) => {
-                    result.unwrap_or(Err(Error::Deadline))
+        let accepted = admitted.and_then(|admitted| {
+            self.accept(&admitted, &call)?;
+            Ok(admitted)
+        });
+        let outcome = match accepted {
+            Err(refused) => Err(refused),
+            Ok(admitted) => {
+                let run = self.run(&admitted, &mut recording, call, deadline, fuel);
+                tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => Err(Error::Cancelled),
+                    result = tokio::time::timeout_at(deadline, run) => {
+                        result.unwrap_or(Err(Error::Deadline))
+                    }
                 }
             }
         };
@@ -189,7 +196,7 @@ impl Runtime {
         outcome
     }
 
-    fn entry(&self, admitted: &Admitted, call: &Call) -> Result<EntryRequest> {
+    fn accept(&self, admitted: &Admitted, call: &Call) -> Result<()> {
         let member = admitted
             .data
             .members
@@ -205,14 +212,7 @@ impl Runtime {
             return Err(incompatible("argument count differs"));
         }
         values::check(&call.args, &self.core.limits)?;
-        Ok(EntryRequest {
-            caller: call.caller.clone(),
-            generation: call.generation.clone(),
-            plugin: call.plugin.clone(),
-            digest: member.digest.clone(),
-            interface: call.interface.clone(),
-            function: call.function.clone(),
-        })
+        Ok(())
     }
 
     async fn run(
@@ -312,6 +312,20 @@ impl Runtime {
         self.generations
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn entry_request(admitted: Option<&Admitted>, call: &Call) -> EntryRequest {
+    let digest = admitted
+        .and_then(|found| found.data.members.get(&call.plugin))
+        .map_or_else(|| Digest::new(""), |member| member.digest.clone());
+    EntryRequest {
+        caller: call.caller.clone(),
+        generation: call.generation.clone(),
+        plugin: call.plugin.clone(),
+        digest,
+        interface: call.interface.clone(),
+        function: call.function.clone(),
     }
 }
 

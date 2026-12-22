@@ -1,3 +1,6 @@
+pub mod plugin_sql;
+pub mod plugin_store;
+
 use sqlx::{Connection, PgConnection};
 
 use crate::Result;

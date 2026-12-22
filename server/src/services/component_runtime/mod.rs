@@ -11,12 +11,14 @@ mod failure;
 mod flight;
 mod generations;
 mod headers;
+mod platform;
 mod wire;
 
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
+pub(crate) use platform::{PendingMigration, SchemaFailure};
 pub(crate) use wire::{HttpReply, HttpRequest};
 
 type StopResult = Result<(), Arc<str>>;
@@ -52,7 +54,7 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud).await.map_err(runtime_error)?;
+            let engine = Engine::start(cloud).await?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
@@ -123,8 +125,4 @@ impl ComponentRuntime {
         let cloud = app.resolve::<Cloud>().await;
         self.start((*cloud).clone()).await
     }
-}
-
-fn runtime_error(error: acloud_runtime::Error) -> laravel::Error {
-    laravel::Error::new(500, error)
 }

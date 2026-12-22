@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod delegation;
+#[cfg(test)]
 mod guest;
 #[cfg(test)]
 mod harness;

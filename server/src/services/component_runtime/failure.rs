@@ -1,11 +1,15 @@
 use acloud_core::plugins::ComponentError;
 
+use super::platform::SchemaFailure;
+
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RuntimeFailure {
     #[error(transparent)]
     Component(#[from] ComponentError),
     #[error(transparent)]
     Core(#[from] acloud_core::Error),
+    #[error(transparent)]
+    Schema(#[from] SchemaFailure),
     #[error(transparent)]
     Call(acloud_runtime::Error),
     #[error("the generation could not be prepared: {0}")]

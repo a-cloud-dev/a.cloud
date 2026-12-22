@@ -234,7 +234,9 @@ export type ComponentEdgeView = { consumer: string, consumerDigest: string, inte
 
 export type ComponentGenerationView = { generation: number, revision: number, rollbackOf: number | null, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
 
-export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+export type ComponentMigrationView = { plugin: string, number: number, name: string, };
+
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, };
 
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
 

@@ -1,0 +1,74 @@
+use serde_json::Value;
+
+use super::SqlHost;
+use super::migrate::{Migration, check_migrations, pending};
+use crate::capabilities::CapabilityResult;
+
+const INTERFACE: &str = "acloud:platform/sql";
+
+struct Release {
+    migrations: Vec<Migration>,
+    compatible_from: Option<i64>,
+    has_store: bool,
+    needs_store: bool,
+}
+
+impl SqlHost {
+    async fn release(&self, plugin: &str, digest: &str) -> CapabilityResult<Release> {
+        let rows: Vec<(i64, String, String)> = sqlx::query_as(
+            "SELECT number, name, statements FROM plugin_component_migrations
+             WHERE plugin_id = $1 AND digest = $2 ORDER BY number",
+        )
+        .bind(plugin)
+        .bind(digest)
+        .fetch_all(&self.inner.admin)
+        .await?;
+        let (manifest, has_store): (Value, bool) = sqlx::query_as(
+            "SELECT a.manifest_json,
+                    EXISTS (SELECT 1 FROM plugin_sql_schemas s WHERE s.plugin_id = a.plugin_id)
+             FROM plugin_component_artifacts a WHERE a.plugin_id = $1 AND a.digest = $2",
+        )
+        .bind(plugin)
+        .bind(digest)
+        .fetch_one(&self.inner.admin)
+        .await?;
+        let declares_sql = manifest["capabilities"]["scopes"]
+            .as_array()
+            .is_some_and(|scopes| scopes.iter().any(|scope| scope == INTERFACE));
+        let needs_store = declares_sql || !rows.is_empty();
+        let migrations = rows
+            .into_iter()
+            .map(|(number, name, statements)| Migration {
+                number,
+                name,
+                statements,
+            })
+            .collect();
+        Ok(Release {
+            migrations,
+            compatible_from: manifest["database"]["compatible_from"].as_i64(),
+            has_store,
+            needs_store,
+        })
+    }
+
+    pub async fn planned(&self, plugin: &str, digest: &str) -> CapabilityResult<Vec<Migration>> {
+        let release = self.release(plugin, digest).await?;
+        check_migrations(&release.migrations)?;
+        if !release.has_store {
+            return Ok(release.migrations);
+        }
+        let mut connection = self.inner.admin.acquire().await?;
+        let waiting = pending(&mut connection, plugin, &release.migrations).await?;
+        Ok(waiting.into_iter().cloned().collect())
+    }
+
+    pub async fn prepare_release(&self, plugin: &str, digest: &str) -> CapabilityResult<()> {
+        let release = self.release(plugin, digest).await?;
+        if !release.needs_store && !release.has_store {
+            return Ok(());
+        }
+        self.upgrade(plugin, &release.migrations, release.compatible_from)
+            .await
+    }
+}

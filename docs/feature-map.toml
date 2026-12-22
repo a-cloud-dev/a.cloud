@@ -3638,7 +3638,7 @@ control = "Drive + New TeX project template dialog and Overleaf-style TeX projec
 [[feature]]
 id = "admin.component-plugins"
 area = "admin"
-title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed components, approve edges, plan, activate and roll back a generation, and call a plugin over HTTP"
+title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed components, approve edges, plan with the pending database migrations, activate and roll back a generation, write settings, and call a plugin that uses identity, sharing, its database, settings and log over HTTP"
 status = "done"
 endpoints = [
   "PUT /admin/store/registries/{id}/component-trust",
@@ -3646,6 +3646,7 @@ endpoints = [
   "GET /admin/plugins/components",
   "PUT /admin/plugins/components/approvals",
   "PUT /admin/plugins/components/grants",
+  "PUT /admin/plugins/{id}/component-settings",
   "POST /admin/plugins/components/plan",
   "POST /admin/plugins/components/activate",
   "POST /admin/plugins/components/rollback",
@@ -3664,6 +3665,9 @@ tests = [
   "server/tests/component_http/chain.rs::a_normal_user_calls_an_unknown_interface_chain_over_http",
   "server/tests/component_http/generations.rs::upgrade_and_rollback_replace_the_serving_generation",
   "server/tests/component_http/rules.rs::headers_cookies_and_csrf_stay_on_the_platform_side",
+  "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
+  "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
+  "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
 ]
 [feature.ui]
 route = "/admin/store"

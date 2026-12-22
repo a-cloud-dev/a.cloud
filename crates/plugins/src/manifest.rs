@@ -137,6 +137,12 @@ pub struct ContributesSection {
     pub component_actions: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DatabaseSection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compatible_from: Option<i64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PluginManifest {
     pub id: String,
@@ -172,6 +178,8 @@ pub struct PluginManifest {
     pub config: ConfigSection,
     #[serde(default)]
     pub contributes: ContributesSection,
+    #[serde(default)]
+    pub database: DatabaseSection,
 }
 
 fn default_min_acloud() -> String {

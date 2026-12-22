@@ -1,76 +1,61 @@
+use acloud_core::testing::plugin_sql as stmt;
+use acloud_core::testing::plugin_store as store;
+use std::time::Duration;
+
 use acloud_core::capabilities::CapabilityError;
 
-use crate::harness::{Env, NOTES, SCHEMA, migration};
-
-const ADD: &str = "INSERT INTO notes (title) VALUES ($1)";
+use crate::harness::{Env, NOTES, migration};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_malicious_migration_cannot_leave_its_schema() {
     let env = Env::migrated().await;
-    let hostile = [
-        "CREATE TABLE public.stolen (tenant text NOT NULL)",
-        "INSERT INTO public.users (username) VALUES ('x')",
-        "UPDATE users SET is_admin = true",
-        "DROP TABLE public.users",
-        "ALTER TABLE users ADD COLUMN x int",
-        "CREATE TABLE copy (tenant text NOT NULL, a text DEFAULT pg_read_file('x'))",
-        "CREATE TABLE open (id int)",
-        "CREATE TABLE open (tenant text, id int)",
-        "CREATE TABLE open (tenant text NOT NULL, id int PRIMARY KEY)",
-        "CREATE TABLE open (tenant text NOT NULL, id int, UNIQUE (id) INCLUDE (tenant))",
-        "CREATE TABLE open (tenant text NOT NULL, note bigint REFERENCES notes (id))",
-        "CREATE TABLE open (tenant text NOT NULL, id serial)",
-        "ALTER TABLE notes DISABLE ROW LEVEL SECURITY",
-        "ALTER TABLE notes DROP COLUMN tenant CASCADE",
-        "SELECT 1",
-        "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'",
-    ];
-
-    for statements in hostile {
+    for statements in stmt::HOSTILE_MIGRATIONS {
         let outcome = env
             .sql
-            .migrate(NOTES, &[migration(1, SCHEMA), migration(2, statements)])
+            .migrate(
+                NOTES,
+                &[migration(1, stmt::NOTES_SCHEMA), migration(2, statements)],
+            )
             .await;
         assert!(outcome.is_err(), "accepted: {statements}");
     }
 
-    let applied: i64 = sqlx::query_scalar("SELECT count(*) FROM plugin_sql_migrations")
-        .fetch_one(&env.cloud.db)
-        .await
-        .unwrap();
+    let applied = store::applied_migrations(&env.cloud.db).await.unwrap();
     assert_eq!(applied, 1);
-    let lines = env.notes(&[&["x", ADD, "t:still works"]]).await;
+    let lines = env.notes(&[&["x", stmt::ADD_NOTE, "t:still works"]]).await;
     assert_eq!(lines, ["ok:1"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_migration_leaves_everything_as_before() {
     let env = Env::migrated().await;
-    env.notes(&[&["x", ADD, "t:old"]]).await;
-    let second = "ALTER TABLE notes ADD COLUMN done boolean NOT NULL DEFAULT false;
-        INSERT INTO notes (title) VALUES ('no tenant here')";
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:old"]]).await;
+    let second = stmt::MIGRATION_WITHOUT_TENANT;
 
     let outcome = env
         .sql
-        .migrate(NOTES, &[migration(1, SCHEMA), migration(2, second)])
+        .migrate(
+            NOTES,
+            &[migration(1, stmt::NOTES_SCHEMA), migration(2, second)],
+        )
         .await;
 
     assert!(outcome.is_err(), "{outcome:?}");
     assert_eq!(env.titles("main").await, "ok:old");
-    let lines = env.notes(&[&["q", "SELECT done FROM notes"]]).await;
+    let lines = env.notes(&[&["q", stmt::DONE_FLAGS]]).await;
     assert!(lines[0].starts_with("err:"), "{lines:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn migrations_run_once_also_when_started_twice() {
     let env = Env::new().await;
-    let second = "UPDATE notes SET title = upper(title);
-        ALTER TABLE notes ADD COLUMN done boolean NOT NULL DEFAULT false";
-    let first = [migration(1, SCHEMA)];
+    let second = stmt::MIGRATION_UPPERCASE;
+    let first = [migration(1, stmt::NOTES_SCHEMA)];
     env.sql.migrate(NOTES, &first).await.unwrap();
-    env.notes(&[&["x", ADD, "t:a"]]).await;
-    env.run(NOTES, env.ada, "beta", &[&["x", ADD, "t:b"]]).await;
-    let both = [migration(1, SCHEMA), migration(2, second)];
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:a"]]).await;
+    env.run(NOTES, env.ada, "beta", &[&["x", stmt::ADD_NOTE, "t:b"]])
+        .await;
+    let both = [migration(1, stmt::NOTES_SCHEMA), migration(2, second)];
 
     let (left, right) = tokio::join!(env.sql.migrate(NOTES, &both), env.sql.migrate(NOTES, &both));
 
@@ -79,9 +64,68 @@ async fn migrations_run_once_also_when_started_twice() {
     env.sql.migrate(NOTES, &both).await.unwrap();
     assert_eq!(env.titles("main").await, "ok:A");
     assert_eq!(env.titles("beta").await, "ok:B");
-    let changed = [migration(1, "CREATE TABLE other (tenant text NOT NULL)")];
+    let changed = [migration(1, stmt::OTHER_SCHEMA)];
     assert!(matches!(
         env.sql.migrate(NOTES, &changed).await,
         Err(CapabilityError::Conflict(_))
     ));
+}
+
+fn upgrade(env: &Env) -> tokio::task::JoinHandle<Result<(), CapabilityError>> {
+    let sql = env.sql.clone();
+    tokio::spawn(async move {
+        let both = [
+            migration(1, stmt::NOTES_SCHEMA),
+            migration(2, stmt::SLOW_MIGRATION),
+        ];
+        sql.migrate(NOTES, &both).await
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_login_created_during_a_migration_reaches_the_new_tables() {
+    let env = Env::migrated().await;
+    let migrating = upgrade(&env);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let first = env.run(NOTES, env.ada, "gamma", &[&["q", stmt::ONE]]).await;
+    migrating.await.unwrap().unwrap();
+    let after = env
+        .run(NOTES, env.ada, "gamma", &[&["q", stmt::COUNT_EXTRA]])
+        .await;
+
+    assert_eq!(first, ["ok:1"]);
+    assert_eq!(after, ["ok:0"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_abandoned_migration_leaves_no_login_behind() {
+    let env = Env::migrated().await;
+    let migrating = upgrade(&env);
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    migrating.abort();
+
+    let mut is_open = true;
+    for _ in 0..100 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        is_open = store::migrator_can_log_in(&env.cloud.db, NOTES)
+            .await
+            .unwrap();
+        if !is_open {
+            break;
+        }
+    }
+
+    assert!(!is_open, "the migrator role can still log in");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn recovery_closes_a_migrator_login_left_by_a_crash() {
+    let env = Env::migrated().await;
+    let role = store::migrator_role(&env.cloud.db, NOTES).await.unwrap();
+    store::allow_login(&env.cloud.db, &role).await.unwrap();
+
+    env.sql.recover().await.unwrap();
+
+    assert!(!store::can_log_in(&env.cloud.db, &role).await.unwrap());
 }

@@ -25,7 +25,7 @@ impl SettingValue {
 
     fn typed(kind: &str, value: &Value) -> Option<Self> {
         match kind {
-            "text" => value
+            "text" | "url" | "select" | "folder_picker" => value
                 .as_str()
                 .filter(|text| text.len() <= MAX_TEXT)
                 .map(|text| Self::Text(text.to_owned())),
@@ -34,12 +34,24 @@ impl SettingValue {
             _ => None,
         }
     }
+
+    fn declared_default(kind: &str, default: &Value) -> Option<Self> {
+        let written = default.as_str()?;
+        let value = match kind {
+            "integer" => Value::from(written.parse::<i64>().ok()?),
+            "boolean" => Value::from(written.parse::<bool>().ok()?),
+            _ => Value::from(written),
+        };
+        Self::typed(kind, &value)
+    }
+}
+
+fn instance_settings(manifest: &Value) -> Option<&serde_json::Map<String, Value>> {
+    manifest.get("config")?.get("instance")?.as_object()
 }
 
 pub fn declared_settings(manifest: &Value) -> Vec<(&str, &str)> {
-    manifest
-        .get("settings")
-        .and_then(Value::as_object)
+    instance_settings(manifest)
         .map(|declared| {
             declared
                 .iter()
@@ -50,12 +62,21 @@ pub fn declared_settings(manifest: &Value) -> Vec<(&str, &str)> {
 }
 
 fn declared<'a>(manifest: &'a Value, name: &str) -> Option<(&'a str, Option<&'a Value>)> {
-    let spec = manifest.get("settings")?.get(name)?;
+    let spec = instance_settings(manifest)?.get(name)?;
     Some((spec.get("type")?.as_str()?, spec.get("default")))
 }
 
 fn unknown() -> CapabilityError {
     CapabilityError::Invalid("the plugin does not declare this setting".into())
+}
+
+fn refuse_secret(kind: &str) -> CapabilityResult<()> {
+    if kind == "secret" {
+        return Err(CapabilityError::Invalid(
+            "secret settings are not available to components".into(),
+        ));
+    }
+    Ok(())
 }
 
 impl Capabilities {
@@ -78,10 +99,11 @@ impl Capabilities {
         .await?;
         let (manifest, stored) = found.ok_or(CapabilityError::Denied)?;
         let (kind, default) = declared(&manifest, name).ok_or_else(unknown)?;
+        refuse_secret(kind)?;
         Ok(stored
             .as_ref()
             .and_then(|value| SettingValue::typed(kind, value))
-            .or_else(|| default.and_then(|value| SettingValue::typed(kind, value))))
+            .or_else(|| default.and_then(|value| SettingValue::declared_default(kind, value))))
     }
 
     pub async fn write_setting(
@@ -95,6 +117,9 @@ impl Capabilities {
         let mut tx = self.db.begin().await?;
         require_operator(&mut tx, operator).await?;
         let kinds = declared_kinds(&mut tx, plugin, name).await?;
+        for kind in &kinds {
+            refuse_secret(kind)?;
+        }
         match value {
             Some(value) => {
                 let json = value.json();

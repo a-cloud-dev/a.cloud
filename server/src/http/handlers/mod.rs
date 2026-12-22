@@ -8,6 +8,8 @@ pub mod admin;
 pub mod admin_ai;
 pub mod admin_audit;
 #[cfg(feature = "component-runtime")]
+pub mod admin_component_settings;
+#[cfg(feature = "component-runtime")]
 mod admin_component_views;
 #[cfg(feature = "component-runtime")]
 pub mod admin_components;

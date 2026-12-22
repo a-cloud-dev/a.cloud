@@ -44,3 +44,7 @@ Calls to the platform and calls to other plugins are counted separately. Many ro
 - Two tenants with equal ids never see each other.
 - The service identity cannot read as a person, and cannot ask about resources of another plugin.
 - A plugin cannot learn from errors or timing classes whether a resource of another plugin exists.
+
+## Passing on rights held through a group
+
+Whoever may share can pass on an action they hold through a group, also to themselves. That share is direct and stays when they leave the group. This is accepted: a share is a deliberate act, it is audited, names its creator and is visible to every manager of the resource. A deny rule wins over it. To end somebody's access, remove their shares or deny it, leaving the group is not enough. The sharing dialog therefore shows direct shares and group shares separately.

@@ -137,6 +137,7 @@ impl World {
                 manifest: &spec.manifest,
                 imports: &imports,
                 exports: &exports,
+                migrations: &[],
                 registry_id: None,
                 actor: None,
             })

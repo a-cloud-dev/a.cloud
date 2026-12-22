@@ -159,6 +159,12 @@ fn component_routes(route: &mut Router) {
     route
         .put("/plugins/{id}/component-desired", components::desired_state)
         .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-settings",
+            crate::http::handlers::admin_component_settings::write,
+        )
+        .middleware(LimitBody::bytes(8 * 1024));
     route.get("/plugins/components", components::status);
     route
         .put("/plugins/components/approvals", components::approval)

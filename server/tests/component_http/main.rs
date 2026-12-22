@@ -11,5 +11,6 @@ mod chain;
 mod generations;
 mod lifecycle;
 mod load;
+mod platform;
 mod rules;
 mod world;

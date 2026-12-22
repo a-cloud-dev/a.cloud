@@ -16,11 +16,13 @@ path = "src/main.rs"
 [features]
 component-runtime = [
     "acloud-plugins/component-preview",
+    "dep:acloud-platform",
     "dep:acloud-runtime",
     "dep:async-trait",
 ]
 
 [dependencies]
+acloud-platform = { path = "../crates/platform", optional = true }
 acloud-runtime = { workspace = true, optional = true }
 async-trait = { version = "0.1", optional = true }
 acloud-api.workspace = true

@@ -173,15 +173,15 @@ pub(crate) async fn grant(
 
 pub(crate) async fn plan(
     Authenticated(_operator): Authenticated<Account>,
-    cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<PlanInput>,
 ) -> Result<Json<acloud_api::ComponentPlanView>> {
-    let plan = cloud
-        .plugins
-        .plan_component_generation(DEFAULT_COMPONENT_SCOPE, &artifacts(input.artifacts))
+    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
+    let (plan, migrations) = flight
+        .plan(&artifacts(input.artifacts))
         .await
-        .map_err(views::component_failure)?;
-    Ok(Json(views::plan(plan)))
+        .map_err(views::runtime_failure)?;
+    Ok(Json(views::plan(plan, migrations)))
 }
 
 pub(crate) async fn activate(

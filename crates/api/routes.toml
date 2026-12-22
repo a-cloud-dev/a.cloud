@@ -27,6 +27,7 @@
 "GET /admin/plugins/components" = { returns = "ComponentRuntimeView", access = "admin" }
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "204 after approving or revoking one edge", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest, capability, resource?: string, granted: boolean}", returns = "204 after granting or revoking a declared capability", access = "admin" }
+"PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "204 after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/plan" = { input = "{artifacts: {plugin, digest}[]}", returns = "ComponentPlanView", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts, expectedRevision: number, cutover?: drain | revoke}", returns = "ComponentGenerationView", access = "admin" }
 "POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "ComponentGenerationView", access = "admin" }

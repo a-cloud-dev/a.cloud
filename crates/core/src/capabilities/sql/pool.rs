@@ -1,10 +1,12 @@
+use std::sync::Arc;
 use std::time::Instant;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Executor, PgPool};
 
+use super::bounded::Bounded;
 use super::session::Held;
-use super::{SqlHost, errors, locked};
+use super::{Login, SqlHost, errors, locked};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const SESSION: &str = "SELECT set_config(name, value, false) FROM unnest($1::text[], $2::text[])
@@ -41,27 +43,47 @@ impl SqlHost {
         .await
         .map_err(|_| CapabilityError::Limit("no database connection is free".into()))?
         .map_err(|_| CapabilityError::Unavailable)?;
-        let pool = self.pool(plugin, tenant).await?;
-        let connection = pool.acquire().await.map_err(errors::map)?;
+        let login = self.login(plugin, tenant).await?;
+        let trips_before = login.bounded.trips();
+        let connection = login.pool.acquire().await.map_err(errors::map)?;
         Ok(Held {
+            bounded: login.bounded,
+            trips_before,
             connection,
             is_settled: false,
             _permit: permit,
         })
     }
 
-    async fn pool(&self, plugin: &str, tenant: &str) -> CapabilityResult<PgPool> {
+    async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
         let schema = self.schema_of(plugin).await?;
         let key = (plugin.to_owned(), tenant.to_owned());
-        if let Some(pool) = locked(&self.inner.pools).get(&key) {
-            return Ok(pool.clone());
+        if let Some(login) = locked(&self.inner.pools).get(&key) {
+            return Ok(login.clone());
         }
         let (role, password) = self.ensure_login(plugin, tenant).await?;
         let options = PgConnectOptions::clone(&self.inner.admin.connect_options())
             .username(&role)
             .password(&password);
-        let pool = self.open_pool(options, schema);
-        Ok(locked(&self.inner.pools).entry(key).or_insert(pool).clone())
+        let (bounded, options) = self.bounded(options)?;
+        let login = Login {
+            pool: self.open_pool(options, schema),
+            bounded: Arc::new(bounded),
+        };
+        Ok(locked(&self.inner.pools)
+            .entry(key)
+            .or_insert(login)
+            .clone())
+    }
+
+    pub(super) fn bounded(
+        &self,
+        options: PgConnectOptions,
+    ) -> CapabilityResult<(Bounded, PgConnectOptions)> {
+        Bounded::start(options, self.inner.limits.exchange_bytes()).map_err(|error| {
+            tracing::error!(%error, "the database relay cannot start");
+            CapabilityError::Unavailable
+        })
     }
 
     fn open_pool(&self, options: PgConnectOptions, schema: String) -> PgPool {

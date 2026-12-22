@@ -1,9 +1,8 @@
 use acloud_core::capabilities::sql::SqlLimits;
+use acloud_core::testing::plugin_sql as stmt;
 use acloud_runtime::Limits;
 
 use crate::harness::{Env, NOTES, OTHER};
-
-const ADD: &str = "INSERT INTO notes (title) VALUES ($1)";
 
 #[tokio::test(flavor = "multi_thread")]
 async fn typed_values_go_in_and_come_out() {
@@ -11,19 +10,16 @@ async fn typed_values_go_in_and_come_out() {
 
     let lines = env
         .notes(&[
-            &["x", ADD, "t:first"],
-            &["q", "SELECT id, title FROM notes WHERE id = $1", "i:1"],
+            &["x", stmt::ADD_NOTE, "t:first"],
+            &["q", stmt::NOTE_BY_ID, "i:1"],
             &[
                 "q",
-                "SELECT CAST($1 AS uuid), $2::jsonb, CAST($3 AS text)",
+                stmt::CAST_TYPED,
                 "u:01890a5d-ac96-774b-bcce-b302099a8057",
                 "j:{\"a\":1}",
                 "n",
             ],
-            &[
-                "q",
-                "SELECT 12345.6700, -0.0005, CAST(100000000 AS numeric)",
-            ],
+            &["q", stmt::NUMERIC_LITERALS],
         ])
         .await;
 
@@ -41,7 +37,7 @@ async fn typed_values_go_in_and_come_out() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tenant_sees_and_changes_only_its_own_rows() {
     let env = Env::migrated().await;
-    env.notes(&[&["x", ADD, "t:main only"]]).await;
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:main only"]]).await;
 
     let beta = env
         .run(
@@ -49,14 +45,11 @@ async fn a_tenant_sees_and_changes_only_its_own_rows() {
             env.ada,
             "beta",
             &[
-                &["q", "SELECT title FROM notes"],
-                &["x", "UPDATE notes SET title = 'taken'"],
-                &["x", "DELETE FROM notes"],
-                &[
-                    "x",
-                    "INSERT INTO notes (tenant, title) VALUES ('main', 'planted')",
-                ],
-                &["x", ADD, "t:beta only"],
+                &["q", stmt::UNORDERED_TITLES],
+                &["x", stmt::TAKE_TITLES],
+                &["x", stmt::DELETE_NOTES],
+                &["x", stmt::PLANT_IN_MAIN],
+                &["x", stmt::ADD_NOTE, "t:beta only"],
             ],
         )
         .await;
@@ -70,8 +63,8 @@ async fn a_tenant_sees_and_changes_only_its_own_rows() {
 #[tokio::test(flavor = "multi_thread")]
 async fn each_plugin_has_its_own_store() {
     let env = Env::migrated().await;
-    env.notes(&[&["x", ADD, "t:private"]]).await;
-    let read: &[&[&str]] = &[&["q", "SELECT title FROM notes"]];
+    env.notes(&[&["x", stmt::ADD_NOTE, "t:private"]]).await;
+    let read: &[&[&str]] = &[&["q", stmt::UNORDERED_TITLES]];
 
     let without = env.run(OTHER, env.ada, "main", read).await;
     env.migrate(OTHER).await;
@@ -87,13 +80,13 @@ async fn refusals_and_errors_name_nothing_of_the_host() {
 
     let lines = env
         .notes(&[
-            &["q", "SELECT * FROM users"],
-            &["q", "SELECT * FROM public.users"],
-            &["q", "SELECT set_config('search_path', 'public', false)"],
+            &["q", stmt::SELECT_USERS],
+            &["q", stmt::SELECT_PUBLIC_USERS],
+            &["q", stmt::SET_SEARCH_PATH],
             &["q", "NOTIFY x"],
-            &["x", ADD, "n"],
-            &["q", "SELECT missing FROM notes"],
-            &["q", "SELECT 1 / 0"],
+            &["x", stmt::ADD_NOTE, "n"],
+            &["q", stmt::MISSING_COLUMN],
+            &["q", stmt::DIVIDE_BY_ZERO],
         ])
         .await;
 
@@ -120,14 +113,14 @@ async fn results_and_storage_are_limited() {
 
     let lines = env
         .notes(&[
-            &["q", "SELECT CAST($1 AS text)", &long],
+            &["q", stmt::CAST_TEXT, &long],
             &[
                 "q",
                 "WITH n AS (SELECT 1 AS a UNION ALL SELECT 2 UNION ALL SELECT 3
                   UNION ALL SELECT 4) SELECT a FROM n",
             ],
-            &["x", ADD, "t:no room"],
-            &["x", "DELETE FROM notes"],
+            &["x", stmt::ADD_NOTE, "t:no room"],
+            &["x", stmt::DELETE_NOTES],
         ])
         .await;
 
@@ -148,7 +141,7 @@ async fn a_statement_that_runs_too_long_is_stopped() {
     let slow = "WITH RECURSIVE n AS (SELECT 1 AS a UNION ALL SELECT a + 1 FROM n
         WHERE a < 100000000) SELECT count(*) FROM n";
 
-    let lines = env.notes(&[&["q", slow], &["q", "SELECT 1"]]).await;
+    let lines = env.notes(&[&["q", slow], &["q", stmt::ONE]]).await;
 
     assert!(lines[0].starts_with("err:limit:"), "{lines:?}");
     assert_eq!(lines[1], "ok:1");

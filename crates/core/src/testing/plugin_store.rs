@@ -1,0 +1,155 @@
+use sqlx::{PgConnection, PgExecutor};
+
+use crate::Result;
+
+pub async fn plugin_roles<'e>(db: impl PgExecutor<'e>) -> Result<Vec<String>> {
+    let roles = sqlx::query_scalar(
+        "SELECT role_name FROM plugin_sql_logins
+         UNION ALL SELECT migrator_role FROM plugin_sql_schemas
+         UNION ALL SELECT owner_role FROM plugin_sql_schemas",
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(roles)
+}
+
+pub async fn drop_roles(admin: &mut PgConnection, roles: &[String]) {
+    for role in roles {
+        let statement = format!("DROP ROLE IF EXISTS \"{role}\"");
+        if let Err(error) = sqlx::query(&statement).execute(&mut *admin).await {
+            tracing::warn!(%error, "a test role was not dropped");
+        }
+    }
+}
+
+pub async fn plugin_role_count<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let count = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_roles WHERE rolname IN (
+         SELECT owner_role FROM plugin_sql_schemas UNION SELECT role_name FROM plugin_sql_logins)",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(count)
+}
+
+pub async fn login<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    tenant: &str,
+) -> Result<(String, String)> {
+    let login = sqlx::query_as(
+        "SELECT role_name, sealed_password FROM plugin_sql_logins
+         WHERE plugin_id = $1 AND tenant = $2",
+    )
+    .bind(plugin)
+    .bind(tenant)
+    .fetch_one(db)
+    .await?;
+    Ok(login)
+}
+
+pub async fn schema_name<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
+    let name =
+        sqlx::query_scalar("SELECT schema_name FROM plugin_sql_schemas WHERE plugin_id = $1")
+            .bind(plugin)
+            .fetch_one(db)
+            .await?;
+    Ok(name)
+}
+
+pub async fn owner_role<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
+    let role = sqlx::query_scalar("SELECT owner_role FROM plugin_sql_schemas WHERE plugin_id = $1")
+        .bind(plugin)
+        .fetch_one(db)
+        .await?;
+    Ok(role)
+}
+
+pub async fn migrator_role<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<String> {
+    let role =
+        sqlx::query_scalar("SELECT migrator_role FROM plugin_sql_schemas WHERE plugin_id = $1")
+            .bind(plugin)
+            .fetch_one(db)
+            .await?;
+    Ok(role)
+}
+
+pub async fn applied_migrations<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let count = sqlx::query_scalar("SELECT count(*) FROM plugin_sql_migrations")
+        .fetch_one(db)
+        .await?;
+    Ok(count)
+}
+
+pub async fn migrator_can_log_in<'e>(db: impl PgExecutor<'e>, plugin: &str) -> Result<bool> {
+    let can = sqlx::query_scalar(
+        "SELECT rolcanlogin FROM pg_roles
+         WHERE rolname = (SELECT migrator_role FROM plugin_sql_schemas WHERE plugin_id = $1)",
+    )
+    .bind(plugin)
+    .fetch_one(db)
+    .await?;
+    Ok(can)
+}
+
+pub async fn can_log_in<'e>(db: impl PgExecutor<'e>, role: &str) -> Result<bool> {
+    let can = sqlx::query_scalar("SELECT rolcanlogin FROM pg_roles WHERE rolname = $1")
+        .bind(role)
+        .fetch_one(db)
+        .await?;
+    Ok(can)
+}
+
+pub async fn allow_login<'e>(db: impl PgExecutor<'e>, role: &str) -> Result<()> {
+    sqlx::query(&format!("ALTER ROLE \"{role}\" LOGIN"))
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn busy_plugin_connections<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let busy = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND usename LIKE 'acl\\_l\\_%' AND state <> 'idle'",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(busy)
+}
+
+pub async fn visible_notes<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
+    let count = sqlx::query_scalar("SELECT count(*) FROM notes")
+        .fetch_one(db)
+        .await?;
+    Ok(count)
+}
+
+pub async fn visible_titles<'e>(db: impl PgExecutor<'e>) -> Result<String> {
+    let titles = sqlx::query_scalar("SELECT coalesce(string_agg(title, ','), '') FROM notes")
+        .fetch_one(db)
+        .await?;
+    Ok(titles)
+}
+
+pub async fn fill_shares<'e>(
+    db: impl PgExecutor<'e>,
+    plugin: &str,
+    resource: (&str, &str),
+    count: i32,
+) -> Result<()> {
+    sqlx::query(
+        "WITH made AS (
+             INSERT INTO groups (name)
+             SELECT 'filler-' || n FROM generate_series(1, $4) AS n RETURNING id)
+         INSERT INTO plugin_resource_shares
+         (tenant, plugin_id, kind, resource_id, group_id, actions, created_at)
+         SELECT 'main', $1, $2, $3, id, ARRAY['read'], 0 FROM made",
+    )
+    .bind(plugin)
+    .bind(resource.0)
+    .bind(resource.1)
+    .bind(count)
+    .execute(db)
+    .await?;
+    Ok(())
+}

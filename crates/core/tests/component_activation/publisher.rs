@@ -28,6 +28,7 @@ async fn publish(
             manifest: &manifest,
             imports: &[],
             exports: &[],
+            migrations: &[],
             registry_id: None,
             actor: None,
         })

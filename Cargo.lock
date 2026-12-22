@@ -30,6 +30,7 @@ dependencies = [
  "acloud-matrix",
  "acloud-mcp",
  "acloud-office",
+ "acloud-platform",
  "acloud-plugins",
  "acloud-render",
  "acloud-runtime",
