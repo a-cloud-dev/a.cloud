@@ -14,6 +14,7 @@ import { BoardPart } from './board.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
+import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
@@ -168,6 +169,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </RemoteDialog>
       )
+    case 'FilePicker':
+      return <RemoteFilePicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'Board':
       return <BoardPart session={session} node={node} />
     case 'FileField':

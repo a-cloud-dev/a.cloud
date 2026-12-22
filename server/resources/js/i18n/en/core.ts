@@ -1,6 +1,8 @@
 export const enCore = {
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
+  'plugin.file.search': 'Search your files',
+  'plugin.file.none': 'No matching files',
   'plugin.from': 'From {name}',
   'plugin.date.open': 'Open calendar',
   'plugin.upload.choose': 'Choose file',

@@ -1,0 +1,62 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { applyCommit, emptyTree } from '@a-cloud/ui/check'
+import type { Json, WireNode } from '@a-cloud/ui/protocol'
+import { RemoteNode } from './RemoteNode.tsx'
+import { createSession, type Session } from './session.ts'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+const plugin = { id: 'notes', name: 'Notes', icon: 'note' as const, nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' }
+
+let unmount = () => {}
+
+export const cleanup = () => {
+  unmount()
+  unmount = () => {}
+}
+
+export async function draw(wires: WireNode[]) {
+  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
+  const listeners = new Set<() => void>()
+  const sent: [string, Json][] = []
+  const session: Session = {
+    ...createSession(plugin),
+    node: (id) => tree.nodes.get(id),
+    link: (path) => `/apps/notes${path}`,
+    sequence: () => sent.length,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    emit: (_node, name, detail) => sent.push([name, detail]),
+  }
+  const container = globalThis.document.createElement('div')
+  globalThis.document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => root.render(<RemoteNode session={session} id={2} />))
+  unmount = () => {
+    act(() => root.unmount())
+    container.remove()
+  }
+  const update = (wire: WireNode) =>
+    act(() => {
+      tree = applyCommit(tree, { nodes: [wire], roots: [1] }, () => true)
+      listeners.forEach((listener) => listener())
+    })
+  return { container, sent, update }
+}
+
+export const click = (target: Element | null | undefined) => {
+  if (!target) throw new Error('nothing to click')
+  return act(async () => void target.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+}
+
+export const typeIn = (target: Element | null | undefined, value: string) => {
+  if (!(target instanceof HTMLInputElement)) throw new Error('no input')
+  return act(async () => {
+    target.focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(target, value)
+    target.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}

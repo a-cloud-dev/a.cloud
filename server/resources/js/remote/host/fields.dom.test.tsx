@@ -1,47 +1,9 @@
 import { act } from 'react'
-import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
-import { applyCommit, emptyTree } from '@a-cloud/ui/check'
-import type { Json, WireNode } from '@a-cloud/ui/protocol'
-import { RemoteNode } from './RemoteNode.tsx'
-import { createSession, type Session } from './session.ts'
-
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-
-const plugin = { id: 'notes', name: 'Notes', icon: 'note' as const, nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' }
-
-let cleanup = () => {}
+import type { WireNode } from '@a-cloud/ui/protocol'
+import { cleanup, click, draw } from './testing.dom.tsx'
 
 afterEach(() => cleanup())
-
-async function draw(wires: WireNode[]) {
-  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
-  const listeners = new Set<() => void>()
-  const sent: [string, Json][] = []
-  const session: Session = {
-    ...createSession(plugin),
-    node: (id) => tree.nodes.get(id),
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    emit: (_node, name, detail) => sent.push([name, detail]),
-  }
-  const container = document.createElement('div')
-  document.body.append(container)
-  const root = createRoot(container)
-  await act(async () => root.render(<RemoteNode session={session} id={2} />))
-  cleanup = () => {
-    act(() => root.unmount())
-    container.remove()
-  }
-  const update = (wire: WireNode) =>
-    act(() => {
-      tree = applyCommit(tree, { nodes: [wire], roots: [1] }, () => true)
-      listeners.forEach((listener) => listener())
-    })
-  return { container, sent, update }
-}
 
 const panel = (type: string, props: object, events: string[]): WireNode[] => [
   [2, 'Properties', { label: 'Details' }, [], [3]],
@@ -62,11 +24,6 @@ const type = (field: HTMLInputElement, value: string) =>
   })
 
 const key = (target: Element, name: string) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
-
-const click = (target: Element | null | undefined) => {
-  if (!target) throw new Error('nothing to click')
-  return act(async () => void target.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-}
 
 const options = [
   { value: 'todo', label: 'To Do', signal: 'gray' },
