@@ -206,10 +206,21 @@ impl Capabilities {
     }
 
     pub async fn apply(&self, invocation: &Invocation, effects: &[Effect]) -> CapabilityResult<()> {
+        let (tenant, scope) = (&invocation.tenant, &invocation.scope);
+        self.put(&invocation.plugin, tenant, scope, effects).await
+    }
+
+    pub(super) async fn put(
+        &self,
+        plugin: &str,
+        tenant: &str,
+        scope: &str,
+        effects: &[Effect],
+    ) -> CapabilityResult<()> {
         sqlx::query(PUT)
-            .bind(&invocation.plugin)
-            .bind(&invocation.tenant)
-            .bind(&invocation.scope)
+            .bind(plugin)
+            .bind(tenant)
+            .bind(scope)
             .bind(Json(effects))
             .execute(&self.db)
             .await?;

@@ -25,6 +25,8 @@ mod recovery;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
+mod search;
+#[cfg(test)]
 mod services;
 #[cfg(test)]
 mod shared;

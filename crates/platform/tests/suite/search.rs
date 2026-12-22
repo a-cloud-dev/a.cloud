@@ -1,0 +1,150 @@
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use acloud_core::capabilities::{Claim, Delivery, Work};
+use acloud_core::search::{Kind, Mode, Request};
+use acloud_runtime::{Budget, Identity, Val};
+use tokio_util::sync::CancellationToken;
+
+use crate::harness::{Env, NOTES, OTHER, SCOPE};
+
+fn now_micros() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    i64::try_from(now.as_micros()).unwrap()
+}
+
+async fn index(env: &Env) {
+    env.capabilities
+        .prepare_work(SCOPE, now_micros())
+        .await
+        .unwrap();
+}
+
+async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
+    let request = Request {
+        user,
+        query: query.to_owned(),
+        mode: Mode::Full,
+        kinds: vec![Kind::Plugin],
+        limit: 20,
+        offset: 0,
+        after: None,
+        before: None,
+        within: None,
+        now: 1_800_000_000,
+    };
+    let answer = env
+        .cloud
+        .search
+        .search_in_zone(&request, &[Kind::Plugin])
+        .await
+        .unwrap();
+    let mut titles: Vec<String> = answer
+        .groups
+        .into_iter()
+        .flat_map(|group| group.hits)
+        .map(|hit| format!("{} {}", hit.title, hit.path))
+        .collect();
+    titles.sort();
+    titles
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_entry_is_found_only_by_who_may_see_what_it_is_about() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    let put: &[&str] = &["index", "e1", "p1", "Quarterly zeppelin"];
+    env.notes(&[&["register", "page", "p1"], &["begin"], put, &["rollback"]])
+        .await;
+    index(&env).await;
+    assert!(found(&env, env.ada, "zeppelin").await.is_empty());
+
+    env.notes(&[put]).await;
+    index(&env).await;
+
+    let hit = format!("Quarterly zeppelin /apps/{NOTES}/pages/p1");
+    assert_eq!(
+        found(&env, env.ada, "zeppelin").await,
+        std::slice::from_ref(&hit)
+    );
+    assert!(found(&env, env.bob, "zeppelin").await.is_empty());
+
+    env.notes(&[&["grant", "page", "p1", &bob, "read"]]).await;
+    assert_eq!(found(&env, env.bob, "zeppelin").await, [hit]);
+
+    env.notes(&[&["unindex", "e1"]]).await;
+    index(&env).await;
+    assert!(found(&env, env.ada, "zeppelin").await.is_empty());
+}
+
+async fn claim_sources(env: &Env) -> Vec<Delivery> {
+    let running = BTreeMap::new();
+    let claim = Claim {
+        running: &running,
+        switched_off: &[],
+        now: now_micros(),
+        per_plugin: 100,
+        limit: 100,
+    };
+    let mut found = env.capabilities.claim_work(SCOPE, claim).await.unwrap();
+    found.retain(|one| matches!(one.work, Work::Source { .. }));
+    found.sort_by(|a, b| a.plugin.cmp(&b.plugin));
+    found
+}
+
+async fn read_source(env: &Env, delivery: &Delivery) {
+    let Work::Source { after } = &delivery.work else {
+        panic!("not a source");
+    };
+    let after = after.clone().map(|found| Box::new(Val::String(found)));
+    let mut call = env.invocation(&delivery.plugin, env.ada, &delivery.tenant, &[]);
+    call.interface = "acloud:platform/search-source@1.0.0".into();
+    call.function = "entries".into();
+    call.args = vec![Val::Option(after), Val::U32(100)];
+    call.caller.identity = Identity::Service(delivery.plugin.as_str().into());
+    let budget = Budget {
+        timeout: Duration::from_secs(20),
+        fuel: 2_000_000_000,
+    };
+    let reply = env
+        .runtime
+        .invoke(call, budget, CancellationToken::new())
+        .await
+        .unwrap();
+    let [Val::Result(Ok(Some(page)))] = reply.results.as_slice() else {
+        panic!("the source failed");
+    };
+    let (entries, next) = acloud_platform::entry_page(page).unwrap();
+    env.capabilities
+        .index_page(delivery, &entries, next.as_deref())
+        .await
+        .unwrap();
+    env.capabilities.work_done(delivery).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_index_is_read_again_page_by_page_from_every_search_source() {
+    let env = Env::new().await;
+    env.notes(&[&["register", "page", "p1"]]).await;
+    env.capabilities
+        .request_reindex(SCOPE, "main")
+        .await
+        .unwrap();
+
+    let first = claim_sources(&env).await;
+    let asked: Vec<&str> = first.iter().map(|one| one.plugin.as_str()).collect();
+    assert_eq!(asked, [NOTES, OTHER]);
+    read_source(&env, &first[0]).await;
+    let second = claim_sources(&env).await;
+    read_source(&env, &second[0]).await;
+    index(&env).await;
+
+    let path = format!("/apps/{NOTES}/pages/p1");
+    assert_eq!(
+        found(&env, env.ada, "recovered").await,
+        [
+            format!("Recovered first {path}"),
+            format!("Recovered second {path}")
+        ]
+    );
+}

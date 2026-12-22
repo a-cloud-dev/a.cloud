@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 9] = [
+pub const INTERFACES: [&str; 10] = [
     "identity",
     "authorization",
     "sql",
@@ -39,6 +39,7 @@ pub const INTERFACES: [&str; 9] = [
     "jobs",
     "notifications",
     "directory",
+    "search",
 ];
 
 pub fn database_url() -> String {
@@ -213,7 +214,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             },
             manifest: &manifest,
             imports: &[],
-            exports: &[],
+            exports: &["acloud:platform/search-source@1.0.0".to_owned()],
             migrations: &[],
             registry_id: None,
             actor: None,

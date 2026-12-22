@@ -66,46 +66,6 @@ impl Search {
         Ok(())
     }
 
-    pub async fn upsert_plugin_doc(
-        &self,
-        plugin_id: &str,
-        ref_id: i64,
-        title: &str,
-        subpath: &str,
-        owner_id: Option<i64>,
-        body: &str,
-    ) -> Result<i64> {
-        let loc = owner_id.map_or_else(
-            || super::locator::locate(super::locator::Place::Org, 0),
-            |id| super::locator::locate(super::locator::Place::Home, id),
-        );
-        let locators = vec![loc];
-        let clean = subpath.trim_start_matches('/');
-        let path = if clean.is_empty() {
-            format!("/apps/{plugin_id}")
-        } else {
-            format!("/apps/{plugin_id}/{clean}")
-        };
-        let doc = NewDoc {
-            kind: Kind::Plugin,
-            ref_id,
-            title: title.to_owned(),
-            path,
-            author_id: owner_id,
-            modified_at: unix_now(),
-            locators: locators.clone(),
-        };
-        let doc_id = self.store_doc(&doc).await?;
-        let chunks = if body.trim().is_empty() {
-            vec![title.to_owned()]
-        } else {
-            vec![body.to_owned()]
-        };
-        self.store_chunks(doc_id, Kind::Plugin, &locators, &chunks)
-            .await?;
-        Ok(doc_id)
-    }
-
     pub(super) async fn set_content_key(&self, doc_id: i64, key: Option<&str>) -> Result<()> {
         sqlx::query("UPDATE search_doc SET content_key = $2 WHERE id = $1")
             .bind(doc_id)
@@ -114,6 +74,33 @@ impl Search {
             .await?;
         Ok(())
     }
+}
+
+pub(crate) struct PluginDoc<'a> {
+    pub number: i64,
+    pub title: &'a str,
+    pub path: &'a str,
+    pub body: &'a str,
+    pub modified_at: i64,
+}
+
+pub(crate) async fn store_plugin_doc(tx: &mut PgConnection, doc: PluginDoc<'_>) -> Result<()> {
+    let locators = vec![super::locator::locate(super::locator::Place::Org, 0)];
+    let stored = NewDoc {
+        kind: Kind::Plugin,
+        ref_id: doc.number,
+        title: doc.title.to_owned(),
+        path: doc.path.to_owned(),
+        author_id: None,
+        modified_at: doc.modified_at,
+        locators: locators.clone(),
+    };
+    let id = store_doc_in(tx, &stored).await?;
+    let mut bodies = super::text::chunks(doc.body);
+    if bodies.is_empty() {
+        bodies.push(doc.title.to_owned());
+    }
+    replace_chunks(tx, id, Kind::Plugin, &locators, &bodies).await
 }
 
 async fn store_doc_in(tx: &mut PgConnection, doc: &NewDoc) -> Result<i64> {

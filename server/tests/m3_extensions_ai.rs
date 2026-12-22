@@ -137,18 +137,6 @@ async fn seed_paperless_data(cloud: &Cloud) {
         )
         .await
         .expect("mount");
-    cloud
-        .search
-        .upsert_plugin_doc(
-            "paperless",
-            900,
-            "SecretInvoice900",
-            "docs/900",
-            None,
-            "Confidential invoice body SecretInvoice900",
-        )
-        .await
-        .expect("index plugin doc");
 }
 
 async fn assert_slots_and_links(app: &Application, admin: &app::support::Account) {
@@ -192,7 +180,7 @@ async fn assert_slots_and_links(app: &Application, admin: &app::support::Account
     assert!(links_pub["links"][0]["url"].is_null());
 }
 
-async fn assert_mounts_and_search(app: &Application, admin: &app::support::Account) {
+async fn assert_mounts(app: &Application, admin: &app::support::Account) {
     let mounts_vpn = app
         .get("/files/mounts")
         .acting_as(admin)
@@ -201,34 +189,14 @@ async fn assert_mounts_and_search(app: &Application, admin: &app::support::Accou
         .assert_ok()
         .json();
     assert_eq!(mounts_vpn["mounts"][0]["mountKey"], "inbox");
-
-    let search_vpn = app
-        .get("/search/full?q=SecretInvoice900")
-        .acting_as(admin)
-        .header("x-acloud-zone", "vpn")
-        .await
-        .assert_ok()
-        .json();
-    let vpn_groups = search_vpn["groups"].as_array().cloned().unwrap_or_default();
-    assert!(vpn_groups.iter().any(|g| g["kind"] == "plugin"));
-
-    let search_pub = app
-        .get("/search/full?q=SecretInvoice900")
-        .acting_as(admin)
-        .header("x-acloud-zone", "public")
-        .await
-        .assert_ok()
-        .json();
-    let pub_groups = search_pub["groups"].as_array().cloned().unwrap_or_default();
-    assert!(!pub_groups.iter().any(|g| g["kind"] == "plugin"));
 }
 
 #[laravel::test(app = test_app)]
-async fn slots_entity_links_mounts_and_plugin_search_enforce_network_zones(app: Application) {
+async fn slots_entity_links_and_mounts_enforce_network_zones(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     seed_paperless(&app).await;
     assert_slots_and_links(&app, &admin).await;
-    assert_mounts_and_search(&app, &admin).await;
+    assert_mounts(&app, &admin).await;
 }
 
 #[laravel::test(app = test_app)]

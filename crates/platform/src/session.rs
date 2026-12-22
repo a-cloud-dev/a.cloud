@@ -2,7 +2,7 @@ use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, s
 use acloud_runtime::{Fault, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
-use crate::{access, convert::malformed, directory, notifications, sql, unavailable, work};
+use crate::{access, convert::malformed, directory, notifications, search, sql, unavailable, work};
 
 struct Ready {
     invocation: Invocation,
@@ -59,6 +59,7 @@ impl PlatformSession for Session {
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "directory" => directory::call(capabilities, invocation, function, args).await,
+            "search" => search::call(&mut ready.transaction, function, args).await,
             _ => Err(malformed()),
         }
     }

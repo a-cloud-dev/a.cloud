@@ -130,7 +130,7 @@ CREATE TABLE plugin_work (
     scope text NOT NULL,
     tenant text NOT NULL,
     plugin_id text NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('published', 'event', 'job')),
+    kind text NOT NULL CHECK (kind IN ('published', 'event', 'job', 'search', 'source')),
     name text NOT NULL CHECK (name ~ '^[a-z0-9._-]{1,64}$'),
     job_key text CHECK (length(job_key) <= 200),
     payload jsonb NOT NULL,
@@ -142,7 +142,7 @@ CREATE TABLE plugin_work (
     created_at bigint NOT NULL
 );
 
-CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugin_id, name, job_key)
+CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugin_id, kind, name, job_key)
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL;
 CREATE INDEX plugin_work_due ON plugin_work (run_at) WHERE failed_at IS NULL;
 CREATE INDEX plugin_work_plugin ON plugin_work (plugin_id);
@@ -176,6 +176,15 @@ ALTER TABLE suite_notifications
 
 CREATE INDEX suite_notifications_of_plugins ON suite_notifications (app, plugin_tenant)
     WHERE plugin_tenant IS NOT NULL;
+
+CREATE TABLE plugin_search_entries (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant text NOT NULL,
+    plugin_id text NOT NULL,
+    entry_id text NOT NULL,
+    about jsonb NOT NULL,
+    UNIQUE (tenant, plugin_id, entry_id)
+);
 
 CREATE FUNCTION public.plugin_notify(of_plugin text, of_tenant text, of_key text, notice jsonb)
     RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -223,7 +232,7 @@ BEGIN
             VALUES (of_scope, of_tenant, of_plugin, effect ->> 'kind', effect ->> 'name',
                 effect ->> 'key', effect -> 'payload',
                 coalesce((effect ->> 'run_at')::bigint, micros), micros)
-            ON CONFLICT (scope, tenant, plugin_id, name, job_key)
+            ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
                 WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
                 DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0;
         END IF;

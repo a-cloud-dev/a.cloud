@@ -2,6 +2,7 @@ mod access;
 mod convert;
 mod directory;
 mod notifications;
+mod search;
 mod session;
 mod sql;
 mod work;
@@ -17,7 +18,9 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
-pub const WIT: [(&str, &str); 11] = [
+pub use search::entry_page;
+
+pub const WIT: [(&str, &str); 12] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -29,6 +32,7 @@ pub const WIT: [(&str, &str); 11] = [
     ("jobs", include_str!("../wit/jobs.wit")),
     ("notifications", include_str!("../wit/notifications.wit")),
     ("directory", include_str!("../wit/directory.wit")),
+    ("search", include_str!("../wit/search.wit")),
 ];
 
 pub struct Platform {

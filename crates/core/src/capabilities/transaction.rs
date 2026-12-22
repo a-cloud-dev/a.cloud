@@ -1,9 +1,10 @@
 use serde_json::Value;
 
-use super::Notice;
+use super::indexing::{entry_effect, removal_effect};
 use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::{Notice, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;
@@ -140,5 +141,20 @@ impl PlatformTransaction {
 
     pub async fn withdraw(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(work::withdrawn(kind, id)?).await
+    }
+
+    pub async fn index(&mut self, entries: &[SearchEntry]) -> CapabilityResult<()> {
+        for entry in entries {
+            let effect = entry_effect(&self.invocation.plugin, entry)?;
+            self.emit(effect).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {
+        for id in ids {
+            self.emit(removal_effect(id)?).await?;
+        }
+        Ok(())
     }
 }

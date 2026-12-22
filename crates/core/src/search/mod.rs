@@ -18,7 +18,7 @@ pub mod operators;
 pub mod outbox;
 mod query;
 pub mod rerank;
-mod store;
+pub(crate) mod store;
 mod targets;
 pub mod text;
 mod verify;

@@ -15,6 +15,8 @@ world fixture {
     import acloud:platform/jobs@1.0.0;
     import acloud:platform/notifications@1.0.0;
     import acloud:platform/directory@1.0.0;
+    import acloud:platform/search@1.0.0;
+    export acloud:platform/search-source@1.0.0;
     export acloud:platform/event-handler@1.0.0;
     export acloud:platform/job-handler@1.0.0;
     export probe;
