@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 13] = [
+pub(super) const CAPABILITIES: [Capability; 16] = [
     declared(
         "http",
         (
@@ -154,6 +154,39 @@ pub(super) const CAPABILITIES: [Capability; 13] = [
         (
             "Eigene Dateien aufbewahren",
             "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail",
+        (
+            "Read and organise your mail",
+            "Sees your messages and can move and delete them",
+        ),
+        (
+            "Deine E-Mails lesen und ordnen",
+            "Sieht deine Nachrichten und kann sie verschieben und löschen",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail-submission",
+        (
+            "Send mail as you",
+            "Writes drafts and sends messages in your name",
+        ),
+        (
+            "In deinem Namen E-Mails senden",
+            "Schreibt Entwürfe und verschickt Nachrichten in deinem Namen",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail-delivery",
+        (
+            "Change how your mail arrives",
+            "Rules, absence reply and signature",
+        ),
+        (
+            "Ändern, wie deine E-Mails ankommen",
+            "Regeln, Abwesenheitsantwort und Signatur",
         ),
     ),
 ];

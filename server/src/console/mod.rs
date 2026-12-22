@@ -3,6 +3,7 @@ mod chat_upkeep;
 mod create_user;
 mod healthcheck;
 mod mail_healthcheck;
+mod mail_outbox;
 mod mail_serve;
 mod plugin_work;
 mod search_backfill;
@@ -14,6 +15,7 @@ mod unreachable;
 use laravel::console::Commands;
 
 pub use chat_upkeep::chat_upkeep;
+pub use mail_outbox::mail_outbox;
 pub use plugin_work::plugin_work;
 pub use search_work::search_work;
 pub use sweep::sweep;

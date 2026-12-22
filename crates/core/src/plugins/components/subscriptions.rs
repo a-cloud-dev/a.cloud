@@ -9,7 +9,7 @@ use super::generations::{bump_revision, lock_scope};
 use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
 
-const PLATFORM_EVENTS: [(&str, &str, &str); 2] = [
+const PLATFORM_EVENTS: [(&str, &str, &str); 3] = [
     (
         "person.removed",
         "Learn when a person is removed",
@@ -19,6 +19,11 @@ const PLATFORM_EVENTS: [(&str, &str, &str); 2] = [
         "group.removed",
         "Learn when a group is removed",
         "Erfahren, wenn eine Gruppe entfernt wird",
+    ),
+    (
+        "mail.changed",
+        "Learn when mail changes",
+        "Erfahren, wenn sich E-Mails ändern",
     ),
 ];
 

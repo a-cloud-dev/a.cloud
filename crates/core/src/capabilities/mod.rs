@@ -7,6 +7,7 @@ mod identity;
 mod indexing;
 mod live;
 mod log;
+mod mail;
 mod notices;
 mod settings;
 pub mod sql;
@@ -25,6 +26,11 @@ pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{LiveChange, LiveSubject};
 pub use log::{Level, LogLine};
+pub use mail::{
+    MailAction, MailAddressee, MailAttachment, MailChanges, MailDraft, MailHeader, MailIdentity,
+    MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource, MailThread, MailVacation,
+    Marks, Selection, SendRequest, Submitted, ThreadChange, ThreadPage,
+};
 pub use notices::Notice;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
@@ -78,10 +84,15 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
+    mail: Option<crate::mail::Mail>,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        Self { db, blobs: None }
+        Self {
+            db,
+            blobs: None,
+            mail: None,
+        }
     }
 }

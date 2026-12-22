@@ -144,7 +144,23 @@ impl Capabilities {
         }
     }
 
-    fn blobs(&self) -> CapabilityResult<&Blobs> {
+    pub(super) async fn blob_bytes(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+    ) -> CapabilityResult<Vec<u8>> {
+        let found = self.find_blob(invocation, id, call).await?;
+        let stream = self
+            .blobs()?
+            .read(&found.blob, 0, u64::MAX)
+            .await
+            .map_err(broken)?;
+        let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;
+        Ok(chunks.concat())
+    }
+
+    pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
         self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
     }
 

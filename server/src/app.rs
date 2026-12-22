@@ -78,6 +78,12 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
             .name("chat-upkeep")
             .when(|host| matches!(host, Host::Command(_)));
     }
+    if cluster.has_any_role(&["worker-mail", "mail"]) {
+        ticks
+            .every(seconds(2), crate::console::mail_outbox)
+            .name("mail-outbox")
+            .when(|host| matches!(host, Host::Command(_)));
+    }
     if cluster.has_role("worker-search") {
         ticks
             .every(seconds(SEARCH_TICK_SECONDS), crate::console::search_work)

@@ -45,7 +45,6 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 | Package | What it opens |
 | --- | --- |
 | `acloud:dav` | Calendars and address books with their objects, sync, sharing, scheduling and alarms |
-| `acloud:mail` | Mailboxes and messages, sending, rules at delivery |
 | `acloud:matrix` | Rooms, events, media, calls in a room |
 | `acloud:media` | Rooms for voice, video and data without Matrix |
 
@@ -55,8 +54,7 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
 - `join` and `join-call` return a ticket only the component `CallRoom` can redeem. The plugin sees no address, key or media.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
-- `store.picture` fetches only an address that occurs in that message and only while a person looks at it. Mail needs no access to the internet for it.
-- Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only in a visit of a person, is audited and limited.
+- Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only for a signed in person and is limited.
 - The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
 ## Additions to interfaces that exist
@@ -68,3 +66,15 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types` and `transactions` need no grant and are not listed for approval.
+
+## Mail
+
+Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. They replace the draft `ports/mail.wit`.
+
+- All three act only for the signed in person. A call without a person is `denied`.
+- `message.html` is the untrusted source of the sender. No component draws HTML, so a plugin shows `text`, which the core derives from the HTML when a message has no text version. It must never put `html` into anything that interprets it. Showing formatted mail needs a component of the core that sanitizes and draws it in a sealed frame; it does not exist yet, and with it remote pictures with consent.
+- Bodies are at most 200 KiB each and 600 KiB per call, `is-truncated` says so. Attachments and the whole message are read as blobs.
+- `send` stores a draft and waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year). `cancel` leaves the draft. The core sends within two seconds after the time, files the message as sent and removes the draft. The same `key` answers with the first submission.
+- `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
+- `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
+- Labels are IMAP keywords: lower case, without spaces.

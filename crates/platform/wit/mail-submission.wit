@@ -1,0 +1,75 @@
+package acloud:platform@1.0.0;
+
+interface mail-submission {
+    use types.{error};
+    use mail.{address};
+
+    record identity {
+        address: string,
+        name: string,
+        is-default: bool,
+    }
+
+    record part-ref {
+        message: string,
+        index: u32,
+    }
+
+    variant content {
+        blob(string),
+        part(part-ref),
+    }
+
+    record attachment {
+        content: content,
+        content-id: option<string>,
+    }
+
+    record draft {
+        identity: string,
+        recipients: list<address>,
+        copies: list<address>,
+        blind-copies: list<address>,
+        subject: string,
+        text: string,
+        html: option<string>,
+        in-reply-to: option<string>,
+        attachments: list<attachment>,
+    }
+
+    record send-options {
+        replaces: option<string>,
+        key: string,
+        send-at: option<u64>,
+        undo-seconds: u32,
+    }
+
+    enum state {
+        waiting,
+        sending,
+        sent,
+        failed,
+    }
+
+    record delivery {
+        address: string,
+        status: string,
+        detail: string,
+    }
+
+    record submission {
+        id: string,
+        state: state,
+        send-at: u64,
+        subject: string,
+        recipients: list<delivery>,
+        error: string,
+        draft: option<string>,
+    }
+
+    identities: func() -> result<list<identity>, error>;
+    save-draft: func(content: draft, replaces: option<string>, key: string) -> result<string, error>;
+    send: func(content: draft, options: send-options) -> result<submission, error>;
+    cancel: func(id: string) -> result<_, error>;
+    submissions: func(ids: list<string>) -> result<list<submission>, error>;
+}

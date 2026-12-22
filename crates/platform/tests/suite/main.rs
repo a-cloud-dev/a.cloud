@@ -21,6 +21,10 @@ mod live;
 #[cfg(test)]
 mod lost;
 #[cfg(test)]
+mod mail;
+#[cfg(test)]
+mod manifest;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;

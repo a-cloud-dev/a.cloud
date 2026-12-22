@@ -1928,3 +1928,21 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "platform.mail"
+area = "platform"
+title = "A plugin works with the mail of the signed in person: threads, drafts, sending, rules"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
+  "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
+  "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
+  "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
+  "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"

@@ -19,17 +19,17 @@ use acloud_runtime::{
     PluginId, Provider, Runtime, Scope, TenantId, Val, Zone,
 };
 use bytes::Bytes;
-use serde_json::json;
 use sqlx::{Connection, PgConnection};
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
+use crate::manifest::manifest;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 12] = [
+pub const INTERFACES: [&str; 15] = [
     "identity",
     "authorization",
     "sql",
@@ -42,6 +42,9 @@ pub const INTERFACES: [&str; 12] = [
     "search",
     "live",
     "blobs",
+    "mail",
+    "mail-submission",
+    "mail-delivery",
 ];
 
 pub fn database_url() -> String {
@@ -167,31 +170,6 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .id
 }
 
-fn manifest() -> serde_json::Value {
-    let scopes: Vec<String> = INTERFACES
-        .iter()
-        .map(|name| format!("acloud:platform/{name}"))
-        .collect();
-    json!({
-        "capabilities": {"scopes": scopes},
-        "subscriptions": [{"source": "notes", "name": "page.saved"},
-            {"source": "platform", "name": "person.removed"}],
-        "events": [
-            {"name": "page.saved", "subject": "page", "text": "A page was saved."},
-            {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
-        "notifications": {"shared": {"en": "{title} is shared with you",
-            "de": "{title} ist für dich freigegeben"}},
-        "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
-        "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]}}],
-        "config": {"instance": {
-            "limit": {"type": "integer", "default": "5"},
-            "label": {"type": "text"},
-            "token": {"type": "secret"}
-        }}
-    })
-}
-
 async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
     let digest = blake3::hash(guest()).to_hex().to_string();
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
@@ -245,7 +223,11 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
 async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
-        for (source, name) in [("notes", "page.saved"), ("platform", "person.removed")] {
+        for (source, name) in [
+            ("notes", "page.saved"),
+            ("platform", "person.removed"),
+            ("platform", "mail.changed"),
+        ] {
             let approved = subscription(artifact, source, name);
             plugins
                 .set_component_subscription(SCOPE, &approved, None)
@@ -297,7 +279,9 @@ impl Env {
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
+        let capabilities = Capabilities::new(cloud.db.clone())
+            .with_blobs(cloud.blobs.clone())
+            .with_mail(cloud.mail.clone());
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =
