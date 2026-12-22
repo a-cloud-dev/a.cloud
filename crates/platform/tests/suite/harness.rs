@@ -3,8 +3,8 @@ use acloud_core::testing::plugin_store as store;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::Capabilities;
 use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
+use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
     ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 7] = [
+pub const INTERFACES: [&str; 12] = [
     "identity",
     "authorization",
     "sql",
@@ -37,6 +37,11 @@ pub const INTERFACES: [&str; 7] = [
     "log",
     "events",
     "jobs",
+    "notifications",
+    "directory",
+    "search",
+    "live",
+    "blobs",
 ];
 
 pub fn database_url() -> String {
@@ -174,6 +179,8 @@ fn manifest() -> serde_json::Value {
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
+        "notifications": {"shared": {"en": "{title} is shared with you",
+            "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
             "roles": {"reader": ["read"]}}],
@@ -209,7 +216,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             },
             manifest: &manifest,
             imports: &[],
-            exports: &[],
+            exports: &["acloud:platform/search-source@1.0.0".to_owned()],
             migrations: &[],
             registry_id: None,
             actor: None,
@@ -259,6 +266,9 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");
+            if FREE_INTERFACES.contains(&capability.as_str()) {
+                continue;
+            }
             let grant = ComponentGrant {
                 scope: SCOPE,
                 plugin: &artifact.plugin,
@@ -287,7 +297,7 @@ impl Env {
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone());
+        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =

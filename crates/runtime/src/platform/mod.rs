@@ -1,4 +1,5 @@
 mod dispatch;
+mod handles;
 mod spec;
 
 use std::{sync::Arc, time::Duration};
@@ -12,6 +13,7 @@ use crate::{
 };
 
 pub(crate) use dispatch::dispatch;
+pub(crate) use handles::resource_type;
 pub(crate) use spec::check_imports;
 pub use spec::{PlatformInterface, WitError};
 

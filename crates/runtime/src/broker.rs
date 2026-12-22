@@ -128,6 +128,12 @@ impl HostPlugin for BrokerPlugin {
             }
             let mut linker = item.linker()?.instance(name)?;
             for (function, export) in instance.exports(&engine) {
+                if matches!(export.ty, ComponentItem::Resource(_))
+                    && kind == InterfaceKind::Platform
+                {
+                    let handle = platform::resource_type();
+                    linker.resource(function, handle, |_, _| Ok(()))?;
+                }
                 let ComponentItem::ComponentFunc(func) = export.ty else {
                     continue;
                 };

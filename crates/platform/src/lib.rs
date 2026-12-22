@@ -1,5 +1,10 @@
 mod access;
+mod blobs;
 mod convert;
+mod directory;
+mod live;
+mod notifications;
+mod search;
 mod session;
 mod sql;
 mod work;
@@ -15,7 +20,9 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
-pub const WIT: [(&str, &str); 9] = [
+pub use search::entry_page;
+
+pub const WIT: [(&str, &str); 14] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -25,6 +32,11 @@ pub const WIT: [(&str, &str); 9] = [
     ("log", include_str!("../wit/log.wit")),
     ("events", include_str!("../wit/events.wit")),
     ("jobs", include_str!("../wit/jobs.wit")),
+    ("notifications", include_str!("../wit/notifications.wit")),
+    ("directory", include_str!("../wit/directory.wit")),
+    ("search", include_str!("../wit/search.wit")),
+    ("live", include_str!("../wit/live.wit")),
+    ("blobs", include_str!("../wit/blobs.wit")),
 ];
 
 pub struct Platform {
@@ -47,6 +59,7 @@ impl Platform {
 fn fault(error: CapabilityError) -> Fault {
     match error {
         CapabilityError::Denied => Fault::new(FaultKind::Denied, ""),
+        CapabilityError::NotFound => Fault::new(FaultKind::NotFound, ""),
         CapabilityError::Invalid(message) => Fault::new(FaultKind::Invalid, message),
         CapabilityError::Conflict(message) => Fault::new(FaultKind::Conflict, message),
         CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),
