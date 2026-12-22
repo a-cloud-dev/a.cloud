@@ -1,10 +1,21 @@
 use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{plugin_api, plugin_files, plugin_pages, plugin_realm};
+use crate::http::handlers::{plugin_api, plugin_files, plugin_pages, plugin_realm, plugin_surface};
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_UPLOAD_MEGABYTES: usize = 64;
+
+pub fn stateless(route: &mut Router) {
+    route.get(
+        "/plugin-surface/{plugin}/{digest}/{surface}",
+        plugin_surface::document,
+    );
+    route.get(
+        "/plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+        plugin_surface::asset,
+    );
+}
 
 pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);

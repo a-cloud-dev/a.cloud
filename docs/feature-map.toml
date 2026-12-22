@@ -1871,6 +1871,24 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.surfaces"
+area = "plugins"
+title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
+status = "done"
+endpoints = [
+  "GET /plugin-surface/{plugin}/{digest}/{surface}",
+  "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+]
+tests = [
+  "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+  "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

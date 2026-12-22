@@ -1,0 +1,23 @@
+import { DATA_CHARS } from '@a-cloud/ui/contract'
+import type { Json } from '@a-cloud/ui/protocol'
+import * as v from 'valibot'
+import type { SurfaceFont, SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
+
+export type SurfaceStart = { data: Json; files: string[]; theme: SurfaceTheme; fonts: SurfaceFont[]; shortcuts: string[] }
+
+const json: v.GenericSchema<Json> = v.lazy(() => v.union([v.null(), v.boolean(), v.number(), v.string(), v.array(json), v.record(v.string(), json)]))
+const bounded = v.pipe(json, v.check((value) => JSON.stringify(value).length <= DATA_CHARS, 'too much data'))
+const name = v.pipe(v.string(), v.minLength(1), v.maxLength(200))
+const id = v.pipe(v.number(), v.safeInteger())
+
+export const frameMessage = v.variant('t', [
+  v.strictObject({ t: v.literal('ready') }),
+  v.strictObject({ t: v.literal('painted') }),
+  v.strictObject({ t: v.literal('error'), message: v.pipe(v.string(), v.maxLength(2000)) }),
+  v.strictObject({ t: v.literal('send'), type: name, data: bounded }),
+  v.strictObject({ t: v.literal('shortcut'), key: name, meta: v.boolean(), ctrl: v.boolean() }),
+  v.strictObject({ t: v.literal('read'), id, name }),
+  v.strictObject({ t: v.literal('upload'), id, name, blob: v.instance(Blob) }),
+])
+
+export type FrameMessage = v.InferOutput<typeof frameMessage>

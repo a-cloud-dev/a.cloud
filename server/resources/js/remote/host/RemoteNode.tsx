@@ -22,6 +22,7 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import type { Session } from './session.ts'
+import { RemoteSurface } from './surface.tsx'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 
@@ -203,6 +204,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'Board':
       return <BoardPart session={session} node={node} />
+    case 'Surface':
+      return <RemoteSurface session={session} id={id} props={node.props} />
     case 'FileField':
     case 'Image':
     case 'FileLink':

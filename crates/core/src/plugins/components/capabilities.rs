@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 13] = [
+pub(super) const CAPABILITIES: [Capability; 14] = [
     declared(
         "http",
         (
@@ -154,6 +154,17 @@ pub(super) const CAPABILITIES: [Capability; 13] = [
         (
             "Eigene Dateien aufbewahren",
             "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
+        ),
+    ),
+    declared(
+        "acloud:surface",
+        (
+            "Draw its own view",
+            "It can show and change what you open in it. A browser cannot fully stop such a view from contacting other servers",
+        ),
+        (
+            "Eine eigene Ansicht zeichnen",
+            "Sie zeigt und ändert, was du darin öffnest. Ein Browser kann nicht vollständig verhindern, dass so eine Ansicht andere Server kontaktiert",
         ),
     ),
 ];

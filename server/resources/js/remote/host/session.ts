@@ -7,9 +7,10 @@ import { readRemembered, writeRemembered } from '@/http/pluginState'
 import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
+import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
 
-export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null }
+export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 export type State = { tree: Tree; ack: number; failure: string | null }
 
@@ -38,6 +39,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
   let busy = false
+  const surfaces = createSurfaceRoutes()
 
   const set = (changes: Partial<State>) => {
     state = { ...state, ...changes }
@@ -157,6 +159,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
       remember(message.key, message.value)
+    } else if (message.t === 'surface' && message.i === instance) {
+      surfaces.send(message.node, message.type, message.data)
     }
   }
 
@@ -182,6 +186,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     state: () => state,
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
+    surface: surfaces.attach,
     file: (key: string): string | undefined => {
       const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined
       return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
@@ -190,6 +195,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     mount: (next: Shown) => {
       shown = next
       instance += 1
+      surfaces.clear()
       set({ tree: emptyTree, failure: null })
       if (ready) mountRealm()
       else boot()
@@ -207,6 +213,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     retry: () => {
       stop()
       instance += 1
+      surfaces.clear()
       set({ tree: emptyTree, failure: null })
       boot()
     },
@@ -220,7 +227,7 @@ const sessions = new Map<string, Session>()
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
-  if (existing && existing.plugin.digest === plugin.digest) return existing
+  if (existing && existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) return existing
   existing?.destroy()
   const created = createSession(plugin, load)
   sessions.set(plugin.id, created)

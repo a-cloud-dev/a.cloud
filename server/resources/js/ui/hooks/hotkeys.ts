@@ -25,6 +25,14 @@ export function useHotkeyList(): readonly Hotkey[] {
   )
 }
 
+export function globalKeys(): string[] {
+  return registry.flatMap(({ keys, global }) => (global && keys.startsWith('mod+') ? [keys.slice('mod+'.length)] : []))
+}
+
+export function runGlobalKey(key: string): void {
+  registry.find((hotkey) => hotkey.global && hotkey.keys === `mod+${key}`)?.run()
+}
+
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>
 
 export function matches(keys: string, event: KeyPress): boolean {

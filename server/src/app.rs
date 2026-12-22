@@ -32,6 +32,7 @@ pub fn configure() -> ApplicationBuilder {
                 .routes(routes::nextcloud::routes)
                 .routes(routes::discovery::routes)
                 .routes(routes::identity::stateless)
+                .routes(routes::plugins::stateless)
                 .routes(routes::rtc::routes)
                 .health("/up");
         })
