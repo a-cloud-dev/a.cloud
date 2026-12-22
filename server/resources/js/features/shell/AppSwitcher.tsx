@@ -23,12 +23,7 @@ export function AppSwitcher({ apps, current, counts = {} }: Props) {
       align="end"
       size="menu"
       label={t('app.switcher')}
-      trigger={
-        <span className="relative inline-flex">
-          <IconButton icon={LayoutGridIcon} label={t('app.switcher')} tipAlign="end" />
-          {anyUnread ? <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
-        </span>
-      }
+      trigger={<IconButton icon={LayoutGridIcon} label={t('app.switcher')} tipAlign="end" dot={anyUnread} />}
     >
         <ul aria-label={t('app.switcher')} className="grid grid-cols-3 gap-1">
           {apps.map((app) => (

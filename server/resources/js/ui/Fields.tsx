@@ -89,16 +89,20 @@ export function SelectField({ label, children, value, defaultValue, name, disabl
   const [picked, setOwn] = useState<string | null>(null)
   const own = picked ?? (defaultValue === undefined ? (choices[0]?.value ?? '') : String(defaultValue))
   const current = value === undefined ? own : String(value)
+  const labelId = useId()
+  const valueId = useId()
   const shown = choices.find((choice) => choice.value === current)
   return (
     <div data-slot="field" className="flex w-full flex-col gap-1 [&>[data-slot=menu-trigger]]:w-full">
-      <span className={labelClass}>{label}</span>
+      <span id={labelId} className={labelClass}>
+        {label}
+      </span>
       {name ? <input type="hidden" name={name} value={current} /> : null}
       <Menu
         restoreFocus={false}
         trigger={
-          <button type="button" disabled={disabled} aria-label={label} aria-haspopup="listbox" className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
-            <span className="min-w-0 truncate">{shown?.label ?? ' '}</span>
+          <button type="button" disabled={disabled} aria-labelledby={`${labelId} ${valueId}`} className={cn(inputClass, 'cursor-pointer items-center justify-between gap-2 text-left hover:bg-sidebar')}>
+            <span id={valueId} className="min-w-0 truncate">{shown?.label ?? ' '}</span>
             <Icon icon={ChevronDownIcon} size={16} className="text-muted-foreground" />
           </button>
         }

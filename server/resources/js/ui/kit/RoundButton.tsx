@@ -17,7 +17,7 @@ const TONES: Record<Tone, string> = {
   neutral: 'bg-muted text-foreground hover:bg-accent',
   active: 'bg-selected text-selected-foreground',
   alert: 'bg-destructive/15 text-destructive',
-  danger: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+  danger: 'bg-destructive text-destructive-foreground hover:bg-destructive-hover',
 }
 
 export const RoundButton = forwardRef<HTMLButtonElement, Props>(function RoundButton({ icon, label, tone = 'neutral', wide, pressed, type = 'button', className, ...rest }, ref) {

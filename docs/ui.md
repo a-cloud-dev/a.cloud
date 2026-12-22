@@ -10,7 +10,7 @@ They live in `server/resources/css/tokens.css`, with light and dark mode via `.d
 | --- | --- |
 | Surfaces | background `#fff`, sidebar `#fbfbfa`, muted `#f4f4f2`, hover `#efefed` |
 | Lines | border `#e9e9e7`, input `#dcdcd8` |
-| Text | foreground `#1f2023`, muted `#5f6168`, subtle `#8b8d93` |
+| Text | foreground `#1f2023`, muted `#484a50`, subtle `#686a71` |
 | Accent | primary `#5e6ad2`, only for the primary action, focus and selection |
 | Signals | ten `signal-*` colours for status, type, priority, labels (8), avatars and app icons |
 | Radius | 4 (chips), 6 (controls, cards), 8 (dialogs, menus) |

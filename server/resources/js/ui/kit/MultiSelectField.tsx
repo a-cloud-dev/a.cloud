@@ -28,12 +28,12 @@ export function MultiSelectField({ label, hideLabel, options, value, onChange, n
           <button
             type="button"
             disabled={disabled}
-            aria-labelledby={labelId}
+            aria-labelledby={`${labelId} ${labelId}-value`}
             aria-haspopup="listbox"
             aria-expanded={open}
             className="flex min-h-control w-full cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-2 py-1 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+            <span id={`${labelId}-value`} className="flex min-w-0 flex-1 flex-wrap gap-1">
               {selected.map((option) => (
                 <span key={option.id} className="rounded-sm border border-border bg-muted px-1.5 text-sm">{option.label}</span>
               ))}

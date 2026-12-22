@@ -130,10 +130,8 @@ type MenuProps = {
 export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true }: MenuProps) {
   return (
     <DropdownPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
-      <DropdownPrimitive.Trigger asChild>
-        <span data-slot="menu-trigger" className="inline-flex">
-          {trigger}
-        </span>
+      <DropdownPrimitive.Trigger asChild data-slot="menu-trigger">
+        {trigger}
       </DropdownPrimitive.Trigger>
       <DropdownPrimitive.Portal>
         <DropdownPrimitive.Content

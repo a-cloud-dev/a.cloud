@@ -71,12 +71,7 @@ export function Notifications() {
       size="panel"
       flush
       label={t('shell.notifications')}
-      trigger={
-        <span className="relative inline-flex">
-          <IconButton icon={BellIcon} label={label} />
-          {unread > 0 ? <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
-        </span>
-      }
+      trigger={<IconButton icon={BellIcon} label={label} dot={unread > 0} />}
     >
         <div className="flex h-row items-center justify-between border-b border-border pr-1 pl-3">
           <h2 className="text-sm font-semibold">{t('shell.notifications')}</h2>

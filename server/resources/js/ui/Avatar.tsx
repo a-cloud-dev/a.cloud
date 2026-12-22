@@ -1,5 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
-import { AVATAR_SIGNALS, SIGNAL_BG, signalOf } from './theme/signal'
+import { AVATAR_SIGNALS, AVATAR_BG, signalOf } from './theme/signal'
 import { cn } from './shadcn/utils'
 
 export function initialsOf(name: string): string {
@@ -18,10 +18,11 @@ export function Avatar({ name, size = 32, label, src }: Props) {
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white select-none', src ? 'bg-muted' : SIGNAL_BG[signalOf(name, AVATAR_SIGNALS)])}
+      data-initials={src ? undefined : initialsOf(name)}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold select-none before:content-[attr(data-initials)]', src ? 'bg-muted' : AVATAR_BG[signalOf(name, AVATAR_SIGNALS)])}
       style={{ width: size, height: size, fontSize: Math.max(Math.round(size * 0.4), 8) }}
     >
-      {src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full rounded-full object-cover" /> : initialsOf(name)}
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" className="size-full rounded-full object-cover" /> : null}
     </span>
   )
 }
