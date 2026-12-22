@@ -95,6 +95,13 @@ fn multi_page_ocr_keeps_source_and_pixels_and_rejects_bad_page_tickets()
     assert_eq!(result.result["words"], 4);
     assert_eq!(pdf.save("pdf")?, before);
     let saved = STANDARD.decode(result.result["bytes"].as_str().ok_or("missing copy")?)?;
+    copy_keeps_pixels_and_gains_text(source, saved)
+}
+
+fn copy_keeps_pixels_and_gains_text(
+    source: Arc<Vec<u8>>,
+    saved: Vec<u8>,
+) -> Result<(), Box<dyn Error>> {
     let mut verify = Session::new();
     let original = verify.open_new("source.pdf", source)?;
     let copy = verify.open_new("copy.pdf", Arc::new(saved))?;
