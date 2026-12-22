@@ -79,8 +79,8 @@ export function PageViewport({ session, scroller, inputRef, box, zoom, readOnly,
       data-testid="engine-content"
       className="relative"
       style={{ width: layout.width, height: layout.height }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented || !showSelectionBar) return
+      onKeyDownCapture={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing || !showSelectionBar) return
         event.preventDefault()
         event.stopPropagation()
         setDismissedSelection(selectionKey)

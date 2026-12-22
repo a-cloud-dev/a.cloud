@@ -123,6 +123,11 @@ test.describe.serial('the editor on the document engine', () => {
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('Shift+ArrowRight')
     await expect(miniToolbar).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(miniToolbar).toHaveCount(0)
+    await expect(selection).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('engine-selection')).toHaveCount(0)
   })
 
   test('drag selects text, copy gives text and html, cut removes it and paste inserts text and html', async ({ page }) => {
