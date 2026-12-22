@@ -26,7 +26,7 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 | `search` | `about` decides who may find an entry. After an index is lost, the platform reads everything again through `search-source` |
 | `live` | Says that something changed. Open pages load again with their own rights |
 | `http-client` | Hosts stand in the grant. A header can name a secret, its value never reaches the plugin. Large answers arrive as a blob |
-| `secrets` | Can be set, used and removed, never read |
+| `secrets` | Can be set, used and removed, never read. `set` names the host the value may be sent to, one of `capabilities.http`; setting again replaces value and host together. Stored sealed per plugin and tenant; names are a-z 0-9 `_ - . :` up to 64, a value is one line up to 4096 bytes, 200 per plugin and tenant. `set` and `remove` belong to the transaction of the plugin |
 | `directory` | Finds only people and groups the current person may see |
 | `acloud:page` | `input` and `props` are JSON. `only` names the props an Inertia partial reload asks for. The platform makes the Inertia answer, a plugin never writes its headers. `invalid` names fields with their message, the field `""` is the form as a whole. `done` answers without loading anything again, `data` returns a value to the caller |
 | Files on a page | `visit.files` are finished uploads; the bytes never pass through the plugin. A component names a file by its `key` in `page.files`; the platform serves it to this viewer only, with safe headers and for a limited time |

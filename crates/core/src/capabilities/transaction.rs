@@ -163,6 +163,32 @@ impl PlatformTransaction {
         self.emit(effect).await
     }
 
+    pub async fn set_secret(
+        &mut self,
+        name: &str,
+        value: &str,
+        host: &str,
+    ) -> CapabilityResult<()> {
+        let pending = self.effects.len();
+        let effect = self
+            .capabilities
+            .sealed_secret(&self.invocation, (name, value, host), pending)
+            .await?;
+        self.emit(effect).await
+    }
+
+    pub async fn remove_secret(&mut self, name: &str) -> CapabilityResult<()> {
+        self.emit(super::secrets::removal(name)?).await
+    }
+
+    pub async fn has_secret(&mut self, name: &str) -> CapabilityResult<bool> {
+        let pending = self.effects.iter().rev();
+        match pending.filter_map(|one| one.secret_state(name)).next() {
+            Some(state) => Ok(state),
+            None => self.capabilities.has_secret(&self.invocation, name).await,
+        }
+    }
+
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(changed_effect(kind, id)?).await
     }

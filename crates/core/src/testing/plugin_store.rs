@@ -171,3 +171,11 @@ pub async fn resource_number<'e>(
     .await?;
     Ok(number)
 }
+
+pub async fn secret_rows<'e>(db: impl PgExecutor<'e>) -> Result<Vec<(String, String)>> {
+    Ok(
+        sqlx::query_as("SELECT sealed, host FROM plugin_secrets ORDER BY name")
+            .fetch_all(db)
+            .await?,
+    )
+}

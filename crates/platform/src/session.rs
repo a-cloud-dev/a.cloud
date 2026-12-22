@@ -3,7 +3,7 @@ use acloud_runtime::{Fault, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
 use crate::{
-    access, blobs::Blobs, convert::malformed, directory, live, notifications, search, sql,
+    access, blobs::Blobs, convert::malformed, directory, live, notifications, search, secrets, sql,
     unavailable, work,
 };
 
@@ -66,6 +66,7 @@ impl PlatformSession for Session {
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "directory" => directory::call(capabilities, invocation, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
+            "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
             "blobs" => {
                 let transaction = &mut ready.transaction;

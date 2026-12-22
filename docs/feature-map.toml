@@ -1928,3 +1928,19 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "plugins.secrets"
+area = "plugins"
+title = "An app keeps passwords and access keys encrypted, can use them only for the address they belong to and can never read them; an administrator allows this first"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/secrets.rs::a_secret_is_set_seen_and_removed_but_belongs_to_one_plugin_and_tenant",
+  "crates/platform/tests/suite/secrets.rs::the_value_is_stored_sealed_and_is_given_only_for_its_host",
+  "crates/platform/tests/suite/secrets.rs::hosts_the_plugin_does_not_declare_and_bad_input_are_refused",
+  "crates/platform/tests/suite/secrets.rs::a_secret_follows_the_transaction_of_the_plugin",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Keep passwords and access keys"

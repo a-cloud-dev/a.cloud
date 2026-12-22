@@ -28,8 +28,9 @@ use crate::guest::guest;
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
+pub const HOSTS: [&str; 2] = ["api.example.test", "other.example.test"];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 12] = [
+pub const INTERFACES: [&str; 13] = [
     "identity",
     "authorization",
     "sql",
@@ -42,6 +43,7 @@ pub const INTERFACES: [&str; 12] = [
     "search",
     "live",
     "blobs",
+    "secrets",
 ];
 
 pub fn database_url() -> String {
@@ -173,7 +175,7 @@ fn manifest() -> serde_json::Value {
         .map(|name| format!("acloud:platform/{name}"))
         .collect();
     json!({
-        "capabilities": {"scopes": scopes},
+        "capabilities": {"scopes": scopes, "http": HOSTS},
         "subscriptions": [{"source": "notes", "name": "page.saved"},
             {"source": "platform", "name": "person.removed"}],
         "events": [
@@ -297,7 +299,9 @@ impl Env {
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
+        let capabilities = Capabilities::new(cloud.db.clone())
+            .with_blobs(cloud.blobs.clone())
+            .with_vault(Arc::new(TestVault));
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =
