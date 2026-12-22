@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::catalog::{Offered, manifest_of};
 use super::events;
 use super::package::Package;
+use super::turned_off;
 use super::views::{declared, described};
 
 pub(crate) struct Wiring<'a> {
@@ -61,6 +62,11 @@ pub(crate) async fn offer(
     let before = installed.and_then(manifest_of).map(|m| declared(&m));
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
+    let refused = cloud
+        .plugins
+        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
     let component = &package.component;
     let mut connections = Vec::new();
@@ -161,6 +167,10 @@ pub(crate) async fn connect(
         })
         .collect();
     let is_installed = order.iter().any(|member| member.plugin == wiring.plugin);
+    let refused = cloud
+        .plugins
+        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .await?;
     let mut connected = Connected {
         connections: Vec::new(),
         choices: Vec::new(),
@@ -179,6 +189,7 @@ pub(crate) async fn connect(
     for edge in edges.iter().filter(|edge| edge.provider == wiring.plugin) {
         wire_consumer(&mut connected, wiring, edge, &members);
     }
+    turned_off::mark_connections(&refused, &mut connected);
     Ok(connected)
 }
 
@@ -207,6 +218,7 @@ fn wire_import(
     let connect = |(provider, export): (&InstalledComponent, &String)| StoreConnectionView {
         name: name_of(&provider.manifest, &provider.plugin),
         is_new: is_installed && !previously(provider),
+        is_turned_off: false,
         edge: ComponentEdgeView {
             consumer: wiring.plugin.to_owned(),
             consumer_digest: wiring.digest.to_owned(),
@@ -263,6 +275,7 @@ fn wire_consumer(
     connected.connections.push(StoreConnectionView {
         name,
         is_new: false,
+        is_turned_off: false,
         edge: ComponentEdgeView {
             consumer: edge.consumer.clone(),
             consumer_digest: edge.consumer_digest.clone(),

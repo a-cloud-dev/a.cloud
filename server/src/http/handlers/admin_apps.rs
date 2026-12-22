@@ -19,7 +19,7 @@ use crate::http::handlers::store_install::{
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::{events, offer, views};
+use crate::services::store::{events, offer, turned_off, views};
 use crate::support::Account;
 
 #[laravel::input]
@@ -60,14 +60,23 @@ pub async fn show(
     };
     let versions = versions(&cloud, &id, &found.language).await?;
     let subscriptions = events::installed(&cloud, &id, &found.language).await?;
+    let refused = cloud
+        .plugins
+        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    let mut permissions = views::described(permissions_of(entry, record.as_ref()), &found.language);
+    turned_off::mark(&refused, &id, &mut permissions);
+    let turned_off =
+        turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
         installed_version: record
             .as_ref()
             .map_or_else(|| card.version.clone(), |found| found.version.clone()),
         card,
-        permissions: views::described(permissions_of(entry, record.as_ref()), &found.language),
+        permissions,
         subscriptions,
+        turned_off,
         versions,
         revision: cloud
             .plugins

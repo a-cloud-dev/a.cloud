@@ -14,7 +14,7 @@ export type AddressBookView = { id: string, name: string, isDefault: boolean, ow
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, versions: Array<AdminAppVersionView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, versions: Array<AdminAppVersionView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
@@ -980,7 +980,7 @@ export type StoreChoice = { interface: string, provider: string, };
 
 export type StoreChoiceView = { interface: string, required: boolean, candidates: Array<StoreConnectionView>, };
 
-export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, };
+export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
 export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
 
@@ -988,9 +988,13 @@ export type StorePageView = { section: StoreSection, category: string | null, qu
 
 export type StorePermission = { capability: string, resource: string | null, };
 
-export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, };
+export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, isTurnedOff: boolean, };
 
 export type StorePictureView = { url: string, alt: string, };
+
+export type StoreRefusal = { kind: StoreRefusalKind, subject: string, object: string, };
+
+export type StoreRefusalKind = "permission" | "connection" | "event";
 
 export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
 
@@ -998,7 +1002,9 @@ export type StoreSection = "discover" | "installed" | "updates";
 
 export type StoreSubscription = { consumer: string, consumerDigest: string, source: string, name: string, };
 
-export type StoreSubscriptionView = { subscription: StoreSubscription, title: string, hint: string, isNew: boolean, isAvailable: boolean, isAllowed: boolean, };
+export type StoreSubscriptionView = { subscription: StoreSubscription, title: string, hint: string, isNew: boolean, isAvailable: boolean, isTurnedOff: boolean, };
+
+export type StoreTurnedOff = { refusal: StoreRefusal, name: string, };
 
 export type SubmitOp = { clientOpId: string, baseSeq: number, command: string, params: unknown, };
 

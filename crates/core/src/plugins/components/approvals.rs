@@ -6,6 +6,7 @@ use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
+use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ComponentEdge;
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
@@ -27,19 +28,22 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(scope)?;
-        let mut tx = self.db.begin().await?;
+        let mut tx = crate::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, scope).await?;
         sqlx::query("SELECT id FROM plugins WHERE id IN ($1, $2) ORDER BY id FOR SHARE")
             .bind(&edge.consumer)
             .bind(&edge.provider)
             .fetch_all(&mut *tx)
             .await?;
+        let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
+        decide(&mut tx, scope, &refusal, approved).await?;
         let statement = if approved { INSERT } else { DELETE };
         let changed = run(&mut tx, statement, scope, edge).await? != 0;
         if !changed {
             if approved && !exists(&mut tx, scope, edge).await? {
                 return Err(ComponentError::NotDeclared);
             }
+            tx.commit().await?;
             return Ok(());
         }
         bump_revision(&mut tx, scope).await?;

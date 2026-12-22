@@ -10,6 +10,7 @@ use super::generations::{
     load_graph, lock_artifacts, lock_scope,
 };
 use super::held::Held;
+use super::refusals;
 use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 use super::subscriptions::{ComponentSubscription, declared_subscriptions};
 
@@ -66,7 +67,8 @@ impl Plugins {
         let held = Held::load(&mut connection, scope, active).await?;
         let found = load_candidates(&mut connection, scope, artifacts).await?;
         let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
-        let graph = resolve_keeping(&found.components, &approved, &held)?;
+        let refused = refusals::load(&mut connection, scope).await?;
+        let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
         let subscriptions = declared_subscriptions(&mut connection, scope, artifacts).await?;
         Ok(ComponentPlan {
             revision,
@@ -158,7 +160,8 @@ pub(super) async fn apply(
         })
         .cloned()
         .collect();
-    let graph = resolve_keeping(&found.components, &approved, &held)?;
+    let refused = refusals::load(tx, activation.scope).await?;
+    let graph = resolve_keeping(&found.components, &approved, &held, &refused)?;
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }

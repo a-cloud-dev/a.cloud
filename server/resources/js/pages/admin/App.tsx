@@ -1,8 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import type { AdminAppView, StoreSubscription } from '@/types/api'
+import type { AdminAppView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppMark, appHref, AppVersions, PermissionList } from '@/features/store/light'
+import { AppMark, appHref, AppVersions, PermissionList, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/AppHeader'
@@ -16,13 +16,9 @@ import { TabLinks } from '@/ui/kit/TabLinks'
 
 type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
 
-function allow(subscription: StoreSubscription) {
-  router.put('/admin/plugins/components/subscriptions', { ...subscription, approved: true }, { preserveScroll: true })
-}
-
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: !app.card.isBuiltin, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} onAllow={allow} /> },
+    { id: 'permissions', label: 'store.permissions', shown: !app.card.isBuiltin, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
   return all.filter((tab) => tab.shown)
@@ -75,6 +71,7 @@ export default function App({ app }: { app: AdminAppView }) {
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
+        <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} />
         {app.card.state === 'update' ? (
           <Callout title={t('store.available', { version: app.card.version })}>
             <Button variant="filled" href={`${appHref(id)}?install=true`}>

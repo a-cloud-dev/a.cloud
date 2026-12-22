@@ -6,6 +6,7 @@ use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
+use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
 
 const PLATFORM_EVENTS: [(&str, &str, &str); 2] = [
@@ -97,6 +98,12 @@ impl Plugins {
         check_scope(scope)?;
         let mut tx = crate::transactions::begin(&self.db).await?;
         lock_scope(&mut tx, scope).await?;
+        let refusal = ComponentRefusal::event(
+            &subscription.consumer,
+            &subscription.source,
+            &subscription.name,
+        );
+        decide(&mut tx, scope, &refusal, subscription.approved).await?;
         if change_on(&mut tx, scope, subscription, actor).await? {
             bump_revision(&mut tx, scope).await?;
         }

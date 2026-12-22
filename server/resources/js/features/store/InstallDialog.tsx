@@ -9,6 +9,7 @@ import { RadioList } from '@/ui/RadioList'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { install, isReady, type Picks } from './install'
 import { PermissionList } from './PermissionList'
+import { StaysOff } from './TurnedOff'
 
 function actionKey(offer: StoreOfferView, isUpdate: boolean) {
   if (isUpdate) return offer.turnsOn ? 'store.updateOn' : 'store.update'
@@ -60,9 +61,10 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
         <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
           {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}
           <PermissionList entries={offer.permissions} events={offer.subscriptions} />
-          {offer.connections.length === 0 ? null : (
+          <StaysOff app={name} offer={offer} />
+          {offer.connections.every((view) => view.isTurnedOff) ? null : (
             <List label={t('store.connects')}>
-              {offer.connections.map((view) => (
+              {offer.connections.filter((view) => !view.isTurnedOff).map((view) => (
                 <Item key={`${view.edge.consumer} ${view.edge.interface} ${view.edge.provider}`} title={view.name} description={t('store.connects')} trailing={view.isNew ? <StatusChip label={t('store.new')} tone="warning" /> : undefined} />
               ))}
             </List>

@@ -67,14 +67,20 @@ pub(crate) async fn offered(
             && !sent_before.contains(&one.name);
         one.consumer == plugin || is_newly_sent
     });
+    let refused = cloud
+        .plugins
+        .component_refusals(DEFAULT_COMPONENT_SCOPE)
+        .await?;
     let mut views = Vec::new();
     for one in shown {
+        let is_turned_off = refused.event(&one.consumer, &one.source, &one.name);
         let is_own = one.consumer == plugin;
         let was_heard =
             held.contains(&(one.consumer.clone(), one.source.clone(), one.name.clone()));
         let is_new = !was_heard && (is_update || !is_own);
         let mut view = view(cloud, one, Some(&package.manifest), language).await?;
-        view.is_new = is_new;
+        view.is_new = is_new && !is_turned_off;
+        view.is_turned_off = is_turned_off;
         views.push(view);
     }
     views.sort_by_key(|view| !view.is_new);
@@ -96,7 +102,10 @@ pub(crate) async fn installed(
         .await?;
     let mut views = Vec::new();
     for one in found.into_iter().filter(|one| one.consumer == plugin) {
-        views.push(view(cloud, one, None, language).await?);
+        let is_turned_off = !one.approved && !one.undeclared;
+        let mut found = view(cloud, one, None, language).await?;
+        found.is_turned_off = is_turned_off;
+        views.push(found);
     }
     Ok(views)
 }
@@ -201,7 +210,7 @@ async fn view(
         hint,
         is_new: false,
         is_available: !one.undeclared,
-        is_allowed: one.approved,
+        is_turned_off: false,
     })
 }
 

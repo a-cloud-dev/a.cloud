@@ -147,7 +147,12 @@ impl Runtime {
                 return Err(incompatible(format!("{} appears twice", artifact.plugin)));
             }
         }
-        let data = Arc::new(GenerationData::link(spec.id.clone(), members, spec.edges)?);
+        let data = Arc::new(GenerationData::link(
+            spec.id.clone(),
+            members,
+            spec.edges,
+            &spec.unbound,
+        )?);
         let mut generations = self.generations();
         if generations.contains_key(&spec.id) {
             return Err(incompatible(format!("generation {} exists", spec.id)));

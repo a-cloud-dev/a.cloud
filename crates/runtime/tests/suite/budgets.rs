@@ -92,6 +92,7 @@ async fn run(limits: Limits, hops: usize, queries: u32) -> acloud_runtime::Resul
         id: GenerationId::new("g"),
         artifacts: vec![artifact("a", &front), artifact("b", &back)],
         edges: vec![edge],
+        unbound: Vec::new(),
     };
     runtime.prepare(spec).await.unwrap();
     let request = call("g", "a", "front", queries);

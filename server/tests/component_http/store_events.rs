@@ -223,10 +223,35 @@ async fn a_revoked_event_blocks_nothing_and_is_not_delivered() {
     assert_eq!(heard_after_ticks(&world).await, 0);
     let path = format!("/admin/apps/{LISTENER}");
     let found = world.page(&path, "admin/App", "app").await;
-    assert_eq!(found["subscriptions"][0]["isAllowed"], false);
+    assert_eq!(found["subscriptions"][0]["isTurnedOff"], true);
 
     allow(&world, shown, true).await;
     assert_eq!(heard_after_ticks(&world).await, 0);
     assert_hears_a_removal(&world, "heard", 1).await;
     assert_eq!(heard_after_ticks(&world).await, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn a_revoked_event_stays_off_through_an_update_until_allowed() {
+    let (world, shelf) = stocked(&[listener("1.0.0", REMOVALS)]).await;
+    let offer = world.offer(LISTENER).await;
+    world.take_offer(LISTENER).await;
+    allow(&world, only(&offer), false).await;
+
+    shelf.publish(&[listener("2.0.0", REMOVALS)]);
+    world.sync().await;
+    let update = world.offer(LISTENER).await;
+    assert_eq!(only(&update)["isTurnedOff"], true);
+    assert_eq!(only(&update)["isNew"], false);
+    world.take_offer(LISTENER).await;
+    remove_somebody(&world, "unheard").await;
+    assert_eq!(heard_after_ticks(&world).await, 0);
+
+    let path = format!("/admin/apps/{LISTENER}");
+    let found = world.page(&path, "admin/App", "app").await;
+    let refusal = found["turnedOff"][0]["refusal"].clone();
+    let allow_path = format!("{path}/allow");
+    let (status, body) = world.admin_send("POST", &allow_path, refusal).await;
+    assert_eq!(status, 302, "{body}");
+    assert_hears_a_removal(&world, "heard", 1).await;
 }

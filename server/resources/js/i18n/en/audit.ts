@@ -295,4 +295,6 @@ export const enAudit = {
   'audit.sentence.admin.mail.relay_remove': '{actor} removed the mail relay',
   'audit.action.admin.plugin.subscription': 'Allowed or disallowed an event',
   'audit.sentence.admin.plugin.subscription': '{actor} allowed or disallowed an event of a plugin',
+  'audit.action.admin.app.allow': 'Allowed something that was turned off',
+  'audit.sentence.admin.app.allow': '{actor} allowed something again that was turned off for an app',
 } as const

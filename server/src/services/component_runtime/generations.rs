@@ -209,6 +209,11 @@ impl Engine {
                 id: id.clone(),
                 artifacts: self.artifacts(&graph.order, unstored).await?,
                 edges: graph.edges.iter().map(edge).collect(),
+                unbound: graph
+                    .unbound
+                    .iter()
+                    .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
+                    .collect(),
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
