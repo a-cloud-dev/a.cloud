@@ -14,6 +14,7 @@ mod headers;
 mod install;
 mod platform;
 mod wire;
+mod work;
 
 pub(crate) use authority::PROVIDER_OFF;
 use engine::Engine;

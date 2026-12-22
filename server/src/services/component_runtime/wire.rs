@@ -26,11 +26,23 @@ pub(super) fn request_value(request: HttpRequest) -> Val {
         ("path", Val::String(request.path)),
         ("query", Val::String(request.query)),
         ("headers", Val::List(headers.collect())),
-        (
-            "body",
-            Val::List(request.body.iter().map(|byte| Val::U8(*byte)).collect()),
-        ),
+        ("body", bytes_content(&request.body)),
     ])
+}
+
+fn bytes_content(body: &[u8]) -> Val {
+    let bytes = body.iter().map(|byte| Val::U8(*byte)).collect();
+    Val::Variant("bytes".to_owned(), Some(Box::new(Val::List(bytes))))
+}
+
+fn answered_bytes(body: Val) -> Option<Vec<u8>> {
+    let Val::Variant(case, Some(payload)) = body else {
+        return None;
+    };
+    let (true, Val::List(bytes)) = (case == "bytes", *payload) else {
+        return None;
+    };
+    bytes.into_iter().map(byte).collect()
 }
 
 pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
@@ -38,7 +50,7 @@ pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
         return None;
     };
     let mut fields = fields.into_iter();
-    let (Val::U16(status), Val::List(headers), Val::List(body)) = (
+    let (Val::U16(status), Val::List(headers), body) = (
         field(&mut fields, "status")?,
         field(&mut fields, "headers")?,
         field(&mut fields, "body")?,
@@ -48,7 +60,7 @@ pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
     Some(HttpReply {
         status,
         headers: headers.into_iter().map(header).collect::<Option<_>>()?,
-        body: body.into_iter().map(byte).collect::<Option<_>>()?,
+        body: answered_bytes(body)?,
     })
 }
 

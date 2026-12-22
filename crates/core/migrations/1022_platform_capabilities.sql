@@ -124,3 +124,99 @@ CREATE TABLE plugin_component_migrations (
     FOREIGN KEY (plugin_id, digest)
         REFERENCES plugin_component_artifacts (plugin_id, digest) ON DELETE CASCADE
 );
+
+CREATE TABLE plugin_work (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    scope text NOT NULL,
+    tenant text NOT NULL,
+    plugin_id text NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('published', 'event', 'job')),
+    name text NOT NULL CHECK (name ~ '^[a-z0-9._-]{1,64}$'),
+    job_key text CHECK (length(job_key) <= 200),
+    payload jsonb NOT NULL,
+    run_at bigint NOT NULL,
+    attempts int NOT NULL DEFAULT 0,
+    claimed_until bigint,
+    failed_at bigint,
+    error text CHECK (length(error) <= 2000),
+    created_at bigint NOT NULL
+);
+
+CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugin_id, name, job_key)
+    WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL;
+CREATE INDEX plugin_work_due ON plugin_work (run_at) WHERE failed_at IS NULL;
+CREATE INDEX plugin_work_plugin ON plugin_work (plugin_id);
+
+CREATE TABLE plugin_component_subscriptions (
+    scope text NOT NULL REFERENCES plugin_component_scopes ON DELETE CASCADE,
+    consumer text NOT NULL,
+    consumer_digest text NOT NULL,
+    source text NOT NULL,
+    name text NOT NULL,
+    PRIMARY KEY (scope, consumer, consumer_digest, source, name),
+    FOREIGN KEY (consumer, consumer_digest)
+        REFERENCES plugin_component_artifacts(plugin_id, digest) ON DELETE CASCADE
+);
+
+CREATE TABLE plugin_job_schedules (
+    scope text NOT NULL REFERENCES plugin_component_scopes ON DELETE CASCADE,
+    plugin_id text NOT NULL,
+    name text NOT NULL,
+    schedule text NOT NULL,
+    next_at bigint NOT NULL,
+    PRIMARY KEY (scope, plugin_id, name)
+);
+
+CREATE FUNCTION acloud_plugin_host.put(of_plugin text, of_tenant text, of_scope text, effects jsonb)
+    RETURNS void LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    effect jsonb;
+    micros bigint := (extract(epoch FROM clock_timestamp()) * 1000000)::bigint;
+BEGIN
+    FOR effect IN SELECT value FROM jsonb_array_elements(effects) LOOP
+        IF effect ->> 'kind' = 'cancel' THEN
+            DELETE FROM public.plugin_work
+            WHERE scope = of_scope AND tenant = of_tenant AND plugin_id = of_plugin
+              AND kind = 'job' AND name = effect ->> 'name' AND job_key = effect ->> 'key'
+              AND claimed_until IS NULL;
+        ELSE
+            INSERT INTO public.plugin_work
+                (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)
+            VALUES (of_scope, of_tenant, of_plugin, effect ->> 'kind', effect ->> 'name',
+                effect ->> 'key', effect -> 'payload',
+                coalesce((effect ->> 'run_at')::bigint, micros), micros)
+            ON CONFLICT (scope, tenant, plugin_id, name, job_key)
+                WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
+                DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0;
+        END IF;
+    END LOOP;
+END $$;
+
+CREATE FUNCTION acloud_plugin_host.emit(of_scope text, effects jsonb)
+    RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+    AS $$
+        SELECT acloud_plugin_host.put(plugin_id, tenant, of_scope, effects)
+        FROM public.plugin_sql_logins WHERE role_name = session_user
+    $$;
+
+REVOKE ALL ON FUNCTION acloud_plugin_host.put(text, text, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acloud_plugin_host.emit(text, jsonb) FROM PUBLIC;
+
+CREATE FUNCTION public.plugin_work_announce_removal() RETURNS trigger
+    LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO public.plugin_work
+        (scope, tenant, plugin_id, kind, name, payload, run_at, created_at)
+    SELECT s.scope, s.scope, 'platform', 'published', TG_ARGV[0],
+        jsonb_build_object('subject', jsonb_build_object('kind', TG_ARGV[1], 'id', OLD.id::text)),
+        m.micros, m.micros
+    FROM public.plugin_component_scopes s,
+        (SELECT (extract(epoch FROM clock_timestamp()) * 1000000)::bigint AS micros) m
+    WHERE s.active_generation > 0;
+    RETURN OLD;
+END $$;
+
+CREATE TRIGGER users_removal_for_plugins AFTER DELETE ON users
+    FOR EACH ROW WHEN (NOT OLD.is_team) EXECUTE FUNCTION public.plugin_work_announce_removal('person.removed', 'person');
+CREATE TRIGGER groups_removal_for_plugins AFTER DELETE ON groups
+    FOR EACH ROW EXECUTE FUNCTION public.plugin_work_announce_removal('group.removed', 'group');

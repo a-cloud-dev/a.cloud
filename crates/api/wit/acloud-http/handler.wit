@@ -1,34 +1,46 @@
 package acloud:http@1.0.0;
 
 interface handler {
-  enum method {
-    get,
-    head,
-    post,
-    put,
-    patch,
-    delete,
-    options,
-  }
+    use acloud:platform/types@1.0.0.{blob};
 
-  record header {
-    name: string,
-    value: string,
-  }
+    enum method {
+        get,
+        head,
+        post,
+        put,
+        patch,
+        delete,
+        options,
+    }
 
-  record request {
-    method: method,
-    path: string,
-    query: string,
-    headers: list<header>,
-    body: list<u8>,
-  }
+    record header {
+        name: string,
+        value: string,
+    }
 
-  record response {
-    status: u16,
-    headers: list<header>,
-    body: list<u8>,
-  }
+    variant content {
+        bytes(list<u8>),
+        blob(blob),
+    }
 
-  handle: func(request: request) -> response;
+    record request {
+        method: method,
+        path: string,
+        query: string,
+        headers: list<header>,
+        body: content,
+    }
+
+    variant answer-body {
+        bytes(list<u8>),
+        blob(string),
+    }
+
+    record response {
+        status: u16,
+        headers: list<header>,
+        body: answer-body,
+    }
+
+    handle: func(request: request) -> response;
 }

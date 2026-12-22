@@ -131,11 +131,11 @@ async fn settings_are_declared_typed_and_written_by_operators_only() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
     let env = Env::new().await;
-    assert_eq!(env.notes(&[&["log", "hello\nworld"]]).await, ["ok:"]);
+    assert_eq!(env.notes(&[&["get", "label"]]).await, ["ok:none"]);
     let grant = ComponentGrant {
         scope: SCOPE,
         plugin: NOTES,
-        capability: "acloud:platform/log",
+        capability: "acloud:platform/config",
         resource: None,
     };
     env.cloud
@@ -144,7 +144,7 @@ async fn a_revoked_grant_holds_on_the_next_call_and_is_audited() {
         .await
         .unwrap();
 
-    let lines = env.notes(&[&["log", "again"], &["whoami"]]).await;
+    let lines = env.notes(&[&["get", "label"], &["whoami"]]).await;
 
     assert_eq!(lines[0], "err:denied:");
     assert!(lines[1].starts_with("ok:"));

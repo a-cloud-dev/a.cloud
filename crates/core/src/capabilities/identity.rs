@@ -41,6 +41,13 @@ impl Capabilities {
         }
     }
 
+    pub(super) async fn asking(&self, invocation: &Invocation) -> CapabilityResult<Option<i64>> {
+        match &invocation.principal {
+            Principal::Service(plugin) if *plugin == invocation.plugin => Ok(None),
+            _ => self.require_user(invocation).await.map(Some),
+        }
+    }
+
     pub async fn actor(&self, invocation: &Invocation) -> CapabilityResult<Actor> {
         match &invocation.principal {
             Principal::Service(name) => Ok(Actor {

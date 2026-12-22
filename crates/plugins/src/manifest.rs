@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
+use crate::manifest_sections::{EventSection, JobSection, PeersSection, SubscriptionSection};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct NetworkSection {
     #[serde(default = "default_zone")]
     pub default_min_zone: String,
@@ -26,6 +28,7 @@ fn default_worker_pool() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CapabilitiesSection {
     #[serde(default)]
     pub http: Vec<String>,
@@ -34,6 +37,7 @@ pub struct CapabilitiesSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ConfigFieldSpec {
     #[serde(rename = "type", default = "default_field_type")]
     pub field_type: String,
@@ -52,6 +56,7 @@ fn default_field_type() -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ConfigSection {
     #[serde(default)]
     pub instance: BTreeMap<String, ConfigFieldSpec>,
@@ -70,12 +75,14 @@ pub struct ContributesSection {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DatabaseSection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compatible_from: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceSection {
     pub kind: String,
     pub actions: Vec<String>,
@@ -114,6 +121,18 @@ pub struct PluginManifest {
     pub database: DatabaseSection,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resources: Vec<ResourceSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subscriptions: Vec<SubscriptionSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<EventSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<JobSection>,
+    #[serde(default)]
+    pub peers: PeersSection,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub secrets: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub notifications: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 fn default_min_acloud() -> String {
@@ -135,6 +154,7 @@ impl PluginManifest {
                 "component runtime requires an explicit entry".to_owned(),
             ));
         }
+        require_known_keys(&table)?;
         let manifest: Self = toml::Value::Table(table)
             .try_into()
             .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
@@ -175,6 +195,47 @@ impl PluginManifest {
             ));
         }
         Ok(())
+    }
+}
+
+const KEYS: [&str; 29] = [
+    "author",
+    "capabilities",
+    "category",
+    "changelog",
+    "config",
+    "contributes",
+    "database",
+    "description",
+    "descriptions",
+    "entry",
+    "events",
+    "icon",
+    "id",
+    "jobs",
+    "min_acloud",
+    "name",
+    "names",
+    "network",
+    "notifications",
+    "peers",
+    "readme",
+    "resources",
+    "runtime",
+    "screenshots",
+    "secrets",
+    "subscriptions",
+    "summaries",
+    "version",
+    "video",
+];
+
+fn require_known_keys(table: &toml::Table) -> Result<()> {
+    match table.keys().find(|key| !KEYS.contains(&key.as_str())) {
+        Some(unknown) => Err(PluginError::InvalidManifest(format!(
+            "unknown field `{unknown}`"
+        ))),
+        None => Ok(()),
     }
 }
 

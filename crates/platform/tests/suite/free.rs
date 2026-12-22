@@ -1,0 +1,71 @@
+use acloud_core::capabilities::CapabilityError;
+use acloud_core::plugins::ComponentGrant;
+use acloud_core::testing::plugin_sql as stmt;
+
+use crate::harness::{Env, INTERFACES, NOTES, SCOPE};
+use crate::lists::acting;
+
+async fn revoke(env: &Env, interface: &str) {
+    let capability = format!("acloud:platform/{interface}");
+    let grant = ComponentGrant {
+        scope: SCOPE,
+        plugin: NOTES,
+        capability: &capability,
+        resource: None,
+    };
+    env.cloud
+        .plugins
+        .revoke_component_capability(&grant, None)
+        .await
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn log_and_transactions_need_no_grant() {
+    let env = Env::migrated().await;
+    for interface in INTERFACES {
+        revoke(&env, interface).await;
+    }
+
+    let lines = env
+        .notes(&[
+            &["begin"],
+            &["x", stmt::ADD_NOTE, "t:refused"],
+            &["rollback"],
+            &["log", "still here"],
+        ])
+        .await;
+
+    assert_eq!(lines, ["ok:", "err:denied:", "ok:", "ok:"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_free_interface_still_needs_a_running_plugin() {
+    let env = Env::new().await;
+    let running = acting(&env, env.ada, "main");
+    let mut stale = running.clone();
+    stale.digest = "0".repeat(64);
+
+    for interface in ["log", "transactions", "types"] {
+        let capability = format!("acloud:platform/{interface}@1.0.0");
+        env.capabilities
+            .require_grant(&running, &capability)
+            .await
+            .unwrap();
+        let refused = env.capabilities.require_grant(&stale, &capability).await;
+        assert!(
+            matches!(refused, Err(CapabilityError::Denied)),
+            "{interface}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transaction_without_one_open_is_an_error_value() {
+    let env = Env::migrated().await;
+
+    let lines = env.notes(&[&["commit"], &["begin"], &["begin"]]).await;
+
+    assert!(lines[0].starts_with("err:invalid:"), "{lines:?}");
+    assert!(lines[2].starts_with("err:invalid:"), "{lines:?}");
+}

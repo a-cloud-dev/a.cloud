@@ -60,6 +60,10 @@ pub fn configure() -> ApplicationBuilder {
 }
 
 fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Config) {
+    ticks
+        .every(seconds(1), crate::console::plugin_work)
+        .name("plugin-work")
+        .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     let cluster = config.section::<ClusterConfig>();
     if cluster.has_any_role(&["worker-storage", "files"]) {

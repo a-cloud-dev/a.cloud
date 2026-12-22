@@ -1,0 +1,21 @@
+package vendor:worker@1.0.0;
+
+interface vault {
+    look: func(page: string) -> string;
+}
+
+world idle {
+    export acloud:platform/event-handler@1.0.0;
+    export acloud:platform/job-handler@1.0.0;
+}
+
+world caller {
+    import vault;
+    export acloud:platform/job-handler@1.0.0;
+}
+
+world keeper {
+    import acloud:platform/identity@1.0.0;
+    import acloud:platform/authorization@1.0.0;
+    export vault;
+}

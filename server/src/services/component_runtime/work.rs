@@ -1,0 +1,199 @@
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use acloud_core::capabilities::{Claim, Delivery, Work};
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_runtime::{Budget, Call, Caller, Identity, PluginId, Scope, TenantId, Val, Zone};
+use tokio_util::sync::CancellationToken;
+
+use super::engine::Engine;
+use super::failure::RuntimeFailure;
+use super::flight::Flight;
+use super::generations::Lease;
+
+const EVENT_HANDLER: &str = "acloud:platform/event-handler@1.0.0";
+const JOB_HANDLER: &str = "acloud:platform/job-handler@1.0.0";
+const BACKGROUND_ZONE: &str = "internal";
+const AT_ONCE: i64 = 16;
+const AT_ONCE_PER_PLUGIN: i64 = 4;
+const HANDLER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
+
+fn now_micros() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|elapsed| i64::try_from(elapsed.as_micros()).ok())
+        .unwrap_or_default()
+}
+
+fn text(value: &str) -> Val {
+    Val::String(value.to_owned())
+}
+
+fn record<const N: usize>(fields: [(&str, Val); N]) -> Val {
+    Val::Record(fields.map(|(name, value)| (name.to_owned(), value)).into())
+}
+
+fn argument(delivery: &Delivery) -> (&'static str, Val) {
+    match &delivery.work {
+        Work::Event {
+            id,
+            source,
+            subject_kind,
+            subject_id,
+            at,
+        } => {
+            let subject = record([("kind", text(subject_kind)), ("id", text(subject_id))]);
+            let event = record([
+                ("id", text(id)),
+                ("source", text(source)),
+                ("name", text(&delivery.name)),
+                ("subject", subject),
+                ("at", Val::S64(*at)),
+            ]);
+            (EVENT_HANDLER, event)
+        }
+        Work::Job { input } => {
+            let run = record([
+                ("name", text(&delivery.name)),
+                ("input", text(input)),
+                ("attempt", Val::U32(delivery.attempt)),
+            ]);
+            (JOB_HANDLER, run)
+        }
+    }
+}
+
+fn outcome(results: &[Val]) -> Result<(), String> {
+    match results {
+        [Val::Result(Ok(_))] => Ok(()),
+        [Val::Result(Err(Some(reason)))] => match reason.as_ref() {
+            Val::String(reason) => Err(reason.clone()),
+            _ => Err("the handler failed".to_owned()),
+        },
+        _ => Err("the handler returned something else".to_owned()),
+    }
+}
+
+impl Engine {
+    async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<(), String> {
+        let (interface, argument) = argument(delivery);
+        let call = Call {
+            generation: lease.serving.id.clone(),
+            plugin: PluginId::new(delivery.plugin.as_str()),
+            interface: interface.to_owned(),
+            function: "handle".to_owned(),
+            args: vec![argument],
+            caller: Caller {
+                scope: Scope::new(delivery.scope.as_str()),
+                tenant: TenantId::new(delivery.tenant.as_str()),
+                zone: Zone::new(BACKGROUND_ZONE),
+                identity: Identity::Service(delivery.plugin.as_str().into()),
+            },
+        };
+        let budget = Budget {
+            timeout: HANDLER_TIMEOUT,
+            fuel: super::engine::limits().max_fuel,
+        };
+        let reply = self
+            .runtime
+            .invoke(call, budget, CancellationToken::new())
+            .await
+            .map_err(|error| error.to_string())?;
+        outcome(&reply.results)
+    }
+
+    async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
+        let active = self.active_number().await?;
+        match self.leased(active) {
+            Some(lease) => Ok(lease),
+            None => self.synchronize().await,
+        }
+    }
+
+    async fn deliver(&self, delivery: &Delivery) -> Result<(), RuntimeFailure> {
+        let lease = self.current_lease().await?;
+        let capabilities = &self.services.capabilities;
+        match self.run_handler(&lease, delivery).await {
+            Ok(()) => capabilities.work_done(delivery).await?,
+            Err(reason) => {
+                tracing::warn!(
+                    plugin = delivery.plugin,
+                    name = delivery.name,
+                    reason,
+                    "work failed"
+                );
+                capabilities
+                    .work_failed(delivery, &reason, now_micros())
+                    .await?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn claim_one(&self) -> Result<Option<Delivery>, RuntimeFailure> {
+        let mut running = self.running.lock().await;
+        let total: i64 = running.values().sum();
+        if total >= AT_ONCE || self.retiring.is_closed() {
+            return Ok(None);
+        }
+        let switched_off = self.cloud.instance.read().await?.disabled_apps;
+        let claim = Claim {
+            now: now_micros(),
+            switched_off: &switched_off,
+            running: &running,
+            per_plugin: AT_ONCE_PER_PLUGIN,
+            limit: 1,
+        };
+        let found = self
+            .services
+            .capabilities
+            .claim_work(DEFAULT_COMPONENT_SCOPE, claim)
+            .await?
+            .pop();
+        if let Some(delivery) = &found {
+            *running.entry(delivery.plugin.clone()).or_default() += 1;
+        }
+        Ok(found)
+    }
+
+    async fn release(&self, plugin: &str) {
+        let mut running = self.running.lock().await;
+        if let Some(count) = running.get_mut(plugin) {
+            *count -= 1;
+            if *count <= 0 {
+                running.remove(plugin);
+            }
+        }
+    }
+
+    async fn work_slot(self: Arc<Self>, first: Delivery) {
+        let mut next = Some(first);
+        while let Some(delivery) = next {
+            if let Err(error) = self.deliver(&delivery).await {
+                tracing::error!(%error, plugin = delivery.plugin, "cannot deliver work");
+            }
+            self.release(&delivery.plugin).await;
+            next = self.claim_one().await.unwrap_or_else(|error| {
+                tracing::error!(%error, "cannot claim work");
+                None
+            });
+        }
+    }
+}
+
+impl Flight {
+    pub(crate) async fn deliver_work(&self) -> Result<(), RuntimeFailure> {
+        drop(self.lease().await?);
+        let engine = &self.engine;
+        engine
+            .services
+            .capabilities
+            .prepare_work(DEFAULT_COMPONENT_SCOPE, now_micros())
+            .await?;
+        while let Some(delivery) = engine.claim_one().await? {
+            engine.retiring.spawn(engine.clone().work_slot(delivery));
+        }
+        Ok(())
+    }
+}

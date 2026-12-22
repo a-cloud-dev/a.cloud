@@ -1,0 +1,9 @@
+package acloud:platform@1.0.0;
+
+interface transactions {
+    use types.{error};
+
+    begin: func() -> result<_, error>;
+    commit: func() -> result<_, error>;
+    rollback: func() -> result<_, error>;
+}

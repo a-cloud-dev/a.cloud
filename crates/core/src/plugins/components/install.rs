@@ -14,6 +14,7 @@ use super::held::Held;
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
 };
+use super::subscriptions::declared_subscriptions;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestedCapability<'a> {
@@ -111,9 +112,11 @@ impl Plugins {
         approved.extend_from_slice(install.connections);
         let graph = resolve_keeping(&components, &approved, &held)?;
         admit(&mut tx, &install.staging).await?;
+        let subscriptions = declared_subscriptions(&mut tx, install.scope, &graph.order).await?;
         Ok(ComponentPlan {
             revision: state.revision,
             graph,
+            subscriptions,
         })
     }
 

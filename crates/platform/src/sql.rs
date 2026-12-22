@@ -1,4 +1,5 @@
-use acloud_core::capabilities::sql::{ColumnType, Rows, SqlSession, SqlValue};
+use acloud_core::capabilities::PlatformTransaction;
+use acloud_core::capabilities::sql::{ColumnType, Rows, SqlValue};
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{case, list, malformed, record, string, text};
@@ -111,7 +112,11 @@ fn rows(found: Rows) -> Val {
     ])
 }
 
-async fn run(session: &mut SqlSession, statement: &Val, parameters: &Val) -> Result<Rows, Fault> {
+async fn run(
+    session: &mut PlatformTransaction,
+    statement: &Val,
+    parameters: &Val,
+) -> Result<Rows, Fault> {
     let parameters = list(parameters)?
         .iter()
         .map(parameter)
@@ -123,7 +128,7 @@ async fn run(session: &mut SqlSession, statement: &Val, parameters: &Val) -> Res
 }
 
 pub(crate) async fn call(
-    session: &mut SqlSession,
+    session: &mut PlatformTransaction,
     function: &str,
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
@@ -135,9 +140,20 @@ pub(crate) async fn call(
             let found = run(session, statement, parameters).await?;
             Ok(Some(Val::U64(found.affected)))
         }
-        ("begin", []) => session.begin().await.map(|()| None).map_err(fault),
-        ("commit", []) => session.commit().await.map(|()| None).map_err(fault),
-        ("rollback", []) => session.rollback().await.map(|()| None).map_err(fault),
         _ => Err(malformed()),
     }
+}
+
+pub(crate) async fn transaction(
+    session: &mut PlatformTransaction,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let outcome = match (function, args) {
+        ("begin", []) => session.begin().await,
+        ("commit", []) => session.commit().await,
+        ("rollback", []) => session.rollback().await,
+        _ => return Err(malformed()),
+    };
+    outcome.map(|()| None).map_err(fault)
 }

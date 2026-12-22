@@ -182,6 +182,12 @@ fn component_routes(route: &mut Router) {
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));
     route
+        .put(
+            "/plugins/components/subscriptions",
+            components::subscription,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
         .put("/plugins/components/grants", components::grant)
         .middleware(LimitBody::bytes(4 * 1024));
     route

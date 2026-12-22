@@ -1,6 +1,13 @@
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 const ALLOWS: &str = include_str!("../../sql/plugins/platform_grant.sql");
+const SERVES: &str = include_str!("../../sql/plugins/platform_member.sql");
+
+pub const FREE_INTERFACES: [&str; 3] = [
+    "acloud:platform/log",
+    "acloud:platform/types",
+    "acloud:platform/transactions",
+];
 
 impl Capabilities {
     pub async fn require_grant(
@@ -9,14 +16,17 @@ impl Capabilities {
         interface: &str,
     ) -> CapabilityResult<()> {
         let capability = interface.split('@').next().unwrap_or(interface);
-        let allowed: bool = sqlx::query_scalar(ALLOWS)
+        let is_free = FREE_INTERFACES.contains(&capability);
+        let statement = if is_free { SERVES } else { ALLOWS };
+        let mut query = sqlx::query_scalar(statement)
             .bind(&invocation.scope)
             .bind(invocation.generation)
             .bind(&invocation.plugin)
-            .bind(&invocation.digest)
-            .bind(capability)
-            .fetch_one(&self.db)
-            .await?;
+            .bind(&invocation.digest);
+        if !is_free {
+            query = query.bind(capability);
+        }
+        let allowed: bool = query.fetch_one(&self.db).await?;
         if allowed {
             Ok(())
         } else {

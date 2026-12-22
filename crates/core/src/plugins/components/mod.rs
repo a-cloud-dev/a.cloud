@@ -13,6 +13,7 @@ mod inventory;
 mod live;
 mod resolve;
 mod serving;
+mod subscriptions;
 mod switches;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
@@ -34,6 +35,7 @@ pub use resolve::{
 };
 
 pub use serving::{ComponentBlob, ComponentFailure};
+pub use subscriptions::ComponentSubscription;
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;

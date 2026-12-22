@@ -111,6 +111,7 @@ pub use components::{
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
     ComponentImportView, ComponentMigrationView, ComponentPlanView, ComponentProviderView,
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
+    ComponentSubscriptionView,
     ComponentVersionView, export_component_types,
 };
 pub use contacts::{

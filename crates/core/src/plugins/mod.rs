@@ -10,7 +10,7 @@ pub use components::{
     Activation, ArtifactRef, BoundEdge, CapabilitySentence, ComponentArtifact, ComponentBlob,
     ComponentCandidate, ComponentEdge, ComponentError, ComponentFailure, ComponentGrant,
     ComponentGrantRecord, ComponentHop, ComponentImport, ComponentInstall, ComponentPlan,
-    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph, InstalledComponent,
+    ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph, InstalledComponent,
     KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LiveComponent, MAX_COMPONENT_DEPTH,
     MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, RequestedCapability,
     ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, capability_sentence,

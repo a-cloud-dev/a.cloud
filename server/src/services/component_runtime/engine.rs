@@ -27,9 +27,10 @@ pub(super) struct Engine {
     pub(super) refusal: Mutex<Option<Refusal>>,
     pub(super) sequence: AtomicU64,
     pub(super) retiring: TaskTracker,
+    pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
 }
 
-fn limits() -> Limits {
+pub(super) fn limits() -> Limits {
     let defaults = Limits::default();
     Limits {
         max_concurrent_per_tenant: defaults.max_concurrent_calls,
@@ -58,6 +59,7 @@ impl Engine {
             refusal: Mutex::default(),
             sequence: AtomicU64::default(),
             retiring: TaskTracker::new(),
+            running: tokio::sync::Mutex::default(),
         })
     }
 

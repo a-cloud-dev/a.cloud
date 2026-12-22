@@ -1,17 +1,12 @@
 package acloud:platform@1.0.0;
 
 interface identity {
-    variant error {
-        denied,
-        invalid(string),
-        conflict(string),
-        limit(string),
-        unavailable,
-    }
+    use types.{error};
 
     enum actor-kind {
         user,
         service,
+        anonymous,
     }
 
     record actor {

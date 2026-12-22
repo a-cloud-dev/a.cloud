@@ -1,7 +1,11 @@
 use exports::vendor::chain::middle::Guest;
 
 wit_bindgen::generate!({
-    path: ["../../../../crates/api/wit/acloud-http", "wit"],
+    path: [
+        "../../../../crates/platform/wit",
+        "../../../../crates/api/wit/acloud-http",
+        "wit",
+    ],
     world: "vendor:chain/relay",
     generate_all,
 });

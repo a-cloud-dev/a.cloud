@@ -10,6 +10,9 @@ pub(crate) enum Fixture {
     UpgradedTail,
     WrongShapeTail,
     Notes,
+    Hang,
+    Caller,
+    Vault,
 }
 
 impl Fixture {
@@ -21,6 +24,9 @@ impl Fixture {
             Self::UpgradedTail => ("upgraded", "tail,upgraded"),
             Self::WrongShapeTail => ("wrong-shape", "tail,wrong-shape"),
             Self::Notes => ("notes", "notes"),
+            Self::Hang => ("hang", "hang"),
+            Self::Caller => ("caller", "caller"),
+            Self::Vault => ("vault", "vault"),
         }
     }
 }
