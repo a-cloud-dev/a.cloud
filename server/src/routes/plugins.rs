@@ -1,9 +1,10 @@
-use laravel::http::middleware::{LimitBody, Throttle};
+use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{plugin_api, plugin_pages, plugin_realm};
+use crate::http::handlers::{plugin_api, plugin_files, plugin_pages, plugin_realm};
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
+const MAX_UPLOAD_MEGABYTES: usize = 64;
 
 pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);
@@ -13,6 +14,19 @@ fn pages(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/apps/{plugin}/bundle/{file}", plugin_realm::bundle);
     route.get("/apps/{plugin}/logo/{sha256}", plugin_pages::logo);
+    route
+        .post("/apps/{plugin}/uploads", plugin_files::upload)
+        .middleware((
+            LimitBody::megabytes(MAX_UPLOAD_MEGABYTES),
+            Timeout::none(),
+            Throttle::per_minute(120).bucket("plugin-upload"),
+        ));
+    route
+        .get(
+            "/apps/{plugin}/files/{viewer}/{presentation}/{blob}",
+            plugin_files::show,
+        )
+        .middleware(ValidateSignature);
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));

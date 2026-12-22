@@ -16,6 +16,7 @@ use crate::{
 
 pub(crate) struct Chain {
     pub(crate) caller: Caller,
+    pub(crate) files: Vec<String>,
     pub(crate) generation: Arc<GenerationData>,
     pub(crate) deadline: Instant,
     hops: AtomicU32,
@@ -28,6 +29,7 @@ impl Chain {
     pub(crate) fn new(caller: Caller, generation: Arc<GenerationData>, deadline: Instant) -> Self {
         Self {
             caller,
+            files: Vec::new(),
             generation,
             deadline,
             hops: AtomicU32::new(0),
@@ -35,6 +37,10 @@ impl Chain {
             warm: Warm::default(),
             failure: OnceLock::new(),
         }
+    }
+
+    pub(crate) fn with_files(self, files: Vec<String>) -> Self {
+        Self { files, ..self }
     }
 
     pub(crate) fn fail(&self, error: Error) {

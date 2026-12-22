@@ -11,6 +11,7 @@ mod notices;
 mod settings;
 pub mod sql;
 mod transaction;
+mod uploads;
 mod work;
 
 pub use authorization::{
@@ -27,6 +28,7 @@ pub use log::{Level, LogLine};
 pub use notices::Notice;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
+pub use uploads::{PluginFile, Uploader};
 pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;

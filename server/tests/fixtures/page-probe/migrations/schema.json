@@ -12,6 +12,14 @@
           "unique": false,
           "index": false,
           "references": null
+        },
+        {
+          "name": "picture",
+          "type": "text",
+          "nullable": true,
+          "unique": false,
+          "index": false,
+          "references": null
         }
       ]
     }

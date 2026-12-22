@@ -5,6 +5,7 @@ use acloud::prelude::*;
 pub struct Note {
     pub id: Id,
     pub title: String,
+    pub picture: Option<String>,
 }
 
 #[acloud::view]
@@ -19,7 +20,8 @@ struct One {
 
 #[acloud::pages]
 mod screens {
-    use acloud::pages::{Answer, invalid, redirect, show};
+    use acloud::blobs::{self, Blob};
+    use acloud::pages::{Answer, Presentation, files, invalid, redirect, show};
     use acloud::prelude::*;
 
     use super::{NewNote, Note, Notes, One};
@@ -36,7 +38,10 @@ mod screens {
         if input.title.trim().is_empty() {
             return Ok(invalid("title", "a note needs a title"));
         }
-        let note = Note::insert(input)?;
+        let note = Note::insert(NewNote {
+            title: input.title.clone(),
+            picture: None,
+        })?;
         Note::item(note.id).register()?;
         Ok(redirect("/"))
     }
@@ -44,8 +49,25 @@ mod screens {
     #[get("/{id}", read_only)]
     fn one(id: Id) -> Result<Answer> {
         Note::item(id).require("view")?;
-        show(&One {
-            note: Note::get(id)?,
+        let note = Note::get(id)?;
+        let picture = note.picture.as_deref().map(blobs::get).transpose()?;
+        let page = show(&One { note })?;
+        Ok(match picture {
+            Some(blob) => page.file("picture", &blob, Presentation::Inline),
+            None => page,
         })
+    }
+
+    #[post("/{id}/picture")]
+    fn attach(id: Id) -> Result<Answer> {
+        Note::item(id).require("view")?;
+        let Some(blob) = files().into_iter().next() else {
+            return Ok(invalid("picture", "choose a picture"));
+        };
+        Blob::keep(&blob)?;
+        let mut note = Note::get(id)?;
+        note.picture = Some(blob.id);
+        note.update()?;
+        Ok(redirect(format!("/{id}")))
     }
 }

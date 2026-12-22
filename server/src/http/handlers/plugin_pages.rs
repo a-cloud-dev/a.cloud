@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
+use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -75,18 +76,22 @@ async fn visit(
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
     let asked = asked(&incoming.parts.headers);
-    let request = page_visit(rest, incoming)?;
+    let headers = incoming.parts.headers.clone();
+    let mut request = page_visit(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let page = flight
         .open_page(plugin, &caller)
         .await
         .map_err(runtime_failure)?;
+    if request.method != "get" {
+        request.files = attached(&flight, plugin, &caller, &headers).await?;
+    }
     let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let answer = flight
-        .handle_page(plugin, caller, request)
+        .handle_page(plugin, caller.clone(), request)
         .await
         .map_err(runtime_failure)?;
-    respond(PluginRef::new(plugin, page, logo)?, asked, answer)
+    respond(PluginRef::new(plugin, page, logo)?, asked, answer, &caller)
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -117,9 +122,6 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
     }
     let headers = &incoming.parts.headers;
     let kind = header(headers, "content-type").unwrap_or_default();
-    if headers.contains_key("x-plugin-files") || kind.starts_with("multipart/") {
-        return Err(files_refused());
-    }
     let is_json = kind.starts_with("application/json");
     if !incoming.body.is_empty() && !is_json {
         return Err(Failure::from(laravel::abort(415)));
@@ -138,12 +140,18 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
         query,
         input,
         only,
+        files: Vec::new(),
     })
 }
 
-fn respond(plugin: PluginRef, asked: Asked, answer: PageAnswer) -> Result<Response> {
+fn respond(
+    plugin: PluginRef,
+    asked: Asked,
+    answer: PageAnswer,
+    caller: &acloud_runtime::Caller,
+) -> Result<Response> {
     match answer {
-        PageAnswer::Page(page) if asked == Asked::Visit => show(plugin, page),
+        PageAnswer::Page(page) if asked == Asked::Visit => show(plugin, page, caller),
         PageAnswer::Redirect(path) if asked == Asked::Visit => address(&plugin.id, &path)
             .map(|target| Redirect::to(&target).into_response())
             .ok_or_else(failed),
@@ -162,27 +170,19 @@ fn respond(plugin: PluginRef, asked: Asked, answer: PageAnswer) -> Result<Respon
     }
 }
 
-fn show(plugin: PluginRef, page: ShownPage) -> Result<Response> {
-    if page.file_count > 0 {
-        return Err(files_refused());
-    }
+fn show(plugin: PluginRef, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
+    let files = links(&plugin.id, caller, &page.files)?;
     let data = json(&page.props)?;
     Ok(inertia::render(
         "plugins/View",
         props! {
             plugin => inertia::always(plugin),
             view => inertia::always(page.name),
+            files => inertia::always(files),
             data,
         },
     )
     .into_response())
-}
-
-fn files_refused() -> Failure {
-    Failure::from(laravel::abort_with(
-        501,
-        "files in app pages are not available yet",
-    ))
 }
 
 fn failed() -> Failure {

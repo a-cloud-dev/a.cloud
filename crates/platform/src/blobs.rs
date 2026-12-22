@@ -31,6 +31,13 @@ fn no_upload() -> Fault {
 }
 
 impl Blobs {
+    pub(crate) fn given(files: Vec<String>) -> Self {
+        Self {
+            call: CallBlobs::given(files),
+            ..Self::default()
+        }
+    }
+
     fn create(&mut self, name: &str, media_type: &str) -> Result<Val, Fault> {
         if self.open.len() >= MAX_OPEN {
             return Err(Fault::new(FaultKind::Limit, "16 uploads are open"));

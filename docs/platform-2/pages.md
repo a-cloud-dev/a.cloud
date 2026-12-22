@@ -37,9 +37,13 @@ Code of a plugin never runs in the document of the isolated frame. Tested there,
 - The digest of a bundle is checked with `crypto.subtle`, which exists only over HTTPS and on localhost. Elsewhere plugin pages do not start.
 - DNS prefetch cannot be observed by the test. WebTransport was not tried over HTTPS.
 
+## Files
+
+Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a blob that belongs to the person and the plugin, 40 files and 256 MiB waiting at most. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
+
 ## Still to build on the server
 
-Uploads and files of a page as blobs, and `watch`: a page that names files and a form that sends one are refused with 501 and a sentence that says so, and nothing updates live.
+`watch`: nothing updates live yet.
 
 ## Accepted when
 

@@ -1,6 +1,7 @@
+use acloud_core::capabilities::PluginBlob;
 use acloud_runtime::Val;
 
-use crate::support::plugin_page::{PageAnswer, ShownPage};
+use crate::support::plugin_page::{PageAnswer, Presentation, ShownFile, ShownPage};
 
 pub(crate) struct PageVisit {
     pub(crate) method: &'static str,
@@ -8,6 +9,7 @@ pub(crate) struct PageVisit {
     pub(crate) query: String,
     pub(crate) input: String,
     pub(crate) only: Vec<String>,
+    pub(crate) files: Vec<PluginBlob>,
 }
 
 pub(super) fn visit_value(visit: PageVisit) -> Val {
@@ -17,9 +19,22 @@ pub(super) fn visit_value(visit: PageVisit) -> Val {
         ("path", Val::String(visit.path)),
         ("query", Val::String(visit.query)),
         ("input", Val::String(visit.input)),
-        ("files", Val::List(Vec::new())),
+        (
+            "files",
+            Val::List(visit.files.into_iter().map(blob).collect()),
+        ),
         ("only", Val::List(only)),
         ("visitor", Val::Option(None)),
+    ];
+    Val::Record(fields.map(|(name, value)| (name.to_owned(), value)).into())
+}
+
+fn blob(file: PluginBlob) -> Val {
+    let fields = [
+        ("id", Val::String(file.id)),
+        ("name", Val::String(file.name)),
+        ("media-type", Val::String(file.media_type)),
+        ("size", Val::U64(file.size)),
     ];
     Val::Record(fields.map(|(name, value)| (name.to_owned(), value)).into())
 }
@@ -53,12 +68,40 @@ fn shown(page: Val) -> Option<ShownPage> {
         match (name.as_str(), value) {
             ("name", Val::String(text)) => found.name = text,
             ("props", Val::String(text)) => found.props = text,
-            ("files", Val::List(files)) => found.file_count = files.len(),
+            ("files", Val::List(files)) => {
+                found.files = files.into_iter().map(shown_file).collect::<Option<_>>()?;
+            }
             ("watch", Val::List(_)) => {}
             _ => return None,
         }
     }
     Some(found)
+}
+
+fn shown_file(value: Val) -> Option<ShownFile> {
+    let Val::Record(fields) = value else {
+        return None;
+    };
+    let mut fields: std::collections::HashMap<String, Val> = fields.into_iter().collect();
+    let (Some(Val::String(key)), Some(Val::String(blob))) =
+        (fields.remove("key"), fields.remove("blob"))
+    else {
+        return None;
+    };
+    let Some(Val::Enum(presentation)) = fields.remove("presentation") else {
+        return None;
+    };
+    let presentation = match presentation.as_str() {
+        "inline" => Presentation::Inline,
+        "thumbnail" => Presentation::Thumbnail,
+        "download" => Presentation::Download,
+        _ => return None,
+    };
+    Some(ShownFile {
+        key,
+        blob,
+        presentation,
+    })
 }
 
 fn failure(value: Val) -> Option<(String, String)> {

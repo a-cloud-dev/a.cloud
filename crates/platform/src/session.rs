@@ -23,6 +23,7 @@ impl Session {
         capabilities: Capabilities,
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
+        files: Vec<String>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
             transaction: PlatformTransaction::new(
@@ -35,7 +36,7 @@ impl Session {
         Self {
             capabilities,
             ready,
-            blobs: Blobs::default(),
+            blobs: Blobs::given(files),
         }
     }
 }

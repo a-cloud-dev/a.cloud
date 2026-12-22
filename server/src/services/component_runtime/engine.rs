@@ -98,7 +98,7 @@ impl Engine {
         };
         let args = vec![wire::request_value(request)];
         let results = self
-            .call(lease, plugin, endpoint, caller, args, cancel)
+            .call(lease, plugin, endpoint, caller, (args, Vec::new()), cancel)
             .await?;
         wire::reply(results).ok_or(RuntimeFailure::Malformed)
     }
@@ -116,9 +116,10 @@ impl Engine {
             missing: "no page",
             exported: lease.serving.page_plugins.contains(plugin),
         };
+        let files = visit.files.iter().map(|file| file.id.clone()).collect();
         let args = vec![page_wire::visit_value(visit)];
         let results = self
-            .call(lease, plugin, endpoint, caller, args, cancel)
+            .call(lease, plugin, endpoint, caller, (args, files), cancel)
             .await?;
         page_wire::answer(results).ok_or(RuntimeFailure::Malformed)
     }
@@ -129,7 +130,7 @@ impl Engine {
         plugin: &str,
         endpoint: Endpoint,
         caller: Caller,
-        args: Vec<Val>,
+        (args, files): (Vec<Val>, Vec<String>),
         cancel: CancellationToken,
     ) -> Result<Vec<Val>, RuntimeFailure> {
         if !endpoint.exported {
@@ -145,6 +146,7 @@ impl Engine {
             function: HANDLER_FUNCTION.to_owned(),
             args,
             caller,
+            files,
         };
         let budget = Budget {
             timeout: CALL_TIMEOUT,

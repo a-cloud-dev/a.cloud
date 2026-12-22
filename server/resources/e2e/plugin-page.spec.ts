@@ -90,6 +90,13 @@ test('the page of an installed plugin shows its table and its form changes it', 
     await page.getByRole('link', { name: 'Lamp', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Lamp', exact: true })).toBeVisible()
     await expect(page).toHaveURL(/\/apps\/page-probe\/\d+$/)
+
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    await page.locator('input[type="file"]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: pixel })
+    await page.getByRole('button', { name: 'Attach' }).click()
+    const picture = page.getByRole('img', { name: 'Picture' })
+    await expect(picture).toHaveAttribute('src', /\/apps\/page-probe\/files\//)
+    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1)
   })
 
   expect(failures.filter((failure) => !failure.includes('422'))).toEqual([])

@@ -367,6 +367,7 @@ impl Env {
                 zone: Zone::new("internal"),
                 identity: Identity::User(user.to_string().into()),
             },
+            files: Vec::new(),
         }
     }
 

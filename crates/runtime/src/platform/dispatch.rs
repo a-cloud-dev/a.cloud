@@ -6,6 +6,7 @@ use wasmtime::{StoreContextMut, component::Val};
 
 use super::{Fault, FaultKind, Invocation, PlatformProvider, PlatformRequest, handles};
 use crate::{
+    auth::HopRequest,
     error::{Error, Resource, Result},
     frame::Frame,
     hop::Import,
@@ -113,6 +114,17 @@ fn trapped(error: wasmtime::Error) -> Error {
     Error::Trap(format!("{error:#}"))
 }
 
+fn invocation_of(frame: &Frame, request: &HopRequest) -> Invocation {
+    let invocation = Invocation::from(request);
+    if frame.path.len() > 1 {
+        return invocation;
+    }
+    Invocation {
+        files: frame.chain.files.clone(),
+        ..invocation
+    }
+}
+
 async fn call(
     core: &Core,
     frame: &Frame,
@@ -122,7 +134,7 @@ async fn call(
 ) -> std::result::Result<Option<Val>, Stop> {
     let request = &recording.subject.request;
     let mut slot = frame.session.lock().await;
-    let session = slot.get_or_insert_with(|| provider.session(&Invocation::from(request)));
+    let session = slot.get_or_insert_with(|| provider.session(&invocation_of(frame, request)));
     let deadline = frame.chain.deadline;
     let platform = PlatformRequest {
         interface: &request.interface,

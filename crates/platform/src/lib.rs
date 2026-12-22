@@ -104,6 +104,7 @@ impl PlatformProvider for Platform {
             self.capabilities.clone(),
             &self.sql,
             core_invocation(invocation),
+            invocation.files.clone(),
         ))
     }
 }
