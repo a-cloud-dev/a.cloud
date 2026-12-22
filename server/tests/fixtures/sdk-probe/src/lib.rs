@@ -62,3 +62,24 @@ mod heard {
         work::FOLLOW.enqueue(&Followed { note })
     }
 }
+
+#[post("/spill")]
+fn spill() -> Result<()> {
+    let note = |title: &str| {
+        Note::insert(NewNote {
+            title: title.to_owned(),
+            done: false,
+        })
+    };
+    note("before the spill")?;
+    let too_large: Result<Vec<(String,)>> = acloud::db::statement(
+        "WITH RECURSIVE n AS (SELECT CAST('x' AS text) AS v, 0 AS i
+         UNION ALL SELECT v || v, i + 1 FROM n WHERE i < 22) SELECT v FROM n WHERE i = 22",
+    )
+    .rows();
+    if too_large.is_ok() {
+        return Err(Error::internal("the read was meant to be too large"));
+    }
+    let _ = note("after the spill");
+    Ok(())
+}

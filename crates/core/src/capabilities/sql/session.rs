@@ -61,11 +61,17 @@ struct Open {
     has_failed: bool,
 }
 
+enum Transaction {
+    None,
+    Open(Box<Open>),
+    Lost,
+}
+
 pub struct SqlSession {
     host: SqlHost,
     plugin: String,
     tenant: String,
-    open: Option<Open>,
+    transaction: Transaction,
 }
 
 impl SqlHost {
@@ -74,7 +80,7 @@ impl SqlHost {
             host: self.clone(),
             plugin: invocation.plugin.clone(),
             tenant: invocation.tenant.clone(),
-            open: None,
+            transaction: Transaction::None,
         }
     }
 }
@@ -83,35 +89,56 @@ fn no_transaction() -> CapabilityError {
     CapabilityError::Invalid("no transaction is open".into())
 }
 
+fn failed_transaction() -> CapabilityError {
+    CapabilityError::Conflict("the transaction failed, roll it back".into())
+}
+
 impl SqlSession {
     pub fn holds_transaction(&self) -> bool {
-        self.open.is_some()
+        !matches!(self.transaction, Transaction::None)
     }
 
     pub async fn begin(&mut self) -> CapabilityResult<()> {
-        if self.open.is_some() {
+        if self.holds_transaction() {
             return Err(CapabilityError::Invalid(
                 "a transaction is already open".into(),
             ));
         }
         let mut held = self.host.acquire(&self.plugin, &self.tenant).await?;
         held.command("BEGIN").await.map_err(errors::map)?;
-        self.open = Some(Open {
+        self.transaction = Transaction::Open(Box::new(Open {
             held,
             has_failed: false,
-        });
+        }));
         Ok(())
     }
 
+    fn take(&mut self) -> CapabilityResult<Box<Open>> {
+        match std::mem::replace(&mut self.transaction, Transaction::Lost) {
+            Transaction::Open(open) => Ok(open),
+            Transaction::Lost => Err(failed_transaction()),
+            Transaction::None => {
+                self.transaction = Transaction::None;
+                Err(no_transaction())
+            }
+        }
+    }
+
+    async fn end(&mut self, open: Box<Open>, command: &'static str) -> CapabilityResult<()> {
+        let outcome = open.held.finish(command).await;
+        self.transaction = Transaction::None;
+        outcome
+    }
+
     pub async fn commit(&mut self) -> CapabilityResult<()> {
-        let open = self.open.take().ok_or_else(no_transaction)?;
+        let open = self.take()?;
         if open.has_failed {
-            open.held.finish("ROLLBACK").await?;
+            self.end(open, "ROLLBACK").await?;
             return Err(CapabilityError::Conflict(
                 "a statement failed, the transaction was rolled back".into(),
             ));
         }
-        open.held.finish("COMMIT").await
+        self.end(open, "COMMIT").await
     }
 
     pub async fn has_store(&self) -> CapabilityResult<bool> {
@@ -127,7 +154,7 @@ impl SqlSession {
         scope: &str,
         effects: &Value,
     ) -> CapabilityResult<()> {
-        let open = self.open.as_mut().ok_or_else(no_transaction)?;
+        let mut open = self.take()?;
         if !open.has_failed {
             let emitted = sqlx::query(EMIT)
                 .bind(scope)
@@ -139,16 +166,26 @@ impl SqlSession {
                 tracing::error!(%error, "the effects of a transaction were refused");
             }
         }
+        self.transaction = Transaction::Open(open);
         self.commit().await
     }
 
     pub async fn rollback(&mut self) -> CapabilityResult<()> {
-        let open = self.open.take().ok_or_else(no_transaction)?;
-        open.held.finish("ROLLBACK").await
+        match std::mem::replace(&mut self.transaction, Transaction::Lost) {
+            Transaction::Open(open) => self.end(open, "ROLLBACK").await,
+            Transaction::Lost => {
+                self.transaction = Transaction::None;
+                Ok(())
+            }
+            Transaction::None => {
+                self.transaction = Transaction::None;
+                Err(no_transaction())
+            }
+        }
     }
 
     pub async fn close(&mut self) {
-        if self.open.is_some()
+        if self.holds_transaction()
             && let Err(error) = self.rollback().await
         {
             tracing::warn!(%error, plugin = %self.plugin, "a transaction was closed, not rolled back");
@@ -166,13 +203,11 @@ impl SqlSession {
             self.host.require_space(&self.plugin, statement).await?;
         }
         let limits = self.host.inner.limits.clone();
-        match self.open.take() {
-            Some(open) => self.query_open(open, statement, arguments, &limits).await,
-            None => {
-                self.query_alone(statement, arguments, checked.writes, &limits)
-                    .await
-            }
+        if self.holds_transaction() {
+            return self.query_open(statement, arguments, &limits).await;
         }
+        self.query_alone(statement, arguments, checked.writes, &limits)
+            .await
     }
 
     async fn query_alone(
@@ -210,27 +245,25 @@ impl SqlSession {
 
     async fn query_open(
         &mut self,
-        mut open: Open,
         statement: &str,
         arguments: PgArguments,
         limits: &SqlLimits,
     ) -> CapabilityResult<Rows> {
+        let mut open = self.take()?;
         if open.has_failed {
-            self.open = Some(open);
-            return Err(CapabilityError::Conflict(
-                "the transaction failed, roll it back".into(),
-            ));
+            self.transaction = Transaction::Open(open);
+            return Err(failed_transaction());
         }
         match fetch(&mut open.held.connection, statement, arguments, limits).await {
             Ok(rows) => {
-                self.open = Some(open);
+                self.transaction = Transaction::Open(open);
                 Ok(rows)
             }
             Err(Failure::Overflow(error)) => Err(error),
             Err(Failure::Database(error)) if open.held.was_cut_off(&error) => Err(too_large()),
             Err(Failure::Database(error)) => {
                 open.has_failed = true;
-                self.open = Some(open);
+                self.transaction = Transaction::Open(open);
                 Err(errors::map(error))
             }
         }

@@ -88,6 +88,11 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
     tokio::time::timeout(std::time::Duration::from_secs(20), followed)
         .await
         .expect("the event is heard and the job writes its note");
+    let (status, body) = send(&world, "spill", Some("unused")).await;
+    assert_ne!(status, 200, "a lost transaction is an error: {body}");
+    let (status, notes) = send(&world, "notes", None).await;
+    assert_eq!(status, 200, "{notes}");
+    assert!(!notes.contains("the spill"), "{notes}");
     let (status, body) = send(&world, "whoami", None).await;
     assert_eq!(
         (status, body.as_str()),
