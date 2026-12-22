@@ -184,7 +184,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await expect(review.getByRole('button', { name: /^Allow: .*vendor:unheard/ })).toHaveCount(0)
     const activate = review.getByRole('button', { name: 'Activate', exact: true })
     await expect(activate).toBeDisabled()
-    await press(page, review.getByRole('button', { name: 'Allow: chain-tail, files:read' }))
+    await press(page, review.getByRole('button', { name: 'Allow: chain-tail, acloud:platform/config' }))
     await expect(review.getByText('Allowed', { exact: true })).toBeVisible()
     const open = review.getByRole('button', { name: /^Approve:/ })
     for (let left = await open.count(); left > 0; left -= 1) {

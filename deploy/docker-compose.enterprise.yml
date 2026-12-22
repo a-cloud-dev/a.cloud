@@ -109,29 +109,6 @@ services:
     networks:
       - backend
 
-  worker-plugins-vpn:
-    <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
-    command: ["serve", "--roles=plugins", "--zone=vpn"]
-    depends_on:
-      db:
-        condition: service_healthy
-      nats:
-        condition: service_started
-      minio:
-        condition: service_started
-    environment:
-      <<: *acloud-env
-      ACLOUD_ROLES: plugins
-      ACLOUD_ZONE: vpn
-    tmpfs:
-      - /tmp:size=256m,mode=1777
-      - /data:size=256m,uid=65532,gid=65532,mode=0700
-      - /app/storage:size=64m,uid=65532,gid=65532,mode=0700
-    networks:
-      - vpn
-      - backend
-
   nats:
     image: nats:2.11-alpine
     command: ["-js", "-m", "8222"]

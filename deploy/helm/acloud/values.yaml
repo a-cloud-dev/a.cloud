@@ -37,11 +37,6 @@ workers:
     replicas: 1
     roles: worker-search
     zone: vpn
-  pluginsVpn:
-    enabled: true
-    replicas: 1
-    roles: plugins
-    zone: vpn
 
 networkPolicies:
   enabled: true

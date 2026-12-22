@@ -7,9 +7,9 @@ import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 
 export type PickableFile = { id: number; name: string; mime: string }
 
-type Props = { title: string; placeholder: string; emptyText: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; onClose: () => void }
+type Props = { title: string; description?: string; placeholder: string; emptyText: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; onClose: () => void }
 
-export function FileNodePicker({ title, placeholder, emptyText, search, onPick, onClose }: Props) {
+export function FileNodePicker({ title, description, placeholder, emptyText, search, onPick, onClose }: Props) {
   const [text, setText] = useState('')
   const [entries, setEntries] = useState<PickableFile[]>([])
   const query = useDebounced(text.trim(), 200)
@@ -19,7 +19,7 @@ export function FileNodePicker({ title, placeholder, emptyText, search, onPick, 
   })
   const shown = query === '' ? [] : entries
   return (
-    <Dialog open onOpenChange={(next) => (next ? undefined : onClose())} title={title} width={480}>
+    <Dialog open onOpenChange={(next) => (next ? undefined : onClose())} title={title} description={description} width={480}>
       <div className="mb-2">
         <SearchField label={placeholder} placeholder={placeholder} value={text} onChange={setText} inputProps={{ autoFocus: true }} />
       </div>

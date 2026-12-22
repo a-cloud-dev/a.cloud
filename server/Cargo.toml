@@ -28,7 +28,6 @@ acloud-office.workspace = true
 acloud-plugins.workspace = true
 acloud-render.workspace = true
 acloud-runtime.workspace = true
-acloud-tex-compiler.workspace = true
 async-trait = "0.1"
 axum.workspace = true
 blake3.workspace = true
@@ -103,6 +102,3 @@ name = "stall"
 
 [[test]]
 name = "suite"
-
-[[test]]
-name = "tex_projects"

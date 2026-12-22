@@ -117,7 +117,6 @@ The report field `landlock` is that of the host; the `linux: landlock confinemen
 | Check | Where | Reason |
 | --- | --- | --- |
 | Landlock confinement | native macOS, Docker Desktop | no Landlock in either kernel; covered by `--linux` on a kernel with Landlock |
-| Live TeX compilation (`tex-compiler.yml`) | native macOS, kernels without Landlock | needs Landlock; covered by `--linux` on a kernel that has it, the image carries TeX Live |
 | Large stall test | native macOS, Docker Desktop | it exhausts the network buffers. Never run it there, also not with `--ignored` |
 | `acloud-mail` imap `strict::im_01_floods_do_not_grow_the_process_memory` | native macOS | reads `/proc/self/statm`; runs with `--linux` |
 | `acloud-mail` smtp `smtp_auth::au_05_failures_from_one_address_do_not_lock_the_account_for_another` | native macOS | binds `127.0.0.2`; runs with `--linux` |

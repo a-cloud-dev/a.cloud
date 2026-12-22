@@ -27,7 +27,6 @@ pub enum Tool {
     Chromium,
     Database,
     Docker,
-    Tex,
 }
 
 fn numbers(text: &str) -> Vec<u32> {
@@ -71,7 +70,6 @@ pub fn install_hint(tool: Tool, state: &Path) -> String {
         Tool::Docker => {
             "start a Docker engine and point DOCKER_HOST at it, see docs/ci.md".to_owned()
         }
-        Tool::Tex => "sudo apt-get install --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-xetex texlive-luatex texlive-bibtex-extra biber fonts-lmodern".to_owned(),
         Tool::Database => "brew install postgresql@17, then cargo xtask ci-db start".to_owned(),
     }
 }
@@ -125,9 +123,6 @@ fn present(env: &Env, tool: Tool) -> bool {
             })
             .is_some_and(|path| Path::new(&path).is_file()),
         Tool::Docker => line("docker", &["version", "--format", "{{.Server.Version}}"]).is_some(),
-        Tool::Tex => ["pdflatex", "xelatex", "lualatex", "biber"]
-            .iter()
-            .all(|program| line(program, &["--version"]).is_some()),
         Tool::Database => env
             .get("DATABASE_URL")
             .is_some_and(|url| database_reachable(&url)),

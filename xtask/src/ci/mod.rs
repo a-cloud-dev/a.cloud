@@ -22,7 +22,6 @@ use std::path::Path;
 use std::time::Instant;
 
 const DEFAULT_JOBS: usize = 3;
-const TEX_STEP: &str = "tex live";
 const WASM_SIZE_STEP: &str = "wasm size";
 #[derive(Clone, Debug, Default)]
 pub struct Options {
@@ -127,22 +126,15 @@ fn forwarded_groups(selected: Vec<Group>, forwarded: Option<String>) -> Vec<Grou
 }
 
 fn plan_steps(options: &Options, groups: &[Group]) -> (Vec<&'static Step>, Vec<Outcome>) {
-    let split = options.skip_engines || options.only_engines || options.only_editor;
-    let leave_out = [
-        (WASM_SIZE_STEP, options.skip_wasm_size, "--skip-wasm-size"),
-        (
-            TEX_STEP,
-            split,
-            "left to the unsplit run and tex-compiler.yml",
-        ),
-    ];
     let mut steps = plan::select(groups);
     let mut omitted = Vec::new();
-    for (name, wanted, why) in leave_out {
-        if wanted && steps.iter().any(|step| step.name == name) {
-            steps.retain(|step| step.name != name);
-            omitted.push(Outcome::without_run(name, Status::NotCovered, why));
-        }
+    if options.skip_wasm_size && steps.iter().any(|step| step.name == WASM_SIZE_STEP) {
+        steps.retain(|step| step.name != WASM_SIZE_STEP);
+        omitted.push(Outcome::without_run(
+            WASM_SIZE_STEP,
+            Status::NotCovered,
+            "--skip-wasm-size",
+        ));
     }
     (steps, omitted)
 }
@@ -259,17 +251,12 @@ mod tests {
     fn steps_left_out_on_request_are_reported_as_not_covered() {
         let options = Options {
             skip_wasm_size: true,
-            skip_engines: true,
             ..Options::default()
         };
         let (steps, omitted) = plan_steps(&options, &all_groups());
-        assert!(
-            steps
-                .iter()
-                .all(|s| s.name != TEX_STEP && s.name != WASM_SIZE_STEP)
-        );
+        assert!(steps.iter().all(|s| s.name != WASM_SIZE_STEP));
         let names: Vec<&str> = omitted.iter().map(|o| o.name.as_str()).collect();
-        assert_eq!(names, [WASM_SIZE_STEP, TEX_STEP]);
+        assert_eq!(names, [WASM_SIZE_STEP]);
         assert!(omitted.iter().all(|o| o.status == Status::NotCovered));
     }
 

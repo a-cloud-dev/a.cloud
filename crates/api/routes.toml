@@ -159,13 +159,6 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
-"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"GET /files/{id}/tex-project" = { output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }

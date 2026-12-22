@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use crate::support::{SCOPE, TestResult, World, authority_of, spec, world};
 
-const BLOBS: &str = "files:read";
+const BLOBS: &str = "acloud:platform/config";
 const ROUNDS: usize = 16;
 
 async fn publish(

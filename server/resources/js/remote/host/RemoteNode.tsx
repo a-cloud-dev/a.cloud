@@ -3,15 +3,22 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
+import { Properties, Property } from '@/ui/kit/Properties'
 import { Item, List } from '@/ui/List'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
-import { Row, Stack } from '@/ui/Stack'
+import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
+import { RemoteCommandPicker } from './commands.tsx'
+import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
+import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
-import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
+import { RemoteFilePicker } from './files.tsx'
+import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
+import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import type { Session } from './session.ts'
@@ -73,13 +80,23 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const href = node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined)
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
+      const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
+      const actions = rowActions({ session, id, actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
           title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
           description={node.props.description}
           meta={node.props.meta}
           leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
-          trailing={node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined}
+          trailing={
+            marks || actions.kept ? (
+              <>
+                {marks}
+                {actions.kept}
+              </>
+            ) : undefined
+          }
+          actions={actions.revealed}
           selected={node.props.selected}
           href={href}
           onClick={onPress}
@@ -115,11 +132,29 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'ProgressBar':
       return <ProgressBar value={node.props.value} label={node.props.label} />
     case 'TextField':
-      return <RemoteTextField session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteTextField session={session} id={id} props={node.props} events={node.events} />
     case 'Select':
-      return <RemoteSelect session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'MultiSelectField':
+      return <RemoteMultiSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'DateField':
+      return <RemoteDateField session={session} id={id} props={node.props} events={node.events} />
+    case 'Properties':
+      return <Properties label={node.props.label}>{children}</Properties>
+    case 'Property':
+      return (
+        <Property label={node.props.label}>
+          <InProperty value>{children}</InProperty>
+        </Property>
+      )
+    case 'SearchField':
+      return <RemoteSearchField session={session} id={id} props={node.props} events={node.events} />
+    case 'ToggleChip':
+      return <RemoteToggleChip session={session} id={id} props={node.props} events={node.events} />
+    case 'Spacer':
+      return <Spacer />
     case 'Checkbox':
-      return <RemoteCheckbox session={session} id={id} props={node.props} listens={listens('change')} />
+      return <RemoteCheckbox session={session} id={id} props={node.props} events={node.events} />
     case 'Button':
       return (
         <Button variant={node.props.variant ?? 'outlined'} type={node.props.type} disabled={node.props.disabled} onClick={press('press')}>
@@ -146,6 +181,18 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </RemoteDialog>
       )
+    case 'FilePicker':
+      return <RemoteFilePicker session={session} id={id} from={from} props={node.props} events={node.events} />
+    case 'Menu':
+      return <RemoteMenu session={session} id={id} props={node.props} events={node.events} />
+    case 'Switch':
+      return <RemoteSwitch session={session} id={id} props={node.props} events={node.events} />
+    case 'Empty':
+      return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
+    case 'Toast':
+      return <RemoteToast session={session} message={node.props.message} />
+    case 'CommandPicker':
+      return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'Board':
       return <BoardPart session={session} node={node} />
     case 'FileField':

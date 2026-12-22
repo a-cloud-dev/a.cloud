@@ -3,7 +3,13 @@ import type { enCore } from '../en/core'
 export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
+  'plugin.file.search': 'Deine Dateien durchsuchen',
+  'plugin.file.none': 'Keine passenden Dateien',
+  'plugin.link.copied': 'Link kopiert',
+  'plugin.link.failed': 'Der Link konnte nicht kopiert werden',
+  'plugin.command.none': 'Kein passender Befehl',
   'plugin.from': 'Von {name}',
+  'plugin.date.open': 'Kalender öffnen',
   'plugin.upload.choose': 'Datei wählen',
   'plugin.upload.chooseMany': 'Dateien wählen',
   'plugin.upload.remove': '{name} entfernen',

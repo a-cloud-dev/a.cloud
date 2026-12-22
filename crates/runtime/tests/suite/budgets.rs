@@ -10,7 +10,7 @@ use crate::{
 
 const SQL: &str = "acloud:platform/sql@1.0.0";
 const DECLARED: &str = "interface sql {
-    variant error { denied, invalid(string), conflict(string), limit(string), unavailable }
+    variant error { denied, not-found, invalid(string), conflict(string), limit(string), unavailable }
     query: func() -> result<_, error>; }";
 
 struct Instant(Vec<PlatformInterface>);

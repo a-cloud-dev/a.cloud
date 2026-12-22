@@ -156,18 +156,9 @@ impl Plugins {
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;
-        if let Some(page) = install.page {
-            let artifact = install.staging.artifact;
-            store_page(&mut tx, artifact.plugin_id, artifact.digest, page).await?;
-        }
         replace_grants(&mut tx, install).await?;
         replace_approvals(&mut tx, install).await?;
-        if let Some(wanted) = install.subscriptions {
-            replace_on(&mut tx, install.scope, &install.artifact(), wanted, actor).await?;
-        }
-        if let Some(artwork) = install.artwork {
-            replace_app_artwork(&mut tx, install.staging.artifact.plugin_id, artwork).await?;
-        }
+        store_parts(&mut tx, install).await?;
         let switch = Switch {
             state,
             activation: Activation {
@@ -265,6 +256,24 @@ async fn version_is_taken(
     .bind(staging.artifact.version)
     .fetch_one(tx)
     .await?)
+}
+
+async fn store_parts(
+    tx: &mut PgConnection,
+    install: &ComponentInstall<'_>,
+) -> Result<(), ComponentError> {
+    let artifact = install.staging.artifact;
+    if let Some(page) = install.page {
+        store_page(tx, artifact.plugin_id, artifact.digest, page).await?;
+    }
+    if let Some(wanted) = install.subscriptions {
+        let actor = install.staging.actor;
+        replace_on(tx, install.scope, &install.artifact(), wanted, actor).await?;
+    }
+    if let Some(artwork) = install.artwork {
+        replace_app_artwork(tx, artifact.plugin_id, artwork).await?;
+    }
+    Ok(())
 }
 
 async fn replace_grants(
