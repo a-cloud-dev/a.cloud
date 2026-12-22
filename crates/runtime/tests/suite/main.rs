@@ -5,6 +5,10 @@ mod authority;
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod blocks;
+#[cfg(test)]
+mod budgets;
+#[cfg(test)]
 mod chains;
 #[cfg(test)]
 mod concurrency;
@@ -13,8 +17,18 @@ mod fixtures;
 #[cfg(test)]
 mod generations;
 #[cfg(test)]
+mod hop_bench;
+#[cfg(test)]
+mod hop_regression;
+#[cfg(test)]
+mod hop_subjects;
+#[cfg(test)]
 mod limits;
 #[cfg(test)]
 mod platform;
+#[cfg(test)]
+mod reuse;
+#[cfg(test)]
+mod shapes;
 #[cfg(test)]
 mod world;

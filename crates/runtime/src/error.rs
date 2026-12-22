@@ -38,6 +38,7 @@ pub enum Resource {
     Memory,
     CallDepth,
     Hops,
+    PlatformCalls,
     ValueSize,
 }
 
@@ -58,7 +59,8 @@ impl std::fmt::Display for Resource {
             Self::Fuel => "fuel",
             Self::Memory => "memory",
             Self::CallDepth => "call depth",
-            Self::Hops => "hops",
+            Self::Hops => "calls to other plugins",
+            Self::PlatformCalls => "calls to the platform",
             Self::ValueSize => "value size",
         })
     }

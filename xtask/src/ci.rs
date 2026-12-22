@@ -46,6 +46,23 @@ pub const STEPS: &[Step] = &[
         needs: None,
     },
     Step {
+        name: "hop regression",
+        program: "cargo",
+        args: &[
+            "test",
+            "--release",
+            "-p",
+            "acloud-runtime",
+            "--test",
+            "suite",
+            "hop_regression",
+            "--",
+            "--include-ignored",
+            "--nocapture",
+        ],
+        needs: Some("crates/runtime/tests/suite/hop_regression.rs"),
+    },
+    Step {
         name: "editor fmt",
         program: "cargo",
         args: &[
