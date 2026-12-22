@@ -1,12 +1,11 @@
 import { Suspense, lazy, type ComponentType } from 'react'
 import type { Translator, MessageKey } from '@/i18n'
-import type { BottomItem, SwitcherApp } from '@/features/shell'
-import type { AccessContextView, PluginNavItem } from '@/types/api'
-import { Icon } from '@/ui/Icon'
+import type { BottomItem } from '@/features/shell'
+import type { AccessContextView } from '@/types/api'
 import { accessStateFor } from '@/ui/useAccess'
 import { NavSlot } from './NavSlot'
 import type { AppId } from './icons'
-import { CalendarDaysIcon, HardDriveIcon, HouseIcon, MailIcon, MessageSquareIcon, PuzzleIcon } from 'lucide-react'
+import { CalendarDaysIcon, HardDriveIcon, HouseIcon, MailIcon, MessageSquareIcon } from 'lucide-react'
 
 export type SuiteApp = {
   id: AppId
@@ -15,6 +14,7 @@ export type SuiteApp = {
   prefix: string
   adminOnly: boolean
   hidden?: boolean
+  hasNoCreate?: boolean
   needsCalls?: boolean
   Nav: ComponentType
   Search?: ComponentType
@@ -41,6 +41,8 @@ const WikiCreate = lazySlot(() => import('@/features/wiki/light').then((m) => ({
 const WikiSearch = lazySlot(() => import('@/features/wiki/light').then((m) => ({ default: m.WikiSearch })))
 const MeetNav = lazySlot(() => import('@/features/meet/light').then((m) => ({ default: m.MeetNav })))
 const ContactsContribute = lazySlot(() => import('@/features/contacts/light').then((m) => ({ default: m.ContactsCreateButton })))
+const StoreNav = lazySlot(() => import('@/features/store/light').then((m) => ({ default: m.StoreNav })))
+const StoreSearch = lazySlot(() => import('@/features/store/light').then((m) => ({ default: m.StoreSearch })))
 const AdminNav = lazySlot(() => import('@/features/admin/light').then((m) => ({ default: m.AdminNav })))
 const AccountNav = lazySlot(() => import('@/features/account/light').then((m) => ({ default: m.AccountNav })))
 
@@ -64,6 +66,7 @@ export const APPS: readonly SuiteApp[] = [
   { id: 'wiki', label: 'app.wiki', home: '/wiki', prefix: '/wiki', adminOnly: false, Nav: NavSlot, Search: WikiSearch, Contribute: WikiCreate },
   { id: 'mail', label: 'app.mail', home: '/mail', prefix: '/mail', adminOnly: false, Nav: NavSlot },
   { id: 'projects', label: 'app.projects', home: '/projects', prefix: '/projects', adminOnly: false, Nav: NavSlot },
+  { id: 'store', label: 'app.store', home: '/store', prefix: '/store', adminOnly: true, hasNoCreate: true, Nav: StoreNav, Search: StoreSearch },
   { id: 'admin', label: 'app.admin', home: '/admin', prefix: '/admin', adminOnly: true, Nav: AdminNav },
   { id: 'search', label: 'search.page.title', home: '/search/results', prefix: '/search', adminOnly: false, hidden: true, Nav: NavSlot },
   { id: 'account', label: 'app.account', home: '/account', prefix: '/account', adminOnly: false, Nav: AccountNav },
@@ -83,31 +86,6 @@ export function visibleApps(
       (isAdmin || !disabled.includes(app.id)) &&
       !accessStateFor(access, app.id).hidden,
   )
-}
-
-export function pluginSwitcherApps(
-  plugins: readonly PluginNavItem[] | undefined,
-  access?: AccessContextView,
-): SwitcherApp[] {
-  if (!plugins || plugins.length === 0) return []
-  return plugins
-    .filter((plugin) => !accessStateFor(access, plugin.id, 'plugin').hidden)
-    .map((plugin) => {
-      const state = accessStateFor(access, plugin.id, 'plugin')
-      return {
-        id: `plugin:${plugin.id}`,
-        href: plugin.href,
-        label: plugin.name,
-        locked: state.locked ? (state.zoneLabel ?? state.requiredZone ?? 'VPN') : undefined,
-        icon: plugin.iconUrl ? (
-          <img src={plugin.iconUrl} alt="" width={24} height={24} className="size-6 object-contain" />
-        ) : (
-          <span className="inline-flex flex-none text-primary">
-            <Icon icon={PuzzleIcon} size={24} />
-          </span>
-        ),
-      }
-    })
 }
 
 export function appForPath(path: string): SuiteApp {

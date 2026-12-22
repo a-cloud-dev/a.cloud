@@ -2,7 +2,6 @@ use acloud_core::Cloud;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentGrant, Cutover, DEFAULT_COMPONENT_SCOPE,
 };
-use laravel::http::StatusCode;
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
@@ -48,8 +47,8 @@ pub struct ApprovalInput {
 pub struct GrantInput {
     #[validate(required)]
     plugin: String,
-    #[validate(required)]
-    digest: String,
+    #[serde(default)]
+    digest: Option<String>,
     #[validate(required)]
     capability: String,
     #[serde(default)]
@@ -64,13 +63,6 @@ pub struct ArtifactInput {
     plugin: String,
     #[validate(required)]
     digest: String,
-}
-
-#[laravel::input]
-#[validate(authenticated)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlanInput {
-    artifacts: Vec<ArtifactInput>,
 }
 
 #[laravel::input]
@@ -98,12 +90,12 @@ pub(crate) async fn registry_trust(
     Params(registry): Params<String>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<RegistryTrustInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     cloud
         .plugins
         .set_component_registry_trust(&registry, input.trusted, Some(operator.user.id))
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn desired_state(
@@ -111,19 +103,19 @@ pub(crate) async fn desired_state(
     Params(plugin): Params<String>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<DesiredInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     cloud
         .plugins
         .set_component_desired_enabled(&plugin, input.enabled, Some(operator.user.id))
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn approval(
     Authenticated(operator): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<ApprovalInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     let edge = ComponentEdge {
         consumer: input.consumer,
         consumer_digest: input.consumer_digest,
@@ -141,14 +133,14 @@ pub(crate) async fn approval(
         )
         .await
         .map_err(views::component_failure)?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn grant(
     Authenticated(operator): Authenticated<Account>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<GrantInput>,
-) -> Result<StatusCode> {
+) -> Result<Redirect> {
     let grant = ComponentGrant {
         scope: DEFAULT_COMPONENT_SCOPE,
         plugin: &input.plugin,
@@ -157,9 +149,13 @@ pub(crate) async fn grant(
     };
     let actor = Some(operator.user.id);
     if input.granted {
+        let digest = input
+            .digest
+            .as_deref()
+            .ok_or_else(|| Failure::invalid("digest", "required to grant"))?;
         cloud
             .plugins
-            .grant_component_capability(&grant, &input.digest, actor)
+            .grant_component_capability(&grant, digest, actor)
             .await
     } else {
         cloud
@@ -168,27 +164,14 @@ pub(crate) async fn grant(
             .await
     }
     .map_err(views::component_failure)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-pub(crate) async fn plan(
-    Authenticated(_operator): Authenticated<Account>,
-    cloud: Inject<Cloud>,
-    Valid(input): Valid<PlanInput>,
-) -> Result<Json<acloud_api::ComponentPlanView>> {
-    let plan = cloud
-        .plugins
-        .plan_component_generation(DEFAULT_COMPONENT_SCOPE, &artifacts(input.artifacts))
-        .await
-        .map_err(views::component_failure)?;
-    Ok(Json(views::plan(plan)))
+    Ok(Redirect::back())
 }
 
 pub(crate) async fn activate(
     Authenticated(operator): Authenticated<Account>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<ActivateInput>,
-) -> Result<Json<acloud_api::ComponentGenerationView>> {
+) -> Result<Redirect> {
     let switch = Switch {
         target: Target::Artifacts(artifacts(input.artifacts)),
         expected_revision: input.expected_revision,
@@ -202,7 +185,7 @@ pub(crate) async fn rollback(
     Authenticated(operator): Authenticated<Account>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<RollbackInput>,
-) -> Result<Json<acloud_api::ComponentGenerationView>> {
+) -> Result<Redirect> {
     let switch = Switch {
         target: Target::Earlier(input.generation),
         expected_revision: input.expected_revision,
@@ -212,25 +195,13 @@ pub(crate) async fn rollback(
     apply(&runtime, switch).await
 }
 
-pub(crate) async fn status(
-    Authenticated(_operator): Authenticated<Account>,
-    runtime: Inject<ComponentRuntime>,
-) -> Result<Json<acloud_api::ComponentRuntimeView>> {
+async fn apply(runtime: &ComponentRuntime, switch: Switch) -> Result<Redirect> {
     let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    let status = flight.status().await.map_err(views::runtime_failure)?;
-    Ok(Json(views::status(status)))
-}
-
-async fn apply(
-    runtime: &ComponentRuntime,
-    switch: Switch,
-) -> Result<Json<acloud_api::ComponentGenerationView>> {
-    let flight = runtime.flight().await.map_err(views::runtime_failure)?;
-    let generation = flight
+    flight
         .switch(switch)
         .await
         .map_err(views::runtime_failure)?;
-    Ok(Json(views::generation(generation)))
+    Ok(Redirect::back())
 }
 
 fn artifacts(input: Vec<ArtifactInput>) -> Vec<ArtifactRef> {

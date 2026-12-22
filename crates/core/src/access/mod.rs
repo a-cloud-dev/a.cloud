@@ -15,10 +15,7 @@ pub use model::{
     AccessDecision, ExposurePolicy, NetworkZone, OutsideUi, SUITE_APPS, TargetKind, TrustContext,
     ZoneSnapshot,
 };
-pub use policy::{
-    allowed_search_kinds, app_for_search_kind, decide, parse_cidr, plugin_id_from_path,
-    resolve_trust,
-};
+pub use policy::{allowed_search_kinds, app_for_search_kind, decide, parse_cidr, resolve_trust};
 
 const CACHE_TTL: Duration = Duration::from_secs(5);
 

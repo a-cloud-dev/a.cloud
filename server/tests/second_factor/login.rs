@@ -1,6 +1,6 @@
 use laravel::testing::prelude::*;
 
-use crate::helpers::{cloud, code_for, enrol, password_login};
+use crate::second_factor::helpers::{cloud, code_for, enrol, password_login};
 use crate::support;
 
 #[laravel::test(app = support::app)]

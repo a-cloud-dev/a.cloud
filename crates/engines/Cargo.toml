@@ -33,6 +33,12 @@ allow_attributes = "deny"
 too_many_lines = "deny"
 cognitive_complexity = "deny"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 opt-level = "z"
 lto = true

@@ -64,7 +64,7 @@ pub(super) fn owner_statements(store: &Store) -> Vec<String> {
         format!("GRANT EXECUTE ON FUNCTION acloud_plugin_host.tenant() TO \"{owner}\""),
         format!(
             "GRANT EXECUTE ON FUNCTION acloud_plugin_host.record_migration(bigint, text, text, \
-             text, bigint) TO \"{migrator}\""
+             text, bigint, bigint) TO \"{migrator}\""
         ),
     ]
 }

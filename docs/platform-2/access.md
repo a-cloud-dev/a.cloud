@@ -1,6 +1,6 @@
 # Access to plugin resources
 
-Status: decided, not implemented. The first version of `authorization` has the gaps named below. No plugin with shared data ships before they are closed.
+Status: shared resources, the manager guard, deny rules, lists and questions about other people are implemented; the list is not measured yet. The service identity, `directory` and the separate budgets are not. No plugin with shared data ships before they are.
 
 ## One place for membership
 
@@ -21,7 +21,15 @@ A plugin defines kinds, actions and roles in its manifest. A role is a named set
 
 A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
 
-## Lists
+## Lists and questions
+
+`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. Both decide exactly like `check`. Unknown and disabled people are never in the answer.
+
+## A resource nobody can manage
+
+Deleting the last account or group that holds `share` on a shared resource leaves it without a manager. A site administrator can then name one, `PUT /admin/iam/plugin-resources/{number}/manager`. The new manager gets every declared action of the kind, the administrator cannot name themself or a group they are in, and the change is audited. A resource that still has a manager, also a disabled one, is refused.
+
+## Using a list
 
 A list joins thousands of rows with the caller's rights. The first version passes the ids from `accessible` as one JSON parameter. They are valid for one request and are never kept longer.
 
@@ -44,3 +52,7 @@ Calls to the platform and calls to other plugins are counted separately. Many ro
 - Two tenants with equal ids never see each other.
 - The service identity cannot read as a person, and cannot ask about resources of another plugin.
 - A plugin cannot learn from errors or timing classes whether a resource of another plugin exists.
+
+## Passing on rights held through a group
+
+Whoever may share can pass on an action they hold through a group, also to themselves. That share is direct and stays when they leave the group. This is accepted: a share is a deliberate act, it is audited, names its creator and is visible to every manager of the resource. A deny rule wins over it. To end somebody's access, remove their shares or deny it, leaving the group is not enough. The sharing dialog therefore shows direct shares and group shares separately.

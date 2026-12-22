@@ -23,21 +23,6 @@ pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
         "The body is the edited file itself (a DOCX, XLSX or PPTX package written by an editor engine), raw bytes with no JSON to validate, exactly like the content upload of a file. The revision and checkpoint flag are validated through Query<Stored>; CSRF, session, the body limit and the file permission check (UPDATE) still run, the revision is compared with the stored etag, and the bytes are validated by the sandboxed converter child before they become a version.",
     ),
     (
-        "server/src/http/handlers/admin_store.rs",
-        "Bytes",
-        "The upload body is a signed binary .acpkg tar.zst archive whose exact bytes are hashed with SHA-256 and verified against an Ed25519 signature before extraction; Valid<T> and Request::json cannot read binary archives (laravel-rust-http-0.3.0 docs/requests.md offers only fields and JSON). CSRF, session, admin auth and the 16 MiB package cap in acloud-plugins::package::verify_and_extract enforce security, and server/tests/plugins_store.rs asserts 422 on tampered packages.",
-    ),
-    (
-        "server/src/http/handlers/plugin_runtime.rs",
-        "Bytes",
-        "Plugin action payloads, inbound webhook bodies and public form submissions carry arbitrary plugin-defined JSON whose nested keys and whitespace must stay verbatim (Valid<T> runs TrimStrings and ConvertEmptyStringsToNull over every string in laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, and PluginActionRequest lives in crates/api without framework derives). ZoneGuard, CapabilityGuard, rate limits, CSRF and Wasmtime fuel/memory limits still run.",
-    ),
-    (
-        "server/src/http/handlers/plugin_editor.rs",
-        "Bytes",
-        "The body is the edited file content itself (Markdown, text or binary payload written by a filetype editor plugin), raw bytes with no form or JSON fields to validate (laravel-rust-http-0.3.0 docs/requests.md offers only fields and JSON). The revision query parameter is validated through Query<PluginSaveQuery>; CSRF, session, the 32 MiB LimitBody cap, IAM OFFICE_EDIT permission check and ETag conflict check all run before file_save::store.",
-    ),
-    (
         "server/src/http/handlers/editing_checkpoints.rs",
         "Bytes",
         "The body is the produced file itself (a DOCX, XLSX or PPTX package), raw bytes with no JSON to validate, exactly like the content upload of a file. The path, epoch, upToSeq and revision are validated through Query<Position>; CSRF, session, the 96 MiB body limit and the file permission check (UPDATE) still run, and the bytes go through the ordinary file save path with its quota and lock checks.",

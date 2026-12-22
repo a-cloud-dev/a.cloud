@@ -1,0 +1,32 @@
+package acloud:platform@1.0.0;
+
+interface files {
+    use types.{error, blob};
+
+    enum entry-kind {
+        file,
+        folder,
+    }
+
+    record entry {
+        id: string,
+        kind: entry-kind,
+        name: string,
+        media-type: string,
+        size: u64,
+        version: string,
+        changed-at: s64,
+        writable: bool,
+    }
+
+    record entry-page {
+        entries: list<entry>,
+        next: option<string>,
+    }
+
+    get: func(id: string) -> result<entry, error>;
+    children: func(folder: option<string>, after: option<string>, limit: u32) -> result<entry-page, error>;
+    open: func(id: string) -> result<blob, error>;
+    create: func(folder: option<string>, name: string, content: string) -> result<entry, error>;
+    replace: func(id: string, content: string, expected-version: string) -> result<entry, error>;
+}

@@ -9,6 +9,8 @@ use super::text::MAX_TEXT_BYTES;
 use crate::Result;
 use crate::secret::unix_now;
 
+const EXTRACT_GRACE_SECONDS: i64 = 3600;
+
 pub type Extraction<'a> = Pin<Box<dyn Future<Output = Result<Option<String>>> + Send + 'a>>;
 
 pub trait Extractor: Send + Sync {
@@ -113,12 +115,19 @@ impl Search {
     }
 
     pub async fn sweep_extract_cache(&self) -> Result<u64> {
+        crate::batches::drain(|| self.sweep_extract_batch()).await
+    }
+
+    async fn sweep_extract_batch(&self) -> Result<u64> {
         Ok(sqlx::query(
-            "DELETE FROM search_extract_cache c
-             WHERE NOT EXISTS (SELECT 1 FROM search_doc d WHERE d.content_key = c.blob)
-               AND c.extracted_at < $1",
+            "DELETE FROM search_extract_cache WHERE blob IN (
+               SELECT c.blob FROM search_extract_cache c
+               WHERE NOT EXISTS (SELECT 1 FROM search_doc d WHERE d.content_key = c.blob)
+                 AND c.extracted_at < $1
+               LIMIT $2 FOR UPDATE SKIP LOCKED)",
         )
-        .bind(unix_now() - 3600)
+        .bind(unix_now() - EXTRACT_GRACE_SECONDS)
+        .bind(crate::batches::BATCH)
         .execute(&self.db)
         .await?
         .rows_affected())

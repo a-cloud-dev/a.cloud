@@ -1,6 +1,6 @@
 # General services for plugins
 
-Status: decided, not implemented. Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
+Status: decided, not implemented. The exact interfaces are in [interfaces](interfaces/README.md). Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
 
 | Interface | Serves | Decisions |
 | --- | --- | --- |

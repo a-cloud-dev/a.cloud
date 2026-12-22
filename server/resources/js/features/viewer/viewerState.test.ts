@@ -24,5 +24,6 @@ describe('viewer navigation', () => {
     expect(viewerKind({ mime: 'application/octet-stream', name: 'Notes.MD' })).toBe('markdown')
     expect(viewerKind({ mime: 'text/plain', name: 'a.txt' })).toBe('text')
     expect(viewerKind({ mime: 'application/zip', name: 'a' })).toBe('none')
+    expect(viewerKind({ mime: 'application/x-tex', name: 'main.tex' })).toBe('text')
   })
 })

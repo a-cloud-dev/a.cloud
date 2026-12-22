@@ -10,13 +10,6 @@ pub enum PluginError {
     InvalidSignature(String),
     #[error("capability denied: {0}")]
     CapabilityDenied(String),
-    #[error("zone restricted: requires {required_zone}")]
-    ZoneRestricted {
-        required_zone: String,
-        zone_label: String,
-    },
-    #[error("plugin execution exceeded fuel limit")]
-    FuelExhausted,
     #[error("plugin not found: {0}")]
     NotFound(String),
     #[error("plugin runtime error: {0}")]

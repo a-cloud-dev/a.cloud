@@ -614,7 +614,7 @@ area = "account"
 title = "Give an AI agent scoped, expiring, revocable access to chosen folders over MCP"
 status = "done"
 endpoints = ["GET /account/agents", "POST /account/agents", "DELETE /account/agents/{id}"]
-tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited"]
+tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited", "crates/mcp/tests/switched_off_apps.rs::agents_cannot_reach_switched_off_apps"]
 [feature.ui]
 route = "/account/agents"
 control = "Agent access form, access list, call list"
@@ -757,7 +757,7 @@ area = "office"
 title = "Create documents, spreadsheets and presentations from scratch or from 24 bilingual templates in the current folder"
 status = "done"
 endpoints = ["POST /office"]
-tests = ["server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::editing a gallery presentation preserves its master and layouts", "server/tests/office_templates.rs::presentation_templates_have_five_reusable_layouts", "server/tests/office_templates.rs::gallery_files_open_for_editing_and_match_their_format", "server/resources/e2e/drive-journeys.spec.ts::create a file from the template gallery in its folder", "server/resources/e2e/drive-journeys.spec.ts::create a presentation, return to its folder and reopen by name", "crates/office/tests/protection.rs::blank_files_open_edit_and_save"]
+tests = ["server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::editing a gallery presentation preserves its master and layouts", "server/tests/office_templates.rs::presentation_templates_have_five_reusable_layouts", "server/tests/office_templates.rs::gallery_files_open_for_editing_and_match_their_format", "server/resources/e2e/drive-journeys.spec.ts::create a file from the template gallery in its folder", "server/resources/e2e/drive-journeys.spec.ts::create a presentation, return to its folder and reopen by name", "crates/office/tests/protection.rs::blank_files_open_edit_and_save", "server/tests/office.rs::office_creation_does_not_require_a_converter_for_trusted_blank_files"]
 [feature.ui]
 route = "/files"
 control = "Document, Spreadsheet and Presentation in the New menu"
@@ -790,7 +790,7 @@ area = "account"
 title = "The start page Today: next events, what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
 status = "done"
 endpoints = ["GET /", "GET /home", "PUT /account/start-page"]
-tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::the_start_page_reads_ten_thousand_files_and_a_thousand_events_within_the_budget", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact"]
+tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::the_start_page_reads_ten_thousand_files_and_a_thousand_events_within_the_budget", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact", "crates/core/tests/it/home.rs::a_stuck_part_is_left_out_and_the_others_still_arrive"]
 [feature.ui]
 route = "/home"
 control = "Today page"
@@ -1995,6 +1995,17 @@ route = "/admin/permissions"
 control = "Rules list and rule editor"
 
 [[feature]]
+id = "iam.plugin-resource-manager"
+area = "admin"
+title = "Name a new manager for a shared plugin resource whose managers were all deleted, without getting into it"
+status = "done"
+endpoints = ["PUT /admin/iam/plugin-resources/{id}/manager"]
+tests = ["crates/platform/tests/suite/unmanaged.rs::a_managed_resource_is_never_taken_over", "crates/platform/tests/suite/unmanaged.rs::a_deleted_managers_resource_gets_one_new_manager_from_an_administrator", "crates/platform/tests/suite/unmanaged.rs::a_deleted_group_and_a_kept_account_leave_a_resource_unmanaged", "server/tests/iam.rs::only_an_administrator_names_a_manager_and_never_of_a_managed_resource"]
+[feature.ui]
+route = "/admin/permissions"
+control = "No control yet: administrator API"
+
+[[feature]]
 id = "iam.roles"
 area = "admin"
 title = "The built-in roles of every app and the actions in them, in one catalogue"
@@ -2528,7 +2539,7 @@ area = "shell"
 title = "Choose per app whether it may notify you; wiki comments and mentions, new mail, file shares, chat mentions and direct messages and calendar invitations and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
-tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/wiki/comments.rs::mentions_in_published_pages_and_comments_and_watched_pages_notify_people_who_may_see_the_page", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted", "crates/core/tests/projects_work/sprints_changes.rs::a_person_who_muted_projects_gets_no_notices_while_others_still_do"]
+tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/wiki/comments.rs::mentions_in_published_pages_and_comments_and_watched_pages_notify_people_who_may_see_the_page", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted", "crates/core/tests/projects_work/sprints_changes.rs::a_person_who_muted_projects_gets_no_notices_while_others_still_do", "server/tests/switched_off_apps.rs::the_feed_drops_notifications_of_switched_off_apps", "server/tests/switched_off_apps.rs::a_switched_off_app_sends_no_reminders_runs_no_rules_and_pushes_nothing"]
 [feature.ui]
 route = "/account/notifications"
 control = "Notifications in the account menu"
@@ -3397,7 +3408,7 @@ area = "editing"
 title = "PDFs open on the pdfcraft engine in the browser: page thumbnail rail with reorder, rotate, delete and insert from another PDF, continuous page view with tiles, text select, copy and search, highlight, underline, strike through, sticky note, free text, ink and shapes, AcroForm fill, extract pages, redaction that removes the covered content, and a status bar with Seite n von m"
 status = "done"
 endpoints = ["GET /office/{id}", "PUT /office/{id}/bytes"]
-tests = ["crates/editor/host/tests/pdf.rs::a_generated_pdf_opens_with_pages_commands_and_state", "crates/editor/host/tests/pdf.rs::a_tile_has_ink_on_a_white_page", "crates/editor/host/tests/pdf.rs::search_finds_text_steps_and_clears", "crates/editor/host/tests/pdf.rs::a_selection_is_copied_as_text", "crates/editor/host/tests/pdf.rs::comments_appear_in_the_view_and_survive_a_reopen", "crates/editor/host/tests/pdf.rs::a_filled_form_field_survives_save_and_reopen", "crates/editor/host/tests/pdf.rs::page_operations_rotate_insert_move_delete_and_extract", "crates/editor/host/tests/pdf.rs::undo_and_redo_restore_the_document", "crates/editor/host/tests/pdf.rs::applied_redaction_removes_the_text_from_the_saved_file", "crates/editor/host/tests/pdf.rs::hostile_bytes_and_foreign_commands_are_refused", "server/resources/js/features/office/engine/pdfAdapter.test.ts::the ribbon has the five tabs of the pdf editor and hides commands that need parameters", "server/resources/js/features/office/engine/pdfAdapter.test.ts::filling a field commits the stamped params and the value is in the view", "server/resources/js/features/office/engine/pdfAdapter.test.ts::page commands default to the selected pages and the page count follows", "server/resources/js/features/office/engine/pdfLabels.test.ts::every command id has an english and a german label, and the tabs and groups are german", "server/resources/e2e/editor-pdf-real.spec.ts::a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload", "server/resources/e2e/editor-pdf-real.spec.ts::pages are rotated, inserted and deleted from the rail and the status bar follows"]
+tests = ["crates/editor/host/tests/pdf.rs::a_generated_pdf_opens_with_pages_commands_and_state", "crates/editor/host/tests/pdf.rs::a_tile_has_ink_on_a_white_page", "crates/editor/host/tests/pdf.rs::search_finds_text_steps_and_clears", "crates/editor/host/tests/pdf.rs::a_selection_is_copied_as_text", "crates/editor/host/tests/pdf.rs::comments_appear_in_the_view_and_survive_a_reopen", "crates/editor/host/tests/pdf.rs::a_filled_form_field_survives_save_and_reopen", "crates/editor/host/tests/pdf.rs::page_operations_rotate_insert_move_delete_and_extract", "crates/editor/host/tests/pdf.rs::undo_and_redo_restore_the_document", "crates/editor/host/tests/pdf.rs::applied_redaction_removes_the_text_from_the_saved_file", "crates/editor/host/tests/pdf.rs::hostile_bytes_and_foreign_commands_are_refused", "server/resources/js/features/office/engine/pdfAdapter.test.ts::the ribbon has the five tabs of the pdf editor and hides commands that need parameters", "server/resources/js/features/office/engine/pdfAdapter.test.ts::filling a field commits the stamped params and the value is in the view", "server/resources/js/features/office/engine/pdfAdapter.test.ts::page commands default to the selected pages and the page count follows", "server/resources/js/features/office/engine/pdfLabels.test.ts::every command id has an english and a german label, and the tabs and groups are german", "server/resources/e2e/editor-pdf-real.spec.ts::a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload", "server/resources/e2e/editor-pdf-real.spec.ts::pages are rotated, inserted and deleted from the rail and the status bar follows", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::a mouse press keeps the browser from selecting and takes the focus", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::touch and pen presses are left to the browser so that the page still pans", "server/resources/e2e/editor-pdf-real.spec.ts::PDF canvas selection does not select browser chrome or hijack form fields"]
 [feature.ui]
 route = "/office/{id}"
 control = "Page rail, page view and ribbon of the PDF editor"
@@ -3476,66 +3487,9 @@ route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
 
 [[feature]]
-id = "admin.plugin-store"
-area = "admin"
-title = "Signed .acpkg plugin platform with Wasmtime AOT cache, fuel limits, capability guard, HTTP sidecars, EventBus hot-reload across nodes, and Admin Plugin Store UI"
-status = "done"
-endpoints = [
-  "GET /admin/store",
-  "GET /admin/store/{id}",
-  "POST /admin/store/{id}/install",
-  "POST /admin/store/upload",
-  "POST /admin/store/registries",
-  "POST /admin/store/registries/{id}/sync",
-  "GET /admin/store/catalog/{id}/readme",
-  "PUT /admin/plugins/{id}/enabled",
-  "PUT /admin/plugins/{id}/config",
-  "POST /admin/plugins/{id}/test",
-  "DELETE /admin/plugins/{id}",
-  "GET /apps/{plugin}",
-  "GET /apps/{plugin}/{*path}",
-  "POST /plugins/{plugin}/action",
-  "POST /plugins/{plugin}/webhooks/{hook}",
-  "GET /p/{plugin}/{*path}",
-  "POST /p/{plugin}/{*path}",
-  "GET /plugin-assets/{plugin}/{version}/{*file}",
-]
-tests = [
-  "crates/plugins/src/package.rs::signed_acpkg_verifies_and_rejects_tampering",
-  "crates/plugins/src/capability.rs::enforces_scopes_and_http_allowlist",
-  "crates/plugins/src/wasm.rs::executes_valid_wasm_and_kills_infinite_loop_by_fuel",
-  "server/tests/plugins_store.rs::invalid_signature_rejected_and_signed_acpkg_runs_with_zone_and_sandbox_csp",
-  "server/tests/plugins_store.rs::infinite_loop_wasm_is_killed_by_fuel_limit",
-  "server/tests/plugins_store.rs::hot_reload_and_capability_guard_work_across_second_instance_via_event_bus",
-  "server/tests/plugins_registry_sync.rs::official_registry_is_seeded_and_one_click_sync_install_populates_nav",
-  "server/resources/js/features/plugins/SuiteCard.test.tsx::renders first-party plugin card with hero screenshot, video badge, and preview action",
-  "server/resources/js/features/plugins/SuiteCard.test.tsx::switches between screenshot gallery, demo video, and README in PluginPreviewDialog",
-]
-[feature.ui]
-route = "/admin/store"
-control = "Plugin store page: first-party suite plugin cards with screenshots, demo video and README preview dialog, signed .acpkg upload, registry catalog, and configuration dialog"
-
-[[feature]]
-id = "plugins.suite-extensions"
-area = "plugins"
-title = "Three-tier plugin UI slots (Declarative, Remote-UI Web Worker, Sandboxed Canvas), materialized entity link badges, Drive virtual mounts, plugin search kind and zone-aware enforcement"
-status = "done"
-endpoints = [
-  "GET /plugins/slots",
-  "GET /plugins/links",
-  "GET /files/mounts",
-]
-tests = [
-  "server/tests/m3_extensions_ai.rs::slots_entity_links_mounts_and_plugin_search_enforce_network_zones",
-]
-[feature.ui]
-route = "/files"
-control = "Files inspector plugin slots, Files sidebar virtual mounts, Projects issue entity badges and plugin slots"
-
-[[feature]]
 id = "ai.rich-blocks-streaming"
 area = "ai"
-title = "AI-native rich blocks (Entity cards, interactive charts/tables/KPIs/diagrams, Action previews, Plugin slots), SSE streaming chat and 1-click export to Drive and Wiki"
+title = "AI-native rich blocks (Entity cards, interactive charts/tables/KPIs/diagrams, Action previews), SSE streaming chat and 1-click export to Drive and Wiki"
 status = "done"
 endpoints = [
   "POST /ai/chat/stream",
@@ -3547,76 +3501,64 @@ tests = [
 ]
 [feature.ui]
 route = "/home"
-control = "AI panel: SSE streaming replies, interactive visual/entity/plugin blocks, confirmation preview cards and 1-click Drive/Wiki export"
+control = "AI panel: SSE streaming replies, interactive visual and entity blocks, confirmation preview cards and 1-click Drive/Wiki export"
 
 [[feature]]
-id = "plugins.sdk-and-lighthouse"
+id = "plugins.cli"
 area = "plugins"
-title = "acloud-plugin CLI/SDK (init, dev watch mode, keygen, build, verify, publish) and three signed lighthouse plugins (paperless-ngx, github-projects, forms with one-way diode outbox)"
+title = "acloud-plugin CLI: keygen, build, verify and publish signed component packages"
 status = "done"
-endpoints = [
-  "POST /admin/store/upload",
-  "POST /plugins/{plugin}/webhooks/{hook}",
-  "POST /p/{plugin}/{*path}",
-  "GET /plugin-assets/{plugin}/{version}/{*file}",
-]
+endpoints = []
 tests = [
-  "crates/plugins/src/bin/dev/mod.rs::watches_only_inputs_and_preserves_last_good_package",
-  "crates/plugins/src/sdk.rs::scaffolds_packs_signs_and_builds_registry_index",
-  "server/tests/m4_lighthouse_plugins.rs::paperless_and_github_lighthouse_plugins_pack_install_and_enforce_vpn_zone",
-  "server/tests/m4_lighthouse_plugins.rs::forms_lighthouse_plugin_accepts_public_submissions_via_one_way_diode_outbox",
+  "crates/plugins/src/sdk.rs::a_folder_is_packed_signed_and_listed",
+  "crates/plugins/tests/component_admission.rs::a_package_of_the_old_host_is_refused_with_its_reason",
 ]
 [feature.ui]
-route = "/apps/{plugin}"
-control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
+route = "/admin/store"
+control = "Plugin store: registries that publish the packages"
 
 [[feature]]
-id = "plugins.editor-exports"
+id = "plugins.origin-isolation"
 area = "plugins"
-title = "Confirmed TeX source transfer to Overleaf and local PDF and diagram PNG exports"
+title = "Plugin files never run with the origin of the site: they have an opaque origin and no network and are refused as worker or script"
 status = "done"
-endpoints = ["GET /files/{id}/edit/{plugin}"]
-tests = ["server/resources/js/features/plugins/editorExport.test.ts::exports are limited to the matching editor and payload"]
-[feature.ui]
-route = "/files/{id}/edit/{plugin}"
-control = "Host confirmation before sending a source copy to Overleaf or downloading a PDF or diagram"
-
-[[feature]]
-id = "plugins.filetype-editors-and-host-api"
-area = "plugins"
-title = "Dynamic filetype editor plugins (contributes.editors), sandboxed editor host with ETag-safe Drive saving, in-process Wasmtime host bridge for PostgreSQL KV/collections/entity-links, and native Wiki/Projects entry points and store toggles"
-status = "done"
-endpoints = [
-  "GET /files/{id}/edit/{plugin}",
-  "PUT /files/{id}/plugin-bytes",
-]
+endpoints = []
 tests = [
-  "server/tests/plugins_editor_and_host_api.rs::markdown_editor_plugin_uses_wasm_host_kv_and_edits_drive_files",
-  "server/tests/plugins_editor_and_host_api.rs::wiki_and_projects_suite_plugins_toggle_in_store_with_one_click",
+  "server/tests/plugin_isolation.rs::static_suite_plugin_files_are_isolated_however_the_path_is_spelled",
+  "server/tests/plugin_isolation.rs::workers_built_from_the_core_keep_their_policy",
+  "server/resources/js/ui/hooks/pluginIsolation.test.ts::the only workers are built from the core engine files, never from a plugin URL",
 ]
 [feature.ui]
-route = "/files/{id}/edit/{plugin}"
-control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"
+route = "/store"
+control = "Store pages of built-in apps with their pictures"
 
 [[feature]]
-id = "plugins.modular-engines"
-area = "plugins"
-title = "Modular Rust/WASM Office engine plugins (mode = engine) loaded dynamically into the generic collab EditorHost via worker-ready plugin assets"
+id = "files.sweep-unreachable"
+area = "files"
+title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, folded edit operations, and erases deleted accounts when the shown period ends"
 status = "done"
-endpoints = [
-  "GET /plugin-assets/{plugin}/{version}/{*file}",
-]
+endpoints = []
 tests = [
-  "server/tests/plugins_engine_and_registry_e2e.rs::modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_csp",
+  "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
+  "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
+  "server/tests/sweep.rs::the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits",
+  "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
+  "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
+  "crates/core/tests/it/user_deletion.rs::an_account_restored_after_it_was_selected_is_not_erased",
+  "crates/core/tests/it/user_deletion.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
+  "crates/core/tests/it/user_deletion.rs::no_retention_value_shortens_the_period_below_one_day",
+  "crates/core/tests/it/user_deletion.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
+  "server/tests/user_deletion.rs::erasing_an_account_now_is_recorded_with_the_administrator",
 ]
 [feature.ui]
-route = "/office/{id}"
-control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
+route = "/admin/users"
+control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
 id = "plugins.tex-projects"
 area = "plugins"
-title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and Overleaf-style compilation"
+title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and server-side compilation"
 status = "done"
 endpoints = [
   "POST /files/tex-projects",
@@ -3629,24 +3571,26 @@ endpoints = [
 ]
 tests = [
   "server/tests/tex_projects.rs::tex_projects_create_list_add_rename_and_delete_subfiles",
-  "server/tests/tex_projects.rs::tex_compile_requires_enabled_plugin_and_authorized_project",
+  "server/tests/tex_projects.rs::tex_compile_requires_an_authorized_project",
 ]
 [feature.ui]
-route = "/files/{id}/edit/{plugin}"
-control = "Drive + New TeX project template dialog and Overleaf-style TeX project editor with file tree, outline, logs, and local PDF preview"
+route = "/files"
+control = "A .tex file of a project opens as text in the Drive viewer"
 
 [[feature]]
 id = "admin.component-plugins"
 area = "admin"
-title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed components, approve edges, plan, activate and roll back a generation, and call a plugin over HTTP"
+title = "Component plugins: trust a registry, install signed components, review what they ask for and which database migrations wait, approve bindings and grants, activate, revoke and roll back a generation, write settings, and call a plugin that uses identity, sharing, its database, settings and log over HTTP"
 status = "done"
 endpoints = [
+  "POST /admin/store/registries",
+  "POST /admin/store/registries/{id}/sync",
   "PUT /admin/store/registries/{id}/component-trust",
   "PUT /admin/plugins/{id}/component-desired",
-  "GET /admin/plugins/components",
+  "GET /admin/store",
   "PUT /admin/plugins/components/approvals",
   "PUT /admin/plugins/components/grants",
-  "POST /admin/plugins/components/plan",
+  "PUT /admin/plugins/{id}/component-settings",
   "POST /admin/plugins/components/activate",
   "POST /admin/plugins/components/rollback",
   "GET /plugins/{plugin}/api",
@@ -3664,8 +3608,62 @@ tests = [
   "server/tests/component_http/chain.rs::a_normal_user_calls_an_unknown_interface_chain_over_http",
   "server/tests/component_http/generations.rs::upgrade_and_rollback_replace_the_serving_generation",
   "server/tests/component_http/rules.rs::headers_cookies_and_csrf_stay_on_the_platform_side",
+  "server/tests/component_http/admin.rs::the_page_lists_versions_sources_and_requests_by_their_raw_names",
+  "server/tests/component_http/admin.rs::the_review_names_missing_bindings_before_anything_changes",
+  "server/tests/component_http/admin.rs::grants_are_stored_listed_and_revoked_only_for_declared_capabilities",
+  "server/tests/component_http/admin.rs::history_keeps_earlier_generations_and_a_refusal_says_why",
+  "server/tests/component_http/admin.rs::distrusting_a_source_is_shown_and_takes_effect",
+  "server/tests/component_http/admin.rs::only_administrators_reach_the_page_and_every_action",
+  "server/tests/component_http/admin.rs::the_engine_tab_describes_every_known_capability",
+  "server/tests/registries.rs::a_registry_that_cannot_be_read_is_added_and_says_why",
+  "server/tests/registries.rs::a_registry_without_a_key_is_not_added",
+  "crates/core/tests/component_activation/grants.rs::only_known_capabilities_can_be_granted_or_count",
+  "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
+  "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
+  "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
+  "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
+  "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
+  "crates/platform/tests/suite/shared.rs::explorer_and_simulator_know_plugin_resources",
+  "crates/platform/tests/suite/shared.rs::a_site_administrator_without_a_grant_sees_nothing",
+  "crates/platform/tests/suite/lists.rs::a_list_holds_exactly_what_a_check_allows",
+  "crates/platform/tests/suite/lists.rs::a_question_about_others_answers_like_their_own_check",
+  "crates/platform/tests/suite/lists.rs::a_plugin_lists_and_asks_and_a_stranger_learns_nothing",
 ]
 [feature.ui]
 route = "/admin/store"
-control = "No control yet: administrator API beside the plugin store"
+control = "Plugin store, tab Plugin engine: trusted sources, installed components, review, permissions and connections, generations"
 
+
+[[feature]]
+id = "admin.app-store"
+area = "admin"
+title = "An administrator finds an app in the store, sees what it may do, installs or updates it with one confirmation, switches it, goes back to an earlier version and sees its own signed artwork"
+status = "done"
+endpoints = [
+  "GET /store",
+  "GET /store/apps/{id}",
+  "GET /store/artwork/{sha256}",
+  "POST /store/apps/{id}/install",
+  "GET /admin/apps/{id}",
+  "PUT /admin/apps/{id}/enabled",
+  "DELETE /admin/apps/{id}",
+  "POST /admin/apps/{id}/version",
+]
+tests = [
+  "server/tests/component_http/store.rs::an_app_is_found_installed_and_shown_with_its_own_artwork",
+  "server/tests/component_http/store.rs::anything_else_than_what_was_shown_is_refused_and_stores_nothing",
+  "server/tests/component_http/store.rs::an_update_names_what_is_new_turns_on_openly_and_can_go_back",
+  "server/tests/component_http/store.rs::one_bad_picture_loses_only_that_picture_and_the_sync_says_which",
+  "server/tests/component_http/store_switched_off.rs::a_switched_off_app_blocks_nothing_and_is_never_called",
+  "server/tests/component_http/store_switched_off.rs::the_administrator_picks_one_of_several_providers",
+  "server/tests/component_http/store_switched_off.rs::a_switched_off_app_is_updated_taken_back_and_removed",
+  "crates/core/tests/component_activation/switched_off.rs::a_member_stays_while_off_and_gets_nothing_new",
+  "server/tests/component_http/store_front.rs::names_follow_the_language_of_the_person_looking",
+  "server/tests/component_http/store_front.rs::built_in_apps_are_installed_and_never_offered",
+  "crates/core/src/plugins/components/grants.rs::every_capability_is_said_in_words_in_both_languages",
+  "crates/core/tests/component_activation/install.rs::distrust_between_plan_and_commit_refuses_the_commit",
+]
+[feature.ui]
+route = "/store"
+control = "Store, app page, Install or Update"

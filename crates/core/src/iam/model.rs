@@ -10,6 +10,7 @@ pub enum Ladder {
     Mail,
     Collections,
     Files,
+    Plugins,
 }
 
 impl Ladder {
@@ -34,6 +35,7 @@ impl Ladder {
             Self::Mail => "mail",
             Self::Collections => "collections",
             Self::Files => "files",
+            Self::Plugins => "plugins",
         }
     }
 
@@ -47,6 +49,7 @@ impl Ladder {
             Self::Mail => "Mail",
             Self::Collections => "Calendars and contacts",
             Self::Files => "Files",
+            Self::Plugins => "Plugins",
         }
     }
 
@@ -66,10 +69,11 @@ pub enum Kind {
     Mailbox,
     Collection,
     Node,
+    Plugin,
 }
 
 impl Kind {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::System,
         Self::Space,
         Self::Page,
@@ -79,6 +83,7 @@ impl Kind {
         Self::Mailbox,
         Self::Collection,
         Self::Node,
+        Self::Plugin,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -92,6 +97,7 @@ impl Kind {
             Self::Mailbox => "mailbox",
             Self::Collection => "collection",
             Self::Node => "node",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -105,6 +111,7 @@ impl Kind {
             Self::Mailbox => Ladder::Mail,
             Self::Collection => Ladder::Collections,
             Self::Node => Ladder::Files,
+            Self::Plugin => Ladder::Plugins,
         }
     }
 

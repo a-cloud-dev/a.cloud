@@ -53,15 +53,24 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 ## State
 
-Step 1 is implemented as a library: `identity`, `authorization`, `sql`, `config` and `log`. The runtime serves them through `PlatformProvider` (`crates/runtime/src/platform`), the logic is in `crates/core/src/capabilities`, the WIT files and the adapter are in `crates/platform`. The server does not start it yet.
+Step 1 is implemented and served by the server: `identity`, `authorization`, `sql`, `config` and `log`. The runtime serves them through `PlatformProvider` (`crates/runtime/src/platform`), the logic is in `crates/core/src/capabilities`, the WIT files and the adapter are in `crates/platform`, the wiring is in `server/src/services/component_runtime`.
 
 How to use it:
 
 - WIT: `crates/platform/wit`. All files declare `package acloud:platform@1.0.0`. A guest reads the directory as one package.
-- The embedder maps `Caller`: scope is the component scope, tenant is the tenant, `Identity::User` is the decimal user id. `GenerationId` is the decimal generation number.
-- A grant is the capability `acloud:platform/<name>` without version, declared in `capabilities.scopes` of the manifest.
-- Settings are declared in the manifest as `settings.<name>.type` (`text`, `integer`, `boolean`) with an optional `default`.
-- Call `SqlHost::migrate` before activating the package that carries the migrations. If it fails, do not activate.
+- The embedder maps `Caller`: scope is the component scope, tenant is the tenant, `Identity::User` is the decimal user id. `GenerationId::numbered` carries the generation number.
+- A grant is the capability `acloud:platform/<name>` without version, declared in `capabilities.scopes` of the manifest. Staging refuses a platform import that is not listed there.
+- Settings are declared in the manifest as `config.instance.<name>.type` (`text`, `integer`, `boolean`) with an optional `default`. An administrator writes them with `PUT /admin/plugins/{id}/component-settings`. `secret` settings are refused.
+- Migrations are the files `migrations/<number>_<name>.sql` of the package, covered by its signature. The activation plan lists the ones that are waiting. The server applies them before it commits the generation.
+- A failed migration commits no generation and the previous one keeps serving. Each plugin migrates in its own transaction, so plugins migrated before the failing one keep their new schema. The same holds when the commit fails after the migrations.
+- A rollback never reverts a schema. A version that knows fewer migrations than the database has is refused unless the manifest of the last applied package says `database.compatible_from = <number>` and the version reaches that number. Without the declaration only the newest schema level is accepted.
+- Manifests declare the kinds of resources under `[[resources]]` with `kind`, `actions` and optional `roles`. Only declared kinds can be registered and only declared actions granted.
+- `register` makes a personal resource with one owner. `register-shared` makes a resource without owner from initial members. A shared resource always keeps a member who may share it: a change that would remove the last one is a `conflict`, also when two happen at once.
+- `share`, `grants` and `revoke` need the `share` action. Everybody may grant only actions they hold at that moment, directly or through a group (the owner holds all), and may change or revoke only a share whose actions they all hold. Reducing or revoking the own share is allowed. A refusal is `denied`.
+- Deny rules of IAM apply to plugin resources, to owners too. Their actions are named `plugin:<plugin>:<kind>:<action>`, and a rule may be limited to one resource. Allow rules cannot grant plugin rights. Explorer and simulator list the kinds and actions of active plugins.
+- `accessible` lists the caller's resources of an own kind in pages of at most 1000, `allowed` says which of at most 100 people may do an action. Both decide like `check`, see [access](access.md).
+- Removing an account or a group removes its shares, without the manager guard. A shared resource can end up without anybody who may share it, and a personal resource without owner. An administrator can name a new manager for such a shared resource.
+- A database connection of a plugin is closed once one exchange sends more than eight times the result limit plus 1 MiB, so neither a huge row nor a huge error message is held by the server. PostgreSQL still builds the value, bounded by its 1 GiB per value, the statement timeout and the number of connections.
 - `SecretVault` is implemented by the embedder with the application key.
 
 Migrations of a plugin may create and alter tables and indexes and change rows. Every table needs `tenant`, every unique key and foreign key includes it. Sequences come from identity columns. Functions, types, views, triggers, rules and own policies are refused.
@@ -70,7 +79,7 @@ Not covered:
 
 - With the parser switched off a login role can still send `NOTIFY`, change its own password and session limits, and read catalog metadata including the names of other schemas. It cannot read their rows.
 - A login role may connect to other databases of the cluster with its password, which never leaves the host.
-- A single very large row is received completely before the byte limit refuses it.
+- The byte limit on connections was tested over TCP without TLS.
 - Numeric and array parameters are not supported. Results of other types than the listed ones have to be cast.
 - `identity` has no pictures and no language.
 - Without a database superuser migration 1022 cannot remove the public rights on large object, advisory lock, sleep and notify functions. Creating a login then fails.

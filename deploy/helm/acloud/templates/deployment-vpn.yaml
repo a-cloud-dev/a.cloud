@@ -56,8 +56,6 @@ spec:
               value: {{ .Values.eventBus.url | quote }}
             - name: ACLOUD_TRUST_ZONE_HEADER
               value: "true"
-            - name: ACLOUD_PLUGIN_WORKERS
-              value: "vpn=http://{{ .Release.Name }}-worker-plugins-vpn:8080"
           envFrom:
             - secretRef:
                 name: {{ .Values.existingSecret }}

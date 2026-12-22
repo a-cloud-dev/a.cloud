@@ -35,6 +35,7 @@ sqlparser = { version = "0.64.0", features = ["visitor"] }
 testing = []
 
 [dev-dependencies]
+acloud-core = { path = ".", features = ["testing"] }
 tempfile.workspace = true
 
 [lints]

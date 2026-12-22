@@ -4,6 +4,7 @@ mod attempts;
 pub use attempts::address_key;
 mod auth_events;
 pub mod backup;
+mod batches;
 mod blobs;
 pub mod calendar;
 pub mod calls;
@@ -247,7 +248,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         calls: Calls::new(db.clone(), iam.clone()),
         collections: Collections::new(db.clone(), iam.clone()),
         contacts: Contacts::new(Collections::new(db.clone(), iam.clone())),
-        plugins: plugins::Plugins::new(db.clone(), events.clone()),
+        plugins: plugins::Plugins::new(db.clone()),
         events,
         groups: Groups::new(db.clone()),
         home: home_of(&db, &files, &iam, &identity, &wiki, &users, &notifications),

@@ -22,7 +22,8 @@ const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE
 
 const BLOBS: &str = "SELECT blob FROM (SELECT blob FROM nodes WHERE blob IS NOT NULL \
      UNION SELECT blob FROM versions UNION SELECT blob FROM chat_media UNION SELECT blob FROM wiki_attachments UNION SELECT blob FROM mail_messages \
-     UNION SELECT blob FROM mail_queue UNION SELECT blob_hash FROM plugin_component_artifacts) b ORDER BY blob";
+     UNION SELECT blob FROM mail_queue UNION SELECT blob_hash FROM plugin_component_artifacts \
+     UNION SELECT blob_hash FROM plugin_artwork) b ORDER BY blob";
 
 fn copy_statement(table: &str) -> String {
     let query = if table == "nodes" {
@@ -136,7 +137,7 @@ impl Backups {
             .map_err(|error| Error::Io(std::io::Error::other(error)))?;
         write_private(&manifest_path(dir), &text)?;
         lock_down(dir)?;
-        self.record_run(&manifest).await;
+        self.record(&manifest).await;
 
         Ok(manifest)
     }
@@ -147,19 +148,15 @@ impl Backups {
             .iter()
             .any(|table| table.name == "backup_runs")
         {
-            self.record_at(manifest, manifest.created_at).await;
+            self.record(manifest).await;
         }
     }
 
-    async fn record_run(&self, manifest: &Manifest) {
-        self.record_at(manifest, unix_now()).await;
-    }
-
-    async fn record_at(&self, manifest: &Manifest, finished_at: i64) {
+    async fn record(&self, manifest: &Manifest) {
         let recorded = sqlx::query(
             "INSERT INTO backup_runs (finished_at, blob_count, blob_bytes) VALUES ($1, $2, $3)",
         )
-        .bind(finished_at)
+        .bind(manifest.created_at)
         .bind(i64::try_from(manifest.blob_count).unwrap_or(0))
         .bind(i64::try_from(manifest.blob_bytes).unwrap_or(0))
         .execute(&self.db)

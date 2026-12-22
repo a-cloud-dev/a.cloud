@@ -2,7 +2,6 @@ import { usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry, Me } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { NavItem } from '@/ui/NavItem'
-import { PluginMountsNav } from '@/features/plugins/light'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Icon } from '@/ui/Icon'
 import { useDropTarget } from '@/ui/hooks/dnd'
@@ -40,7 +39,6 @@ export function FilesNav() {
       <NavItem href="/files/starred" icon={StarIcon} label={t('nav.starred')} active={path === '/files/starred'} />
       <div className="h-3" role="separator" />
       <NavItem href="/files/trash" icon={Trash2Icon} label={t('nav.trash')} active={path === '/files/trash'} drop={trashDrop} />
-      <PluginMountsNav activePath={path} />
       {props.me ? <StorageMeter me={props.me} /> : null}
     </nav>
   )

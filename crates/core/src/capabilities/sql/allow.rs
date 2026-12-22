@@ -34,6 +34,7 @@ pub(crate) const FUNCTIONS: &[&str] = &[
     "json_build_object",
     "jsonb_agg",
     "jsonb_array_elements",
+    "jsonb_array_elements_text",
     "jsonb_array_length",
     "jsonb_build_array",
     "jsonb_build_object",

@@ -27,6 +27,22 @@ const LINKS_ON: &str = "links.enabled";
 const LINK_EXPIRY: &str = "links.expiry_days";
 const LINK_PASSWORD: &str = "links.password_required";
 
+fn parse_apps_off(stored: &str) -> Vec<String> {
+    stored
+        .split(',')
+        .filter(|app| SWITCHABLE_APPS.contains(app))
+        .map(str::to_owned)
+        .collect()
+}
+
+pub(crate) async fn switched_off_apps(db: &PgPool) -> Result<Vec<String>> {
+    let stored: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
+        .bind(APPS_OFF)
+        .fetch_optional(db)
+        .await?;
+    Ok(parse_apps_off(&stored.unwrap_or_default()))
+}
+
 #[derive(Clone)]
 pub struct Instance {
     db: PgPool,
@@ -83,6 +99,10 @@ impl Instance {
         }
     }
 
+    pub async fn switched_off_apps(&self) -> Result<Vec<String>> {
+        switched_off_apps(&self.db).await
+    }
+
     pub async fn read(&self) -> Result<InstanceSettings> {
         if let Ok(guard) = self.cache.read()
             && let Some(cached) = guard.as_ref()
@@ -117,11 +137,7 @@ impl Instance {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
-            disabled_apps: value(APPS_OFF, "")
-                .split(',')
-                .filter(|app| SWITCHABLE_APPS.contains(app))
-                .map(str::to_owned)
-                .collect(),
+            disabled_apps: parse_apps_off(&value(APPS_OFF, "")),
             links_enabled: value(LINKS_ON, "true") != "false",
             link_expiry_days: value(LINK_EXPIRY, "0").parse::<i64>().unwrap_or(0).max(0),
             link_password_required: value(LINK_PASSWORD, "false") == "true",

@@ -1,11 +1,15 @@
 use std::sync::Arc;
 
+use acloud_core::capabilities::{CapabilityError, SettingValue};
+use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Status, Switch};
+use super::install::AppInstall;
+use super::platform::PendingMigration;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
 
@@ -48,6 +52,37 @@ impl Flight {
         tokio::spawn(async move { flight.engine.switch(switch).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn install(
+        &self,
+        install: AppInstall,
+    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+        let flight = self.clone();
+        tokio::spawn(async move { flight.engine.install_app(install).await })
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn pending(
+        &self,
+        order: &[ArtifactRef],
+    ) -> Result<Vec<PendingMigration>, RuntimeFailure> {
+        Ok(self.engine.services.pending(order).await?)
+    }
+
+    pub(crate) async fn configure(
+        &self,
+        plugin: &str,
+        name: &str,
+        value: Option<&SettingValue>,
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .write_setting(DEFAULT_COMPONENT_SCOPE, plugin, name, value, operator)
+            .await
     }
 
     pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {

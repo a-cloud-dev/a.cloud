@@ -3,13 +3,15 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use sqlx::postgres::PgListener;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::mpsc;
+use tokio::sync::{OnceCell, mpsc};
 
 use crate::error::{Error, Result};
 use crate::secret::random_token;
+use hub::Hub;
+
+mod hub;
 
 pub const CHANNEL_PLUGINS_CHANGED: &str = "acloud_plugins_changed";
 pub const CHANNEL_ACCESS_CHANGED: &str = "acloud_access_changed";
@@ -29,7 +31,7 @@ pub struct EventEnvelope {
 
 #[derive(Clone, Debug)]
 enum Backend {
-    PgListenNotify(PgPool),
+    PgListenNotify { queries: PgPool, hub: OnceCell<Hub> },
     Nats { address: String },
 }
 
@@ -43,7 +45,10 @@ impl EventBus {
     pub fn postgres(db: PgPool) -> Self {
         Self {
             origin: random_token(8),
-            backend: Arc::new(Backend::PgListenNotify(db)),
+            backend: Arc::new(Backend::PgListenNotify {
+                queries: db,
+                hub: OnceCell::new(),
+            }),
         }
     }
 
@@ -74,7 +79,7 @@ impl EventBus {
 
     pub fn backend_name(&self) -> &'static str {
         match self.backend.as_ref() {
-            Backend::PgListenNotify(_) => "pg_listen_notify",
+            Backend::PgListenNotify { .. } => "pg_listen_notify",
             Backend::Nats { .. } => "nats",
         }
     }
@@ -96,11 +101,11 @@ impl EventBus {
             return Err(Error::invalid("event_bus", "event payload too large"));
         }
         match self.backend.as_ref() {
-            Backend::PgListenNotify(db) => {
+            Backend::PgListenNotify { queries, .. } => {
                 sqlx::query("SELECT pg_notify($1, $2)")
                     .bind(channel)
                     .bind(&encoded)
-                    .execute(db)
+                    .execute(queries)
                     .await?;
                 Ok(())
             }
@@ -112,18 +117,9 @@ impl EventBus {
         validate_channel(channel)?;
         let (tx, rx) = mpsc::channel(CHANNEL_CAPACITY);
         match self.backend.as_ref() {
-            Backend::PgListenNotify(db) => {
-                let mut listener = PgListener::connect_with(db).await?;
-                listener.listen(channel).await?;
-                let channel_name = channel.to_owned();
-                tokio::spawn(async move {
-                    while let Ok(notification) = listener.recv().await {
-                        let envelope = decode_envelope(&channel_name, notification.payload());
-                        if tx.send(envelope).await.is_err() {
-                            break;
-                        }
-                    }
-                });
+            Backend::PgListenNotify { queries, hub } => {
+                let hub = hub.get_or_try_init(|| Hub::start(queries)).await?;
+                hub.subscribe(channel, tx).await?;
                 Ok(rx)
             }
             Backend::Nats { address } => {
@@ -218,6 +214,8 @@ async fn nats_read_loop(
 
 #[cfg(test)]
 mod tests {
+    use sqlx::postgres::PgPoolOptions;
+
     use super::*;
 
     #[test]
@@ -226,5 +224,78 @@ mod tests {
         assert!(validate_channel("acloud.zone_updates").is_ok());
         assert!(validate_channel("bad; DROP TABLE users").is_err());
         assert!(validate_channel("").is_err());
+    }
+
+    const DEADLINE: Duration = Duration::from_secs(3);
+
+    async fn one_connection_pool(pool: &PgPool) -> Result<PgPool> {
+        Ok(PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(DEADLINE)
+            .connect_with(pool.connect_options().as_ref().clone())
+            .await?)
+    }
+
+    async fn next_payload(receiver: &mut mpsc::Receiver<EventEnvelope>) -> Option<String> {
+        tokio::time::timeout(DEADLINE, receiver.recv())
+            .await
+            .ok()
+            .flatten()
+            .map(|event| event.payload)
+    }
+
+    async fn listening_backends(pool: &PgPool) -> Result<Vec<i32>> {
+        Ok(sqlx::query_scalar(
+            "SELECT pid FROM pg_stat_activity \
+             WHERE datname = current_database() AND query LIKE 'LISTEN%'",
+        )
+        .fetch_all(pool)
+        .await?)
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn any_number_of_subscribers_share_one_listener_connection(pool: PgPool) -> Result<()> {
+        let queries = one_connection_pool(&pool).await?;
+        let bus = EventBus::postgres(queries.clone());
+        let channels = [
+            CHANNEL_ACCESS_CHANGED,
+            CHANNEL_PLUGINS_CHANGED,
+            CHANNEL_SUITE_EVENTS,
+        ];
+        let mut receivers = Vec::new();
+        for channel in channels.iter().cycle().take(12) {
+            receivers.push((*channel, bus.subscribe(channel).await?));
+        }
+        for channel in channels {
+            bus.publish(channel, channel).await?;
+        }
+        for (channel, receiver) in &mut receivers {
+            assert_eq!(next_payload(receiver).await.as_deref(), Some(*channel));
+        }
+        assert_eq!(listening_backends(&pool).await?.len(), 1);
+        queries.close().await;
+        for (_, receiver) in &mut receivers {
+            assert!(matches!(
+                tokio::time::timeout(DEADLINE, receiver.recv()).await,
+                Ok(None)
+            ));
+        }
+        Ok(())
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn a_lost_listener_reconnects_and_asks_subscribers_to_resync(pool: PgPool) -> Result<()> {
+        let bus = EventBus::postgres(one_connection_pool(&pool).await?);
+        let mut receiver = bus.subscribe(CHANNEL_PLUGINS_CHANGED).await?;
+        for pid in listening_backends(&pool).await? {
+            sqlx::query("SELECT pg_terminate_backend($1)")
+                .bind(pid)
+                .execute(&pool)
+                .await?;
+        }
+        assert_eq!(next_payload(&mut receiver).await.as_deref(), Some(""));
+        bus.publish(CHANNEL_PLUGINS_CHANGED, "after").await?;
+        assert_eq!(next_payload(&mut receiver).await.as_deref(), Some("after"));
+        Ok(())
     }
 }

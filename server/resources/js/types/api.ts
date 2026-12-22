@@ -14,6 +14,10 @@ export type AddressBookRights = { mayRead: boolean, mayWrite: boolean, mayAdmin:
 
 export type AddressBookView = { id: string, name: string, isDefault: boolean, owner: string | null, rights: AddressBookRights, };
 
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, };
+
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
+
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
 export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
@@ -34,7 +38,7 @@ export type AgentTokenView = { id: number, name: string, scopes: Array<string>, 
 
 export type AiActionCard = { token: string, tool: string, app: string, title: string, summary: string, fields: Array<AiMetaPair>, };
 
-export type AiBlock = { "kind": "entity" } & AiEntityCard | { "kind": "visual" } & AiVisualBlock | { "kind": "action_preview" } & AiActionCard | { "kind": "plugin_slot" } & AiPluginBlock;
+export type AiBlock = { "kind": "entity" } & AiEntityCard | { "kind": "visual" } & AiVisualBlock | { "kind": "action_preview" } & AiActionCard;
 
 export type AiBlockAction = { id: string, label: string, action: string, payload: unknown, primary: boolean, };
 
@@ -66,8 +70,6 @@ export type AiMetaPair = { label: string, value: string, };
 
 export type AiPendingAction = { token: string, tool: string, app: string, title: string, summary: string, preview: AiBlock | null, };
 
-export type AiPluginBlock = { pluginId: string, pluginVersion: string, slotId: string, title: string, mode: PluginSlotMode, entry: string, props: unknown, access: ResourceAccess, };
-
 export type AiProviderKind = "ollama" | "ollama_cloud" | "open_ai" | "anthropic" | "gemini";
 
 export type AiPublicStatus = { enabled: boolean, provider: AiProviderKind, model: string, confirmation: AiConfirmationPolicy, disabledApps: Array<string>, };
@@ -89,6 +91,8 @@ export type AlertOffset = { minutesBefore: number, };
 export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
+
+export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, turnOn: boolean, };
 
 export type AttachRequest = { nodeId: number, };
 
@@ -228,15 +232,39 @@ export type CompanionView = { events: HomeEvents | null, issues: Array<HomeIssue
 
 export type CompleteSprintRequest = { moveTo?: number, };
 
+export type ComponentApprovalView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, };
+
 export type ComponentArtifactView = { plugin: string, digest: string, };
+
+export type ComponentBindingView = { consumer: string, consumerDigest: string, interface: string, required: boolean, providers: Array<ComponentProviderView>, };
 
 export type ComponentEdgeView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, export: string, required: boolean, };
 
+export type ComponentEngineView = { runtime: ComponentRuntimeView | null, versions: Array<ComponentVersionView>, sources: Array<ComponentSourceView>, grants: Array<ComponentGrantView>, approvals: Array<ComponentApprovalView>, history: Array<ComponentHistoryView>, review: ComponentReviewView | null, };
+
 export type ComponentGenerationView = { generation: number, revision: number, rollbackOf: number | null, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
 
-export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+export type ComponentGrantView = { plugin: string, capability: string, resource: string | null, supported: boolean, };
+
+export type ComponentHistoryView = { generation: number, rollbackOf: number | null, createdAt: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+
+export type ComponentImportView = { interface: string, required: boolean, };
+
+export type ComponentMigrationView = { plugin: string, number: number, name: string, };
+
+export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, migrations: Array<ComponentMigrationView>, };
+
+export type ComponentProviderView = { plugin: string, digest: string, version: string, approved: boolean, };
+
+export type ComponentRequestView = { capability: string, resource: string | null, supported: boolean, };
+
+export type ComponentReviewView = { selection: Array<ComponentArtifactView>, bindings: Array<ComponentBindingView>, plan: ComponentPlanView | null, problem: string | null, };
 
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
+
+export type ComponentSourceView = { registry: string, name: string, key: string, trusted: boolean, };
+
+export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
 
 export type ComponentView = { id: number, name: string, };
 
@@ -500,7 +528,7 @@ export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: b
 
 export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, };
 
-export type InstallPluginRequest = { registryId: string | null, minZoneId: string | null, grantedScopes: Array<string>, };
+export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, turnOn: boolean, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
 
@@ -758,49 +786,9 @@ export type Placeholder = { type: string, idx: number | null, };
 
 export type PlaceholderBox = { type: string, idx: number | null, geometry: Geometry | null, prompt: string | null, level?: TextLevel, };
 
-export type PluginActionRequest = { action: string, payload: unknown, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
-export type PluginActionResponse = { ok: boolean, message: string | null, data: unknown, ui: unknown | null, };
-
-export type PluginCatalogItemView = { id: string, name: string, version: string, description: string, category: string, runtime: PluginRuntime, iconUrl: string | null, screenshots: Array<string>, videoUrl: string | null, readmeUrl: string | null, homeUrl: string | null, author: string, registryId: string | null, minZone: string, dependsOn: Array<string>, scopes: Array<string>, httpHosts: Array<string>, installed: boolean, enabled: boolean, installedVersion: string | null, builtin: boolean, hasUpdate: boolean, status: PluginStatus, lastError: string | null, configFields: Array<PluginConfigFieldView>, slots: Array<PluginSlotView>, };
-
-export type PluginConfigFieldType = "text" | "url" | "secret" | "boolean" | "folder_picker" | "select";
-
-export type PluginConfigFieldView = { key: string, label: string, fieldType: PluginConfigFieldType, required: boolean, defaultValue: string | null, options: Array<string>, hasValue: boolean, };
-
-export type PluginDetailView = { plugin: PluginCatalogItemView, grants: Array<PluginGrantView>, configValues: { [key in string]: string }, zones: Array<NetworkZoneView>, minZoneId: string, outsideUi: string, maskMetadata: boolean, };
-
-export type PluginEditorPageView = { file: FileEntry, parentId: number | null, editor: PluginEditorView, canEdit: boolean, serverTex: boolean, revision: string, };
-
-export type PluginEditorView = { pluginId: string, pluginVersion: string, id: string, title: string, extensions: Array<string>, mimeTypes: Array<string>, mode: PluginSlotMode, entry: string, iconUrl: string | null, capabilities: Array<string>, access: ResourceAccess, };
-
-export type PluginEntityLinkView = { id: number, pluginId: string, targetKind: string, targetId: string, externalKind: string, externalId: string, title: string, status: string, tone: string, url: string | null, meta: unknown, access: ResourceAccess, };
-
-export type PluginEntityLinksResponse = { links: Array<PluginEntityLinkView>, };
-
-export type PluginGrantView = { scope: string, resource: string, grantedAt: number, };
-
-export type PluginMountView = { id: number, pluginId: string, mountKey: string, displayName: string, icon: string, access: ResourceAccess, };
-
-export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
-
-export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
-
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
-
-export type PluginRuntime = "wasm" | "http" | "builtin";
-
-export type PluginSlotMode = "declarative" | "remote-ui" | "canvas" | "action" | "engine";
-
-export type PluginSlotView = { pluginId: string, pluginVersion: string, id: string, target: string, mode: PluginSlotMode, entry: string, title: string, access: ResourceAccess, };
-
-export type PluginSlotsResponse = { slots: Array<PluginSlotView>, };
-
-export type PluginStatus = "active" | "disabled" | "error";
-
-export type PluginStoreView = { installed: Array<PluginCatalogItemView>, catalog: Array<PluginCatalogItemView>, registries: Array<PluginRegistryView>, currentZone: ZoneSummary, zones: Array<NetworkZoneView>, };
-
-export type PluginTestConnectionResponse = { ok: boolean, latencyMs: number, message: string, };
+export type PluginStoreView = { registries: Array<PluginRegistryView>, };
 
 export type Point = { x: number, y: number, };
 
@@ -910,7 +898,7 @@ export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: num
 
 export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, container: string | null, };
 
-export type SearchKind = "file" | "wiki" | "issue" | "mail" | "chat" | "event" | "contact" | "person" | "plugin";
+export type SearchKind = "file" | "wiki" | "issue" | "mail" | "chat" | "event" | "contact" | "person";
 
 export type SearchKindCount = { kind: SearchKind, count: number, };
 
@@ -990,6 +978,32 @@ export type StorageSummaryView = { used: number, trashed: number, diskFree: numb
 
 export type StorageUserView = { id: number, username: string, displayName: string, used: number, trashed: number, quota: number | null, };
 
+export type StoreAppState = "available" | "installed" | "update";
+
+export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
+
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, isBuiltin: boolean, openUrl: string | null, };
+
+export type StoreChoice = { interface: string, provider: string, };
+
+export type StoreChoiceView = { interface: string, required: boolean, candidates: Array<StoreConnectionView>, };
+
+export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, };
+
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+
+export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
+
+export type StorePermission = { capability: string, resource: string | null, };
+
+export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, };
+
+export type StorePictureView = { url: string, alt: string, };
+
+export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
+
+export type StoreSection = "discover" | "installed" | "updates";
+
 export type SubmitOp = { clientOpId: string, baseSeq: number, command: string, params: unknown, };
 
 export type SubmitOps = { connection: string, epoch: number, ops: Array<SubmitOp>, };
@@ -1052,8 +1066,6 @@ export type ThemeInfo = { colors: { [key in string]: string }, majorFont: string
 
 export type ThemeRequest = { theme: string, };
 
-export type TogglePluginRequest = { enabled: boolean, };
-
 export type TokenUsageView = { id: number, displayName: string, appPasswords: number, agentTokens: number, };
 
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
@@ -1075,8 +1087,6 @@ export type UpdateEventRequest = { scope: Scope, recurrenceId?: string, patch: E
 export type UpdateInstanceSettings = { name: string, language: string, startPage: string, disabledApps: Array<string>, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, };
 
 export type UpdateMailDomainRequest = { isEnabled: boolean, };
-
-export type UpdatePluginConfigRequest = { scopeKind: string, scopeId: string, values: { [key in string]: string }, clearSecrets: Array<string>, minZoneId: string | null, outsideUi: string | null, maskMetadata: boolean | null, };
 
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 

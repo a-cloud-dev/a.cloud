@@ -6,6 +6,7 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 const UNAVAILABLE: &str = "authorization is unavailable";
+pub(crate) const PROVIDER_OFF: &str = "unavailable: the provider is switched off";
 
 pub(super) struct CoreAuthority {
     cloud: Cloud,
@@ -22,8 +23,10 @@ impl CoreAuthority {
     }
 
     async fn entered(&self, entry: &EntryRequest) -> Result<(), Denial> {
-        let number =
-            generation_number(entry.generation.as_str()).ok_or_else(|| Denial::new(UNAVAILABLE))?;
+        let number = entry
+            .generation
+            .number()
+            .ok_or_else(|| Denial::new(UNAVAILABLE))?;
         let (caller, plugin) = (&entry.caller, entry.plugin.as_str());
         let live = self
             .cloud
@@ -82,20 +85,27 @@ impl CoreAuthority {
     }
 
     async fn bound(&self, hop: &HopRequest) -> Result<Provider, Denial> {
-        let number =
-            generation_number(hop.generation.as_str()).ok_or_else(|| Denial::new(UNAVAILABLE))?;
-        let found = self
-            .cloud
-            .plugins
-            .component_hop(
-                hop.caller.scope.as_str(),
-                number,
-                hop.consumer.as_str(),
-                &hop.interface,
-            )
+        let number = hop
+            .generation
+            .number()
+            .ok_or_else(|| Denial::new(UNAVAILABLE))?;
+        let (scope, consumer) = (hop.caller.scope.as_str(), hop.consumer.as_str());
+        let plugins = &self.cloud.plugins;
+        let found = plugins
+            .component_hop(scope, number, consumer, &hop.interface)
             .await
-            .map_err(unavailable)?
-            .ok_or_else(|| Denial::new("no approved binding"))?;
+            .map_err(unavailable)?;
+        let Some(found) = found else {
+            let is_off = plugins
+                .is_component_provider_off(scope, number, consumer, &hop.interface)
+                .await
+                .map_err(unavailable)?;
+            return Err(Denial::new(if is_off {
+                PROVIDER_OFF
+            } else {
+                "no approved binding"
+            }));
+        };
         self.require_access(&hop.caller, &found.provider).await?;
         Ok(Provider {
             plugin: PluginId::new(found.provider),
@@ -121,10 +131,6 @@ pub(super) fn user_id(caller: &Caller) -> Option<i64> {
         Identity::User(id) => id.parse().ok(),
         Identity::Service(_) => None,
     }
-}
-
-fn generation_number(id: &str) -> Option<i64> {
-    id.split_once(':')?.0.parse().ok()
 }
 
 fn unavailable(error: acloud_core::Error) -> Denial {

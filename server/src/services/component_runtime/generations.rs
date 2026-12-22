@@ -3,7 +3,8 @@ use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
 use acloud_core::plugins::{
-    Activation, ArtifactRef, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph, Rollback,
+    Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
+    Rollback,
 };
 use acloud_runtime::{Artifact, Digest, Edge, GenerationId, GenerationSpec, PluginId};
 use bytes::Bytes;
@@ -101,8 +102,31 @@ impl Engine {
             .unwrap_or(0)
             + 1;
         let graph = self.intended(&switch).await?;
-        let prepared = self.prepare(number, &graph).await?;
-        let outcome = match &switch.target {
+        let prepared = self.prepare(number, &graph, None).await?;
+        if let Err(error) = self.services.upgrade(&graph.order).await {
+            self.retire(Arc::new(prepared));
+            return Err(error.into());
+        }
+        let outcome = self.commit(&switch).await;
+        match outcome {
+            Ok(generation) if generation.generation == number && generation.graph == graph => {
+                self.install(prepared);
+                Ok(generation)
+            }
+            Ok(generation) => {
+                self.retire(Arc::new(prepared));
+                Ok(generation)
+            }
+            Err(error) => {
+                self.retire(Arc::new(prepared));
+                Err(error.into())
+            }
+        }
+    }
+
+    async fn commit(&self, switch: &Switch) -> Result<Generation, ComponentError> {
+        let plugins = &self.cloud.plugins;
+        match &switch.target {
             Target::Artifacts(artifacts) => {
                 plugins
                     .activate_component_generation(&Activation {
@@ -124,20 +148,6 @@ impl Engine {
                         actor: Some(switch.actor),
                     })
                     .await
-            }
-        };
-        match outcome {
-            Ok(generation) if generation.generation == number && generation.graph == graph => {
-                self.install(prepared);
-                Ok(generation)
-            }
-            Ok(generation) => {
-                self.retire(Arc::new(prepared));
-                Ok(generation)
-            }
-            Err(error) => {
-                self.retire(Arc::new(prepared));
-                Err(error.into())
             }
         }
     }
@@ -181,17 +191,22 @@ impl Engine {
             .component_generation(DEFAULT_COMPONENT_SCOPE, number)
             .await?
             .ok_or(RuntimeFailure::NotServing)?;
-        self.prepare(number, &generation.graph).await
+        self.prepare(number, &generation.graph, None).await
     }
 
-    async fn prepare(&self, number: i64, graph: &Graph) -> Result<Serving, RuntimeFailure> {
+    pub(super) async fn prepare(
+        &self,
+        number: i64,
+        graph: &Graph,
+        unstored: Option<(&ArtifactRef, &Bytes)>,
+    ) -> Result<Serving, RuntimeFailure> {
         let sequence = self.sequence.fetch_add(1, Ordering::Relaxed);
-        let id = GenerationId::new(format!("{number}:{sequence}"));
+        let id = GenerationId::numbered(number, sequence);
         let prepared = self
             .runtime
             .prepare(GenerationSpec {
                 id: id.clone(),
-                artifacts: self.artifacts(&graph.order).await?,
+                artifacts: self.artifacts(&graph.order, unstored).await?,
                 edges: graph.edges.iter().map(edge).collect(),
             })
             .await
@@ -209,9 +224,25 @@ impl Engine {
         })
     }
 
-    async fn artifacts(&self, order: &[ArtifactRef]) -> Result<Vec<Artifact>, RuntimeFailure> {
-        let blobs = self.cloud.plugins.component_blobs(order).await?;
-        let mut artifacts = Vec::with_capacity(blobs.len());
+    async fn artifacts(
+        &self,
+        order: &[ArtifactRef],
+        unstored: Option<(&ArtifactRef, &Bytes)>,
+    ) -> Result<Vec<Artifact>, RuntimeFailure> {
+        let stored: Vec<_> = order
+            .iter()
+            .filter(|member| unstored.is_none_or(|(new, _)| new != *member))
+            .cloned()
+            .collect();
+        let blobs = self.cloud.plugins.component_blobs(&stored).await?;
+        let mut artifacts = Vec::with_capacity(order.len());
+        if let Some((new, bytes)) = unstored {
+            artifacts.push(Artifact {
+                plugin: PluginId::new(new.plugin.as_str()),
+                digest: Digest::new(new.digest.as_str()),
+                bytes: bytes.clone(),
+            });
+        }
         for blob in blobs {
             artifacts.push(Artifact {
                 plugin: PluginId::new(blob.artifact.plugin),
@@ -226,7 +257,7 @@ impl Engine {
         }
     }
 
-    async fn read_blob(&self, hash: &str) -> Result<Bytes, RuntimeFailure> {
+    pub(super) async fn read_blob(&self, hash: &str) -> Result<Bytes, RuntimeFailure> {
         let limit = acloud_runtime::Limits::default().max_component_bytes as u64;
         let mut payload = Vec::new();
         self.cloud
@@ -243,7 +274,7 @@ impl Engine {
         Ok(payload.into())
     }
 
-    fn install(&self, serving: Serving) {
+    pub(super) fn install(&self, serving: Serving) {
         let replaced = self
             .serving
             .write()
@@ -255,7 +286,7 @@ impl Engine {
         *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
-    fn retire(&self, serving: Arc<Serving>) {
+    pub(super) fn retire(&self, serving: Arc<Serving>) {
         let runtime = self.runtime.clone();
         self.retiring.spawn(async move {
             serving.users.close();

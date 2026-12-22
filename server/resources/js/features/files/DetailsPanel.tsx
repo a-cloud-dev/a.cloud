@@ -6,7 +6,6 @@ import { httpApi } from '@/http/client'
 import { urls } from '@/http/url'
 import { tNow, useFormat, useT } from '@/i18n'
 import { AccessSentence } from '@/features/share'
-import { PluginEntityBadges, PluginSlotHost } from '@/features/plugins/light'
 import { Avatar } from '@/ui/Avatar'
 import { Button, IconButton, IconLink } from '@/ui/Button'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
@@ -55,10 +54,6 @@ function DetailsTab({ entry }: { entry: FileEntry }) {
           <Property label={t('details.modified')}>{entry.modifiedBy ? t('files.modifiedBy', { when: format.dateTime(entry.modifiedAt), name: entry.modifiedBy.displayName }) : format.dateTime(entry.modifiedAt)}</Property>
           <Property label={t('details.created')}>{format.dateTime(entry.createdAt)}</Property>
         </Properties>
-      </div>
-      <div className="mt-4 flex flex-col gap-3">
-        <PluginEntityBadges targetKind="file" targetId={String(entry.id)} />
-        <PluginSlotHost target="files.inspector" context={{ fileId: entry.id, name: entry.name, mime: entry.mime }} />
       </div>
     </>
   )

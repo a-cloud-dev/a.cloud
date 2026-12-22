@@ -1,5 +1,7 @@
 use serde_json::Value;
-use sqlx::PgConnection;
+use sqlx::{PgConnection, types::Json};
+
+use crate::identity::text_details;
 
 use crate::secret::unix_now;
 
@@ -18,7 +20,7 @@ pub(super) async fn record(
         .bind(action)
         .bind(crate::identity::Outcome::Ok.as_str())
         .bind(plugin)
-        .bind(details)
+        .bind(Json(text_details(details)))
         .execute(tx)
         .await?;
     Ok(())

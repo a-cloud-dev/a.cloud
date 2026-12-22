@@ -1,15 +1,12 @@
-mod dev;
-
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use acloud_plugins::sdk::{
-    build_signed_registry_index, generate_keypair_hex, init_plugin_dir, pack_plugin_dir,
-    parse_signing_key,
+    build_signed_registry_index, generate_keypair_hex, pack_plugin_dir, parse_signing_key,
 };
-use acloud_plugins::verify_and_extract;
+use acloud_plugins::{sha256_hex, verify_component_package};
 
 fn out_line(msg: &str) {
     let _ = writeln!(io::stdout(), "{msg}");
@@ -38,29 +35,17 @@ fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some(cmd) = args.first().map(String::as_str) else {
-        out_line("usage: acloud-plugin <init|dev|keygen|build|verify|publish> [options]");
+        out_line("usage: acloud-plugin <keygen|build|verify|publish> [options]");
         return Ok(());
     };
     let rest = &args[1..];
     match cmd {
-        "init" => cmd_init(rest),
-        "dev" => dev::run(rest),
         "keygen" => cmd_keygen(rest),
         "build" => cmd_build(rest),
         "verify" => cmd_verify(rest),
         "publish" => cmd_publish(rest),
         other => Err(format!("unknown subcommand `{other}`")),
     }
-}
-
-fn cmd_init(args: &[String]) -> Result<(), String> {
-    let dir = args.first().ok_or("missing target directory")?;
-    let id = flag(args, "--id").ok_or("missing --id")?;
-    let name = flag(args, "--name").unwrap_or(id);
-    let zone = flag(args, "--zone").unwrap_or("vpn");
-    init_plugin_dir(Path::new(dir), id, name, zone).map_err(|e| e.to_string())?;
-    out_line(&format!("initialized plugin `{id}` in {dir}"));
-    Ok(())
 }
 
 fn cmd_keygen(args: &[String]) -> Result<(), String> {
@@ -112,18 +97,17 @@ fn cmd_build(args: &[String]) -> Result<(), String> {
 fn cmd_verify(args: &[String]) -> Result<(), String> {
     let file = args.first().ok_or("missing .acpkg path")?;
     let bytes = fs::read(file).map_err(|e| e.to_string())?;
-    let sig = match (flag(args, "--pubkey"), flag(args, "--sig")) {
-        (Some(pk), Some(s)) => Some((pk, s)),
-        _ => None,
-    };
-    let extracted = verify_and_extract(&bytes, None, sig).map_err(|e| e.to_string())?;
+    let public_key = flag(args, "--pubkey").ok_or("missing --pubkey <hex>")?;
+    let signature = flag(args, "--sig").ok_or("missing --sig <hex>")?;
+    let admitted = verify_component_package(&bytes, &sha256_hex(&bytes), public_key, signature)
+        .map_err(|e| e.to_string())?;
+    let manifest = admitted.manifest();
     out_line(&format!(
-        "verified {} v{} (runtime={}, zone={}, sha256={})",
-        extracted.manifest.id,
-        extracted.manifest.version,
-        extracted.manifest.runtime,
-        extracted.manifest.network.default_min_zone,
-        extracted.sha256
+        "verified {} v{} (zone={}, sha256={})",
+        manifest.id,
+        manifest.version,
+        manifest.network.default_min_zone,
+        admitted.sha256()
     ));
     Ok(())
 }

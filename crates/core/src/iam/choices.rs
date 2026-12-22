@@ -42,6 +42,7 @@ impl Iam {
                 .into_iter()
                 .map(|(id, name)| (Resource::project(id), name)),
         );
+        resources.extend(self.plugin_choices().await?);
         Ok(Choices { resources, people })
     }
 }

@@ -59,3 +59,5 @@ About 31,000 lines of protocol code therefore stay in the core.
 ## Order
 
 Projects, Wiki, Contacts, Calendar, Chat with Calls, Mail, Drive interface with home and AI panel, the editors.
+
+The TeX editor is missing until it is ported; the server compile and the TeX project APIs stay.

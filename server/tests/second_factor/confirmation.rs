@@ -2,7 +2,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::helpers::{cloud, code_for, enrol, password_login, stale_session};
+use crate::second_factor::helpers::{cloud, code_for, enrol, password_login, stale_session};
 use crate::support;
 
 async fn delete_totp(app: &Application, session: &TestResponse) -> TestResponse {
@@ -116,7 +116,8 @@ async fn a_session_that_only_just_signed_in_counts_as_confirmed(app: Application
     let account = support::member(&app, "alice", false).await;
     enrol(&app, &account).await;
     let first = password_login(&app, "alice").await;
-    let code = crate::helpers::code_for(&enrol_secret(&app, &account).await, "alice", 0);
+    let code =
+        crate::second_factor::helpers::code_for(&enrol_secret(&app, &account).await, "alice", 0);
     let done = app
         .post("/login/challenge")
         .with_cookies_from(&first)

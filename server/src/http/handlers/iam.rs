@@ -3,6 +3,7 @@ use acloud_api::{
     Person,
 };
 use acloud_core::Cloud;
+use acloud_core::iam::Principal;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
@@ -13,7 +14,7 @@ use crate::support::{Account, iam_views as views};
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceInput {
-    #[validate(required.message("required"), one_of("system", "space", "page", "project"))]
+    #[validate(required.message("required"), one_of("system", "space", "page", "project", "plugin"))]
     pub kind: String,
     pub id: i64,
 }
@@ -93,7 +94,7 @@ pub async fn page(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let catalogue = views::catalogue();
+    let catalogue = views::catalogue(&cloud.iam.plugin_kinds().await?);
     let rules: Vec<IamRuleView> = cloud
         .iam
         .list_rules(account.user.id)
@@ -187,4 +188,19 @@ pub async fn what_can(
     let found = cloud.iam.what_can(account.user.id, id).await?;
 
     Ok(Json(views::what_can(&found)))
+}
+
+pub async fn name_plugin_manager(
+    Authenticated(account): Authenticated<Account>,
+    Params(id): Params<i64>,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<PrincipalInput>,
+) -> Result<Redirect> {
+    let manager = Principal::parse(&input.kind, input.id)?;
+    cloud
+        .iam
+        .name_plugin_manager(account.user.id, id, manager)
+        .await?;
+
+    Ok(Redirect::back())
 }

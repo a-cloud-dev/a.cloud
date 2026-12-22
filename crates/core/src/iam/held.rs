@@ -114,7 +114,7 @@ impl Iam {
                     Held::NONE
                 })
             }
-            Kind::Room | Kind::Mailbox => Err(Error::invalid(
+            Kind::Room | Kind::Mailbox | Kind::Plugin => Err(Error::invalid(
                 "resource",
                 "this app supplies its grants itself and checks through require_held",
             )),

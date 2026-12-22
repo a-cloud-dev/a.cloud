@@ -1,0 +1,24 @@
+package acloud:platform@1.0.0;
+
+interface types {
+    variant error {
+        denied,
+        not-found,
+        invalid(string),
+        conflict(string),
+        limit(string),
+        unavailable,
+    }
+
+    record subject {
+        kind: string,
+        id: string,
+    }
+
+    record blob {
+        id: string,
+        name: string,
+        media-type: string,
+        size: u64,
+    }
+}

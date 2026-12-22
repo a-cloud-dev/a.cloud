@@ -1,3 +1,4 @@
+use acloud_core::testing::plugin_sql as stmt;
 use std::time::Instant;
 
 use crate::harness::Env;
@@ -27,14 +28,14 @@ async fn measure(env: &Env, label: &str, steps: &[&[&str]]) {
 #[ignore = "a measurement, run on request"]
 async fn warm_calls() {
     let env = Env::migrated().await;
-    let add = "INSERT INTO notes (title) VALUES ('bench')";
+    let add = stmt::ADD_BENCH_NOTE;
     env.notes(&[&["x", add]]).await;
-    let select: &[&[&str]] = &[&["q", "SELECT title FROM notes WHERE id = $1", "i:1"]];
-    let change = "UPDATE notes SET title = 'x' WHERE id = $1";
+    let select: &[&[&str]] = &[&["q", stmt::TITLE_BY_ID, "i:1"]];
+    let change = stmt::RENAME_NOTE;
     let transaction: &[&[&str]] = &[
         &["begin"],
         &["x", change, "i:1"],
-        &["q", "SELECT title FROM notes WHERE id = $1", "i:1"],
+        &["q", stmt::TITLE_BY_ID, "i:1"],
         &["x", change, "i:1"],
         &["commit"],
     ];

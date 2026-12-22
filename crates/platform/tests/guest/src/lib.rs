@@ -4,7 +4,7 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-use acloud::platform::{authorization, config, identity, log, sql};
+use self::acloud::platform::{authorization, config, identity, log, sql};
 
 struct Probe;
 
@@ -94,6 +94,37 @@ fn shown_share(share: &authorization::ShareEntry) -> String {
     format!("{}|{to}|{}", share.id, share.actions.join(","))
 }
 
+fn grantee(to: &str) -> authorization::Grantee {
+    match to.strip_prefix("group:") {
+        Some(group) => authorization::Grantee::Group(group.to_owned()),
+        None => authorization::Grantee::User(to.to_owned()),
+    }
+}
+
+fn names(actions: &str) -> Vec<String> {
+    actions.split(',').map(str::to_owned).collect()
+}
+
+fn register_shared(kind: &str, id: &str, members: &[&str]) -> Result<String, String> {
+    let members: Vec<authorization::Member> = members
+        .iter()
+        .filter_map(|member| member.split_once('='))
+        .map(|(to, actions)| authorization::Member {
+            grantee: grantee(to),
+            actions: names(actions),
+        })
+        .collect();
+    authorization::register_shared(kind, id, &members)
+        .map(|()| String::new())
+        .map_err(errors!(authorization))
+}
+
+fn grant(kind: &str, id: &str, to: &str, actions: &str) -> Result<String, String> {
+    authorization::grant(kind, id, &grantee(to), &names(actions))
+        .map(|share| share.id.to_string())
+        .map_err(errors!(authorization))
+}
+
 fn sharing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["check", owner, kind, id, action] => {
@@ -106,18 +137,52 @@ fn sharing(step: &[&str]) -> Option<Result<String, String>> {
                 .map(|held| held.to_string())
                 .map_err(errors!(authorization))
         }
-        ["grant", kind, id, user, action] => {
-            let to = authorization::Grantee::User((*user).to_owned());
-            authorization::grant(kind, id, &to, &[(*action).to_owned()])
-                .map(|share| share.id.to_string())
-                .map_err(errors!(authorization))
-        }
+        ["register", kind, id] => authorization::register(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["transfer", kind, id, user] => authorization::transfer(kind, id, user)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["unregister", kind, id] => authorization::unregister(kind, id)
+            .map(|()| String::new())
+            .map_err(errors!(authorization)),
+        ["grant", kind, id, to, actions] => grant(kind, id, to, actions),
+        ["shared", kind, id, members @ ..] => register_shared(kind, id, members),
         ["grants", kind, id] => authorization::grants(kind, id)
             .map(|shares| shares.iter().map(shown_share).collect::<Vec<_>>().join(";"))
             .map_err(errors!(authorization)),
         ["revoke", share] => authorization::revoke(share.parse().unwrap_or_default())
             .map(|()| String::new())
             .map_err(errors!(authorization)),
+        _ => return None,
+    })
+}
+
+fn accessible(kind: &str, action: &str, after: &str, limit: &str) -> Result<String, String> {
+    let after = Some(after).filter(|after| !after.is_empty());
+    let page = authorization::accessible(kind, action, after, limit.parse().unwrap_or_default())
+        .map_err(errors!(authorization))?;
+    let resources: Vec<String> = page
+        .resources
+        .iter()
+        .map(|found| format!("{}={}", found.id, found.actions.join(",")))
+        .collect();
+    Ok(format!(
+        "{}|{}",
+        resources.join(";"),
+        page.next.unwrap_or_default()
+    ))
+}
+
+fn listing(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["accessible", kind, action, after, limit] => accessible(kind, action, after, limit),
+        ["allowed", kind, id, action, people @ ..] => {
+            let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
+            authorization::allowed(kind, id, action, &people)
+                .map(|found| found.join(","))
+                .map_err(errors!(authorization))
+        }
         _ => return None,
     })
 }
@@ -165,6 +230,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                     _ => answered(
                         database(&step, all)
                             .or_else(|| sharing(&step))
+                            .or_else(|| listing(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

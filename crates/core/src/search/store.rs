@@ -66,46 +66,6 @@ impl Search {
         Ok(())
     }
 
-    pub async fn upsert_plugin_doc(
-        &self,
-        plugin_id: &str,
-        ref_id: i64,
-        title: &str,
-        subpath: &str,
-        owner_id: Option<i64>,
-        body: &str,
-    ) -> Result<i64> {
-        let loc = owner_id.map_or_else(
-            || super::locator::locate(super::locator::Place::Org, 0),
-            |id| super::locator::locate(super::locator::Place::Home, id),
-        );
-        let locators = vec![loc];
-        let clean = subpath.trim_start_matches('/');
-        let path = if clean.is_empty() {
-            format!("/apps/{plugin_id}")
-        } else {
-            format!("/apps/{plugin_id}/{clean}")
-        };
-        let doc = NewDoc {
-            kind: Kind::Plugin,
-            ref_id,
-            title: title.to_owned(),
-            path,
-            author_id: owner_id,
-            modified_at: unix_now(),
-            locators: locators.clone(),
-        };
-        let doc_id = self.store_doc(&doc).await?;
-        let chunks = if body.trim().is_empty() {
-            vec![title.to_owned()]
-        } else {
-            vec![body.to_owned()]
-        };
-        self.store_chunks(doc_id, Kind::Plugin, &locators, &chunks)
-            .await?;
-        Ok(doc_id)
-    }
-
     pub(super) async fn set_content_key(&self, doc_id: i64, key: Option<&str>) -> Result<()> {
         sqlx::query("UPDATE search_doc SET content_key = $2 WHERE id = $1")
             .bind(doc_id)

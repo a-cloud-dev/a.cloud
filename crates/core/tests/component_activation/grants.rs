@@ -1,10 +1,12 @@
-use acloud_core::plugins::{ComponentError, ComponentGrant, SERVICE_IDENTITY_CAPABILITY};
+use acloud_core::plugins::{
+    ComponentError, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
+};
 use serde_json::json;
 use sqlx::PgPool;
 
 use crate::support::{SCOPE, TestResult, World, spec, world};
 
-const BLOBS: &str = "acloud:platform/blobs";
+const BLOBS: &str = "files:read";
 
 fn grant<'a>(capability: &'a str, resource: Option<&'a str>) -> ComponentGrant<'a> {
     ComponentGrant {
@@ -36,7 +38,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     assert!(!allowed(&world, 1, BLOBS, None).await?);
     let undeclared = world
         .plugins
-        .grant_component_capability(&grant("acloud:platform/secrets", None), &app.digest, None)
+        .grant_component_capability(&grant("users:read", None), &app.digest, None)
         .await;
     assert!(matches!(undeclared, Err(ComponentError::NotDeclared)));
     world
@@ -101,5 +103,41 @@ async fn a_service_identity_needs_its_own_grant_and_ends_with_the_plugin(db: PgP
         .set_component_desired_enabled("app", false, None)
         .await?;
     assert!(!allowed(&world, 1, SERVICE_IDENTITY_CAPABILITY, None).await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let manifest = json!({"capabilities": {
+        "scopes": KNOWN_CAPABILITIES.iter().chain(&["vendor:unheard"]).collect::<Vec<_>>(),
+        "http": ["api.example.test"],
+    }});
+    let app = world.stage(spec("app").manifest(manifest)).await?;
+    world.activate(&[&app]).await?;
+    for capability in KNOWN_CAPABILITIES {
+        world
+            .plugins
+            .grant_component_capability(&grant(capability, None), &app.digest, None)
+            .await?;
+    }
+    let unknown = world
+        .plugins
+        .grant_component_capability(&grant("vendor:unheard", None), &app.digest, None)
+        .await;
+    assert!(matches!(
+        unknown,
+        Err(ComponentError::UnsupportedCapability { .. })
+    ));
+    sqlx::query(
+        "INSERT INTO plugin_component_grants
+         (scope, plugin_id, capability, resource, granted_at)
+         VALUES ($1, 'app', 'vendor:unheard', '', 0)",
+    )
+    .bind(SCOPE)
+    .execute(&world.db)
+    .await?;
+    assert!(!allowed(&world, 1, "vendor:unheard", None).await?);
+    assert!(allowed(&world, 1, "files:read", None).await?);
     Ok(())
 }

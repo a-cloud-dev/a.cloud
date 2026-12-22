@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-pdf"
-version = "0.1.0"
+version = "0.5.3"
 dependencies = [
  "acloud-sandbox",
  "serde",
@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "acloud-sandbox"
-version = "0.1.0"
+version = "0.5.3"
 dependencies = [
  "landlock",
  "rlimit",

@@ -1,17 +1,14 @@
-#![expect(clippy::expect_used, dead_code)]
+#![expect(clippy::expect_used)]
 
-#[path = "support/matrix.rs"]
-mod matrix;
-mod support;
-
+use crate::support;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::matrix_client::{json_call, router, sign_in};
 use axum::Router;
 use axum::extract::State;
 use axum::routing::post;
 use laravel::testing::prelude::*;
-use matrix::{json_call, router, sign_in};
 use serde_json::{Value, json};
 
 #[derive(Clone)]

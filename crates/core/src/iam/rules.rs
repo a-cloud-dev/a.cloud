@@ -1,6 +1,7 @@
 use super::Iam;
 use super::catalogue::{self, MANAGE};
 use super::model::{Condition, Effect, Kind, Principal, Resource, Rule, RuleFields};
+use super::plugin;
 use crate::{Error, Result};
 
 const MAX_ACTIONS: usize = 32;
@@ -70,10 +71,16 @@ impl Iam {
         if actions.is_empty() || actions.len() > MAX_ACTIONS {
             return Err(Error::invalid("actions", "list between 1 and 32 actions"));
         }
-        let ladder = check_actions(&actions, fields.effect)?;
-        if let Some(scope) = fields.scope {
-            self.check_scope(scope, ladder).await?;
-        }
+        let ladder = if plugin::names_plugins(&actions) {
+            self.check_plugin_rule(&actions, fields.effect, fields.scope)
+                .await?
+        } else {
+            let ladder = check_actions(&actions, fields.effect)?;
+            if let Some(scope) = fields.scope {
+                self.check_scope(scope, ladder).await?;
+            }
+            ladder
+        };
         if let Some(principal) = fields.principal {
             self.check_principal(principal).await?;
         }
@@ -92,7 +99,7 @@ impl Iam {
             Kind::Project => "projects",
             Kind::Collection => "dav_collections",
             Kind::Call => "call_rooms",
-            Kind::System | Kind::Room | Kind::Mailbox | Kind::Node => {
+            Kind::System | Kind::Room | Kind::Mailbox | Kind::Node | Kind::Plugin => {
                 return Err(Error::invalid("scope", "use a space, page or project"));
             }
         };

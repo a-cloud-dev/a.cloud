@@ -14,7 +14,8 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 use tempfile::TempDir;
 
-use crate::fixtures::{self, Fixture};
+use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::store_world::confirming;
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -125,7 +126,7 @@ impl World {
         let (world, digests) = Self::installed().await;
         world.approve_chain(&digests).await;
         let (status, body) = world.activate(&digests).await;
-        assert_eq!(status, 200, "{body}");
+        assert_eq!(status, 302, "{body}");
         (world, digests)
     }
 
@@ -174,12 +175,23 @@ impl World {
             .expect("an audit record")
     }
 
-    pub async fn status(&self) -> Value {
-        let (status, body) = self
-            .admin_send("GET", "/admin/plugins/components", json!({}))
+    pub async fn engine(&self, app: &Application, select: &str) -> Value {
+        let response = app
+            .get(format!("/admin/store?select={select}"))
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
             .await;
-        assert_eq!(status, 200, "{body}");
-        serde_json::from_str(&body).expect("status json")
+        response.assert_ok();
+        response
+            .assert_inertia()
+            .component("admin/Store")
+            .prop("engine")
+            .cloned()
+            .expect("engine props")
+    }
+
+    pub async fn status(&self) -> Value {
+        self.engine(&self.app, "").await["runtime"].clone()
     }
 
     pub async fn revision(&self) -> i64 {
@@ -187,12 +199,29 @@ impl World {
     }
 
     pub async fn install(&self, id: &str, version: &str, fixture: Fixture) -> String {
-        let component = fixtures::build(fixture).expect("build the guest component");
-        let manifest = format!(
-            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n"
-        );
-        let package =
-            build_acpkg(&manifest, None, &[("component.wasm", &component)]).expect("build package");
+        self.install_asking(id, version, fixture, "").await
+    }
+
+    pub async fn install_asking(
+        &self,
+        id: &str,
+        version: &str,
+        fixture: Fixture,
+        asks: &str,
+    ) -> String {
+        let package = package(id, version, fixture, asks, &[]);
+        let (status, body) = self.submit(id, version, &package).await;
+        assert_eq!(status, 200, "{body}");
+        let desired = format!("/admin/plugins/{id}/component-desired");
+        let (status, body) = self
+            .admin_send("PUT", &desired, json!({ "enabled": true }))
+            .await;
+        assert_eq!(status, 302, "{body}");
+        sha256_hex(&package)
+    }
+
+    pub async fn submit(&self, id: &str, version: &str, package: &[u8]) -> (u16, String) {
+        let package = package.to_vec();
         let digest = sha256_hex(&package);
         let signer = SigningKey::from_bytes(&[seed(id); 32]);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -220,8 +249,9 @@ impl World {
                 public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
                 enabled: true,
                 etag: String::new(),
-                cached_index_json: json!([entry]),
+                cached_index_json: json!({"packages": [entry]}),
                 synced_at: None,
+                sync_error: String::new(),
             })
             .await
             .expect("seed registry");
@@ -233,27 +263,28 @@ impl World {
             }),
         );
         let serving = tokio::spawn(async move { axum::serve(listener, routes).await });
-        self.stage(id, &registry).await;
+        let outcome = self.stage(id, &registry).await;
         serving.abort();
-        digest
+        outcome
     }
 
-    async fn stage(&self, id: &str, registry: &str) {
+    async fn stage(&self, id: &str, registry: &str) -> (u16, String) {
         let trust = format!("/admin/store/registries/{registry}/component-trust");
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
-        assert_eq!(status, 204, "{body}");
-        let install = format!("/admin/store/{id}/install");
-        let (status, body) = self
-            .admin_send("POST", &install, json!({ "registryId": registry }))
-            .await;
-        assert_eq!(status, 200, "{body}");
-        let desired = format!("/admin/plugins/{id}/component-desired");
-        let (status, body) = self
-            .admin_send("PUT", &desired, json!({ "enabled": true }))
-            .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
+        let page = format!("/store/apps/{id}?install=true");
+        let (status, body) = self.admin_send("GET", &page, json!({})).await;
+        if status != 200 {
+            return (status, body);
+        }
+        let offer = self.offer(id).await;
+        if offer["blocked"] != Value::Null {
+            return (422, offer["blocked"].to_string());
+        }
+        let (status, body) = self.take(id, confirming(&offer)).await;
+        (if status == 302 { 200 } else { status }, body)
     }
 
     pub async fn approval(
@@ -270,7 +301,7 @@ impl World {
         let (status, body) = self
             .admin_send("PUT", "/admin/plugins/components/approvals", edge)
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
 
     pub async fn approve_chain(&self, digests: &Digests) {
@@ -325,6 +356,22 @@ pub async fn call(app: &Application, account: &Account, path: &str) -> (u16, Str
         .header("accept", "application/json")
         .await;
     (response.status().as_u16(), response.text())
+}
+
+pub fn package(
+    id: &str,
+    version: &str,
+    fixture: Fixture,
+    sections: &str,
+    files: &[(&str, &[u8])],
+) -> Vec<u8> {
+    let component = fixtures::build(fixture).expect("build the guest component");
+    let manifest = format!(
+        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}"
+    );
+    let mut all = vec![("component.wasm", component.as_slice())];
+    all.extend_from_slice(files);
+    build_acpkg(&manifest, &all).expect("build package")
 }
 
 fn seed(id: &str) -> u8 {

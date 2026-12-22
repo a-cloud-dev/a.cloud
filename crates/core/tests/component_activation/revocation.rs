@@ -30,38 +30,29 @@ async fn disabling_and_reenabling_a_plugin_requires_a_new_activation(db: PgPool)
     let world = world(db)?;
     let chain = chain(&world).await?;
     world.activate(&chain.all()).await?;
+    let mut live = 1;
     for plugin in ["base", "middle"] {
         world
             .plugins
             .set_component_desired_enabled(plugin, false, None)
             .await?;
-        assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
-        assert!(matches!(
-            world.activate(&chain.all()).await,
-            Err(ComponentError::Resolve(ResolveError::DisabledPlugin { .. }))
-        ));
+        assert_eq!(world.provider_of(live, "middle", STORE).await?, None);
+        let kept = world.activate(&chain.all()).await?.generation;
+        assert_eq!(world.provider_of(kept, "middle", STORE).await?, None);
         world
             .plugins
             .set_component_desired_enabled(plugin, true, None)
             .await?;
-        assert_eq!(world.provider_of(1, "middle", STORE).await?, None);
         assert!(
             world
                 .plugins
-                .live_component(SCOPE, 1, plugin)
+                .live_component(SCOPE, kept, plugin)
                 .await?
                 .is_none()
         );
+        live = world.activate(&chain.all()).await?.generation;
+        assert!(world.provider_of(live, "middle", STORE).await?.is_some());
     }
-    world.activate(&chain.all()).await?;
-    assert!(world.provider_of(2, "middle", STORE).await?.is_some());
-    assert!(
-        world
-            .plugins
-            .live_component(SCOPE, 2, "base")
-            .await?
-            .is_some()
-    );
     Ok(())
 }
 

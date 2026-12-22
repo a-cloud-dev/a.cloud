@@ -1,18 +1,30 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod delegation;
+#[cfg(test)]
 mod guest;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
 mod lifetime;
 #[cfg(test)]
+mod lists;
+#[cfg(test)]
+mod measure;
+#[cfg(test)]
 mod migrations;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
+mod rules;
+#[cfg(test)]
 mod services;
 #[cfg(test)]
+mod shared;
+#[cfg(test)]
 mod store;
+#[cfg(test)]
+mod unmanaged;
 #[cfg(test)]
 mod walls;

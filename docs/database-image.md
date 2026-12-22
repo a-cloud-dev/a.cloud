@@ -1,6 +1,6 @@
 # Database image
 
-`ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag.
+`ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag. While GitHub Actions is switched off (`docs/ci.md`) the workflow does not run: nothing is checked or published, and `cargo xtask ci` does not replace it.
 
 At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else the host's memory) and starts PostgreSQL with:
 
@@ -18,3 +18,9 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 | `log_min_duration_statement` | 1000 ms | `PG_LOG_MIN_DURATION_STATEMENT` |
 
 `PG_MEMORY_MB` replaces the measured memory. Any other setting goes after the command, as with the plain PostgreSQL image: `command: ["postgres", "-c", "log_statement=ddl"]`. In `deploy/compose.yml` the memory comes from `DB_MEMORY` (1g by default); raise it and the settings follow.
+
+## Connections per app process
+
+Each app process opens up to `DB_MAX_CONNECTIONS` connections for requests, plus one more that every event-bus subscriber of the process shares (`LISTEN`/`NOTIFY`, fan-out in the process). With NATS as the event bus, that extra connection does not exist. Set `PG_MAX_CONNECTIONS` to at least `processes * (DB_MAX_CONNECTIONS + 1)`, plus headroom for migrations, backups and `psql`.
+
+Inside `DB_MAX_CONNECTIONS`, four other listeners each hold one connection for the life of the process when their feature is in use: sign-in invalidation, collaborative editing, Matrix sync and IMAP.

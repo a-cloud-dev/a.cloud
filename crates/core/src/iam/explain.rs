@@ -95,10 +95,13 @@ impl Iam {
         let person = self.person(user).await?;
         let mut holdings = Vec::new();
         for resource in self.resources_of(user).await? {
-            let held = self.held(user, resource).await?;
-            if let Some(holding) = self.holding(user, resource, &held).await? {
-                holdings.push(holding);
-            }
+            let holding = if resource.kind == Kind::Plugin {
+                self.plugin_holding(user, resource).await?
+            } else {
+                let held = self.held(user, resource).await?;
+                self.holding(user, resource, &held).await?
+            };
+            holdings.extend(holding);
         }
         Ok(WhatCan {
             user: person,
@@ -168,6 +171,7 @@ impl Iam {
             id,
         }));
         all.extend(calls.into_iter().map(Resource::call));
+        all.extend(self.plugin_resources_of(user).await?);
         Ok(all)
     }
 
@@ -182,6 +186,7 @@ impl Iam {
     pub async fn label(&self, resource: Resource) -> Result<String> {
         let sql = match resource.kind {
             Kind::System => return Ok("The whole cloud".to_owned()),
+            Kind::Plugin => return self.plugin_label(resource.id).await,
             Kind::Space => "SELECT name FROM wiki_spaces WHERE id = $1",
             Kind::Page => "SELECT title FROM wiki_pages WHERE id = $1",
             Kind::Project => "SELECT name FROM projects WHERE id = $1",

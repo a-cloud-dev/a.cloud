@@ -8,6 +8,8 @@
 !server/**
 !xtask
 !xtask/**
+!vendor
+!vendor/**
 **/target
 **/node_modules
 **/.env

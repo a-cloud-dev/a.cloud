@@ -33,10 +33,6 @@ const CHAT: &str = "SELECT DISTINCT e.stream_pos FROM chat_events e
                       AND c.event_type = 'm.room.encryption')";
 const PEOPLE: &str =
     "SELECT u.id FROM users u WHERE u.id = ANY($2) AND NOT u.is_disabled AND NOT u.is_team";
-const PLUGINS: &str = "SELECT d.ref_id FROM search_doc d
-    JOIN plugins p ON p.id = split_part(d.path, '/', 3) AND p.enabled = TRUE
-    WHERE d.kind = 9 AND d.ref_id = ANY($2)
-      AND (d.author_id IS NULL OR d.author_id = $1)";
 
 impl Search {
     pub async fn verify(&self, kind: Kind, user: i64, ids: &[i64]) -> Result<HashSet<i64>> {
@@ -61,7 +57,6 @@ impl Search {
             Kind::Person => sqlx::query_scalar(PEOPLE).bind(user).bind(ids),
             Kind::Mail => sqlx::query_scalar(MAIL).bind(user).bind(ids),
             Kind::Chat => sqlx::query_scalar(CHAT).bind(user).bind(ids),
-            Kind::Plugin => sqlx::query_scalar(PLUGINS).bind(user).bind(ids),
         };
         Ok(query.fetch_all(&self.db).await?.into_iter().collect())
     }

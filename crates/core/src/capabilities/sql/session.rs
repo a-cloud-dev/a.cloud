@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgArguments;
 use sqlx::{Executor, Postgres};
 use tokio::sync::OwnedSemaphorePermit;
 
+use super::bounded::Bounded;
 use super::errors;
 use super::gate;
 use super::run::{Failure, fetch};
@@ -13,6 +16,8 @@ use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 pub(super) struct Held {
     pub(super) connection: PoolConnection<Postgres>,
     pub(super) is_settled: bool,
+    pub(super) bounded: Arc<Bounded>,
+    pub(super) trips_before: usize,
     pub(super) _permit: OwnedSemaphorePermit,
 }
 
@@ -25,6 +30,10 @@ impl Drop for Held {
 }
 
 impl Held {
+    fn was_cut_off(&self, error: &sqlx::Error) -> bool {
+        !matches!(error, sqlx::Error::Database(_)) && self.bounded.trips() > self.trips_before
+    }
+
     async fn command(&mut self, command: &'static str) -> Result<(), sqlx::Error> {
         self.connection.execute(command).await.map(drop)
     }
@@ -34,6 +43,10 @@ impl Held {
         self.is_settled = outcome.is_ok() || errors_leave_it_usable(&outcome);
         outcome.map_err(errors::map)
     }
+}
+
+fn too_large() -> CapabilityError {
+    CapabilityError::Limit("the result has too many bytes".into())
 }
 
 fn errors_leave_it_usable(outcome: &Result<(), sqlx::Error>) -> bool {
@@ -152,6 +165,7 @@ impl SqlSession {
                 Ok(rows)
             }
             Err(Failure::Overflow(error)) => Err(error),
+            Err(Failure::Database(error)) if held.was_cut_off(&error) => Err(too_large()),
             Err(Failure::Database(error)) => {
                 if writes {
                     held.finish("ROLLBACK").await?;
@@ -182,6 +196,7 @@ impl SqlSession {
                 Ok(rows)
             }
             Err(Failure::Overflow(error)) => Err(error),
+            Err(Failure::Database(error)) if open.held.was_cut_off(&error) => Err(too_large()),
             Err(Failure::Database(error)) => {
                 open.has_failed = true;
                 self.open = Some(open);

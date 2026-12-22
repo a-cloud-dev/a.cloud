@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::world::{Database, World};
+use crate::component_http::world::{Database, World};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_serve_stops_the_engine_and_refuses_a_late_start() {
@@ -37,4 +37,18 @@ async fn a_failed_boot_never_serves() {
 
     assert!(outcome.is_err());
     assert!(!served.load(Ordering::Relaxed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serving_works_while_no_generation_is_active() {
+    let world = World::new().await;
+
+    let outcome = app::testing::serve_with_component_runtime(&world.app, async {
+        assert_eq!(world.call("lamp").await.0, 503);
+        assert!(world.status().await["active"].is_null());
+        Ok(())
+    })
+    .await;
+
+    assert!(outcome.is_ok());
 }

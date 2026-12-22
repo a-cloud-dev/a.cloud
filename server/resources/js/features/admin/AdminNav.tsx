@@ -11,7 +11,7 @@ export function AdminNav() {
     <nav aria-label={t('app.admin')}>
       <NavSection>
         {adminPages.map((entry) => (
-          <NavItem key={entry.href} href={entry.href} icon={entry.icon} label={t(entry.label)} active={entry.href === '/admin' ? path === '/admin' : path.startsWith(entry.href)} />
+          <NavItem key={entry.href} href={entry.href} icon={entry.icon} label={t(entry.label)} active={entry.href === '/admin' ? path === '/admin' : path.startsWith(entry.owns ?? entry.href)} />
         ))}
       </NavSection>
     </nav>

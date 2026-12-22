@@ -30,9 +30,10 @@ type Props = {
   search?: ReactNode
   bottomItems?: readonly BottomItem[]
   children: ReactNode
+  canCreate?: boolean
 }
 
-export function Shell({ app, apps, nav, contribute, search, bottomItems, children }: Props) {
+export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, children }: Props) {
   const t = useT()
   const { url, props } = usePage()
   const wide = !useIsTablet()
@@ -46,7 +47,7 @@ export function Shell({ app, apps, nav, contribute, search, bottomItems, childre
   const me = props.me
   const sidebar = (
     <>
-      {me ? <SideCreate /> : null}
+      {me && canCreate ? <SideCreate /> : null}
       {nav}
     </>
   )
@@ -60,7 +61,7 @@ export function Shell({ app, apps, nav, contribute, search, bottomItems, childre
         {phone ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
         {me ? <BarSearch>{search}</BarSearch> : null}
         <BarEnd>
-          {me ? <BarActions create={!wide || collapsed} /> : null}
+          {me ? <BarActions create={canCreate && (!wide || collapsed)} /> : null}
           {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
           {me ? <AppSwitcher apps={apps} current={app.id} counts={{ mail: props.badges?.mail ?? 0, chat: props.badges?.chat ?? 0 }} /> : null}
           {me ? <UserMenu me={me} /> : null}

@@ -54,7 +54,6 @@ pub enum SearchKind {
     Event,
     Contact,
     Person,
-    Plugin,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

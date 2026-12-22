@@ -1,14 +1,18 @@
 use acloud_api::{
-    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentPlanView,
-    ComponentRuntimeView,
+    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentMigrationView,
+    ComponentPlanView, ComponentRuntimeView,
 };
+use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{ArtifactRef, BoundEdge, ComponentError, ComponentPlan, Generation};
 
 use crate::http::Failure;
-use crate::services::component_runtime::{RuntimeFailure, Status};
+use crate::services::component_runtime::{
+    PROVIDER_OFF, PendingMigration, RuntimeFailure, SchemaFailure, Status,
+};
 
-pub(super) fn plan(plan: ComponentPlan) -> ComponentPlanView {
+pub(super) fn plan(plan: ComponentPlan, pending: Vec<PendingMigration>) -> ComponentPlanView {
     ComponentPlanView {
+        migrations: pending.into_iter().map(migration).collect(),
         revision: plan.revision,
         order: plan.graph.order.into_iter().map(artifact).collect(),
         edges: plan.graph.edges.into_iter().map(edge).collect(),
@@ -40,6 +44,14 @@ pub(super) fn status(status: Status) -> ComponentRuntimeView {
     }
 }
 
+fn migration(pending: PendingMigration) -> ComponentMigrationView {
+    ComponentMigrationView {
+        plugin: pending.plugin,
+        number: pending.number,
+        name: pending.name,
+    }
+}
+
 fn artifact(artifact: ArtifactRef) -> ComponentArtifactView {
     ComponentArtifactView {
         plugin: artifact.plugin,
@@ -62,13 +74,15 @@ fn edge(edge: BoundEdge) -> ComponentEdgeView {
 pub(super) fn component_failure(error: ComponentError) -> Failure {
     match error {
         ComponentError::Resolve(problem) => Failure::invalid("generation", problem.to_string()),
-        conflict @ (ComponentError::Conflict { .. } | ComponentError::ForeignPublisher { .. }) => {
-            Failure::from(laravel::abort_with(409, conflict.to_string()))
+        ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
+        foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused) => {
+            Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
-        ComponentError::UnknownArtifact { .. } | ComponentError::UnknownGeneration { .. } => {
-            Failure::from(laravel::abort(404))
+        unknown @ (ComponentError::UnknownArtifact { .. }
+        | ComponentError::UnknownGeneration { .. }) => {
+            Failure::invalid("generation", unknown.to_string())
         }
-        refused @ ComponentError::NotDeclared => {
+        refused @ (ComponentError::NotDeclared | ComponentError::UnsupportedCapability { .. }) => {
             Failure::invalid("capability", refused.to_string())
         }
         ComponentError::Core(error) => error.into(),
@@ -81,6 +95,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
     let status = match error {
         RuntimeFailure::Component(error) => return component_failure(error),
         RuntimeFailure::Core(error) => return error.into(),
+        RuntimeFailure::Schema(failure) => return schema_failure(failure),
         RuntimeFailure::Prepare(Engine::Incompatible(reason)) => {
             return Failure::invalid("generation", format!("cannot be prepared: {reason}"));
         }
@@ -88,6 +103,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             tracing::error!(%error, "cannot prepare a component generation");
             return Failure::invalid("generation", "cannot be prepared");
         }
+        RuntimeFailure::Call(Engine::Denied(ref reason)) if reason == PROVIDER_OFF => 503,
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
         RuntimeFailure::Call(Engine::Deadline) => 504,
         RuntimeFailure::Call(
@@ -95,7 +111,13 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         )
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,
-        RuntimeFailure::Call(Engine::Budget(_) | Engine::Trap(_) | Engine::Incompatible(_))
+        RuntimeFailure::Call(
+            Engine::Budget(_)
+            | Engine::Trap(_)
+            | Engine::Incompatible(_)
+            | Engine::Refused(_)
+            | Engine::TransactionOpen,
+        )
         | RuntimeFailure::Malformed => 502,
         RuntimeFailure::NoEndpoint => 404,
         RuntimeFailure::Corrupt => 500,
@@ -104,4 +126,20 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         tracing::warn!(%error, status, "component call failed");
     }
     Failure::from(laravel::abort(status))
+}
+
+fn schema_failure(failure: SchemaFailure) -> Failure {
+    match failure.error {
+        CapabilityError::Invalid(_) | CapabilityError::Limit(_) => {
+            Failure::invalid("migrations", failure.to_string())
+        }
+        CapabilityError::Conflict(_) => {
+            Failure::from(laravel::abort_with(409, failure.to_string()))
+        }
+        CapabilityError::Denied => Failure::from(laravel::abort(403)),
+        CapabilityError::Unavailable => {
+            tracing::warn!(plugin = failure.plugin, "a plugin database is unavailable");
+            Failure::from(laravel::abort(503))
+        }
+    }
 }

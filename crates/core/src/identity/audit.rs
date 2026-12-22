@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::secret::unix_now;
@@ -70,6 +70,28 @@ pub struct AuditEvent {
     pub details: sqlx::types::Json<BTreeMap<String, String>>,
 }
 
+pub(crate) async fn record_audit_in(conn: &mut PgConnection, event: NewAuditEvent) -> Result<i64> {
+    let details = sqlx::types::Json(scrub(event.details));
+    Ok(sqlx::query_scalar(
+        "INSERT INTO audit_events
+           (at, actor_id, actor_name, action, outcome, object_type, object_id, object_label, ip, user_agent, details)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+    )
+    .bind(unix_now())
+    .bind(event.actor_id)
+    .bind(clip(&event.actor_name))
+    .bind(clip(&event.action))
+    .bind(event.outcome.as_str())
+    .bind(clip(&event.object_type))
+    .bind(clip(&event.object_id))
+    .bind(clip(&event.object_label))
+    .bind(clip(&event.ip))
+    .bind(clip(&event.user_agent))
+    .bind(details)
+    .fetch_one(conn)
+    .await?)
+}
+
 #[derive(Clone)]
 pub struct Audit {
     pub(super) db: PgPool,
@@ -82,25 +104,7 @@ impl Audit {
     }
 
     pub async fn record(&self, event: NewAuditEvent) -> Result<i64> {
-        let details = sqlx::types::Json(scrub(event.details));
-        Ok(sqlx::query_scalar(
-            "INSERT INTO audit_events
-               (at, actor_id, actor_name, action, outcome, object_type, object_id, object_label, ip, user_agent, details)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
-        )
-        .bind(unix_now())
-        .bind(event.actor_id)
-        .bind(clip(&event.actor_name))
-        .bind(clip(&event.action))
-        .bind(event.outcome.as_str())
-        .bind(clip(&event.object_type))
-        .bind(clip(&event.object_id))
-        .bind(clip(&event.object_label))
-        .bind(clip(&event.ip))
-        .bind(clip(&event.user_agent))
-        .bind(details)
-        .fetch_one(&self.db)
-        .await?)
+        record_audit_in(&mut *self.db.acquire().await?, event).await
     }
 
     pub async fn retention_days(&self) -> Result<i64> {
@@ -138,6 +142,20 @@ impl Audit {
         tx.commit().await?;
         Ok(removed.rows_affected())
     }
+}
+
+pub(crate) fn text_details(details: serde_json::Value) -> BTreeMap<String, String> {
+    let serde_json::Value::Object(fields) = details else {
+        return BTreeMap::new();
+    };
+    fields
+        .into_iter()
+        .filter_map(|(key, value)| match value {
+            serde_json::Value::Null => None,
+            serde_json::Value::String(text) => Some((key, text)),
+            other => Some((key, other.to_string())),
+        })
+        .collect()
 }
 
 fn clip(text: &str) -> String {

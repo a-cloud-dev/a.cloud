@@ -282,3 +282,21 @@ async fn today_shows_one_finished_event_the_rest_of_the_day_and_the_first_of_tom
         Some("tomorrow first".to_owned())
     );
 }
+
+#[sqlx::test]
+async fn a_stuck_part_is_left_out_and_the_others_still_arrive(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let mut blocker = w.db.begin().await.unwrap();
+    sqlx::query("LOCK TABLE backup_runs IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *blocker)
+        .await
+        .unwrap();
+
+    let home = w.cloud.home.clone().with_patience(Duration::from_secs(3));
+    let parts = home.read(reader(ann, true)).await;
+
+    assert!(parts.notes.is_none());
+    assert!(parts.events.is_some());
+    assert!(parts.recent.is_some());
+}

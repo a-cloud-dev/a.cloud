@@ -1,0 +1,121 @@
+package acloud:matrix@0.1.0;
+
+interface rooms {
+    use acloud:platform/types@1.0.0.{error, blob};
+
+    enum membership {
+        invited,
+        joined,
+        left,
+        banned,
+    }
+
+    record event {
+        id: string,
+        room: string,
+        sender: string,
+        kind: string,
+        state-key: option<string>,
+        content: option<string>,
+        encrypted: bool,
+        at: s64,
+        transaction: option<string>,
+    }
+
+    record summary {
+        id: string,
+        name: string,
+        topic: string,
+        direct: list<string>,
+        encrypted: bool,
+        membership: membership,
+        unread: u32,
+        mentions: u32,
+        last-event: option<event>,
+    }
+
+    record summary-page {
+        items: list<summary>,
+        next: option<string>,
+    }
+
+    record member {
+        person: option<string>,
+        address: string,
+        name: string,
+        membership: membership,
+        power: s64,
+    }
+
+    record details {
+        summary: summary,
+        members: list<member>,
+        state: list<event>,
+    }
+
+    variant position {
+        newest,
+        before(string),
+        after(string),
+        around(string),
+    }
+
+    record timeline {
+        events: list<event>,
+        previous: option<string>,
+        next: option<string>,
+    }
+
+    record receipt {
+        person: string,
+        event: string,
+        at: s64,
+    }
+
+    record new-room {
+        name: string,
+        people: list<string>,
+        direct: bool,
+        encrypted: bool,
+        key: string,
+    }
+
+    record message {
+        room: string,
+        kind: string,
+        content: string,
+        transaction: string,
+    }
+
+    enum notify {
+        everything,
+        mentions,
+        nothing,
+    }
+
+    all: func(after: option<string>, limit: u32) -> result<summary-page, error>;
+    summaries: func(rooms: list<string>) -> result<list<summary>, error>;
+    open: func(room: string) -> result<details, error>;
+    read: func(room: string, position: position, limit: u32) -> result<timeline, error>;
+    events: func(room: string, events: list<string>) -> result<list<event>, error>;
+    relations: func(room: string, events: list<string>) -> result<list<event>, error>;
+    receipts: func(room: string) -> result<list<receipt>, error>;
+    who-types: func(room: string) -> result<list<string>, error>;
+    find: func(room: option<string>, text: string, after: option<string>, limit: u32) -> result<timeline, error>;
+
+    create: func(room: new-room) -> result<string, error>;
+    send: func(messages: list<message>) -> result<list<string>, error>;
+    redact: func(room: string, event: string, reason: string) -> result<_, error>;
+    set-state: func(room: string, kind: string, state-key: string, content: string) -> result<_, error>;
+    set-membership: func(room: string, person: string, membership: membership) -> result<_, error>;
+    set-notify: func(room: string, notify: notify) -> result<_, error>;
+    mark-read: func(room: string, event: string) -> result<_, error>;
+    set-typing: func(room: string, typing: bool) -> result<_, error>;
+
+    upload: func(blob: string) -> result<string, error>;
+    media: func(room: string, event: string) -> result<blob, error>;
+    attach-file: func(room: string, node: string, editable: bool, transaction: string) -> result<string, error>;
+
+    join-call: func(room: string) -> result<string, error>;
+    leave-call: func(room: string) -> result<_, error>;
+}

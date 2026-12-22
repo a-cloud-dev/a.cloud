@@ -90,3 +90,27 @@ async fn exists(tx: &mut PgConnection, scope: &str, edge: &ComponentEdge) -> cra
         .fetch_one(tx)
         .await?)
 }
+
+pub(super) async fn approve_on(
+    tx: &mut PgConnection,
+    scope: &str,
+    edge: &ComponentEdge,
+    actor: Option<i64>,
+) -> Result<(), ComponentError> {
+    if run(tx, INSERT, scope, edge).await? == 0 {
+        return if exists(tx, scope, edge).await? {
+            Ok(())
+        } else {
+            Err(ComponentError::NotDeclared)
+        };
+    }
+    let details = json!({
+        "scope": scope,
+        "interface": edge.interface,
+        "consumer_digest": edge.consumer_digest,
+        "provider": edge.provider,
+        "provider_digest": edge.provider_digest,
+    });
+    record(tx, actor, "component.approve", &edge.consumer, details).await?;
+    Ok(())
+}

@@ -2,8 +2,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::{Config, ExportError, TS};
 
-use crate::{PluginSlotMode, ResourceAccess};
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "snake_case")]
@@ -175,21 +173,6 @@ pub struct AiActionCard {
     pub fields: Vec<AiMetaPair>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct AiPluginBlock {
-    pub plugin_id: String,
-    pub plugin_version: String,
-    pub slot_id: String,
-    pub title: String,
-    pub mode: PluginSlotMode,
-    pub entry: String,
-    #[ts(type = "unknown")]
-    pub props: Value,
-    pub access: ResourceAccess,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -197,7 +180,6 @@ pub enum AiBlock {
     Entity(AiEntityCard),
     Visual(AiVisualBlock),
     ActionPreview(AiActionCard),
-    PluginSlot(AiPluginBlock),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -312,7 +294,6 @@ pub fn export_ai_types(config: &Config) -> Result<(), ExportError> {
     AiChartSeries::export_all(config)?;
     AiVisualBlock::export_all(config)?;
     AiActionCard::export_all(config)?;
-    AiPluginBlock::export_all(config)?;
     AiBlock::export_all(config)?;
     AiPendingAction::export_all(config)?;
     AiImageAttachment::export_all(config)?;

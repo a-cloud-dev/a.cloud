@@ -26,8 +26,29 @@ interface authorization {
         actions: list<string>,
     }
 
+    record member {
+        grantee: grantee,
+        actions: list<string>,
+    }
+
+    record held-resource {
+        id: string,
+        actions: list<string>,
+    }
+
+    record resource-page {
+        resources: list<held-resource>,
+        next: option<string>,
+    }
+
+    register: func(kind: string, id: string) -> result<_, error>;
+    register-shared: func(kind: string, id: string, members: list<member>) -> result<_, error>;
+    transfer: func(kind: string, id: string, new-owner: string) -> result<_, error>;
+    unregister: func(kind: string, id: string) -> result<_, error>;
     check: func(target: resource-ref, action: string) -> result<bool, error>;
     grant: func(kind: string, id: string, recipient: grantee, actions: list<string>) -> result<share-entry, error>;
     grants: func(kind: string, id: string) -> result<list<share-entry>, error>;
     revoke: func(share: s64) -> result<_, error>;
+    accessible: func(kind: string, action: string, after: option<string>, limit: u32) -> result<resource-page, error>;
+    allowed: func(kind: string, id: string, action: string, people: list<string>) -> result<list<string>, error>;
 }

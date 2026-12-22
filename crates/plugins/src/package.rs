@@ -5,24 +5,13 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::PluginManifest;
 
 const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
 const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
-#[cfg(feature = "component-preview")]
 mod component_admission;
-#[cfg(feature = "component-preview")]
-pub use component_admission::{ComponentAdmission, verify_component_package};
-
-#[derive(Clone, Debug)]
-pub struct ExtractedPackage {
-    pub manifest: PluginManifest,
-    pub sha256: String,
-    pub wasm: Option<Vec<u8>>,
-    pub files: BTreeMap<String, Vec<u8>>,
-}
+pub use component_admission::{ComponentAdmission, PackageMigration, verify_component_package};
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -33,14 +22,28 @@ pub fn sign_bytes(bytes: &[u8], signing_key: &SigningKey) -> String {
     hex::encode(sig.to_bytes())
 }
 
-pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str) -> Result<()> {
+#[derive(Clone, Copy, Debug)]
+pub struct PackageSignature<'a> {
+    pub public_key_hex: &'a str,
+    pub signature_hex: &'a str,
+}
+
+pub fn require_public_key(public_key_hex: &str) -> Result<()> {
+    parse_public_key(public_key_hex).map(|_| ())
+}
+
+fn parse_public_key(public_key_hex: &str) -> Result<VerifyingKey> {
     let key_bytes = hex::decode(public_key_hex.trim())
         .map_err(|_| PluginError::InvalidSignature("public key is not valid hex".to_owned()))?;
     let key_arr: [u8; 32] = key_bytes
         .try_into()
         .map_err(|_| PluginError::InvalidSignature("public key must be 32 bytes".to_owned()))?;
-    let verifying_key = VerifyingKey::from_bytes(&key_arr)
-        .map_err(|_| PluginError::InvalidSignature("malformed Ed25519 public key".to_owned()))?;
+    VerifyingKey::from_bytes(&key_arr)
+        .map_err(|_| PluginError::InvalidSignature("malformed Ed25519 public key".to_owned()))
+}
+
+pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str) -> Result<()> {
+    let verifying_key = parse_public_key(public_key_hex)?;
     let sig_bytes = hex::decode(signature_hex.trim())
         .map_err(|_| PluginError::InvalidSignature("signature is not valid hex".to_owned()))?;
     let sig_arr: [u8; 64] = sig_bytes
@@ -52,19 +55,12 @@ pub fn verify_signature(bytes: &[u8], public_key_hex: &str, signature_hex: &str)
     })
 }
 
-pub fn build_acpkg(
-    manifest_toml: &str,
-    wasm: Option<&[u8]>,
-    extra_files: &[(&str, &[u8])],
-) -> Result<Vec<u8>> {
+pub fn build_acpkg(manifest_toml: &str, files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
     let mut tar_buf = Vec::new();
     {
         let mut builder = tar::Builder::new(&mut tar_buf);
         append_tar_entry(&mut builder, "manifest.toml", manifest_toml.as_bytes())?;
-        if let Some(wasm_bytes) = wasm {
-            append_tar_entry(&mut builder, "plugin.wasm", wasm_bytes)?;
-        }
-        for (path, content) in extra_files {
+        for (path, content) in files {
             let clean = sanitize_entry_path(path)?;
             append_tar_entry(&mut builder, &clean, content)?;
         }
@@ -90,20 +86,7 @@ fn append_tar_entry(
         .map_err(|error| PluginError::InvalidPackage(error.to_string()))
 }
 
-pub fn verify_and_extract(
-    bytes: &[u8],
-    expected_sha256: Option<&str>,
-    signature: Option<(&str, &str)>,
-) -> Result<ExtractedPackage> {
-    let actual_sha256 = verify_package_bytes(bytes, expected_sha256, signature)?;
-    extract_tar_zst(bytes, actual_sha256)
-}
-
-fn verify_package_bytes(
-    bytes: &[u8],
-    expected_sha256: Option<&str>,
-    signature: Option<(&str, &str)>,
-) -> Result<String> {
+fn checked_sha256(bytes: &[u8], expected_sha256: Option<&str>) -> Result<String> {
     if bytes.is_empty() || bytes.len() > MAX_PACKAGE_COMPRESSED {
         return Err(PluginError::InvalidPackage(
             "package size out of bounds".to_owned(),
@@ -117,31 +100,10 @@ fn verify_package_bytes(
             "SHA-256 checksum mismatch".to_owned(),
         ));
     }
-    if let Some((pub_hex, sig_hex)) = signature {
-        verify_signature(bytes, pub_hex, sig_hex)?;
-    }
     Ok(actual_sha256)
 }
 
-fn extract_tar_zst(bytes: &[u8], sha256: String) -> Result<ExtractedPackage> {
-    let files = extract_files(bytes, false)?;
-    let manifest = PluginManifest::parse_toml(manifest_text(&files)?)?;
-    let wasm = files.get(&manifest.entry).cloned();
-    if manifest.runtime == "wasm" && wasm.is_none() {
-        return Err(PluginError::InvalidPackage(format!(
-            "missing wasm entry `{}`",
-            manifest.entry
-        )));
-    }
-    Ok(ExtractedPackage {
-        manifest,
-        sha256,
-        wasm,
-        files,
-    })
-}
-
-fn extract_files(bytes: &[u8], reject_duplicates: bool) -> Result<BTreeMap<String, Vec<u8>>> {
+fn extract_files(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
     let decoder = zstd::Decoder::new(Cursor::new(bytes))
         .map_err(|error| PluginError::InvalidPackage(format!("zstd decode failed: {error}")))?;
     let mut limited = decoder.take(MAX_PACKAGE_DECOMPRESSED + 1);
@@ -180,7 +142,7 @@ fn extract_files(bytes: &[u8], reject_duplicates: bool) -> Result<BTreeMap<Strin
         entry
             .read_to_end(&mut content)
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        if files.insert(clean, content).is_some() && reject_duplicates {
+        if files.insert(clean, content).is_some() {
             return Err(PluginError::InvalidPackage(
                 "duplicate archive entry".to_owned(),
             ));
@@ -217,36 +179,36 @@ pub fn sanitize_entry_path(raw: &str) -> Result<String> {
 mod tests {
     use super::*;
 
-    const SAMPLE_MANIFEST: &str = r#"
-id = "demo-notes"
-name = "Demo Notes"
-version = "1.0.0"
-runtime = "wasm"
-entry = "plugin.wasm"
-"#;
+    fn verify(bytes: &[u8], key: &str, signature: &str) -> Result<()> {
+        checked_sha256(bytes, None)?;
+        verify_signature(bytes, key, signature)
+    }
 
     #[test]
-    fn signed_acpkg_verifies_and_rejects_tampering() {
+    fn a_signature_holds_only_for_its_bytes_and_key() -> Result<()> {
         let signing = SigningKey::from_bytes(&[7_u8; 32]);
-        let pub_hex = hex::encode(signing.verifying_key().to_bytes());
-        let built = build_acpkg(SAMPLE_MANIFEST, Some(b"\0asm\x01\0\0\0"), &[]);
-        assert!(built.is_ok());
-        if let Ok(bytes) = built {
-            let sig_hex = sign_bytes(&bytes, &signing);
-            let extracted = verify_and_extract(&bytes, None, Some((&pub_hex, &sig_hex)));
-            assert!(extracted.is_ok());
-            if let Ok(pkg) = extracted {
-                assert_eq!(pkg.manifest.id, "demo-notes");
-                assert!(pkg.wasm.is_some());
-            }
-            let mut tampered = bytes.clone();
-            if let Some(last) = tampered.last_mut() {
-                *last ^= 0xff;
-            }
+        let key = hex::encode(signing.verifying_key().to_bytes());
+        let bytes = build_acpkg("id = 'demo'", &[])?;
+        let signature = sign_bytes(&bytes, &signing);
+        verify(&bytes, &key, &signature)?;
+        let other = SigningKey::from_bytes(&[8_u8; 32]);
+        let other_key = hex::encode(other.verifying_key().to_bytes());
+        let mut tampered = bytes.clone();
+        if let Some(last) = tampered.last_mut() {
+            *last ^= 0xff;
+        }
+        for (bytes, key, signature) in [
+            (&tampered, key.as_str(), signature.as_str()),
+            (&bytes, key.as_str(), ""),
+            (&bytes, key.as_str(), sign_bytes(&bytes, &other).as_str()),
+            (&bytes, other_key.as_str(), signature.as_str()),
+            (&bytes, "", signature.as_str()),
+        ] {
             assert!(matches!(
-                verify_and_extract(&tampered, None, Some((&pub_hex, &sig_hex))),
+                verify(bytes, key, signature),
                 Err(PluginError::InvalidSignature(_))
             ));
         }
+        Ok(())
     }
 }

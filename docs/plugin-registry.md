@@ -25,4 +25,6 @@ cargo plugin publish ./dist/packages \
 
 1. Open `/admin/store` from the `admin` or `vpn` network zone.
 2. Add the registry URL (`https://plugins.example.com/index.json`) and paste the 64-char hex Ed25519 public key from `registry-keys/public.key`.
-3. Every `.acpkg` install verifies SHA-256 and Ed25519 signature before storing the package in the blob store and compiling its WASM module into the on-disk AOT cache.
+3. Every install verifies SHA-256 and the Ed25519 signature of the package before its component is stored and compiled. Packages in the old WebAssembly and HTTP formats are refused.
+
+No package is installed without a valid Ed25519 signature. A registry without a public key cannot be added, synced or installed from.

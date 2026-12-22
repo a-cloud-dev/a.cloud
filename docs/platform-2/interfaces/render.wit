@@ -1,0 +1,12 @@
+package acloud:platform@1.0.0;
+
+interface render {
+    use types.{error, blob};
+
+    enum format {
+        pdf,
+        docx,
+    }
+
+    document: func(name: string, content: string, images: list<string>, format: format) -> result<blob, error>;
+}

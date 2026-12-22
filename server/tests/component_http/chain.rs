@@ -2,7 +2,9 @@ use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
 
-use crate::world::{self, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World};
+use crate::component_http::world::{
+    self, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World,
+};
 
 const CHAIN: &str = "front>middle>tail:lamp";
 
@@ -105,7 +107,7 @@ async fn a_disabled_plugin_is_not_called() {
         .admin_send("PUT", &desired, json!({ "enabled": false }))
         .await;
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let (status, body) = world.call("lamp").await;
     assert!(matches!(status, 403 | 503), "{status} {body}");
 }
@@ -126,7 +128,7 @@ async fn a_plugin_in_a_retained_generation_cannot_be_removed() {
     let (world, _) = World::serving().await;
 
     let (status, body) = world
-        .admin_send("DELETE", &format!("/admin/plugins/{TAIL}"), json!({}))
+        .admin_send("DELETE", &format!("/admin/apps/{TAIL}"), json!({}))
         .await;
 
     assert_eq!(status, 409, "{body}");

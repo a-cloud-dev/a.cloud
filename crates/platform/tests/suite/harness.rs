@@ -1,3 +1,5 @@
+use acloud_core::testing::plugin_sql as stmt;
+use acloud_core::testing::plugin_store as store;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,16 +30,6 @@ pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
 pub const INTERFACES: [&str; 5] = ["identity", "authorization", "sql", "config", "log"];
-
-pub const SCHEMA: &str = "CREATE TABLE notes (
-    tenant text NOT NULL,
-    id bigint GENERATED ALWAYS AS IDENTITY,
-    title text NOT NULL,
-    PRIMARY KEY (tenant, id));
-    CREATE TABLE tags (
-    tenant text NOT NULL,
-    name text NOT NULL,
-    PRIMARY KEY (tenant, name))";
 
 pub fn database_url() -> String {
     std::env::var("DATABASE_URL").unwrap()
@@ -101,10 +93,6 @@ struct DropRoles {
     url: String,
 }
 
-const ROLES: &str = "SELECT role_name FROM plugin_sql_logins
-    UNION ALL SELECT migrator_role FROM plugin_sql_schemas
-    UNION ALL SELECT owner_role FROM plugin_sql_schemas";
-
 impl Drop for DropRoles {
     fn drop(&mut self) {
         let (url, database) = (self.url.clone(), self.database.take());
@@ -113,20 +101,16 @@ impl Drop for DropRoles {
                 .enable_all()
                 .build()
                 .unwrap();
-            let roles: Vec<String> = runtime.block_on(async {
+            let roles = runtime.block_on(async {
                 let mut connection = PgConnection::connect(&url).await.unwrap();
-                sqlx::query_scalar(ROLES)
-                    .fetch_all(&mut connection)
+                store::plugin_roles(&mut connection)
                     .await
                     .unwrap_or_default()
             });
             drop(database);
             runtime.block_on(async {
                 let mut admin = PgConnection::connect(&database_url()).await.unwrap();
-                for role in roles {
-                    let statement = format!("DROP ROLE IF EXISTS \"{role}\"");
-                    let _ = sqlx::query(&statement).execute(&mut admin).await;
-                }
+                store::drop_roles(&mut admin, &roles).await;
             });
         });
         let _ = work.join();
@@ -154,7 +138,7 @@ pub async fn open_cloud() -> (Cloud, TestDatabase, tempfile::TempDir) {
     (cloud, database, dir)
 }
 
-async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) -> i64 {
+pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) -> i64 {
     cloud
         .users
         .create(NewUser {
@@ -177,10 +161,13 @@ fn manifest() -> serde_json::Value {
         .collect();
     json!({
         "capabilities": {"scopes": scopes},
-        "settings": {
-            "limit": {"type": "integer", "default": 5},
-            "label": {"type": "text"}
-        }
+        "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
+            "roles": {"reader": ["read"]}}],
+        "config": {"instance": {
+            "limit": {"type": "integer", "default": "5"},
+            "label": {"type": "text"},
+            "token": {"type": "secret"}
+        }}
     })
 }
 
@@ -209,6 +196,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             manifest: &manifest,
             imports: &[],
             exports: &[],
+            migrations: &[],
             registry_id: None,
             actor: None,
         })
@@ -273,7 +261,7 @@ impl Env {
                 .unwrap();
         runtime
             .prepare(GenerationSpec {
-                id: GenerationId::new(generation.to_string()),
+                id: GenerationId::numbered(generation, 0),
                 artifacts: artifacts
                     .iter()
                     .map(|artifact| Artifact {
@@ -312,7 +300,7 @@ impl Env {
 
     pub async fn migrate(&self, plugin: &str) {
         self.sql
-            .migrate(plugin, &[migration(1, SCHEMA)])
+            .migrate(plugin, &[migration(1, stmt::NOTES_SCHEMA)])
             .await
             .unwrap();
     }
@@ -323,7 +311,7 @@ impl Env {
             .map(|step| Val::List(step.iter().map(|s| Val::String((*s).into())).collect()))
             .collect();
         Call {
-            generation: GenerationId::new(self.generation.to_string()),
+            generation: GenerationId::numbered(self.generation, 0),
             plugin: PluginId::new(plugin),
             interface: PROBE.into(),
             function: "run".into(),
@@ -374,7 +362,7 @@ impl Env {
     }
 
     pub async fn titles(&self, tenant: &str) -> String {
-        let steps: &[&[&str]] = &[&["q", "SELECT title FROM notes ORDER BY id"]];
+        let steps: &[&[&str]] = &[&["q", stmt::TITLES]];
         self.run(NOTES, self.ada, tenant, steps).await.remove(0)
     }
 }

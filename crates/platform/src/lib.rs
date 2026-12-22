@@ -63,11 +63,7 @@ fn core_invocation(invocation: &Invocation) -> Result<CoreInvocation, Fault> {
     };
     Ok(CoreInvocation {
         scope: invocation.caller.scope.as_str().to_owned(),
-        generation: invocation
-            .generation
-            .as_str()
-            .parse()
-            .map_err(|_| unavailable())?,
+        generation: invocation.generation.number().ok_or_else(unavailable)?,
         tenant: invocation.caller.tenant.as_str().to_owned(),
         plugin: invocation.plugin.as_str().to_owned(),
         digest: invocation.digest.as_str().to_owned(),

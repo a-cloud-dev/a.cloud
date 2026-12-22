@@ -1,15 +1,6 @@
 import type { enFiles } from '../en/files'
 
 export const deFiles: Record<keyof typeof enFiles, string> = {
-  'files.new.tex': 'Neues TeX-Projekt',
-  'files.tex.title': 'Neues TeX-Projekt',
-  'files.tex.name': 'Projektname',
-  'files.tex.template': 'Vorlage',
-  'files.tex.blank': 'Leer',
-  'files.tex.article': 'Artikel',
-  'files.tex.journal': 'Zeitschrift (zwei Spalten)',
-  'files.tex.thesis': 'Dissertation (Bericht)',
-  'files.tex.path': 'Erstellt Drive/TeX/{name}/main.tex.',
   'files.new': 'Neu',
   'files.new.folder': 'Neuer Ordner',
   'files.new.upload': 'Datei hochladen',

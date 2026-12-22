@@ -249,6 +249,7 @@ async fn staging_requires_a_trusted_authority_and_well_formed_interfaces(db: PgP
         manifest: &manifest,
         imports: &[],
         exports: &exports,
+        migrations: &[],
         registry_id: None,
         actor: None,
     };

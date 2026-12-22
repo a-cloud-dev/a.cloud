@@ -1,0 +1,60 @@
+package acloud:page@1.0.0;
+
+interface handler {
+    use acloud:platform/types@1.0.0.{blob, subject};
+
+    enum method {
+        get,
+        post,
+        put,
+        patch,
+        delete,
+    }
+
+    record visit {
+        method: method,
+        path: string,
+        query: string,
+        input: string,
+        files: list<blob>,
+        only: list<string>,
+        visitor: option<string>,
+    }
+
+    enum presentation {
+        inline,
+        thumbnail,
+        download,
+    }
+
+    record shown-file {
+        key: string,
+        blob: string,
+        presentation: presentation,
+    }
+
+    record watch {
+        about: subject,
+        only: list<string>,
+    }
+
+    record page {
+        name: string,
+        props: string,
+        files: list<shown-file>,
+        watch: list<watch>,
+    }
+
+    variant answer {
+        page(page),
+        redirect(string),
+        data(string),
+        done,
+        invalid(list<tuple<string, string>>),
+        not-found,
+        denied,
+        failed,
+    }
+
+    handle: func(visit: visit) -> answer;
+}

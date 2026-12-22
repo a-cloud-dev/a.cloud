@@ -76,7 +76,7 @@ impl Decision {
     }
 }
 
-fn step(source: Source, verdict: Verdict, detail: String, rule: Option<i64>) -> Step {
+pub(super) fn step(source: Source, verdict: Verdict, detail: String, rule: Option<i64>) -> Step {
     Step {
         source,
         verdict,
@@ -85,20 +85,31 @@ fn step(source: Source, verdict: Verdict, detail: String, rule: Option<i64>) -> 
     }
 }
 
-fn applies_to(rule: &Rule, action: &ActionDef, resource: Resource, held: &Held) -> bool {
-    rule.actions.iter().any(|candidate| candidate == action.id)
+pub(super) fn applies_to(
+    rule: &Rule,
+    action: &str,
+    resource: Resource,
+    container: Option<Resource>,
+) -> bool {
+    rule.actions.iter().any(|candidate| candidate == action)
         && rule
             .scope
-            .is_none_or(|scope| scope == resource || held.container == Some(scope))
+            .is_none_or(|scope| scope == resource || container == Some(scope))
 }
 
-fn condition_met(condition: &Condition, role: &RoleDef) -> bool {
-    match condition {
-        Condition::Always => true,
-        Condition::RoleBelow(name) => {
+fn condition_met(condition: &Condition, role: Option<&RoleDef>) -> bool {
+    match (condition, role) {
+        (Condition::Always, _) | (Condition::RoleBelow(_), None) => true,
+        (Condition::RoleBelow(name), Some(role)) => {
             catalogue::role(role.ladder, name).is_some_and(|threshold| role.level < threshold.level)
         }
     }
+}
+
+pub(super) struct Target<'a> {
+    pub action: &'a str,
+    pub grantable: bool,
+    pub role: Option<&'a RoleDef>,
 }
 
 fn describe(rule: &Rule) -> String {
@@ -135,7 +146,9 @@ impl Iam {
         let rules = self.rules_snapshot().await?;
         let candidates: Vec<&Rule> = rules
             .iter()
-            .filter(|rule| rule.enabled && applies_to(rule, definition, resource, held))
+            .filter(|rule| {
+                rule.enabled && applies_to(rule, definition.id, resource, held.container)
+            })
             .collect();
         let groups = self.groups_for(user, &candidates).await?;
         let matching: Vec<&Rule> = candidates
@@ -182,16 +195,29 @@ pub(super) fn resolve(
     role: &RoleDef,
     bits: Option<i32>,
 ) -> (bool, Vec<Step>) {
+    let target = Target {
+        action: definition.id,
+        grantable: definition.grantable,
+        role: Some(role),
+    };
+    apply_rules(matching, &target, base_step(role, definition, bits))
+}
+
+pub(super) fn apply_rules(
+    matching: &[&Rule],
+    target: &Target<'_>,
+    base: (bool, Step),
+) -> (bool, Vec<Step>) {
     let mut ordered: Vec<&Rule> = matching
         .iter()
         .copied()
-        .filter(|rule| rule.actions.iter().any(|action| action == definition.id))
+        .filter(|rule| rule.actions.iter().any(|action| action == target.action))
         .collect();
     ordered.sort_by_key(|rule| (rule.effect == Effect::Deny, rule.id));
-    let (mut allowed, first) = base_step(role, definition, bits);
+    let (mut allowed, first) = base;
     let mut steps = vec![first];
     for rule in ordered {
-        if let Some(next) = apply(rule, definition, role, allowed) {
+        if let Some(next) = apply(rule, target, allowed) {
             allowed = next.verdict == Verdict::Allow;
             steps.push(next);
         }
@@ -223,18 +249,18 @@ fn base_step(role: &RoleDef, definition: &ActionDef, bits: Option<i32>) -> (bool
     (allowed, step(Source::Role, verdict, detail, None))
 }
 
-fn apply(rule: &Rule, definition: &ActionDef, role: &RoleDef, allowed: bool) -> Option<Step> {
+fn apply(rule: &Rule, target: &Target<'_>, allowed: bool) -> Option<Step> {
     match rule.effect {
-        Effect::Allow if definition.grantable && !allowed => Some(step(
+        Effect::Allow if target.grantable && !allowed => Some(step(
             Source::Rule,
             Verdict::Allow,
-            format!("{} grants {}", describe(rule), definition.id),
+            format!("{} grants {}", describe(rule), target.action),
             Some(rule.id),
         )),
-        Effect::Deny if condition_met(&rule.condition, role) => Some(step(
+        Effect::Deny if condition_met(&rule.condition, target.role) => Some(step(
             Source::Rule,
             Verdict::Deny,
-            format!("{} denies {}", describe(rule), definition.id),
+            format!("{} denies {}", describe(rule), target.action),
             Some(rule.id),
         )),
         _ => None,

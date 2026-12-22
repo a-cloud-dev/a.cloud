@@ -5,8 +5,8 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use webauthn_authenticator_rs::softpasskey::SoftPasskey;
 
-use crate::helpers::{enrol, password_login};
-use crate::passkeys::register;
+use crate::second_factor::helpers::{enrol, password_login};
+use crate::second_factor::passkeys::register;
 use crate::support;
 
 fn shape(value: &Value, prefix: &str, into: &mut BTreeSet<String>) {
