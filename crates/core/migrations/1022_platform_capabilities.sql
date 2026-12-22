@@ -130,7 +130,7 @@ CREATE TABLE plugin_work (
     scope text NOT NULL,
     tenant text NOT NULL,
     plugin_id text NOT NULL,
-    kind text NOT NULL CHECK (kind IN ('published', 'event', 'job')),
+    kind text NOT NULL CHECK (kind IN ('published', 'event', 'job', 'search', 'source')),
     name text NOT NULL CHECK (name ~ '^[a-z0-9._-]{1,64}$'),
     job_key text CHECK (length(job_key) <= 200),
     payload jsonb NOT NULL,
@@ -142,7 +142,7 @@ CREATE TABLE plugin_work (
     created_at bigint NOT NULL
 );
 
-CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugin_id, name, job_key)
+CREATE UNIQUE INDEX plugin_work_waiting_key ON plugin_work (scope, tenant, plugin_id, kind, name, job_key)
     WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL;
 CREATE INDEX plugin_work_due ON plugin_work (run_at) WHERE failed_at IS NULL;
 CREATE INDEX plugin_work_plugin ON plugin_work (plugin_id);
@@ -167,6 +167,65 @@ CREATE TABLE plugin_job_schedules (
     PRIMARY KEY (scope, plugin_id, name)
 );
 
+ALTER TABLE suite_notifications DROP CONSTRAINT suite_notifications_app_check;
+ALTER TABLE suite_notifications
+    ADD CONSTRAINT suite_notifications_app_check CHECK (app ~ '^[a-z0-9-]{2,64}$'),
+    ADD COLUMN plugin_tenant text,
+    ADD COLUMN plugin_about jsonb,
+    ADD COLUMN plugin_key text;
+
+CREATE INDEX suite_notifications_of_plugins ON suite_notifications (app, plugin_tenant)
+    WHERE plugin_tenant IS NOT NULL;
+
+CREATE TABLE plugin_blobs (
+    id text PRIMARY KEY,
+    tenant text NOT NULL,
+    plugin_id text NOT NULL,
+    blob text NOT NULL CHECK (blob ~ '^[0-9a-f]{64}$'),
+    name text NOT NULL,
+    media_type text NOT NULL,
+    size bigint NOT NULL,
+    is_kept boolean NOT NULL DEFAULT false,
+    created_at bigint NOT NULL
+);
+CREATE INDEX plugin_blobs_blob ON plugin_blobs (blob);
+CREATE INDEX plugin_blobs_plugin ON plugin_blobs (plugin_id, tenant) WHERE is_kept;
+CREATE TRIGGER plugin_blobs_dead_blob AFTER DELETE ON plugin_blobs
+    FOR EACH ROW EXECUTE FUNCTION mark_dead_blob();
+
+CREATE TABLE plugin_search_entries (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tenant text NOT NULL,
+    plugin_id text NOT NULL,
+    entry_id text NOT NULL,
+    about jsonb NOT NULL,
+    UNIQUE (tenant, plugin_id, entry_id)
+);
+CREATE INDEX plugin_search_entries_subject ON plugin_search_entries
+    (tenant, plugin_id, (about -> 0 ->> 'kind'), (about -> 0 ->> 'id'));
+
+CREATE FUNCTION public.plugin_notify(of_plugin text, of_tenant text, of_key text, notice jsonb)
+    RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    people bigint[] := ARRAY(SELECT value::bigint
+        FROM jsonb_array_elements_text(notice -> 'recipients'));
+BEGIN
+    DELETE FROM public.suite_notifications
+    WHERE app = of_plugin AND plugin_tenant = of_tenant AND plugin_key = of_key
+      AND user_id = ANY(people);
+    INSERT INTO public.suite_notifications (user_id, app, kind, title, details, href,
+        created_at, plugin_tenant, plugin_about, plugin_key)
+    SELECT u.id, of_plugin, notice ->> 'kind', notice ->> 'title', notice -> 'details',
+        notice ->> 'href', extract(epoch FROM clock_timestamp())::bigint, of_tenant,
+        notice -> 'about', of_key
+    FROM public.users u
+    WHERE u.id = ANY(people) AND NOT EXISTS (
+        SELECT 1 FROM public.notification_preferences p
+        WHERE p.user_id = u.id AND p.app = of_plugin AND NOT p.enabled);
+END $$;
+
+REVOKE ALL ON FUNCTION public.plugin_notify(text, text, text, jsonb) FROM PUBLIC;
+
 CREATE FUNCTION acloud_plugin_host.put(of_plugin text, of_tenant text, of_scope text, effects jsonb)
     RETURNS void LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -179,13 +238,25 @@ BEGIN
             WHERE scope = of_scope AND tenant = of_tenant AND plugin_id = of_plugin
               AND kind = 'job' AND name = effect ->> 'name' AND job_key = effect ->> 'key'
               AND claimed_until IS NULL;
+        ELSIF effect ->> 'kind' = 'notify' THEN
+            PERFORM public.plugin_notify(of_plugin, of_tenant, effect ->> 'key', effect -> 'payload');
+        ELSIF effect ->> 'kind' = 'withdraw' THEN
+            DELETE FROM public.suite_notifications
+            WHERE app = of_plugin AND plugin_tenant = of_tenant
+              AND plugin_about @> jsonb_build_array(effect -> 'payload' -> 'subject');
+        ELSIF effect ->> 'kind' IN ('keep', 'release') THEN
+            UPDATE public.plugin_blobs SET is_kept = (effect ->> 'kind' = 'keep')
+            WHERE id = effect ->> 'key' AND tenant = of_tenant AND plugin_id = of_plugin;
+        ELSIF effect ->> 'kind' = 'live' THEN
+            PERFORM pg_notify('acloud_plugin_live', jsonb_build_object('tenant', of_tenant,
+                'plugin', of_plugin, 'subject', effect -> 'payload' -> 'subject')::text);
         ELSE
             INSERT INTO public.plugin_work
                 (scope, tenant, plugin_id, kind, name, job_key, payload, run_at, created_at)
             VALUES (of_scope, of_tenant, of_plugin, effect ->> 'kind', effect ->> 'name',
                 effect ->> 'key', effect -> 'payload',
                 coalesce((effect ->> 'run_at')::bigint, micros), micros)
-            ON CONFLICT (scope, tenant, plugin_id, name, job_key)
+            ON CONFLICT (scope, tenant, plugin_id, kind, name, job_key)
                 WHERE job_key IS NOT NULL AND claimed_until IS NULL AND failed_at IS NULL
                 DO UPDATE SET payload = excluded.payload, run_at = excluded.run_at, attempts = 0;
         END IF;

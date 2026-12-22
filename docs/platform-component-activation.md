@@ -52,8 +52,8 @@ A plugin with an artifact in a retained generation cannot be deleted.
 
 ## Revocation
 
-`component_hop`, `live_component` and `component_capability` read current state
-on every call. Disabling a plugin, removing an approval or distrusting an
+Entries and hops are answered from a leased snapshot of the current state
+(`platform-2/fast-calls.md`), `component_capability` reads it on every call. Disabling a plugin, removing an approval or distrusting an
 authority refuses the next hop of every generation. Undoing the change does not
 restore it: the generation remembers the plugin and authority epochs and the
 approval it was built from, so a new activation is needed.

@@ -4,6 +4,7 @@ use acloud_api::{
     StoreAppState, StoreCardView, StorePageView, StorePermission, StorePermissionView,
     StorePictureView, StoreReleaseView, StoreSection,
 };
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::capability_sentence;
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::{Highlightable, highlight, localized};
@@ -89,7 +90,10 @@ pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
 }
 
 fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {
-    let scopes = scopes.iter().map(|scope| StorePermission {
+    let asked = scopes
+        .iter()
+        .filter(|scope| !FREE_INTERFACES.contains(&scope.as_str()));
+    let scopes = asked.map(|scope| StorePermission {
         capability: scope.clone(),
         resource: None,
     });

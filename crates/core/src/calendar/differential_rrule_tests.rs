@@ -1,11 +1,41 @@
 use calcard::icalendar::{ICalendar, ICalendarRecurrenceRule, ICalendarValue};
 use chrono::NaiveDate;
 
-use super::differential_tests::{FIXTURES, fixture};
-use super::ics::{self, Item, Node, Prop};
 use super::range::occurrences;
 use super::rrule;
 use super::time::When;
+use acloud_ical::{Item, Node, Prop};
+
+const FIXTURES: [(&str, &str); 5] = [
+    (
+        "nextcloud_weekly",
+        include_str!("../../../ical/tests/fixtures/nextcloud_weekly.ics"),
+    ),
+    (
+        "apple_monthly",
+        include_str!("../../../ical/tests/fixtures/apple_monthly.ics"),
+    ),
+    (
+        "thunderbird_allday",
+        include_str!("../../../ical/tests/fixtures/thunderbird_allday.ics"),
+    ),
+    (
+        "google_monthday",
+        include_str!("../../../ical/tests/fixtures/google_monthday.ics"),
+    ),
+    (
+        "floating_daily",
+        include_str!("../../../ical/tests/fixtures/floating_daily.ics"),
+    ),
+];
+
+fn fixture(name: &str) -> &'static str {
+    FIXTURES
+        .iter()
+        .find(|(found, _)| *found == name)
+        .map(|(_, data)| *data)
+        .unwrap()
+}
 
 fn calcard_rule(value: &str) -> Option<ICalendarRecurrenceRule> {
     let data = format!(
@@ -37,7 +67,7 @@ fn rules_with_start(node: &Node, out: &mut Vec<(String, When)>) {
 fn every_rule() -> Vec<(String, When)> {
     let mut out = Vec::new();
     for (_, data) in FIXTURES {
-        rules_with_start(&ics::parse(data).unwrap(), &mut out);
+        rules_with_start(&acloud_ical::parse(data).unwrap(), &mut out);
     }
     out
 }
@@ -112,7 +142,7 @@ const FROM: i64 = 1_767_225_600;
 const TO: i64 = 1_861_920_000;
 
 fn starts(data: &str) -> Vec<(i64, Option<String>)> {
-    let root = ics::parse(data).unwrap();
+    let root = acloud_ical::parse(data).unwrap();
     occurrences(&root, data, "e", FROM, TO, 5_000)
         .unwrap()
         .occurrences
@@ -124,7 +154,7 @@ fn starts(data: &str) -> Vec<(i64, Option<String>)> {
 #[test]
 fn expansion_is_the_same_after_our_rule_round_trip() {
     for (name, data) in FIXTURES {
-        let mut root = ics::parse(data).unwrap();
+        let mut root = acloud_ical::parse(data).unwrap();
         rewrite_rules(&mut root);
         let rewritten = root.render();
         assert_eq!(starts(data), starts(&rewritten), "{name}");

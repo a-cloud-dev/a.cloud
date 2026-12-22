@@ -6,7 +6,7 @@ use wasmtime::{
 
 use crate::{
     error::Result,
-    shape::{self, ComponentShape, InterfaceKind, InterfaceShape, incompatible},
+    shape::{self, ComponentShape, InterfaceKind, InterfaceShape, Rules, incompatible},
 };
 
 pub(crate) const PLATFORM_PREFIX: &str = "acloud:platform/";
@@ -139,7 +139,11 @@ fn import(
     }
     match item {
         ComponentItem::ComponentInstance(instance) if versioned_interface(name) => {
-            shape::interface(engine, name, kind, &instance, max_depth).map(Some)
+            let rules = Rules {
+                max_depth,
+                handles: kind == InterfaceKind::Platform,
+            };
+            shape::interface(engine, name, kind, &instance, rules).map(Some)
         }
         ComponentItem::Type(ty) if shape::plain(&ty, max_depth) => Ok(None),
         _ => Err(incompatible(format!(
@@ -160,7 +164,11 @@ fn export(
             Ok(Some(opaque(name, kind)))
         }
         ComponentItem::ComponentInstance(instance) => {
-            shape::interface(engine, name, kind, &instance, max_depth).map(Some)
+            let rules = Rules {
+                max_depth,
+                handles: false,
+            };
+            shape::interface(engine, name, kind, &instance, rules).map(Some)
         }
         ComponentItem::Resource(_) => Err(incompatible(format!(
             "{name}: resources cannot cross a boundary"

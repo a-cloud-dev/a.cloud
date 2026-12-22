@@ -5,7 +5,7 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::world::{self, World};
 
 const NOTES: &str = "notes";
-const INTERFACES: [&str; 5] = ["identity", "authorization", "sql", "config", "log"];
+const INTERFACES: [&str; 4] = ["identity", "authorization", "sql", "config"];
 const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
 const SECOND: &str = include_str!("../fixtures/components/sql/0002_done.sql");
 const BROKEN: &str = include_str!("../fixtures/components/sql/broken.sql");

@@ -3,7 +3,7 @@ import { RowButton } from '@/ui/kit'
 import { cn } from '@/ui/cn'
 import { useEnv } from '../state/env'
 import { addMonthsToDay, isoWeekNumber, isoWeekday, ymdOfDay } from '../engine/time'
-import { monthWeekStarts } from '../state/range'
+import { monthWeekStarts } from '@/ui/schedule/range'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 
 const MINI_COLUMNS: Record<number, string> = { 5: 'grid-cols-5', 6: 'grid-cols-6', 7: 'grid-cols-7', 8: 'grid-cols-8' }

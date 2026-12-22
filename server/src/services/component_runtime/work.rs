@@ -13,6 +13,8 @@ use super::generations::Lease;
 
 const EVENT_HANDLER: &str = "acloud:platform/event-handler@1.0.0";
 const JOB_HANDLER: &str = "acloud:platform/job-handler@1.0.0";
+const SEARCH_SOURCE: &str = "acloud:platform/search-source@1.0.0";
+const SOURCE_PAGE: u32 = 100;
 const BACKGROUND_ZONE: &str = "internal";
 const AT_ONCE: i64 = 16;
 const AT_ONCE_PER_PLUGIN: i64 = 4;
@@ -34,8 +36,8 @@ fn record<const N: usize>(fields: [(&str, Val); N]) -> Val {
     Val::Record(fields.map(|(name, value)| (name.to_owned(), value)).into())
 }
 
-fn argument(delivery: &Delivery) -> (&'static str, Val) {
-    match &delivery.work {
+fn argument(delivery: &Delivery) -> (&'static str, &'static str, Vec<Val>) {
+    let (interface, argument) = match &delivery.work {
         Work::Event {
             id,
             source,
@@ -61,12 +63,18 @@ fn argument(delivery: &Delivery) -> (&'static str, Val) {
             ]);
             (JOB_HANDLER, run)
         }
-    }
+        Work::Source { after } => {
+            let after = Val::Option(after.as_deref().map(|found| Box::new(text(found))));
+            let args = vec![after, Val::U32(SOURCE_PAGE)];
+            return (SEARCH_SOURCE, "entries", args);
+        }
+    };
+    (interface, "handle", vec![argument])
 }
 
-fn outcome(results: &[Val]) -> Result<(), String> {
+fn outcome(results: &[Val]) -> Result<Option<Val>, String> {
     match results {
-        [Val::Result(Ok(_))] => Ok(()),
+        [Val::Result(Ok(found))] => Ok(found.as_deref().cloned()),
         [Val::Result(Err(Some(reason)))] => match reason.as_ref() {
             Val::String(reason) => Err(reason.clone()),
             _ => Err("the handler failed".to_owned()),
@@ -76,14 +84,14 @@ fn outcome(results: &[Val]) -> Result<(), String> {
 }
 
 impl Engine {
-    async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<(), String> {
-        let (interface, argument) = argument(delivery);
+    async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<Option<Val>, String> {
+        let (interface, function, args) = argument(delivery);
         let call = Call {
             generation: lease.serving.id.clone(),
             plugin: PluginId::new(delivery.plugin.as_str()),
             interface: interface.to_owned(),
-            function: "handle".to_owned(),
-            args: vec![argument],
+            function: function.to_owned(),
+            args,
             caller: Caller {
                 scope: Scope::new(delivery.scope.as_str()),
                 tenant: TenantId::new(delivery.tenant.as_str()),
@@ -103,6 +111,20 @@ impl Engine {
         outcome(&reply.results)
     }
 
+    async fn settle(&self, delivery: &Delivery, found: Option<Val>) -> Result<(), String> {
+        if !matches!(delivery.work, Work::Source { .. }) {
+            return Ok(());
+        }
+        let page = found.ok_or("the search source returned nothing")?;
+        let (entries, next) =
+            acloud_platform::entry_page(&page).map_err(|_| "the search source is malformed")?;
+        self.services
+            .capabilities
+            .index_page(delivery, &entries, next.as_deref())
+            .await
+            .map_err(|error| error.to_string())
+    }
+
     async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
         let active = self.active_number().await?;
         match self.leased(active) {
@@ -114,7 +136,11 @@ impl Engine {
     async fn deliver(&self, delivery: &Delivery) -> Result<(), RuntimeFailure> {
         let lease = self.current_lease().await?;
         let capabilities = &self.services.capabilities;
-        match self.run_handler(&lease, delivery).await {
+        let outcome = match self.run_handler(&lease, delivery).await {
+            Ok(found) => self.settle(delivery, found).await,
+            Err(reason) => Err(reason),
+        };
+        match outcome {
             Ok(()) => capabilities.work_done(delivery).await?,
             Err(reason) => {
                 tracing::warn!(

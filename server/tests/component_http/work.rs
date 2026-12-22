@@ -5,8 +5,8 @@ use acloud_core::capabilities::{Capabilities, Invocation, NewJob, Principal};
 use acloud_core::testing::plugin_work::{waiting_work, work_errors};
 use serde_json::{Value, json};
 
-use crate::component_http::fixtures::Fixture;
-use crate::component_http::world::{self, World};
+use super::fixtures::Fixture;
+use super::world::{self, World};
 use crate::support;
 
 const BUSY: &str = "worker-busy";
@@ -52,7 +52,7 @@ async fn hear_removals(world: &World, digest: &str, approved: bool) {
     let (status, body) = world
         .admin_send("PUT", "/admin/plugins/components/subscriptions", body)
         .await;
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
 }
 
 async fn invocation(world: &World, plugin: &str, digest: &str, principal: Principal) -> Invocation {

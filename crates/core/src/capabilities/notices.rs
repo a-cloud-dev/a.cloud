@@ -1,0 +1,139 @@
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
+
+use super::authorization::Audience;
+use super::work::{Effect, check_id, check_name};
+use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::iam::plugin::PluginRules;
+
+const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
+    FROM plugin_component_live_members m
+    WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4";
+
+const MAX_RECIPIENTS: usize = 500;
+const MAX_SUBJECTS: usize = 10;
+const MAX_TITLE: usize = 300;
+const MAX_PATH: usize = 400;
+const MAX_ARGUMENTS: usize = 2048;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notice {
+    pub kind: String,
+    pub about: Vec<(String, String)>,
+    pub path: String,
+    pub arguments: BTreeMap<String, String>,
+    pub key: Option<String>,
+}
+
+fn invalid(message: &str) -> CapabilityError {
+    CapabilityError::Invalid(message.to_owned())
+}
+
+pub(super) fn check_subjects(about: &[(String, String)]) -> CapabilityResult<()> {
+    if about.is_empty() || about.len() > MAX_SUBJECTS {
+        return Err(invalid("about names 1 to 10 things"));
+    }
+    about.iter().try_for_each(|(kind, id)| {
+        check_name(kind)?;
+        check_id(id)
+    })
+}
+
+pub(super) fn subjects(about: &[(String, String)]) -> Value {
+    about
+        .iter()
+        .map(|(kind, id)| json!({"kind": kind, "id": id}))
+        .collect()
+}
+
+pub(super) fn app_path(plugin: &str, path: &str) -> CapabilityResult<String> {
+    if !path.starts_with('/') || path.starts_with("//") || path.len() > MAX_PATH {
+        return Err(invalid("a path starts with one / and is short"));
+    }
+    Ok(format!("/apps/{plugin}{path}"))
+}
+
+fn filled(text: &str, arguments: &BTreeMap<String, String>) -> String {
+    arguments
+        .iter()
+        .fold(text.to_owned(), |filled, (name, value)| {
+            filled.replace(&format!("{{{name}}}"), value)
+        })
+        .chars()
+        .take(MAX_TITLE)
+        .collect()
+}
+
+impl Capabilities {
+    async fn text_of(&self, invocation: &Invocation, kind: &str) -> CapabilityResult<String> {
+        let texts: Option<Option<Value>> = sqlx::query_scalar(TEXTS)
+            .bind(&invocation.scope)
+            .bind(invocation.generation)
+            .bind(&invocation.plugin)
+            .bind(&invocation.digest)
+            .bind(kind)
+            .fetch_optional(&self.db)
+            .await?;
+        let texts = texts.flatten().unwrap_or(Value::Null);
+        texts
+            .get("en")
+            .or_else(|| texts.as_object().and_then(|all| all.values().next()))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| invalid("the manifest does not declare this notification"))
+    }
+
+    async fn audience(
+        &self,
+        invocation: &Invocation,
+        about: &[(String, String)],
+        recipients: &[String],
+    ) -> CapabilityResult<Vec<i64>> {
+        let asked: Vec<i64> = recipients.iter().filter_map(|id| id.parse().ok()).collect();
+        let rules = PluginRules::load(&self.db)
+            .await
+            .map_err(|_| CapabilityError::Unavailable)?;
+        let audience = Audience {
+            tenant: &invocation.tenant,
+            plugin: &invocation.plugin,
+        };
+        let seeing = audience.who_sees(&self.db, &rules, about, &asked).await?;
+        Ok(seeing.into_iter().collect())
+    }
+
+    pub(super) async fn noticed(
+        &self,
+        invocation: &Invocation,
+        recipients: &[String],
+        notice: &Notice,
+    ) -> CapabilityResult<(u32, Effect)> {
+        check_name(&notice.kind)?;
+        check_subjects(&notice.about)?;
+        notice.key.as_deref().map(check_id).transpose()?;
+        if recipients.len() > MAX_RECIPIENTS {
+            return Err(CapabilityError::Limit("at most 500 recipients".into()));
+        }
+        let size: usize = notice
+            .arguments
+            .iter()
+            .map(|(k, v)| k.len() + v.len())
+            .sum();
+        if size > MAX_ARGUMENTS {
+            return Err(CapabilityError::Limit("the arguments are too long".into()));
+        }
+        let href = app_path(&invocation.plugin, &notice.path)?;
+        let title = filled(
+            &self.text_of(invocation, &notice.kind).await?,
+            &notice.arguments,
+        );
+        let people = self.audience(invocation, &notice.about, recipients).await?;
+        let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
+        let payload = json!({
+            "recipients": people, "kind": notice.kind, "title": title, "href": href,
+            "details": notice.arguments, "about": subjects(&notice.about),
+        });
+        let effect = Effect::new("notify", "notify", notice.key.clone(), payload);
+        Ok((count, effect))
+    }
+}

@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 7] = [
+pub const INTERFACES: [&str; 12] = [
     "identity",
     "authorization",
     "sql",
@@ -37,6 +37,11 @@ pub const INTERFACES: [&str; 7] = [
     "log",
     "events",
     "jobs",
+    "notifications",
+    "directory",
+    "search",
+    "live",
+    "blobs",
 ];
 
 pub fn database_url() -> String {
@@ -174,6 +179,8 @@ fn manifest() -> serde_json::Value {
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
+        "notifications": {"shared": {"en": "{title} is shared with you",
+            "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
             "roles": {"reader": ["read"]}}],
@@ -209,7 +216,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             },
             manifest: &manifest,
             imports: &[],
-            exports: &[],
+            exports: &["acloud:platform/search-source@1.0.0".to_owned()],
             migrations: &[],
             registry_id: None,
             actor: None,
@@ -287,7 +294,7 @@ impl Env {
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone());
+        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =
@@ -379,25 +386,5 @@ impl Env {
                 _ => panic!("unexpected item"),
             })
             .collect())
-    }
-
-    pub async fn run(
-        &self,
-        plugin: &str,
-        user: i64,
-        tenant: &str,
-        steps: &[&[&str]],
-    ) -> Vec<String> {
-        let call = self.invocation(plugin, user, tenant, steps);
-        self.call(call, Duration::from_secs(20)).await.unwrap()
-    }
-
-    pub async fn notes(&self, steps: &[&[&str]]) -> Vec<String> {
-        self.run(NOTES, self.ada, "main", steps).await
-    }
-
-    pub async fn titles(&self, tenant: &str) -> String {
-        let steps: &[&[&str]] = &[&["q", stmt::TITLES]];
-        self.run(NOTES, self.ada, tenant, steps).await.remove(0)
     }
 }

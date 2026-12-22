@@ -1,0 +1,45 @@
+id = "notes"
+name = "Notes"
+version = "0.1.0"
+description = "Keep short notes and tick them off."
+category = "productivity"
+icon = "assets/icon.svg"
+runtime = "component"
+entry = "component.wasm"
+screenshots = []
+
+[capabilities]
+scopes = []
+
+[config.instance]
+
+[names]
+en = "Notes"
+
+[summaries]
+en = "Keep short notes and tick them off."
+
+[descriptions]
+en = "Write down what you must not forget. Each note has a title and can be marked as done."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-22"
+
+[changelog.entries]
+en = ["First version."]
+
+[[subscriptions]]
+source = "platform"
+name = "group.removed"
+
+[[subscriptions]]
+source = "platform"
+name = "person.removed"
+
+[[subscriptions]]
+source = "projects"
+name = "item-changed"
+
+[peers]
+listens = ["projects"]

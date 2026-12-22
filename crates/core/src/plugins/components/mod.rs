@@ -28,7 +28,7 @@ pub use grants::{
 };
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
-pub use live::{ComponentHop, LiveComponent};
+pub use live::ComponentHop;
 pub use page::{ComponentPage, ComponentPageRef};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,

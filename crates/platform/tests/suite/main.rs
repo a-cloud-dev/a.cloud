@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod blobs;
+#[cfg(test)]
 mod delegation;
+#[cfg(test)]
+mod directory;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
@@ -13,17 +17,25 @@ mod lifetime;
 #[cfg(test)]
 mod lists;
 #[cfg(test)]
+mod live;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;
+#[cfg(test)]
+mod notifications;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
+mod search;
+#[cfg(test)]
 mod services;
 #[cfg(test)]
 mod shared;
+#[cfg(test)]
+mod steps;
 #[cfg(test)]
 mod store;
 #[cfg(test)]

@@ -1,4 +1,3 @@
-
 use std::error::Error;
 
 use acloud_plugins::{
@@ -52,9 +51,14 @@ en = "{title} is yours"
 de = "{title} gehört dir"
 "#;
 
+const LISTENER: &str = include_str!("fixtures/sdk-c01af24/listener.toml");
+const PUBLISHER: &str = include_str!("fixtures/sdk-c01af24/publisher.toml");
+const EVENT_LIST: &[u8] = include_bytes!("fixtures/sdk-c01af24/events.toml");
+
 fn admit(manifest: &str) -> Result<Result<ComponentAdmission, PluginError>, Box<dyn Error>> {
     let component = wat::parse_str("(component)")?;
-    let bytes = build_acpkg(manifest, &[("component.wasm", &component)])?;
+    let files: [(&str, &[u8]); 2] = [("component.wasm", &component), ("events.toml", EVENT_LIST)];
+    let bytes = build_acpkg(manifest, &files)?;
     let signer = SigningKey::from_bytes(&[3; 32]);
     let key = hex::encode(signer.verifying_key().to_bytes());
     let signature = hex::encode(signer.sign(&bytes).to_bytes());
@@ -121,6 +125,11 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[[jobs]]\nname = \"a\"\nevery = \"1h\"\ndaily = \"03:00\"\n",
         "[[jobs]]\nname = \"a\"\n[[jobs]]\nname = \"a\"\n",
         "[peers]\noptional = [\"projects\"]\n",
+        "[peers]\nlistens = [\"projects\"]\n",
+        "[[subscriptions]]\nsource = \"contacts\"\nname = \"b\"\n",
+        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \" \"\n",
+        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \"A.\"\n\
+         [[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \"B.\"\n",
         "[secrets]\ntoken = \" \"\n",
         "[notifications.done]\nde = \"Fertig\"\n",
         "[notifications.done]\nen = \"{title} is done\"\nde = \"Fertig\"\n",
@@ -141,5 +150,19 @@ fn the_platform_is_nobodys_id() -> Result<(), Box<dyn Error>> {
         admit(&manifest)?,
         Err(PluginError::InvalidManifest(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn what_the_sdk_builds_is_admitted() -> Result<(), Box<dyn Error>> {
+    let publisher = admit(PUBLISHER)??;
+    let listener = admit(LISTENER)??;
+
+    let event = &publisher.manifest().events[0];
+    assert_eq!(event.name, "item-changed");
+    assert_eq!(event.subject, "item");
+    assert_eq!(event.text, "A work item was created or changed.");
+    assert_eq!(listener.manifest().peers.listens, ["projects"]);
+    assert_eq!(listener.manifest().subscriptions.len(), 3);
     Ok(())
 }

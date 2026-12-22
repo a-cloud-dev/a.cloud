@@ -6,6 +6,9 @@ mod install;
 mod publisher;
 mod resolver;
 mod revocation;
+mod rights;
+#[cfg(test)]
+mod rights_bench;
 mod rollback;
 mod storage;
 mod support;

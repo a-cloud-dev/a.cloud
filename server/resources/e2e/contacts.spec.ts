@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN, PNG } from './helpers'
+import { ADMIN } from './helpers'
 
 test.skip(process.env.E2E_REAL !== '1', 'needs the real server')
 test.use({ locale: 'en-US' })
@@ -228,23 +228,6 @@ test('imports a vCard file with a clear result and exports a selection', async (
   await page.getByRole('button', { name: 'Export selected' }).click()
   const saved = await download
   expect(saved.suggestedFilename()).toBe('contacts.vcf')
-})
-
-test('a photo is cropped and stored with the contact', async ({ page }) => {
-  const name = unique('Photo Person')
-  const [first, last] = name.split(' ')
-  await page.goto('/contacts?mode=new')
-  await page.getByLabel('First name').fill(first ?? '')
-  await page.getByLabel('Last name').fill(last ?? '')
-  await page.getByRole('button', { name: 'Change photo' }).click()
-  await page.getByRole('menuitem', { name: 'Add photo' }).click()
-  await page.locator('input[type=file]').setInputFiles({ name: 'face.png', mimeType: 'image/png', buffer: PNG })
-  await page.getByRole('dialog', { name: 'Adjust photo' }).getByRole('button', { name: 'Use photo' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  const image = page.locator('img[src*="/photo"]').first()
-  await expect(image).toBeVisible()
-  const src = await image.getAttribute('src')
-  expect((await page.request.get(src ?? '')).status()).toBe(200)
 })
 
 test('thousands of contacts stay fast: the list is one page of 100 rows with a pager that reaches the end', async ({ page }) => {

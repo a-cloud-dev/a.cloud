@@ -38,6 +38,7 @@ fn listed(found: &[Delivery]) -> Vec<String> {
                     source, subject_id, ..
                 } => format!("{source} {subject_id}"),
                 Work::Job { input } => input.clone(),
+                Work::Source { after } => format!("{after:?}"),
             };
             format!("{} {} {detail}", one.plugin, one.name)
         })

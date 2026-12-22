@@ -1,6 +1,5 @@
 use acloud_core::Error;
 use acloud_core::calendar::Update;
-use acloud_core::calendar::ics;
 use acloud_core::calendar::{EventPatch, Scope};
 use acloud_core::collections::Kind;
 use acloud_core::files::Condition;
@@ -320,5 +319,5 @@ async fn stale_sequences_ranges_and_foreign_access_are_refused(db: PgPool) {
             .await,
         Err(Error::Invalid { .. })
     ));
-    assert!(ics::parse(&stored(&setup, "series-1.ics").await).is_ok());
+    assert!(acloud_ical::parse(&stored(&setup, "series-1.ics").await).is_ok());
 }

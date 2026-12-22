@@ -122,11 +122,6 @@ pub fn build_signed_registry_index(
             .file_name()
             .and_then(|n| n.to_str())
             .ok_or_else(|| PluginError::InvalidPackage("invalid filename".to_owned()))?;
-        let plugin_id = manifest.id.clone();
-        let readme_url = manifest
-            .readme
-            .as_ref()
-            .map(|_| format!("{clean_base}/{plugin_id}/README.md"));
         packages.push(RegistryPackageEntry {
             id: manifest.id,
             name: manifest.name,
@@ -143,8 +138,6 @@ pub fn build_signed_registry_index(
             artwork: artwork::from_files(&manifest.listing, admitted.files())?,
             listing: manifest.listing,
             video_url: None,
-            readme_url,
-            home_url: None,
             download_url: format!("{clean_base}/{filename}"),
             sha256,
             signature_ed25519: signature_hex,

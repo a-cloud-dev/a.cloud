@@ -51,6 +51,10 @@ impl ResourceLimiter for BothBudgets {
 pub(crate) struct MemoryRefusal(Arc<AtomicBool>);
 
 impl MemoryRefusal {
+    pub(crate) fn reset(&self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
+
     pub(crate) fn happened(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }

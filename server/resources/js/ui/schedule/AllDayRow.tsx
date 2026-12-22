@@ -1,0 +1,79 @@
+import { memo, type ReactNode } from 'react'
+import { cn } from '../cn'
+import { fill } from '../fill'
+import type { FocusRegistry } from '../hooks/useFocusRegistry'
+import { RowButton } from '../kit/RowButton'
+import type { BarSegment } from './bars'
+import { useScheduleText } from './context'
+import { gutterColumns } from './geometry'
+import { chipClass, SignalBar } from './chip'
+
+export const LANE_HEIGHT = 22
+const COLLAPSED_LANES = 3
+
+type Props = {
+  second: boolean
+  days: readonly number[]
+  bars: readonly BarSegment[]
+  selectedId: string | null
+  expanded: boolean
+  onToggle: () => void
+  register: FocusRegistry['register']
+  tabbableId: string | null
+  ghost: ReactNode
+}
+
+export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedId, expanded, onToggle, register, tabbableId, ghost }: Props) {
+  const { fmt, labels } = useScheduleText()
+  const laneCount = bars.reduce((max, bar) => Math.max(max, bar.lane + 1), 0)
+  const limit = expanded ? laneCount : Math.min(laneCount, COLLAPSED_LANES)
+  const rows = Math.max(1, limit + (laneCount > COLLAPSED_LANES ? 1 : 0))
+  const first = days[0] ?? 0
+  const count = days.length
+  const hidden = days.map((day) => bars.filter((bar) => bar.lane >= limit && bar.startDay <= day && bar.endDay > day).length)
+  return (
+    <div className="grid border-t border-border" style={gutterColumns(second)}>
+      <div className="flex items-start justify-end pt-1.5 pr-2 text-xs text-subtle" />
+      <div className="relative grid" style={{ height: rows * LANE_HEIGHT + 8, gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }} data-zone="allday" role="row">
+        {days.map((day, index) => {
+          const mine = bars.filter((bar) => bar.lane < limit && Math.max(bar.startDay, first) === day)
+          return (
+            <div key={day} role="gridcell" aria-label={`${fmt.dayLong(day)}, ${labels.allDay}`} className="border-l border-border">
+              {index === 0 ? ghost : null}
+              {mine.map((bar) => {
+                const { key, entry } = bar.item
+                const title = entry.title || labels.untitled
+                return (
+                  <div
+                    key={key}
+                    ref={(element) => register(key, element)}
+                    role="button"
+                    tabIndex={tabbableId === key ? 0 : -1}
+                    className={cn(chipClass(entry, selectedId === key), 'h-5 truncate pr-1.5 pl-2.5 text-xs leading-5 font-medium whitespace-nowrap', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
+                    style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
+                    data-occ={key}
+                    aria-label={`${title}, ${labels.allDay}`}
+                    title={title}
+                  >
+                    <SignalBar signal={entry.color} />
+                    {title}
+                  </div>
+                )
+              })}
+              {laneCount > COLLAPSED_LANES && ((hidden[index] ?? 0) > 0 || expanded) ? (
+                <RowButton
+                  onClick={onToggle}
+                  aria-expanded={expanded}
+                  className="absolute z-1 min-h-0 w-auto text-xs font-medium text-muted-foreground"
+                  style={{ top: 4 + limit * LANE_HEIGHT, left: `calc(${(index / count) * 100}% + 4px)` }}
+                >
+                  {expanded ? '–' : fill(labels.more, { n: hidden[index] ?? 0 })}
+                </RowButton>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+})

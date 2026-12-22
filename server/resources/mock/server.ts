@@ -13,6 +13,7 @@ import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from '
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const buildDir = join(root, 'public', 'build')
+const galleryDir = join(root, 'gallery-dist')
 const port = Number(process.env.PORT ?? 4010)
 const MIME: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.html': 'text/html' }
 
@@ -128,6 +129,15 @@ function pageObject(result: Extract<PageResult, { component: string }>, session:
   }
 }
 
+function serveComponents(response: ServerResponse, path: string, nonce: string): boolean {
+  const file = path === '/components' ? 'components.html' : /^\/assets\/[\w.-]+$/.test(path) ? path.slice(1) : null
+  if (!file || !existsSync(join(galleryDir, file))) return false
+  const content = readFileSync(join(galleryDir, file))
+  response.writeHead(200, { 'Content-Type': MIME[extname(file)] ?? 'application/octet-stream' })
+  response.end(file.endsWith('.html') ? content.toString('utf8').replaceAll('<script ', `<script nonce="${nonce}" `) : content)
+  return true
+}
+
 async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://local')
   const path = url.pathname
@@ -155,7 +165,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ needsSetup: store.needsSetup, productName: 'a.cloud' }))
     return
   }
-  if (serveStatic(request, response, path)) return
+  if (serveStatic(request, response, path) || serveComponents(response, path, nonce)) return
   if (await streams(store, session, request, response, path, url.searchParams)) return
   const inertia = request.headers['x-inertia'] === 'true'
   if (method !== 'GET' && request.headers['x-xsrf-token'] !== xsrf) {

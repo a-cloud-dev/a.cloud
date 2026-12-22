@@ -25,8 +25,8 @@ const PUT: &str = "SELECT acloud_plugin_host.put($1, $2, $3, $4)";
 const DONE: &str = "DELETE FROM plugin_work WHERE id = $1";
 const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXISTS (
     SELECT 1 FROM plugin_work newer
-    WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.name, newer.job_key)
-          = (old.scope, old.tenant, old.plugin_id, old.name, old.job_key)
+    WHERE (newer.scope, newer.tenant, newer.plugin_id, newer.kind, newer.name, newer.job_key)
+          = (old.scope, old.tenant, old.plugin_id, old.kind, old.name, old.job_key)
       AND newer.id <> old.id AND newer.claimed_until IS NULL AND newer.failed_at IS NULL)";
 const RETRY: &str = "UPDATE plugin_work
     SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
@@ -50,6 +50,9 @@ pub enum Work {
     },
     Job {
         input: String,
+    },
+    Source {
+        after: Option<String>,
     },
 }
 
@@ -97,6 +100,10 @@ fn delivery(scope: &str, row: Claimed) -> Delivery {
             subject_kind: text(&payload["subject"]["kind"]),
             subject_id: text(&payload["subject"]["id"]),
             at: payload["at"].as_i64().unwrap_or_default(),
+        }
+    } else if row.kind == "source" {
+        Work::Source {
+            after: payload["after"].as_str().map(str::to_owned),
         }
     } else {
         Work::Job {
@@ -162,6 +169,8 @@ async fn run_schedule(
 impl Capabilities {
     pub async fn prepare_work(&self, scope: &str, now: i64) -> CapabilityResult<()> {
         sqlx::query(FAN_OUT).bind(scope).execute(&self.db).await?;
+        self.index_waiting(scope).await?;
+        self.drop_abandoned_blobs(now.div_euclid(MICROS)).await?;
         let declared: Vec<(String, String, String)> = sqlx::query_as(DECLARED_SCHEDULES)
             .bind(scope)
             .fetch_all(&self.db)

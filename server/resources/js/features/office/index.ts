@@ -2,6 +2,3 @@ export { createSession, type OfficeSession, type SessionActions, type SessionInp
 export type { EditorKind } from './shell/types'
 export { OfficePage } from './OfficePage'
 export type { OfficeEditorProps } from './pageProps'
-export * from './embed'
-export { OfficeIcon, type OfficeIconName } from './icons/OfficeIcon'
-export * from './docs/compact'

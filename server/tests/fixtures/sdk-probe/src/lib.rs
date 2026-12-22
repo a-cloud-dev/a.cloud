@@ -7,6 +7,10 @@ pub struct Note {
     pub done: bool,
 }
 
+#[doc = "A note was added."]
+#[event]
+pub const NOTE_ADDED: Event<Note>;
+
 #[get("/notes", read_only)]
 fn list(page: Page) -> Result<Json<Vec<Note>>> {
     Note::query().order_by("title").page(page).json()
@@ -16,7 +20,7 @@ fn list(page: Page) -> Result<Json<Vec<Note>>> {
 fn create(input: Json<NewNote>) -> Result<Json<Note>> {
     let note = Note::insert(input)?;
     log::info!("a note was added");
-    acloud::events::publish("note-added", &note)?;
+    NOTE_ADDED.publish(&note)?;
     Ok(Json(note))
 }
 
@@ -49,14 +53,12 @@ mod work {
 
 #[acloud::events]
 mod heard {
-    use acloud::events::Event;
     use acloud::prelude::*;
 
-    use super::{Followed, work};
+    use super::{Followed, NOTE_ADDED, work};
 
-    #[on("sdk-probe/note-added")]
-    fn note_added(event: Event) -> Result<()> {
-        let note = event.subject.id.parse()?;
+    #[on(NOTE_ADDED)]
+    fn note_added(note: Id) -> Result<()> {
         work::FOLLOW.enqueue(&Followed { note })
     }
 }

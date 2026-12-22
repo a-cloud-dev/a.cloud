@@ -22,8 +22,7 @@ async fn a_three_level_graph_activates_and_answers_each_hop(db: PgPool) -> TestR
     let active = world.plugins.active_component_generation(SCOPE).await?;
     assert_eq!(active.ok_or("no active generation")?, generation);
     let hop = world
-        .plugins
-        .component_hop(SCOPE, 1, "app", QUERY)
+        .hop(SCOPE, 1, "app", QUERY)
         .await?
         .ok_or("hop refused")?;
     assert_eq!(hop.provider, "middle");
@@ -190,13 +189,7 @@ async fn scopes_hold_their_own_approvals_generations_and_hops(db: PgPool) -> Tes
         elsewhere,
         Err(ComponentError::Resolve(ResolveError::UnapprovedEdge { .. }))
     ));
-    assert!(
-        world
-            .plugins
-            .component_hop("other", 1, "app", QUERY)
-            .await?
-            .is_none()
-    );
+    assert!(world.hop("other", 1, "app", QUERY).await?.is_none());
     world
         .approve_in("other", &chain.app, QUERY, &chain.middle)
         .await?;
@@ -208,13 +201,7 @@ async fn scopes_hold_their_own_approvals_generations_and_hops(db: PgPool) -> Tes
         .await?;
     world.revoke(&chain.query).await?;
     assert_eq!(world.provider_of(1, "app", QUERY).await?, None);
-    assert!(
-        world
-            .plugins
-            .component_hop("other", 1, "app", QUERY)
-            .await?
-            .is_some()
-    );
+    assert!(world.hop("other", 1, "app", QUERY).await?.is_some());
     Ok(())
 }
 

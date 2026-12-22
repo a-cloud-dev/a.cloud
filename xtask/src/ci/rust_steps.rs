@@ -119,6 +119,27 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
+        name: "hop regression",
+        groups: APP,
+        args: &[
+            "test",
+            "--release",
+            "-p",
+            "acloud-runtime",
+            "--test",
+            "suite",
+            "hop_regression",
+            "--",
+            "--include-ignored",
+            "--nocapture",
+        ],
+        lane: ROOT,
+        needs: PLUGINS,
+        after: &["test"],
+        tools: &[Tool::WasmTarget],
+        ..STEP
+    },
+    Step {
         name: "deny",
         groups: APP,
         args: &["deny", "check"],

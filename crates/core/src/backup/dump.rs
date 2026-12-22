@@ -14,7 +14,8 @@ use crate::{Error, Result};
 
 const TABLES: &str = "SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
      WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relpersistence = 'p' \
-     AND c.relname <> '_sqlx_migrations' ORDER BY c.relname";
+     AND c.relname NOT IN ('_sqlx_migrations', 'plugin_rights_revision', 'plugin_rights_nodes') \
+     ORDER BY c.relname";
 
 const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE parent_id IS NULL \
      UNION ALL SELECT n.id, d.depth + 1 FROM nodes n JOIN d ON n.parent_id = d.id) \
@@ -23,7 +24,7 @@ const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE
 const BLOBS: &str = "SELECT blob FROM (SELECT blob FROM nodes WHERE blob IS NOT NULL \
      UNION SELECT blob FROM versions UNION SELECT blob FROM chat_media UNION SELECT blob FROM wiki_attachments UNION SELECT blob FROM mail_messages \
      UNION SELECT blob FROM mail_queue UNION SELECT blob_hash FROM plugin_component_artifacts \
-     UNION SELECT blob_hash FROM plugin_artwork) b ORDER BY blob";
+     UNION SELECT blob FROM plugin_blobs UNION SELECT blob_hash FROM plugin_artwork) b ORDER BY blob";
 
 fn copy_statement(table: &str) -> String {
     let query = if table == "nodes" {

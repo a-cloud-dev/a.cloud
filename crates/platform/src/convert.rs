@@ -18,6 +18,16 @@ pub(crate) fn list(value: &Val) -> Result<&[Val], Fault> {
     }
 }
 
+pub(crate) fn bytes(values: &[Val]) -> Result<Vec<u8>, Fault> {
+    values
+        .iter()
+        .map(|value| match value {
+            Val::U8(byte) => Ok(*byte),
+            _ => Err(malformed()),
+        })
+        .collect()
+}
+
 pub(crate) fn texts(value: &Val) -> Result<Vec<String>, Fault> {
     list(value)?
         .iter()
@@ -66,4 +76,13 @@ pub(crate) fn case(name: &str, payload: Val) -> Val {
 
 pub(crate) fn strings(values: &[String]) -> Val {
     Val::List(values.iter().map(string).collect())
+}
+
+pub(crate) fn subject(value: &Val) -> Result<(String, String), Fault> {
+    let kind = text(field(value, "kind")?)?.to_owned();
+    Ok((kind, text(field(value, "id")?)?.to_owned()))
+}
+
+pub(crate) fn subjects(value: &Val) -> Result<Vec<(String, String)>, Fault> {
+    list(value)?.iter().map(subject).collect()
 }

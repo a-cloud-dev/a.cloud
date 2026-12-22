@@ -1,5 +1,0 @@
-export { OfficeIcon, type OfficeIconName } from '../icons/OfficeIcon'
-export { RovingContext } from '../shell/RovingContext'
-export { ToolItemView } from '../shell/ToolItems'
-export type { ToolItem } from '../shell/types'
-export { useRovingProps } from '../shell/RovingContext'

@@ -1,4 +1,5 @@
-use super::Search;
+use super::locator::document;
+use super::{Kind, Search};
 use crate::Result;
 use crate::secret::unix_now;
 
@@ -38,6 +39,8 @@ impl Search {
             .bind(unix_now())
             .fetch_all(&self.db)
             .await?;
+        let entries = crate::capabilities::readable_entries(&self.db, user).await?;
+        locators.extend(entries.into_iter().map(|id| document(Kind::Plugin, id)));
         locators.sort_unstable();
         locators.dedup();
         Ok(locators)

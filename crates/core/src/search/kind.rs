@@ -11,6 +11,7 @@ pub enum Kind {
     Event,
     Contact,
     Person,
+    Plugin,
 }
 
 pub const WIKI_SPACE_JOB: i16 = 20;
@@ -19,7 +20,7 @@ pub const MAILBOX_JOB: i16 = 22;
 pub const ROOM_JOB: i16 = 23;
 
 impl Kind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::File,
         Self::Wiki,
         Self::Issue,
@@ -28,6 +29,7 @@ impl Kind {
         Self::Event,
         Self::Contact,
         Self::Person,
+        Self::Plugin,
     ];
 
     pub const fn code(self) -> i16 {
@@ -40,6 +42,7 @@ impl Kind {
             Self::Event => 6,
             Self::Contact => 7,
             Self::Person => 8,
+            Self::Plugin => 9,
         }
     }
 
@@ -57,6 +60,7 @@ impl Kind {
             Self::Event => "event",
             Self::Contact => "contact",
             Self::Person => "person",
+            Self::Plugin => "plugin",
         }
     }
 
@@ -70,6 +74,7 @@ impl Kind {
             "event" | "events" | "termin" | "termine" | "appointment" => Some(Self::Event),
             "contact" | "contacts" | "kontakt" | "kontakte" => Some(Self::Contact),
             "person" | "people" | "personen" | "user" => Some(Self::Person),
+            "plugin" | "plugins" | "app" | "apps" => Some(Self::Plugin),
             _ => None,
         }
     }

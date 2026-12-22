@@ -33,6 +33,14 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
         "peers.optional lists other plugins",
     )?;
     require(
+        are_peers(&manifest.id, &manifest.peers.listens),
+        "peers.listens lists other plugins",
+    )?;
+    require(
+        are_heard(manifest),
+        "every plugin a subscription names stands in peers.listens or peers.optional",
+    )?;
+    require(
         are_secrets(&manifest.secrets),
         "secrets need a name of a-z 0-9 _ - and a label",
     )?;
@@ -121,6 +129,17 @@ fn are_peers(own: &str, found: &[String]) -> bool {
         && found
             .iter()
             .all(|peer| valid_plugin_id(peer) && peer != own)
+}
+
+fn are_heard(manifest: &PluginManifest) -> bool {
+    let peers = &manifest.peers;
+    manifest.subscriptions.iter().all(|one| {
+        let source = &one.source;
+        source == PLATFORM
+            || source == &manifest.id
+            || peers.listens.contains(source)
+            || peers.optional.contains(source)
+    })
 }
 
 fn is_text(text: &str) -> bool {

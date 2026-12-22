@@ -57,22 +57,29 @@ pub(crate) fn incompatible(message: impl Into<String>) -> Error {
     Error::Incompatible(message.into())
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Rules {
+    pub max_depth: usize,
+    pub handles: bool,
+}
+
 pub(crate) fn interface(
     engine: &Engine,
     name: &str,
     kind: InterfaceKind,
     instance: &ComponentInstance,
-    max_depth: usize,
+    rules: Rules,
 ) -> Result<InterfaceShape> {
     let mut functions = BTreeMap::new();
     for (item_name, item) in instance.exports(engine) {
         match item.ty {
             ComponentItem::ComponentFunc(func) => {
-                let signature = signature(&func, max_depth)
+                let signature = signature(&func, rules)
                     .ok_or_else(|| refused(name, item_name, "signature is not plain values"))?;
                 functions.insert(item_name.to_owned(), signature);
             }
-            ComponentItem::Type(ty) if plain(&ty, max_depth) => {}
+            ComponentItem::Type(ty) if plain(&ty, rules.max_depth) => {}
+            ComponentItem::Resource(_) if rules.handles => {}
             _ => return Err(refused(name, item_name, "item cannot cross a boundary")),
         }
     }
@@ -87,16 +94,29 @@ fn refused(interface: &str, item: &str, reason: &str) -> Error {
     incompatible(format!("{interface}#{item}: {reason}"))
 }
 
-fn signature(func: &ComponentFunc, max_depth: usize) -> Option<Signature> {
+fn is_handle(ty: &Type) -> bool {
+    matches!(ty, Type::Own(_) | Type::Borrow(_))
+}
+
+fn answers(ty: &Type, rules: Rules) -> bool {
+    match ty {
+        Type::Result(result) if rules.handles && result.ok().as_ref().is_some_and(is_handle) => {
+            result
+                .err()
+                .is_none_or(|error| plain(&error, rules.max_depth))
+        }
+        other => plain(other, rules.max_depth),
+    }
+}
+
+fn signature(func: &ComponentFunc, rules: Rules) -> Option<Signature> {
     if func.async_() {
         return None;
     }
     let params: Vec<Type> = func.params().map(|(_, ty)| ty).collect();
     let results: Vec<Type> = func.results().collect();
-    params
-        .iter()
-        .chain(&results)
-        .all(|ty| plain(ty, max_depth))
+    let takes = |ty: &Type| (rules.handles && is_handle(ty)) || plain(ty, rules.max_depth);
+    (params.iter().all(takes) && results.iter().all(|ty| answers(ty, rules)))
         .then_some(Signature { params, results })
 }
 

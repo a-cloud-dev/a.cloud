@@ -2,12 +2,12 @@ use calcard::common::timezone::Tz;
 use calcard::icalendar::ICalendar;
 use chrono::Duration;
 
-use super::ics::{Item, Node, Prop};
 use super::model::{RecurrenceRule, Weekday};
 use super::read::{duration_seconds, key_of, master, start_of};
 use super::rrule;
 use super::time::{When, format_local, parse_local};
 use crate::Result;
+use acloud_ical::{Item, Node, Prop};
 
 const COUNT_LIMIT: usize = 20_000;
 

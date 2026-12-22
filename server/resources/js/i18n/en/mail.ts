@@ -104,6 +104,7 @@ export const enMail = {
   'mail.back': 'Back to the list',
   'mail.bcc': 'Bcc',
   'mail.body': 'Message',
+  'mail.body.cut': 'This message is too long to show in full. “Show original” has all of it.',
   'mail.cc': 'Cc',
   'mail.ccBcc': 'Cc Bcc',
   'mail.compose': 'Compose',

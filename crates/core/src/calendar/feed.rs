@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use super::ics::{self, Item, Node, Prop};
 use crate::Result;
 use crate::collections::MAX_OBJECT_BYTES;
+use acloud_ical::{Item, Node, Prop};
 
 pub const MAX_FEED_EVENTS: usize = 5_000;
 const PRODID: &str = "-//a.cloud//Calendar//EN";
@@ -34,7 +34,7 @@ fn uid_of(event: &Node) -> Option<String> {
 }
 
 pub fn split(text: &str) -> Result<Split> {
-    let root = ics::parse_feed(text)?;
+    let root = acloud_ical::parse_feed(text)?;
     let zones: Vec<&Node> = root
         .nodes()
         .filter(|node| node.name == "VTIMEZONE")
@@ -78,7 +78,7 @@ pub fn merge(name: &str, parts: &[Node]) -> String {
     let mut root = calendar_node();
     root.push(Prop::new("CALSCALE", &[], "GREGORIAN"));
     if !name.is_empty() {
-        root.push(Prop::new("X-WR-CALNAME", &[], &ics::escape(name)));
+        root.push(Prop::new("X-WR-CALNAME", &[], &acloud_ical::escape(name)));
     }
     let mut seen = HashSet::new();
     for part in parts {
@@ -125,7 +125,7 @@ mod tests {
         let parts: Vec<Node> = split
             .objects
             .iter()
-            .map(|entry| ics::parse(&entry.data).unwrap())
+            .map(|entry| acloud_ical::parse(&entry.data).unwrap())
             .collect();
         let merged = merge(
             "Team",

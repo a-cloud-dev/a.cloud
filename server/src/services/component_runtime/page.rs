@@ -1,8 +1,8 @@
 use acloud_core::plugins::ComponentPageRef;
-use acloud_runtime::{Caller, Denial};
+use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, PluginId};
 use tokio_util::sync::CancellationToken;
 
-use super::engine::Engine;
+use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
@@ -17,19 +17,27 @@ impl Engine {
         caller: &Caller,
     ) -> Result<(String, ComponentPageRef), RuntimeFailure> {
         let plugins = &self.cloud.plugins;
-        let live = plugins
-            .live_component(caller.scope.as_str(), lease.serving.number, plugin)
+        let digest = plugins
+            .live_component_digest(caller.scope.as_str(), lease.serving.number, plugin)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
+        let entry = EntryRequest {
+            caller: caller.clone(),
+            generation: lease.serving.id.clone(),
+            plugin: PluginId::new(plugin),
+            digest: Digest::new(digest.clone()),
+            interface: PAGE_INTERFACE.to_owned(),
+            function: HANDLER_FUNCTION.to_owned(),
+        };
         self.authority
-            .require_access(caller, plugin)
+            .authorize_entry(&entry)
             .await
             .map_err(denied)?;
         let page = plugins
-            .component_page(plugin, &live.digest)
+            .component_page(plugin, &digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)?;
-        Ok((live.digest, page))
+        Ok((digest, page))
     }
 }
 

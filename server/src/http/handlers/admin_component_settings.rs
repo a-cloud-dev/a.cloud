@@ -51,6 +51,7 @@ fn refused(error: CapabilityError) -> Failure {
             Failure::invalid("value", reason)
         }
         CapabilityError::Denied => Failure::from(laravel::abort(403)),
+        CapabilityError::NotFound => Failure::from(laravel::abort(404)),
         CapabilityError::Conflict(reason) => Failure::from(laravel::abort_with(409, reason)),
         CapabilityError::Unavailable => Failure::from(laravel::abort(503)),
     }

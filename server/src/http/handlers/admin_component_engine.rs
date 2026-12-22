@@ -5,6 +5,7 @@ use acloud_api::{
     ComponentVersionView,
 };
 use acloud_core::Cloud;
+use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
@@ -266,6 +267,7 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
             .filter_map(Value::as_str)
     };
     listed("/capabilities/scopes")
+        .filter(|capability| !FREE_INTERFACES.contains(capability))
         .map(|capability| ComponentRequestView {
             supported: is_known_capability(capability),
             capability: capability.to_owned(),

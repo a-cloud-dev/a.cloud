@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 15] = [
+pub(super) const CAPABILITIES: [Capability; 21] = [
     declared(
         "http",
         (
@@ -150,11 +150,77 @@ pub(super) const CAPABILITIES: [Capability; 15] = [
         ),
     ),
     declared(
-        "acloud:platform/log",
-        ("Write to the server log", "So problems can be found"),
+        "acloud:platform/events",
         (
-            "Ins Serverprotokoll schreiben",
-            "Damit Fehler gefunden werden",
+            "Tell other apps when something happens",
+            "They only hear it when you allow it",
+        ),
+        (
+            "Anderen Apps Bescheid geben, wenn etwas passiert",
+            "Sie hören es nur, wenn du es erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/jobs",
+        (
+            "Work in the background",
+            "For example at a set time, also when nobody has it open",
+        ),
+        (
+            "Im Hintergrund arbeiten",
+            "Zum Beispiel zu festen Zeiten, auch wenn es niemand geöffnet hat",
+        ),
+    ),
+    declared(
+        "acloud:platform/notifications",
+        (
+            "Send you notifications",
+            "Only about things you are allowed to see",
+        ),
+        (
+            "Dir Benachrichtigungen senden",
+            "Nur über Dinge, die du sehen darfst",
+        ),
+    ),
+    declared(
+        "acloud:platform/directory",
+        (
+            "Find people and groups by name",
+            "For example to assign or mention them",
+        ),
+        (
+            "Personen und Gruppen beim Namen finden",
+            "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
+        ),
+    ),
+    declared(
+        "acloud:platform/search",
+        (
+            "Show its content in the search",
+            "Only to people who are allowed to see it",
+        ),
+        (
+            "Seine Inhalte in der Suche zeigen",
+            "Nur für Personen, die sie sehen dürfen",
+        ),
+    ),
+    declared(
+        "acloud:platform/live",
+        ("Update open pages", "So changes appear without reloading"),
+        (
+            "Offene Seiten aktualisieren",
+            "Damit Änderungen ohne Neuladen erscheinen",
+        ),
+    ),
+    declared(
+        "acloud:platform/blobs",
+        (
+            "Keep files of its own",
+            "For example attachments, kept on your server",
+        ),
+        (
+            "Eigene Dateien aufbewahren",
+            "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
         ),
     ),
 ];

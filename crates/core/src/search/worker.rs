@@ -77,7 +77,7 @@ impl Search {
             Kind::Event | Kind::Contact => self.index_object(id, found).await,
             Kind::Mail => self.index_mail(id).await,
             Kind::Chat => self.index_chat(id).await,
-            Kind::Person => Ok(()),
+            Kind::Person | Kind::Plugin => Ok(()),
         }
     }
 

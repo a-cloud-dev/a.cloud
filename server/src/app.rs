@@ -8,7 +8,7 @@ use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
 use crate::http::errors;
 use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
-    csp_headers, ensure_zone_access, isolate_plugin_bytes,
+    csp_headers, ensure_zone_access, isolate_plugin_bytes, reload_when_media_changes,
 };
 use crate::{app_key, routes, services};
 
@@ -46,8 +46,10 @@ pub fn configure() -> ApplicationBuilder {
                 .append(laravel::http::layer(compression()))
                 .append(cache_build_assets)
                 .append(audit_trail_stateless);
+            middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
                 web.append(ensure_zone_access);
+                web.append(reload_when_media_changes);
                 web.append(inertia::middleware(HandleInertiaRequests));
                 web.append(audit_trail);
             });

@@ -76,6 +76,33 @@ impl Search {
     }
 }
 
+pub(crate) struct PluginDoc<'a> {
+    pub number: i64,
+    pub title: &'a str,
+    pub path: &'a str,
+    pub body: &'a str,
+    pub modified_at: i64,
+}
+
+pub(crate) async fn store_plugin_doc(tx: &mut PgConnection, doc: PluginDoc<'_>) -> Result<()> {
+    let locators = vec![super::locator::document(Kind::Plugin, doc.number)];
+    let stored = NewDoc {
+        kind: Kind::Plugin,
+        ref_id: doc.number,
+        title: doc.title.to_owned(),
+        path: doc.path.to_owned(),
+        author_id: None,
+        modified_at: doc.modified_at,
+        locators: locators.clone(),
+    };
+    let id = store_doc_in(tx, &stored).await?;
+    let mut bodies = super::text::chunks(doc.body);
+    if bodies.is_empty() {
+        bodies.push(doc.title.to_owned());
+    }
+    replace_chunks(tx, id, Kind::Plugin, &locators, &bodies).await
+}
+
 async fn store_doc_in(tx: &mut PgConnection, doc: &NewDoc) -> Result<i64> {
     let lang = detect(&doc.title);
     let id: i64 = sqlx::query_scalar(UPSERT_DOC)
