@@ -3,7 +3,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::keycloak::{self, add_provider, cloud, fresh_login};
+use crate::sso::keycloak::{self, add_provider, cloud, fresh_login};
 
 async fn alice_with_an_authenticator(app: &Application) -> String {
     let first = fresh_login(app, "alice").await;

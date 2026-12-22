@@ -17,6 +17,7 @@ import { Avatar } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { acceptsExport, runExport } from '@/ui/hooks/editorExport'
+import { pluginAssetUrl } from '@/ui/hooks/pluginLinks'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { usePluginEditorBridge, type EditorExport } from '@/ui/hooks/usePluginEditorBridge'
 import { StatusChip } from '@/ui/kit'
@@ -67,7 +68,7 @@ export function PluginEditorPage({ view }: { view: PluginEditorPageView }) {
   const { shareOpen, collaborators, projectName } = state
   const shareTarget = state.projectEntry ?? view.file
   const backHref = view.parentId ? urls.folder(view.parentId) : '/files'
-  const assetSrc = `/plugin-assets/${encodeURIComponent(view.editor.pluginId)}/${encodeURIComponent(view.editor.pluginVersion)}/${view.editor.entry.replace(/^\/+/, '')}`
+  const assetSrc = pluginAssetUrl(view.editor.pluginId, view.editor.pluginVersion, view.editor.entry) ?? 'about:blank'
 
   const persist = (data: ArrayBuffer | string, contentType: string) => {
     if (!view.canEdit || state.saving || project.current) return

@@ -4,6 +4,7 @@ import type { PluginActionResponse } from '@/types/api'
 import { call } from '@/http/client'
 import { Frame } from '@/ui/Box'
 import { useCanvasBridge } from '@/ui/hooks/usePluginBridge'
+import { pluginAssetUrl } from '@/ui/hooks/pluginLinks'
 import { notify } from '@/ui/hooks/snackbar'
 
 type Props = {
@@ -17,11 +18,10 @@ type Props = {
 
 export function SandboxedCanvas({ pluginId, pluginVersion, entry, title, heightClass = 'h-96', fullBleed = false }: Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const cleanEntry = entry.replace(/^\/+/, '')
-  const src = `/plugin-assets/${pluginId}/${pluginVersion}/${cleanEntry}`
+  const src = pluginAssetUrl(pluginId, pluginVersion, entry) ?? 'about:blank'
   const { pushTheme } = useCanvasBridge(
     iframeRef,
-    (action, payload) => call<PluginActionResponse>('post', `/plugins/${pluginId}/action`, { action, payload }),
+    (action, payload) => call<PluginActionResponse>('post', `/plugins/${encodeURIComponent(pluginId)}/action`, { action, payload }),
     (href) => router.visit(href),
     (message) => notify(message),
   )

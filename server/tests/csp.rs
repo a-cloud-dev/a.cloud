@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use laravel::testing::prelude::*;
 
 const ASSETS: &str = "public/build/assets";

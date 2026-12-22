@@ -1,11 +1,14 @@
 #![expect(dead_code, clippy::expect_used)]
 
 mod support;
+#[path = "support/trust.rs"]
+mod trust;
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::plugins::NewEntityLink;
-use acloud_plugins::{InstallOptions, PluginManager, build_acpkg};
+use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
+use acloud_plugins::{InstallOptions, PluginManager, build_acpkg, sign_bytes};
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -89,8 +92,11 @@ async fn seed_paperless(app: &Application) {
         &[],
     )
     .expect("pkg");
+    let (secret, public_key) = generate_keypair_hex().expect("generate signing key");
+    let signature = sign_bytes(&pkg, &parse_signing_key(&secret).expect("signing key"));
+    trust::trust_plugin_key(app, &public_key).await;
     manager
-        .install_acpkg(&pkg, InstallOptions::default())
+        .install_acpkg(&pkg, &signature, InstallOptions::default())
         .await
         .expect("install");
     save_policy(

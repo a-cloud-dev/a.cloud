@@ -13,7 +13,8 @@ pub struct World {
 
 pub fn world(db: PgPool) -> World {
     let dir = tempfile::tempdir().expect("tempdir");
-    let cloud = Cloud::with_pool(db.clone(), dir.path()).expect("cloud");
+    let mut cloud = Cloud::with_pool(db.clone(), dir.path()).expect("cloud");
+    cloud.home = cloud.home.with_patience(std::time::Duration::from_secs(20));
     World {
         cloud,
         db,

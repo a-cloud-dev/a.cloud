@@ -64,7 +64,7 @@ impl Browser {
         if answer.status().is_redirection() {
             return Landing::Redirect(location(&answer));
         }
-        Landing::Page(answer.text().await.expect("page"))
+        Landing::Page
     }
 
     pub async fn get(&self, url: &str) -> (u16, Option<String>) {
@@ -81,7 +81,7 @@ impl Browser {
 
 pub enum Landing {
     Redirect(String),
-    Page(String),
+    Page,
 }
 
 impl Landing {

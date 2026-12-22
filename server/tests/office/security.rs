@@ -48,21 +48,6 @@ fn macro_enabled(name: &str) -> Vec<u8> {
     package.write().expect("write")
 }
 
-async fn make_member(server: &Running, name: &str) {
-    let made = command(&server.environment)
-        .args([
-            "user:create",
-            name,
-            "--display-name",
-            name,
-            "--password",
-            PASSWORD,
-        ])
-        .status()
-        .expect("user:create");
-    assert!(made.success());
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_macro_in_a_file_that_is_not_macro_enabled_is_kept_untouched() {
     let mut server = setup_root().await;

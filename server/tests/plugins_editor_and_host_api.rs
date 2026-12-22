@@ -1,7 +1,7 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
+use crate::trust;
 use acloud_core::Cloud;
 use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};
 use acloud_plugins::{build_acpkg, sign_bytes};
@@ -77,11 +77,11 @@ async fn install_markdown_editor_plugin(app: &Application, admin: &Account) {
     )
     .expect("build acpkg");
     let sig_hex = sign_bytes(&pkg, &signing_key);
+    trust::trust_plugin_key(app, &pub_hex).await;
 
     app.post("/admin/store/upload")
         .acting_as(admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .body(pkg)
         .await

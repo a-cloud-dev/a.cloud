@@ -47,7 +47,8 @@ impl Notifications {
         {
             return Err(Error::invalid("href", "must be a path of this server"));
         }
-        if self.is_muted(user_id, notification.app).await? {
+        let silenced = self.silenced_apps(user_id).await?;
+        if silenced.iter().any(|app| app == notification.app) {
             return Ok(0);
         }
         Ok(sqlx::query_scalar(
@@ -65,23 +66,26 @@ impl Notifications {
         .await?)
     }
 
-    async fn is_muted(&self, user_id: i64, app: &str) -> Result<bool> {
-        Ok(sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM notification_preferences WHERE user_id = $1 AND app = $2 AND NOT enabled)",
-        )
-        .bind(user_id)
-        .bind(app)
-        .fetch_one(&self.db)
-        .await?)
+    pub async fn silenced_apps(&self, user_id: i64) -> Result<Vec<String>> {
+        let (mut silenced, off) = tokio::try_join!(
+            self.muted_apps(user_id),
+            crate::instance::switched_off_apps(&self.db)
+        )?;
+        silenced.extend(off);
+        Ok(silenced)
     }
 
-    pub async fn enabled_apps(&self, user_id: i64) -> Result<Vec<(String, bool)>> {
-        let muted: Vec<String> = sqlx::query_scalar(
+    async fn muted_apps(&self, user_id: i64) -> Result<Vec<String>> {
+        Ok(sqlx::query_scalar(
             "SELECT app FROM notification_preferences WHERE user_id = $1 AND NOT enabled",
         )
         .bind(user_id)
         .fetch_all(&self.db)
-        .await?;
+        .await?)
+    }
+
+    pub async fn enabled_apps(&self, user_id: i64) -> Result<Vec<(String, bool)>> {
+        let muted = self.muted_apps(user_id).await?;
         Ok(NOTIFYING_APPS
             .iter()
             .map(|app| ((*app).to_owned(), !muted.iter().any(|name| name == app)))

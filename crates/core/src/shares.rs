@@ -104,12 +104,7 @@ impl Shares {
     }
 
     pub async fn sweep_expired(&self) -> Result<u64> {
-        let removed =
-            sqlx::query("DELETE FROM shares WHERE expires_at IS NOT NULL AND expires_at <= $1")
-                .bind(unix_now())
-                .execute(&self.db)
-                .await?;
-        Ok(removed.rows_affected())
+        crate::batches::drain(|| prune::expire_batch(&self.db)).await
     }
 
     pub async fn leave(&self, user_id: i64, node_id: i64) -> Result<()> {

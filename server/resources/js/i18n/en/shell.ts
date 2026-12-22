@@ -163,6 +163,7 @@ export const enShell = {
   'shell.plugins.links': 'Connected items',
   'shell.plugins.loading': 'Loading plugin…',
   'shell.plugins.empty': 'No plugin output yet.',
+  'shell.plugins.unsupported': 'This part of the plugin is not supported any more. Please update the plugin.',
   'shell.hotkeys.ai': 'Open AI Assistant',
   'zone.onlyVia': 'Available only via {zone}',
   'zone.protectedItem': 'Protected item',

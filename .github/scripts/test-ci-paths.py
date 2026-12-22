@@ -108,6 +108,14 @@ class PlanTests(unittest.TestCase):
                 head = ci.git("rev-parse", "HEAD").decode().strip()
                 self.assertGreater(ci.discover(base, head).index("zz-unknown-build-input"), 300)
                 self.assertEqual(ci.select("pull_request", base, head), ci.GROUPS)
+                self.assertEqual(ci.select("pull_request", head, head, worktree=True), ci.GROUPS)
+                Path("site/uncommitted.txt").touch()
+                self.assertEqual(ci.select("pull_request", head, head, worktree=True), {"pages"})
+                Path("server/src").mkdir(parents=True, exist_ok=True)
+                Path("server/src/new.rs").touch()
+                ci.git("add", "server/src/new.rs")
+                self.assertEqual(ci.select("pull_request", head, head, worktree=True), {"pages", "app"})
+                self.assertEqual(ci.select("pull_request", head, head), ci.GROUPS)
             finally:
                 os.chdir(previous)
 

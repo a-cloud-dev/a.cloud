@@ -1,7 +1,4 @@
-#![expect(dead_code, clippy::expect_used)]
-
-mod support;
-
+use crate::support;
 use acloud_core::Cloud;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;

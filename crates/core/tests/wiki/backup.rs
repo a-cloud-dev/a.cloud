@@ -26,19 +26,11 @@ async fn a_backup_with_spaces_home_pages_and_published_versions_restores(db: PgP
     let dir = tempfile::tempdir().unwrap();
     w.cloud.backups.create(dir.path(), KEY).await.unwrap();
 
-    let name = format!(
-        "acloud_t_wiki_{}",
-        acloud_core::secret::random_token(10).to_lowercase()
-    );
-    sqlx::query(&format!("CREATE DATABASE \"{name}\""))
-        .execute(&w.db)
-        .await
-        .unwrap();
     let url = std::env::var("DATABASE_URL").unwrap();
-    let (server, _) = url.rsplit_once('/').unwrap();
+    let scratch = acloud_core::testing::create_database(&url).await.unwrap();
     let data = tempfile::tempdir().unwrap();
     let other = Cloud::open(&CloudConfig {
-        database_url: format!("{server}/{name}"),
+        database_url: scratch.url.clone(),
         data: data.path().to_path_buf(),
         max_connections: 4,
     })

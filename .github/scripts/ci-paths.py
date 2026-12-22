@@ -69,6 +69,18 @@ def git(*args):
     return subprocess.run(("git", *args), check=True, stdout=subprocess.PIPE, timeout=30).stdout
 
 
+def nul_paths(raw):
+    if raw and not raw.endswith(b"\0"):
+        raise ValueError("incomplete Git diff")
+    return [value.decode("utf-8", errors="strict") for value in raw.split(b"\0")[:-1]]
+
+
+def working_paths():
+    changed = git("diff", "--name-only", "--no-renames", "-z", "HEAD", "--")
+    untracked = git("ls-files", "--others", "--exclude-standard", "--full-name", "-z")
+    return nul_paths(changed) + nul_paths(untracked)
+
+
 def discover(base, head):
     if not SHA.fullmatch(base) or not SHA.fullmatch(head):
         raise ValueError("invalid Git object identifier")
@@ -76,22 +88,20 @@ def discover(base, head):
     if len(bases) != 1 or not SHA.fullmatch(bases[0]):
         raise ValueError("no unambiguous merge base")
     raw = git("diff", "--name-only", "--no-renames", "-z", bases[0], head, "--")
-    if raw and not raw.endswith(b"\0"):
-        raise ValueError("incomplete Git diff")
-    return [value.decode("utf-8", errors="strict") for value in raw.split(b"\0")[:-1]]
+    return nul_paths(raw)
 
 
-def select(event, base, head):
+def select(event, base, head, worktree=False):
     if event != "pull_request":
         return GROUPS
     try:
-        return classify(discover(base, head))
+        return classify(discover(base, head) + (working_paths() if worktree else []))
     except (OSError, ValueError, subprocess.SubprocessError):
         return GROUPS
 
 
 if __name__ == "__main__":
-    selected = select(os.environ["EVENT_NAME"], os.environ.get("BASE_SHA", ""), os.environ.get("HEAD_SHA", ""))
+    selected = select(os.environ["EVENT_NAME"], os.environ.get("BASE_SHA", ""), os.environ.get("HEAD_SHA", ""), os.environ.get("CI_PATHS_WORKTREE") == "1")
     for group in sorted(GROUPS):
         print(f"{group}={str(group in selected).lower()}")
     print("Selected checks:", ", ".join(sorted(selected)) or "documentation only", file=sys.stderr)

@@ -1,7 +1,4 @@
-#![expect(dead_code, clippy::expect_used)]
-
-#[path = "../support/mod.rs"]
-mod support;
+#![expect(clippy::expect_used)]
 
 mod admin;
 mod keycloak;

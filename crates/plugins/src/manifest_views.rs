@@ -69,6 +69,7 @@ impl PluginManifest {
             .editors
             .iter()
             .enumerate()
+            .filter(|(_, editor)| parse_slot_mode(&editor.mode) != PluginSlotMode::Unsupported)
             .map(|(index, editor)| PluginEditorView {
                 plugin_id: self.id.clone(),
                 plugin_version: self.version.clone(),
@@ -168,10 +169,9 @@ fn parse_field_type(raw: &str) -> PluginConfigFieldType {
 
 fn parse_slot_mode(raw: &str) -> PluginSlotMode {
     match raw {
-        "remote-ui" => PluginSlotMode::RemoteUi,
+        "declarative" => PluginSlotMode::Declarative,
         "canvas" => PluginSlotMode::Canvas,
         "action" => PluginSlotMode::Action,
-        "engine" => PluginSlotMode::Engine,
-        _ => PluginSlotMode::Declarative,
+        _ => PluginSlotMode::Unsupported,
     }
 }

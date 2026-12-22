@@ -4,9 +4,7 @@ import { withQuery } from '@/http/url'
 import { Frame } from '@/ui/Box'
 import { ZoneGate } from '@/ui/ZoneGate'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { DeclarativeSlot } from './renderers/DeclarativeSlot'
-import { RemoteUiHost } from './renderers/RemoteUiHost'
-import { SandboxedCanvas } from './renderers/SandboxedCanvas'
+import { SlotContent } from './SlotContent'
 
 type Props = {
   target: string
@@ -36,13 +34,7 @@ export function SlotFrame({ slot, context = {} }: { slot: PluginSlotView; contex
     <ZoneGate target={slot.pluginId} kind="plugin" title={slot.title} compact>
       <Frame tone="card" className="flex flex-col gap-2 p-3">
         <span className="text-xs font-semibold text-foreground">{slot.title}</span>
-        {slot.mode === 'canvas' ? (
-          <SandboxedCanvas pluginId={slot.pluginId} pluginVersion={slot.pluginVersion} entry={slot.entry} title={slot.title} />
-        ) : slot.mode === 'remote-ui' ? (
-          <RemoteUiHost pluginId={slot.pluginId} pluginVersion={slot.pluginVersion} entry={slot.entry} context={context} />
-        ) : (
-          <DeclarativeSlot pluginId={slot.pluginId} entry={slot.entry} context={context} />
-        )}
+        <SlotContent slot={slot} context={context} />
       </Frame>
     </ZoneGate>
   )

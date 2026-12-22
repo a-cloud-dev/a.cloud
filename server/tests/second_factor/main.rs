@@ -1,8 +1,5 @@
 #![expect(clippy::expect_used)]
 
-#[path = "../support/mod.rs"]
-mod support;
-
 mod confirmation;
 mod enrol;
 mod helpers;

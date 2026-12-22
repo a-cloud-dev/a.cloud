@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used)]
+
 use app::support::Account;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};

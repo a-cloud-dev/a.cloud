@@ -121,18 +121,32 @@ impl Mail {
     }
 
     pub async fn purge_orphans(&self) -> Result<u64> {
-        let mut tx = self.db.begin().await?;
+        let removed = crate::batches::drain(|| self.purge_orphan_messages()).await?;
+        crate::batches::drain(|| self.purge_empty_threads()).await?;
+        Ok(removed)
+    }
+
+    async fn purge_orphan_messages(&self) -> Result<u64> {
         let removed = sqlx::query(
             "DELETE FROM mail_messages WHERE id IN (SELECT m.id FROM mail_messages m \
                WHERE NOT EXISTS (SELECT 1 FROM mail_mailbox_messages x WHERE x.message_id = m.id) \
-               FOR UPDATE SKIP LOCKED LIMIT 10000)",
+               FOR UPDATE SKIP LOCKED LIMIT $1)",
         )
-        .execute(&mut *tx)
+        .bind(crate::batches::BATCH)
+        .execute(&self.db)
         .await?;
-        sqlx::query("DELETE FROM mail_threads t WHERE NOT EXISTS (SELECT 1 FROM mail_messages m WHERE m.thread_id = t.id)")
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await?;
+        Ok(removed.rows_affected())
+    }
+
+    async fn purge_empty_threads(&self) -> Result<u64> {
+        let removed = sqlx::query(
+            "DELETE FROM mail_threads WHERE id IN (SELECT t.id FROM mail_threads t \
+               WHERE NOT EXISTS (SELECT 1 FROM mail_messages m WHERE m.thread_id = t.id) \
+               FOR UPDATE SKIP LOCKED LIMIT $1)",
+        )
+        .bind(crate::batches::BATCH)
+        .execute(&self.db)
+        .await?;
         Ok(removed.rows_affected())
     }
 }

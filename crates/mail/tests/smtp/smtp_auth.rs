@@ -164,6 +164,10 @@ async fn au_03_a_revoked_app_token_ends_the_session_at_the_next_command() {
     assert!(client.closed().await);
 }
 
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "binds 127.0.0.2, which only Linux routes to the loopback device"
+)]
 #[tokio::test]
 async fn au_05_failures_from_one_address_do_not_lock_the_account_for_another() {
     let world = world().await;

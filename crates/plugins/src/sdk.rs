@@ -8,7 +8,9 @@ use zeroize::Zeroizing;
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::package::{build_acpkg, sha256_hex, sign_bytes, verify_and_extract};
+use crate::package::{
+    ExtractedPackage, PackageSignature, build_acpkg, sha256_hex, sign_bytes, verify_and_extract,
+};
 use crate::registry::RegistryPackageEntry;
 
 #[derive(Clone, Debug)]
@@ -140,6 +142,17 @@ pub fn pack_plugin_dir(dir: &Path, signing_key: Option<&SigningKey>) -> Result<B
     })
 }
 
+fn sign_and_read(bytes: &[u8], signing_key: &SigningKey) -> Result<(String, ExtractedPackage)> {
+    let signature_hex = sign_bytes(bytes, signing_key);
+    let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
+    let signature = PackageSignature {
+        public_key_hex: &public_key_hex,
+        signature_hex: &signature_hex,
+    };
+    let extracted = verify_and_extract(bytes, None, signature)?;
+    Ok((signature_hex, extracted))
+}
+
 pub fn build_signed_registry_index(
     name: &str,
     base_url: &str,
@@ -151,7 +164,7 @@ pub fn build_signed_registry_index(
     for file in package_files {
         let bytes = fs::read(file)
             .map_err(|e| PluginError::InvalidPackage(format!("read {}: {e}", file.display())))?;
-        let extracted = verify_and_extract(&bytes, None, None)?;
+        let (signature_hex, extracted) = sign_and_read(&bytes, signing_key)?;
         let filename = file
             .file_name()
             .and_then(|n| n.to_str())
@@ -187,7 +200,7 @@ pub fn build_signed_registry_index(
             home_url: has_app_main.then(|| format!("/apps/{plugin_id}")),
             download_url: format!("{clean_base}/{filename}"),
             sha256: extracted.sha256,
-            signature_ed25519: sign_bytes(&bytes, signing_key),
+            signature_ed25519: signature_hex,
         });
     }
     let index = SignedRegistryIndex {

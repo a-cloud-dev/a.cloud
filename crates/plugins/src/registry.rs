@@ -61,7 +61,7 @@ mod client {
     use serde::Deserialize;
 
     use crate::error::{PluginError, Result};
-    use crate::package::verify_signature;
+    use crate::package::{require_public_key, verify_signature};
 
     const TIMEOUT: Duration = Duration::from_secs(20);
     const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
@@ -120,6 +120,8 @@ mod client {
             public_key_ed25519: &str,
             previous_etag: Option<&str>,
         ) -> Result<FetchIndexResult> {
+            let key = public_key_ed25519.trim();
+            require_public_key(key)?;
             let mut request = self.client.get(url);
             if let Some(etag) = previous_etag.filter(|value| !value.trim().is_empty()) {
                 request = request.header("if-none-match", etag);
@@ -155,14 +157,11 @@ mod client {
             if bytes.len() > MAX_INDEX_BYTES {
                 return Err(PluginError::Runtime("registry index too large".to_owned()));
             }
-            let key = public_key_ed25519.trim();
-            if !key.is_empty() {
-                let signature = match sig_header {
-                    Some(sig) => sig,
-                    None => self.fetch_sidecar_signature(url).await?,
-                };
-                verify_signature(&bytes, key, &signature)?;
-            }
+            let signature = match sig_header {
+                Some(sig) => sig,
+                None => self.fetch_sidecar_signature(url).await?,
+            };
+            verify_signature(&bytes, key, &signature)?;
             let payload: IndexPayload = serde_json::from_slice(&bytes)
                 .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
             let entries = match payload {

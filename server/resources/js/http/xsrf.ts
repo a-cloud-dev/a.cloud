@@ -13,7 +13,7 @@ function parseErrorBody(raw: string): { code?: string; message?: string } {
   }
 }
 
-function postRaw(url: string, file: File, onProgress?: (percent: number) => void): Promise<string> {
+function postRaw(url: string, file: File, onProgress?: (percent: number) => void, headers: Record<string, string> = {}): Promise<string> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
     request.open('POST', url)
@@ -21,6 +21,7 @@ function postRaw(url: string, file: File, onProgress?: (percent: number) => void
     if (token) request.setRequestHeader('X-XSRF-TOKEN', token)
     request.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
     request.setRequestHeader('Accept', 'application/json')
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value)
     if (onProgress) {
       request.upload.onprogress = (event) => onProgress(event.lengthComputable ? Math.round((event.loaded / event.total) * 100) : 0)
     }
@@ -37,8 +38,8 @@ function postRaw(url: string, file: File, onProgress?: (percent: number) => void
   })
 }
 
-export function sendBinary<T>(url: string, file: File, onProgress?: (percent: number) => void): Promise<T> {
-  return postRaw(url, file, onProgress).then((raw) => JSON.parse(raw))
+export function sendBinary<T>(url: string, file: File, onProgress?: (percent: number) => void, headers?: Record<string, string>): Promise<T> {
+  return postRaw(url, file, onProgress, headers).then((raw) => JSON.parse(raw))
 }
 
 export function sendBinaryVoid(url: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
