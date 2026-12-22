@@ -50,3 +50,18 @@ describe('dropping between rendered cards', () => {
     expect(withoutDragged(41, -1)).toBe(41)
   })
 })
+
+describe('lanes', () => {
+  const columns = [{ id: 'a', title: 'A' }]
+  const lanes = [{ id: 'x', title: 'X' }, { id: 'y', title: 'Y' }]
+  const cards = [{ id: '1', column: 'a', lane: 'x', title: '1' }, { id: '2', column: 'a', lane: 'y', title: '2' }]
+
+  test('a move changes the lane of the card', () => {
+    expect(moved(cards, { card: '1', column: 'a', lane: 'y', index: 1 }).map((card) => `${card.id}${card.lane}`)).toEqual(['2y', '1y'])
+  })
+
+  test('the arrows leave a lane at its end and at its start', () => {
+    expect(steer(columns, cards, { card: '1', column: 'a', lane: 'x', index: 0 }, 'ArrowDown', lanes)).toEqual({ card: '1', column: 'a', lane: 'y', index: 0 })
+    expect(steer(columns, cards, { card: '2', column: 'a', lane: 'y', index: 0 }, 'ArrowUp', lanes)).toEqual({ card: '2', column: 'a', lane: 'x', index: 1 })
+  })
+})

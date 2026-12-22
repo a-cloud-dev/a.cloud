@@ -1,6 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
-import { Board } from '@/ui/Board'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
@@ -10,6 +9,7 @@ import { Section } from '@/ui/Section'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { BoardPart } from './board.tsx'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
@@ -147,16 +147,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         </RemoteDialog>
       )
     case 'Board':
-      return (
-        <Board
-          label={node.props.label}
-          help={t('plugin.board.help')}
-          announce={(card, column, position) => t('plugin.board.target', { card, column, position })}
-          columns={node.props.columns}
-          cards={node.props.cards}
-          onMove={listens('move') ? (move) => void session.emit(id, 'move', move) : undefined}
-        />
-      )
+      return <BoardPart session={session} node={node} />
     case 'FileField':
     case 'Image':
     case 'FileLink':

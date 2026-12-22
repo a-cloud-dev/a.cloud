@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { useAppBar } from '@/ui/hooks/appBar'
@@ -156,5 +156,30 @@ describe('each element is drawn with the components of the app', () => {
 
     expect([...drawn.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(['/apps/notes/1', '/apps/notes/tags'])
     expect(drawn.textContent).toContain('HAR-4')
+  })
+})
+
+describe('a board is drawn from its data', () => {
+  const columns = [
+    { id: 'todo', title: 'To Do', add: 'Add to To Do' },
+    { id: 'doing', title: 'In Progress', limit: 0 },
+  ]
+  const cards = [{ id: 'HAR-4', column: 'doing', lane: 'pia', title: 'Print the list', leading: [{ kind: 'text', text: 'HAR-4' }], marks: [{ kind: 'tag', label: 'ports', to: '/tags' }] }]
+
+  beforeAll(() => {
+    for (const [name, size] of [['offsetWidth', 256], ['offsetHeight', 600], ['clientWidth', 256], ['clientHeight', 600]] as const) {
+      Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => size })
+    }
+  })
+
+  test('with column counts, limits, lanes and card marks', async () => {
+    const drawn = await draw([[2, 'Board', { label: 'Sprint', columns, cards, lanes: [{ id: 'pia', title: 'Pia Nord', marks: [{ kind: 'avatar', name: 'Pia Nord' }] }], selected: 'HAR-4' }, ['add', 'open'], []]])
+
+    expect([...drawn.querySelectorAll('[data-slot="board-head"] h3')].map((head) => head.textContent)).toEqual(['To Do', 'In Progress'])
+    expect(drawn.querySelectorAll('[data-slot="board-head"]')[1]?.textContent).toContain('1/0')
+    expect(drawn.querySelector('[data-slot="board-lane"] h4')?.textContent).toBe('Pia Nord')
+    expect(drawn.querySelector('button[aria-current="true"]')?.textContent).toContain('ports')
+    expect(drawn.querySelector('button[aria-label="Add to To Do"]')).not.toBeNull()
+    expect(drawn.querySelector('button a')).toBeNull()
   })
 })

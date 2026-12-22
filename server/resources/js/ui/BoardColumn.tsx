@@ -1,13 +1,17 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { dropIndex, withoutDragged, type BoardCard, type BoardColumn as Column } from './boardMove'
+import { dropIndex, withoutDragged, type BoardCard } from './boardMove'
 import { useAutoScroll } from './hooks/useAutoScroll'
 import { cardRows, useBoardFocus, useBoardReveal } from './hooks/boardColumn'
 import { cn } from './shadcn/utils'
 
-type Props = {
-  column: Column
-  cards: readonly BoardCard[]
+type Props<C extends BoardCard> = {
+  name: string
+  cards: readonly C[]
+  bounded: boolean
+  face?: (card: C) => ReactNode
+  selected?: string
+  onOpen?: (card: string) => void
   help: string
   movable: boolean
   held: string | null
@@ -18,7 +22,7 @@ type Props = {
   dragged: string | null
   onFocused: () => void
   onActive: (index: number) => void
-  onKey: (event: KeyboardEvent<HTMLButtonElement>, card: BoardCard, index: number) => void
+  onKey: (event: KeyboardEvent<HTMLButtonElement>, card: C, index: number) => void
   onBlur: () => void
   onDragStart: (card: string) => (event: DragEvent) => void
   onDragEnd: () => void
@@ -29,7 +33,7 @@ const ESTIMATE = 58
 const GAP = 8
 const FIRST_VIEW = { width: 256, height: 600 }
 
-export function BoardColumn({ column, cards, help, movable, held, targeted, reveal, active, focus, dragged, onFocused, onActive, onKey, onBlur, onDragStart, onDragEnd, onDrop }: Props) {
+export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, selected, onOpen, help, movable, held, targeted, reveal, active, focus, dragged, onFocused, onActive, onKey, onBlur, onDragStart, onDragEnd, onDrop }: Props<C>) {
   'use no memo'
   const scroll = useRef<HTMLDivElement>(null)
   const pointer = useRef(0)
@@ -61,14 +65,11 @@ export function BoardColumn({ column, cards, help, movable, held, targeted, reve
   }
 
   return (
-    <div className={cn('flex w-64 shrink-0 flex-col gap-2 rounded-md border border-border bg-sidebar p-2', targeted && 'border-ring')}>
-      <h3 className="px-1 text-xs font-semibold text-muted-foreground">
-        {column.title} <span className="tabular-nums">{cards.length}</span>
-      </h3>
+    <div className={cn('flex w-64 shrink-0 flex-col rounded-md border border-transparent bg-sidebar p-1', targeted && 'border-ring')}>
       <div
         ref={scroll}
         data-slot="board-scroll"
-        className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-16 overflow-y-auto p-0.5"
+        className={cn('scroll-thin min-h-16 overflow-y-auto p-0.5', bounded && 'max-h-[calc(100dvh-16rem)]')}
         onDragEnter={(event) => event.preventDefault()}
         onDragOver={(event) => {
           event.preventDefault()
@@ -80,7 +81,7 @@ export function BoardColumn({ column, cards, help, movable, held, targeted, reve
         }}
         onDrop={drop}
       >
-        <ul aria-label={column.title} className="relative m-0 list-none p-0" style={{ height: virtualizer.getTotalSize() }}>
+        <ul aria-label={name} className="relative m-0 list-none p-0" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const card = cards[item.index]
             if (!card) return null
@@ -106,13 +107,26 @@ export function BoardColumn({ column, cards, help, movable, held, targeted, reve
                   tabIndex={item.index === stop ? 0 : -1}
                   aria-pressed={held === card.id}
                   aria-describedby={help}
+                  aria-current={selected === card.id ? 'true' : undefined}
+                  onClick={onOpen ? () => onOpen(card.id) : undefined}
                   onFocus={() => onActive(item.index)}
                   onKeyDown={(event) => onKey(event, card, item.index)}
                   onBlur={onBlur}
-                  className={cn('flex w-full cursor-grab flex-col rounded-md border border-border bg-card px-3 py-2 text-left text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40', held === card.id && 'border-ring bg-selected')}
+                  className={cn(
+                    'flex w-full flex-col gap-2 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm text-foreground shadow-xs outline-none hover:border-input focus-visible:ring-2 focus-visible:ring-ring/40',
+                    movable || onOpen ? 'cursor-pointer' : 'cursor-default',
+                    selected === card.id && 'border-ring hover:border-ring',
+                    held === card.id && 'border-ring bg-selected',
+                  )}
                 >
-                  <span>{card.title}</span>
-                  {card.meta ? <span className="text-xs text-muted-foreground">{card.meta}</span> : null}
+                  {face ? (
+                    face(card)
+                  ) : (
+                    <>
+                      <span>{card.title}</span>
+                      {card.meta ? <span className="text-xs text-muted-foreground">{card.meta}</span> : null}
+                    </>
+                  )}
                 </button>
               </li>
             )

@@ -23,7 +23,7 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.5.0.tgz",
+    "@a-cloud/ui": "file:vendor/a-cloud-ui-0.6.0.tgz",
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/crimson-pro": "^5.3.1",
     "@fontsource-variable/dancing-script": "^5.3.1",
