@@ -1,12 +1,14 @@
 import '../css/app.css'
 import { createRoot } from 'react-dom/client'
-import { setLocale } from '@/i18n'
+import { loadLocale, setLocale } from '@/i18n'
 import { Showcase } from './Showcase'
 
 const params = new URLSearchParams(window.location.search)
 const dark = params.get('theme') === 'dark'
 document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-setLocale(params.get('lang') === 'de' ? 'de' : 'en')
+const locale = params.get('lang') === 'de' ? 'de' : 'en'
+setLocale(locale)
+await loadLocale(locale)
 const root = document.getElementById('app')
 if (root) {
   createRoot(root).render(

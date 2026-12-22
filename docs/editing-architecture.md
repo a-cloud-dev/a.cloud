@@ -264,7 +264,7 @@ wasm loaded per kind, only when an editor of that kind opens; content hashed nam
 
 #### Migration of the old document editor
 
-Delete in the same change that switches documents: `features/office/docs/**` (ProseMirror editor and model, about the size of the old docs feature), `crates/office/src/docx` read/write for the editor path (the converter keeps what thumbnails, extraction and conversion need until the child uses the engine), the `OfficeModel::Document` JSON, `PUT/PATCH /office/{id}` for documents and the `opaqueBlock` references. Order: merge save, engine changes, host input layer, switch behind a setting, then delete. Line counts are measured when the switch happens.
+Done in the frontend: `features/office/docs/**` is gone, the parts Wiki and Projects need live in `ui/RichText`. Still to delete: `crates/office/src/docx` read/write for the editor path (the converter keeps what thumbnails, extraction and conversion need until the child uses the engine), the `OfficeModel::Document` JSON, `PUT/PATCH /office/{id}` for documents and the `opaqueBlock` references. Order: merge save, engine changes, host input layer, switch behind a setting, then delete. Line counts are measured when the switch happens.
 
 ### Anchored operations (built, document engine)
 

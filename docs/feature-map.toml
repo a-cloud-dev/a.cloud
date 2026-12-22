@@ -1084,13 +1084,24 @@ control = "Create page dialog"
 [[feature]]
 id = "wiki.editor"
 area = "wiki"
-title = "Wiki editor on the Docs engine: slash menu, mentions, page links, panels, expandable sections, code blocks, table of contents, child pages list, status labels, floating format bar"
+title = "Wiki editor on the shared rich text component: slash menu, mentions, page links, panels, expandable sections, code blocks, table of contents, child pages list, status labels, floating format bar"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/wiki/model/diff.test.ts::diffLines"]
+tests = ["server/resources/js/features/wiki/model/diff.test.ts::diffLines", "server/resources/e2e/wiki-richtext.spec.ts::a wiki page keeps headings, lists, panels, tables, code, images and links from the editor to the published page", "server/resources/e2e/wiki-richtext.spec.ts::a wiki table is edited with its bar, its handles and undo", "server/resources/e2e/wiki-richtext.spec.ts::a wiki editor links pages, mentions people and refuses script links"]
 [feature.ui]
 route = "/wiki/pages/{id}/edit"
 control = "Slash menu in the page editor"
+
+[[feature]]
+id = "ui.rich_text"
+area = "shell"
+title = "Rich text component on plain data for apps and plugins: a JSON document with a fixed schema and limits, mentions, images and uploads by callback"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e/gallery.spec.ts::rich text runs on plain data: typing, mentions, images and a table reach the value", "server/resources/js/ui/RichText/document/validate.test.ts::the document schema", "server/resources/js/ui/RichText/document/validate.test.ts::refused documents", "server/resources/js/ui/RichText/document/validate.test.ts::limits", "server/resources/js/ui/RichText/document/session.test.ts::late copies of what was typed never overwrite newer typing", "server/resources/js/ui/RichText/document/session.test.ts::an edit beyond the limits is refused and named", "server/resources/e2e/projects-richtext.spec.ts::an issue description is written with a heading and a checklist and survives a reload"]
+[feature.ui]
+route = "/projects/{project}/issues/{key}"
+control = "Description and comments of an issue; the plain-data component itself in the component gallery"
 
 [[feature]]
 id = "wiki.editor_blocks"
@@ -1098,7 +1109,7 @@ area = "wiki"
 title = "Editor blocks: code with syntax highlighting and a language picker, tasks with due date chips and assignees by mention, and embeds of files and Projekt issues that degrade to links in DOCX and PDF export"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/richtext/code/languages.test.ts::code languages", "server/resources/js/features/richtext/embeds.test.ts::embeds", "server/resources/js/features/richtext/serialize.test.ts::rich nodes", "crates/office/tests/wiki_export.rs::embeds_and_due_dates_degrade_to_links_and_text", "server/tests/wiki.rs::a_document_sent_as_text_keeps_the_spaces_around_its_inline_nodes", "crates/core/tests/wiki/search.rs::embedded_issues_and_files_are_searchable_by_their_names"]
+tests = ["server/resources/js/ui/RichText/code/languages.test.ts::code languages", "server/resources/js/ui/RichText/blocks/embeds.test.ts::embeds", "server/resources/js/features/richtext/sources.test.ts::files link to their folder when known", "server/resources/js/ui/RichText/blocks/serialize.test.ts::rich nodes", "crates/office/tests/wiki_export.rs::embeds_and_due_dates_degrade_to_links_and_text", "server/tests/wiki.rs::a_document_sent_as_text_keeps_the_spaces_around_its_inline_nodes", "crates/core/tests/wiki/search.rs::embedded_issues_and_files_are_searchable_by_their_names"]
 [feature.ui]
 route = "/wiki/pages/{id}/edit"
 control = "Slash menu: Code block, Task with due date, Due date, File, Issue"
@@ -2671,7 +2682,7 @@ area = "office"
 title = "Find and replace in a document with match case, whole word and replace all"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/office/docs/find/search.test.ts::skips matches inside longer words and keeps umlauts as letters", "server/resources/js/features/office/docs/find/search.test.ts::finds matches across formatting boundaries"]
+tests = ["server/resources/e2e/editor.spec.ts::find and replace opens from the toolbar, counts matches and replaces"]
 [feature.ui]
 route = "/office/{id}"
 control = "Find and replace bar (Ctrl+H)"
@@ -2682,7 +2693,7 @@ area = "office"
 title = "Insert tables with a size picker, merge cells, resize columns, header row, images with resize and text wrapping, word count and an outline panel in documents"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/office/docs/table/tableOps.test.ts::colours the cell with the cursor and marks the first row as header", "server/resources/js/features/office/docs/image/imageOps.test.ts::resizes, describes and deletes the selected image", "server/resources/js/features/office/docs/schema/imageWrap.test.ts::floats left and right with a gap on the text side and breaks onto its own line", "crates/editor/host/tests/ported_features.rs::a_picture_can_be_floated_given_a_side_and_put_back_inline", "crates/editor/host/tests/ported_features.rs::a_page_break_is_saved_as_a_page_break_run_and_reopens_as_one"]
+tests = ["crates/editor/host/tests/ported_features.rs::a_picture_can_be_floated_given_a_side_and_put_back_inline", "crates/editor/host/tests/ported_features.rs::a_page_break_is_saved_as_a_page_break_run_and_reopens_as_one"]
 [feature.ui]
 route = "/office/{id}"
 control = "Insert menu: Table, Image; Tools menu: Word count; View menu: Outline"
