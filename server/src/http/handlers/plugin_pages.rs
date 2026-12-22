@@ -1,8 +1,11 @@
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::request::Parts;
-use laravel::http::HeaderMap;
+use laravel::http::{HeaderMap, StatusCode};
+use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
@@ -10,7 +13,7 @@ use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PageVisit};
 use crate::support::Account;
-use crate::support::plugin_page::{self, Asked, PluginRef};
+use crate::support::plugin_page::{Asked, PageAnswer, PluginRef, ShownPage, address};
 
 const MAX_PATH_BYTES: usize = 2048;
 
@@ -64,7 +67,7 @@ async fn visit(
         .handle_page(plugin, caller, request)
         .await
         .map_err(runtime_failure)?;
-    plugin_page::respond(PluginRef::new(plugin, page)?, asked, answer)
+    respond(PluginRef::new(plugin, page)?, asked, answer)
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -94,8 +97,11 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
         return Err(Failure::from(laravel::abort(414)));
     }
     let headers = &incoming.parts.headers;
-    let is_json =
-        header(headers, "content-type").is_some_and(|kind| kind.starts_with("application/json"));
+    let kind = header(headers, "content-type").unwrap_or_default();
+    if headers.contains_key("x-plugin-files") || kind.starts_with("multipart/") {
+        return Err(files_refused());
+    }
+    let is_json = kind.starts_with("application/json");
     if !incoming.body.is_empty() && !is_json {
         return Err(Failure::from(laravel::abort(415)));
     }
@@ -114,4 +120,64 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
         input,
         only,
     })
+}
+
+fn respond(plugin: PluginRef, asked: Asked, answer: PageAnswer) -> Result<Response> {
+    match answer {
+        PageAnswer::Page(page) if asked == Asked::Visit => show(plugin, page),
+        PageAnswer::Redirect(path) if asked == Asked::Visit => address(&plugin.id, &path)
+            .map(|target| Redirect::to(&target).into_response())
+            .ok_or_else(failed),
+        PageAnswer::Data(value) if asked == Asked::Call => {
+            Ok(Json(serde_json::json!({ "data": json(&value)? })).into_response())
+        }
+        PageAnswer::Done if asked == Asked::Call => Ok(StatusCode::NO_CONTENT.into_response()),
+        PageAnswer::Done => Ok(Redirect::back().into_response()),
+        PageAnswer::Invalid(failures) => Err(invalid(failures)),
+        PageAnswer::NotFound => Err(Failure::from(laravel::abort(404))),
+        PageAnswer::Denied => Err(Failure::from(laravel::abort(403))),
+        PageAnswer::Page(_)
+        | PageAnswer::Redirect(_)
+        | PageAnswer::Data(_)
+        | PageAnswer::Failed => Err(failed()),
+    }
+}
+
+fn show(plugin: PluginRef, page: ShownPage) -> Result<Response> {
+    if page.file_count > 0 {
+        return Err(files_refused());
+    }
+    let data = json(&page.props)?;
+    Ok(inertia::render(
+        "plugins/View",
+        props! {
+            plugin => inertia::always(plugin),
+            view => inertia::always(page.name),
+            data,
+        },
+    )
+    .into_response())
+}
+
+fn files_refused() -> Failure {
+    Failure::from(laravel::abort_with(
+        501,
+        "files in app pages are not available yet",
+    ))
+}
+
+fn failed() -> Failure {
+    Failure::from(laravel::abort(500))
+}
+
+fn json(text: &str) -> Result<Value> {
+    serde_json::from_str(text).map_err(|error| Failure::from(laravel::Error::new(500, error)))
+}
+
+fn invalid(failures: Vec<(String, String)>) -> Failure {
+    let mut input = InvalidInput::new();
+    for (field, reason) in failures {
+        input.add(field, reason);
+    }
+    Failure::from(laravel::Error::from(input))
 }

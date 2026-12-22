@@ -8,6 +8,11 @@ const BYPASS_EXTRACTORS: &[&str] = &["Bytes", "Json", "Form", "Query"];
 
 pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
     (
+        "server/src/http/handlers/plugin_pages.rs",
+        "Bytes",
+        "The body is the input of the plugin's own form and reaches its handler as the text that was sent; the server does not know its fields, and Valid<T> and Request::json would trim its strings and turn empty ones into null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156). Session, CSRF, the rate limit, the body limit, the JSON content type, plugin access and network zone checks still run, and server/tests/component_http/pages.rs asserts them.",
+    ),
+    (
         "server/src/http/handlers/plugin_api.rs",
         "Bytes",
         "The body belongs to the plugin behind the generic HTTP ingress and is forwarded byte for byte in any media type; the server must not parse, trim or convert it (laravel-rust-http-0.3.0 docs/requests.md offers only fields and JSON). Session, CSRF, the rate limit, the 256 KiB LimitBody cap, plugin access and network zone checks still run, and server/tests/component_http asserts them.",

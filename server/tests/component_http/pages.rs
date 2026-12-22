@@ -92,6 +92,17 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     let others = shown(&world, &other, HOME, "data").await;
     assert_eq!(others["notes"], json!([]));
 
+    let upload = world
+        .app
+        .post(HOME)
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("content-type", "application/json")
+        .header("x-plugin-files", "1")
+        .json(json!({ "title": "Lamp" }))
+        .await;
+    assert_eq!(upload.status().as_u16(), 501);
+
     let bundle = plugin["bundle"].as_str().expect("the bundle");
     assert_eq!(status(&world, &world.member, bundle).await, 200);
     let forged = format!("{HOME}/bundle/{}.js", "0".repeat(64));

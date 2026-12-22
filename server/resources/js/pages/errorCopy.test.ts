@@ -11,6 +11,10 @@ describe('errorCopy', () => {
     expect(errorCopy(404, true, '/s/abc').title).toBe('error.notFound.title')
   })
 
+  test('a page that needs files says that they are not available yet', () => {
+    expect(errorCopy(501, true, '/apps/notes')).toEqual({ title: 'error.unavailable.title', body: 'error.unavailable.files', home: true })
+  })
+
   test('other pages and statuses use the generic copy', () => {
     expect(errorCopy(404, false, '/files/9').title).toBe('error.notFound.title')
     expect(errorCopy(403, true, '/files/9').title).toBe('error.forbidden.title')

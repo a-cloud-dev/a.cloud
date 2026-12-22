@@ -1,4 +1,6 @@
 [pages]
+"GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
+"GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /setup" = { page = "auth/Setup", props = "", access = "guest" }
 "GET /login" = { page = "auth/Login", props = "login: LoginOptions", access = "guest" }
 "GET /login/flow/{token}" = { page = "auth/ConnectClient", props = "flow: LoginFlowView", access = "session" }
@@ -245,17 +247,15 @@ instance = "InstanceInfo"
 "PUT /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "PATCH /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "DELETE /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
-"GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: PluginRef, view: string, data: the props the plugin returns", access = "session" }
-"POST /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"PUT /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"PATCH /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"DELETE /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: PluginRef, view: string, data: the props the plugin returns", access = "session" }
-"POST /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"PUT /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"PATCH /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
-"GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session" }
+"POST /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"PUT /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"PATCH /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"DELETE /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"POST /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"PUT /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"PATCH /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
+"GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /plugin-realm" = { returns = "the sandboxed document a plugin page runs in", access = "public" }
 "POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything", access = "admin" }
 "POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored", access = "admin" }
