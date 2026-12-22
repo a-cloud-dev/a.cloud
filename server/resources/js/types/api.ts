@@ -228,15 +228,37 @@ export type CompanionView = { events: HomeEvents | null, issues: Array<HomeIssue
 
 export type CompleteSprintRequest = { moveTo?: number, };
 
+export type ComponentApprovalView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, };
+
 export type ComponentArtifactView = { plugin: string, digest: string, };
+
+export type ComponentBindingView = { consumer: string, consumerDigest: string, interface: string, required: boolean, providers: Array<ComponentProviderView>, };
 
 export type ComponentEdgeView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, export: string, required: boolean, };
 
+export type ComponentEngineView = { runtime: ComponentRuntimeView | null, versions: Array<ComponentVersionView>, sources: Array<ComponentSourceView>, grants: Array<ComponentGrantView>, approvals: Array<ComponentApprovalView>, history: Array<ComponentHistoryView>, review: ComponentReviewView | null, };
+
 export type ComponentGenerationView = { generation: number, revision: number, rollbackOf: number | null, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+
+export type ComponentGrantView = { plugin: string, capability: string, resource: string | null, };
+
+export type ComponentHistoryView = { generation: number, rollbackOf: number | null, createdAt: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
+
+export type ComponentImportView = { interface: string, required: boolean, };
 
 export type ComponentPlanView = { revision: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
 
+export type ComponentProviderView = { plugin: string, digest: string, version: string, approved: boolean, };
+
+export type ComponentRequestView = { capability: string, resource: string | null, };
+
+export type ComponentReviewView = { selection: Array<ComponentArtifactView>, bindings: Array<ComponentBindingView>, plan: ComponentPlanView | null, problem: string | null, };
+
 export type ComponentRuntimeView = { revision: number, active: ComponentGenerationView | null, serving: number | null, failure: string | null, retained: number[], loadedWorkloads: number, runningCalls: number, liveStores: number, droppedAuditRecords: number, };
+
+export type ComponentSourceView = { registry: string, name: string, key: string, trusted: boolean, };
+
+export type ComponentVersionView = { plugin: string, name: string, version: string, digest: string, authority: string, source: string | null, trusted: boolean, enabled: boolean, imports: Array<ComponentImportView>, exports: Array<string>, requests: Array<ComponentRequestView>, };
 
 export type ComponentView = { id: number, name: string, };
 
@@ -788,7 +810,7 @@ export type PluginNavItem = { id: string, name: string, href: string, iconUrl: s
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
 
-export type PluginRuntime = "wasm" | "http" | "builtin";
+export type PluginRuntime = "wasm" | "http" | "builtin" | "component";
 
 export type PluginSlotMode = "declarative" | "remote-ui" | "canvas" | "action" | "engine";
 

@@ -22,11 +22,11 @@ async fn upgrade_and_rollback_replace_the_serving_generation() {
     assert_eq!(world.call("lamp").await, (200, FIRST.to_owned()));
 
     let (status, body) = world.activate(&next).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
     assert_eq!(world.call("lamp").await, (200, SECOND.to_owned()));
 
     let (status, body) = world.rollback(1).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
     assert_eq!(world.call("lamp").await, (200, FIRST.to_owned()));
     let status = world.status().await;
     assert_eq!(status["serving"], status["active"]["generation"]);
@@ -45,7 +45,8 @@ async fn a_stale_revision_is_a_conflict() {
         .admin_send("POST", "/admin/plugins/components/activate", body)
         .await;
 
-    assert_eq!(status, 409, "{body}");
+    assert_eq!(status, 422, "{body}");
+    assert!(body.contains("conflict"), "{body}");
     assert_eq!(world.call("lamp").await.0, 200);
 }
 
@@ -72,7 +73,7 @@ async fn a_second_process_follows_the_active_generation() {
 
     let next = upgraded(&world, &digests, "1.0.1", Fixture::UpgradedTail).await;
     let (status, body) = world.activate(&next).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 302, "{body}");
 
     let answer = world::call(&second, &world.member, "lamp").await;
     assert_eq!(answer, (200, SECOND.to_owned()));
@@ -90,13 +91,7 @@ async fn an_unloadable_active_generation_is_reported_and_refuses_calls() {
 
     let (status, _) = world::call(&second, &world.member, "lamp").await;
     assert!(matches!(status, 500 | 503), "{status}");
-    let response = second
-        .get("/admin/plugins/components")
-        .acting_as(&world.admin)
-        .header("x-acloud-zone", "admin")
-        .header("accept", "application/json")
-        .await;
-    let view: serde_json::Value = serde_json::from_str(&response.text()).expect("status json");
+    let view = world.engine(&second, "").await["runtime"].clone();
     assert!(view["failure"].is_string(), "{view}");
     assert!(view["serving"].is_null(), "{view}");
 }

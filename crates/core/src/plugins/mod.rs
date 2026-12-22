@@ -9,11 +9,12 @@ use crate::events::EventBus;
 
 pub use components::{
     Activation, ArtifactRef, BoundEdge, ComponentArtifact, ComponentBlob, ComponentCandidate,
-    ComponentEdge, ComponentError, ComponentFailure, ComponentGrant, ComponentHop, ComponentImport,
-    ComponentPlan, ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
-    KEPT_EARLIER_GENERATIONS, LiveComponent, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES,
-    MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, ResolveError, Rollback,
-    SERVICE_IDENTITY_CAPABILITY, resolve_components,
+    ComponentEdge, ComponentError, ComponentFailure, ComponentGrant, ComponentGrantRecord,
+    ComponentHop, ComponentImport, ComponentPlan, ComponentStaging, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Generation, Graph, InstalledComponent, KEPT_EARLIER_GENERATIONS,
+    LiveComponent, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES,
+    MAX_COMPONENT_NODES, ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY,
+    component_interface_offers, resolve_components,
 };
 pub use model::{
     InstalledPlugin, NewEntityLink, NewInstalledPlugin, PluginCollectionRow, PluginConfigEntry,

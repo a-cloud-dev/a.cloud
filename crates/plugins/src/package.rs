@@ -11,9 +11,7 @@ const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
 const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
-#[cfg(feature = "component-preview")]
 mod component_admission;
-#[cfg(feature = "component-preview")]
 pub use component_admission::{ComponentAdmission, verify_component_package};
 
 #[derive(Clone, Debug)]

@@ -125,7 +125,7 @@ impl World {
         let (world, digests) = Self::installed().await;
         world.approve_chain(&digests).await;
         let (status, body) = world.activate(&digests).await;
-        assert_eq!(status, 200, "{body}");
+        assert_eq!(status, 302, "{body}");
         (world, digests)
     }
 
@@ -174,12 +174,23 @@ impl World {
             .expect("an audit record")
     }
 
-    pub async fn status(&self) -> Value {
-        let (status, body) = self
-            .admin_send("GET", "/admin/plugins/components", json!({}))
+    pub async fn engine(&self, app: &Application, select: &str) -> Value {
+        let response = app
+            .get(format!("/admin/store?select={select}"))
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
             .await;
-        assert_eq!(status, 200, "{body}");
-        serde_json::from_str(&body).expect("status json")
+        response.assert_ok();
+        response
+            .assert_inertia()
+            .component("admin/Store")
+            .prop("engine")
+            .cloned()
+            .expect("engine props")
+    }
+
+    pub async fn status(&self) -> Value {
+        self.engine(&self.app, "").await["runtime"].clone()
     }
 
     pub async fn revision(&self) -> i64 {
@@ -187,9 +198,19 @@ impl World {
     }
 
     pub async fn install(&self, id: &str, version: &str, fixture: Fixture) -> String {
+        self.install_asking(id, version, fixture, "").await
+    }
+
+    pub async fn install_asking(
+        &self,
+        id: &str,
+        version: &str,
+        fixture: Fixture,
+        asks: &str,
+    ) -> String {
         let component = fixtures::build(fixture).expect("build the guest component");
         let manifest = format!(
-            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n"
+            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{asks}"
         );
         let package =
             build_acpkg(&manifest, None, &[("component.wasm", &component)]).expect("build package");
@@ -243,7 +264,7 @@ impl World {
         let (status, body) = self
             .admin_send("PUT", &trust, json!({ "trusted": true }))
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
         let install = format!("/admin/store/{id}/install");
         let (status, body) = self
             .admin_send("POST", &install, json!({ "registryId": registry }))
@@ -253,7 +274,7 @@ impl World {
         let (status, body) = self
             .admin_send("PUT", &desired, json!({ "enabled": true }))
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
 
     pub async fn approval(
@@ -270,7 +291,7 @@ impl World {
         let (status, body) = self
             .admin_send("PUT", "/admin/plugins/components/approvals", edge)
             .await;
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 302, "{body}");
     }
 
     pub async fn approve_chain(&self, digests: &Digests) {

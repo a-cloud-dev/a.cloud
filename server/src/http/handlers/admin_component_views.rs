@@ -62,11 +62,13 @@ fn edge(edge: BoundEdge) -> ComponentEdgeView {
 pub(super) fn component_failure(error: ComponentError) -> Failure {
     match error {
         ComponentError::Resolve(problem) => Failure::invalid("generation", problem.to_string()),
-        conflict @ (ComponentError::Conflict { .. } | ComponentError::ForeignPublisher { .. }) => {
-            Failure::from(laravel::abort_with(409, conflict.to_string()))
+        ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
+        foreign @ ComponentError::ForeignPublisher { .. } => {
+            Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
-        ComponentError::UnknownArtifact { .. } | ComponentError::UnknownGeneration { .. } => {
-            Failure::from(laravel::abort(404))
+        unknown @ (ComponentError::UnknownArtifact { .. }
+        | ComponentError::UnknownGeneration { .. }) => {
+            Failure::invalid("generation", unknown.to_string())
         }
         refused @ ComponentError::NotDeclared => {
             Failure::invalid("capability", refused.to_string())

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{
     PluginCatalogItemView, PluginRegistryView, PluginRuntime, PluginStatus, PluginStoreView,
@@ -168,6 +168,7 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
 pub fn catalog_from_registries(
     registries: &[PluginRegistry],
     installed_map: &BTreeMap<String, PluginCatalogItemView>,
+    staged: &BTreeSet<(&str, &str)>,
 ) -> Vec<PluginCatalogItemView> {
     let mut catalog = Vec::new();
     for reg in registries {
@@ -178,6 +179,7 @@ pub fn catalog_from_registries(
         };
         for entry in entries {
             let existing = installed_map.get(&entry.id);
+            let is_staged = staged.contains(&(entry.id.as_str(), entry.version.as_str()));
             let readme_url = entry
                 .readme_url
                 .as_ref()
@@ -199,6 +201,7 @@ pub fn catalog_from_registries(
                 category: entry.category,
                 runtime: match entry.runtime.as_str() {
                     "http" => PluginRuntime::Http,
+                    "component" => PluginRuntime::Component,
                     _ => PluginRuntime::Wasm,
                 },
                 icon_url,
@@ -216,7 +219,7 @@ pub fn catalog_from_registries(
                 enabled: existing.is_some_and(|e| e.enabled),
                 installed_version: existing.map(|e| e.version.clone()),
                 builtin: false,
-                has_update: existing.is_some_and(|e| e.version != entry.version),
+                has_update: existing.is_some_and(|e| e.version != entry.version && !is_staged),
                 status: existing.map_or(PluginStatus::Disabled, |e| e.status),
                 last_error: existing.and_then(|e| e.last_error.clone()),
                 config_fields: Vec::new(),

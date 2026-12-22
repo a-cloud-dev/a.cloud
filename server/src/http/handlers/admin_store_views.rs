@@ -235,11 +235,16 @@ pub async fn build_store_view(
     snapshot: &ZoneSnapshot,
     trust: &TrustContext,
 ) -> Result<PluginStoreView> {
-    let (records, registries, settings) = tokio::try_join!(
+    let (records, registries, settings, components) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),
         cloud.instance.read(),
+        cloud.plugins.component_inventory(),
     )?;
+    let staged = components
+        .iter()
+        .map(|found| (found.plugin.as_str(), found.version.as_str()))
+        .collect();
     let mut installed = builtin_views(&settings.disabled_apps, snapshot);
     let mut installed_map = BTreeMap::new();
     for record in &records {
@@ -252,7 +257,7 @@ pub async fn build_store_view(
         installed_map.insert(record.id.clone(), view.clone());
         installed.push(view);
     }
-    let catalog = catalog_from_registries(&registries, &installed_map);
+    let catalog = catalog_from_registries(&registries, &installed_map, &staged);
     let zones = zone_views(snapshot);
     Ok(PluginStoreView {
         installed,

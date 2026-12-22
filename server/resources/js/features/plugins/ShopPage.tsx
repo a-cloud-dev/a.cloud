@@ -1,7 +1,7 @@
 import { useReducer, useRef } from 'react'
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { RefreshCwIcon, UploadIcon } from 'lucide-react'
-import type { PluginCatalogItemView, PluginDetailView, PluginRegistryView, PluginStoreView } from '@/types/api'
+import type { ComponentEngineView, PluginCatalogItemView, PluginDetailView, PluginStoreView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
@@ -10,19 +10,21 @@ import { Page } from '@/ui/Page'
 import { PanelTabs } from '@/ui/PanelTabs'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { CatalogCard } from './CatalogCard'
+import { EnginePanel } from './engine/EnginePanel'
 import { PluginConfigDialog } from './PluginConfigDialog'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
 import { storeApi } from './storeApi'
 
-type Tab = 'installed' | 'catalog' | 'registries'
+const TABS = ['installed', 'catalog', 'registries', 'engine'] as const
+
+type Tab = (typeof TABS)[number]
+
+const tabNamed = (name: string | null): Tab => TABS.find((tab) => tab === name) ?? 'installed'
 
 type State = {
   tab: Tab
-  installed: PluginCatalogItemView[]
-  catalog: PluginCatalogItemView[]
-  registries: PluginRegistryView[]
   editing: PluginDetailView | null
   preview: PluginCatalogItemView | null
   readme: string | null
@@ -33,12 +35,9 @@ type State = {
   busyId: string | null
 }
 
-function initial(store: PluginStoreView): State {
+function initial(tab: Tab): State {
   return {
-    tab: 'installed',
-    installed: store.installed,
-    catalog: store.catalog,
-    registries: store.registries,
+    tab,
     editing: null,
     preview: null,
     readme: null,
@@ -54,13 +53,14 @@ function merge(state: State, patch: Partial<State>): State {
   return { ...state, ...patch }
 }
 
-export function ShopPage({ store }: { store: PluginStoreView }) {
+export function ShopPage({ store, engine }: { store: PluginStoreView; engine: ComponentEngineView }) {
   const t = useT()
-  const [state, patch] = useReducer(merge, store, initial)
+  const { url } = usePage()
+  const [state, patch] = useReducer(merge, tabNamed(new URLSearchParams(url.split('?')[1]).get('tab')), initial)
   const fileRef = useRef<HTMLInputElement>(null)
   const previewAbort = useRef<AbortController | null>(null)
 
-  const refresh = () => router.reload({ only: ['store', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
+  const refresh = () => router.reload({ only: ['store', 'engine', 'pluginApps', 'pluginEditors', 'instance', 'access'] })
 
   const closePreview = () => {
     previewAbort.current?.abort()
@@ -92,8 +92,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
   const syncRegistry = async (registryId: string) => {
     patch({ syncingId: registryId })
     try {
-      const next = await storeApi.syncRegistry(registryId)
-      patch({ syncingId: null, installed: next.installed, catalog: next.catalog, registries: next.registries })
+      await storeApi.syncRegistry(registryId)
+      patch({ syncingId: null })
+      refresh()
       notify(t('admin.store.synced'))
     } catch {
       patch({ syncingId: null })
@@ -116,7 +117,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     patch({ uploading: true })
     try {
       const added = await storeApi.upload(file)
-      patch({ uploading: false, installed: [...state.installed.filter((p) => p.builtin || p.id !== added.id), added] })
+      patch({ uploading: false })
       notify(t('admin.store.uploaded', { name: added.name }))
       refresh()
     } catch {
@@ -130,8 +131,8 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     if (item.builtin && !toggleableFirstParty) return
     patch({ busyId: item.id })
     try {
-      const updated = await storeApi.toggle(item.id, enabled)
-      patch({ busyId: null, installed: state.installed.map((p) => (p.id === item.id && p.builtin === item.builtin ? updated : p)) })
+      await storeApi.toggle(item.id, enabled)
+      patch({ busyId: null })
       refresh()
     } catch {
       patch({ busyId: null })
@@ -143,11 +144,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     patch({ busyId: item.id })
     try {
       await storeApi.remove(item.id)
-      patch({
-        busyId: null,
-        installed: state.installed.filter((p) => p.builtin || p.id !== item.id),
-        catalog: state.catalog.map((p) => (p.id === item.id ? { ...p, installed: false, enabled: false } : p)),
-      })
+      patch({ busyId: null })
       notify(t('admin.store.removed', { name: item.name }))
       refresh()
     } catch {
@@ -160,13 +157,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     patch({ busyId: item.id })
     try {
       const installed = await storeApi.install(item)
-      patch({
-        busyId: null,
-        installed: [...state.installed.filter((p) => p.builtin || p.id !== installed.id), installed],
-        catalog: state.catalog.map((p) =>
-          p.id === installed.id ? { ...p, installed: true, enabled: true, hasUpdate: false, installedVersion: installed.version } : p,
-        ),
-      })
+      patch({ busyId: null })
       notify(t('admin.store.installedOk', { name: installed.name }))
       refresh()
     } catch {
@@ -175,10 +166,10 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
     }
   }
 
-  const suiteIds = new Set(state.installed.filter((item) => item.builtin && item.author === 'a-cloud-dev/plugins').map((item) => item.id))
-  const collections = new Map(state.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
-  const cards = state.installed.filter((item) => item.builtin || !collections.has(item.id))
-  const primaryRegistry = state.registries[0] ?? null
+  const suiteIds = new Set(store.installed.filter((item) => item.builtin && item.author === 'a-cloud-dev/plugins').map((item) => item.id))
+  const collections = new Map(store.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
+  const cards = store.installed.filter((item) => item.builtin || !collections.has(item.id))
+  const primaryRegistry = store.registries[0] ?? null
 
   return (
     <Page
@@ -201,13 +192,12 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       <div className="flex flex-col gap-5">
         <PanelTabs
           value={state.tab}
-          onChange={(next) => {
-            if (next === 'installed' || next === 'catalog' || next === 'registries') patch({ tab: next })
-          }}
+          onChange={(next) => patch({ tab: tabNamed(next) })}
           tabs={[
             { id: 'installed', label: `${t('admin.store.tab.installed')} (${cards.length})` },
-            { id: 'catalog', label: `${t('admin.store.tab.catalog')} (${state.catalog.length})` },
-            { id: 'registries', label: `${t('admin.store.tab.registries')} (${state.registries.length})` },
+            { id: 'catalog', label: `${t('admin.store.tab.catalog')} (${store.catalog.length})` },
+            { id: 'registries', label: `${t('admin.store.tab.registries')} (${store.registries.length})` },
+            { id: 'engine', label: t('admin.engine.tab') },
           ]}
         />
 
@@ -223,6 +213,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
                 onConfigure={(id) => void openConfig(id)}
                 onRemove={(target) => void remove(target)}
                 onPreview={(target) => void openPreview(target)}
+                onManage={() => patch({ tab: 'engine' })}
               />
             ))}
           </div>
@@ -230,7 +221,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
 
         {state.tab === 'catalog' ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {state.catalog.length === 0 ? (
+            {store.catalog.length === 0 ? (
               <Card
                 title={t('admin.store.catalogEmpty')}
                 description={t('admin.store.catalogEmptyBody')}
@@ -243,7 +234,7 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
                 }
               />
             ) : (
-              state.catalog.map((item) => (
+              store.catalog.map((item) => (
                 <CatalogCard
                   key={`${item.registryId ?? ''}:${item.id}`}
                   item={item}
@@ -256,14 +247,13 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
           </div>
         ) : null}
 
+        {state.tab === 'engine' ? <EnginePanel engine={engine} /> : null}
+
         {state.tab === 'registries' ? (
           <RegistriesPanel
-            registries={state.registries}
+            registries={store.registries}
             syncingId={state.syncingId}
-            onAdded={(created) => {
-              patch({ registries: [...state.registries.filter((r) => r.id !== created.id), created] })
-              refresh()
-            }}
+            onAdded={refresh}
             onSync={(id) => void syncRegistry(id)}
           />
         ) : null}

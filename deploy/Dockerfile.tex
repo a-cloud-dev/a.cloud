@@ -13,6 +13,7 @@ COPY Cargo.toml Cargo.lock clippy.toml ./
 COPY crates crates
 COPY server server
 COPY xtask xtask
+COPY vendor vendor
 RUN --mount=type=cache,id=acloud-cargo-registry,target=/usr/local/cargo/registry \
     --mount=type=cache,id=acloud-cargo-git,target=/usr/local/cargo/git \
     cargo build --profile ${PROFILE} --locked -p acloud-tex-compiler --bin acloud-tex-compiler \

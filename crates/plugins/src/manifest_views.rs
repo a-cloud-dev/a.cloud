@@ -10,6 +10,7 @@ impl PluginManifest {
         match self.runtime.as_str() {
             "http" => PluginRuntime::Http,
             "builtin" => PluginRuntime::Builtin,
+            "component" => PluginRuntime::Component,
             _ => PluginRuntime::Wasm,
         }
     }

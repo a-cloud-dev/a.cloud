@@ -126,5 +126,5 @@ impl ComponentRuntime {
 }
 
 fn runtime_error(error: acloud_runtime::Error) -> laravel::Error {
-    laravel::Error::new(500, error)
+    laravel::Error::msg(format!("the plugin engine could not start: {error}"))
 }

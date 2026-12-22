@@ -198,7 +198,6 @@ impl PluginManifest {
         Ok(parsed)
     }
 
-    #[cfg(feature = "component-preview")]
     pub(crate) fn parse_component_toml(raw: &str) -> Result<Self> {
         let table = raw
             .parse::<toml::Table>()
@@ -215,7 +214,6 @@ impl PluginManifest {
         Ok(manifest)
     }
 
-    #[cfg(feature = "component-preview")]
     pub fn component_action_path(&self, action: &str) -> Option<String> {
         let actions = &self.contributes.component_actions;
         (self.runtime == "component"
@@ -289,7 +287,7 @@ fn valid_component_actions(actions: &[String]) -> bool {
             .all(|name| valid_plugin_id(name) && names.insert(name))
 }
 
-#[cfg(all(test, feature = "component-preview"))]
+#[cfg(test)]
 mod action_tests {
     use super::PluginManifest;
 

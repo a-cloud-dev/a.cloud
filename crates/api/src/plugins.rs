@@ -14,6 +14,7 @@ pub enum PluginRuntime {
     Wasm,
     Http,
     Builtin,
+    Component,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

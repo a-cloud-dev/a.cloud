@@ -1,0 +1,286 @@
+use acloud_api::{
+    ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEngineView,
+    ComponentGrantView, ComponentHistoryView, ComponentImportView, ComponentProviderView,
+    ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
+    ComponentVersionView,
+};
+use acloud_core::Cloud;
+use acloud_core::plugins::{
+    ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
+    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers,
+};
+use serde_json::Value;
+
+use crate::http::handlers::admin_component_views as views;
+use crate::http::{Failure, Result};
+use crate::services::component_runtime::{ComponentRuntime, RuntimeFailure};
+
+const KEY_HEX_LENGTH: usize = 64;
+
+#[laravel::query]
+pub(crate) struct StoreQuery {
+    pub(crate) select: Option<String>,
+}
+
+pub(super) async fn build(
+    cloud: &Cloud,
+    runtime: &ComponentRuntime,
+    select: Option<&str>,
+) -> Result<ComponentEngineView> {
+    let plugins = &cloud.plugins;
+    let (inventory, registries, grants, approvals, trusted) = tokio::try_join!(
+        plugins.component_inventory(),
+        plugins.list_registries(),
+        plugins.component_grants(DEFAULT_COMPONENT_SCOPE),
+        plugins.component_approvals(DEFAULT_COMPONENT_SCOPE),
+        plugins.trusted_component_authorities(),
+    )?;
+    let review = match select.filter(|select| !select.is_empty()) {
+        Some(select) => Some(review(cloud, &inventory, &approvals, selection(select)?).await?),
+        None => None,
+    };
+    Ok(ComponentEngineView {
+        runtime: status(runtime).await?,
+        versions: inventory
+            .iter()
+            .map(|component| version(component, &registries))
+            .collect(),
+        sources: sources(&registries, &trusted),
+        grants: grants
+            .into_iter()
+            .map(|grant| ComponentGrantView {
+                plugin: grant.plugin,
+                capability: grant.capability,
+                resource: Some(grant.resource).filter(|resource| !resource.is_empty()),
+            })
+            .collect(),
+        approvals: approvals.into_iter().map(approval).collect(),
+        history: history(cloud).await?,
+        review,
+    })
+}
+
+async fn status(runtime: &ComponentRuntime) -> Result<Option<ComponentRuntimeView>> {
+    let flight = match runtime.flight().await {
+        Ok(flight) => flight,
+        Err(RuntimeFailure::Stopped) => return Ok(None),
+        Err(error) => return Err(views::runtime_failure(error)),
+    };
+    let status = flight.status().await.map_err(views::runtime_failure)?;
+    Ok(Some(views::status(status)))
+}
+
+async fn history(cloud: &Cloud) -> Result<Vec<ComponentHistoryView>> {
+    let plugins = &cloud.plugins;
+    let times = plugins
+        .component_generation_times(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    let mut numbers = plugins
+        .component_generation_numbers(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    numbers.sort_unstable_by(|a, b| b.cmp(a));
+    let mut history = Vec::with_capacity(numbers.len());
+    for number in numbers {
+        let found = plugins
+            .component_generation(DEFAULT_COMPONENT_SCOPE, number)
+            .await?;
+        let Some(found) = found else { continue };
+        let created_at = times
+            .iter()
+            .find(|(generation, _)| *generation == number)
+            .map_or(0, |(_, at)| *at);
+        let view = views::generation(found);
+        history.push(ComponentHistoryView {
+            generation: view.generation,
+            rollback_of: view.rollback_of,
+            created_at,
+            order: view.order,
+            edges: view.edges,
+        });
+    }
+    Ok(history)
+}
+
+fn selection(select: &str) -> Result<Vec<ArtifactRef>> {
+    let chosen: Option<Vec<ArtifactRef>> = select
+        .split(',')
+        .map(|item| {
+            item.split_once(':')
+                .map(|(plugin, digest)| ArtifactRef::new(plugin, digest))
+        })
+        .collect();
+    chosen
+        .filter(|chosen| chosen.len() <= MAX_COMPONENT_NODES)
+        .ok_or_else(|| Failure::invalid("select", "expected plugin:digest pairs"))
+}
+
+async fn review(
+    cloud: &Cloud,
+    inventory: &[InstalledComponent],
+    approvals: &[ComponentEdge],
+    selected: Vec<ArtifactRef>,
+) -> Result<ComponentReviewView> {
+    let chosen: Vec<&InstalledComponent> = inventory
+        .iter()
+        .filter(|component| selected.iter().any(|wanted| is_artifact(component, wanted)))
+        .collect();
+    let planned = cloud
+        .plugins
+        .plan_component_generation(DEFAULT_COMPONENT_SCOPE, &selected)
+        .await;
+    let (plan, problem) = match planned {
+        Ok(plan) => (Some(views::plan(plan)), None),
+        Err(ComponentError::Core(error)) => return Err(error.into()),
+        Err(refused) => (None, Some(refused.to_string())),
+    };
+    Ok(ComponentReviewView {
+        bindings: bindings(&chosen, approvals),
+        selection: selected
+            .into_iter()
+            .map(|artifact| ComponentArtifactView {
+                plugin: artifact.plugin,
+                digest: artifact.digest,
+            })
+            .collect(),
+        plan,
+        problem,
+    })
+}
+
+fn is_artifact(component: &InstalledComponent, wanted: &ArtifactRef) -> bool {
+    component.plugin == wanted.plugin && component.digest == wanted.digest
+}
+
+fn bindings(
+    chosen: &[&InstalledComponent],
+    approvals: &[ComponentEdge],
+) -> Vec<ComponentBindingView> {
+    chosen
+        .iter()
+        .flat_map(|consumer| {
+            consumer.imports.iter().map(move |import| {
+                let providers = chosen
+                    .iter()
+                    .filter(|provider| provider.plugin != consumer.plugin)
+                    .filter(|provider| {
+                        provider
+                            .exports
+                            .iter()
+                            .any(|export| component_interface_offers(&import.interface, export))
+                    })
+                    .map(|provider| provider_view(consumer, &import.interface, provider, approvals))
+                    .collect();
+                ComponentBindingView {
+                    consumer: consumer.plugin.clone(),
+                    consumer_digest: consumer.digest.clone(),
+                    interface: import.interface.clone(),
+                    required: import.required,
+                    providers,
+                }
+            })
+        })
+        .collect()
+}
+
+fn provider_view(
+    consumer: &InstalledComponent,
+    interface: &str,
+    provider: &InstalledComponent,
+    approvals: &[ComponentEdge],
+) -> ComponentProviderView {
+    let approved = approvals.iter().any(|edge| {
+        edge.consumer == consumer.plugin
+            && edge.consumer_digest == consumer.digest
+            && edge.interface == interface
+            && edge.provider == provider.plugin
+            && edge.provider_digest == provider.digest
+    });
+    ComponentProviderView {
+        plugin: provider.plugin.clone(),
+        digest: provider.digest.clone(),
+        version: provider.version.clone(),
+        approved,
+    }
+}
+
+fn version(component: &InstalledComponent, registries: &[PluginRegistry]) -> ComponentVersionView {
+    let manifest = &component.manifest;
+    let name = manifest
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(&component.plugin);
+    ComponentVersionView {
+        plugin: component.plugin.clone(),
+        name: name.to_owned(),
+        version: component.version.clone(),
+        digest: component.digest.clone(),
+        authority: component.authority.clone(),
+        source: component.registry_id.as_ref().map(|id| {
+            registries
+                .iter()
+                .find(|registry| registry.id == *id)
+                .map_or_else(|| id.clone(), |registry| registry.name.clone())
+        }),
+        trusted: component.is_authority_trusted,
+        enabled: component.is_enabled,
+        imports: component
+            .imports
+            .iter()
+            .map(|import| ComponentImportView {
+                interface: import.interface.clone(),
+                required: import.required,
+            })
+            .collect(),
+        exports: component.exports.clone(),
+        requests: requests(manifest),
+    }
+}
+
+fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
+    let listed = |key: &str| {
+        manifest
+            .pointer(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+    };
+    listed("/capabilities/scopes")
+        .map(|capability| ComponentRequestView {
+            capability: capability.to_owned(),
+            resource: None,
+        })
+        .chain(
+            listed("/capabilities/http").map(|host| ComponentRequestView {
+                capability: "http".to_owned(),
+                resource: Some(host.to_owned()),
+            }),
+        )
+        .collect()
+}
+
+fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSourceView> {
+    registries
+        .iter()
+        .filter(|registry| registry.enabled)
+        .filter_map(|registry| {
+            let key = registry.public_key_ed25519.trim().to_ascii_lowercase();
+            (key.len() == KEY_HEX_LENGTH).then(|| ComponentSourceView {
+                registry: registry.id.clone(),
+                name: registry.name.clone(),
+                trusted: trusted.contains(&key),
+                key,
+            })
+        })
+        .collect()
+}
+
+fn approval(edge: ComponentEdge) -> ComponentApprovalView {
+    ComponentApprovalView {
+        consumer: edge.consumer,
+        consumer_digest: edge.consumer_digest,
+        interface: edge.interface,
+        provider: edge.provider,
+        provider_digest: edge.provider_digest,
+    }
+}

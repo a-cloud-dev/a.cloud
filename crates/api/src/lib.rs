@@ -106,8 +106,11 @@ pub use collection_sharing::{
     UpdateCollectionShare, export_dav_types,
 };
 pub use components::{
-    ComponentArtifactView, ComponentEdgeView, ComponentGenerationView, ComponentPlanView,
-    ComponentRuntimeView, export_component_types,
+    ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
+    ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
+    ComponentImportView, ComponentPlanView, ComponentProviderView, ComponentRequestView,
+    ComponentReviewView, ComponentRuntimeView, ComponentSourceView, ComponentVersionView,
+    export_component_types,
 };
 pub use contacts::{
     Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,

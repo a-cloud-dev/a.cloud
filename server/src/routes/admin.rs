@@ -29,7 +29,6 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(administration_system);
-    #[cfg(feature = "component-runtime")]
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
@@ -146,7 +145,6 @@ fn administration_system(route: &mut Router) {
     route.post("/search/backfill", admin_search::backfill);
 }
 
-#[cfg(feature = "component-runtime")]
 fn component_routes(route: &mut Router) {
     use crate::http::handlers::admin_components as components;
 
@@ -159,16 +157,12 @@ fn component_routes(route: &mut Router) {
     route
         .put("/plugins/{id}/component-desired", components::desired_state)
         .middleware(LimitBody::bytes(4 * 1024));
-    route.get("/plugins/components", components::status);
     route
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));
     route
         .put("/plugins/components/grants", components::grant)
         .middleware(LimitBody::bytes(4 * 1024));
-    route
-        .post("/plugins/components/plan", components::plan)
-        .middleware(LimitBody::bytes(64 * 1024));
     route
         .post("/plugins/components/activate", components::activate)
         .middleware(LimitBody::bytes(64 * 1024));

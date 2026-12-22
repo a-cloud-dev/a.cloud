@@ -1,5 +1,3 @@
-#![cfg(feature = "component-preview")]
-
 use std::error::Error;
 
 use acloud_plugins::{

@@ -45,9 +45,6 @@ impl Serve {
             server::serve(listener, router, options, termination()).await?;
             Ok(0)
         };
-        #[cfg(not(feature = "component-runtime"))]
-        return serve.await;
-        #[cfg(feature = "component-runtime")]
         app.resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await
             .run(app, serve)

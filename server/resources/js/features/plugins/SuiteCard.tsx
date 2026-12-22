@@ -17,9 +17,10 @@ type Props = {
   onConfigure: (pluginId: string) => void
   onRemove: (item: PluginCatalogItemView) => void
   onPreview: (item: PluginCatalogItemView) => void
+  onManage?: () => void
 }
 
-export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview }: Props) {
+export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview, onManage }: Props) {
   const t = useT()
   const managed = item.builtin ? collection : item
   const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
@@ -54,6 +55,10 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
         <div className="flex flex-wrap items-center justify-between gap-2">
           {item.builtin && !isFirstParty ? (
             <StatusChip tone="neutral" label={t('admin.store.builtin')} />
+          ) : item.runtime === 'component' ? (
+            <Button variant="outlined" compact onClick={onManage}>
+              {t('admin.engine.manage')}
+            </Button>
           ) : (
             <Switch
               label={t('admin.sso.enabled')}

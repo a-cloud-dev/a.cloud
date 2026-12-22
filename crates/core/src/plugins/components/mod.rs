@@ -6,6 +6,7 @@ mod error;
 mod generations;
 mod grants;
 mod interface;
+mod inventory;
 mod live;
 mod resolve;
 mod serving;
@@ -15,6 +16,7 @@ pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{ComponentGrant, SERVICE_IDENTITY_CAPABILITY};
+pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
 pub use live::{ComponentHop, LiveComponent};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,

@@ -105,7 +105,7 @@ async fn a_disabled_plugin_is_not_called() {
         .admin_send("PUT", &desired, json!({ "enabled": false }))
         .await;
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 302, "{body}");
     let (status, body) = world.call("lamp").await;
     assert!(matches!(status, 403 | 503), "{status} {body}");
 }

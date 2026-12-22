@@ -1,5 +1,6 @@
 import { enAccount } from './account'
 import { enAdmin } from './admin'
+import { enAdminEngine } from './adminEngine'
 import { enAdminPlatform } from './adminPlatform'
 import { enApps } from './apps'
 import { enConnect } from './connect'
@@ -25,6 +26,7 @@ export const en = {
   ...enShell,
   ...enConnect,
   ...enAdmin,
+  ...enAdminEngine,
   ...enAdminPlatform,
   ...enAccount,
   ...enEditor,

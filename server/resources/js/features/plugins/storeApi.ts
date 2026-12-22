@@ -15,7 +15,6 @@ export const storeApi = {
   install: (item: PluginCatalogItemView) =>
     call<PluginCatalogItemView>('post', `/admin/store/${encodeURIComponent(item.id)}/install`, {
       registryId: item.registryId,
-      minZoneId: item.minZone,
-      grantedScopes: item.scopes,
+      ...(item.runtime === 'component' ? {} : { minZoneId: item.minZone, grantedScopes: item.scopes }),
     }),
 }

@@ -16,14 +16,14 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::{Value, json};
 
-#[cfg(feature = "component-runtime")]
-use crate::http::handlers::admin_store_components;
 use crate::http::handlers::admin_store_views::{
     build_detail_view, build_store_view, builtin_views, installed_view,
 };
+use crate::http::handlers::{admin_component_engine, admin_store_components};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::identity::vault;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
 
 #[laravel::input]
@@ -77,13 +77,16 @@ pub(super) fn map_plugin_error(error: PluginError) -> Failure {
     }
 }
 
-pub async fn index(
+pub(crate) async fn index(
     Authenticated(_account): Authenticated<Account>,
+    Query(query): Query<admin_component_engine::StoreQuery>,
     cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
     Extension(resolved): Extension<ResolvedZone>,
 ) -> Result<Page> {
     let store = build_store_view(&cloud, &resolved.snapshot, &resolved.trust).await?;
-    Ok(inertia::render("admin/Store", props! { store }))
+    let engine = admin_component_engine::build(&cloud, &runtime, query.select.as_deref()).await?;
+    Ok(inertia::render("admin/Store", props! { store, engine }))
 }
 
 pub async fn show(
@@ -111,7 +114,6 @@ pub async fn install(
     let registries = cloud.plugins.list_registries().await?;
     let (reg, entry) = find_registry_entry(&registries, &id, input.registry_id.as_deref())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    #[cfg(feature = "component-runtime")]
     let component_authority = admin_store_components::install_authority(
         &cloud,
         reg,
@@ -124,7 +126,6 @@ pub async fn install(
         .download_package(&entry.download_url)
         .await
         .map_err(map_plugin_error)?;
-    #[cfg(feature = "component-runtime")]
     if let Some(authority) = component_authority {
         let record = crate::services::component_packages::stage_registry_package(
             &cloud,
