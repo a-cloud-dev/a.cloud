@@ -40,5 +40,5 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx'], environment: 'node', testTimeout: 90_000, setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/features/calendar/engine/test-setup.ts'] },
+  test: { fsModuleCache: false, include: ['resources/js/**/*.test.ts', 'resources/js/**/*.test.tsx', 'eslint/**/*.test.ts'], exclude: ['**/node_modules/**', '**/*.wasm.test.ts', '**/*.wasm.test.tsx'], environment: 'node', testTimeout: 90_000, setupFiles: ['resources/js/i18n/test-setup.ts', 'resources/js/features/calendar/engine/test-setup.ts'] },
 })
