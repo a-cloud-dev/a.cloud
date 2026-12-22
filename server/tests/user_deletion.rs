@@ -3,6 +3,8 @@
 mod support;
 
 use acloud_core::Cloud;
+use acloud_core::identity::AuditFilter;
+use acloud_core::users::deletion::Fate;
 use laravel::testing::prelude::*;
 
 async fn leaver_with_a_file(app: &Application, username: &str) -> (i64, i64) {
@@ -116,4 +118,36 @@ async fn files_can_go_to_a_team_folder(app: Application) {
             .await
             .is_ok()
     );
+}
+
+#[laravel::test(app = support::app)]
+async fn erasing_an_account_now_is_recorded_with_the_administrator(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let (leaver, _) = leaver_with_a_file(&app, "leaver").await;
+    let cloud = app.resolve::<Cloud>().await;
+    cloud
+        .users
+        .remove(leaver, Fate::Keep, 30)
+        .await
+        .expect("delete");
+
+    app.delete(format!("/admin/users/{leaver}/purge"))
+        .acting_as(&admin)
+        .from("/admin/users")
+        .await
+        .assert_redirect_back();
+
+    let filter = AuditFilter {
+        action: Some("admin.user.purge".to_owned()),
+        ..AuditFilter::default()
+    };
+    let entries = cloud
+        .identity
+        .audit
+        .search(&filter, 10)
+        .await
+        .expect("audit");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].actor_id, Some(admin.user.id));
+    assert_eq!(entries[0].object_label, "leaver");
 }

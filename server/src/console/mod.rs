@@ -11,6 +11,7 @@ mod search_backfill;
 mod search_work;
 mod serve;
 mod sweep;
+mod unreachable;
 
 use laravel::console::Commands;
 

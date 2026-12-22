@@ -3622,6 +3622,29 @@ route = "/office/{id}"
 control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
 
 [[feature]]
+id = "files.sweep-unreachable"
+area = "files"
+title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, folded edit operations, and erases deleted accounts when the shown period ends"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
+  "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
+  "server/tests/sweep.rs::the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits",
+  "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
+  "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
+  "crates/core/tests/it/user_deletion.rs::an_account_restored_after_it_was_selected_is_not_erased",
+  "crates/core/tests/it/user_deletion.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
+  "crates/core/tests/it/user_deletion.rs::no_retention_value_shortens_the_period_below_one_day",
+  "crates/core/tests/it/user_deletion.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
+  "server/tests/user_deletion.rs::erasing_an_account_now_is_recorded_with_the_administrator",
+]
+[feature.ui]
+route = "/admin/users"
+control = "Deleted accounts show the date they are erased on"
+
+[[feature]]
 id = "plugins.tex-projects"
 area = "plugins"
 title = "Multi-file LaTeX projects stored under Drive/TeX with publication templates, file tree management (add, rename/move, delete), and Overleaf-style compilation"

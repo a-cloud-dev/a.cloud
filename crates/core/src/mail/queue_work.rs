@@ -154,12 +154,19 @@ impl Mail {
     }
 
     pub async fn purge_finished(&self, older_than: i64) -> Result<u64> {
+        crate::batches::drain(|| self.purge_finished_batch(older_than)).await
+    }
+
+    async fn purge_finished_batch(&self, older_than: i64) -> Result<u64> {
         let done = sqlx::query(
-            "DELETE FROM mail_queue WHERE finished_at IS NOT NULL AND finished_at < $1 \
-               AND (NOT dsn_needed OR dsn_sent_at IS NOT NULL \
-                    OR NOT EXISTS (SELECT 1 FROM mail_queue_recipients r WHERE r.queue_id = mail_queue.id AND r.status = 'failed'))",
+            "DELETE FROM mail_queue WHERE id IN ( \
+               SELECT q.id FROM mail_queue q WHERE q.finished_at IS NOT NULL AND q.finished_at < $1 \
+                 AND (NOT q.dsn_needed OR q.dsn_sent_at IS NOT NULL \
+                      OR NOT EXISTS (SELECT 1 FROM mail_queue_recipients r WHERE r.queue_id = q.id AND r.status = 'failed')) \
+               ORDER BY q.id LIMIT $2 FOR UPDATE SKIP LOCKED)",
         )
         .bind(older_than)
+        .bind(crate::batches::BATCH)
         .execute(&self.db)
         .await?;
         Ok(done.rows_affected())

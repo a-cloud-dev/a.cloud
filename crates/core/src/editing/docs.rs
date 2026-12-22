@@ -227,17 +227,24 @@ impl Editing {
         Ok(())
     }
 
-    pub async fn sweep(&self) -> Result<u64> {
+    async fn sweep_ops(&self) -> Result<u64> {
         let cutoff = unix_now() - self.limits.retention_seconds;
-        let ops = sqlx::query(
-            "DELETE FROM editing_ops o USING editing_docs d
-             WHERE o.file_id = d.file_id AND o.epoch = d.epoch AND o.seq <= d.base_seq
-               AND o.created_at < $1",
+        Ok(sqlx::query(
+            "DELETE FROM editing_ops WHERE ctid IN (
+               SELECT o.ctid FROM editing_ops o JOIN editing_docs d
+                 ON o.file_id = d.file_id AND o.epoch = d.epoch AND o.seq <= d.base_seq
+               WHERE o.created_at < $1
+               LIMIT $2)",
         )
         .bind(cutoff)
+        .bind(crate::batches::BATCH)
         .execute(&self.db)
         .await?
-        .rows_affected();
+        .rows_affected())
+    }
+
+    pub async fn sweep(&self) -> Result<u64> {
+        let ops = crate::batches::drain(|| self.sweep_ops()).await?;
         sqlx::query("DELETE FROM editing_presence WHERE seen_at < $1")
             .bind(unix_now() - self.limits.presence_expiry_seconds * 4)
             .execute(&self.db)

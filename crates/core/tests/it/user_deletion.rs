@@ -3,6 +3,7 @@ use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::teams::EDITOR;
 use acloud_core::users::deletion::{Fate, Outcome};
+use acloud_core::users::expiry::expiry_cutoff;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -220,7 +221,7 @@ async fn keeping_the_account_hides_it_and_restores_everything_within_the_period(
         w.cloud.users.delete(leaver.id).await,
         Err(Error::Invalid { .. })
     ));
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap(), 0);
+    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 0);
 
     w.cloud.users.restore(leaver.id).await.unwrap();
 
@@ -247,7 +248,7 @@ async fn kept_accounts_are_erased_only_after_the_period(db: PgPool) {
         .await
         .unwrap();
 
-    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap(), 1);
+    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 1);
 
     assert!(matches!(
         w.cloud.users.find(leaver.id).await,
@@ -286,4 +287,102 @@ async fn nobody_loses_files_by_the_plain_delete_and_the_last_admin_stays(db: PgP
         Err(Error::Invalid { .. })
     ));
     assert!(w.cloud.users.deleted().await.unwrap().is_empty());
+}
+
+const HOUR: i64 = 3600;
+
+async fn deleted_for(w: &World, name: &str, seconds: i64) -> i64 {
+    let id = user(w, name).await;
+    w.cloud.users.remove(id, Fate::Keep, 30).await.unwrap();
+    sqlx::query("UPDATE users SET deleted_at = deleted_at - $2 WHERE id = $1")
+        .bind(id)
+        .bind(seconds)
+        .execute(&w.db)
+        .await
+        .unwrap();
+    id
+}
+
+async fn purge_entries(w: &World) -> Vec<(Option<i64>, String, String)> {
+    sqlx::query_as(
+        "SELECT actor_id, object_label, details->>'reason' FROM audit_events \
+         WHERE action = 'admin.user.purge' ORDER BY id",
+    )
+    .fetch_all(&w.db)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn an_account_restored_after_it_was_selected_is_not_erased(db: PgPool) {
+    let w = world(db);
+    admin(&w).await;
+    let back = deleted_for(&w, "back", 31 * 24 * HOUR).await;
+    let cutoff = expiry_cutoff(30);
+    assert_eq!(w.cloud.users.expired(cutoff).await.unwrap(), [back]);
+
+    w.cloud.users.restore(back).await.unwrap();
+
+    assert!(matches!(
+        w.cloud.users.erase_expired(back, cutoff).await,
+        Err(Error::NotFound)
+    ));
+    assert!(matches!(
+        w.cloud.users.purge(back).await,
+        Err(Error::NotFound)
+    ));
+    assert!(w.cloud.users.find(back).await.is_ok());
+    assert!(purge_entries(&w).await.is_empty());
+}
+
+#[sqlx::test]
+async fn an_account_deleted_again_after_it_was_selected_waits_for_a_new_period(db: PgPool) {
+    let w = world(db);
+    admin(&w).await;
+    let back = deleted_for(&w, "back", 31 * 24 * HOUR).await;
+    let cutoff = expiry_cutoff(30);
+    w.cloud.users.restore(back).await.unwrap();
+    w.cloud.users.remove(back, Fate::Keep, 30).await.unwrap();
+
+    assert!(matches!(
+        w.cloud.users.erase_expired(back, cutoff).await,
+        Err(Error::NotFound)
+    ));
+}
+
+#[sqlx::test]
+async fn no_retention_value_shortens_the_period_below_one_day(db: PgPool) {
+    let w = world(db);
+    admin(&w).await;
+    let young = deleted_for(&w, "young", 23 * HOUR).await;
+
+    for days in [i64::MIN, -1, 0, 1, i64::MAX] {
+        let purged = w.cloud.users.purge_expired(days).await.unwrap();
+        assert_eq!(purged.erased, 0, "{days}");
+    }
+    assert!(w.cloud.users.find(young).await.is_ok());
+
+    let old = deleted_for(&w, "old", 25 * HOUR).await;
+    assert_eq!(w.cloud.users.purge_expired(0).await.unwrap().erased, 1);
+    assert!(w.cloud.users.find(old).await.is_err());
+    assert!(w.cloud.users.find(young).await.is_ok());
+}
+
+#[sqlx::test]
+async fn each_account_erased_at_the_end_of_the_period_is_recorded(db: PgPool) {
+    let w = world(db);
+    admin(&w).await;
+    deleted_for(&w, "first", 32 * 24 * HOUR).await;
+    deleted_for(&w, "second", 31 * 24 * HOUR).await;
+
+    assert_eq!(w.cloud.users.purge_expired(30).await.unwrap().erased, 2);
+
+    let reason = "retention period ended".to_owned();
+    assert_eq!(
+        purge_entries(&w).await,
+        [
+            (None, "first".to_owned(), reason.clone()),
+            (None, "second".to_owned(), reason),
+        ]
+    );
 }
