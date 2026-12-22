@@ -53,7 +53,6 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.kind.event': 'Termine',
   'shell.kind.contact': 'Kontakte',
   'shell.kind.person': 'Personen',
-  'shell.kind.plugin': 'Plugins',
   'shell.palette.showAll': 'Alle Ergebnisse für „{q}“ anzeigen',
   'search.page.title': 'Suche',
   'search.page.count': '{count} Ergebnisse in {ms} ms',

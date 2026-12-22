@@ -91,7 +91,7 @@ async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPo
     sqlx::query(
         "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
                               installed_at, updated_at)
-         VALUES ('notes', '1.0.0', 'wasm', '{}', true, 'active', 1, 1)",
+         VALUES ('notes', '1.0.0', 'builtin', '{}', true, 'active', 1, 1)",
     )
     .execute(&db)
     .await?;

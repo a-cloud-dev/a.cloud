@@ -1,6 +1,3 @@
-ALTER TABLE plugins DROP CONSTRAINT plugins_runtime_check;
-ALTER TABLE plugins ADD CONSTRAINT plugins_runtime_check
-    CHECK (runtime IN ('wasm', 'http', 'builtin', 'component'));
 ALTER TABLE plugins ADD COLUMN component_generation bigint NOT NULL DEFAULT 0;
 
 CREATE FUNCTION guard_component_identity() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -16,7 +16,6 @@ pub const fn kind(kind: Kind) -> SearchKind {
         Kind::Event => SearchKind::Event,
         Kind::Contact => SearchKind::Contact,
         Kind::Person => SearchKind::Person,
-        Kind::Plugin => SearchKind::Plugin,
     }
 }
 
@@ -55,7 +54,6 @@ fn open(hit: &Hit) -> String {
         (_, Kind::Wiki) => format!("/wiki/pages/{}", hit.id),
         (_, Kind::Event) => "/calendar".to_owned(),
         (_, Kind::Contact | Kind::Person) => format!("/contacts?q={title}"),
-        (_, Kind::Plugin) => hit.path.clone(),
         (_, Kind::Mail) => format!("/mail/search?q={title}"),
         (_, Kind::File | Kind::Issue) => "/home".to_owned(),
     }

@@ -20,7 +20,7 @@ const fn app_of(kind: Kind) -> Option<&'static str> {
         Kind::Chat => Some("chat"),
         Kind::Event => Some("calendar"),
         Kind::Contact => Some("contacts"),
-        Kind::File | Kind::Person | Kind::Plugin => None,
+        Kind::File | Kind::Person => None,
     }
 }
 

@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS plugins (
     id TEXT PRIMARY KEY,
     version TEXT NOT NULL,
     source_registry_id TEXT REFERENCES plugin_registries(id) ON DELETE SET NULL,
-    runtime TEXT NOT NULL CHECK (runtime IN ('wasm', 'http', 'builtin')),
+    runtime TEXT NOT NULL CHECK (runtime IN ('builtin', 'component')),
     manifest_json JSONB NOT NULL,
     package_blob_hash TEXT NOT NULL DEFAULT '',
     package_sha256 TEXT NOT NULL DEFAULT '',

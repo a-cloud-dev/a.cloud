@@ -54,7 +54,7 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
                 subtitle: (!hit.path.is_empty()).then_some(hit.path.clone()),
                 status: None,
                 tone: None,
-                href: Some(hit_href(hit.kind, hit.id, &hit.path)),
+                href: Some(hit_href(hit.kind, hit.id)),
                 meta: Vec::new(),
                 actions: Vec::new(),
             }));
@@ -68,7 +68,7 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
     })
 }
 
-fn hit_href(kind: Kind, id: i64, path: &str) -> String {
+fn hit_href(kind: Kind, id: i64) -> String {
     match kind {
         Kind::File => format!("/files?select={id}"),
         Kind::Wiki => format!("/wiki/pages/{id}"),
@@ -77,7 +77,6 @@ fn hit_href(kind: Kind, id: i64, path: &str) -> String {
         Kind::Chat => format!("/chat/hit/{id}"),
         Kind::Event => "/calendar".to_owned(),
         Kind::Contact | Kind::Person => "/contacts".to_owned(),
-        Kind::Plugin => path.to_owned(),
     }
 }
 

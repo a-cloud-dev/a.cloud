@@ -153,7 +153,6 @@ pub const fn app_for_search_kind(kind: Kind) -> &'static str {
         Kind::Chat => "chat",
         Kind::Event => "calendar",
         Kind::Contact | Kind::Person => "contacts",
-        Kind::Plugin => "plugins",
     }
 }
 
@@ -161,16 +160,9 @@ pub fn allowed_search_kinds(snapshot: &ZoneSnapshot, trust: &TrustContext) -> Ve
     Kind::ALL
         .into_iter()
         .filter(|kind| {
-            *kind == Kind::Plugin
-                || decide(snapshot, trust, TargetKind::App, app_for_search_kind(*kind)).is_allowed()
+            decide(snapshot, trust, TargetKind::App, app_for_search_kind(*kind)).is_allowed()
         })
         .collect()
-}
-
-pub fn plugin_id_from_path(path: &str) -> Option<&str> {
-    let rest = path.strip_prefix("/apps/")?;
-    let id = rest.split('/').next()?;
-    (!id.is_empty()).then_some(id)
 }
 
 #[cfg(test)]
