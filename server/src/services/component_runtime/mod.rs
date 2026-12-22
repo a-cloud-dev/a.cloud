@@ -11,12 +11,15 @@ mod failure;
 mod flight;
 mod generations;
 mod headers;
+mod install;
 mod wire;
 
+pub(crate) use authority::PROVIDER_OFF;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
+pub(crate) use install::{AppInstall, Code};
 pub(crate) use wire::{HttpReply, HttpRequest};
 
 type StopResult = Result<(), Arc<str>>;

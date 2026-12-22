@@ -78,28 +78,7 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<()> {
         let mut tx = self.db.begin().await?;
-        let found: Option<bool> = sqlx::query_scalar(
-            "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR UPDATE",
-        )
-        .bind(plugin)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let was_enabled = found.ok_or(crate::Error::NotFound)?;
-        sqlx::query("UPDATE plugins SET enabled = $2, status = $3, updated_at = $4 WHERE id = $1")
-            .bind(plugin)
-            .bind(desired)
-            .bind(if desired { "active" } else { "disabled" })
-            .bind(unix_now())
-            .execute(&mut *tx)
-            .await?;
-        if was_enabled != desired {
-            let action = if desired {
-                "component.enable"
-            } else {
-                "component.disable"
-            };
-            record(&mut tx, actor, action, plugin, json!({})).await?;
-        }
+        set_desired_on(&mut tx, plugin, desired, actor).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -118,36 +97,77 @@ impl Plugins {
         staging: &ComponentStaging<'_>,
     ) -> std::result::Result<bool, ComponentError> {
         check_interfaces(staging)?;
-        let artifact = staging.artifact;
         let mut tx = self.db.begin().await?;
-        sqlx::query(LOCK_BLOB)
-            .bind(artifact.blob_hash)
-            .fetch_one(&mut *tx)
-            .await?;
-        if !insert_identity(&mut tx, staging).await?
-            || !claim_publisher(&mut tx, artifact).await?
-            || !insert_artifact(&mut tx, staging).await?
-        {
+        if !stage_on(&mut tx, staging).await? {
             tx.rollback().await?;
             return Ok(false);
         }
-        insert_interfaces(&mut tx, staging).await?;
-        let details = json!({
-            "version": artifact.version,
-            "digest": artifact.digest,
-            "authority": artifact.authority,
-        });
-        record(
-            &mut tx,
-            staging.actor,
-            "component.stage",
-            artifact.plugin_id,
-            details,
-        )
-        .await?;
         tx.commit().await?;
         Ok(true)
     }
+}
+
+pub(super) async fn stage_on(
+    tx: &mut PgConnection,
+    staging: &ComponentStaging<'_>,
+) -> std::result::Result<bool, ComponentError> {
+    let artifact = staging.artifact;
+    sqlx::query(LOCK_BLOB)
+        .bind(artifact.blob_hash)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !insert_identity(tx, staging).await?
+        || !claim_publisher(tx, artifact).await?
+        || !insert_artifact(tx, staging).await?
+    {
+        return Ok(false);
+    }
+    insert_interfaces(tx, staging).await?;
+    let details = json!({
+        "version": artifact.version,
+        "digest": artifact.digest,
+        "authority": artifact.authority,
+    });
+    record(
+        tx,
+        staging.actor,
+        "component.stage",
+        artifact.plugin_id,
+        details,
+    )
+    .await?;
+    Ok(true)
+}
+
+pub(super) async fn set_desired_on(
+    tx: &mut PgConnection,
+    plugin: &str,
+    desired: bool,
+    actor: Option<i64>,
+) -> Result<()> {
+    let found: Option<bool> = sqlx::query_scalar(
+        "SELECT enabled FROM plugins WHERE id = $1 AND runtime = 'component' FOR UPDATE",
+    )
+    .bind(plugin)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let was_enabled = found.ok_or(crate::Error::NotFound)?;
+    sqlx::query("UPDATE plugins SET enabled = $2, status = $3, updated_at = $4 WHERE id = $1")
+        .bind(plugin)
+        .bind(desired)
+        .bind(if desired { "active" } else { "disabled" })
+        .bind(unix_now())
+        .execute(&mut *tx)
+        .await?;
+    if was_enabled != desired {
+        let action = if desired {
+            "component.enable"
+        } else {
+            "component.disable"
+        };
+        record(tx, actor, action, plugin, json!({})).await?;
+    }
+    Ok(())
 }
 
 async fn change_trust(

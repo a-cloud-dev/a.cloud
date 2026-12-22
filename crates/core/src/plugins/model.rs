@@ -11,6 +11,28 @@ pub struct PluginRegistry {
     pub etag: String,
     pub cached_index_json: Value,
     pub synced_at: Option<i64>,
+    pub sync_error: String,
+}
+
+impl PluginRegistry {
+    pub fn needs_key(&self) -> bool {
+        !is_registry_key(&self.public_key_ed25519)
+    }
+}
+
+pub fn is_registry_key(candidate: &str) -> bool {
+    let candidate = candidate.trim();
+    candidate.len() == 64 && candidate.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, FromRow)]
+pub struct PluginArtwork {
+    pub app: String,
+    pub path: String,
+    pub sha256: String,
+    pub blob_hash: String,
+    pub media_type: String,
+    pub size: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, FromRow)]

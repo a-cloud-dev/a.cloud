@@ -5,7 +5,7 @@ use acloud_api::{
 use acloud_core::plugins::{ArtifactRef, BoundEdge, ComponentError, ComponentPlan, Generation};
 
 use crate::http::Failure;
-use crate::services::component_runtime::{RuntimeFailure, Status};
+use crate::services::component_runtime::{PROVIDER_OFF, RuntimeFailure, Status};
 
 pub(super) fn plan(plan: ComponentPlan) -> ComponentPlanView {
     ComponentPlanView {
@@ -63,7 +63,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
     match error {
         ComponentError::Resolve(problem) => Failure::invalid("generation", problem.to_string()),
         ComponentError::Conflict { .. } => Failure::invalid("revision", "conflict"),
-        foreign @ ComponentError::ForeignPublisher { .. } => {
+        foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused) => {
             Failure::from(laravel::abort_with(409, foreign.to_string()))
         }
         unknown @ (ComponentError::UnknownArtifact { .. }
@@ -90,6 +90,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             tracing::error!(%error, "cannot prepare a component generation");
             return Failure::invalid("generation", "cannot be prepared");
         }
+        RuntimeFailure::Call(Engine::Denied(ref reason)) if reason == PROVIDER_OFF => 503,
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
         RuntimeFailure::Call(Engine::Deadline) => 504,
         RuntimeFailure::Call(

@@ -14,6 +14,10 @@ export type AddressBookRights = { mayRead: boolean, mayWrite: boolean, mayAdmin:
 
 export type AddressBookView = { id: string, name: string, isDefault: boolean, owner: string | null, rights: AddressBookRights, };
 
+export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, };
+
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, settings: Array<PluginConfigFieldView>, values: { [key in string]: string }, minZone: string | null, zones: Array<NetworkZoneView>, permissions: Array<StorePermissionView>, versions: Array<AdminAppVersionView>, revision: number, };
+
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
 
 export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
@@ -89,6 +93,8 @@ export type AlertOffset = { minutesBefore: number, };
 export type ApiError = { code: string, message: string, field: string | null, };
 
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
+
+export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, turnOn: boolean, };
 
 export type AttachRequest = { nodeId: number, };
 
@@ -522,6 +528,8 @@ export type ImportUsersRequest = { csv: string, dryRun: boolean, allOrNothing: b
 
 export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, };
 
+export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, turnOn: boolean, };
+
 export type InstallPluginRequest = { registryId: string | null, minZoneId: string | null, grantedScopes: Array<string>, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, disabledApps: Array<string>, };
@@ -808,7 +816,7 @@ export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
 
 export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
 
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
 export type PluginRuntime = "wasm" | "http" | "builtin" | "component";
 
@@ -1011,6 +1019,32 @@ export type StartSprintRequest = { name?: string, goal: string, startsAt: number
 export type StorageSummaryView = { used: number, trashed: number, diskFree: number | null, diskTotal: number | null, top: Array<StorageUserView>, nearQuota: Array<StorageUserView>, };
 
 export type StorageUserView = { id: number, username: string, displayName: string, used: number, trashed: number, quota: number | null, };
+
+export type StoreAppState = "available" | "installed" | "update";
+
+export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
+
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, isBuiltin: boolean, openUrl: string | null, };
+
+export type StoreChoice = { interface: string, provider: string, };
+
+export type StoreChoiceView = { interface: string, required: boolean, candidates: Array<StoreConnectionView>, };
+
+export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, };
+
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+
+export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
+
+export type StorePermission = { capability: string, resource: string | null, };
+
+export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, };
+
+export type StorePictureView = { url: string, alt: string, };
+
+export type StoreReleaseView = { version: string, date: string, entries: Array<string>, };
+
+export type StoreSection = "discover" | "installed" | "updates";
 
 export type SubmitOp = { clientOpId: string, baseSeq: number, command: string, params: unknown, };
 

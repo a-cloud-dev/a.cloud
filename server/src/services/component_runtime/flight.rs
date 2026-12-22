@@ -6,6 +6,7 @@ use tokio_util::sync::CancellationToken;
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Status, Switch};
+use super::install::AppInstall;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
 
@@ -46,6 +47,16 @@ impl Flight {
     ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
         let flight = self.clone();
         tokio::spawn(async move { flight.engine.switch(switch).await })
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?
+    }
+
+    pub(crate) async fn install(
+        &self,
+        install: AppInstall,
+    ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
+        let flight = self.clone();
+        tokio::spawn(async move { flight.engine.install_app(install).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }

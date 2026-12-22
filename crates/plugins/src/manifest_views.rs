@@ -58,7 +58,7 @@ impl PluginManifest {
     }
 
     pub fn editor_views(&self, access: &ResourceAccess) -> Vec<PluginEditorView> {
-        let icon_url = self.icon.as_deref().map(|path| {
+        let icon_url = self.listing.icon.as_deref().map(|path| {
             format!(
                 "/plugin-assets/{}/{}/{}",
                 self.id,
@@ -111,13 +111,14 @@ impl PluginManifest {
                 path.trim_start_matches('/')
             )
         };
-        let icon_url = self.icon.as_deref().map(asset_url);
+        let icon_url = self.listing.icon.as_deref().map(asset_url);
         let screenshots = self
+            .listing
             .screenshots
             .iter()
-            .map(|path| asset_url(path))
+            .map(|screenshot| asset_url(screenshot.file()))
             .collect();
-        let video_url = self.video.as_deref().map(asset_url);
+        let video_url = self.listing.video.as_deref().map(asset_url);
         let readme_url = self.readme.as_deref().map(asset_url);
         let home_url = self
             .contributes

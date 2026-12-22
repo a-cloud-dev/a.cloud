@@ -6,9 +6,13 @@ use ed25519_dalek::SigningKey;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
+use crate::artwork;
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::package::{build_acpkg, sha256_hex, sign_bytes, verify_and_extract};
+use crate::package::{
+    ExtractedPackage, build_acpkg, declares_component, sha256_hex, sign_bytes, verify_and_extract,
+    verify_component_package,
+};
 use crate::registry::RegistryPackageEntry;
 
 #[derive(Clone, Debug)]
@@ -27,6 +31,8 @@ pub struct SignedRegistryIndex {
     pub generated_at: i64,
     pub public_key_ed25519: String,
     pub packages: Vec<RegistryPackageEntry>,
+    #[serde(default)]
+    pub highlighted: Option<String>,
 }
 
 pub fn generate_keypair_hex() -> Result<(String, String)> {
@@ -151,7 +157,7 @@ pub fn build_signed_registry_index(
     for file in package_files {
         let bytes = fs::read(file)
             .map_err(|e| PluginError::InvalidPackage(format!("read {}: {e}", file.display())))?;
-        let extracted = verify_and_extract(&bytes, None, None)?;
+        let extracted = extract_any(&bytes, signing_key)?;
         let filename = file
             .file_name()
             .and_then(|n| n.to_str())
@@ -181,7 +187,8 @@ pub fn build_signed_registry_index(
             scopes: extracted.manifest.capabilities.scopes,
             http_hosts: extracted.manifest.capabilities.http,
             icon_url: None,
-            screenshots: Vec::new(),
+            artwork: artwork::from_files(&extracted.manifest.listing, &extracted.files)?,
+            listing: extracted.manifest.listing,
             video_url: None,
             readme_url,
             home_url: has_app_main.then(|| format!("/apps/{plugin_id}")),
@@ -198,12 +205,32 @@ pub fn build_signed_registry_index(
             .map_err(|error| PluginError::InvalidPackage(error.to_string()))?
             .as_secs() as i64,
         public_key_ed25519: hex::encode(signing_key.verifying_key().to_bytes()),
+        highlighted: None,
         packages,
     };
     let json = serde_json::to_string_pretty(&index)
         .map_err(|e| PluginError::InvalidPackage(e.to_string()))?;
     let sig = sign_bytes(json.as_bytes(), signing_key);
     Ok((index, json, sig))
+}
+
+fn extract_any(bytes: &[u8], signing_key: &SigningKey) -> Result<ExtractedPackage> {
+    if !declares_component(bytes)? {
+        return verify_and_extract(bytes, None, None);
+    }
+    let sha256 = sha256_hex(bytes);
+    let admitted = verify_component_package(
+        bytes,
+        &sha256,
+        &hex::encode(signing_key.verifying_key().to_bytes()),
+        &sign_bytes(bytes, signing_key),
+    )?;
+    Ok(ExtractedPackage {
+        manifest: admitted.manifest().clone(),
+        sha256,
+        wasm: None,
+        files: admitted.files().clone(),
+    })
 }
 
 fn load_wasm(dir: &Path) -> Result<Option<Vec<u8>>> {
@@ -288,10 +315,19 @@ mod tests {
                     assert!(built_idx.is_ok());
                     if let Ok((index, json, sig)) = built_idx {
                         assert_eq!(index.packages.len(), 1);
+                        assert_only_the_icon(&index.packages[0].artwork);
                         assert!(verify_signature(json.as_bytes(), &pub_hex, &sig).is_ok());
                     }
                 }
             }
         }
+    }
+
+    fn assert_only_the_icon(files: &[artwork::Artwork]) {
+        let listed: Vec<_> = files
+            .iter()
+            .map(|file| (file.path.as_str(), file.media_type.as_str()))
+            .collect();
+        assert_eq!(listed, [("assets/icon.svg", "image/svg+xml")]);
     }
 }

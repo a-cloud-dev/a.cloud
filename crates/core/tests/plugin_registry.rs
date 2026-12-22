@@ -1,0 +1,101 @@
+use acloud_core::{
+    Cloud,
+    plugins::{INSTALLED_ARTWORK, PluginArtwork, PluginRegistry},
+};
+use serde_json::json;
+use sqlx::PgPool;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn registry(key: &str) -> PluginRegistry {
+    PluginRegistry {
+        id: "fixtures".to_owned(),
+        name: "Fixtures".to_owned(),
+        url: "https://plugins.example.test/index.json".to_owned(),
+        public_key_ed25519: key.to_owned(),
+        enabled: true,
+        etag: String::new(),
+        cached_index_json: json!({}),
+        synced_at: None,
+        sync_error: String::new(),
+    }
+}
+
+#[sqlx::test]
+async fn a_registry_needs_a_key_to_be_added_and_to_be_synced(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(db.clone(), dir.path())?;
+    for key in ["", "abc", &"g".repeat(64)] {
+        assert!(cloud.plugins.upsert_registry(&registry(key)).await.is_err());
+    }
+    let added = cloud
+        .plugins
+        .upsert_registry(&registry(&"a".repeat(64)))
+        .await?;
+    assert!(!added.needs_key());
+    sqlx::query("UPDATE plugin_registries SET public_key_ed25519 = '' WHERE id = 'fixtures'")
+        .execute(&db)
+        .await?;
+    let synced = cloud
+        .plugins
+        .update_registry_cache("fixtures", "etag", &json!({}))
+        .await;
+    assert!(synced.is_err());
+    let listed = cloud.plugins.list_registries().await?;
+    assert!(
+        listed
+            .iter()
+            .any(|row| row.id == "fixtures" && row.needs_key())
+    );
+    Ok(())
+}
+
+#[sqlx::test]
+async fn artwork_is_released_with_its_entry_its_registry_and_its_plugin(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let cloud = Cloud::with_pool(db.clone(), dir.path())?;
+    let plugins = &cloud.plugins;
+    let file = PluginArtwork {
+        app: "notes".to_owned(),
+        path: "assets/icon.png".to_owned(),
+        sha256: "1".repeat(64),
+        blob_hash: "2".repeat(64),
+        media_type: "image/png".to_owned(),
+        size: 7,
+    };
+    let owner = "registry:fixtures";
+    plugins.upsert_registry(&registry(&"a".repeat(64))).await?;
+    plugins
+        .replace_artwork(owner, std::slice::from_ref(&file))
+        .await?;
+    assert_eq!(plugins.artwork(&file.sha256).await?, Some(file.clone()));
+    plugins.replace_artwork(owner, &[]).await?;
+    assert_eq!(plugins.artwork(&file.sha256).await?, None);
+    let dead: i64 = sqlx::query_scalar("SELECT count(*) FROM dead_blobs WHERE blob = $1")
+        .bind(&file.blob_hash)
+        .fetch_one(&db)
+        .await?;
+    assert_eq!(dead, 1);
+
+    plugins
+        .replace_artwork(owner, std::slice::from_ref(&file))
+        .await?;
+    plugins
+        .replace_artwork(INSTALLED_ARTWORK, std::slice::from_ref(&file))
+        .await?;
+    sqlx::query("DELETE FROM plugin_registries WHERE id = 'fixtures'")
+        .execute(&db)
+        .await?;
+    assert_eq!(plugins.list_artwork(owner).await?, []);
+    assert_eq!(plugins.list_artwork(INSTALLED_ARTWORK).await?.len(), 1);
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
+                              installed_at, updated_at)
+         VALUES ('notes', '1.0.0', 'wasm', '{}', true, 'active', 1, 1)",
+    )
+    .execute(&db)
+    .await?;
+    assert!(plugins.delete_plugin("notes").await?);
+    assert_eq!(plugins.list_artwork(INSTALLED_ARTWORK).await?, []);
+    Ok(())
+}

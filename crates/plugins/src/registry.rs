@@ -1,5 +1,8 @@
 use serde::{Deserialize, Serialize};
 
+use crate::artwork::Artwork;
+use crate::listing::Listing;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegistryPackageEntry {
@@ -24,8 +27,10 @@ pub struct RegistryPackageEntry {
     pub http_hosts: Vec<String>,
     #[serde(default)]
     pub icon_url: Option<String>,
+    #[serde(flatten)]
+    pub listing: Listing,
     #[serde(default)]
-    pub screenshots: Vec<String>,
+    pub artwork: Vec<Artwork>,
     #[serde(default)]
     pub video_url: Option<String>,
     #[serde(default)]
@@ -35,6 +40,14 @@ pub struct RegistryPackageEntry {
     pub download_url: String,
     pub sha256: String,
     pub signature_ed25519: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegistryIndex {
+    #[serde(default)]
+    pub packages: Vec<RegistryPackageEntry>,
+    #[serde(default)]
+    pub highlighted: Option<String>,
 }
 
 fn default_cat() -> String {
@@ -54,14 +67,16 @@ pub use client::{FetchIndexResult, RegistryClient};
 
 #[cfg(feature = "runtime")]
 mod client {
-    use super::RegistryPackageEntry;
+    use super::{RegistryIndex, RegistryPackageEntry};
     use std::time::Duration;
 
     use reqwest::StatusCode;
     use serde::Deserialize;
 
+    use crate::artwork::{self, Artwork, Role};
     use crate::error::{PluginError, Result};
-    use crate::package::verify_signature;
+    use crate::manifest::valid_plugin_id;
+    use crate::package::{sanitize_entry_path, verify_signature};
 
     const TIMEOUT: Duration = Duration::from_secs(20);
     const MAX_INDEX_BYTES: usize = 2 * 1024 * 1024;
@@ -71,16 +86,13 @@ mod client {
     #[derive(Clone, Debug)]
     pub enum FetchIndexResult {
         NotModified,
-        Updated {
-            etag: String,
-            entries: Vec<RegistryPackageEntry>,
-        },
+        Updated { etag: String, index: RegistryIndex },
     }
 
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum IndexPayload {
-        Envelope { packages: Vec<RegistryPackageEntry> },
+        Envelope(RegistryIndex),
         List(Vec<RegistryPackageEntry>),
     }
 
@@ -104,13 +116,13 @@ mod client {
             &self,
             url: &str,
             public_key_ed25519: &str,
-        ) -> Result<(String, Vec<RegistryPackageEntry>)> {
+        ) -> Result<(String, RegistryIndex)> {
             match self
                 .fetch_index_if_changed(url, public_key_ed25519, None)
                 .await?
             {
-                FetchIndexResult::Updated { etag, entries } => Ok((etag, entries)),
-                FetchIndexResult::NotModified => Ok((String::new(), Vec::new())),
+                FetchIndexResult::Updated { etag, index } => Ok((etag, index)),
+                FetchIndexResult::NotModified => Ok((String::new(), RegistryIndex::default())),
             }
         }
 
@@ -120,6 +132,12 @@ mod client {
             public_key_ed25519: &str,
             previous_etag: Option<&str>,
         ) -> Result<FetchIndexResult> {
+            let key = public_key_ed25519.trim();
+            if key.is_empty() {
+                return Err(PluginError::InvalidSignature(
+                    "this registry needs a public key".to_owned(),
+                ));
+            }
             let mut request = self.client.get(url);
             if let Some(etag) = previous_etag.filter(|value| !value.trim().is_empty()) {
                 request = request.header("if-none-match", etag);
@@ -155,20 +173,21 @@ mod client {
             if bytes.len() > MAX_INDEX_BYTES {
                 return Err(PluginError::Runtime("registry index too large".to_owned()));
             }
-            let key = public_key_ed25519.trim();
-            if !key.is_empty() {
-                let signature = match sig_header {
-                    Some(sig) => sig,
-                    None => self.fetch_sidecar_signature(url).await?,
-                };
-                verify_signature(&bytes, key, &signature)?;
-            }
+            let signature = match sig_header {
+                Some(sig) => sig,
+                None => self.fetch_sidecar_signature(url).await?,
+            };
+            verify_signature(&bytes, key, &signature)?;
             let payload: IndexPayload = serde_json::from_slice(&bytes)
                 .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-            let entries = match payload {
-                IndexPayload::Envelope { packages } | IndexPayload::List(packages) => packages,
+            let index = match payload {
+                IndexPayload::Envelope(index) => index,
+                IndexPayload::List(packages) => RegistryIndex {
+                    packages,
+                    highlighted: None,
+                },
             };
-            Ok(FetchIndexResult::Updated { etag, entries })
+            Ok(FetchIndexResult::Updated { etag, index })
         }
 
         async fn fetch_sidecar_signature(&self, index_url: &str) -> Result<String> {
@@ -218,6 +237,42 @@ mod client {
                 .map_err(|error| PluginError::InvalidPackage(error.to_string()))
         }
 
+        pub async fn fetch_artwork(
+            &self,
+            index_url: &str,
+            entry: &RegistryPackageEntry,
+            role: Role,
+            file: &Artwork,
+        ) -> Result<Vec<u8>> {
+            let url = artwork_url(index_url, entry, &file.path)?;
+            let mut response = self
+                .client
+                .get(url)
+                .send()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?;
+            if !response.status().is_success() {
+                return Err(PluginError::Runtime(format!(
+                    "{}: HTTP {}",
+                    file.path,
+                    response.status()
+                )));
+            }
+            let mut bytes = Vec::new();
+            while let Some(chunk) = response
+                .chunk()
+                .await
+                .map_err(|error| PluginError::Runtime(error.to_string()))?
+            {
+                bytes.extend_from_slice(&chunk);
+                if bytes.len() as u64 > file.size {
+                    break;
+                }
+            }
+            artwork::verify(role, file, &bytes)?;
+            Ok(bytes)
+        }
+
         pub async fn download_package(&self, url: &str) -> Result<Vec<u8>> {
             let response = self
                 .client
@@ -242,5 +297,23 @@ mod client {
             }
             Ok(bytes.to_vec())
         }
+    }
+
+    fn artwork_url(index_url: &str, entry: &RegistryPackageEntry, path: &str) -> Result<url::Url> {
+        let plain = |part: &str| !part.contains(['?', '#', '%', '\\']);
+        let is_safe = valid_plugin_id(&entry.id)
+            && plain(&entry.version)
+            && !entry.version.contains('/')
+            && entry.version != ".."
+            && plain(path)
+            && sanitize_entry_path(path)? == path;
+        if !is_safe {
+            return Err(PluginError::InvalidPackage(format!(
+                "{path} is not a plain path"
+            )));
+        }
+        url::Url::parse(index_url)
+            .and_then(|base| base.join(&format!("{}/{}/{path}", entry.id, entry.version)))
+            .map_err(|error| PluginError::Runtime(error.to_string()))
     }
 }

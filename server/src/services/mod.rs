@@ -6,6 +6,7 @@ pub(crate) mod component_runtime;
 pub mod extract;
 pub mod office;
 pub mod s3;
+pub(crate) mod store;
 pub mod thumbnails;
 pub mod worker;
 

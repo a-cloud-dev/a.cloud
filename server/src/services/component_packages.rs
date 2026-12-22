@@ -114,7 +114,9 @@ pub(crate) async fn stage_registry_package(
         .ok_or_else(|| PluginError::NotFound(manifest.id.clone()).into())
 }
 
-async fn interfaces(component: &[u8]) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
+pub(crate) async fn interfaces(
+    component: &[u8],
+) -> Result<(Vec<ComponentImport>, Vec<String>), StagingError> {
     let component = component.to_vec();
     let shape = tokio::task::spawn_blocking(move || {
         acloud_runtime::inspect(&component, &Limits::default())

@@ -1,0 +1,190 @@
+use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_core::Cloud;
+use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, release_day};
+use acloud_core::secret::unix_now;
+use acloud_plugins::PluginManager;
+use acloud_plugins::listing::localized;
+use axum::body::Body;
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::response::Response;
+use laravel::inertia::{self, Page, props};
+use laravel::prelude::*;
+
+use crate::http::{Failure, Result};
+use crate::services::store::catalog::{self, App};
+use crate::services::store::{offer, package, views};
+use crate::support::content::{Span, choose_span};
+
+const ARTWORK_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+#[laravel::query]
+pub(crate) struct StoreQuery {
+    section: Option<String>,
+    category: Option<String>,
+    q: Option<String>,
+}
+
+#[laravel::query]
+pub(crate) struct AppQuery {
+    install: Option<String>,
+}
+
+pub(super) fn open_links(manager: &PluginManager) -> views::OpenLinks {
+    manager
+        .active_nav_items()
+        .into_iter()
+        .map(|item| (item.id, item.href))
+        .collect()
+}
+
+pub(crate) async fn index(
+    Query(query): Query<StoreQuery>,
+    headers: HeaderMap,
+    cloud: Inject<Cloud>,
+    manager: Inject<PluginManager>,
+) -> Result<Page> {
+    let section = match query.section.as_deref() {
+        Some("installed") => StoreSection::Installed,
+        Some("updates") => StoreSection::Updates,
+        _ => StoreSection::Discover,
+    };
+    let filter = views::Filter {
+        section,
+        category: query.category.filter(|category| !category.is_empty()),
+        query: query.q.unwrap_or_default(),
+    };
+    let found = catalog::load_for(&cloud, &headers).await?;
+    let view = views::page(
+        &found,
+        filter,
+        &open_links(&manager),
+        &release_day(unix_now()),
+    );
+    Ok(inertia::render("store/Store", props! { view }))
+}
+
+pub(crate) async fn show(
+    Params(id): Params<String>,
+    Query(query): Query<AppQuery>,
+    headers: HeaderMap,
+    cloud: Inject<Cloud>,
+    manager: Inject<PluginManager>,
+) -> Result<Page> {
+    let found = catalog::load_for(&cloud, &headers).await?;
+    let open = open_links(&manager);
+    let cards: Vec<_> = found
+        .apps
+        .iter()
+        .map(|app| views::card(app, &found.language, &open))
+        .collect();
+    let side = views::side(&cards);
+    let app = found
+        .apps
+        .iter()
+        .find(|app| app.id == id)
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    let language = &found.language;
+    let card = views::card(app, language, &open);
+    let wants_offer = query.install.is_some() && card.state != StoreAppState::Installed;
+    let offer = if wants_offer {
+        offer_for(&cloud, &manager, app, language).await?
+    } else {
+        None
+    };
+    let app = StoreAppView {
+        description: localized(&app.listing.descriptions, language, &app.description).to_owned(),
+        publisher: app.publisher.clone(),
+        screenshots: views::screenshots(app, language),
+        video_url: app
+            .listing
+            .video
+            .as_deref()
+            .and_then(|path| app.pictures.get(path))
+            .cloned(),
+        releases: views::releases(app, language),
+        permissions: views::described(views::app_permissions(app), language),
+        languages: views::languages(app),
+        categories: side.categories,
+        updates: side.updates,
+        offer,
+        card,
+    };
+    Ok(inertia::render("store/App", props! { app }))
+}
+
+async fn offer_for(
+    cloud: &Cloud,
+    manager: &PluginManager,
+    app: &App,
+    language: &str,
+) -> Result<Option<StoreOfferView>> {
+    let Some(offered) = &app.offered else {
+        return Ok(None);
+    };
+    match package::fetch(manager, &offered.registry, &offered.entry).await {
+        Ok(found) => Ok(Some(
+            offer::offer(cloud, offered, &found, app.installed.as_ref(), language).await?,
+        )),
+        Err(error) => Ok(Some(StoreOfferView {
+            registry_id: offered.registry.id.clone(),
+            sha256: offered.entry.sha256.clone(),
+            revision: cloud
+                .plugins
+                .component_revision(DEFAULT_COMPONENT_SCOPE)
+                .await?,
+            permissions: Vec::new(),
+            connections: Vec::new(),
+            choices: Vec::new(),
+            is_asking_for_more: false,
+            turns_on: false,
+            blocked: Some(error.to_string()),
+        })),
+    }
+}
+
+pub async fn artwork(
+    Params(sha256): Params<String>,
+    method: Method,
+    headers: HeaderMap,
+    cloud: Inject<Cloud>,
+) -> Result<Response> {
+    let file = cloud
+        .plugins
+        .artwork(&sha256)
+        .await?
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    let size = u64::try_from(file.size).unwrap_or(0);
+    let quoted = format!("\"{}\"", file.sha256);
+    let builder = Response::builder()
+        .header(header::CONTENT_TYPE, &file.media_type)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CONTENT_SECURITY_POLICY, ARTWORK_POLICY)
+        .header(header::CACHE_CONTROL, "private, max-age=86400, immutable")
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ETAG, &quoted);
+    let (builder, start, length) = match choose_span(&headers, &quoted, size) {
+        Span::Whole => (builder, 0, size),
+        Span::Part { start, end } => (
+            builder
+                .status(StatusCode::PARTIAL_CONTENT)
+                .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{size}")),
+            start,
+            end - start + 1,
+        ),
+        Span::Unsatisfiable => (builder.status(StatusCode::RANGE_NOT_SATISFIABLE), 0, 0),
+    };
+    let body = if method == Method::HEAD || length == 0 {
+        Body::empty()
+    } else {
+        let blobs = cloud.files.blobs();
+        Body::from_stream(
+            blobs
+                .read_with(&file.blob_hash, start, length, None)
+                .await?,
+        )
+    };
+    builder
+        .header(header::CONTENT_LENGTH, length)
+        .body(body)
+        .map_err(|error| Failure::from(laravel::Error::new(500, error)))
+}

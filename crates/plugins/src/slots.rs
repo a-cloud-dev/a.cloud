@@ -47,7 +47,7 @@ impl PluginManager {
                 id: loaded.manifest.id.clone(),
                 name: loaded.manifest.name.clone(),
                 href: format!("/apps/{}", loaded.manifest.id),
-                icon_url: loaded.manifest.icon.as_deref().map(|path| {
+                icon_url: loaded.manifest.listing.icon.as_deref().map(|path| {
                     format!(
                         "/plugin-assets/{}/{}/{}",
                         loaded.manifest.id,

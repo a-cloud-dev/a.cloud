@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::listing::Listing;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkSection {
@@ -156,12 +157,8 @@ pub struct PluginManifest {
     pub entry: String,
     #[serde(default)]
     pub http_endpoint: Option<String>,
-    #[serde(default)]
-    pub icon: Option<String>,
-    #[serde(default)]
-    pub screenshots: Vec<String>,
-    #[serde(default)]
-    pub video: Option<String>,
+    #[serde(flatten)]
+    pub listing: Listing,
     #[serde(default)]
     pub readme: Option<String>,
     #[serde(default)]
@@ -259,6 +256,9 @@ impl PluginManifest {
             return Err(PluginError::InvalidManifest(
                 "http runtime requires http_endpoint".to_owned(),
             ));
+        }
+        if component_admission {
+            self.listing.check()?;
         }
         let actions = &self.contributes.component_actions;
         if (!component_admission && !actions.is_empty()) || !valid_component_actions(actions) {

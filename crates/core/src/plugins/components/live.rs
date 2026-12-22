@@ -6,6 +6,7 @@ use crate::secret::unix_now;
 use super::super::Plugins;
 
 const HOP: &str = include_str!("../../../sql/plugins/component_hop.sql");
+const PROVIDER_OFF: &str = include_str!("../../../sql/plugins/component_provider_off.sql");
 const NOTE_DENIAL: &str = include_str!("../../../sql/plugins/note_component_denial.sql");
 const DENIAL_AUDIT_WINDOW_SECONDS: i64 = 3600;
 
@@ -54,6 +55,22 @@ impl Plugins {
                 .await?;
         }
         Ok(hop)
+    }
+
+    pub async fn is_component_provider_off(
+        &self,
+        scope: &str,
+        generation: i64,
+        consumer: &str,
+        interface: &str,
+    ) -> Result<bool> {
+        Ok(sqlx::query_scalar(PROVIDER_OFF)
+            .bind(scope)
+            .bind(generation)
+            .bind(consumer)
+            .bind(interface)
+            .fetch_one(&self.db)
+            .await?)
     }
 
     pub async fn live_component(

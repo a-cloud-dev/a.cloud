@@ -255,6 +255,7 @@ async fn hot_reload_and_capability_guard_work_across_second_instance_via_event_b
                 installed_by: None,
                 granted_scopes: Some(vec!["files:read".to_owned()]),
                 min_zone_override: Some("public".to_owned()),
+                keep_off: false,
             },
         )
         .await

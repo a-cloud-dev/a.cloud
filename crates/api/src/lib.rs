@@ -43,6 +43,7 @@ mod search;
 mod security;
 mod sharing;
 mod start;
+mod store;
 mod suite;
 mod teams;
 mod wiki;
@@ -198,6 +199,12 @@ pub use sharing::{
 pub use start::{
     AdminNote, CompanionView, HomeDay, HomeEvent, HomeEvents, HomeIssue, HomeView,
     StartPageRequest, WaitingItem, export_start_types,
+};
+pub use store::{
+    AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
+    StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
+    StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreReleaseView,
+    StoreSection, export_store_types,
 };
 pub use suite::{
     HomeChat, HomeChatRoom, HomeMail, HomeMailRow, Preferences, SuiteBadges, ThemeRequest,

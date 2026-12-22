@@ -28,6 +28,7 @@ pub struct InstallOptions {
     pub installed_by: Option<i64>,
     pub granted_scopes: Option<Vec<String>>,
     pub min_zone_override: Option<String>,
+    pub keep_off: bool,
 }
 
 #[derive(Clone)]
@@ -105,7 +106,7 @@ impl PluginManager {
                 manifest_json,
                 package_blob_hash: stored.hash,
                 package_sha256: extracted.sha256.clone(),
-                enabled: true,
+                enabled: !options.keep_off,
                 installed_by: options.installed_by,
             })
             .await?;
@@ -118,7 +119,11 @@ impl PluginManager {
             .await?;
         self.ensure_default_zone_policy(&extracted.manifest, options.min_zone_override)
             .await?;
-        self.put_loaded(record.clone(), extracted);
+        if options.keep_off {
+            self.evict_local(&record.id);
+        } else {
+            self.put_loaded(record.clone(), extracted);
+        }
         Ok(record)
     }
 

@@ -241,8 +241,9 @@ impl World {
                 public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
                 enabled: true,
                 etag: String::new(),
-                cached_index_json: json!([entry]),
+                cached_index_json: json!({"packages": [entry]}),
                 synced_at: None,
+                sync_error: String::new(),
             })
             .await
             .expect("seed registry");

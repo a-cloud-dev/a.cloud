@@ -2,12 +2,8 @@ use std::collections::BTreeMap;
 
 use acloud_api::{PluginCatalogItemView, PluginDetailView, PluginTestConnectionResponse};
 use acloud_core::Cloud;
-use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::instance::InstanceChange;
-use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{
-    InstallOptions, PluginError, PluginManager, PluginManifest, RegistryPackageEntry,
-};
+use acloud_core::plugins::{ComponentError, PluginRegistry};
+use acloud_plugins::{InstallOptions, PluginError, PluginManager, RegistryPackageEntry};
 use axum::Extension;
 use axum::body::Bytes;
 use laravel::http::HeaderMap;
@@ -16,13 +12,15 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::{Value, json};
 
+use crate::http::handlers::admin_component_views as component_views;
+use crate::http::handlers::admin_store_registry::cached_packages;
+use crate::http::handlers::admin_store_settings::{save_settings, set_suite_app};
 use crate::http::handlers::admin_store_views::{
     build_detail_view, build_store_view, builtin_views, installed_view,
 };
 use crate::http::handlers::{admin_component_engine, admin_store_components};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::identity::vault;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
 
@@ -50,19 +48,19 @@ pub struct ToggleInput {
 #[serde(rename_all = "camelCase")]
 pub struct ConfigInput {
     #[serde(default)]
-    scope_kind: Option<String>,
+    pub(super) scope_kind: Option<String>,
     #[serde(default)]
-    scope_id: Option<String>,
+    pub(super) scope_id: Option<String>,
     #[serde(default)]
-    values: BTreeMap<String, String>,
+    pub(super) values: BTreeMap<String, String>,
     #[serde(default)]
-    clear_secrets: Vec<String>,
+    pub(super) clear_secrets: Vec<String>,
     #[serde(default)]
-    min_zone_id: Option<String>,
+    pub(super) min_zone_id: Option<String>,
     #[serde(default)]
-    outside_ui: Option<String>,
+    pub(super) outside_ui: Option<String>,
     #[serde(default)]
-    mask_metadata: Option<bool>,
+    pub(super) mask_metadata: Option<bool>,
 }
 
 pub(super) fn map_plugin_error(error: PluginError) -> Failure {
@@ -156,6 +154,7 @@ pub async fn install(
                 installed_by: Some(account.user.id),
                 granted_scopes: scopes,
                 min_zone_override: input.min_zone_id,
+                keep_off: false,
             },
         )
         .await
@@ -201,6 +200,7 @@ pub async fn upload(
                 installed_by: Some(account.user.id),
                 granted_scopes: None,
                 min_zone_override: min_zone,
+                keep_off: false,
             },
         )
         .await
@@ -217,28 +217,9 @@ pub async fn toggle(
     Valid(input): Valid<ToggleInput>,
 ) -> Result<Json<PluginCatalogItemView>> {
     if matches!(id.as_str(), "wiki" | "projects") {
-        let current = cloud.instance.read().await?;
-        let mut disabled = current.disabled_apps;
-        disabled.retain(|entry| entry != &id);
-        if !input.enabled {
-            disabled.push(id.clone());
-        }
-        let updated = cloud
-            .instance
-            .update(
-                account.user.id,
-                &InstanceChange {
-                    name: current.name,
-                    language: current.language,
-                    start_page: current.start_page,
-                    disabled_apps: disabled,
-                    links_enabled: current.links_enabled,
-                    link_expiry_days: current.link_expiry_days,
-                    link_password_required: current.link_password_required,
-                },
-            )
-            .await?;
-        let view = builtin_views(&updated.disabled_apps, &resolved.snapshot)
+        set_suite_app(&cloud, account.user.id, &id, input.enabled).await?;
+        let disabled = cloud.instance.read().await?.disabled_apps;
+        let view = builtin_views(&disabled, &resolved.snapshot)
             .into_iter()
             .find(|item| item.id == id)
             .ok_or_else(|| Failure::from(laravel::abort(404)))?;
@@ -262,73 +243,10 @@ pub async fn update_config(
         .get_plugin(&id)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let manifest: PluginManifest = serde_json::from_value(record.manifest_json.clone())
-        .map_err(|error| Failure::invalid("manifest", error.to_string()))?;
-    let mut entries = Vec::new();
-    for (key, value) in input.values {
-        let is_secret = manifest
-            .config
-            .instance
-            .get(&key)
-            .is_some_and(|spec| spec.field_type == "secret");
-        let stored = if is_secret {
-            vault::seal(&value)?
-        } else {
-            value
-        };
-        entries.push((key, stored, is_secret));
-    }
-    let scope_kind = input.scope_kind.as_deref().unwrap_or("instance");
-    let scope_id = input.scope_id.as_deref().unwrap_or_default();
-    cloud
-        .plugins
-        .save_configs(&id, scope_kind, scope_id, &entries, &input.clear_secrets)
-        .await?;
-    if let Some(min_zone_id) = input.min_zone_id {
-        update_plugin_zone(
-            &cloud,
-            &id,
-            min_zone_id,
-            input.outside_ui,
-            input.mask_metadata,
-        )
-        .await?;
-    }
+    save_settings(&cloud, &record, input).await?;
     let snapshot = cloud.access.snapshot().await?;
     let detail = build_detail_view(&cloud, &snapshot, &record).await?;
     Ok(Json(detail))
-}
-
-async fn update_plugin_zone(
-    cloud: &Cloud,
-    plugin_id: &str,
-    min_zone_id: String,
-    outside_ui: Option<String>,
-    mask_metadata: Option<bool>,
-) -> Result<()> {
-    let snapshot = cloud.access.snapshot().await?;
-    let mut policies: Vec<ExposurePolicy> = snapshot.policies.values().cloned().collect();
-    let existing = snapshot
-        .policies
-        .get(&(TargetKind::Plugin, plugin_id.to_owned()))
-        .cloned();
-    policies.retain(|p| !(p.target_kind == TargetKind::Plugin && p.target_id == plugin_id));
-    policies.push(ExposurePolicy {
-        target_kind: TargetKind::Plugin,
-        target_id: plugin_id.to_owned(),
-        min_zone_id,
-        outside_ui: outside_ui
-            .as_deref()
-            .and_then(OutsideUi::parse)
-            .unwrap_or_else(|| existing.as_ref().map_or(OutsideUi::Lock, |p| p.outside_ui)),
-        mask_metadata: mask_metadata
-            .unwrap_or_else(|| existing.as_ref().is_some_and(|p| p.mask_metadata)),
-        allow_cross_zone_write_only: existing
-            .as_ref()
-            .is_some_and(|p| p.allow_cross_zone_write_only),
-    });
-    cloud.access.save_policies(&policies).await?;
-    Ok(())
 }
 
 pub async fn test(
@@ -356,24 +274,43 @@ pub async fn test(
 }
 
 pub async fn destroy(
-    Authenticated(_account): Authenticated<Account>,
+    Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
 ) -> Result<Json<Value>> {
-    let deleted = cloud
-        .plugins
-        .delete_plugin(&id)
-        .await
-        .map_err(|error| match error {
-            acloud_core::Error::Invalid {
-                field: "plugin",
-                reason,
-            } => Failure::from(laravel::abort_with(409, reason)),
-            other => other.into(),
-        })?;
+    let record = cloud.plugins.get_plugin(&id).await?;
+    let is_switched_off_component =
+        record.is_some_and(|record| record.runtime == "component" && !record.enabled);
+    let deleted = if is_switched_off_component {
+        cloud
+            .plugins
+            .uninstall_component(&id, Some(account.user.id))
+            .await
+            .map_err(|error| match error {
+                ComponentError::Core(error) => removal_failure(error),
+                other => component_views::runtime_failure(other.into()),
+            })?;
+        true
+    } else {
+        cloud
+            .plugins
+            .delete_plugin(&id)
+            .await
+            .map_err(removal_failure)?
+    };
     let _ = manager.reload_plugin(&id).await;
     Ok(Json(json!({ "ok": deleted })))
+}
+
+fn removal_failure(error: acloud_core::Error) -> Failure {
+    match error {
+        acloud_core::Error::Invalid {
+            field: "plugin",
+            reason,
+        } => Failure::from(laravel::abort_with(409, reason)),
+        other => other.into(),
+    }
 }
 
 fn find_registry_entry<'a>(
@@ -385,10 +322,10 @@ fn find_registry_entry<'a>(
         if preferred.is_some_and(|want| want != reg.id) {
             continue;
         }
-        if let Ok(entries) =
-            serde_json::from_value::<Vec<RegistryPackageEntry>>(reg.cached_index_json.clone())
-            && let Some(found) = entries.into_iter().find(|entry| entry.id == plugin_id)
-        {
+        let found = cached_packages(reg)
+            .into_iter()
+            .find(|entry| entry.id == plugin_id);
+        if let Some(found) = found {
             return Some((reg, found));
         }
     }

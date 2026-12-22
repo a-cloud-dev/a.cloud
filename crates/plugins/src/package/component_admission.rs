@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 
@@ -8,6 +10,7 @@ pub struct ComponentAdmission {
     manifest: PluginManifest,
     sha256: String,
     component: Vec<u8>,
+    files: BTreeMap<String, Vec<u8>>,
 }
 
 impl ComponentAdmission {
@@ -21,6 +24,10 @@ impl ComponentAdmission {
 
     pub fn component(&self) -> &[u8] {
         &self.component
+    }
+
+    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.files
     }
 }
 
@@ -58,5 +65,6 @@ pub fn verify_component_package(
         manifest,
         sha256,
         component,
+        files,
     })
 }

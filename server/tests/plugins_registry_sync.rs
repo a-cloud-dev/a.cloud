@@ -195,7 +195,11 @@ async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) 
         .post("/admin/store/registries")
         .acting_as(&admin)
         .header("x-acloud-zone", "admin")
-        .json(json!({"name": "Gone", "url": "http://127.0.0.1:1/index.json"}))
+        .json(json!({
+            "name": "Gone",
+            "url": "http://127.0.0.1:1/index.json",
+            "publicKeyEd25519": "a".repeat(64),
+        }))
         .await;
     added.assert_ok();
     let view: serde_json::Value = added.json();
@@ -208,4 +212,25 @@ async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) 
     let cloud = (*app.resolve::<Cloud>().await).clone();
     let kept = cloud.plugins.list_registries().await.expect("list");
     assert!(kept.iter().any(|registry| registry.id == "gone"));
+}
+
+#[laravel::test(app = plugin_app)]
+async fn a_registry_without_a_key_is_not_added(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    for key in ["", "abc"] {
+        let added = app
+            .post("/admin/store/registries")
+            .acting_as(&admin)
+            .header("x-acloud-zone", "admin")
+            .json(json!({
+                "name": "Open",
+                "url": "http://127.0.0.1:1/index.json",
+                "publicKeyEd25519": key,
+            }))
+            .await;
+        assert_eq!(added.status(), 422, "{}", added.text());
+    }
+    let cloud = (*app.resolve::<Cloud>().await).clone();
+    let kept = cloud.plugins.list_registries().await.expect("list");
+    assert!(!kept.iter().any(|registry| registry.id == "open"));
 }

@@ -178,6 +178,7 @@ pub struct PluginRegistryView {
     pub synced_at: Option<i64>,
     pub plugin_count: u32,
     pub sync_error: Option<String>,
+    pub needs_key: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

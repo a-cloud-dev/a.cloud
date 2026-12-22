@@ -1,0 +1,139 @@
+use std::sync::Arc;
+
+use acloud_core::plugins::{
+    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentImport, ComponentInstall,
+    ComponentStaging, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork,
+    RequestedCapability,
+};
+use bytes::Bytes;
+use futures_util::stream;
+use serde_json::Value;
+
+use super::engine::Engine;
+use super::failure::RuntimeFailure;
+
+pub(crate) struct AppInstall {
+    pub(crate) plugin: String,
+    pub(crate) version: String,
+    pub(crate) digest: String,
+    pub(crate) authority: String,
+    pub(crate) manifest: Value,
+    pub(crate) imports: Vec<ComponentImport>,
+    pub(crate) exports: Vec<String>,
+    pub(crate) registry_id: Option<String>,
+    pub(crate) actor: i64,
+    pub(crate) capabilities: Vec<(String, Option<String>)>,
+    pub(crate) connections: Vec<ComponentEdge>,
+    pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
+    pub(crate) expected_revision: i64,
+    pub(crate) turn_on: bool,
+    pub(crate) code: Code,
+}
+
+pub(crate) enum Code {
+    Stored(String),
+    New(Bytes),
+}
+
+impl Code {
+    fn hash(&self) -> String {
+        match self {
+            Self::Stored(hash) => hash.clone(),
+            Self::New(bytes) => blake3::hash(bytes).to_hex().to_string(),
+        }
+    }
+}
+
+impl AppInstall {
+    fn unstored(&self) -> Option<&Bytes> {
+        match &self.code {
+            Code::New(bytes) => Some(bytes),
+            Code::Stored(_) => None,
+        }
+    }
+}
+
+fn described(app: &AppInstall) -> Option<Vec<PluginArtwork>> {
+    let files = app.artwork.as_ref()?;
+    Some(files.iter().map(|(file, _)| file.clone()).collect())
+}
+
+impl Engine {
+    pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
+        let _switching = self.switching.lock().await;
+        let blob_hash = app.code.hash();
+        let capabilities: Vec<_> = app
+            .capabilities
+            .iter()
+            .map(|(capability, resource)| RequestedCapability {
+                capability,
+                resource: resource.as_deref(),
+            })
+            .collect();
+        let artwork = described(&app);
+        let install = ComponentInstall {
+            scope: DEFAULT_COMPONENT_SCOPE,
+            staging: staging(&app, &blob_hash),
+            capabilities: &capabilities,
+            connections: &app.connections,
+            artwork: artwork.as_deref(),
+            expected_revision: app.expected_revision,
+            cutover: Cutover::Drain,
+            turn_on: app.turn_on,
+        };
+        let plugins = &self.cloud.plugins;
+        let planned = plugins.plan_component_install(&install).await?;
+        let number = plugins
+            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .await?
+            .unwrap_or(0)
+            + 1;
+        let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
+        let unstored = app.unstored().map(|bytes| (&new, bytes));
+        let prepared = self.prepare(number, &planned.graph, unstored).await?;
+        let outcome = match self.keep(&app).await {
+            Ok(()) => plugins
+                .install_component(&install, &planned)
+                .await
+                .map_err(RuntimeFailure::from),
+            Err(error) => Err(error),
+        };
+        match outcome {
+            Ok(generation) if generation.generation == number => {
+                self.install(prepared);
+                Ok(generation)
+            }
+            other => {
+                self.retire(Arc::new(prepared));
+                other
+            }
+        }
+    }
+
+    async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
+        let code = app.unstored();
+        let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
+        for bytes in code.into_iter().chain(artwork) {
+            let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
+            self.cloud.blobs.store(stream::iter([chunk]), None).await?;
+        }
+        Ok(())
+    }
+}
+
+fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> {
+    ComponentStaging {
+        artifact: ComponentArtifact {
+            plugin_id: &app.plugin,
+            version: &app.version,
+            digest: &app.digest,
+            blob_hash,
+            authority: &app.authority,
+        },
+        manifest: &app.manifest,
+        imports: &app.imports,
+        exports: &app.exports,
+        registry_id: app.registry_id.as_deref(),
+        actor: Some(app.actor),
+    }
+}

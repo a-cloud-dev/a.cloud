@@ -9,7 +9,8 @@ use super::generations::{
     Generation, KEPT_EARLIER_GENERATIONS, ScopeState, insert_generation, is_same, load_candidates,
     load_graph, lock_artifacts, lock_scope,
 };
-use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_components};
+use super::held::Held;
+use super::resolve::{ArtifactRef, Graph, ResolveError, resolve_keeping};
 
 const REVOKE_EDGES: &str = include_str!("../../../sql/plugins/revoke_component_edges.sql");
 
@@ -44,10 +45,10 @@ pub struct ComponentPlan {
     pub graph: Graph,
 }
 
-struct Switch<'a> {
-    state: ScopeState,
-    activation: Activation<'a>,
-    restored: Option<(i64, &'a Graph)>,
+pub(super) struct Switch<'a> {
+    pub(super) state: ScopeState,
+    pub(super) activation: Activation<'a>,
+    pub(super) restored: Option<(i64, &'a Graph)>,
 }
 
 impl Plugins {
@@ -58,10 +59,12 @@ impl Plugins {
     ) -> Result<ComponentPlan, ComponentError> {
         check_scope(scope)?;
         let revision = self.component_revision(scope).await?;
+        let active = self.active_component_number(scope).await?.unwrap_or(0);
         let mut connection = self.db.acquire().await?;
+        let held = Held::load(&mut connection, scope, active).await?;
         let found = load_candidates(&mut connection, scope, artifacts).await?;
         let approved: Vec<_> = found.approvals.into_iter().map(|(edge, _)| edge).collect();
-        let graph = resolve_components(&found.components, &approved)?;
+        let graph = resolve_keeping(&found.components, &approved, &held)?;
         Ok(ComponentPlan { revision, graph })
     }
 
@@ -112,7 +115,7 @@ impl Plugins {
     }
 }
 
-async fn lock_expected(
+pub(super) async fn lock_expected(
     tx: &mut PgConnection,
     scope: &str,
     expected: i64,
@@ -127,12 +130,16 @@ async fn lock_expected(
     Ok(state)
 }
 
-async fn apply(tx: &mut PgConnection, switch: Switch<'_>) -> Result<Generation, ComponentError> {
+pub(super) async fn apply(
+    tx: &mut PgConnection,
+    switch: Switch<'_>,
+) -> Result<Generation, ComponentError> {
     let Switch {
         state,
         activation,
         restored,
     } = switch;
+    let held = Held::load(tx, activation.scope, state.active_generation).await?;
     lock_artifacts(tx, activation.artifacts).await?;
     let found = load_candidates(tx, activation.scope, activation.artifacts).await?;
     let approved: Vec<_> = found
@@ -144,7 +151,7 @@ async fn apply(tx: &mut PgConnection, switch: Switch<'_>) -> Result<Generation, 
         })
         .cloned()
         .collect();
-    let graph = resolve_components(&found.components, &approved)?;
+    let graph = resolve_keeping(&found.components, &approved, &held)?;
     if let Some((_, target)) = restored {
         require_every_edge(target, &graph)?;
     }

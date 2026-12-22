@@ -5,19 +5,24 @@ mod audit;
 mod error;
 mod generations;
 mod grants;
+mod held;
+mod install;
 mod interface;
 mod inventory;
 mod live;
 mod resolve;
 mod serving;
+mod switches;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{
-    ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY, is_known_capability,
+    CapabilitySentence, ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY,
+    capability_sentence, is_known_capability,
 };
+pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
 pub use live::{ComponentHop, LiveComponent};
 pub use resolve::{

@@ -27,6 +27,8 @@ bytes = { workspace = true, optional = true }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 futures-util = { workspace = true, optional = true }
 hex = "0.4"
+image.workspace = true
+quick-xml.workspace = true
 getrandom = "0.4"
 reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde.workspace = true

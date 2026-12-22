@@ -7,6 +7,7 @@ use crate::secret::unix_now;
 use super::Plugins;
 use super::model::{
     InstalledPlugin, NewInstalledPlugin, PluginConfigEntry, PluginGrant, PluginRegistry,
+    is_registry_key,
 };
 
 const RETAINED: &str = include_str!("../../sql/plugins/component_plugin_retained.sql");
@@ -14,8 +15,8 @@ const RETAINED: &str = include_str!("../../sql/plugins/component_plugin_retained
 impl Plugins {
     pub async fn list_registries(&self) -> Result<Vec<PluginRegistry>> {
         let rows = sqlx::query_as::<_, PluginRegistry>(
-            "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at \
-             FROM plugin_registries ORDER BY name ASC",
+            "SELECT id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at, \
+             sync_error FROM plugin_registries ORDER BY name ASC",
         )
         .fetch_all(&self.db)
         .await?;
@@ -23,6 +24,7 @@ impl Plugins {
     }
 
     pub async fn upsert_registry(&self, registry: &PluginRegistry) -> Result<PluginRegistry> {
+        require_key(&registry.public_key_ed25519)?;
         let row = sqlx::query_as::<_, PluginRegistry>(
             "INSERT INTO plugin_registries \
              (id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at) \
@@ -32,7 +34,8 @@ impl Plugins {
                  url = excluded.url, \
                  public_key_ed25519 = excluded.public_key_ed25519, \
                  enabled = excluded.enabled \
-             RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, synced_at",
+             RETURNING id, name, url, public_key_ed25519, enabled, etag, cached_index_json, \
+                       synced_at, sync_error",
         )
         .bind(&registry.id)
         .bind(&registry.name)
@@ -47,12 +50,27 @@ impl Plugins {
         Ok(row)
     }
 
+    pub async fn record_registry_sync(&self, id: &str, error: &str) -> Result<()> {
+        sqlx::query("UPDATE plugin_registries SET sync_error = $2 WHERE id = $1")
+            .bind(id)
+            .bind(error)
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
     pub async fn update_registry_cache(
         &self,
         id: &str,
         etag: &str,
         index_json: &Value,
     ) -> Result<()> {
+        let key: Option<String> =
+            sqlx::query_scalar("SELECT public_key_ed25519 FROM plugin_registries WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&self.db)
+                .await?;
+        require_key(&key.ok_or(Error::NotFound)?)?;
         sqlx::query(
             "UPDATE plugin_registries \
              SET etag = $2, cached_index_json = $3, synced_at = $4 \
@@ -303,5 +321,16 @@ impl Plugins {
             .publish(CHANNEL_PLUGINS_CHANGED, &format!("config:{plugin_id}"))
             .await;
         Ok(())
+    }
+}
+
+fn require_key(candidate: &str) -> Result<()> {
+    if is_registry_key(candidate) {
+        Ok(())
+    } else {
+        Err(Error::invalid(
+            "publicKey",
+            "a registry needs its Ed25519 public key (64 hex characters)",
+        ))
     }
 }

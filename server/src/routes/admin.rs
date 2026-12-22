@@ -4,10 +4,11 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_audit, admin_health, admin_invitations, admin_mail, admin_mail_addresses,
-    admin_mail_relay, admin_network, admin_search, admin_second_factors, admin_security,
-    admin_settings, admin_sso, admin_store, admin_store_registry, admin_users, group_members,
-    groups, iam, team_folder_groups, team_folders, user_deletions, user_passwords, users,
+    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_mail,
+    admin_mail_addresses, admin_mail_relay, admin_network, admin_search, admin_second_factors,
+    admin_security, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
+    group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
+    user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::bound_session;
@@ -33,6 +34,29 @@ pub fn routes(route: &mut Router) {
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
         .group(component_routes);
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(app_pages);
+    route
+        .middleware((Authenticate, bound_session, ensure_admin))
+        .group(store_routes);
+}
+
+fn app_pages(route: &mut Router) {
+    route.get("/apps/{id}", admin_apps::show);
+    route.put("/apps/{id}/enabled", admin_apps::set_enabled);
+    route.put("/apps/{id}/settings", admin_apps::save);
+    route.post("/apps/{id}/version", admin_apps::set_version);
+}
+
+fn store_routes(route: &mut Router) {
+    route.get("/store", store::index);
+    route.get("/store/apps/{id}", store::show);
+    route.get("/store/artwork/{sha256}", store::artwork);
+    route
+        .post("/store/apps/{id}/install", store_install::install)
+        .middleware(LimitBody::bytes(64 * 1024));
 }
 
 fn administration(route: &mut Router) {

@@ -1,4 +1,5 @@
 use laravel::Application;
+use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::foundation::Host;
 use laravel::inertia;
@@ -38,6 +39,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, config| {
             let proxies = &config.section::<CloudConfig>().trusted_proxies;
             let _ = middleware.try_trust_proxies(proxies.iter());
+            middleware.replace(EncryptCookies::except([services::store::language::COOKIE]));
             middleware
                 .append(csp_headers)
                 .append(laravel::http::layer(compression()))

@@ -195,6 +195,14 @@ fn manifest_text(files: &BTreeMap<String, Vec<u8>>) -> Result<&str> {
         .map_err(|_| PluginError::InvalidManifest("manifest.toml must be UTF-8".to_owned()))
 }
 
+pub(crate) fn declares_component(bytes: &[u8]) -> Result<bool> {
+    let files = extract_files(bytes, false)?;
+    let table: toml::Table = manifest_text(&files)?
+        .parse()
+        .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
+    Ok(table.get("runtime").and_then(toml::Value::as_str) == Some("component"))
+}
+
 pub fn sanitize_entry_path(raw: &str) -> Result<String> {
     let trimmed = raw.trim_start_matches("./");
     if trimmed.is_empty()

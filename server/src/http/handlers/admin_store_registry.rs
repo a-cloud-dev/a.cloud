@@ -5,7 +5,8 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
-use acloud_plugins::{FetchIndexResult, PluginError, PluginManager, RegistryPackageEntry};
+use acloud_plugins::listing::Screenshot;
+use acloud_plugins::{PluginError, PluginManager, RegistryIndex, RegistryPackageEntry};
 use axum::Extension;
 use laravel::http::{StatusCode, header};
 use laravel::prelude::*;
@@ -15,6 +16,7 @@ use serde_json::json;
 use crate::http::handlers::admin_store_views::build_store_view;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
+use crate::services::store::sync::{self, SyncError};
 use crate::support::Account;
 
 #[laravel::input]
@@ -63,27 +65,12 @@ pub async fn add_registry(
             public_key_ed25519: pub_key.clone(),
             enabled: true,
             etag: String::new(),
-            cached_index_json: json!([]),
+            cached_index_json: json!({}),
             synced_at: None,
+            sync_error: String::new(),
         })
         .await?;
-    let sync_error = match manager
-        .registry()
-        .fetch_index_if_changed(&url, &pub_key, None)
-        .await
-    {
-        Ok(FetchIndexResult::Updated { etag, entries }) => {
-            let value = serde_json::to_value(&entries)
-                .map_err(|error| Failure::invalid("registry", error.to_string()))?;
-            cloud
-                .plugins
-                .update_registry_cache(&id, &etag, &value)
-                .await?;
-            None
-        }
-        Ok(FetchIndexResult::NotModified) => None,
-        Err(error) => Some(error.to_string()),
-    };
+    let _ = sync::sync(&cloud, &manager, &created).await;
     let fresh = cloud
         .plugins
         .list_registries()
@@ -91,10 +78,7 @@ pub async fn add_registry(
         .into_iter()
         .find(|row| row.id == id)
         .unwrap_or(created);
-    Ok(Json(PluginRegistryView {
-        sync_error,
-        ..registry_view(&fresh)
-    }))
+    Ok(Json(registry_view(&fresh)))
 }
 
 pub async fn sync_registry(
@@ -111,19 +95,13 @@ pub async fn sync_registry(
         .into_iter()
         .find(|row| row.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let outcome = manager
-        .registry()
-        .fetch_index_if_changed(&reg.url, &reg.public_key_ed25519, Some(&reg.etag))
+    sync::sync(&cloud, &manager, &reg)
         .await
-        .map_err(map_error)?;
-    if let FetchIndexResult::Updated { etag, entries } = outcome {
-        let value = serde_json::to_value(&entries)
-            .map_err(|error| Failure::invalid("registry", error.to_string()))?;
-        cloud
-            .plugins
-            .update_registry_cache(&reg.id, &etag, &value)
-            .await?;
-    }
+        .map_err(|error| match error {
+            SyncError::Index(error) => map_error(error),
+            SyncError::Core(error) => error.into(),
+            other => Failure::invalid("registry", other.to_string()),
+        })?;
     let store = build_store_view(&cloud, &resolved.snapshot, &resolved.trust).await?;
     Ok(Json(store))
 }
@@ -137,10 +115,7 @@ pub async fn catalog_readme(
     let registries = cloud.plugins.list_registries().await?;
     let readme_url = registries
         .iter()
-        .filter_map(|reg| {
-            serde_json::from_value::<Vec<RegistryPackageEntry>>(reg.cached_index_json.clone()).ok()
-        })
-        .flatten()
+        .flat_map(cached_packages)
         .find(|entry| entry.id == id)
         .and_then(|entry| entry.readme_url)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
@@ -158,11 +133,7 @@ pub async fn catalog_readme(
 }
 
 pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
-    let plugin_count = row
-        .cached_index_json
-        .as_array()
-        .and_then(|arr| u32::try_from(arr.len()).ok())
-        .unwrap_or(0);
+    let plugin_count = u32::try_from(cached_packages(row).len()).unwrap_or(0);
     PluginRegistryView {
         id: row.id.clone(),
         name: row.name.clone(),
@@ -171,8 +142,18 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
         enabled: row.enabled,
         synced_at: row.synced_at,
         plugin_count,
-        sync_error: None,
+        sync_error: Some(row.sync_error.clone()).filter(|error| !error.is_empty()),
+        needs_key: row.needs_key(),
     }
+}
+
+pub fn cached_packages(row: &PluginRegistry) -> Vec<RegistryPackageEntry> {
+    if row.needs_key() {
+        return Vec::new();
+    }
+    serde_json::from_value::<RegistryIndex>(row.cached_index_json.clone())
+        .map(|index| index.packages)
+        .unwrap_or_default()
 }
 
 pub fn catalog_from_registries(
@@ -182,12 +163,7 @@ pub fn catalog_from_registries(
 ) -> Vec<PluginCatalogItemView> {
     let mut catalog = Vec::new();
     for reg in registries {
-        let Ok(entries) =
-            serde_json::from_value::<Vec<RegistryPackageEntry>>(reg.cached_index_json.clone())
-        else {
-            continue;
-        };
-        for entry in entries {
+        for entry in cached_packages(reg) {
             let existing = installed_map.get(&entry.id);
             let is_staged = staged.contains(&(entry.id.as_str(), entry.version.as_str()));
             let readme_url = entry
@@ -198,9 +174,12 @@ pub fn catalog_from_registries(
                 .and_then(|e| e.icon_url.clone())
                 .or_else(|| entry.icon_url.filter(|u| u.starts_with('/')));
             let screenshots = entry
+                .listing
                 .screenshots
-                .into_iter()
-                .filter(|u| u.starts_with('/'))
+                .iter()
+                .map(Screenshot::file)
+                .filter(|file| file.starts_with('/'))
+                .map(str::to_owned)
                 .collect();
             let video_url = entry.video_url.filter(|u| u.starts_with('/'));
             catalog.push(PluginCatalogItemView {
