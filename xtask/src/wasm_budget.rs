@@ -35,6 +35,22 @@ pub fn measure(bytes: &[u8]) -> Result<Sizes> {
     })
 }
 
+fn measure_all(modules: &[Vec<u8>]) -> Result<Vec<Sizes>> {
+    std::thread::scope(|scope| {
+        let running: Vec<_> = modules
+            .iter()
+            .map(|bytes| scope.spawn(|| measure(bytes)))
+            .collect();
+        running
+            .into_iter()
+            .map(|one| {
+                one.join()
+                    .map_err(|_| Error::new("measuring a module stopped early"))?
+            })
+            .collect()
+    })
+}
+
 pub fn over_budget(name: &str, now: Sizes, recorded: Sizes) -> Vec<String> {
     [
         ("raw", now.raw, recorded.raw),
@@ -137,9 +153,11 @@ pub fn run_budget(root: &Path, out: &mut impl Write) -> Result<bool> {
     }
     let budget = recorded(root)?;
     let mut failures = Vec::new();
-    for engine in ENGINES {
-        let bytes = build(root, engine)?;
-        let now = measure(&bytes)?;
+    let modules = ENGINES
+        .iter()
+        .map(|engine| build(root, engine))
+        .collect::<Result<Vec<_>>>()?;
+    for (engine, now) in ENGINES.iter().zip(measure_all(&modules)?) {
         writeln!(
             out,
             "wasm size {engine}: raw {} gzip {} brotli {}",
