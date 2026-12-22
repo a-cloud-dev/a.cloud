@@ -1758,7 +1758,7 @@ area = "chat"
 title = "Write messages with Enter, new lines with Shift+Enter, reply to a message, edit and delete your own messages"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages", "PUT /chat/rooms/{room}/messages/{event}", "DELETE /chat/rooms/{room}/messages/{event}"]
-tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/features/chat/model/composer.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
+tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/ui/messageInput/keys.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/e2e/chat-input.spec.ts::Enter sends, Shift+Enter breaks the line and Enter of an input method does neither", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Composer and the message toolbar"
@@ -1802,7 +1802,7 @@ area = "chat"
 title = "See who is typing in the room, sent as throttled typing notices while you type"
 status = "done"
 endpoints = ["PUT /chat/rooms/{room}/typing"]
-tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/features/chat/model/composer.test.ts::typing pings are throttled to one per interval"]
+tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/ui/messageInput/keys.test.ts::typing pings are throttled to one per interval"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Typing line above the composer"
@@ -1813,7 +1813,7 @@ area = "chat"
 title = "Mention room members with @ and an autocomplete list; mentioned people get a highlighted notification"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages"]
-tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/features/chat/model/mentions.test.ts::an @ at the start or after a space opens a mention with the typed query", "server/resources/js/features/chat/model/mentions.test.ts::picking a member replaces the query with the name and moves the caret behind it", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
+tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/ui/messageInput/triggers.test.ts::a character at the start or after a space opens its list with the typed query", "server/resources/js/ui/messageInput/triggers.test.ts::picking an item replaces the query with the name and moves the caret behind it", "server/resources/e2e/chat-input.spec.ts::a mention is picked with the keyboard at the caret and tells the others that you type at most once", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Mention list in the composer"
@@ -1824,7 +1824,7 @@ area = "chat"
 title = "Attach files and images to a message with the button, paste or drop, stored as Matrix media; active content is served as an attachment in a sandbox"
 status = "done"
 endpoints = ["POST /chat/uploads", "GET /chat/media/{id}"]
-tests = ["server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
+tests = ["server/resources/e2e/chat-input.spec.ts::a file is uploaded, shown before sending and sent without text", "server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Attach button and image messages"

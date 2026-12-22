@@ -125,7 +125,7 @@ export function ChatRoom({ room, narrow, calls, unread, invited, people, t, draf
     <ResizablePane storageKey="chat-call-side" side="right" defaultWidth={280} minWidth={240} maxWidth={480} aria-label={t('chat.call.chat')} className="border-l border-border">
       <h3 className="flex h-toolbar shrink-0 items-center border-b border-border px-4 text-sm font-semibold">{t('chat.call.chat')}</h3>
       <Timeline room={room} reveal={reveal} onRead={read} />
-      <Composer key={main?.message.id ?? 'call'} roomId={room.id} roomName={room.name} members={room.members} t={t} disabled={!room.canSend} reply={main?.mode === 'reply' ? main.message : null} edit={main?.mode === 'edit' ? main.message : null} onClearReply={clear} onClearEdit={clear} />
+      <Composer key={main?.message.id ?? 'call'} roomId={room.id} roomName={room.name} members={room.members} t={t} disabled={!room.canSend} reply={main?.mode === 'reply' ? main.message : null} edit={main?.mode === 'edit' ? main.message : null} onClear={clear} />
     </ResizablePane>
   ) : room.thread || search !== null || panel !== 'closed' ? (
     <ResizablePane storageKey="chat-side" side="right" defaultWidth={280} minWidth={240} maxWidth={520} disabled={narrow} className={cn('border-border', narrow ? 'min-w-0 flex-1' : 'border-l')}>
@@ -167,7 +167,7 @@ export function ChatRoom({ room, narrow, calls, unread, invited, people, t, draf
       <section className={cn('min-w-0 flex-1 flex-col', narrow && side !== null && !call ? 'hidden' : 'flex')}>
         <ChatHeader room={room} t={t} narrow={narrow} calls={calls} bare={invited} inCall={call !== null} detailsOpen={panel !== 'closed'} onToggleDetails={() => (room.thread ? chatActions.openThread(room.id, null) : dispatch({ type: 'panel' }))} onOpenPanel={(next) => dispatch({ type: 'panel', panel: next })} onSearch={() => dispatch({ type: 'search', term: search ?? '' })} onCall={start} />
         <div className="flex min-h-0 flex-1 flex-col">{body}</div>
-        {showComposer ? <Composer key={`${main?.message.id ?? 'main'}:${draft?.nonce ?? 0}`} roomId={room.id} roomName={room.name} members={room.members} t={t} disabled={!room.canSend} reply={main?.mode === 'reply' ? main.message : null} edit={main?.mode === 'edit' ? main.message : null} initialText={draft?.text ?? ''} onClearReply={clear} onClearEdit={clear} /> : null}
+        {showComposer ? <Composer key={`${main?.message.id ?? 'main'}:${draft?.nonce ?? 0}`} roomId={room.id} roomName={room.name} members={room.members} t={t} disabled={!room.canSend} reply={main?.mode === 'reply' ? main.message : null} edit={main?.mode === 'edit' ? main.message : null} initialText={draft?.text ?? ''} onClear={clear} /> : null}
       </section>
       {side}
       {saving ? (

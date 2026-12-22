@@ -16,7 +16,7 @@ export function ThreadPanel({ thread, roomName, context, target, onClear }: Prop
     <ChatContext value={context}>
       <div className="flex min-h-0 flex-1 flex-col">
         <Feed key={thread.root.id} label={context.t('chat.threadTitle')} items={feedItems([thread.root, ...thread.replies], null, now, context.t)} stickToBottom />
-        <Composer key={edit?.id ?? 'thread'} roomId={context.roomId} roomName={roomName} placeholder={context.t('chat.threadReply')} members={context.members} t={context.t} disabled={!context.canSend} threadRoot={thread.root.id} reply={reply} edit={edit} onClearReply={onClear} onClearEdit={onClear} />
+        <Composer key={edit?.id ?? 'thread'} roomId={context.roomId} roomName={roomName} placeholder={context.t('chat.threadReply')} members={context.members} t={context.t} disabled={!context.canSend} threadRoot={thread.root.id} reply={reply} edit={edit} onClear={onClear} />
       </div>
     </ChatContext>
   )

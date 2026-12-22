@@ -21,8 +21,10 @@ export function shouldPing(lastPing: number | null, now: number): boolean {
   return lastPing === null || now - lastPing >= TYPING_INTERVAL_MS
 }
 
-export function canSubmit(text: string, mediaId: string | null, busy: boolean): boolean {
-  return !busy && (text.trim() !== '' || mediaId !== null)
+export type Readiness = { text: string; attachments: number; busy: boolean; uploading: boolean; disabled: boolean }
+
+export function canSubmit({ text, attachments, busy, uploading, disabled }: Readiness): boolean {
+  return !busy && !uploading && !disabled && (text.trim() !== '' || attachments > 0)
 }
 
 export function wrapIndex(index: number, step: number, length: number): number {

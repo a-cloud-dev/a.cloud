@@ -1,20 +1,8 @@
 import { describe, expect, test } from 'vitest'
-import { composerReducer, initialComposer } from './composerState'
 import { NEW_CHAT, newChatReady, newChatReducer } from './newChat'
 import { ROOM_START, roomReducer } from './roomState'
 
 describe('chat state', () => {
-  test('typing resets the suggestion cursor and reopens a dismissed list', () => {
-    const closed = composerReducer({ ...initialComposer('Hi @a'), active: 2 }, { type: 'dismiss' })
-    expect(closed.dismissed).toBe(true)
-    expect(composerReducer(closed, { type: 'type', text: 'Hi @an', caret: 6 })).toMatchObject({ active: 0, dismissed: false, text: 'Hi @an' })
-  })
-
-  test('after sending the text and attachment are gone', () => {
-    const typed = composerReducer(initialComposer(''), { type: 'type', text: 'hello', caret: 5 })
-    expect(composerReducer(typed, { type: 'sent' }).text).toBe('')
-  })
-
   test('a direct chat needs exactly one person, a room needs a name', () => {
     expect(newChatReady(NEW_CHAT)).toBe(false)
     const one = newChatReducer(NEW_CHAT, { type: 'toggle', username: 'anna' })
