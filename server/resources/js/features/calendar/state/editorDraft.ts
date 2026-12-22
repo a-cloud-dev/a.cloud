@@ -2,7 +2,7 @@ import { isMe } from '../engine/identity'
 import type { EventKind, FreeBusyStatus, Participant, Privacy, RecurrenceRule } from '../engine/model'
 import type { Occurrence } from '../engine/occurrence'
 import { formatLocalDate, MS_MINUTE, parseLocal } from '../engine/time'
-import type { Interval } from '../interaction/machine'
+import type { Interval } from '@/ui/schedule/machine'
 
 export type RepeatChoice = 'none' | 'daily' | 'weekdays' | 'weekly' | 'biweekly' | 'monthly' | 'yearly'
 

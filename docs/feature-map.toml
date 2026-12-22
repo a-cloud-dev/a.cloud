@@ -658,7 +658,7 @@ area = "contacts"
 title = "Find, edit, label, merge, import and export contacts in the web, with undo"
 status = "done"
 endpoints = ["GET /contacts", "GET /contacts/books", "POST /contacts/books", "PUT /contacts/books/{book}", "DELETE /contacts/books/{book}", "GET /contacts/cards", "POST /contacts/books/{book}/cards", "GET /contacts/books/{book}/cards/{uid}", "PUT /contacts/books/{book}/cards/{uid}", "DELETE /contacts/books/{book}/cards/{uid}", "GET /contacts/books/{book}/cards/{uid}/photo", "POST /contacts/books/{book}/labels", "POST /contacts/books/{book}/merge", "POST /contacts/changes/{id}/undo", "GET /contacts/books/{book}/shares", "POST /contacts/books/{book}/shares", "PUT /contacts/shares/{id}", "DELETE /contacts/shares/{id}", "POST /contacts/books/{book}/import", "GET /contacts/books/{book}/export", "GET /contacts/birthdays"]
-tests = ["server/resources/e2e/contacts-share-dialog.spec.ts::the share dialog names the owner and says when nobody else has access", "server/resources/e2e/contacts-share-dialog.spec.ts::the share dialog says plainly when changing access is not allowed and offers a retry on errors", "server/resources/e2e/contacts-inline.spec.ts::a value is edited in place, saved on leaving the field and undone from the snackbar", "server/resources/e2e/contacts-inline.spec.ts::a birthday without a year is edited in place as month and day", "server/resources/js/features/contacts/model/birthday.test.ts::turns a day and month into the yearless form and keeps full dates", "server/resources/e2e/contacts-inline.spec.ts::escape cancels an edit, an emptied value is removed and e focuses the name", "server/resources/js/features/contacts/model/saveQueue.test.ts::reloads the card on a conflict and saves only my change on top of it", "server/tests/contact_birthdays.rs::birthdays_are_listed_by_date_with_the_age_when_the_year_is_known", "server/tests/contact_birthdays.rs::another_person_sees_birthdays_only_after_the_book_is_shared", "server/tests/contact_birthdays.rs::a_birthday_without_a_year_is_written_and_shown_in_the_calendar_feed", "server/tests/contact_birthdays.rs::birthdays_need_a_sign_in_and_a_sane_range", "server/resources/e2e/contacts.spec.ts::opens the contacts app with its mark, search and sidebar", "server/resources/e2e/contacts.spec.ts::creates a contact on the edit page, finds it by search and keeps it after reload", "server/resources/e2e/contacts.spec.ts::opening a contact right after typing in search is not undone by the pending search", "server/resources/js/ui/hooks/debounce.test.ts::a cancelled call never runs, so leaving the screen cannot replay a pending search", "server/resources/e2e/contacts.spec.ts::a card written by a phone with unknown properties is edited in the web and keeps them", "server/resources/e2e/contacts.spec.ts::undo through the snackbar and with the keyboard restores edits and deletions", "server/resources/e2e/contacts.spec.ts::a conflict keeps the input and saves only my changes on top of the newer card", "server/resources/e2e/contacts.spec.ts::selecting several contacts applies, renames and deletes a label with undo", "server/resources/e2e/contacts.spec.ts::merge suggestions show the cards side by side, merge as one undoable step", "server/resources/e2e/contacts.spec.ts::imports a vCard file with a clear result and exports a selection", "server/resources/e2e/contacts.spec.ts::a photo is cropped and stored with the contact", "server/resources/e2e/contacts-sharing.spec.ts::sharing an address book with a second account: read only, then write, then gone", "server/resources/js/features/contacts/model/draft.test.ts::sends only the changed fields and recomputes the full name", "server/resources/js/features/contacts/state/session.test.ts::undoes and redoes through the tokens the server hands out", "server/tests/contacts_page.rs::the_page_carries_the_list_the_counts_the_card_and_the_duplicates_as_props", "server/tests/contacts_page.rs::thousands_of_contacts_stay_fast_and_the_list_prop_carries_only_one_page", "server/resources/e2e/contacts.spec.ts::thousands of contacts stay fast: the list is one page of 100 rows with a pager that reaches the end", "server/resources/js/features/contacts/model/route.test.ts::round trips every view through its address"]
+tests = ["server/resources/e2e/contacts-share-dialog.spec.ts::the share dialog names the owner and says when nobody else has access", "server/resources/e2e/contacts-share-dialog.spec.ts::the share dialog says plainly when changing access is not allowed and offers a retry on errors", "server/resources/e2e/contacts-inline.spec.ts::a value is edited in place, saved on leaving the field and undone from the snackbar", "server/resources/e2e/contacts-inline.spec.ts::a birthday without a year is edited in place as month and day", "server/resources/js/features/contacts/model/birthday.test.ts::turns a day and month into the yearless form and keeps full dates", "server/resources/e2e/contacts-inline.spec.ts::escape cancels an edit, an emptied value is removed and e focuses the name", "server/resources/js/features/contacts/model/saveQueue.test.ts::reloads the card on a conflict and saves only my change on top of it", "server/tests/contact_birthdays.rs::birthdays_are_listed_by_date_with_the_age_when_the_year_is_known", "server/tests/contact_birthdays.rs::another_person_sees_birthdays_only_after_the_book_is_shared", "server/tests/contact_birthdays.rs::a_birthday_without_a_year_is_written_and_shown_in_the_calendar_feed", "server/tests/contact_birthdays.rs::birthdays_need_a_sign_in_and_a_sane_range", "server/resources/e2e/contacts.spec.ts::opens the contacts app with its mark, search and sidebar", "server/resources/e2e/contacts.spec.ts::creates a contact on the edit page, finds it by search and keeps it after reload", "server/resources/e2e/contacts.spec.ts::opening a contact right after typing in search is not undone by the pending search", "server/resources/js/ui/hooks/debounce.test.ts::a cancelled call never runs, so leaving the screen cannot replay a pending search", "server/resources/e2e/contacts.spec.ts::a card written by a phone with unknown properties is edited in the web and keeps them", "server/resources/e2e/contacts.spec.ts::undo through the snackbar and with the keyboard restores edits and deletions", "server/resources/e2e/contacts.spec.ts::a conflict keeps the input and saves only my changes on top of the newer card", "server/resources/e2e/contacts.spec.ts::selecting several contacts applies, renames and deletes a label with undo", "server/resources/e2e/contacts.spec.ts::merge suggestions show the cards side by side, merge as one undoable step", "server/resources/e2e/contacts.spec.ts::imports a vCard file with a clear result and exports a selection", "server/resources/e2e/contacts-photo.spec.ts::a photo is cropped and stored with the contact", "server/resources/e2e/contacts-photo.spec.ts::the arrow keys choose the part of the photo that is kept", "server/resources/e2e/contacts-sharing.spec.ts::sharing an address book with a second account: read only, then write, then gone", "server/resources/js/features/contacts/model/draft.test.ts::sends only the changed fields and recomputes the full name", "server/resources/js/features/contacts/state/session.test.ts::undoes and redoes through the tokens the server hands out", "server/tests/contacts_page.rs::the_page_carries_the_list_the_counts_the_card_and_the_duplicates_as_props", "server/tests/contacts_page.rs::thousands_of_contacts_stay_fast_and_the_list_prop_carries_only_one_page", "server/resources/e2e/contacts.spec.ts::thousands of contacts stay fast: the list is one page of 100 rows with a pager that reaches the end", "server/resources/js/features/contacts/model/route.test.ts::round trips every view through its address"]
 [feature.ui]
 route = "/contacts"
 control = "Contact list, detail and edit pages, label sidebar, merge suggestions, import and export"
@@ -886,13 +886,13 @@ control = "Name form, waiting screen, Admit and Deny cards"
 [[feature]]
 id = "meet.call"
 area = "calls"
-title = "The call like Google Meet: camera and microphone preview with device pickers, grid of tiles with speaking indicator, microphone, camera, screen share, raise hand, people panel, device settings and leave"
+title = "The call: preview with device pickers and microphone level, labelled controls with device menus, tiles that use the space of the window, speaking ring, pinning, screen share, raise hand, reactions, people panel, notices when somebody joins, leaves or raises a hand, an invitation while alone, full screen, every control on the phone"
 status = "done"
 endpoints = ["GET /meet/{code}"]
-tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/ui/call/Stage.test.ts::columns grow with the number of people and stay at four from ten", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/e2e/call.spec.ts::microphone, camera and reactions chosen in the lobby and in the settings reach the call", "server/resources/e2e/call.spec.ts::a call fits a phone and speaks German", "server/resources/js/ui/call/panelState.test.ts::a side panel of the page replaces the people panel and leaves the settings open"]
+tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/ui/call/layout.test.ts::tiles use the space of the window: side by side when it is wide, stacked when it is tall", "server/resources/js/ui/call/layout.test.ts::large calls keep you, raised hands and speakers on the stage and count the rest", "server/resources/e2e/call.spec.ts::five people share the stage and one of them can fill it", "server/resources/js/ui/hooks/useMicLevel.test.ts::silence is zero and a loud signal stops at one", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/e2e/call.spec.ts::microphone, camera and reactions chosen in the lobby and in the settings reach the call", "server/resources/e2e/call.spec.ts::a call fits a phone and speaks German", "server/resources/js/ui/call/panelState.test.ts::a side panel of the page replaces the people panel and leaves the settings open"]
 [feature.ui]
 route = "/meet/{code}"
-control = "Bottom bar of the call"
+control = "Bar at the top of the call, at the bottom on the phone"
 
 [[feature]]
 id = "meet.calendar-button"
@@ -930,13 +930,13 @@ control = "Element Call in the Matrix client"
 [[feature]]
 id = "meet.chat"
 area = "calls"
-title = "In-call chat in a side panel with unread badge: plain text, safe links, Enter sends, ephemeral; the host can switch participant messages off, enforced by the token grant"
+title = "In-call chat in a side panel with unread badge and a notice for new messages: plain text, grouped by person, safe links, Enter sends, ephemeral; the host can switch participant messages off, enforced by the token grant"
 status = "done"
 endpoints = ["PUT /meet/{code}/chat"]
-tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/js/ui/hooks/liveSnapshot.test.ts::data keeps its text and is cut at 2,000 characters when it is written and when it is read", "server/resources/js/features/meet/callState.test.ts::the newest 500 messages are kept and later ones still count as unread"]
+tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/js/ui/hooks/liveSnapshot.test.ts::data keeps its text and is cut at 2,000 characters when it is written and when it is read", "server/resources/js/features/meet/callState.test.ts::messages of one person within five minutes form a group", "server/resources/js/features/meet/callState.test.ts::the newest 500 messages are kept and later ones still count as unread"]
 [feature.ui]
 route = "/meet/{code}"
-control = "Chat button in the bottom bar"
+control = "Chat button in the bar"
 
 [[feature]]
 id = "meet.chat-persist"
@@ -1084,13 +1084,24 @@ control = "Create page dialog"
 [[feature]]
 id = "wiki.editor"
 area = "wiki"
-title = "Wiki editor on the Docs engine: slash menu, mentions, page links, panels, expandable sections, code blocks, table of contents, child pages list, status labels, floating format bar"
+title = "Wiki editor on the shared rich text component: slash menu, mentions, page links, panels, expandable sections, code blocks, table of contents, child pages list, status labels, floating format bar"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/wiki/model/diff.test.ts::diffLines"]
+tests = ["server/resources/js/features/wiki/model/diff.test.ts::diffLines", "server/resources/e2e/wiki-richtext.spec.ts::a wiki page keeps headings, lists, panels, tables, code, images and links from the editor to the published page", "server/resources/e2e/wiki-richtext.spec.ts::a wiki table is edited with its bar, its handles and undo", "server/resources/e2e/wiki-richtext.spec.ts::a wiki editor links pages, mentions people and refuses script links"]
 [feature.ui]
 route = "/wiki/pages/{id}/edit"
 control = "Slash menu in the page editor"
+
+[[feature]]
+id = "ui.rich_text"
+area = "shell"
+title = "Rich text component on plain data for apps and plugins: a JSON document with a fixed schema and limits, mentions, images and uploads by callback"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e/gallery.spec.ts::rich text runs on plain data: typing, mentions, images and a table reach the value", "server/resources/js/ui/RichText/document/validate.test.ts::the document schema", "server/resources/js/ui/RichText/document/validate.test.ts::refused documents", "server/resources/js/ui/RichText/document/validate.test.ts::limits", "server/resources/js/ui/RichText/document/session.test.ts::late copies of what was typed never overwrite newer typing", "server/resources/js/ui/RichText/document/session.test.ts::an edit beyond the limits is refused and named", "server/resources/e2e/projects-richtext.spec.ts::an issue description is written with a heading and a checklist and survives a reload"]
+[feature.ui]
+route = "/projects/{project}/issues/{key}"
+control = "Description and comments of an issue; the plain-data component itself in the component gallery"
 
 [[feature]]
 id = "wiki.editor_blocks"
@@ -1098,7 +1109,7 @@ area = "wiki"
 title = "Editor blocks: code with syntax highlighting and a language picker, tasks with due date chips and assignees by mention, and embeds of files and Projekt issues that degrade to links in DOCX and PDF export"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/richtext/code/languages.test.ts::code languages", "server/resources/js/features/richtext/embeds.test.ts::embeds", "server/resources/js/features/richtext/serialize.test.ts::rich nodes", "crates/office/tests/wiki_export.rs::embeds_and_due_dates_degrade_to_links_and_text", "server/tests/wiki.rs::a_document_sent_as_text_keeps_the_spaces_around_its_inline_nodes", "crates/core/tests/wiki/search.rs::embedded_issues_and_files_are_searchable_by_their_names"]
+tests = ["server/resources/js/ui/RichText/code/languages.test.ts::code languages", "server/resources/js/ui/RichText/blocks/embeds.test.ts::embeds", "server/resources/js/features/richtext/sources.test.ts::files link to their folder when known", "server/resources/js/ui/RichText/blocks/serialize.test.ts::rich nodes", "crates/office/tests/wiki_export.rs::embeds_and_due_dates_degrade_to_links_and_text", "server/tests/wiki.rs::a_document_sent_as_text_keeps_the_spaces_around_its_inline_nodes", "crates/core/tests/wiki/search.rs::embedded_issues_and_files_are_searchable_by_their_names"]
 [feature.ui]
 route = "/wiki/pages/{id}/edit"
 control = "Slash menu: Code block, Task with due date, Due date, File, Issue"
@@ -1758,7 +1769,7 @@ area = "chat"
 title = "Write messages with Enter, new lines with Shift+Enter, reply to a message, edit and delete your own messages"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages", "PUT /chat/rooms/{room}/messages/{event}", "DELETE /chat/rooms/{room}/messages/{event}"]
-tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/features/chat/model/composer.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
+tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/ui/messageInput/keys.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/e2e/chat-input.spec.ts::Enter sends, Shift+Enter breaks the line and Enter of an input method does neither", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Composer and the message toolbar"
@@ -1791,7 +1802,7 @@ area = "chat"
 title = "Unread counts per room, a divider above the first unread message, read markers, and who has seen your last message"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/read"]
-tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message gets a divider and starts a group"]
+tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message starts a group", "server/resources/js/ui/Feed.test.tsx::the first unread message gets a divider", "server/resources/e2e/chat-feed.spec.ts::the first unread message is marked, can be jumped to, and counts as read once seen"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Unread badges, new-messages divider, seen by line"
@@ -1802,7 +1813,7 @@ area = "chat"
 title = "See who is typing in the room, sent as throttled typing notices while you type"
 status = "done"
 endpoints = ["PUT /chat/rooms/{room}/typing"]
-tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/features/chat/model/composer.test.ts::typing pings are throttled to one per interval"]
+tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/ui/messageInput/keys.test.ts::typing pings are throttled to one per interval"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Typing line above the composer"
@@ -1813,7 +1824,7 @@ area = "chat"
 title = "Mention room members with @ and an autocomplete list; mentioned people get a highlighted notification"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages"]
-tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/features/chat/model/mentions.test.ts::an @ at the start or after a space opens a mention with the typed query", "server/resources/js/features/chat/model/mentions.test.ts::picking a member replaces the query with the name and moves the caret behind it", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
+tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/ui/messageInput/triggers.test.ts::a character at the start or after a space opens its list with the typed query", "server/resources/js/ui/messageInput/triggers.test.ts::picking an item replaces the query with the name and moves the caret behind it", "server/resources/e2e/chat-input.spec.ts::a mention is picked with the keyboard at the caret and tells the others that you type at most once", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Mention list in the composer"
@@ -1824,7 +1835,7 @@ area = "chat"
 title = "Attach files and images to a message with the button, paste or drop, stored as Matrix media; active content is served as an attachment in a sandbox"
 status = "done"
 endpoints = ["POST /chat/uploads", "GET /chat/media/{id}"]
-tests = ["server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
+tests = ["server/resources/e2e/chat-input.spec.ts::a file is uploaded, shown before sending and sent without text", "server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Attach button and image messages"
@@ -2166,7 +2177,7 @@ area = "mail"
 title = "Show HTML mail as display blocks drawn by the app, with no script or style engine, remote pictures only after the reader allows them and only through the server"
 status = "done"
 endpoints = ["GET /mail/messages/{mailbox}/{uid}/remote"]
-tests = ["crates/mail/tests/web/main.rs::hostile_html_reads_as_blocks_without_script_style_or_unsafe_links", "crates/mail/tests/web/main.rs::tracking_pixels_are_not_offered_and_pictures_on_the_web_are_marked_remote", "crates/mail/tests/web/main.rs::huge_and_deeply_nested_html_stays_bounded", "server/tests/mail_web/html.rs::hostile_html_reaches_the_page_only_as_inert_blocks", "server/tests/mail_web/html.rs::deeply_nested_and_very_large_html_still_loads", "server/tests/mail_web/html.rs::the_picture_proxy_fetches_only_what_the_message_names_and_only_for_its_reader", "server/tests/mail_web/html.rs::a_private_address_that_the_message_names_is_never_fetched", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::a white cell loses its background on the dark page so its text stays readable", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::a picture on the web shows its description until the reader allows it", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::links open in a new tab without giving the sender the opener or the referrer"]
+tests = ["crates/mail/tests/web/main.rs::hostile_html_reads_as_blocks_without_script_style_or_unsafe_links", "crates/mail/tests/web/main.rs::tracking_pixels_are_not_offered_and_pictures_on_the_web_are_marked_remote", "crates/mail/tests/web/main.rs::huge_and_deeply_nested_html_stays_bounded", "server/tests/mail_web/html.rs::hostile_html_reaches_the_page_only_as_inert_blocks", "server/tests/mail_web/html.rs::deeply_nested_and_very_large_html_still_loads", "server/tests/mail_web/html.rs::the_picture_proxy_fetches_only_what_the_message_names_and_only_for_its_reader", "server/tests/mail_web/html.rs::a_private_address_that_the_message_names_is_never_fetched", "server/resources/js/ui/richDocument/Sheet.test.tsx::a white cell loses its background on the dark page so its text stays readable", "server/resources/js/ui/richDocument/Sheet.test.tsx::a picture on the web shows its description until the reader allows it", "server/resources/js/ui/richDocument/Sheet.test.tsx::links open in a new tab without giving the sender the opener or the referrer", "server/resources/js/ui/richDocument/Sheet.test.tsx::a picture is only ever loaded from this site", "server/resources/js/ui/richDocument/Sheet.test.tsx::an address that runs code or acts on this site is shown as plain text", "server/resources/js/ui/richDocument/Sheet.test.tsx::tables nested without end keep their text and stop nesting", "server/resources/js/ui/richDocument/Sheet.test.tsx::a document that is too long is cut and says so"]
 [feature.ui]
 route = "/mail"
 control = "Show images bar above an HTML message"
@@ -2188,7 +2199,7 @@ area = "mail"
 title = "Write, reply, reply to all and forward with attachments and send through our own delivery"
 status = "done"
 endpoints = ["POST /mail/send"]
-tests = ["crates/mail/tests/web/main.rs::a_built_message_reads_back_and_keeps_bcc_out_of_the_delivered_copy", "crates/mail/tests/web/main.rs::recipients_must_be_plain_addresses", "server/tests/mail_web/writing.rs::sending_delivers_locally_queues_remote_mail_and_keeps_a_copy_with_bcc", "server/tests/mail_web/writing.rs::a_person_cannot_send_as_another_address", "server/resources/js/features/mail/model/compose.test.ts::a reply goes to the sender only and keeps the thread reference", "server/resources/js/features/mail/model/compose.test.ts::reply all drops the own address and keeps the others", "server/resources/js/features/mail/model/compose.test.ts::a forward carries the attachments of the original"]
+tests = ["crates/mail/tests/web/main.rs::a_built_message_reads_back_and_keeps_bcc_out_of_the_delivered_copy", "crates/mail/tests/web/main.rs::recipients_must_be_plain_addresses", "server/tests/mail_web/writing.rs::sending_delivers_locally_queues_remote_mail_and_keeps_a_copy_with_bcc", "server/tests/mail_web/writing.rs::a_person_cannot_send_as_another_address", "server/resources/js/features/mail/model/compose.test.ts::a reply goes to the sender only and keeps the thread reference", "server/resources/js/features/mail/model/compose.test.ts::reply all drops the own address and keeps the others", "server/resources/js/features/mail/model/compose.test.ts::a forward carries the attachments of the original", "server/resources/e2e/mail-window.spec.ts::the compose window keeps its text while the folder changes and while it is minimized", "server/resources/e2e/mail-window.spec.ts::Escape closes only what is on top and saves the draft"]
 [feature.ui]
 route = "/mail"
 control = "Compose window at the lower right"
@@ -2199,7 +2210,7 @@ area = "mail"
 title = "Save drafts, reopen them and replace them when saved again or sent"
 status = "done"
 endpoints = ["POST /mail/drafts"]
-tests = ["server/tests/mail_web/writing.rs::drafts_are_replaced_when_saved_again_and_sending_a_reply_threads_it", "server/resources/js/features/mail/model/compose.test.ts::a draft reopens with its recipients and replaces itself on saving", "server/resources/e2e/mail.spec.ts::a draft is saved while typing and replaced by later saves, then opens again from Drafts"]
+tests = ["server/tests/mail_web/writing.rs::drafts_are_replaced_when_saved_again_and_sending_a_reply_threads_it", "server/resources/js/features/mail/model/compose.test.ts::a draft reopens with its recipients and replaces itself on saving", "server/resources/e2e/mail.spec.ts::a draft is saved while typing and replaced by later saves, then opens again from Drafts", "server/resources/js/features/mail/state/compose.test.ts::a failed save says so, keeps the last draft and does not block the next one"]
 [feature.ui]
 route = "/mail"
 control = "Drafts mailbox and the save on close of the compose window"
@@ -2232,7 +2243,7 @@ area = "chat"
 title = "Page back beyond the latest 80 events, jump to the first unread message or to a date"
 status = "done"
 endpoints = ["GET /chat/{room}"]
-tests = ["server/tests/chat_rooms_admin.rs::older_history_is_reached_by_widening_the_window_or_jumping"]
+tests = ["server/tests/chat_rooms_admin.rs::older_history_is_reached_by_widening_the_window_or_jumping", "server/resources/js/features/chat/model/refresher.test.ts::a visit cancels the running refresh, which runs again afterwards", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when the opening refresh is still running while they load", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when the opening refresh is due while they load", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when a read marker is answered after they loaded"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Load earlier messages, jump to unread, date jump"
@@ -2324,6 +2335,28 @@ tests = ["server/tests/chat_extras.rs::sharing_a_file_into_a_room_gives_its_memb
 [feature.ui]
 route = "/chat/{room}"
 control = "Attach menu, From Files; Save to Files on a file message"
+
+[[feature]]
+id = "calendar.keyboard"
+area = "calendar"
+title = "Reach, open, move and resize events with the keyboard in every view of the calendar, and cancel a drag with Escape"
+status = "done"
+endpoints = ["PUT /calendar/calendars/{calendar}/events/{uid}"]
+tests = ["server/resources/e2e/calendar.spec.ts::the keyboard moves an event to the next day, keeps the focus on it and opens it from the month", "server/resources/e2e/calendar.spec.ts::Escape during a drag leaves the event where it was", "server/resources/js/ui/schedule/items.test.ts::up and down go by a quarter of an hour, left and right by a day", "server/resources/js/ui/ScheduleGrid.test.tsx::has exactly one entry in the tab order, the selected one when there is one"]
+[feature.ui]
+route = "/calendar"
+control = "Calendar grid"
+
+[[feature]]
+id = "calendar.share-dialog"
+area = "calendar"
+title = "Share a calendar with people and groups from a dialog, change what they may do and take the access away again"
+status = "done"
+endpoints = ["GET /calendar/calendars/{calendar}/shares", "POST /calendar/calendars/{calendar}/shares", "PUT /calendar/shares/{id}", "DELETE /calendar/shares/{id}"]
+tests = ["server/resources/e2e/calendar-views.spec.ts::a calendar is shared from its dialog, the role is changed and the access is removed again", "server/resources/js/ui/AccessDialog.test.tsx::names the owner and shows everyone with their role, each control named after its person"]
+[feature.ui]
+route = "/calendar"
+control = "Calendar options menu, Share calendar"
 
 [[feature]]
 id = "calendar.year-view"
@@ -2550,7 +2583,7 @@ area = "mail"
 title = "Recipients are suggested from the person's contacts and earlier mail while typing"
 status = "done"
 endpoints = ["GET /mail/suggestions"]
-tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail"]
+tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail", "server/resources/js/ui/ChipInput.test.tsx::a picked suggestion replaces what was typed and leaves room for the next one", "server/resources/e2e/mail-window.spec.ts::on a phone the compose window fills the screen and a suggestion is picked with the keyboard"]
 [feature.ui]
 route = "/mail"
 control = "Suggestion list under the To, Cc and Bcc fields"
@@ -2594,7 +2627,7 @@ area = "mail"
 title = "Format messages with bold, italic, links, lists and quotes and insert inline pictures; they are sent as HTML with a plain-text alternative"
 status = "done"
 endpoints = []
-tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files"]
+tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files", "server/resources/js/ui/hooks/textSelection.test.ts::a list or quote marks every line the selection touches", "server/resources/js/ui/TextArea.test.tsx::no more pictures can be inserted than allowed", "server/resources/e2e/mail-window.spec.ts::formats change the selected text, a picture is inserted and Ctrl+Enter sends"]
 [feature.ui]
 route = "/mail"
 control = "Formatting bar above the message body in the compose window"
@@ -2649,7 +2682,7 @@ area = "office"
 title = "Find and replace in a document with match case, whole word and replace all"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/office/docs/find/search.test.ts::skips matches inside longer words and keeps umlauts as letters", "server/resources/js/features/office/docs/find/search.test.ts::finds matches across formatting boundaries"]
+tests = ["server/resources/e2e/editor.spec.ts::find and replace opens from the toolbar, counts matches and replaces"]
 [feature.ui]
 route = "/office/{id}"
 control = "Find and replace bar (Ctrl+H)"
@@ -2660,7 +2693,7 @@ area = "office"
 title = "Insert tables with a size picker, merge cells, resize columns, header row, images with resize and text wrapping, word count and an outline panel in documents"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/features/office/docs/table/tableOps.test.ts::colours the cell with the cursor and marks the first row as header", "server/resources/js/features/office/docs/image/imageOps.test.ts::resizes, describes and deletes the selected image", "server/resources/js/features/office/docs/schema/imageWrap.test.ts::floats left and right with a gap on the text side and breaks onto its own line", "crates/editor/host/tests/ported_features.rs::a_picture_can_be_floated_given_a_side_and_put_back_inline", "crates/editor/host/tests/ported_features.rs::a_page_break_is_saved_as_a_page_break_run_and_reopens_as_one"]
+tests = ["crates/editor/host/tests/ported_features.rs::a_picture_can_be_floated_given_a_side_and_put_back_inline", "crates/editor/host/tests/ported_features.rs::a_page_break_is_saved_as_a_page_break_run_and_reopens_as_one"]
 [feature.ui]
 route = "/office/{id}"
 control = "Insert menu: Table, Image; Tools menu: Word count; View menu: Outline"

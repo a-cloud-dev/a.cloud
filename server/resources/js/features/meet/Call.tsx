@@ -6,7 +6,7 @@ import { openMeetStream } from '@/http/meetStream'
 import { CallRoom, type CallAction, type CallRoomCommands } from '@/ui/CallRoom'
 import type { DeviceChoice } from '@/ui/DevicePreview'
 import { copyLink } from '@/ui/hooks/clipboard'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { dismissSnackbar, notify, notifyError } from '@/ui/hooks/snackbar'
 import { useLoad } from '@/ui/hooks/useLoad'
 import { useSubscription } from '@/ui/hooks/useSubscription'
 import { AdmissionCards } from './AdmissionCards'
@@ -26,6 +26,10 @@ export function Call({ room, access, choice, onChoice, onLeft }: Props) {
   const [{ status, layout, pinned, chatOpen, unread, messages }, dispatch] = useReducer(callReducer, CALL_START)
   useSubscription((changed) => openMeetStream(room.code, changed), () => router.reload({ only: ['access', 'room'] }), status !== 'failed')
   const remember = (name: string, text: string, mine: boolean) => dispatch({ type: 'message', message: { id: crypto.randomUUID(), name, text, at: Date.now(), mine } })
+  const showChat = (open: boolean) => {
+    if (open) dismissSnackbar()
+    dispatch({ type: 'chat', open })
+  }
   const send = async (text: string) => {
     if (await commands.current?.send(CHAT, text, true)) remember(access.name, text, true)
     else notifyError(t('meet.chat.failed'))
@@ -34,9 +38,9 @@ export function Call({ room, access, choice, onChoice, onLeft }: Props) {
     if (await copyLink(room.link)) notify(t('meet.linkCopied'))
   }
   const actions: CallAction[] = [
-    { id: 'copy', label: t('meet.copyLink'), icon: 'copy', places: ['title'], onRun: () => void copy() },
-    { id: 'layout', label: layout === 'grid' ? t('meet.layout.speaker') : t('meet.layout.grid'), icon: layout === 'grid' ? 'speaker' : 'grid', places: ['top', 'bar'], hotkey: 'l', onRun: () => dispatch({ type: 'layout' }) },
-    { id: 'chat', label: t('meet.chat'), icon: 'chat', pressed: chatOpen, badge: unread, hotkey: 'c', onRun: () => dispatch({ type: 'chat', open: !chatOpen }) },
+    { id: 'copy', label: t('meet.copyLink'), icon: 'copy', places: ['title', 'alone'], onRun: () => void copy() },
+    { id: 'layout', label: layout === 'grid' ? t('meet.layout.speaker') : t('meet.layout.grid'), icon: layout === 'grid' ? 'speaker' : 'grid', places: ['more'], hotkey: 'l', onRun: () => dispatch({ type: 'layout' }) },
+    { id: 'chat', label: t('meet.chat'), icon: 'chat', pressed: chatOpen, badge: unread, hotkey: 'c', onRun: () => showChat(!chatOpen) },
   ]
   const chat = (
     <CallChat
@@ -65,11 +69,14 @@ export function Call({ room, access, choice, onChoice, onLeft }: Props) {
       }}
       onStatus={(next) => dispatch({ type: 'status', status: next })}
       side={chatOpen ? { label: t('meet.chat'), title: t('meet.chat.title'), content: chat } : null}
-      onSideClose={() => dispatch({ type: 'chat', open: false })}
+      onSideClose={() => showChat(false)}
       banner={room.host ? <AdmissionCards code={room.code} requests={access.requests} /> : null}
       actions={actions}
       data={{ topics: [CHAT] }}
-      onData={(_topic, from, text) => remember(from.name, text, false)}
+      onData={(_topic, from, text) => {
+        remember(from.name, text, false)
+        if (!chatOpen) notify(`${from.name}: ${text.slice(0, 120)}`, { action: { label: t('meet.chat.open'), run: () => showChat(true) }, durationMs: 5000 })
+      }}
       labels={callLabels(t)}
     />
   )
