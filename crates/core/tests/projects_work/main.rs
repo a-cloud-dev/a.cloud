@@ -87,3 +87,4 @@ fn text(body: &str) -> serde_json::Value {
 mod configuration;
 mod queries;
 mod sprints_changes;
+mod switched_off;

@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod block_actions;
 pub mod pending;
+mod plugin_blocks;
 pub mod pptx;
 pub mod providers;
 mod providers_probe;

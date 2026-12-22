@@ -614,7 +614,7 @@ area = "account"
 title = "Give an AI agent scoped, expiring, revocable access to chosen folders over MCP"
 status = "done"
 endpoints = ["GET /account/agents", "POST /account/agents", "DELETE /account/agents/{id}"]
-tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited"]
+tests = ["server/tests/agents.rs::creating_access_returns_the_key_once_and_revoking_ends_it", "server/tests/agents.rs::an_open_browser_alone_cannot_create_a_long_lived_key", "server/tests/agents.rs::another_person_can_neither_use_the_folders_nor_revoke_the_access", "crates/mcp/tests/boundaries.rs::the_granted_folder_itself_can_be_neither_moved_nor_trashed", "crates/mcp/tests/boundaries.rs::a_trashed_file_or_a_file_in_a_trashed_folder_cannot_be_read_and_listing_skips_trashed_grants", "crates/mcp/tests/boundaries.rs::the_fence_around_file_content_cannot_be_imitated", "crates/core/tests/it/agents.rs::whatever_ends_app_passwords_also_ends_agent_tokens", "crates/core/tests/it/agents.rs::old_calls_are_pruned_and_recent_ones_stay", "server/tests/agents.rs::the_agents_page_lists_access_and_the_endpoint", "crates/mcp/tests/client.rs::a_real_client_sees_only_the_tools_its_scopes_allow", "crates/mcp/tests/client.rs::reading_is_confined_and_file_text_is_marked_untrusted", "crates/mcp/tests/client.rs::writes_keep_versions_and_deleting_only_reaches_the_trash", "crates/mcp/tests/client.rs::every_call_is_audited_revocation_stops_access_and_calls_are_limited", "crates/mcp/tests/switched_off_apps.rs::agents_cannot_reach_switched_off_apps"]
 [feature.ui]
 route = "/account/agents"
 control = "Agent access form, access list, call list"
@@ -757,7 +757,7 @@ area = "office"
 title = "Create documents, spreadsheets and presentations from scratch or from 24 bilingual templates in the current folder"
 status = "done"
 endpoints = ["POST /office"]
-tests = ["server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::editing a gallery presentation preserves its master and layouts", "server/tests/office_templates.rs::presentation_templates_have_five_reusable_layouts", "server/tests/office_templates.rs::gallery_files_open_for_editing_and_match_their_format", "server/resources/e2e/drive-journeys.spec.ts::create a file from the template gallery in its folder", "server/resources/e2e/drive-journeys.spec.ts::create a presentation, return to its folder and reopen by name", "crates/office/tests/protection.rs::blank_files_open_edit_and_save"]
+tests = ["server/resources/js/features/office/engine/deckAdapter.wasm.test.ts::editing a gallery presentation preserves its master and layouts", "server/tests/office_templates.rs::presentation_templates_have_five_reusable_layouts", "server/tests/office_templates.rs::gallery_files_open_for_editing_and_match_their_format", "server/resources/e2e/drive-journeys.spec.ts::create a file from the template gallery in its folder", "server/resources/e2e/drive-journeys.spec.ts::create a presentation, return to its folder and reopen by name", "crates/office/tests/protection.rs::blank_files_open_edit_and_save", "server/tests/office.rs::office_creation_does_not_require_a_converter_for_trusted_blank_files"]
 [feature.ui]
 route = "/files"
 control = "Document, Spreadsheet and Presentation in the New menu"
@@ -2528,7 +2528,7 @@ area = "shell"
 title = "Choose per app whether it may notify you; wiki comments and mentions, new mail, file shares, chat mentions and direct messages and calendar invitations and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
-tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/wiki/comments.rs::mentions_in_published_pages_and_comments_and_watched_pages_notify_people_who_may_see_the_page", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted", "crates/core/tests/projects_work/sprints_changes.rs::a_person_who_muted_projects_gets_no_notices_while_others_still_do"]
+tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/wiki/comments.rs::mentions_in_published_pages_and_comments_and_watched_pages_notify_people_who_may_see_the_page", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted", "crates/core/tests/projects_work/sprints_changes.rs::a_person_who_muted_projects_gets_no_notices_while_others_still_do", "server/tests/switched_off_apps.rs::the_feed_drops_notifications_of_switched_off_apps", "crates/core/tests/projects_work/switched_off.rs::a_switched_off_app_sends_no_reminders_runs_no_rules_and_pushes_nothing"]
 [feature.ui]
 route = "/account/notifications"
 control = "Notifications in the account menu"
@@ -3397,7 +3397,7 @@ area = "editing"
 title = "PDFs open on the pdfcraft engine in the browser: page thumbnail rail with reorder, rotate, delete and insert from another PDF, continuous page view with tiles, text select, copy and search, highlight, underline, strike through, sticky note, free text, ink and shapes, AcroForm fill, extract pages, redaction that removes the covered content, and a status bar with Seite n von m"
 status = "done"
 endpoints = ["GET /office/{id}", "PUT /office/{id}/bytes"]
-tests = ["crates/editor/host/tests/pdf.rs::a_generated_pdf_opens_with_pages_commands_and_state", "crates/editor/host/tests/pdf.rs::a_tile_has_ink_on_a_white_page", "crates/editor/host/tests/pdf.rs::search_finds_text_steps_and_clears", "crates/editor/host/tests/pdf.rs::a_selection_is_copied_as_text", "crates/editor/host/tests/pdf.rs::comments_appear_in_the_view_and_survive_a_reopen", "crates/editor/host/tests/pdf.rs::a_filled_form_field_survives_save_and_reopen", "crates/editor/host/tests/pdf.rs::page_operations_rotate_insert_move_delete_and_extract", "crates/editor/host/tests/pdf.rs::undo_and_redo_restore_the_document", "crates/editor/host/tests/pdf.rs::applied_redaction_removes_the_text_from_the_saved_file", "crates/editor/host/tests/pdf.rs::hostile_bytes_and_foreign_commands_are_refused", "server/resources/js/features/office/engine/pdfAdapter.test.ts::the ribbon has the five tabs of the pdf editor and hides commands that need parameters", "server/resources/js/features/office/engine/pdfAdapter.test.ts::filling a field commits the stamped params and the value is in the view", "server/resources/js/features/office/engine/pdfAdapter.test.ts::page commands default to the selected pages and the page count follows", "server/resources/js/features/office/engine/pdfLabels.test.ts::every command id has an english and a german label, and the tabs and groups are german", "server/resources/e2e/editor-pdf-real.spec.ts::a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload", "server/resources/e2e/editor-pdf-real.spec.ts::pages are rotated, inserted and deleted from the rail and the status bar follows"]
+tests = ["crates/editor/host/tests/pdf.rs::a_generated_pdf_opens_with_pages_commands_and_state", "crates/editor/host/tests/pdf.rs::a_tile_has_ink_on_a_white_page", "crates/editor/host/tests/pdf.rs::search_finds_text_steps_and_clears", "crates/editor/host/tests/pdf.rs::a_selection_is_copied_as_text", "crates/editor/host/tests/pdf.rs::comments_appear_in_the_view_and_survive_a_reopen", "crates/editor/host/tests/pdf.rs::a_filled_form_field_survives_save_and_reopen", "crates/editor/host/tests/pdf.rs::page_operations_rotate_insert_move_delete_and_extract", "crates/editor/host/tests/pdf.rs::undo_and_redo_restore_the_document", "crates/editor/host/tests/pdf.rs::applied_redaction_removes_the_text_from_the_saved_file", "crates/editor/host/tests/pdf.rs::hostile_bytes_and_foreign_commands_are_refused", "server/resources/js/features/office/engine/pdfAdapter.test.ts::the ribbon has the five tabs of the pdf editor and hides commands that need parameters", "server/resources/js/features/office/engine/pdfAdapter.test.ts::filling a field commits the stamped params and the value is in the view", "server/resources/js/features/office/engine/pdfAdapter.test.ts::page commands default to the selected pages and the page count follows", "server/resources/js/features/office/engine/pdfLabels.test.ts::every command id has an english and a german label, and the tabs and groups are german", "server/resources/e2e/editor-pdf-real.spec.ts::a pdf opens through /office/{id}?core=1, takes a highlight, a note and a form field, saves through PUT /office/{id}/bytes and shows all of it after a reload", "server/resources/e2e/editor-pdf-real.spec.ts::pages are rotated, inserted and deleted from the rail and the status bar follows", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::a mouse press keeps the browser from selecting and takes the focus", "server/resources/js/features/office/engine/adapters/pdf/useGestures.test.ts::touch and pen presses are left to the browser so that the page still pans", "server/resources/e2e/editor-pdf-real.spec.ts::PDF canvas selection does not select browser chrome or hijack form fields"]
 [feature.ui]
 route = "/office/{id}"
 control = "Page rail, page view and ribbon of the PDF editor"
@@ -3510,15 +3510,23 @@ tests = [
   "server/tests/plugins_registry_sync.rs::official_registry_is_seeded_and_one_click_sync_install_populates_nav",
   "server/resources/js/features/plugins/SuiteCard.test.tsx::renders first-party plugin card with hero screenshot, video badge, and preview action",
   "server/resources/js/features/plugins/SuiteCard.test.tsx::switches between screenshot gallery, demo video, and README in PluginPreviewDialog",
+  "crates/plugins/src/package.rs::acpkg_without_a_matching_signature_and_key_is_refused",
+  "server/tests/plugins_trust.rs::unsigned_upload_is_refused",
+  "server/tests/plugins_trust.rs::a_key_supplied_by_the_client_grants_no_trust",
+  "server/tests/plugins_trust.rs::upload_needs_a_trusted_key_over_the_exact_bytes",
+  "server/tests/plugins_trust.rs::a_registry_without_a_key_cannot_be_added_or_refreshed",
+  "server/tests/plugins_trust.rs::a_registry_install_is_verified_against_that_registry_key_only",
+  "server/tests/plugins_trust.rs::the_plugin_manager_ignores_the_keys_of_disabled_and_other_registries",
+  "server/resources/js/features/plugins/UploadPluginDialog.test.tsx::asks for a package and its signature, never for a key, and starts disabled",
 ]
 [feature.ui]
 route = "/admin/store"
-control = "Plugin store page: first-party suite plugin cards with screenshots, demo video and README preview dialog, signed .acpkg upload, registry catalog, and configuration dialog"
+control = "Plugin store page: first-party suite plugin cards with screenshots, demo video and README preview dialog, .acpkg upload that needs a signature by a key of a configured registry, registry catalog, and configuration dialog"
 
 [[feature]]
 id = "plugins.suite-extensions"
 area = "plugins"
-title = "Three-tier plugin UI slots (Declarative, Remote-UI Web Worker, Sandboxed Canvas), materialized entity link badges, Drive virtual mounts, plugin search kind and zone-aware enforcement"
+title = "Plugin UI slots (declarative tree and sandboxed canvas), materialized entity link badges, Drive virtual mounts, plugin search kind and zone-aware enforcement"
 status = "done"
 endpoints = [
   "GET /plugins/slots",
@@ -3568,7 +3576,7 @@ tests = [
 ]
 [feature.ui]
 route = "/apps/{plugin}"
-control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
+control = "Lighthouse plugin apps and slots: Paperless OCR inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
 
 [[feature]]
 id = "plugins.editor-exports"
@@ -3599,19 +3607,51 @@ route = "/files/{id}/edit/{plugin}"
 control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"
 
 [[feature]]
-id = "plugins.modular-engines"
+id = "plugins.origin-isolation"
 area = "plugins"
-title = "Modular Rust/WASM Office engine plugins (mode = engine) loaded dynamically into the generic collab EditorHost via worker-ready plugin assets"
+title = "Plugin code never runs with the origin of the site: plugin files have an opaque origin and no network, are refused as worker or script, and packages that ask for more are refused at installation"
 status = "done"
 endpoints = [
   "GET /plugin-assets/{plugin}/{version}/{*file}",
+  "POST /admin/store/upload",
 ]
 tests = [
-  "server/tests/plugins_engine_and_registry_e2e.rs::modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_csp",
+  "server/tests/plugin_isolation.rs::plugin_bytes_have_an_opaque_origin_and_never_run_as_a_worker_or_script",
+  "server/tests/plugin_isolation.rs::static_suite_plugin_files_are_isolated_however_the_path_is_spelled",
+  "server/tests/plugin_isolation.rs::workers_built_from_the_core_keep_their_policy",
+  "server/tests/plugin_isolation.rs::manifests_with_a_removed_kind_are_refused_with_the_reason",
+  "server/tests/plugin_isolation.rs::an_already_installed_plugin_with_removed_kinds_loads_and_is_not_offered",
+  "server/tests/plugins_engine_and_registry_e2e.rs::editor_plugin_serves_its_wasm_assets_and_keeps_its_data",
+  "server/resources/js/ui/hooks/pluginIsolation.test.ts::the only workers are built from the core engine files, never from a plugin URL",
+  "server/resources/js/ui/hooks/pluginLinks.test.ts::a plugin cannot leave the site, sign out, download or start anything",
+  "server/resources/js/features/plugins/PluginSlot.test.tsx::a slot of a removed kind says so and loads nothing of the plugin",
 ]
 [feature.ui]
-route = "/office/{id}"
-control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
+route = "/apps/{plugin}"
+control = "Sandboxed plugin canvas and editor frames, declarative plugin trees, and a notice for slots of a removed kind"
+
+[[feature]]
+id = "files.sweep-unreachable"
+area = "files"
+title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, folded edit operations, and erases deleted accounts when the shown period ends"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
+  "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
+  "server/tests/sweep.rs::the_storage_sweep_removes_orphaned_mail_stale_extracts_and_folded_edits",
+  "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
+  "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
+  "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
+  "crates/core/tests/it/user_deletion.rs::an_account_restored_after_it_was_selected_is_not_erased",
+  "crates/core/tests/it/user_deletion.rs::an_account_deleted_again_after_it_was_selected_waits_for_a_new_period",
+  "crates/core/tests/it/user_deletion.rs::no_retention_value_shortens_the_period_below_one_day",
+  "crates/core/tests/it/user_deletion.rs::each_account_erased_at_the_end_of_the_period_is_recorded",
+  "server/tests/user_deletion.rs::erasing_an_account_now_is_recorded_with_the_administrator",
+]
+[feature.ui]
+route = "/admin/users"
+control = "Deleted accounts show the date they are erased on"
 
 [[feature]]
 id = "plugins.tex-projects"

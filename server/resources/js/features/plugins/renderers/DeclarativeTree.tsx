@@ -2,10 +2,10 @@ import { Button } from '@/ui/Button'
 import { Frame } from '@/ui/Box'
 import { Properties, Property, StatusChip } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
-import type { RemoteUiNode } from '@/ui/hooks/usePluginBridge'
+import type { PluginUiNode } from '@/ui/hooks/usePluginBridge'
 
 type Props = {
-  nodes: readonly RemoteUiNode[]
+  nodes: readonly PluginUiNode[]
   busy?: boolean
   onAction: (action: string, payload: unknown) => void
 }
@@ -20,7 +20,7 @@ export function DeclarativeTree({ nodes, busy = false, onAction }: Props) {
   )
 }
 
-function NodeView({ node, busy, onAction }: { node: RemoteUiNode; busy: boolean; onAction: (action: string, payload: unknown) => void }) {
+function NodeView({ node, busy, onAction }: { node: PluginUiNode; busy: boolean; onAction: (action: string, payload: unknown) => void }) {
   switch (node.kind) {
     case 'text':
       return (

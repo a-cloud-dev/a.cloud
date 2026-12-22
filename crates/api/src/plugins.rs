@@ -32,10 +32,9 @@ pub enum PluginStatus {
 pub enum PluginSlotMode {
     #[default]
     Declarative,
-    RemoteUi,
     Canvas,
     Action,
-    Engine,
+    Unsupported,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -68,7 +68,10 @@ async fn sign_in(server: &mut Running, login: &str) {
 }
 
 async fn setup_root() -> Running {
-    let mut server = start().await;
+    setup_admin(start().await).await
+}
+
+async fn setup_admin(mut server: Running) -> Running {
     let setup = Request::post("/setup")
         .json(&json!({"username": "root", "displayName": "Root", "password": PASSWORD}));
     assert_eq!(server.send(setup).await.0, 302);
@@ -207,4 +210,28 @@ async fn a_document_without_a_folder_is_created_in_the_root() {
         .await;
     assert_eq!(status, 200);
     assert!(body.contains("From the shell.docx"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn office_creation_does_not_require_a_converter_for_trusted_blank_files() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let missing = dir.path().join("no-office-converter");
+    let running =
+        Running::start_with(&[("OFFICE_BINARY", missing.to_string_lossy().into_owned())]).await;
+    let mut server = setup_admin(running).await;
+    let parent = root_id(&mut server).await;
+    for (kind, extension) in [
+        ("document", "docx"),
+        ("spreadsheet", "xlsx"),
+        ("presentation", "pptx"),
+    ] {
+        let id = create_office(&mut server, parent, kind, "Blank").await;
+        let (status, body) = server
+            .send(Request::get(&format!("/files/{id}")).header("accept", "application/json"))
+            .await;
+        assert_eq!(status, 200, "{body}");
+        let file = json_of(&body);
+        assert_eq!(file["name"], format!("Blank.{extension}"));
+        assert!(file["size"].as_u64().expect("file size") > 0);
+    }
 }

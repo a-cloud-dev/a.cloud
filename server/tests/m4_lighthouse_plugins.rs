@@ -1,8 +1,10 @@
 #![expect(dead_code, clippy::expect_used)]
 
 mod support;
+#[path = "support/trust.rs"]
+mod trust;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use acloud_core::Cloud;
 use acloud_plugins::sdk::{generate_keypair_hex, pack_plugin_dir, parse_signing_key};
@@ -26,16 +28,40 @@ fn plugin_dir(name: &str) -> PathBuf {
         .join(name)
 }
 
+fn without_removed_modes(name: &str) -> tempfile::TempDir {
+    let staged = tempfile::tempdir().expect("staging directory");
+    copy_tree(&plugin_dir(name), staged.path());
+    let manifest = staged.path().join("plugin.toml");
+    let declared = std::fs::read_to_string(&manifest).expect("read manifest");
+    let current = declared.replace("mode = \"remote-ui\"", "mode = \"declarative\"");
+    std::fs::write(manifest, current).expect("write manifest");
+    staged
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).expect("read fixture") {
+        let entry = entry.expect("fixture entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("file type").is_dir() {
+            std::fs::create_dir(&target).expect("create directory");
+            copy_tree(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).expect("copy fixture file");
+        }
+    }
+}
+
 async fn upload_signed_lighthouse(app: &Application, admin: &app::support::Account, name: &str) {
     let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let key = parse_signing_key(&priv_hex).expect("signing key");
-    let built = pack_plugin_dir(&plugin_dir(name), Some(&key)).expect("pack plugin");
+    let staged = without_removed_modes(name);
+    let built = pack_plugin_dir(staged.path(), Some(&key)).expect("pack plugin");
     let sig_hex = built.signature.expect("signature");
+    trust::trust_plugin_key(app, &pub_hex).await;
 
     app.post("/admin/store/upload")
         .acting_as(admin)
         .header("x-acloud-zone", "admin")
-        .header("x-acloud-public-key", &pub_hex)
         .header("x-acloud-signature", &sig_hex)
         .header("accept", "application/json")
         .body(built.bytes)
@@ -68,17 +94,6 @@ async fn paperless_and_github_lighthouse_plugins_pack_install_and_enforce_vpn_zo
         .assert_ok()
         .json();
     assert_eq!(paperless_vpn["data"]["blocks"][0]["kind"], "visual");
-
-    let worker_asset = app
-        .get("/plugin-assets/paperless-ngx/1.0.0/assets/inspector.mjs")
-        .await;
-    worker_asset.assert_ok();
-    assert!(
-        worker_asset
-            .header("content-security-policy")
-            .unwrap_or("")
-            .contains("script-src 'self' 'wasm-unsafe-eval'")
-    );
 
     let hook = app
         .post("/plugins/github-projects/webhooks/github")

@@ -3,6 +3,7 @@ use acloud_core::jobs::Job;
 use acloud_core::secret::unix_now;
 use laravel::prelude::Inject;
 
+use super::unreachable::purge_unreachable;
 use crate::services::Office;
 
 const AGENT_CALL_DAYS: i64 = 90;
@@ -18,16 +19,25 @@ pub async fn sweep(cloud: Inject<Cloud>, office: Inject<Office>) -> laravel::Res
             let locks = cloud.locks.sweep().await?;
             let changes =
                 cloud.collections.prune_changes().await? + cloud.calendars.prune_inbox().await?;
-            Ok((blobs, uploads, locks, changes))
+            let failed = purge_unreachable(&cloud).await;
+            Ok((blobs, uploads, locks, changes, failed))
         })
         .await?;
-    if let Some((blobs, uploads, locks, changes)) = swept {
+    let mut failed = Vec::new();
+    if let Some((blobs, uploads, locks, changes, unpurged)) = swept {
         tracing::info!(blobs, uploads, locks, changes, "storage swept");
+        failed = unpurged;
     }
     let cached = office.sweep(cloud.files.blobs()).await;
     tracing::info!(cached, "office cache swept");
     prune_records(&cloud).await?;
-    Ok(())
+    if failed.is_empty() {
+        return Ok(());
+    }
+    Err(laravel::Error::msg(format!(
+        "cleanup failed: {}",
+        failed.join(", ")
+    )))
 }
 
 async fn prune_records(cloud: &Cloud) -> acloud_core::Result<()> {

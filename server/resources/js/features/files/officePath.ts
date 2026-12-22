@@ -17,10 +17,7 @@ export function officePath(
 ): string | null {
   if (entry.isDir) return null
   const matched = pluginEditors.find((editor) => matchesPluginEditor({ name: entry.name, mime: entry.mime ?? '' }, editor))
-  if (matched) {
-    if (matched.mode === 'engine') return `/office/${entry.id}`
-    return `/files/${entry.id}/edit/${encodeURIComponent(matched.pluginId)}`
-  }
+  if (matched) return `/files/${entry.id}/edit/${encodeURIComponent(matched.pluginId)}`
   if (/\.(docx|docm|xlsx|xlsm|pptx|pptm|pdf)$/i.test(entry.name)) {
     return `/office/${entry.id}`
   }

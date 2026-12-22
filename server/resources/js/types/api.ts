@@ -780,7 +780,7 @@ export type PluginRegistryView = { id: string, name: string, url: string, public
 
 export type PluginRuntime = "wasm" | "http" | "builtin";
 
-export type PluginSlotMode = "declarative" | "remote-ui" | "canvas" | "action" | "engine";
+export type PluginSlotMode = "declarative" | "canvas" | "action" | "unsupported";
 
 export type PluginSlotView = { pluginId: string, pluginVersion: string, id: string, target: string, mode: PluginSlotMode, entry: string, title: string, access: ResourceAccess, };
 
