@@ -25,6 +25,7 @@ pub fn routes(route: &mut Router) {
     identity::guests(route);
     identity::open(route);
     public(route);
+    plugins::public(route);
     meet::routes(route);
     chat::routes(route);
     editing::routes(route);

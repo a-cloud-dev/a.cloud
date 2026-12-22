@@ -61,7 +61,7 @@ async fn send(world: &World, path: &str, note: Option<&str>) -> (u16, String) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs a package built with fixtures/sdk-probe/build.sh"]
+#[ignore = "needs a built package, and the store install does not approve subscriptions yet"]
 async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
     let path = std::env::var("ACLOUD_SDK_PACKAGE").expect("ACLOUD_SDK_PACKAGE");
     let package = std::fs::read(path).expect("the built package");

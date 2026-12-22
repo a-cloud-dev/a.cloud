@@ -1,0 +1,19 @@
+{
+  "migration": 1,
+  "floor": 0,
+  "tables": [
+    {
+      "name": "note",
+      "columns": [
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false,
+          "unique": false,
+          "index": false,
+          "references": null
+        }
+      ]
+    }
+  ]
+}

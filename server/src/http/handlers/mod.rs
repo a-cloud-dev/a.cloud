@@ -107,6 +107,8 @@ pub mod office_creations;
 pub mod office_editors;
 pub mod passkey_logins;
 pub mod plugin_api;
+pub mod plugin_pages;
+pub mod plugin_realm;
 pub mod profile;
 pub mod project_dashboard;
 pub mod project_issues;

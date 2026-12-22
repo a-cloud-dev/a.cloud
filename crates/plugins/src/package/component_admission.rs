@@ -4,6 +4,9 @@ use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, ResourceSection};
 
 mod component_sections;
+mod page;
+
+pub use page::{NavEntry, PackagePage, PageManifest};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
@@ -14,6 +17,7 @@ pub struct ComponentAdmission {
     component: Vec<u8>,
     files: BTreeMap<String, Vec<u8>>,
     migrations: Vec<PackageMigration>,
+    page: Option<PackagePage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +49,10 @@ impl ComponentAdmission {
 
     pub fn migrations(&self) -> &[PackageMigration] {
         &self.migrations
+    }
+
+    pub fn page(&self) -> Option<&PackagePage> {
+        self.page.as_ref()
     }
 }
 
@@ -79,12 +87,14 @@ pub fn verify_component_package(
     require_reachable_floor(&manifest, &migrations)?;
     require_sound_resources(&manifest.resources)?;
     component_sections::require_sound(&manifest)?;
+    let page = page::page(&files)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
         component,
         files,
         migrations,
+        page,
     })
 }
 

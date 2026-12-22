@@ -36,8 +36,8 @@ describe('AccessDialog', () => {
     const html = renderToStaticMarkup(<AccessEntries {...base} />)
     expect(html).toContain('People with access')
     expect(html).toMatch(/Ada Admin[\s\S]*Owner[\s\S]*Bob[\s\S]*Reader[\s\S]*Team[\s\S]*Writer/)
-    expect(html).toContain('aria-label="Role of Bob"')
-    expect(html).toContain('aria-label="Role of Team"')
+    expect(html).toContain('aria-label="Role of Bob: Reader"')
+    expect(html).toContain('aria-label="Role of Team: Writer"')
   })
 
   test('the compact list has a named remove button per row and says when nobody has access', () => {

@@ -3681,6 +3681,33 @@ route = "/store"
 control = "Store, app page, Install or Update"
 
 [[feature]]
+id = "plugins.pages"
+area = "plugins"
+title = "A person opens the page of an installed app, drawn with the components of a.cloud from its own data, changes it with a form and is kept out without the right"
+status = "done"
+endpoints = [
+  "GET /apps/{plugin}",
+  "POST /apps/{plugin}",
+  "PUT /apps/{plugin}",
+  "PATCH /apps/{plugin}",
+  "DELETE /apps/{plugin}",
+  "GET /apps/{plugin}/{*path}",
+  "POST /apps/{plugin}/{*path}",
+  "PUT /apps/{plugin}/{*path}",
+  "PATCH /apps/{plugin}/{*path}",
+  "DELETE /apps/{plugin}/{*path}",
+  "GET /apps/{plugin}/bundle/{file}",
+  "GET /plugin-realm",
+]
+tests = [
+  "server/tests/component_http/pages.rs::a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out",
+  "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

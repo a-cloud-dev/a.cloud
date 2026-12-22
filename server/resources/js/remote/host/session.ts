@@ -1,0 +1,228 @@
+import type { PageManifest } from '@a-cloud/ui/manifest'
+import { router } from '@inertiajs/react'
+import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
+import { getBytes } from '@/http/bytes'
+import { callPlugin } from '@/http/pluginCall'
+import { readRemembered, writeRemembered } from '@/http/pluginState'
+import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
+import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
+import { pluginUrl } from './path.ts'
+import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
+
+export type PluginRef = PageManifest & { id: string; bundle: string; digest: string }
+export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
+export type State = { tree: Tree; ack: number; failure: string | null }
+
+async function verified(plugin: PluginRef): Promise<Uint8Array> {
+  const bytes = await getBytes(plugin.bundle)
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))
+  const hex = [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  if (hex !== plugin.digest) throw new Error('the bundle is not the installed one')
+  return bytes
+}
+
+export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
+
+const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) => startRealm(bytes, listener))
+
+export function createSession(plugin: PluginRef, load: Load = inSandbox) {
+  const listeners = new Set<() => void>()
+  let state: State = { tree: emptyTree, ack: 0, failure: null }
+  let realm: Realm | null = null
+  let ready = false
+  let booting = false
+  let instance = 0
+  let sequence = 0
+  let shown: Shown | null = null
+  let visits: number[] = []
+  let calls: number[] = []
+  let remembered: Record<string, Json> = {}
+  let busy = false
+
+  const set = (changes: Partial<State>) => {
+    state = { ...state, ...changes }
+    listeners.forEach((listener) => listener())
+  }
+
+  const post = (message: HostMessage) => {
+    if (ready) realm?.post(message)
+  }
+
+  const stop = () => {
+    realm?.destroy()
+    realm = null
+    ready = false
+    booting = false
+    busy = false
+  }
+
+  const fail = (reason: string) => {
+    console.warn(`plugin ${plugin.id}: ${reason}`)
+    stop()
+    set({ tree: emptyTree, failure: reason })
+  }
+
+  const own = (path: string) => pluginUrl(plugin.id, path, location.origin)
+
+  const headers = (files: string[] | undefined): Record<string, string> => (files?.length ? { 'X-Plugin-Files': files.join(',') } : {})
+
+  const navigate = (url: string, { method, data, only, files, background }: Extract<GuestMessage, { t: 'visit' }>): Promise<Errors> =>
+    new Promise((resolve) => {
+      let errors: Errors = {}
+      router.visit(url, {
+        method,
+        data,
+        headers: headers(files),
+        only: only ? [...only.map((name) => `data.${name}`), 'errors'] : [],
+        async: background ?? false,
+        showProgress: !background,
+        preserveState: true,
+        preserveScroll: true,
+        onError: (failures) => {
+          errors = failures
+        },
+        onFinish: () => resolve(errors),
+      })
+    })
+
+  const within = (times: number[], limit: number): number[] | null => {
+    const now = performance.now()
+    const recent = [...times.filter((at) => now - at < VISIT_WINDOW_MS), now]
+    return recent.length > limit ? null : recent
+  }
+
+  const target = (path: string): string | null => {
+    const url = own(path)
+    if (url === null) fail(`visit outside of the plugin: ${path}`)
+    return url
+  }
+
+  const visit = (message: Extract<GuestMessage, { t: 'visit' }>) => {
+    const url = target(message.path)
+    if (url === null) return
+    const recent = within(visits, VISITS_PER_WINDOW)
+    if (!recent) return fail('too many visits')
+    visits = recent
+    const answer = (errors: Errors) => post({ t: 'visited', i: message.i, id: message.id, errors })
+    if (message.background) return void navigate(url, message).then(answer)
+    if (busy) return answer({ visit: 'busy' })
+    busy = true
+    void navigate(url, message).then((errors) => {
+      busy = false
+      answer(errors)
+    })
+  }
+
+  const call = (message: Extract<GuestMessage, { t: 'call' }>) => {
+    const url = target(message.path)
+    if (url === null) return
+    const recent = within(calls, CALLS_PER_WINDOW)
+    if (!recent) return fail('too many calls')
+    calls = recent
+    const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
+    void callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } }).then(({ value, errors }) =>
+      post({ t: 'visited', i: message.i, id: message.id, errors, value }),
+    )
+  }
+
+  const stored = () => `plugin:${plugin.id}:${shown?.view ?? ''}`
+
+  const remember = (key: string, value: Json) => {
+    const next = { ...remembered, [key]: value }
+    if (Object.keys(next).length > REMEMBERED_KEYS) return fail('too much remembered state')
+    remembered = next
+    writeRemembered(stored(), next)
+  }
+
+  const mountRealm = () => {
+    if (!shown) return
+    remembered = readRemembered(stored())
+    const { view, data, errors, locale } = shown
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered })
+  }
+
+  const receive = (message: GuestMessage) => {
+    if (message.t === 'ready') {
+      ready = true
+      mountRealm()
+    } else if (message.t === 'commit' && message.i === instance) {
+      try {
+        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: message.ack })
+      } catch (cause) {
+        fail(cause instanceof Error ? cause.message : String(cause))
+      }
+    } else if (message.t === 'visit' && message.i === instance) {
+      visit(message)
+    } else if (message.t === 'call' && message.i === instance) {
+      call(message)
+    } else if (message.t === 'remember' && message.i === instance) {
+      remember(message.key, message.value)
+    }
+  }
+
+  const boot = () => {
+    if (realm || booting) return
+    booting = true
+    load(plugin).then(
+      (start) => {
+        if (!booting) return
+        booting = false
+        realm = start({ message: receive, fail })
+      },
+      (cause: unknown) => fail(cause instanceof Error ? cause.message : String(cause)),
+    )
+  }
+
+  return {
+    plugin,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    state: () => state,
+    node: (id: number) => state.tree.nodes.get(id),
+    link: own,
+    file: (key: string): string | undefined => {
+      const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined
+      return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
+    },
+    sequence: () => sequence,
+    mount: (next: Shown) => {
+      shown = next
+      instance += 1
+      set({ tree: emptyTree, failure: null })
+      if (ready) mountRealm()
+      else boot()
+    },
+    update: (next: Shown) => {
+      if (shown === null || (shown.data === next.data && shown.errors === next.errors && shown.files === next.files)) return
+      shown = next
+      post({ t: 'update', i: instance, data: next.data, errors: next.errors })
+    },
+    emit: (node: number, name: string, detail: Json): number => {
+      sequence += 1
+      post({ t: 'event', i: instance, node, name, detail, seq: sequence })
+      return sequence
+    },
+    retry: () => {
+      stop()
+      instance += 1
+      set({ tree: emptyTree, failure: null })
+      boot()
+    },
+    destroy: stop,
+  }
+}
+
+export type Session = ReturnType<typeof createSession>
+
+const sessions = new Map<string, Session>()
+
+export function sessionFor(plugin: PluginRef, load?: Load): Session {
+  const existing = sessions.get(plugin.id)
+  if (existing && existing.plugin.digest === plugin.digest) return existing
+  existing?.destroy()
+  const created = createSession(plugin, load)
+  sessions.set(plugin.id, created)
+  return created
+}

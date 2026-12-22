@@ -1,0 +1,74 @@
+use serde_json::Value;
+use sqlx::PgConnection;
+
+use crate::error::Result;
+
+use super::super::Plugins;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComponentPage {
+    pub manifest: Value,
+    pub bundle: Vec<u8>,
+    pub bundle_digest: String,
+}
+
+pub(super) async fn store_page(
+    tx: &mut PgConnection,
+    plugin: &str,
+    digest: &str,
+    page: &ComponentPage,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_component_pages (plugin_id, digest, manifest_json, bundle, bundle_digest)
+         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id, digest) DO NOTHING",
+    )
+    .bind(plugin)
+    .bind(digest)
+    .bind(&page.manifest)
+    .bind(&page.bundle)
+    .bind(&page.bundle_digest)
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
+pub struct ComponentPageRef {
+    #[sqlx(rename = "manifest_json")]
+    pub manifest: Value,
+    pub bundle_digest: String,
+}
+
+impl Plugins {
+    pub async fn component_page(
+        &self,
+        plugin: &str,
+        digest: &str,
+    ) -> Result<Option<ComponentPageRef>> {
+        Ok(sqlx::query_as(
+            "SELECT manifest_json, bundle_digest FROM plugin_component_pages
+             WHERE plugin_id = $1 AND digest = $2",
+        )
+        .bind(plugin)
+        .bind(digest)
+        .fetch_optional(&self.db)
+        .await?)
+    }
+
+    pub async fn component_bundle(
+        &self,
+        plugin: &str,
+        digest: &str,
+        bundle_digest: &str,
+    ) -> Result<Option<Vec<u8>>> {
+        Ok(sqlx::query_scalar(
+            "SELECT bundle FROM plugin_component_pages
+             WHERE plugin_id = $1 AND digest = $2 AND bundle_digest = $3",
+        )
+        .bind(plugin)
+        .bind(digest)
+        .bind(bundle_digest)
+        .fetch_optional(&self.db)
+        .await?)
+    }
+}

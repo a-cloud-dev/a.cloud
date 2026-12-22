@@ -47,7 +47,7 @@ pub(crate) async fn path(
     forward(&runtime, &plugin, &rest, caller, incoming).await
 }
 
-fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
+pub(super) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
     let scope = acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
     Caller {
         scope: Scope::new(scope),
@@ -74,7 +74,7 @@ async fn forward(
     plugin_response(plugin, reply)
 }
 
-fn refuse_other_sites(headers: &HeaderMap) -> Result<()> {
+pub(super) fn refuse_other_sites(headers: &HeaderMap) -> Result<()> {
     let site = headers
         .get("sec-fetch-site")
         .and_then(|value| value.to_str().ok());

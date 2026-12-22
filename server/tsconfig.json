@@ -15,7 +15,9 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./resources/js/*"] }
+    "paths": {
+      "@/*": ["./resources/js/*"]
+    }
   },
-  "include": ["resources/js", "resources/dev", "resources/mock", "resources/e2e", "eslint", "scripts", "*.ts"]
+  "include": ["resources/js", "resources/dev", "resources/mock", "resources/e2e", "resources/e2e-plugins", "eslint", "scripts", "*.ts"]
 }

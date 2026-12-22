@@ -9,6 +9,7 @@ mod export;
 mod generations;
 mod lifecycle;
 mod load;
+mod pages;
 mod platform;
 mod rules;
 mod sdk;

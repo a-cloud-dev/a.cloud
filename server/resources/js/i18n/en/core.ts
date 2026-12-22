@@ -1,4 +1,13 @@
 export const enCore = {
+  'plugin.failed.title': 'This app page stopped',
+  'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
+  'plugin.from': 'From {name}',
+  'plugin.upload.choose': 'Choose file',
+  'plugin.upload.chooseMany': 'Choose files',
+  'plugin.upload.remove': 'Remove {name}',
+  'plugin.reload': 'Load again',
+  'plugin.board.help': 'Space picks up a card, arrow keys move it, Space drops it, Escape cancels.',
+  'plugin.board.target': '{card}: {column}, position {position}',
   'common.back': 'Back',
   'common.cancel': 'Cancel',
   'common.close': 'Close',

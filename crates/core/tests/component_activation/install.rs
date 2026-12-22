@@ -47,6 +47,7 @@ impl Package {
         expected_revision: i64,
     ) -> ComponentInstall<'a> {
         ComponentInstall {
+            page: None,
             scope: SCOPE,
             staging: ComponentStaging {
                 artifact: ComponentArtifact {

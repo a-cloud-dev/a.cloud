@@ -1,0 +1,18 @@
+category = "productivity"
+icon = "assets/icon.svg"
+
+[names]
+en = "Page probe"
+
+[summaries]
+en = "Keep short notes and tick them off."
+
+[descriptions]
+en = "Write down what you must not forget. Each note has a title and can be marked as done."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-22"
+
+[changelog.entries]
+en = ["First version."]

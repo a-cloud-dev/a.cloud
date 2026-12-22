@@ -1,0 +1,163 @@
+import { useSyncExternalStore, type ReactNode } from 'react'
+import { useT } from '@/i18n'
+import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
+import { Empty } from '@/ui/Empty'
+import { Item, List } from '@/ui/List'
+import { ProgressBar } from '@/ui/ProgressBar'
+import { Section } from '@/ui/Section'
+import { Row, Stack } from '@/ui/Stack'
+import { Text } from '@/ui/Text'
+import { RemoteDialog } from './RemoteDialog.tsx'
+import { BoardPart } from './board.tsx'
+import { RemoteExtra } from './extras.tsx'
+import { RemoteCheckbox, RemoteSelect, RemoteTextField } from './fields.tsx'
+import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
+import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
+import type { Session } from './session.ts'
+
+export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
+  const t = useT()
+  const node = useSyncExternalStore(session.subscribe, () => session.node(id))
+  if (!node) return null
+  const listens = (name: string) => node.events.includes(name)
+  const press = (name: string) => (listens(name) ? () => void session.emit(id, name, null) : undefined)
+  const from = t('plugin.from', { name: session.plugin.name })
+  const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
+
+  switch (node.type) {
+    case 'Page':
+      return (
+        <PageFrame
+          session={session}
+          node={node}
+          parts={node.children.map((child, index) => ({ type: typeof child === 'string' ? undefined : session.node(child)?.type, element: children[index] }))}
+        />
+      )
+    case 'AppHeader':
+      return (
+        <HeaderPart session={session} node={node}>
+          {children}
+        </HeaderPart>
+      )
+    case 'Tabs':
+      return <TabsPart session={session} node={node} />
+    case 'NavSection':
+      return (
+        <NavSectionPart session={session} node={node}>
+          {children}
+        </NavSectionPart>
+      )
+    case 'NavItem':
+      return <NavItemPart session={session} node={node} />
+    case 'NavAction':
+      return <NavActionPart session={session} node={node} />
+    case 'SidePanel':
+      return (
+        <SidePanelPart session={session} node={node}>
+          {children}
+        </SidePanelPart>
+      )
+    case 'IconButton':
+      return <IconButtonPart session={session} node={node} />
+    case 'Section':
+      return (
+        <Section title={node.props.title} hint={node.props.hint}>
+          {children}
+        </Section>
+      )
+    case 'List':
+      if (children.length === 0) return node.props.empty ? <Empty layout="note" title={node.props.empty} /> : null
+      return <List label={node.props.label}>{children}</List>
+    case 'ListItem': {
+      const href = node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined)
+      const onPress = press('press')
+      const pressable = href !== undefined || onPress !== undefined
+      return (
+        <Item
+          title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
+          description={node.props.description}
+          meta={node.props.meta}
+          leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
+          trailing={node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined}
+          selected={node.props.selected}
+          href={href}
+          onClick={onPress}
+        />
+      )
+    }
+    case 'Stack':
+      return (
+        <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
+          {node.props.aside && children.length > 1 ? children.slice(0, -1) : children}
+        </Stack>
+      )
+    case 'Row':
+      return (
+        <Row gap={node.props.gap} align={node.props.align} wrap={node.props.wrap}>
+          {children}
+        </Row>
+      )
+    case 'Text':
+      return (
+        <Text tone={node.props.tone} size={node.props.size} struck={node.props.struck}>
+          {children}
+        </Text>
+      )
+    case 'Icon':
+      return <IconMark {...node.props} />
+    case 'Avatar':
+      return <AvatarMark {...node.props} />
+    case 'StatusChip':
+      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
+    case 'Tag':
+      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links />
+    case 'ProgressBar':
+      return <ProgressBar value={node.props.value} label={node.props.label} />
+    case 'TextField':
+      return <RemoteTextField session={session} id={id} props={node.props} listens={listens('change')} />
+    case 'Select':
+      return <RemoteSelect session={session} id={id} props={node.props} listens={listens('change')} />
+    case 'Checkbox':
+      return <RemoteCheckbox session={session} id={id} props={node.props} listens={listens('change')} />
+    case 'Button':
+      return (
+        <Button variant={node.props.variant ?? 'outlined'} type={node.props.type} disabled={node.props.disabled} onClick={press('press')}>
+          {children}
+        </Button>
+      )
+    case 'Form':
+      return (
+        <form
+          aria-label={node.props.label}
+          className="flex w-full max-w-xl flex-col items-start gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            press('submit')?.()
+          }}
+        >
+          {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
+          {children}
+        </form>
+      )
+    case 'Dialog':
+      return (
+        <RemoteDialog session={session} from={from} props={node.props} close={press('close')}>
+          {children}
+        </RemoteDialog>
+      )
+    case 'Board':
+      return <BoardPart session={session} node={node} />
+    case 'FileField':
+    case 'Image':
+    case 'FileLink':
+    case 'WhenVisible':
+    case 'Hotkey':
+    case 'Popover':
+      return (
+        <RemoteExtra session={session} id={id} node={node}>
+          {children}
+        </RemoteExtra>
+      )
+  }
+}

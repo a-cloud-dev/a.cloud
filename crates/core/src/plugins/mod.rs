@@ -10,7 +10,7 @@ use sqlx::PgPool;
 pub use components::{
     Activation, ArtifactRef, BoundEdge, CapabilitySentence, ComponentArtifact, ComponentBlob,
     ComponentCandidate, ComponentEdge, ComponentError, ComponentFailure, ComponentGrant,
-    ComponentGrantRecord, ComponentHop, ComponentImport, ComponentInstall, ComponentPlan,
+    ComponentGrantRecord, ComponentHop, ComponentImport, ComponentInstall, ComponentPage, ComponentPageRef, ComponentPlan,
     ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
     InstalledComponent, KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, MAX_COMPONENT_DEPTH,
     MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES, RequestedCapability,

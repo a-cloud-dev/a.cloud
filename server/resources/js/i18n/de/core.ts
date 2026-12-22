@@ -1,6 +1,15 @@
 import type { enCore } from '../en/core'
 
 export const deCore: Record<keyof typeof enCore, string> = {
+  'plugin.failed.title': 'Diese App-Seite wurde angehalten',
+  'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
+  'plugin.from': 'Von {name}',
+  'plugin.upload.choose': 'Datei wählen',
+  'plugin.upload.chooseMany': 'Dateien wählen',
+  'plugin.upload.remove': '{name} entfernen',
+  'plugin.reload': 'Neu laden',
+  'plugin.board.help': 'Leertaste nimmt eine Karte auf, Pfeiltasten verschieben, Leertaste legt ab, Escape bricht ab.',
+  'plugin.board.target': '{card}: {column}, Position {position}',
   'common.back': 'Zurück',
   'common.cancel': 'Abbrechen',
   'common.close': 'Schließen',
