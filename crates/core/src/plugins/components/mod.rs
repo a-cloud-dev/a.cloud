@@ -11,6 +11,8 @@ mod install;
 mod interface;
 mod inventory;
 mod live;
+mod order;
+mod page;
 mod refusals;
 mod resolve;
 mod serving;
@@ -29,7 +31,8 @@ pub use grants::{
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
 pub use live::ComponentHop;
-pub use refusals::ComponentRefusals;
+pub use page::{ComponentPage, ComponentPageRef};
+pub use refusals::{ComponentRefusal, ComponentRefusals};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,

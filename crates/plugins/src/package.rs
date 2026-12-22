@@ -11,7 +11,10 @@ const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
 const MAX_ENTRIES: usize = 256;
 
 mod component_admission;
-pub use component_admission::{ComponentAdmission, PackageMigration, verify_component_package};
+pub use component_admission::{
+    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest,
+    verify_component_package,
+};
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))

@@ -1,7 +1,7 @@
 use acloud_core::capabilities::sql::Migration;
-use acloud_core::plugins::{ComponentImport, PluginRegistry};
+use acloud_core::plugins::{ComponentImport, ComponentPage, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
-use acloud_plugins::package::verify_component_package;
+use acloud_plugins::package::{PackagePage, verify_component_package};
 use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
 use bytes::Bytes;
 
@@ -16,6 +16,7 @@ pub(crate) struct Component {
     pub(crate) interfaces: Interfaces,
     pub(crate) migrations: Vec<Migration>,
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
+    pub(crate) page: Option<ComponentPage>,
 }
 
 pub(crate) struct Package {
@@ -57,6 +58,7 @@ pub(crate) async fn admit(
     let interfaces = interfaces(admitted.component(), &manifest)
         .await
         .map_err(|error| error.to_string());
+    let page = admitted.page().map(stored_page).transpose()?;
     Ok(Package {
         component: Component {
             code: Bytes::copy_from_slice(admitted.component()),
@@ -65,8 +67,19 @@ pub(crate) async fn admit(
             interfaces,
             migrations,
             artwork,
+            page,
         },
         manifest,
+    })
+}
+
+fn stored_page(page: &PackagePage) -> Result<ComponentPage, PluginError> {
+    let manifest = serde_json::to_value(&page.manifest)
+        .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
+    Ok(ComponentPage {
+        manifest,
+        bundle_digest: acloud_plugins::sha256_hex(&page.bundle),
+        bundle: page.bundle.clone(),
     })
 }
 

@@ -1,0 +1,85 @@
+import { harbourBoard } from './harbourData.ts'
+type Note = { id: number; title: string; body: string; kind: string; done: boolean }
+type Card = { id: string; column: string; title: string; meta: string }
+export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[] }
+export type Outcome = { data: PluginData; errors: Record<string, string>; location: string }
+
+const COLUMNS = [
+  { id: 'todo', title: 'To do' },
+  { id: 'doing', title: 'In progress' },
+  { id: 'review', title: 'Review' },
+  { id: 'done', title: 'Done' },
+]
+
+const cardsOf = (count: number): Card[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `c${index + 1}`,
+    column: COLUMNS[index % COLUMNS.length]?.id ?? 'todo',
+    title: `Card ${index + 1}: prepare the sample work item`,
+    meta: `DEMO-${index + 1}`,
+  }))
+
+export const createPluginData = (): PluginData => ({
+  notes: [
+    { id: 1, title: 'Plan the offsite', body: 'Rooms, food, train times.', kind: 'task', done: false },
+    { id: 2, title: 'Reading list', body: '', kind: 'idea', done: true },
+  ],
+  cards: null,
+  received: [],
+})
+
+export const pluginTotal = (data: PluginData): number => data.notes.length
+
+export function pluginData(data: PluginData, id: string, route: string, query: URLSearchParams, only: readonly string[], named: (file: string) => string): { view: string; data: object } | null {
+  if (id === 'notes' || id === 'tampered') return { view: 'Notes', data: { notes: data.notes.map(({ id: key, title }) => ({ id: key, title })) } }
+  if (id === 'harbour') return { view: 'Harbour', data: harbourBoard() }
+  if (id === 'showcase') {
+    if (route === '/parts') {
+      const received = data.received.map(named)
+      const comments = only.includes('data.comments') ? { comments: ['Looks good', 'Ship it'] } : {}
+      return { view: 'Parts', data: { received, ...comments } }
+    }
+    if (route === '/board') {
+      data.cards ??= cardsOf(Math.min(Number(query.get('cards') ?? 300), 2000))
+      return { view: 'Board', data: { columns: COLUMNS, cards: data.cards } }
+    }
+    const note = data.notes.find((entry) => `/${entry.id}` === route)
+    return note ? { view: 'Editor', data: { note } } : null
+  }
+  if (id === 'trap') return { view: 'Trap', data: {} }
+  if (id === 'noise') return { view: 'Noise', data: {} }
+  if (id === 'unknown') return { view: 'Unknown', data: {} }
+  return { view: 'Buttons', data: { kind: id } }
+}
+
+function move(cards: Card[], card: string, column: string, index: number): Card[] {
+  const moving = cards.find((entry) => entry.id === card)
+  if (!moving) return cards
+  const rest = cards.filter((entry) => entry.id !== card)
+  const own = rest.filter((entry) => entry.column === column)
+  const before = own[index]
+  const at = before ? rest.indexOf(before) : rest.length
+  return [...rest.slice(0, at), { ...moving, column }, ...rest.slice(at)]
+}
+
+export function pluginAction(data: PluginData, path: string, body: Record<string, unknown>): Outcome {
+  const title = String(body.title ?? '').trim()
+  if (path === '/apps/notes') {
+    if (!title) return { data, errors: { title: 'Enter a title.' }, location: '/apps/notes' }
+    if (title.length > 80) return { data, errors: { title: 'At most 80 characters.' }, location: '/apps/notes' }
+    const note = { id: data.notes.length + 1, title, body: '', kind: 'idea', done: false }
+    return { data: { ...data, notes: [...data.notes, note] }, errors: {}, location: '/apps/notes' }
+  }
+  if (path === '/apps/showcase/board/move') {
+    const cards = move(data.cards ?? [], String(body.card), String(body.column), Number(body.index))
+    return { data: { ...data, cards }, errors: {}, location: '/apps/showcase/board' }
+  }
+  const note = /^\/apps\/showcase\/(\d+)$/.exec(path)
+  if (note) {
+    const id = Number(note[1])
+    const errors: Record<string, string> = title ? {} : { title: 'Enter a title.' }
+    const notes = title ? data.notes.map((entry) => (entry.id === id ? { id, title, body: String(body.body), kind: String(body.kind), done: body.done === true } : entry)) : data.notes
+    return { data: { ...data, notes }, errors, location: `/apps/showcase/${id}` }
+  }
+  return { data, errors: {}, location: path.split('/').slice(0, 3).join('/') }
+}

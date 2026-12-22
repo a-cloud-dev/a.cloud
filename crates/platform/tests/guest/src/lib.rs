@@ -5,9 +5,10 @@ wit_bindgen::generate!({
 });
 
 use self::acloud::platform::{
-    authorization, config, events, identity, jobs, log, sql, transactions, types,
+    authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
 use self::exports::acloud::platform::{event_handler, job_handler};
+use self::services::{finding, people, storing};
 
 struct Probe;
 
@@ -29,6 +30,8 @@ macro_rules! errors {
         }
     };
 }
+
+mod services;
 
 fn answered(outcome: Result<String, String>) -> String {
     match outcome {
@@ -83,9 +86,15 @@ fn database(step: &[&str], all: &[String]) -> Option<Result<String, String>> {
                 .map(|affected| affected.to_string())
                 .map_err(errors!(sql))
         }
-        ["begin"] => transactions::begin().map(done).map_err(errors!(transactions)),
-        ["commit"] => transactions::commit().map(done).map_err(errors!(transactions)),
-        ["rollback"] => transactions::rollback().map(done).map_err(errors!(transactions)),
+        ["begin"] => transactions::begin()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["commit"] => transactions::commit()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["rollback"] => transactions::rollback()
+            .map(done)
+            .map_err(errors!(transactions)),
         _ => return None,
     })
 }
@@ -218,6 +227,42 @@ fn work(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
+fn subject(kind: &str, id: &str) -> types::Subject {
+    types::Subject {
+        kind: kind.to_owned(),
+        id: id.to_owned(),
+    }
+}
+
+fn notify(kind: &str, page: &str, key: &str, people: &[&str]) -> Result<String, String> {
+    let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
+    let about = if page.is_empty() {
+        Vec::new()
+    } else {
+        vec![subject("page", page)]
+    };
+    let sent = notifications::Notification {
+        kind: kind.to_owned(),
+        about,
+        path: format!("/pages/{page}"),
+        arguments: vec![("title".to_owned(), page.to_uppercase())],
+        key: Some(key.to_owned()).filter(|key| !key.is_empty()),
+    };
+    notifications::send(&people, &sent)
+        .map(|count| count.to_string())
+        .map_err(errors!(notifications))
+}
+
+fn telling(step: &[&str]) -> Option<Result<String, String>> {
+    Some(match step {
+        ["notify", kind, page, key, people @ ..] => notify(kind, page, key, people),
+        ["withdraw", page] => notifications::withdraw(&subject("page", page))
+            .map(|()| String::new())
+            .map_err(errors!(notifications)),
+        _ => return None,
+    })
+}
+
 impl event_handler::Guest for Probe {
     fn handle(event: event_handler::Event) -> Result<(), String> {
         match event.subject.id.as_str() {
@@ -299,6 +344,10 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| sharing(&step))
                             .or_else(|| listing(&step))
                             .or_else(|| work(&step))
+                            .or_else(|| telling(&step))
+                            .or_else(|| people(&step))
+                            .or_else(|| finding(&step))
+                            .or_else(|| storing(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

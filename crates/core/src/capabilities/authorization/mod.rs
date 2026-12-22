@@ -6,6 +6,7 @@ mod others;
 mod ownership;
 mod recovery;
 mod standing;
+mod visible;
 
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres, Transaction};
@@ -17,6 +18,7 @@ use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
+pub(super) use visible::Audience;
 
 pub const SHARE_ACTION: &str = "share";
 

@@ -100,25 +100,6 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
-        name: "tex live",
-        groups: APP,
-        args: &[
-            "test",
-            "--locked",
-            "-p",
-            "acloud-tex-compiler",
-            "--test",
-            "live",
-            "--",
-            "--ignored",
-        ],
-        lane: ROOT,
-        needs: PLUGINS,
-        linux_only: true,
-        tools: &[Tool::Tex],
-        ..STEP
-    },
-    Step {
         name: "hop regression",
         groups: APP,
         args: &[

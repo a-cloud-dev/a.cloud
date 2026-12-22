@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{
-    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentImport, ComponentInstall,
-    ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE, Generation,
-    PluginArtwork, RequestedCapability,
+    ArtifactRef, ComponentArtifact, ComponentEdge, ComponentError, ComponentImport,
+    ComponentInstall, ComponentPage, ComponentStaging, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE, Generation, PluginArtwork, RequestedCapability,
 };
 use bytes::Bytes;
 use futures_util::stream;
@@ -27,6 +27,7 @@ pub(crate) struct AppInstall {
     pub(crate) capabilities: Vec<(String, Option<String>)>,
     pub(crate) connections: Vec<ComponentEdge>,
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
+    pub(crate) page: Option<ComponentPage>,
     pub(crate) subscriptions: Option<Vec<ComponentSubscription>>,
     pub(crate) expected_revision: i64,
     pub(crate) turn_on: bool,
@@ -75,18 +76,24 @@ impl Engine {
             })
             .collect();
         let artwork = described(&app);
+        let plugins = &self.cloud.plugins;
+        let is_first = !plugins
+            .list_plugins()
+            .await?
+            .iter()
+            .any(|known| known.id == app.plugin);
         let install = ComponentInstall {
             scope: DEFAULT_COMPONENT_SCOPE,
             staging: staging(&app, &blob_hash),
             capabilities: &capabilities,
             connections: &app.connections,
             artwork: artwork.as_deref(),
+            page: app.page.as_ref(),
             subscriptions: app.subscriptions.as_deref(),
             expected_revision: app.expected_revision,
             cutover: Cutover::Drain,
-            turn_on: app.turn_on,
+            turn_on: app.turn_on || is_first,
         };
-        let plugins = &self.cloud.plugins;
         let planned = plugins.plan_component_install(&install).await?;
         let number = plugins
             .active_component_number(DEFAULT_COMPONENT_SCOPE)
@@ -96,7 +103,8 @@ impl Engine {
         let new = ArtifactRef::new(app.plugin.clone(), app.digest.clone());
         let unstored = app.unstored().map(|bytes| (&new, bytes));
         let prepared = self.prepare(number, &planned.graph, unstored).await?;
-        let outcome = match self.ready(&app).await {
+        let first = is_first.then_some(&install.staging);
+        let outcome = match self.ready(&app, first).await {
             Ok(()) => plugins
                 .install_component(&install, &planned)
                 .await
@@ -115,19 +123,34 @@ impl Engine {
         }
     }
 
-    async fn ready(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
+    async fn ready(
+        &self,
+        app: &AppInstall,
+        first: Option<&ComponentStaging<'_>>,
+    ) -> Result<(), RuntimeFailure> {
         let sql = &self.services.sql;
-        match &app.code {
-            Code::New(_) => {
+        let schema = |error| SchemaFailure {
+            plugin: app.plugin.clone(),
+            error,
+        };
+        match (&app.code, first) {
+            (Code::New(_), Some(staging)) => {
+                self.keep(app).await?;
+                if !self.cloud.plugins.stage_component_artifact(staging).await? {
+                    return Err(ComponentError::AdmissionRefused.into());
+                }
+                sql.prepare_release(&app.plugin, &app.digest)
+                    .await
+                    .map_err(schema)?;
+                return Ok(());
+            }
+            (Code::New(_), None) => {
                 sql.prepare_package(&app.plugin, &app.manifest, &app.migrations)
                     .await
             }
-            Code::Stored(_) => sql.prepare_release(&app.plugin, &app.digest).await,
+            (Code::Stored(_), _) => sql.prepare_release(&app.plugin, &app.digest).await,
         }
-        .map_err(|error| SchemaFailure {
-            plugin: app.plugin.clone(),
-            error,
-        })?;
+        .map_err(schema)?;
         self.keep(app).await
     }
 

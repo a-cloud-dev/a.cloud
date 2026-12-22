@@ -295,4 +295,6 @@ export const deAudit = {
   'audit.sentence.admin.mail.relay_remove': '{actor} hat das E-Mail-Relay entfernt',
   'audit.action.admin.plugin.subscription': 'Ereignis erlaubt oder verboten',
   'audit.sentence.admin.plugin.subscription': '{actor} hat ein Ereignis eines Plugins erlaubt oder verboten',
+  'audit.action.admin.app.allow': 'Abgeschaltetes wieder erlaubt',
+  'audit.sentence.admin.app.allow': '{actor} hat etwas Abgeschaltetes für eine App wieder erlaubt',
 } as const

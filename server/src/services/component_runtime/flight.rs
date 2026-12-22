@@ -33,6 +33,10 @@ impl ComponentRuntime {
 }
 
 impl Flight {
+    pub(super) fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
     pub(crate) async fn lease(&self) -> Result<Lease, RuntimeFailure> {
         let active = self.engine.active_number().await?;
         if let Some(lease) = self.engine.leased(active) {

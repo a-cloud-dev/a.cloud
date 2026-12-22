@@ -16,13 +16,6 @@ mod deletion;
 mod editing;
 mod error;
 mod files;
-mod tex_projects;
-pub use tex_projects::{
-    AddTexProjectFileRequest, CreateTexProjectRequest, CreateTexProjectResponse,
-    DeleteTexProjectFileRequest, RenameTexProjectFileRequest, TexCollaborator, TexCompileFile,
-    TexCompileRequest, TexCompileResponse, TexEngine, TexFileRevision, TexPresenceRequest,
-    TexPresenceResponse, TexProjectFile, TexProjectTemplate, TexProjectView,
-};
 mod health;
 mod home;
 mod iam;
@@ -197,8 +190,9 @@ pub use start::{
 pub use store::{
     AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
     StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
-    StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreReleaseView,
-    StoreSection, StoreSubscription, StoreSubscriptionView, export_store_types,
+    StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreRefusal,
+    StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription, StoreSubscriptionView,
+    StoreTurnedOff, export_store_types,
 };
 pub use suite::{
     HomeChat, HomeChatRoom, HomeMail, HomeMailRow, Preferences, SuiteBadges, ThemeRequest,

@@ -1,0 +1,114 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { fileURLToPath } from 'node:url'
+import * as v from 'valibot'
+import { pageManifest, type PageManifest } from '@a-cloud/ui/manifest'
+import { realmDocument } from '../js/remote/realm/document.ts'
+import type { PageResult, Session } from './pages.ts'
+import { createPluginData, pluginAction, pluginData, pluginTotal } from './pluginData.ts'
+
+const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', import.meta.url))
+const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
+const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', trap: 'trouble', noise: 'trouble' }
+
+let data = createPluginData()
+let log: string[] = []
+let next: string | null = null
+let uploads: readonly { name: string; bytes: Buffer }[] = []
+
+export function resetPlugins(): void {
+  data = createPluginData()
+  log = []
+  next = null
+  uploads = []
+}
+
+const read = (name: string): Buffer | null => (existsSync(`${fixtures}${name}.js`) ? readFileSync(`${fixtures}${name}.js`) : null)
+
+const manifestOf = (bundle: string): PageManifest => v.parse(pageManifest, JSON.parse(readFileSync(`${manifests}${bundle}.json`, 'utf8')))
+
+const digestOf = (name: string): string => createHash('sha256').update(read(name) ?? '').digest('hex')
+
+const uploaded = (id: string) => uploads[Number(id.slice(1)) - 1]
+
+const named = (id: string): string => uploaded(id)?.name ?? id
+
+function serveFiles(request: IncomingMessage, response: ServerResponse, path: string): boolean {
+  if (/^\/apps\/[a-z]+\/uploads$/.test(path) && request.method === 'POST') {
+    const name = new URL(request.url ?? '/', 'http://local').searchParams.get('name') ?? 'file'
+    const chunks: Buffer[] = []
+    request.on('data', (chunk: Buffer) => chunks.push(chunk))
+    request.on('end', () => {
+      uploads = [...uploads, { name, bytes: Buffer.concat(chunks) }]
+      response.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({ id: `u${uploads.length}` }))
+    })
+    return true
+  }
+  const file = /^\/apps\/[a-z]+\/files\/(u\d+)$/.exec(path)
+  if (!file) return false
+  const found = uploaded(file[1] ?? '')
+  if (!found) response.writeHead(404).end()
+  else response.writeHead(200, { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" }).end(found.bytes)
+  return true
+}
+
+export function pluginCall(path: string): object | null {
+  return path === '/apps/showcase/parts/total' ? { data: pluginTotal(data) } : null
+}
+
+export function pluginAsset(request: IncomingMessage, response: ServerResponse, path: string): boolean {
+  if (path === '/__mock/plugins/log') {
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(log))
+    return true
+  }
+  if (path === '/__mock/plugins/next') {
+    next = new URL(request.url ?? '/', 'http://local').searchParams.get('to')
+    response.writeHead(204).end()
+    return true
+  }
+  log.push(`${request.method} ${request.url}`)
+  if (serveFiles(request, response, path)) return true
+  if (path === '/plugin-realm') {
+    const realm = realmDocument()
+    response.writeHead(200, realm.headers).end(realm.body)
+    return true
+  }
+  const bundle = /^\/apps\/([a-z]+)\/bundle\/[0-9a-f]+\.js$/.exec(path)
+  if (!bundle) return false
+  const id = bundle[1] ?? ''
+  const bytes = read(BUNDLES[id] ?? '')
+  if (!bytes) response.writeHead(404).end()
+  else response.writeHead(200, { 'content-type': 'application/octet-stream', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=31536000, immutable' }).end(id === 'tampered' ? Buffer.concat([bytes, Buffer.from(' ')]) : bytes)
+  return true
+}
+
+export function pluginPage(session: Session, url: URL, only: readonly string[] = []): PageResult | null {
+  if (next !== null && url.pathname.startsWith('/account/')) {
+    const to = next
+    next = null
+    return { redirect: to }
+  }
+  const match = /^\/apps\/([a-z]+)(\/.*)?$/.exec(url.pathname)
+  const id = match?.[1] ?? ''
+  const bundle = BUNDLES[id]
+  if (!match || !bundle) return null
+  if (session.userId === null) return { redirect: '/login' }
+  const page = pluginData(data, id, match[2] ?? '/', url.searchParams, only, named)
+  if (!page) return { status: 404, message: 'Not found' }
+  const digest = digestOf(bundle)
+  const files = Object.fromEntries(data.received.map((file) => [named(file), `/apps/${id}/files/${file}`]))
+  return { component: 'plugins/View', props: { plugin: { id, ...manifestOf(bundle), digest, bundle: `/apps/${id}/bundle/${digest}.js` }, files, ...page } }
+}
+
+export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {
+  if (!path.startsWith('/apps/')) return null
+  if (path === '/apps/showcase/parts/files') {
+    data = { ...data, received: [...data.received, ...attached.split(',').filter((file) => uploaded(file))] }
+    return '/apps/showcase/parts'
+  }
+  const outcome = pluginAction(data, path, body)
+  data = outcome.data
+  session.errors = outcome.errors
+  return outcome.location
+}

@@ -45,6 +45,7 @@ export const deAdminSearch = {
   'admin.search.kind.event': 'Kalendertermine',
   'admin.search.kind.contact': 'Kontakte',
   'admin.search.kind.person': 'Personen',
+  'admin.search.kind.plugin': 'Apps',
   'admin.search.kind.mail': 'Mail',
   'admin.search.kind.chat': 'Chat',
   'admin.search.backlog.title': 'Indexwarteschlange',

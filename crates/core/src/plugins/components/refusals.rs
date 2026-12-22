@@ -17,14 +17,14 @@ const FORGET: &str = "DELETE FROM plugin_component_refusals
     WHERE (scope, plugin_id, kind, subject, object) = ($1, $2, $3, $4, $5)";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, sqlx::FromRow)]
-pub(super) struct Refusal {
-    plugin_id: String,
-    kind: String,
-    subject: String,
-    object: String,
+pub struct ComponentRefusal {
+    pub plugin_id: String,
+    pub kind: String,
+    pub subject: String,
+    pub object: String,
 }
 
-impl Refusal {
+impl ComponentRefusal {
     fn new(plugin: &str, kind: &str, subject: &str, object: &str) -> Self {
         Self {
             plugin_id: plugin.to_owned(),
@@ -45,7 +45,12 @@ impl Refusal {
 
     pub(super) fn connection(consumer: &str, interface: &str, provider: &str) -> Self {
         let name = Interface::parse(interface).map(|found| found.name);
-        Self::new(consumer, "connection", name.unwrap_or(interface), provider)
+        Self::new(
+            consumer,
+            "connection",
+            name.as_deref().unwrap_or(interface),
+            provider,
+        )
     }
 
     pub(super) fn event(consumer: &str, source: &str, name: &str) -> Self {
@@ -54,33 +59,38 @@ impl Refusal {
 }
 
 #[derive(Debug, Default)]
-pub struct ComponentRefusals(BTreeSet<Refusal>);
+pub struct ComponentRefusals(BTreeSet<ComponentRefusal>);
 
 impl ComponentRefusals {
+    pub fn of<'a>(&'a self, plugin: &'a str) -> impl Iterator<Item = &'a ComponentRefusal> {
+        self.0.iter().filter(move |found| found.plugin_id == plugin)
+    }
+
     pub fn permission(&self, plugin: &str, capability: &str, resource: Option<&str>) -> bool {
         self.0
-            .contains(&Refusal::permission(plugin, capability, resource))
+            .contains(&ComponentRefusal::permission(plugin, capability, resource))
     }
 
     pub fn connection(&self, consumer: &str, interface: &str, provider: &str) -> bool {
         self.0
-            .contains(&Refusal::connection(consumer, interface, provider))
+            .contains(&ComponentRefusal::connection(consumer, interface, provider))
     }
 
     pub fn event(&self, consumer: &str, source: &str, name: &str) -> bool {
-        self.0.contains(&Refusal::event(consumer, source, name))
+        self.0
+            .contains(&ComponentRefusal::event(consumer, source, name))
     }
 }
 
 pub(super) async fn load(tx: &mut PgConnection, scope: &str) -> crate::Result<ComponentRefusals> {
-    let found: Vec<Refusal> = sqlx::query_as(LOAD).bind(scope).fetch_all(tx).await?;
+    let found: Vec<ComponentRefusal> = sqlx::query_as(LOAD).bind(scope).fetch_all(tx).await?;
     Ok(ComponentRefusals(found.into_iter().collect()))
 }
 
 pub(super) async fn decide(
     tx: &mut PgConnection,
     scope: &str,
-    refusal: &Refusal,
+    refusal: &ComponentRefusal,
     is_allowed: bool,
 ) -> crate::Result<()> {
     sqlx::query(if is_allowed { FORGET } else { REMEMBER })

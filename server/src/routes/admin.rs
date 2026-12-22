@@ -4,7 +4,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
-    admin_ai, admin_apps, admin_audit, admin_health, admin_invitations, admin_mail,
+    admin_ai, admin_allow, admin_apps, admin_audit, admin_health, admin_invitations, admin_mail,
     admin_mail_addresses, admin_mail_relay, admin_network, admin_search, admin_second_factors,
     admin_security, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
     group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
@@ -48,6 +48,7 @@ fn app_pages(route: &mut Router) {
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
     route.delete("/apps/{id}", admin_apps::remove);
     route.post("/apps/{id}/version", admin_apps::set_version);
+    route.post("/apps/{id}/allow", admin_allow::allow);
 }
 
 fn store_routes(route: &mut Router) {

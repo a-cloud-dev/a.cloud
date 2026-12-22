@@ -25,6 +25,7 @@ pub fn routes(route: &mut Router) {
     identity::guests(route);
     identity::open(route);
     public(route);
+    plugins::public(route);
     meet::routes(route);
     chat::routes(route);
     editing::routes(route);
@@ -134,37 +135,6 @@ fn streams(route: &mut Router) {
 }
 
 fn file_actions(route: &mut Router) {
-    route.post(
-        "/files/tex-projects",
-        crate::http::handlers::tex_projects::store,
-    );
-    route.get(
-        "/files/{id}/tex-project",
-        crate::http::handlers::tex_projects::show,
-    );
-    route.post(
-        "/files/{id}/tex-project",
-        crate::http::handlers::tex_projects::add,
-    );
-    route.patch(
-        "/files/{id}/tex-project",
-        crate::http::handlers::tex_projects::rename,
-    );
-    route.delete(
-        "/files/{id}/tex-project",
-        crate::http::handlers::tex_projects::destroy,
-    );
-    route
-        .post(
-            "/files/{id}/tex-project/compile",
-            crate::http::handlers::tex_compile::compile,
-        )
-        .middleware(laravel::http::middleware::LimitBody::megabytes(9))
-        .middleware(Throttle::per_minute(12).bucket("tex-compile"));
-    route.post(
-        "/files/{id}/tex-project/presence",
-        crate::http::handlers::tex_projects::presence,
-    );
     route.post("/files/folders", folders::store);
     route.post("/files/select", file_selections::store);
     route.delete("/files/trash", trashed_files::destroy);

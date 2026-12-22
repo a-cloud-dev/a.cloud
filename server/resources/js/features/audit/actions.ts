@@ -95,6 +95,7 @@ export const AUDIT_ACTIONS = [
   'admin.app.install',
   'admin.app.switch',
   'admin.app.remove',
+  'admin.app.allow',
   'admin.app.version',
   'admin.plugin.switch',
   'admin.plugin.settings',

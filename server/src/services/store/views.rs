@@ -121,6 +121,7 @@ pub(crate) fn described(
                 title: said.title,
                 hint: said.hint,
                 is_new: false,
+                is_turned_off: false,
             }
         })
         .collect()

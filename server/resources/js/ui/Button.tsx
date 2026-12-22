@@ -97,15 +97,17 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & 
   small?: boolean
   tipAlign?: 'start' | 'center' | 'end'
   tip?: boolean
+  dot?: boolean
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, filled, small, tipAlign = 'center', tip = true, type = 'button', ...rest },
+  { icon, label, filled, small, tipAlign = 'center', tip = true, dot, type = 'button', className, ...rest },
   ref,
 ) {
   const button = (
-    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={label} {...rest}>
+    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={label} className={cn(dot && 'relative', className)} {...rest}>
       <Icon icon={icon} filled={filled} size={small ? 16 : 18} />
+      {dot ? <span aria-hidden="true" data-slot="button-dot" className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
     </Base>
   )
   return tip ? (

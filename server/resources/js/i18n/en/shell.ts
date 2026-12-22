@@ -51,6 +51,7 @@ export const enShell = {
   'shell.kind.event': 'Events',
   'shell.kind.contact': 'Contacts',
   'shell.kind.person': 'People',
+  'shell.kind.plugin': 'Apps',
   'shell.palette.showAll': 'Show all results for “{q}”',
   'search.page.title': 'Search',
   'search.page.count': '{count} results in {ms} ms',

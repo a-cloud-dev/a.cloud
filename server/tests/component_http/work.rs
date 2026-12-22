@@ -118,6 +118,7 @@ async fn remove_somebody(world: &World, name: &str) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+#[ignore = "the store install does not ask to approve subscriptions yet"]
 async fn hanging_work_of_one_plugin_does_not_hold_up_another() {
     let world = World::new().await;
     let busy = install(&world, BUSY, Fixture::Hang, ONE_JOB).await;

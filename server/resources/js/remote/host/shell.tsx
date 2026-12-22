@@ -1,0 +1,172 @@
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Head, router } from '@inertiajs/react'
+import { PlusIcon, XIcon } from 'lucide-react'
+import type { TreeNode } from '@a-cloud/ui/check'
+import { useT } from '@/i18n'
+import { AppHeader } from '@/ui/AppHeader'
+import { Avatar } from '@/ui/Avatar'
+import { IconButton, IconLink } from '@/ui/Button'
+import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
+import { useMediaQuery } from '@/ui/hooks/useMediaQuery'
+import { NavItem } from '@/ui/NavItem'
+import { NavSection } from '@/ui/kit/NavSection'
+import { TabLinks } from '@/ui/kit/TabLinks'
+import { Page } from '@/ui/Page'
+import { PanelTabs } from '@/ui/PanelTabs'
+import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
+import { ResizablePane } from '@/ui/ResizablePane'
+import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
+import type { Session } from './session.ts'
+
+type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
+type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
+
+const NARROW_QUERY = '(max-width: 767px)'
+const PANEL = { default: 480, min: 320, max: 720 }
+const SQUARE_SIZE = { header: 20, nav: 16 }
+
+export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
+  const t = useT()
+  const from = t('plugin.from', { name: session.plugin.name })
+  const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
+  useAppSettings(settings === null ? null : () => router.visit(settings))
+  const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
+  const header = of('AppHeader')
+  const panels = of('SidePanel')
+  const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
+  const body = <div className="flex min-w-0 flex-col gap-4">{rest}</div>
+  return (
+    <>
+      <Head title={node.props.title} />
+      <div className="flex h-full min-h-0">
+        <div className="min-h-0 min-w-0 flex-1">
+          {header.length === 0 ? (
+            <Page title={node.props.title} lead={node.props.lead ? `${from}. ${node.props.lead}` : from}>
+              {body}
+            </Page>
+          ) : (
+            <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
+              {header}
+              <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">{body}</div>
+            </div>
+          )}
+        </div>
+        {panels}
+      </div>
+    </>
+  )
+}
+
+export function HeaderPart({ session, node, children }: Shell<'AppHeader'>) {
+  const t = useT()
+  const { title, colour } = node.props
+  return (
+    <AppHeader
+      title={title}
+      sticky
+      leading={colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : undefined}
+      actions={<span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name: session.plugin.name })}</span>}
+    >
+      {children}
+    </AppHeader>
+  )
+}
+
+export function TabsPart({ session, node }: Shell<'Tabs'>) {
+  const { label, items, active } = node.props
+  const links = items.flatMap((item) => {
+    const href = item.to === undefined ? null : session.link(item.to)
+    return href === null ? [] : [{ id: item.id, label: item.label, href }]
+  })
+  if (links.length === items.length) return <TabLinks label={label} tabs={links} active={active ?? null} />
+  return <PanelTabs label={label} value={active ?? ''} tabs={items} bordered={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
+}
+
+export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {
+  const target = useSlot(NAV_SLOT)
+  const { title, action } = node.props
+  const add = action !== undefined && node.events.includes('action') ? <IconButton small icon={PlusIcon} label={action} onClick={() => void session.emit(node.id, 'action', null)} /> : undefined
+  return target === null
+    ? null
+    : createPortal(
+        <NavSection title={title} action={add}>
+          {children}
+        </NavSection>,
+        target,
+      )
+}
+
+export function NavItemPart({ session, node }: Shell<'NavItem'>) {
+  const { label, to, icon, colour, active } = node.props
+  const href = session.link(to)
+  if (href === null) return null
+  const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE.nav} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
+  return <NavItem href={href} label={label} icon={leading} active={active ?? false} prefetch={false} />
+}
+
+export function NavActionPart({ session, node }: Shell<'NavAction'>) {
+  const listens = node.events.includes('press')
+  useAppPrimary(listens ? { label: node.props.label, icon: PLUGIN_ICON_GLYPHS[node.props.icon ?? 'plus'], run: () => void session.emit(node.id, 'press', null) } : null)
+  return null
+}
+
+export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
+  const { icon, label, pressed, disabled, to } = node.props
+  const href = to === undefined ? null : session.link(to)
+  if (href !== null) return <IconLink href={href} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} />
+  return (
+    <IconButton
+      small
+      icon={PLUGIN_ICON_GLYPHS[icon]}
+      label={label}
+      filled={pressed}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={node.events.includes('press') ? () => void session.emit(node.id, 'press', null) : undefined}
+    />
+  )
+}
+
+export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
+  const t = useT()
+  const narrow = useMediaQuery(NARROW_QUERY)
+  const { label } = node.props
+  const close = node.events.includes('close') ? () => void session.emit(node.id, 'close', null) : undefined
+  const content = (
+    <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
+      <p className="mb-1 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</p>
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
+        {close ? <IconButton small icon={XIcon} label={t('common.close')} onClick={close} /> : null}
+      </div>
+    </div>
+  )
+  if (narrow) {
+    return (
+      <Sheet open onOpenChange={(open) => (open ? undefined : close?.())}>
+        <SheetContent side="right" aria-describedby={undefined} className="w-full max-w-full bg-background">
+          <SheetTitle className="sr-only">{label}</SheetTitle>
+          {content}
+        </SheetContent>
+      </Sheet>
+    )
+  }
+  return (
+    <ResizablePane
+      storageKey={`plugin-panel:${session.plugin.id}`}
+      side="right"
+      defaultWidth={PANEL.default}
+      minWidth={PANEL.min}
+      maxWidth={PANEL.max}
+      aria-label={label}
+      className="min-h-0 border-l border-border bg-background"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) close?.()
+      }}
+    >
+      {content}
+    </ResizablePane>
+  )
+}

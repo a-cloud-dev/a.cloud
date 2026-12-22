@@ -9,7 +9,7 @@ use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
-use super::refusals::{Refusal, decide};
+use super::refusals::{ComponentRefusal, decide};
 
 pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
 
@@ -79,8 +79,8 @@ impl ComponentGrant<'_> {
         }
     }
 
-    fn refusal(&self) -> Refusal {
-        Refusal::permission(self.plugin, self.capability, self.resource)
+    fn refusal(&self) -> ComponentRefusal {
+        ComponentRefusal::permission(self.plugin, self.capability, self.resource)
     }
 
     fn details(&self) -> serde_json::Value {

@@ -6,7 +6,7 @@ use super::audit::record;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::{bump_revision, lock_scope};
-use super::refusals::{Refusal, decide};
+use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ComponentEdge;
 
 const EXISTS: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_approvals
@@ -35,7 +35,7 @@ impl Plugins {
             .bind(&edge.provider)
             .fetch_all(&mut *tx)
             .await?;
-        let refusal = Refusal::connection(&edge.consumer, &edge.interface, &edge.provider);
+        let refusal = ComponentRefusal::connection(&edge.consumer, &edge.interface, &edge.provider);
         decide(&mut tx, scope, &refusal, approved).await?;
         let statement = if approved { INSERT } else { DELETE };
         let changed = run(&mut tx, statement, scope, edge).await? != 0;

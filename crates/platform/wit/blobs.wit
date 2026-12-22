@@ -1,0 +1,16 @@
+package acloud:platform@1.0.0;
+
+interface blobs {
+    use types.{error, blob};
+
+    resource upload {
+        create: static func(name: string, media-type: string) -> result<upload, error>;
+        write: func(chunk: list<u8>) -> result<_, error>;
+        finish: static func(upload: upload) -> result<blob, error>;
+    }
+
+    get: func(id: string) -> result<blob, error>;
+    read: func(id: string, offset: u64, length: u32) -> result<list<u8>, error>;
+    keep: func(id: string) -> result<_, error>;
+    release: func(id: string) -> result<_, error>;
+}

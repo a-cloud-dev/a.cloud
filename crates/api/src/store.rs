@@ -85,6 +85,7 @@ pub struct StoreConnectionView {
     pub name: String,
     pub edge: ComponentEdgeView,
     pub is_new: bool,
+    pub is_turned_off: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -123,7 +124,7 @@ pub struct StoreSubscriptionView {
     pub hint: String,
     pub is_new: bool,
     pub is_available: bool,
-    pub is_allowed: bool,
+    pub is_turned_off: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -134,6 +135,7 @@ pub struct StorePermissionView {
     pub title: String,
     pub hint: String,
     pub is_new: bool,
+    pub is_turned_off: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -213,6 +215,32 @@ pub struct AdminAppVersionView {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StoreRefusal {
+    pub kind: StoreRefusalKind,
+    pub subject: String,
+    pub object: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum StoreRefusalKind {
+    Permission,
+    Connection,
+    Event,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct StoreTurnedOff {
+    pub refusal: StoreRefusal,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
@@ -220,6 +248,7 @@ pub struct AdminAppView {
     pub is_enabled: bool,
     pub permissions: Vec<StorePermissionView>,
     pub subscriptions: Vec<StoreSubscriptionView>,
+    pub turned_off: Vec<StoreTurnedOff>,
     pub versions: Vec<AdminAppVersionView>,
     #[ts(type = "number")]
     pub revision: i64,
@@ -230,5 +259,6 @@ pub fn export_store_types(config: &Config) -> Result<(), ExportError> {
     StoreAppView::export_all(config)?;
     InstallAppRequest::export_all(config)?;
     AppVersionRequest::export_all(config)?;
+    StoreRefusal::export_all(config)?;
     AdminAppView::export_all(config)
 }

@@ -144,7 +144,7 @@ const base = {
 }
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'public/**', 'target/**', 'gallery-dist/**', 'editor-sheet-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'resources/js/generated/**', 'eslint/fixtures/**', 'scripts/*.mjs'] },
+  { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'public/**', 'target/**', 'gallery-dist/**', 'editor-sheet-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'resources/js/generated/**', 'eslint/fixtures/**', 'scripts/*.mjs'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   ...[js.configs.recommended, ...tseslint.configs.recommended].map((config) => ({ files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ...config })),
   {
@@ -246,6 +246,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['resources/js/remote/realm/**', 'resources/js/remote/host/session.ts'],
+    rules: { 'no-restricted-globals': ['error', ...httpGlobals] },
+  },
+  {
     files: [TIMER_FILE],
     rules: {
       'no-restricted-syntax': ['error', ...effectSelectors, ...memoSelectors, ...domSelectors, ...httpCallSelectors, ...moduleSelectors],
@@ -265,7 +269,7 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...effectSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors] },
   },
   {
-    files: ['resources/mock/**', 'resources/e2e/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
+    files: ['resources/js/**/*.dom.test.tsx', 'resources/mock/**', 'resources/e2e/**', 'resources/e2e-plugins/**', 'scripts/**', '*.ts', 'eslint/**/*.ts'],
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-syntax': 'off',

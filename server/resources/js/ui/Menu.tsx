@@ -131,7 +131,7 @@ type MenuProps = {
 export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true }: MenuProps) {
   const [ownOpen, setOwnOpen] = useState(false)
   const [opening, setOpening] = useState(0)
-  const triggerRef = useRef<HTMLSpanElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const leftOutside = useRef(false)
   const change = (next: boolean) => {
     if (next) {
@@ -143,10 +143,8 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
   }
   return (
     <DropdownPrimitive.Root open={open ?? ownOpen} onOpenChange={change} modal={false}>
-      <DropdownPrimitive.Trigger asChild>
-        <span ref={triggerRef} data-slot="menu-trigger" className="inline-flex">
-          {trigger}
-        </span>
+      <DropdownPrimitive.Trigger asChild ref={triggerRef} data-slot="menu-trigger">
+        {trigger}
       </DropdownPrimitive.Trigger>
       <DropdownPrimitive.Portal>
         <DropdownPrimitive.Content

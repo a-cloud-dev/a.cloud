@@ -11,6 +11,7 @@ use super::error::ComponentError;
 use super::generations::{Candidates, Generation, load_candidates, load_graph, lock_scope};
 use super::grants::{ComponentGrant, grant_on, is_known_capability};
 use super::held::Held;
+use super::page::{ComponentPage, store_page};
 use super::refusals::{self, ComponentRefusals};
 use super::resolve::{
     ArtifactRef, ComponentCandidate, ComponentEdge, ResolveError, resolve_keeping,
@@ -31,6 +32,7 @@ pub struct ComponentInstall<'a> {
     pub connections: &'a [ComponentEdge],
     pub subscriptions: Option<&'a [ComponentSubscription]>,
     pub artwork: Option<&'a [PluginArtwork]>,
+    pub page: Option<&'a ComponentPage>,
     pub expected_revision: i64,
     pub cutover: Cutover,
     pub turn_on: bool,
@@ -159,17 +161,7 @@ impl Plugins {
         let refused = refusals::load(&mut tx, install.scope).await?;
         replace_grants(&mut tx, install, &refused).await?;
         replace_approvals(&mut tx, install, &refused).await?;
-        if let Some(wanted) = install.subscriptions {
-            let kept: Vec<_> = wanted
-                .iter()
-                .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
-                .cloned()
-                .collect();
-            replace_on(&mut tx, install.scope, &install.artifact(), &kept, actor).await?;
-        }
-        if let Some(artwork) = install.artwork {
-            replace_app_artwork(&mut tx, install.staging.artifact.plugin_id, artwork).await?;
-        }
+        store_parts(&mut tx, install, &refused).await?;
         let switch = Switch {
             state,
             activation: Activation {
@@ -267,6 +259,30 @@ async fn version_is_taken(
     .bind(staging.artifact.version)
     .fetch_one(tx)
     .await?)
+}
+
+async fn store_parts(
+    tx: &mut PgConnection,
+    install: &ComponentInstall<'_>,
+    refused: &ComponentRefusals,
+) -> Result<(), ComponentError> {
+    let artifact = install.staging.artifact;
+    if let Some(page) = install.page {
+        store_page(tx, artifact.plugin_id, artifact.digest, page).await?;
+    }
+    if let Some(wanted) = install.subscriptions {
+        let kept: Vec<_> = wanted
+            .iter()
+            .filter(|one| !refused.event(&one.consumer, &one.source, &one.name))
+            .cloned()
+            .collect();
+        let actor = install.staging.actor;
+        replace_on(tx, install.scope, &install.artifact(), &kept, actor).await?;
+    }
+    if let Some(artwork) = install.artwork {
+        replace_app_artwork(tx, artifact.plugin_id, artwork).await?;
+    }
+    Ok(())
 }
 
 async fn replace_grants(

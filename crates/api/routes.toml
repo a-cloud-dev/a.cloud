@@ -109,6 +109,7 @@ instance = "InstanceInfo"
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
 "DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
+"POST /admin/apps/{id}/allow" = { input = "StoreRefusal", returns = "redirect back after turning on again what an administrator had turned off", access = "admin" }
 "POST /admin/apps/{id}/version" = { input = "AppVersionRequest", returns = "redirect back", access = "admin" }
 "POST /setup" = { input = "SetupRequest", access = "guest" }
 "POST /login" = { input = "LoginRequest", access = "guest" }
@@ -157,13 +158,6 @@ instance = "InstanceInfo"
 "PUT /admin/security/password-policy" = { input = "PasswordPolicyRequest", access = "admin" }
 "DELETE /admin/security/sessions" = { access = "admin" }
 "DELETE /admin/security/users/{id}/tokens" = { access = "admin" }
-"POST /files/tex-projects" = { input = "CreateTexProjectRequest", output = "CreateTexProjectResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"GET /files/{id}/tex-project" = { output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project" = { input = "AddTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"PATCH /files/{id}/tex-project" = { input = "RenameTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"DELETE /files/{id}/tex-project" = { input = "DeleteTexProjectFileRequest", output = "TexProjectView", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/compile" = { input = "TexCompileRequest", output = "TexCompileResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
-"POST /files/{id}/tex-project/presence" = { input = "TexPresenceRequest", output = "TexPresenceResponse", caller = "the TeX editor plugin once it is ported", access = "session" }
 "POST /files/folders" = { input = "CreateFolderRequest", access = "session" }
 "POST /office" = { input = "CreateOfficeRequest", access = "session" }
 "POST /files/{id}/relocate" = { input = "RelocateRequest", access = "session" }
@@ -252,6 +246,18 @@ instance = "InstanceInfo"
 "PUT /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "PATCH /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "DELETE /plugins/{plugin}/api/{*path}" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
+"GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: PluginRef, view: string, data: the props the plugin returns", access = "session" }
+"POST /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"PUT /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"PATCH /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"DELETE /apps/{plugin}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: PluginRef, view: string, data: the props the plugin returns", access = "session" }
+"POST /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"PUT /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"PATCH /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session" }
+"GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session" }
+"GET /plugin-realm" = { returns = "the sandboxed document a plugin page runs in", access = "public" }
 "POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything", access = "admin" }
 "POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored", access = "admin" }
 "PUT /chat/rooms/{room}/typing" = { input = "TypingChatRoom", access = "session" }

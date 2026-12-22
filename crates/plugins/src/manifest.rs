@@ -92,7 +92,6 @@ pub struct ResourceSection {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct PluginManifest {
     pub id: String,
     pub name: String,
@@ -154,6 +153,7 @@ impl PluginManifest {
                 "component runtime requires an explicit entry".to_owned(),
             ));
         }
+        require_known_keys(&table)?;
         let manifest: Self = toml::Value::Table(table)
             .try_into()
             .map_err(|error: toml::de::Error| PluginError::InvalidManifest(error.to_string()))?;
@@ -194,6 +194,47 @@ impl PluginManifest {
             ));
         }
         Ok(())
+    }
+}
+
+const KEYS: [&str; 29] = [
+    "author",
+    "capabilities",
+    "category",
+    "changelog",
+    "config",
+    "contributes",
+    "database",
+    "description",
+    "descriptions",
+    "entry",
+    "events",
+    "icon",
+    "id",
+    "jobs",
+    "min_acloud",
+    "name",
+    "names",
+    "network",
+    "notifications",
+    "peers",
+    "readme",
+    "resources",
+    "runtime",
+    "screenshots",
+    "secrets",
+    "subscriptions",
+    "summaries",
+    "version",
+    "video",
+];
+
+fn require_known_keys(table: &toml::Table) -> Result<()> {
+    match table.keys().find(|key| !KEYS.contains(&key.as_str())) {
+        Some(unknown) => Err(PluginError::InvalidManifest(format!(
+            "unknown field `{unknown}`"
+        ))),
+        None => Ok(()),
     }
 }
 
