@@ -25,6 +25,8 @@ export const enCore = {
   'error.notFound.body': 'The link may be broken or the item was removed.',
   'error.forbidden.title': 'No access',
   'error.generic.title': 'Something went wrong',
+  'error.unavailable.title': 'Not available yet',
+  'error.unavailable.files': 'Files in app pages are not available yet.',
   'error.home': 'Go to my files',
   'theme.system': 'System',
   'theme.light': 'Light',

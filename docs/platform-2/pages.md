@@ -39,7 +39,7 @@ Code of a plugin never runs in the document of the isolated frame. Tested there,
 
 ## Still to build on the server
 
-Uploads and files of a page as blobs, and `watch`: a page that names files is refused and nothing updates live.
+Uploads and files of a page as blobs, and `watch`: a page that names files and a form that sends one are refused with 501 and a sentence that says so, and nothing updates live.
 
 ## Accepted when
 

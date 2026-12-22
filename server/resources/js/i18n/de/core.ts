@@ -27,6 +27,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'error.notFound.body': 'Der Link ist vielleicht fehlerhaft oder das Element wurde entfernt.',
   'error.forbidden.title': 'Kein Zugriff',
   'error.generic.title': 'Etwas ist schiefgelaufen',
+  'error.unavailable.title': 'Noch nicht verfügbar',
+  'error.unavailable.files': 'Dateien auf App-Seiten sind noch nicht verfügbar.',
   'error.home': 'Zu meinen Dateien',
   'theme.system': 'System',
   'theme.light': 'Hell',
