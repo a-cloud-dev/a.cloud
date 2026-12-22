@@ -89,7 +89,7 @@ interface store {
     threads: func(mailbox: option<string>, text: string, after: option<string>, limit: u32) -> result<thread-page, error>;
     thread-headers: func(thread: string) -> result<list<header>, error>;
     messages: func(ids: list<string>) -> result<list<message>, error>;
-    part: func(message: string, index: u32) -> result<blob, error>;
+    open-part: func(message: string, index: u32) -> result<blob, error>;
     source: func(message: string) -> result<blob, error>;
     picture: func(message: string, address: string) -> result<blob, error>;
     recent-people: func(text: string, limit: u32) -> result<list<address>, error>;
@@ -174,8 +174,8 @@ interface delivery {
         end: option<s64>,
     }
 
-    rules: func() -> result<list<rule>, error>;
+    get-rules: func() -> result<list<rule>, error>;
     set-rules: func(rules: list<rule>) -> result<_, error>;
-    vacation: func() -> result<vacation, error>;
+    get-vacation: func() -> result<vacation, error>;
     set-vacation: func(vacation: vacation) -> result<_, error>;
 }

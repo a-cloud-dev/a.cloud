@@ -100,7 +100,7 @@ interface rooms {
     events: func(room: string, events: list<string>) -> result<list<event>, error>;
     relations: func(room: string, events: list<string>) -> result<list<event>, error>;
     receipts: func(room: string) -> result<list<receipt>, error>;
-    typing: func(room: string) -> result<list<string>, error>;
+    who-types: func(room: string) -> result<list<string>, error>;
     find: func(room: option<string>, text: string, after: option<string>, limit: u32) -> result<timeline, error>;
 
     create: func(room: new-room) -> result<string, error>;
