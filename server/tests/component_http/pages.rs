@@ -1,4 +1,7 @@
+use acloud_plugins::sdk::build_signed_registry_index;
+use acloud_plugins::sign_bytes;
 use app::support::Account;
+use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
@@ -76,7 +79,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     assert_eq!(data["notes"], json!([]));
 
     let (refused, _) = add(&world, " ").await;
-    assert_eq!(refused, 302);
+    assert_eq!(refused, 422);
     let (saved, location) = add(&world, "Lamp").await;
     assert_eq!((saved, location.as_deref()), (302, Some(HOME)));
     let data = shown(&world, &world.member, HOME, "data").await;
@@ -103,4 +106,25 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
             .is_some_and(|policy| policy.starts_with("sandbox allow-scripts; default-src 'none'")),
         "{policy:?}"
     );
+}
+
+#[test]
+#[ignore = "writes the registry that resources/e2e/plugin-page.spec.ts serves"]
+fn writes_the_registry_of_the_browser_test() {
+    let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
+    let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
+    let package = directory.join(format!("{PLUGIN}-0.1.0.acpkg"));
+    std::fs::copy(variable("ACLOUD_PAGE_PACKAGE"), &package).expect("the built package");
+    let signer = SigningKey::from_bytes(&[42; 32]);
+    let base = variable("ACLOUD_E2E_REGISTRY_URL");
+    let (_, index, _) =
+        build_signed_registry_index("Fixtures", &base, &[package], &signer).expect("signed index");
+    let signature = sign_bytes(index.as_bytes(), &signer);
+    for (name, content) in [
+        ("index.json.sig", signature),
+        ("index.json", index),
+        ("public.key", hex::encode(signer.verifying_key().to_bytes())),
+    ] {
+        std::fs::write(directory.join(name), content).expect("write the registry");
+    }
 }
