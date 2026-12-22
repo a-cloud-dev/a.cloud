@@ -14,18 +14,27 @@ The core holds only what every plugin needs or what must not be left to a plugin
 | App shell, navigation, the component library `ui`, theme, icons, language, accessibility rules | One look for every app |
 | Administration | Operators need it when a plugin is broken |
 
-## Ports and protocols stay for now
+## Protocols and their data stay
 
-The core offers ports, plugins hold the business logic. A port is a general interface under `acloud:platform`. A protocol server that needs a socket, a long connection or a strict standard stays native in the core and speaks to plugins through a port.
+Phones and desktop programs sync with the core, not with an app. What such a client syncs is the state of the protocol: a calendar object with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native in the core. Apps read and change it through ports.
 
-| Protocol | Stays in the core | Belongs to the plugin |
+| Protocol | Core | Plugin |
 | --- | --- | --- |
-| WebDAV, CalDAV, CardDAV | Requests, locks, sync tokens, sign-in of clients | What a calendar or contact is, its rules and its data |
-| IMAP, SMTP | Connections, parsing, delivery, TLS | Mailboxes, folders, rules, search, interface |
-| Matrix, calls signalling | Federation and media connections | Rooms, messages, moderation, interface |
-| Office, PDF and TeX engines | Sandboxed child processes | Editors and document workflows |
+| WebDAV, CalDAV, CardDAV | Requests, collections, objects, sync tokens, sharing of collections, scheduling between accounts | Calendar and Contacts: pages, views, feeds, reminders, import and export |
+| IMAP, SMTP | Connections, mailboxes, delivery, submission, rules that run at delivery, domains and keys | Mail: pages, reading, writing, settings of rules |
+| Matrix, call signalling | The whole Matrix server with rooms and events, media tokens | Chat and Calls: pages, bell texts, meetings, guest lobby |
+| Office, PDF, TeX | Sandboxed child processes | Editors and document workflows |
 
-A port carries protocol terms such as resource, version, message or bytes, never the terms of one app. Whether a protocol later moves into a plugin package is decided after the apps have moved, with measurements.
+- No plugin is on the path of a protocol request. A client syncs as fast as today, and it keeps syncing while an app is off, being updated or not installed.
+- The store is the truth. A plugin writes through the port first and then its own tables. It learns of changes from durable events and repairs what it missed.
+- Switching an app off removes its pages. Each protocol has its own switch for administrators.
+- The core indexes protocol data for search itself. The app only says how a hit is opened. Without the app the hit is not shown.
+- A port carries protocol terms such as object, version or message, never the terms of one app. It is built with its first user and is stable only after the second.
+- Large content crosses as a reference to a blob, never inline.
+
+An earlier version of this page gave the data to the plugins. That would have put a sandboxed call into every sync request, tied clients to the state of an app, and split transactions that must not be split, such as assigning a UID or appending a Matrix event.
+
+About 31,000 lines of protocol code therefore stay in the core.
 
 ## Leaves
 
@@ -33,14 +42,14 @@ A port carries protocol terms such as resource, version, message or bytes, never
 | --- | --- |
 | Projects, Wiki | Source already in the plugins repository, still compiled into the core |
 | Calendar, Contacts | `crates/core`, `server` |
-| Chat, Calls and Meet | `crates/core`, `server` |
-| Mail | `crates/core`, `server` |
+| Chat, Calls and Meet | `server`, `server/resources`, `crates/core/src/calls` |
+| Mail | `crates/mail/src/web`, `server`, `server/resources` |
 | Drive interface, home page widgets, AI panel | `server`, `server/resources` |
 | Editors for documents, sheets, slides, PDF and TeX | `crates/editor`, `server`, `server/resources` |
 
 ## Rules
 
-- The core and the server name no app: no app tables in core migrations, no app routes, no app types in `crates/api`, no app texts or pages in the shell.
+- The core and the server name no app: no app tables in core migrations, no app routes, no app types in `crates/api`, no app texts or pages in the shell. Protocol names such as `dav`, `imap` and `matrix` are allowed.
 - An app brings its own tables, WIT, HTTP handlers, pages, texts, search entries, notifications and MCP tools.
 - Pages of an app use the `ui` library and theme of the core. An app ships no own controls and no own style.
 - A plugin that needs something only the core has gets a general interface under `acloud:platform`, never an interface named after the app.
