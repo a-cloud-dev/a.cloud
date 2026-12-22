@@ -886,13 +886,13 @@ control = "Name form, waiting screen, Admit and Deny cards"
 [[feature]]
 id = "meet.call"
 area = "calls"
-title = "The call like Google Meet: camera and microphone preview with device pickers, grid of tiles with speaking indicator, microphone, camera, screen share, raise hand, people panel, device settings and leave"
+title = "The call: preview with device pickers and microphone level, labelled controls with device menus, tiles that use the space of the window, speaking ring, pinning, screen share, raise hand, reactions, people panel, notices when somebody joins, leaves or raises a hand, an invitation while alone, full screen, every control on the phone"
 status = "done"
 endpoints = ["GET /meet/{code}"]
-tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/ui/call/Stage.test.ts::columns grow with the number of people and stay at four from ten", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/e2e/call.spec.ts::microphone, camera and reactions chosen in the lobby and in the settings reach the call", "server/resources/e2e/call.spec.ts::a call fits a phone and speaks German", "server/resources/js/ui/call/panelState.test.ts::a side panel of the page replaces the people panel and leaves the settings open"]
+tests = ["server/tests/calls.rs::a_guest_waits_in_the_lobby_until_the_host_admits_them", "server/resources/js/ui/call/layout.test.ts::tiles use the space of the window: side by side when it is wide, stacked when it is tall", "server/resources/js/ui/call/layout.test.ts::large calls keep you, raised hands and speakers on the stage and count the rest", "server/resources/e2e/call.spec.ts::five people share the stage and one of them can fill it", "server/resources/js/ui/hooks/useMicLevel.test.ts::silence is zero and a loud signal stops at one", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/e2e/call.spec.ts::microphone, camera and reactions chosen in the lobby and in the settings reach the call", "server/resources/e2e/call.spec.ts::a call fits a phone and speaks German", "server/resources/js/ui/call/panelState.test.ts::a side panel of the page replaces the people panel and leaves the settings open"]
 [feature.ui]
 route = "/meet/{code}"
-control = "Bottom bar of the call"
+control = "Bar at the top of the call, at the bottom on the phone"
 
 [[feature]]
 id = "meet.calendar-button"
@@ -930,13 +930,13 @@ control = "Element Call in the Matrix client"
 [[feature]]
 id = "meet.chat"
 area = "calls"
-title = "In-call chat in a side panel with unread badge: plain text, safe links, Enter sends, ephemeral; the host can switch participant messages off, enforced by the token grant"
+title = "In-call chat in a side panel with unread badge and a notice for new messages: plain text, grouped by person, safe links, Enter sends, ephemeral; the host can switch participant messages off, enforced by the token grant"
 status = "done"
 endpoints = ["PUT /meet/{code}/chat"]
-tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/js/ui/hooks/liveSnapshot.test.ts::data keeps its text and is cut at 2,000 characters when it is written and when it is read", "server/resources/js/features/meet/callState.test.ts::the newest 500 messages are kept and later ones still count as unread"]
+tests = ["server/tests/calls_chat.rs::switching_chat_off_takes_the_data_right_from_everyone_but_the_host", "server/resources/js/features/meet/chatText.test.ts::splits text into plain parts and http links only", "server/resources/e2e/call.spec.ts::two people join a call, mute, present, write to each other and leave", "server/resources/js/ui/hooks/liveSnapshot.test.ts::data keeps its text and is cut at 2,000 characters when it is written and when it is read", "server/resources/js/features/meet/callState.test.ts::messages of one person within five minutes form a group", "server/resources/js/features/meet/callState.test.ts::the newest 500 messages are kept and later ones still count as unread"]
 [feature.ui]
 route = "/meet/{code}"
-control = "Chat button in the bottom bar"
+control = "Chat button in the bar"
 
 [[feature]]
 id = "meet.chat-persist"

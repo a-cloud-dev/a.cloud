@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { CALL_START, callReducer, type CallMessage } from './callState'
+import { CALL_START, callReducer, startsGroup, type CallMessage } from './callState'
 
 const message = (id: number): CallMessage => ({ id: String(id), name: 'Ada', text: `line ${id}`, at: id, mine: false })
 
@@ -24,5 +24,14 @@ describe('call state', () => {
     const chat = callReducer(CALL_START, { type: 'chat', open: true })
     expect(callReducer(chat, { type: 'layout' })).toMatchObject({ chatOpen: true, layout: 'speaker' })
     expect(callReducer(callReducer(chat, { type: 'layout' }), { type: 'layout' }).layout).toBe('grid')
+  })
+
+  test('messages of one person within five minutes form a group', () => {
+    const first = message(1)
+    expect(startsGroup(undefined, first)).toBe(true)
+    expect(startsGroup(first, { ...first, at: 60_000 })).toBe(false)
+    expect(startsGroup(first, { ...first, at: 400_000 })).toBe(true)
+    expect(startsGroup(first, { ...first, name: 'Bea' })).toBe(true)
+    expect(startsGroup(first, { ...first, mine: true })).toBe(true)
   })
 })
