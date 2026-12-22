@@ -16,6 +16,7 @@ type Props = {
   selectTo?: number
   creates?: boolean
   problem?: string
+  waiting?: boolean
   saveLabel: string
   cancelLabel: string
   onSave: (name: string) => Problem | Promise<Problem>
@@ -24,7 +25,7 @@ type Props = {
 
 type State = { typed: string | null; error: string | null; busy: boolean }
 
-export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, problem, saveLabel, cancelLabel, onSave, onCancel }: Props) {
+export function NameField({ label, initial = '', placeholder, icon, selectTo, creates = false, problem, waiting = false, saveLabel, cancelLabel, onSave, onCancel }: Props) {
   const [state, setState] = useState<State>({ typed: null, error: null, busy: false })
   const box = useRef<HTMLDivElement>(null)
   const sending = useRef(false)
@@ -33,7 +34,7 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
   const name = value.trim()
   const shown = state.error ?? problem
   const save = async () => {
-    if (sending.current) return
+    if (sending.current || waiting) return
     if (name === '' || (!creates && name === initial)) return onCancel()
     sending.current = true
     setState({ ...state, busy: true })
@@ -41,7 +42,7 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
     sending.current = false
     setState((current) => ({ ...current, busy: false, error: refused ?? null }))
   }
-  useOutsideClick(box, () => (name === '' || name === initial ? onCancel() : void save()), !state.busy && !shown)
+  useOutsideClick(box, () => (name === '' || name === initial ? onCancel() : void save()), !state.busy && !waiting && !shown)
   const onKeyDown = (event: KeyboardEvent) => {
     event.stopPropagation()
     if (event.key === 'Escape') {
@@ -77,7 +78,7 @@ export function NameField({ label, initial = '', placeholder, icon, selectTo, cr
         onChange={(event) => setState({ ...state, typed: event.target.value, error: null })}
         className={cn(inputClass, 'h-dense flex-1 px-2 text-sm')}
       />
-      <IconButton small icon={CheckIcon} label={saveLabel} disabled={state.busy || name === ''} onClick={() => void save()} />
+      <IconButton small icon={CheckIcon} label={saveLabel} disabled={state.busy || waiting || name === ''} onClick={() => void save()} />
       <IconButton small icon={XIcon} label={cancelLabel} onClick={onCancel} />
       {shown ? (
         <p id={note} role="alert" className="absolute top-full left-0 z-20 mt-1 rounded-md border border-destructive bg-popover px-2 py-1 text-xs text-destructive shadow-md">

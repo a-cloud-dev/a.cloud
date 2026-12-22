@@ -39,7 +39,7 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
             failed: t('upload.failed'),
             remove: (name) => t('plugin.upload.remove', { name }),
           }}
-          upload={(file, onProgress) => uploadForPlugin(session.plugin.id, file, onProgress)}
+          upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
           onChange={(files) => emit('change', files)}
         />
       )

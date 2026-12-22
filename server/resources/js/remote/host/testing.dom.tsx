@@ -20,8 +20,11 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], [2]], ...wires], roots: [1] }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
+  const real = createSession(plugin)
+  let visiting = false
   const session: Session = {
-    ...createSession(plugin),
+    ...real,
+    state: () => ({ ...real.state(), visiting }),
     node: (id) => tree.nodes.get(id),
     link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
@@ -45,7 +48,11 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
       tree = applyCommit(tree, { nodes: [wire], roots: [1] }, () => true)
       listeners.forEach((listener) => listener())
     })
-  return { container, sent, update }
+  const setVisiting = (next: boolean) => {
+    visiting = next
+    listeners.forEach((listener) => listener())
+  }
+  return { container, sent, update, session: { setVisiting } }
 }
 
 export const click = (target: Element | null | undefined) => {

@@ -24,6 +24,7 @@ export const enCore = {
   'plugin.tree.untitled': 'Untitled',
   'plugin.tree.add': 'Add a page below',
   'plugin.tree.moveKeys': 'Shift with the arrow keys moves the entry',
+  'plugin.failed.reason': 'Reason: {reason}',
   'plugin.reload': 'Load again',
   'plugin.board.help': 'Space picks up a card, arrow keys move it, Space drops it, Escape cancels.',
   'plugin.board.target': '{card}: {column}, position {position}',

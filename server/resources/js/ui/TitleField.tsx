@@ -12,7 +12,7 @@ type Props = {
   onCommit?: (value: string) => void
 }
 
-const FACE = 'block w-full min-w-0 px-0 py-1 text-2xl leading-8 font-semibold tracking-tight break-words text-foreground'
+const FACE = 'block w-full min-w-0 px-0 py-1 text-2xl font-semibold tracking-tight break-words text-foreground'
 export function TitleField({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit }: Props) {
   if (readOnly) {
     return (

@@ -3,10 +3,13 @@ import { useT } from '@/i18n'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { Row } from '@/ui/Stack'
+import { useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { ActionButton } from './actions.tsx'
 import { useDraft } from './draft.ts'
 import { MarkView, Marks } from './marks.tsx'
 import type { Session } from './session.ts'
+
+const NARROW_QUERY = '(max-width: 767px)'
 
 type Props = { session: Session; id: number; props: PropsOf<'Table'>; events: readonly string[] }
 type Line = PropsOf<'Table'>['rows'][number]
@@ -37,6 +40,7 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
     return {
       key: column.key,
       title: column.title,
+      hideOnNarrow: column.hideOnNarrow,
       grow: column.grow,
       end: column.align === 'end',
       sort:
@@ -65,12 +69,13 @@ function pagingFor({ session, id, props: { page }, events }: Props, t: ReturnTyp
 
 export function RemoteTable({ session, id, props, events }: Props) {
   const t = useT()
+  const narrow = useMediaQuery(NARROW_QUERY)
   const listens = (name: string) => events.includes(name)
   const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], listens('select'), 'select')
 
   if (props.rows.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
 
-  const columns = columnsFor({ session, id, props, events })
+  const columns = columnsFor({ session, id, props, events }).filter((column) => !(narrow && column.hideOnNarrow))
 
   return (
     <DataTable

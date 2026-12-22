@@ -12,6 +12,7 @@ export type DataColumn<R> = {
   key: string
   title: string
   grow?: boolean
+  hideOnNarrow?: boolean
   end?: boolean
   sort?: { direction: 'asc' | 'desc' | null; toggle: () => void }
   cell: (row: R, pressable: boolean) => ReactNode
@@ -34,6 +35,8 @@ type Props<R extends { id: string }> = {
 
 const ROW_HEIGHT = 36
 const FIRST_VIEW = { width: 800, height: 600 }
+const WIDTH = { fixed: 144, grow: 192, choose: 40, actions: 112 }
+const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'max-w-full cursor-pointer truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
 function Head<R extends { id: string }>({ columns, rows, actions, selection }: Props<R>) {
@@ -43,14 +46,14 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection }: P
     <TableHeader className="sticky top-0 z-10 bg-background shadow-[0_1px_0_var(--color-border)]">
       <tr aria-rowindex={1}>
         {selection ? (
-          <TableHead className="w-10">
+          <TableHead className="sticky left-0 z-[1] w-10 bg-background">
             <RowCheck label={selection.allLabel} checked={all || (chosen.size > 0 && 'indeterminate')} onChange={(checked) => selection.onChange(checked ? rows.map((row) => row.id) : [])} />
           </TableHead>
         ) : null}
-        {columns.map((column) => (
+        {columns.map((column, at) => (
           <TableHead
             key={column.key}
-            className={cn(column.grow ? undefined : 'w-36', column.end && 'text-right')}
+            className={cn(column.grow ? undefined : 'w-36', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
             aria-sort={column.sort?.direction ? (column.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
           >
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
@@ -82,14 +85,14 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, onPres
     )
   }
   return (
-    <TableRow data-row={row.id} data-state={checked ? 'selected' : undefined} aria-rowindex={at + 2} className={struck?.(row) ? 'text-muted-foreground line-through' : undefined}>
+    <TableRow data-row={row.id} data-state={checked ? 'selected' : undefined} aria-rowindex={at + 2} className={cn('group', struck?.(row) && 'text-muted-foreground line-through')}>
       {selection ? (
-        <TableCell>
+        <TableCell className={cn(HELD, 'left-0')}>
           <RowCheck label={selection.rowLabel(row)} checked={checked} onChange={(next) => selection.onChange(next ? [...selection.selected, row.id] : selection.selected.filter((id) => id !== row.id))} />
         </TableCell>
       ) : null}
       {columns.map((column, index) => (
-        <TableCell key={column.key} className={cn('truncate', column.end && 'text-right tabular-nums')}>
+        <TableCell key={column.key} className={cn('truncate', column.end && 'text-right tabular-nums', index === 0 && HELD, index === 0 && (selection ? 'left-10' : 'left-0'))}>
           {content(column, index === 0)}
         </TableCell>
       ))}
@@ -132,11 +135,13 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
     initialRect: FIRST_VIEW,
   })
   const shown = virtualizer.getVirtualItems()
+  const fixed = columns.reduce((sum, column) => sum + (column.grow ? WIDTH.grow : WIDTH.fixed), 0)
+  const minWidth = fixed + (selection ? WIDTH.choose : 0) + (actions ? WIDTH.actions : 0)
   const span = columns.length + (actions ? 1 : 0) + (selection ? 1 : 0)
   return (
     <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
       <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
-        <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full min-w-xl table-fixed border-collapse text-sm">
+        <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
           <Head {...props} />
           <tbody>
             <Gap height={shown[0]?.start ?? 0} span={span} />

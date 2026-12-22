@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { NameField } from '@/ui/NameField'
@@ -7,12 +8,14 @@ type Props = { session: Session; id: number; props: PropsOf<'NameField'>; events
 
 export function RemoteNameField({ session, id, props, events }: Props) {
   const t = useT()
+  const visiting = useSyncExternalStore(session.subscribe, () => session.state().visiting)
   return (
     <NameField
       label={props.label}
       initial={props.initial}
       placeholder={props.placeholder}
       problem={props.problem}
+      waiting={visiting}
       saveLabel={t('plugin.name.save')}
       cancelLabel={t('plugin.name.cancel')}
       onSave={(name) => {

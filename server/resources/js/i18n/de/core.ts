@@ -26,6 +26,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.tree.untitled': 'Ohne Titel',
   'plugin.tree.add': 'Unterseite anlegen',
   'plugin.tree.moveKeys': 'Umschalt mit den Pfeiltasten verschiebt den Eintrag',
+  'plugin.failed.reason': 'Grund: {reason}',
   'plugin.reload': 'Neu laden',
   'plugin.board.help': 'Leertaste nimmt eine Karte auf, Pfeiltasten verschieben, Leertaste legt ab, Escape bricht ab.',
   'plugin.board.target': '{card}: {column}, Position {position}',

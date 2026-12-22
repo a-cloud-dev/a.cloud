@@ -1,6 +1,5 @@
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -16,6 +15,7 @@ import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteNameField } from './names.tsx'
 import { RemoteTable } from './tables.tsx'
+import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
@@ -80,7 +80,11 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'List':
       if (children.length === 0) return node.props.empty ? <Empty layout="note" title={node.props.empty} /> : null
-      return <List label={node.props.label}>{children}</List>
+      return (
+        <List label={node.props.label}>
+          {node.children.map((child, at) => (typeof child !== 'string' && session.node(child)?.type === 'ListItem' ? children[at] : <li key={child}>{children[at]}</li>))}
+        </List>
+      )
     case 'ListItem': {
       const source = node.props.file === undefined ? undefined : session.file(node.props.file)
       const href = source ?? (node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined))
@@ -164,9 +168,9 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteCheckbox session={session} id={id} props={node.props} events={node.events} />
     case 'Button':
       return (
-        <Button variant={node.props.variant ?? 'outlined'} type={node.props.type} disabled={node.props.disabled} onClick={press('press')}>
+        <RemoteButton session={session} props={node.props} press={press('press')}>
           {children}
-        </Button>
+        </RemoteButton>
       )
     case 'Form':
       return (
@@ -175,7 +179,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           className="flex w-full max-w-xl flex-col items-start gap-3"
           onSubmit={(event) => {
             event.preventDefault()
-            press('submit')?.()
+            if (session.uploads.count() === 0) press('submit')?.()
           }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
