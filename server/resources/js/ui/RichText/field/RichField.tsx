@@ -5,6 +5,7 @@ import { Button } from '../../Button'
 import { RowButton } from '../../kit'
 import { cn } from '../../cn'
 import { askText } from '../../hooks/prompt'
+import { useCreated } from '../../hooks/useCreated'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
@@ -53,7 +54,7 @@ function Reading({ value, labels, lang, onEdit, readOnly }: { value: DocNode | n
 }
 
 function Editing({ value, labels, lang, source, onDone, onSave }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave'] }) {
-  const engine = createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined })
+  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined }))
   const [busy, setBusy] = useState(false)
   const save = async () => {
     const doc = engine.model().doc
