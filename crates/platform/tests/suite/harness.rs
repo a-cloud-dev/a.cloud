@@ -3,8 +3,8 @@ use acloud_core::testing::plugin_store as store;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::Capabilities;
 use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
+use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
     ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
@@ -266,6 +266,9 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     for artifact in artifacts {
         for name in INTERFACES {
             let capability = format!("acloud:platform/{name}");
+            if FREE_INTERFACES.contains(&capability.as_str()) {
+                continue;
+            }
             let grant = ComponentGrant {
                 scope: SCOPE,
                 plugin: &artifact.plugin,
