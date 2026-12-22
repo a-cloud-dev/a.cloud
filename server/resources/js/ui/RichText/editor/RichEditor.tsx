@@ -2,6 +2,7 @@ import { useRef, useState, useSyncExternalStore } from 'react'
 import { FilePicker } from '../../FilePicker'
 import { cn } from '../../cn'
 import { notifyError } from '../../hooks/snackbar'
+import { useSessionGuard } from '../../hooks/useSessionGuard'
 import { later } from '../../timers'
 import { insertChildList, insertPageLink, typeText } from '../blocks/blocks'
 import { insertImageBlock } from '../commands/image'
@@ -42,6 +43,7 @@ async function fitted(file: File): Promise<{ width: number; height: number }> {
 export function RichEditor({ rich, editable, labels, sources = {}, feed, compact = false, accept, attach, onComment }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const { engine, triggers } = rich
+  const openSession = useSessionGuard(engine, editable)
   const [dialog, setDialog] = useState<OpenDialog>(null)
   const state = useSyncExternalStore(engine.subscribe, engine.getToolbar, engine.getToolbar)
   const actions: SlashActions = {
@@ -55,10 +57,12 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
     attach: attach ? () => picker.current?.click() : undefined,
   }
   const insertFile = async (file: File) => {
+    const stillOpen = openSession()
     const saved = await attach?.(file)
-    if (!saved) return
+    if (!saved || !stillOpen()) return
     if (saved.mime.startsWith('image/')) {
       const { width, height } = await fitted(file)
+      if (!stillOpen()) return
       engine.exec(insertImageBlock(saved.url, width, height, saved.name))
       return
     }
