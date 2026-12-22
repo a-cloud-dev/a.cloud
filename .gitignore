@@ -56,3 +56,5 @@ aud.log
 /server/src/support/wiki_views.rs
 
 /server/tests/fixtures/lighthouse/
+
+/.claude/worktrees/

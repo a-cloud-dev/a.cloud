@@ -135,6 +135,8 @@ impl Drop for Running {
     }
 }
 
+const ALLOW_UNCONFINED: &str = "ACLOUD_ALLOW_UNCONFINED";
+
 pub fn command(environment: &[(&'static str, String)]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_acloud"));
     command
@@ -145,6 +147,7 @@ pub fn command(environment: &[(&'static str, String)]) -> Command {
                 .iter()
                 .map(|(name, value)| (*name, value.as_str())),
         )
+        .envs(std::env::var_os(ALLOW_UNCONFINED).map(|value| (ALLOW_UNCONFINED, value)))
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 

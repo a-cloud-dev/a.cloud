@@ -14,21 +14,12 @@ const KEY: AppKey<'static> = AppKey {
     from_environment: true,
 };
 
-async fn empty_instance(base: &PgPool) -> (Cloud, tempfile::TempDir) {
-    let name = format!(
-        "acloud_t_{}_{}",
-        acloud_core::secret::unix_now(),
-        acloud_core::secret::random_token(10).to_lowercase()
-    );
-    sqlx::query(&format!("CREATE DATABASE \"{name}\""))
-        .execute(base)
-        .await
-        .unwrap();
+async fn empty_instance() -> (Cloud, tempfile::TempDir) {
     let url = std::env::var("DATABASE_URL").unwrap();
-    let (server, _) = url.rsplit_once('/').unwrap();
+    let database_url = acloud_core::testing::empty_database(&url).await.unwrap();
     let dir = tempfile::tempdir().unwrap();
     let cloud = Cloud::open(&CloudConfig {
-        database_url: format!("{server}/{name}"),
+        database_url,
         data: dir.path().to_path_buf(),
         max_connections: 4,
     })
@@ -96,7 +87,7 @@ async fn a_restore_into_an_empty_instance_gives_back_every_row_and_every_file(db
     let backup = tempfile::tempdir().unwrap();
 
     let manifest = w.cloud.backups.create(backup.path(), KEY).await.unwrap();
-    let (other, _data) = empty_instance(&w.db).await;
+    let (other, _data) = empty_instance().await;
     let restored = other.backups.restore(backup.path(), KEY).await.unwrap();
 
     assert_eq!(restored.tables, manifest.tables.len());
@@ -164,7 +155,7 @@ async fn a_damaged_backup_is_refused_before_anything_is_kept(db: PgPool) {
     let last = bytes.len() - 5;
     bytes[last] ^= 0xff;
     std::fs::write(&nodes, bytes).unwrap();
-    let (other, _data) = empty_instance(&w.db).await;
+    let (other, _data) = empty_instance().await;
 
     assert!(other.backups.restore(backup.path(), KEY).await.is_err());
 
@@ -198,7 +189,7 @@ async fn a_backup_taken_while_files_are_written_is_one_consistent_snapshot(db: P
     let backup = tempfile::tempdir().unwrap();
     w.cloud.backups.create(backup.path(), KEY).await.unwrap();
     writer.await.unwrap();
-    let (other, _data) = empty_instance(&w.db).await;
+    let (other, _data) = empty_instance().await;
 
     other.backups.restore(backup.path(), KEY).await.unwrap();
 
@@ -283,7 +274,7 @@ async fn the_key_travels_in_its_own_private_file_and_a_mismatching_key_is_refuse
         std::fs::read_to_string(backup.path().join("app.key")).unwrap(),
         "base64:key-in-the-data-dir"
     );
-    let (other, data) = empty_instance(&w.db).await;
+    let (other, data) = empty_instance().await;
     let wrong = AppKey {
         value: "base64:another",
         from_environment: true,

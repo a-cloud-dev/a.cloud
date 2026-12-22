@@ -73,7 +73,7 @@ fn run(root: &Path, program: &str, args: &[&str]) -> Result<()> {
     }
 }
 
-fn build(root: &Path, engine: &str, out: &mut impl Write) -> Result<Vec<u8>> {
+fn build(root: &Path, engine: &str) -> Result<Vec<u8>> {
     let package = format!("acloud-engine-{engine}");
     run(
         root,
@@ -109,15 +109,8 @@ fn build(root: &Path, engine: &str, out: &mut impl Write) -> Result<Vec<u8>> {
         ],
     )?;
     let module = scratch.join(format!("acloud_engine_{engine}_bg.wasm"));
-    if have("wasm-opt") {
-        let module_text = module.to_string_lossy().into_owned();
-        run(root, "wasm-opt", &["-Oz", "-o", &module_text, &module_text])?;
-    } else {
-        writeln!(
-            out,
-            "wasm-opt is not installed: {engine} measured without -Oz"
-        )?;
-    }
+    let module_text = module.to_string_lossy().into_owned();
+    run(root, "wasm-opt", &["-Oz", "-o", &module_text, &module_text])?;
     std::fs::read(&module).map_err(|e| Error::io(&module, &e))
 }
 
@@ -135,10 +128,17 @@ pub fn run_budget(root: &Path, out: &mut impl Write) -> Result<bool> {
         )?;
         return Ok(false);
     }
+    if !have("wasm-opt") {
+        writeln!(
+            out,
+            "wasm size: wasm-opt is not installed (binaryen version_133, see docs/ci.md)"
+        )?;
+        return Ok(false);
+    }
     let budget = recorded(root)?;
     let mut failures = Vec::new();
     for engine in ENGINES {
-        let bytes = build(root, engine, out)?;
+        let bytes = build(root, engine)?;
         let now = measure(&bytes)?;
         writeln!(
             out,

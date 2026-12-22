@@ -1,6 +1,6 @@
 # Database image
 
-`ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag.
+`ghcr.io/henryschwerdt/a.cloud-db` is PostgreSQL 17 (Alpine) with pgvector 0.8.1, built from `deploy/Dockerfile.db` by `.github/workflows/db-image.yml` for amd64 and arm64. The workflow starts the image with 1 GB, checks the tuning and the `vector` extension, and publishes `latest` and `17-pgvector0.8.1` from main and the version from a `v*` tag. While GitHub Actions is switched off (`docs/ci.md`) the workflow does not run: nothing is checked or published, and `cargo xtask ci` does not replace it.
 
 At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else the host's memory) and starts PostgreSQL with:
 

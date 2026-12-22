@@ -4,7 +4,7 @@ use crate::{bench, ci, drift, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--skip-wasm-size] [--skip-engines | --only-engines | --only-editor] [--root <dir>]\n  cargo xtask wasm-size [--root <dir>]\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--skip-wasm-size] [--skip-engines | --only-engines | --only-editor] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask wasm-size [--root <dir>]\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
 pub struct Args {
     pub positional: Vec<String>,
@@ -45,19 +45,73 @@ impl Args {
     }
 }
 
-fn ci_scope(args: &Args) -> ci::Scope {
-    ci::Scope {
+fn ci_options(args: &Args) -> ci::Options {
+    let owned = |name| args.value(name).map(str::to_owned);
+    ci::Options {
         skip_wasm_size: args.has("skip-wasm-size"),
         skip_engines: args.has("skip-engines"),
         only_engines: args.has("only-engines"),
         only_editor: args.has("only-editor"),
+        changed: owned("changed"),
+        title: owned("title"),
+        jobs: owned("jobs"),
+        linux: args.has("linux"),
     }
+}
+
+fn pr_title(args: &Args, out: &mut impl Write) -> Result<bool> {
+    let title = args
+        .positional
+        .first()
+        .cloned()
+        .or_else(|| std::env::var(ci::checks::TITLE_VARIABLE).ok())
+        .ok_or_else(|| Error::new(format!("pr-title needs a title\n{USAGE}")))?;
+    ci::checks::pr_title(&title, out)
+}
+
+fn base_url<'a>(args: &'a Args, command: &str) -> Result<&'a str> {
+    args.positional
+        .first()
+        .map(String::as_str)
+        .ok_or_else(|| Error::new(format!("{command} needs the base url\n{USAGE}")))
+}
+
+fn smoke_command(args: &Args, out: &mut impl Write) -> Result<bool> {
+    smoke::run(
+        base_url(args, "smoke")?,
+        args.value("user"),
+        args.value("password"),
+        args.has("create-admin"),
+        out,
+    )
+}
+
+fn bench_command(args: &Args, out: &mut impl Write) -> Result<bool> {
+    bench::run(
+        base_url(args, "bench")?,
+        args.value("user"),
+        args.value("password"),
+        args.value("megabytes"),
+        args.value("runs"),
+        out,
+    )
+}
+
+fn linux_command(rest: &[String]) -> Result<bool> {
+    let (root, command) = match rest {
+        [flag, root, command @ ..] if flag == "--root" => (PathBuf::from(root), command),
+        command => (default_root(), command),
+    };
+    ci::container::run(&ci::env::Env::new(&root), command)
 }
 
 pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
     let Some((command, rest)) = raw.split_first() else {
         return Err(Error::new(USAGE));
     };
+    if command == "ci-linux" {
+        return linux_command(rest);
+    }
     let args = Args::parse(
         rest,
         &[
@@ -69,6 +123,9 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
             "megabytes",
             "chunks",
             "runs",
+            "changed",
+            "title",
+            "jobs",
         ],
     )?;
     let root = args.value("root").map_or_else(default_root, PathBuf::from);
@@ -80,35 +137,16 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
             };
             verify::run(&Repo::new(root), &options, out)
         }
-        "ci" => ci::run(&root, ci_scope(&args), out),
+        "ci" => ci::run(&root, &ci_options(&args), out),
+        "ci-db" => {
+            let action = ci::db::parse(args.positional.first().map(String::as_str))?;
+            ci::db::run(&ci::env::Env::new(&root), action, out)
+        }
+        "pr-title" => pr_title(&args, out),
+        "plugin-deps" => ci::checks::plugin_deps(&ci::env::Env::new(&root), out),
         "wasm-size" => crate::wasm_budget::run_budget(&root, out),
-        "smoke" => {
-            let url = args
-                .positional
-                .first()
-                .ok_or_else(|| Error::new(format!("smoke needs the base url\n{USAGE}")))?;
-            smoke::run(
-                url,
-                args.value("user"),
-                args.value("password"),
-                args.has("create-admin"),
-                out,
-            )
-        }
-        "bench" => {
-            let url = args
-                .positional
-                .first()
-                .ok_or_else(|| Error::new(format!("bench needs the base url\n{USAGE}")))?;
-            bench::run(
-                url,
-                args.value("user"),
-                args.value("password"),
-                args.value("megabytes"),
-                args.value("runs"),
-                out,
-            )
-        }
+        "smoke" => smoke_command(&args, out),
+        "bench" => bench_command(&args, out),
         "search-bench" => search_bench::run(&root, args.value("chunks"), out),
         "nextcloud-drift" => drift::run(&root, args.value("ref"), args.has("release"), out),
         other => Err(Error::new(format!("unknown command `{other}`\n{USAGE}"))),
