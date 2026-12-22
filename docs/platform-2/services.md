@@ -1,6 +1,6 @@
 # General services for plugins
 
-Status: decided, not implemented. The exact interfaces are in [interfaces](interfaces/README.md). Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
+Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live` and `directory` are built. `files`, the `http` client, `secrets` and the second version of `http` ingress are not. The exact interfaces are in [interfaces](interfaces/README.md). Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
 
 | Interface | Serves | Decisions |
 | --- | --- | --- |
@@ -22,6 +22,6 @@ Contributions to the shell, such as navigation, widgets, search links and tools 
 
 Reading all mail and sending to the internet are each reasonable and together a way to copy a company's mail. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.
 
-## Measured before Calendar moves
+## Measured before the Calendar plugin is written
 
 A month with 2,000 events and 200 repeating series, expanded in the sandbox. If it takes more than twice the native time, or more than 50 ms, expansion becomes part of the DAV port, because it is defined by RFC 4791 anyway.

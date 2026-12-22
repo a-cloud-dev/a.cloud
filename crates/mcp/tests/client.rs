@@ -88,10 +88,6 @@ async fn a_real_client_sees_only_the_tools_its_scopes_allow(pool: PgPool) {
         "list_activity",
         "search_suite",
         "find_photos",
-        "list_today_events",
-        "list_wiki_spaces",
-        "read_wiki_page",
-        "list_my_issues",
     ];
     let writes = [
         "create_folder",

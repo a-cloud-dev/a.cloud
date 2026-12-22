@@ -70,27 +70,20 @@ async fn the_full_search_page_carries_the_answer_as_props() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn home_defers_mail_and_chat_and_the_suite_carries_unread_badges() {
+async fn a_page_brings_the_preferences_only_when_it_asks_for_them() {
     let mut server = signed_in().await;
     let (status, html) = server.send(Request::get("/home")).await;
     assert_eq!(status, 200);
     let first = page(&html);
-    assert!(first["props"].get("mail").is_none());
-    assert!(first["props"].get("chat").is_none());
-    assert!(first["props"].get("badges").is_none());
     let version = first["version"].as_str().expect("version").to_owned();
 
     let partial = Request::get("/home")
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "home/Home")
-        .header("x-inertia-partial-data", "mail,chat,badges,preferences");
+        .header("x-inertia-partial-data", "preferences");
     let reply = server.send_reply(partial).await;
     assert_eq!(reply.status, 200, "{}", reply.body);
     let props = serde_json::from_str::<Value>(&reply.body).expect("json")["props"].clone();
-    assert_eq!(props["badges"]["chat"], 0);
-    assert_eq!(props["badges"]["mail"], 0);
     assert_eq!(props["preferences"]["theme"], "system");
-    assert!(props.get("mail").is_some());
-    assert!(props.get("chat").is_some());
 }

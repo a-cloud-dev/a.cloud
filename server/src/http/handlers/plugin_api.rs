@@ -47,7 +47,7 @@ pub(crate) async fn path(
     forward(&runtime, &plugin, &rest, caller, incoming).await
 }
 
-pub(super) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
+pub(crate) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
     let scope = acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
     Caller {
         scope: Scope::new(scope),

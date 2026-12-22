@@ -11,9 +11,7 @@ use crate::identity::vault;
 pub const SETTINGS_KEY: &str = "ai.settings";
 const CACHE_TTL: Duration = Duration::from_secs(30);
 
-pub const AI_APPS: &[&str] = &[
-    "files", "office", "mail", "calendar", "chat", "wiki", "projects", "contacts",
-];
+pub const AI_APPS: &[&str] = &["files", "office"];
 
 static CACHE: LazyLock<RwLock<Option<(Instant, StoredAiSettings)>>> =
     LazyLock::new(|| RwLock::new(None));

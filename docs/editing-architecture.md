@@ -34,7 +34,7 @@ Not used: every `ui-egui`, `mcp`, `zotero`, `ocr`, `js` and desktop-platform cra
    `view(session, viewport) -> View` (raster tiles plus caret, selection and hit boxes),
    `undo`, `redo`, `save(session, format) -> bytes`. One adapter per engine; nothing else.
    It is built twice:
-   - **wasm** (`crates/editor/wasm`, outside the workspace like `crates/numfmt/wasm`, since
+   - **wasm** (`crates/editor/wasm`, outside the workspace, since
      wasm-bindgen needs `unsafe`). The browser opens, edits, lays out and renders.
    - **native** inside the sandboxed `acloud-office` child (`crates/sandbox`). The server uses it
      only to write checkpoints and for conversions.
@@ -264,7 +264,7 @@ wasm loaded per kind, only when an editor of that kind opens; content hashed nam
 
 #### Migration of the old document editor
 
-Done in the frontend: `features/office/docs/**` is gone, the parts Wiki and Projects need live in `ui/RichText`. Still to delete: `crates/office/src/docx` read/write for the editor path (the converter keeps what thumbnails, extraction and conversion need until the child uses the engine), the `OfficeModel::Document` JSON, `PUT/PATCH /office/{id}` for documents and the `opaqueBlock` references. Order: merge save, engine changes, host input layer, switch behind a setting, then delete. Line counts are measured when the switch happens.
+Done in the frontend: `features/office/docs/**` is gone, the rich text parts live in `ui/RichText`, and files are saved with `PUT /office/{id}/bytes`.
 
 ### Anchored operations (built, document engine)
 

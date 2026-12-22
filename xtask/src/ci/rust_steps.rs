@@ -1,11 +1,9 @@
 use crate::ci::plan::{Group, Lane, SELF, STEP, Step};
 use crate::ci::tools::Tool;
 
-const NATIVE: &[Group] = &[Group::App, Group::Editor, Group::Engines, Group::Wasm];
 const APP: &[Group] = &[Group::App];
 const EDITOR: &[Group] = &[Group::Editor];
 const ENGINES: &[Group] = &[Group::Engines];
-const PLUGINS: &[&str] = &["plugins"];
 const ROOT: Option<Lane> = Some(Lane::Root);
 const EDIT: Option<Lane> = Some(Lane::Editor);
 const ENG: Option<Lane> = Some(Lane::Engines);
@@ -31,18 +29,9 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
-        name: "plugins",
-        groups: NATIVE,
-        program: "python3",
-        args: &["scripts/suite_plugins.py"],
-        tools: &[Tool::Python],
-        ..STEP
-    },
-    Step {
         name: "fmt",
         groups: APP,
         args: &["fmt", "--all", "--check"],
-        needs: PLUGINS,
         ..STEP
     },
     Step {
@@ -56,7 +45,6 @@ pub const STEPS: &[Step] = &[
             "--no-default-features",
         ],
         lane: ROOT,
-        needs: PLUGINS,
         ..STEP
     },
     Step {
@@ -65,7 +53,6 @@ pub const STEPS: &[Step] = &[
         program: SELF,
         args: &["plugin-deps"],
         lane: ROOT,
-        needs: PLUGINS,
         ..STEP
     },
     Step {
@@ -80,7 +67,6 @@ pub const STEPS: &[Step] = &[
             "warnings",
         ],
         lane: ROOT,
-        needs: PLUGINS,
         ..STEP
     },
     Step {
@@ -94,7 +80,6 @@ pub const STEPS: &[Step] = &[
             "--no-fail-fast",
         ],
         lane: ROOT,
-        needs: PLUGINS,
         tools: &[Tool::WasmTarget, Tool::Database],
         runs_sandboxed_children: true,
         ..STEP
@@ -115,7 +100,6 @@ pub const STEPS: &[Step] = &[
             "--nocapture",
         ],
         lane: ROOT,
-        needs: PLUGINS,
         after: &["test"],
         tools: &[Tool::WasmTarget],
         ..STEP
@@ -139,7 +123,6 @@ pub const STEPS: &[Step] = &[
             "--all",
             "--check",
         ],
-        needs: PLUGINS,
         file: EDITOR_MANIFEST,
         ..STEP
     },
@@ -156,7 +139,6 @@ pub const STEPS: &[Step] = &[
             "warnings",
         ],
         lane: EDIT,
-        needs: PLUGINS,
         file: EDITOR_MANIFEST,
         ..STEP
     },
@@ -170,7 +152,6 @@ pub const STEPS: &[Step] = &[
             "--no-fail-fast",
         ],
         lane: EDIT,
-        needs: PLUGINS,
         file: EDITOR_MANIFEST,
         ..STEP
     },
@@ -198,7 +179,6 @@ pub const STEPS: &[Step] = &[
             "--all",
             "--check",
         ],
-        needs: PLUGINS,
         file: ENGINES_MANIFEST,
         ..STEP
     },
@@ -215,7 +195,6 @@ pub const STEPS: &[Step] = &[
             "warnings",
         ],
         lane: ENG,
-        needs: PLUGINS,
         file: ENGINES_MANIFEST,
         ..STEP
     },
@@ -229,7 +208,6 @@ pub const STEPS: &[Step] = &[
             "--no-fail-fast",
         ],
         lane: ENG,
-        needs: PLUGINS,
         file: ENGINES_MANIFEST,
         ..STEP
     },
@@ -258,7 +236,6 @@ pub const STEPS: &[Step] = &[
             "target",
         ],
         lane: ROOT,
-        needs: PLUGINS,
         file: PDF_MANIFEST,
         ..STEP
     },
@@ -267,7 +244,7 @@ pub const STEPS: &[Step] = &[
         groups: ENGINES,
         args: &["test", "-p", "acloud-pdf", "--no-fail-fast"],
         lane: ROOT,
-        needs: &["plugins", "engines pdf worker build"],
+        needs: &["engines pdf worker build"],
         file: PDF_MANIFEST,
         ..STEP
     },
@@ -277,7 +254,6 @@ pub const STEPS: &[Step] = &[
         program: SELF,
         args: &["wasm-size"],
         lane: ENG,
-        needs: PLUGINS,
         tools: &[Tool::WasmTarget, Tool::WasmBindgen, Tool::WasmOpt],
         file: ENGINES_MANIFEST,
         ..STEP

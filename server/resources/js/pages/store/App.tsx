@@ -109,11 +109,9 @@ export default function App({ app }: { app: StoreAppView }) {
           <div className="min-w-0 lg:col-span-3">
             <About app={app} />
           </div>
-          {app.card.isBuiltin ? null : (
-            <Section title={t('store.allows')} className="lg:col-span-2">
-              <PermissionList entries={app.permissions} />
-            </Section>
-          )}
+          <Section title={t('store.allows')} className="lg:col-span-2">
+            <PermissionList entries={app.permissions} />
+          </Section>
         </div>
       </div>
       {app.offer ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}

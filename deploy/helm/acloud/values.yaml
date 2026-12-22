@@ -23,12 +23,12 @@ pools:
   public:
     enabled: true
     replicas: 2
-    roles: chat,mail,plugins
+    roles: chat,plugins
     zone: public
   vpn:
     enabled: true
     replicas: 2
-    roles: files,office,projects,wiki,calendar,contacts,admin,plugins
+    roles: files,office,admin,plugins
     zone: vpn
 
 workers:

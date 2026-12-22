@@ -1,12 +1,12 @@
 # Mail: our own server inside a.cloud
 
-Decision of the owner, 2026-12-16: an own mail server bundled in the suite, guided by the code of Stalwart because it must be really secure, built with Laravel Rust as the framework. No Stalwart process and no fork. Nothing is built yet. This file is the brief for whoever builds it, person or agent: read `AGENTS.md` first, then this file, then `docs/services.md` and `docs/chat.md`.
+Decision of the owner, 2026-12-16: an own mail server bundled in the suite, guided by the code of Stalwart because it must be really secure, built with Laravel Rust as the framework. No Stalwart process and no fork. This file is the brief of that day. Built since: receiving SMTP, submission and IMAP (`crates/mail`, `acloud mail:serve`) with the storage in `crates/core/src/mail` and the administration under Admin, Mail; see `docs/mail-smtp.md`, `docs/mail-security.md`, `docs/mail-relay.md` and `docs/mail-clients.md`. There is no web mail page: it comes as a plugin from the store. Read `AGENTS.md` first, then this file, then `docs/services.md`.
 
 ## Shape
 
 - `crates/core`: mailboxes, messages, flags, queue, rules, all SQL. Message bodies lie in our blob store, so quota, backup and deletion cover them.
 - `crates/mail`: the protocols. Receiving SMTP, submission, IMAP, later JMAP and Sieve.
-- `server`: the Laravel Rust app. Accounts, sessions, app passwords, second factor, limits, audit, administration and the web mailer as Inertia pages with our components.
+- `server`: the Laravel Rust app. Accounts, sessions, app passwords, second factor, limits, audit and administration.
 - The framework serves HTTP. SMTP and IMAP are own TCP protocols, so a console command of the same app (`acloud mail:serve`) listens for them, as its own process and container with few rights.
 - One calendar and one address book: invitations from mail go into our calendar, recipients come from our contacts.
 
@@ -33,16 +33,15 @@ Code taken from Stalwart itself is AGPL-3.0-only and would bind a.cloud to exact
 
 ## Goal: one account, everything in sync
 
-A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. The same data is in the web. There is exactly one calendar, one address book and one task list per person, in our core. Mail never gets its own copy of them.
+A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. There is exactly one calendar, one address book and one task list per person, in our core. Mail never gets its own copy of them.
 
 | Data | Where it lives | Protocols today | Missing |
 | --- | --- | --- | --- |
-| Calendar | `crates/core/src/calendar`, `collections` | CalDAV, web, invitations between accounts, free and busy | invitations by mail (iMIP) |
-| Contacts | `crates/core/src/contacts` | CardDAV, web, shared address books | suggestions while writing mail, people one has written to |
-| Tasks | stored as VTODO in calendar collections | CalDAV | web app, reminders, "task from this message" |
-| Mail | nothing | nothing | everything in this file |
-| Chat | design in `docs/chat.md`, in work | none | see there |
-| Calls | design in `docs/chat.md`, section 8 | none | LiveKit as optional service, open |
+| Calendar | `crates/core/src/calendar`, `collections` | CalDAV, invitations between accounts, free and busy | invitations by mail (iMIP) |
+| Contacts | `crates/core/src/collections` | CardDAV, shared address books | people one has written to |
+| Tasks | stored as VTODO in calendar collections | CalDAV | reminders, "task from this message" |
+| Mail | `crates/core/src/mail` | SMTP, submission, IMAP | JMAP, Sieve |
+| Chat and calls | `docs/chat.md` | Matrix, LiveKit as optional service | |
 
 ## Mail programs that must work
 
@@ -65,23 +64,19 @@ Full sync with Outlook is the largest single part. Stalwart v1.3.0 has it under 
 
 Recommendation: 1 with the first release, then a trial for 2, and 3 only if Outlook users cannot be served otherwise. Design the core so that all of them can read it: stable ids, change numbers per folder, server-side categories and flags.
 
-## How it joins the suite
+## How it joins the rest
 
-- **Sign-in**: the accounts of a.cloud, including people who come through Authentik or Keycloak. Mail programs use app passwords, or OAuth (XOAUTH2, OAUTHBEARER) from our own provider, which is in work. No second password store, no LDAP.
-- **Files**: attachments from our files as copy or as share link with rights; save an attachment to files; large attachments become links by themselves. Office documents open in our editors.
-- **Calendar**: an invitation in a message shows day, conflicts and the answer buttons; the answer goes back by mail and changes our event. Invitations to people outside leave by mail. Use the existing scheduling code in `crates/core/src/calendar/schedule`, do not write a second one.
-- **Contacts**: suggestions come from own and shared address books and the directory; card of the sender beside the message.
-- **Tasks**: a message becomes a task with a link back.
-- **Chat**: a message is passed on into a conversation as a link with rights, never as a silent copy; presence beside the sender once chat exists. Chat is Matrix inside our own app, see `docs/chat.md`.
-- **Video**: an event gets a meeting room with one click; the link is in the invitation (CONFERENCE property of RFC 7986, plus location or text for programs that do not know it), "Teilnehmen" stands in the event, on Home and in the message. Guests from outside join with the link and a name, after being let in. The room service is the optional LiveKit service.
-- **Home**: unread and important messages appear on "Heute" through one query in core, like files and events.
-- **Search**: part of `GET /search`, which already answers files, people and events together.
+- **Sign-in**: the accounts of a.cloud, including people who come through an identity provider. Mail programs use app passwords. No second password store, no LDAP.
+- **Calendar**: invitations from mail go into our calendar with the scheduling code in `crates/core/src/calendar/schedule`; do not write a second one.
+- **Contacts**: recipients come from own and shared address books and the directory.
+- **Files, tasks, chat, video**: attachments from files, tasks from messages and meeting links are wishes for the mail plugin and are not built.
+- **Search**: mail is part of the platform search.
 - **Notices**: the notices a.cloud sends itself use the mail support of the framework, see above.
-- **Deployment**: part of the bundle or an own Docker service in the private network, see `docs/services.md`.
+- **Deployment**: its own process in the private network, see `docs/services.md`.
 
 ## Interface
 
-Looks and works like Gmail, in the one component system of `server/resources/js/ui`, as own app with its own mark. Conversations, labels and folders, dense list with actions on hover, undo send, schedule send, snooze, templates, signatures, several sender addresses, shared mailboxes, keyboard shortcuts, writing window at the lower right that can be enlarged. Show instead of describe: previews of attachments, faces, colours of labels. German and English. The checklist style of `docs/usability.md` applies.
+Wish for the mail plugin: looks and works like Gmail, in the one component system of `server/resources/js/ui`, as own app with its own mark. Conversations, labels and folders, dense list with actions on hover, undo send, schedule send, snooze, templates, signatures, several sender addresses, shared mailboxes, keyboard shortcuts, writing window at the lower right that can be enlarged. Show instead of describe: previews of attachments, faces, colours of labels. German and English. The checklist style of `docs/usability.md` applies.
 
 ## Rules for using Stalwart
 
@@ -105,7 +100,7 @@ Looks and works like Gmail, in the one component system of `server/resources/js/
 ## Order, each step usable
 
 0. Design of data model and processes, checked against current versions of the programs above; decision on Outlook and on the licence question. Trial: can one message be received, stored and read in Thunderbird?
-1. Mailboxes, submission and delivery between accounts of one installation, IMAP with IDLE, CONDSTORE and QRESYNC, web mailer, autoconfig and autodiscover for mail, import from another IMAP server.
+1. Mailboxes, submission and delivery between accounts of one installation, IMAP with IDLE, CONDSTORE and QRESYNC, autoconfig and autodiscover for mail, import from another IMAP server.
 2. Receiving from and sending to the internet: authentication of messages, queue, reports, guided DNS setup for the administrator with live checks, TLS certificates.
 3. Invitations by mail, tasks app, attachments as links, Home and search.
 4. Spam and malware checks, rules (Sieve), shared mailboxes, aliases, lists, vacation notice.

@@ -9,8 +9,6 @@ use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 pub const fn kind(kind: Kind) -> SearchKind {
     match kind {
         Kind::File => SearchKind::File,
-        Kind::Wiki => SearchKind::Wiki,
-        Kind::Issue => SearchKind::Issue,
         Kind::Mail => SearchKind::Mail,
         Kind::Chat => SearchKind::Chat,
         Kind::Event => SearchKind::Event,
@@ -44,20 +42,9 @@ fn open(hit: &Hit) -> String {
             format!("/files/folders/{parent}?select={}", hit.id)
         }
         (Target::File { .. }, _) => format!("/files/search?q={title}"),
-        (Target::Issue { project_key, key }, _) => format!("/projects/{project_key}/issues/{key}"),
-        (
-            Target::Mail {
-                mailbox, thread, ..
-            },
-            _,
-        ) => format!("/mail/folders/{mailbox}?thread={thread}"),
-        (Target::Chat { .. }, _) | (_, Kind::Chat) => format!("/chat/hit/{}", hit.id),
-        (_, Kind::Wiki) => format!("/wiki/pages/{}", hit.id),
-        (_, Kind::Event) => "/calendar".to_owned(),
-        (_, Kind::Contact | Kind::Person) => format!("/contacts?q={title}"),
         (_, Kind::Plugin) => hit.path.clone(),
-        (_, Kind::Mail) => format!("/mail/search?q={title}"),
-        (_, Kind::File | Kind::Issue) => "/home".to_owned(),
+        (_, Kind::File) => "/home".to_owned(),
+        _ => format!("/search/results?q={title}"),
     }
 }
 
@@ -112,8 +99,6 @@ pub fn answer(found: &Answer, cursor: impl Fn(usize) -> String) -> SearchAnswer 
     SearchAnswer {
         files: Vec::new(),
         people: Vec::new(),
-        events: Vec::new(),
-        pages: Vec::new(),
         late: found.late.iter().map(|k| k.name().to_owned()).collect(),
         groups: found.groups.iter().map(group).collect(),
         facets: SearchFacets {
@@ -174,13 +159,27 @@ mod tests {
     }
 
     #[test]
-    fn people_mail_and_chat_open_in_their_own_app() {
-        assert_eq!(
-            open(&found(Kind::Person, "Anna Weber")),
-            "/contacts?q=Anna%20Weber"
-        );
-        assert_eq!(open(&found(Kind::Contact, "Anna")), "/contacts?q=Anna");
-        assert_eq!(open(&found(Kind::Mail, "Offer")), "/mail/search?q=Offer");
-        assert_eq!(open(&found(Kind::Chat, "hi")), "/chat/hit/7");
+    fn a_hit_without_a_page_opens_the_results() {
+        for kind in [
+            Kind::Person,
+            Kind::Contact,
+            Kind::Mail,
+            Kind::Chat,
+            Kind::Event,
+        ] {
+            assert_eq!(
+                open(&found(kind, "Anna Weber")),
+                "/search/results?q=Anna%20Weber"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plugin_hit_opens_its_own_page() {
+        let hit = Hit {
+            path: "/apps/notes/7".to_owned(),
+            ..found(Kind::Plugin, "Plan")
+        };
+        assert_eq!(open(&hit), "/apps/notes/7");
     }
 }

@@ -5,7 +5,7 @@
 | Call | I need an answer now | Built |
 | Event | Something happened, whoever cares may react | Built, declared and typed events in progress |
 | Port | Mail, calendar, chat rooms and calls, whoever provides them | Draft in `interfaces/ports` |
-| Platform services | Rights, people, search, notifications, live updates, files, jobs | Contract fixed, partly built |
+| Platform services | Rights, people, search, notifications, live updates, files, jobs | Built except files; see [services.md](services.md) |
 | Action | Offer something to do with a thing of another app | To design |
 | Slot | Show a part of one app inside a page of another | To design |
 | Tool | Let an agent use the app through the one MCP gateway | To design in the SDK |

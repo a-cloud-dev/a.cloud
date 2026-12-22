@@ -6,7 +6,7 @@ use acloud_core::mail::{RelaySettings, parse_address};
 use acloud_mail::Dns;
 use acloud_mail::outbound::{DeliveryConfig, Relay, relay::probe};
 use acloud_mail::smtp::KeyOpener;
-use acloud_mail::web::{Outgoing, Recipient, WebMail};
+use acloud_mail::submission::{Outgoing, Recipient, Submission};
 use laravel::config::Section;
 use laravel::prelude::*;
 
@@ -125,7 +125,7 @@ pub async fn destroy(cloud: Inject<Cloud>) -> Result<StatusCode> {
 
 async fn send_test(
     cloud: &Cloud,
-    webmail: &WebMail,
+    submission: &Submission,
     account: &Account,
     to: &str,
 ) -> std::result::Result<(), String> {
@@ -152,14 +152,14 @@ async fn send_test(
         bcc: Vec::new(),
         subject: TEST_SUBJECT.to_owned(),
         body: "This message was sent through the configured mail relay.".to_owned(),
-        message_id: webmail.new_message_id(),
-        date: webmail.now(),
+        message_id: submission.new_message_id(),
+        date: submission.now(),
         in_reply_to: None,
         references: Vec::new(),
         attachments: Vec::new(),
         inline_images: Vec::new(),
     };
-    webmail
+    submission
         .send(account.user.id, &outgoing)
         .await
         .map(|_| ())
@@ -169,7 +169,7 @@ async fn send_test(
 pub async fn test(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
-    webmail: Inject<WebMail>,
+    submission: Inject<Submission>,
     settings: Section<MailConfig>,
     Valid(form): Valid<RelayTest>,
 ) -> Result<Json<MailRelayTestView>> {
@@ -201,7 +201,7 @@ pub async fn test(
         }));
     };
     Ok(Json(
-        match send_test(&cloud, &webmail, &account, to).await {
+        match send_test(&cloud, &submission, &account, to).await {
             Ok(()) => MailRelayTestView {
                 ok: true,
                 message: String::new(),

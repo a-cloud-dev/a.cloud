@@ -138,16 +138,6 @@ impl Iam {
     }
 
     async fn resources_of(&self, user: i64) -> Result<Vec<Resource>> {
-        let spaces: Vec<i64> = sqlx::query_scalar(
-            "SELECT id FROM wiki_spaces WHERE wiki_space_role(id, $1) > 0 ORDER BY id",
-        )
-        .bind(user)
-        .fetch_all(&self.db)
-        .await?;
-        let projects: Vec<i64> = sqlx::query_scalar("SELECT visible_projects($1) ORDER BY 1")
-            .bind(user)
-            .fetch_all(&self.db)
-            .await?;
         let collections: Vec<i64> = sqlx::query_scalar(
             "SELECT id FROM dav_collections WHERE owner_id = $1
              UNION
@@ -158,19 +148,11 @@ impl Iam {
         .bind(user)
         .fetch_all(&self.db)
         .await?;
-        let calls: Vec<i64> =
-            sqlx::query_scalar("SELECT id FROM call_rooms WHERE owner_id = $1 ORDER BY id")
-                .bind(user)
-                .fetch_all(&self.db)
-                .await?;
         let mut all = vec![Resource::SYSTEM];
-        all.extend(spaces.into_iter().map(Resource::space));
-        all.extend(projects.into_iter().map(Resource::project));
         all.extend(collections.into_iter().map(|id| Resource {
             kind: Kind::Collection,
             id,
         }));
-        all.extend(calls.into_iter().map(Resource::call));
         all.extend(self.plugin_resources_of(user).await?);
         Ok(all)
     }
@@ -187,12 +169,8 @@ impl Iam {
         let sql = match resource.kind {
             Kind::System => return Ok("The whole cloud".to_owned()),
             Kind::Plugin => return self.plugin_label(resource.id).await,
-            Kind::Space => "SELECT name FROM wiki_spaces WHERE id = $1",
-            Kind::Page => "SELECT title FROM wiki_pages WHERE id = $1",
-            Kind::Project => "SELECT name FROM projects WHERE id = $1",
             Kind::Collection => "SELECT display_name FROM dav_collections WHERE id = $1",
             Kind::Node => "SELECT name FROM nodes WHERE id = $1",
-            Kind::Call => "SELECT title FROM call_rooms WHERE id = $1",
             Kind::Room | Kind::Mailbox => {
                 return Ok(format!("{} {}", resource.kind.as_str(), resource.id));
             }

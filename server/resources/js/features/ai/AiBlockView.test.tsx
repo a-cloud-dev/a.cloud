@@ -23,19 +23,19 @@ test('renders entity card with metadata and open button', () => {
     <AiBlockView
       block={{
         kind: 'entity',
-        entityKind: 'issue',
-        id: 'PRJ-1',
-        title: 'Fix login race condition',
-        subtitle: 'PRJ',
-        status: 'PRJ-1',
+        entityKind: 'file',
+        id: '7',
+        title: 'Quarterly plan',
+        subtitle: 'Reports',
+        status: 'Draft',
         tone: 'warning',
-        href: '/projects/PRJ/issues/PRJ-1',
+        href: '/files/folders/7',
         meta: [{ label: 'Priority', value: 'P1' }],
         actions: [],
       }}
     />,
   )
-  expect(html).toContain('Fix login race condition')
+  expect(html).toContain('Quarterly plan')
   expect(html).toContain('P1')
 })
 

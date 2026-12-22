@@ -9,7 +9,6 @@ pub struct InstanceInfo {
     pub language: String,
     #[ts(type = "number | null")]
     pub logo_version: Option<i64>,
-    pub disabled_apps: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -19,8 +18,6 @@ pub struct InstanceSettingsView {
     pub name: String,
     pub language: String,
     pub start_page: String,
-    pub disabled_apps: Vec<String>,
-    pub switchable_apps: Vec<String>,
     pub links_enabled: bool,
     #[ts(type = "number")]
     pub link_expiry_days: i64,
@@ -36,7 +33,6 @@ pub struct UpdateInstanceSettings {
     pub name: String,
     pub language: String,
     pub start_page: String,
-    pub disabled_apps: Vec<String>,
     pub links_enabled: bool,
     #[ts(type = "number")]
     pub link_expiry_days: i64,

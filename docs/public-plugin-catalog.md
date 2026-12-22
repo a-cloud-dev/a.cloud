@@ -35,18 +35,6 @@ and source-only plugins are not listed. The refresh mirrors only allowlisted
 media, not archives or plugin code, and validates SVG for passive graphics.
 No publisher credentials are needed.
 
-## Extension marks
-
-The administrator App Store bundles local artwork for known official registry
-entries so browsing does not load external logos. These images are presentation
-only: versions, installability and runtime assets still come from the registry
-and the installed package. Unrecognized or custom entries use their own artwork.
-After refreshing public catalog icons, keep the same files in
-`server/resources/js/features/plugins/extension-marks/`; the browser store’s
-asset test verifies both mirrors agree. Treat intentionally refreshed artwork
-as separate from package updates; the packaged mark changes on a subsequent
-publisher release.
-
 ## Browser check
 
 With a Playwright package and Chromium installed:

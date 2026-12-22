@@ -33,7 +33,18 @@ pub struct CreateRegistryRequest {
     pub public_key_ed25519: String,
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PluginApp {
+    pub id: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub href: String,
+}
+
 pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
+    PluginApp::export_all(config)?;
     PluginRegistryView::export_all(config)?;
     PluginStoreView::export_all(config)?;
     CreateRegistryRequest::export_all(config)?;

@@ -18,15 +18,6 @@ const NEW_SHARES: &str = "SELECT s.id, s.node_id, n.name, n.is_dir, u.display_na
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Waiting {
-    Invitation {
-        id: String,
-        event_id: String,
-        calendar_id: String,
-        uid: String,
-        title: String,
-        start_ms: i64,
-        organizer: String,
-    },
     Notice {
         id: i64,
         kind: String,
@@ -56,28 +47,6 @@ fn is_nearly_full(usage: &Usage) -> Option<Waiting> {
 }
 
 impl Home {
-    async fn invitations(&self, reader: Reader<'_>) -> Result<Vec<Waiting>> {
-        Ok(self
-            .calendars
-            .open_invitations(reader.id, MAX_ITEMS)
-            .await?
-            .into_iter()
-            .map(|invitation| Waiting::Invitation {
-                id: format!("invitation-{}", invitation.event_id),
-                event_id: invitation.event_id,
-                calendar_id: invitation.calendar_id,
-                uid: invitation.uid,
-                title: invitation.title,
-                start_ms: invitation.start_ms,
-                organizer: if invitation.organizer_name.is_empty() {
-                    invitation.organizer_email
-                } else {
-                    invitation.organizer_name
-                },
-            })
-            .collect())
-    }
-
     async fn new_shares(&self, user: i64, now: i64) -> Result<Vec<Waiting>> {
         let rows: Vec<(i64, i64, String, bool, String, i64)> = sqlx::query_as(NEW_SHARES)
             .bind(user)
@@ -115,15 +84,13 @@ impl Home {
             .collect())
     }
 
-    pub(super) async fn waiting(&self, reader: Reader<'_>, now: i64) -> Result<Vec<Waiting>> {
-        let (invitations, notices, shares, usage) = tokio::join!(
-            self.invitations(reader),
+    pub(super) async fn waiting(&self, reader: Reader, now: i64) -> Result<Vec<Waiting>> {
+        let (notices, shares, usage) = tokio::join!(
             self.unread_notices(reader.id),
             self.new_shares(reader.id, now),
             self.files.usage(reader.id),
         );
-        let mut all = invitations.unwrap_or_default();
-        all.extend(notices.unwrap_or_default());
+        let mut all = notices.unwrap_or_default();
         all.extend(shares.unwrap_or_default());
         all.extend(usage.ok().as_ref().and_then(is_nearly_full));
         all.truncate(MAX_ITEMS);

@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { Icon, type LucideIcon } from '@/ui/Icon'
 
-export type BottomItem = { href: string; icon: LucideIcon; label: string; active: boolean; count?: number }
+export type BottomItem = { href: string; icon: LucideIcon; label: string; active: boolean }
 
 export function BottomNav({ items, label }: { items: readonly BottomItem[]; label: string }) {
   return (
@@ -13,9 +13,8 @@ export function BottomNav({ items, label }: { items: readonly BottomItem[]; labe
           aria-current={item.active ? 'page' : undefined}
           className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground no-underline outline-none aria-[current=page]:font-medium aria-[current=page]:text-foreground"
         >
-          <span className="relative inline-flex">
+          <span className="inline-flex">
             <Icon icon={item.icon} size={20} />
-            {item.count ? <span className="absolute -top-1 -right-3 min-w-4 rounded-sm bg-primary px-1 text-center text-xs font-medium text-primary-foreground tabular-nums">{item.count > 99 ? '99+' : item.count}</span> : null}
           </span>
           <span className="truncate">{item.label}</span>
         </Link>

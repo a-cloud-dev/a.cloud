@@ -7,7 +7,6 @@ use super::unreachable::purge_unreachable;
 use crate::services::Office;
 
 const AGENT_CALL_DAYS: i64 = 90;
-const WIKI_TRASH_DAYS: i64 = 30;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 pub async fn sweep(cloud: Inject<Cloud>, office: Inject<Office>) -> laravel::Result<()> {
@@ -44,16 +43,7 @@ async fn prune_records(cloud: &Cloud) -> acloud_core::Result<()> {
     let purged = cloud.identity.audit.purge_expired().await?;
     let idle = cloud.identity.sessions.prune_idle().await?;
     tracing::info!(purged, idle, "identity records pruned");
-    prune_agent_calls(cloud).await?;
-    prune_apps(cloud).await
-}
-
-async fn prune_apps(cloud: &Cloud) -> acloud_core::Result<()> {
-    let trash = cloud.wiki.purge_expired_trash(WIKI_TRASH_DAYS).await?;
-    tracing::info!(trash, "wiki trash purged");
-    let admissions = cloud.calls.sweep_admissions().await?;
-    tracing::info!(admissions, "old meeting requests pruned");
-    Ok(())
+    prune_agent_calls(cloud).await
 }
 
 async fn prune_agent_calls(cloud: &Cloud) -> acloud_core::Result<()> {

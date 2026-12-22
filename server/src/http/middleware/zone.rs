@@ -2,8 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acloud_api::{
-    AccessContextView, ResourceAccess, TargetAccessState, TargetAccessView, ZoneRestrictedError,
-    ZoneSummary,
+    AccessContextView, TargetAccessState, TargetAccessView, ZoneRestrictedError, ZoneSummary,
 };
 use acloud_core::Cloud;
 use acloud_core::access::{
@@ -13,18 +12,11 @@ use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};
 
 use crate::config::ClusterConfig;
 
-const PATH_APPS: [(&str, &str); 14] = [
+const PATH_APPS: [(&str, &str); 7] = [
     ("/files", "files"),
     ("/versions", "files"),
     ("/office", "office"),
-    ("/calendar", "calendar"),
-    ("/chat", "chat"),
     ("/_matrix", "chat"),
-    ("/meet", "meet"),
-    ("/contacts", "contacts"),
-    ("/wiki", "wiki"),
-    ("/mail", "mail"),
-    ("/projects", "projects"),
     ("/ai", "ai"),
     ("/admin", "admin"),
     ("/store", "admin"),
@@ -89,33 +81,6 @@ pub fn access_context_view(snapshot: &ZoneSnapshot, trust: &TrustContext) -> Acc
         },
         apps,
         plugins,
-    }
-}
-
-pub fn resource_access_for(
-    snapshot: &ZoneSnapshot,
-    trust: &TrustContext,
-    target_kind: TargetKind,
-    target_id: &str,
-) -> (ResourceAccess, bool) {
-    match decide(snapshot, trust, target_kind, target_id) {
-        AccessDecision::Allowed => (ResourceAccess::Available, false),
-        AccessDecision::Locked {
-            required_zone,
-            zone_label,
-            mask_metadata,
-        }
-        | AccessDecision::Hidden {
-            required_zone,
-            zone_label,
-            mask_metadata,
-        } => (
-            ResourceAccess::ZoneRestricted {
-                required_zone,
-                zone_label,
-            },
-            mask_metadata,
-        ),
     }
 }
 

@@ -120,11 +120,6 @@ impl Office {
         Ok(key.to_owned())
     }
 
-    pub async fn blank_bytes(&self, user_id: i64, kind: OfficeKind) -> Fallible<Vec<u8>> {
-        let _slot = self.slot(user_id).await?;
-        blank_in_child(&self.program, kind).await
-    }
-
     pub async fn save(
         &self,
         user_id: i64,

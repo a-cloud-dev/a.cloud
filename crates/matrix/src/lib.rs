@@ -34,8 +34,6 @@ mod state;
 mod sync;
 mod to_device;
 mod uia;
-mod web;
-mod web_rooms;
 
 pub use config::{MatrixConfig, ThumbnailFuture, Thumbnailer};
 pub use error::{ApiError, ApiResult};
@@ -44,5 +42,3 @@ pub use extract::Session as WebSession;
 pub use media::{is_image, media_id_of, mxc};
 pub use routes::router;
 pub use state::Matrix;
-pub use web::{NewChat, Watch};
-pub use web_rooms::level_of;

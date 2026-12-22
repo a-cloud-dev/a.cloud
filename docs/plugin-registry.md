@@ -2,7 +2,7 @@
 
 A plugin registry is a static HTTPS directory serving signed `.acpkg` archives alongside `index.json` and `index.json.sig` (detached hex-encoded Ed25519 signature).
 
-The [official catalog](https://github.com/a-cloud-dev/registry) is hosted and maintained separately from a.cloud. The application contains the consumer, trust checks and CLI, not a local mirror. The index contract used by this release is implemented in [the registry client](../crates/plugins/src/registry.rs). For local iteration, use [the plugin watcher](../plugins/README.md).
+The [official catalog](https://github.com/a-cloud-dev/registry) is hosted and maintained separately from a.cloud. The application contains the consumer, trust checks and CLI, not a local mirror. The index contract used by this release is implemented in [the registry client](../crates/plugins/src/registry.rs). For the command line tool, see [plugins](../plugins/README.md).
 
 ## Build and Publish
 

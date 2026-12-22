@@ -1,5 +1,5 @@
-use acloud_core::plugins::ComponentPageRef;
-use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, PluginId};
+use acloud_core::plugins::{ComponentPageRef, LivePage};
+use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, PluginId};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
@@ -41,11 +41,31 @@ impl Engine {
     }
 }
 
+fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
+    EntryRequest {
+        caller: caller.clone(),
+        generation: GenerationId::numbered(page.generation, 0),
+        plugin: PluginId::new(page.plugin.as_str()),
+        digest: Digest::new(page.digest.clone()),
+        interface: PAGE_INTERFACE.to_owned(),
+        function: HANDLER_FUNCTION.to_owned(),
+    }
+}
+
 fn denied(denial: Denial) -> RuntimeFailure {
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
 }
 
 impl Flight {
+    pub(crate) async fn may_open(&self, caller: &Caller, page: &LivePage) -> bool {
+        let entry = entry(caller, page);
+        self.engine()
+            .authority
+            .authorize_entry(&entry)
+            .await
+            .is_ok()
+    }
+
     pub(crate) async fn open_page(
         &self,
         plugin: &str,

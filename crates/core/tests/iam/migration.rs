@@ -1,78 +1,52 @@
-use acloud_core::Error;
-use acloud_core::projects::NewProject;
-use acloud_core::projects::model::Role as ProjectRole;
 use sqlx::PgPool;
 
 use crate::kit::*;
 
-#[sqlx::test]
-async fn project_roles_map_onto_the_same_outcomes_as_before(db: PgPool) {
-    let w = world(db);
-    let ann = user(&w, "ann").await;
-    let projects = &w.cloud.projects;
-    let project = projects
-        .create(
-            ann,
-            &NewProject {
-                key: "MIG".into(),
-                name: "Mig".into(),
-                kind: "kanban".into(),
-                color: None,
-                lead_id: None,
-                description: None,
-            },
-        )
+const MIGRATION: &str = include_str!("../../migrations/1050_built_in_apps_are_gone.sql");
+
+const LEFTOVERS: &str = "
+INSERT INTO iam_rules (name, effect, actions, scope_kind, scope_id, created_at, updated_at) VALUES
+    ('space', 'deny', ARRAY['files.node.delete'], 'space', 1, 0, 0),
+    ('call', 'deny', ARRAY['files.node.delete'], 'call', 1, 0, 0),
+    ('wiki', 'deny', ARRAY['wiki.page.edit'], NULL, NULL, 0, 0),
+    ('projects', 'deny', ARRAY['files.node.delete', 'projects.project.view'], NULL, NULL, 0, 0),
+    ('calls', 'deny', ARRAY['calls.room.start'], NULL, NULL, 0, 0),
+    ('files', 'deny', ARRAY['files.node.delete'], NULL, NULL, 0, 0),
+    ('calendar', 'deny', ARRAY['collections.items.write'], 'collection', 1, 0, 0);
+INSERT INTO search_doc (kind, ref_id, title, modified_at, locators, title_tsv, indexed_at)
+    SELECT kind, 1, 'kind ' || kind, 0, '{}', ''::tsvector, 0 FROM unnest(ARRAY[1, 2, 3, 6]) AS kind;
+INSERT INTO search_outbox (kind, ref_id, op, lane, run_after, created_at)
+    SELECT kind, 1, 1, 1, 0, 0 FROM unnest(ARRAY[1, 2, 3, 6, 20, 21]) AS kind;
+INSERT INTO settings (key, value) VALUES ('instance.apps_off', 'wiki'), ('instance.name', 'kept');
+INSERT INTO notification_preferences (user_id, app, enabled)
+    SELECT id, app, FALSE FROM users CROSS JOIN unnest(ARRAY['wiki', 'projects', 'files']) AS app;
+";
+
+async fn left(w: &World, sql: &'static str) -> Vec<String> {
+    sqlx::query_scalar(sql)
+        .fetch_all(&w.db)
         .await
-        .expect("project");
-    let mut ids = Vec::new();
-    for (name, role) in [
-        ("v", ProjectRole::Viewer),
-        ("m", ProjectRole::Member),
-        ("a", ProjectRole::Admin),
-    ] {
-        let id = user(&w, name).await;
-        projects
-            .set_member(ann, project.id, Some(id), None, role)
-            .await
-            .expect("member");
-        ids.push((id, role));
-    }
-    let outsider = user(&w, "o").await;
-    for (id, role) in ids {
-        for needed in [ProjectRole::Viewer, ProjectRole::Member, ProjectRole::Admin] {
-            let got = projects.require(id, project.id, needed).await;
-            assert_eq!(got.is_ok(), role >= needed, "{role:?} needing {needed:?}");
-            if role < needed {
-                assert!(matches!(got, Err(Error::Forbidden)));
-            }
-        }
-    }
-    assert!(matches!(
-        projects
-            .require(outsider, project.id, ProjectRole::Viewer)
-            .await,
-        Err(Error::NotFound)
-    ));
+        .expect("left")
 }
 
 #[sqlx::test]
-async fn wiki_roles_map_onto_the_same_outcomes_as_before(db: PgPool) {
-    use acloud_core::wiki::Role;
+async fn the_rules_search_rows_and_settings_of_deleted_apps_are_removed_and_the_rest_stays(
+    db: PgPool,
+) {
     let w = world(db);
-    let ann = user(&w, "ann").await;
-    let space = space(&w, ann, "MAP").await;
-    for (name, role) in [("a", Role::View), ("b", Role::Comment), ("c", Role::Edit)] {
-        let id = user(&w, name).await;
-        grant(&w, ann, space.id, id, role).await;
-        for needed in [Role::View, Role::Comment, Role::Edit, Role::Admin] {
-            let got = w.cloud.wiki.space_role(space.id, id).await.expect("role");
-            assert_eq!(got, role.rank());
-            let result = w
-                .cloud
-                .wiki
-                .set_space_grant(id, space.id, &acloud_core::wiki::Grantee::User(id), None)
-                .await;
-            assert_eq!(result.is_ok(), role >= needed && needed == Role::Admin);
-        }
+    user(&w, "ann").await;
+    let rules = "SELECT name FROM iam_rules ORDER BY name";
+    assert!(left(&w, rules).await.is_empty(), "no built-in rule is left");
+    for script in [LEFTOVERS, MIGRATION] {
+        sqlx::raw_sql(script).execute(&w.db).await.expect("script");
     }
+    assert_eq!(left(&w, rules).await, ["calendar", "files"]);
+    let docs = "SELECT kind::text FROM search_doc ORDER BY kind";
+    assert_eq!(left(&w, docs).await, ["1", "6"]);
+    let queued = "SELECT kind::text FROM search_outbox ORDER BY kind";
+    assert_eq!(left(&w, queued).await, ["1", "6"]);
+    let settings = "SELECT key FROM settings WHERE key LIKE 'instance.%' ORDER BY key";
+    assert_eq!(left(&w, settings).await, ["instance.name"]);
+    let preferences = "SELECT app FROM notification_preferences";
+    assert_eq!(left(&w, preferences).await, ["files"]);
 }

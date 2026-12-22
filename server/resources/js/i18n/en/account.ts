@@ -214,4 +214,9 @@ export const enAccount = {
   'account.delete.confirm': 'Delete my account',
   'account.delete.wrongPassword': 'The password is not correct, or this is the last administrator, who cannot leave.',
   'account.delete.wrongName': 'The username does not match, or this is the last administrator, who cannot leave.',
+  'account.mail.title': 'Mail addresses',
+  'account.mail.body': 'Addresses you can send from and receive mail at.',
+  'account.mail.none': 'You have no mail address yet. Ask an administrator to assign one in Admin → Mail → Addresses.',
+  'account.mail.primary': 'Primary',
+  'account.mail.alias': 'Alias',
 } as const

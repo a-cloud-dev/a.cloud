@@ -9,4 +9,3 @@ pub mod settings;
 pub mod tools;
 mod tools_files;
 mod tools_specs;
-mod tools_suite;

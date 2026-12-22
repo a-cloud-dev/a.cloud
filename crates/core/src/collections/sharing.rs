@@ -299,14 +299,6 @@ impl Collections {
         Ok(())
     }
 
-    pub async fn username_of(&self, user: i64) -> Result<String> {
-        let name: Option<String> = sqlx::query_scalar("SELECT username FROM users WHERE id = $1")
-            .bind(user)
-            .fetch_optional(self.pool())
-            .await?;
-        name.ok_or(Error::NotFound)
-    }
-
     pub async fn user_by_name(&self, name: &str) -> Result<Option<crate::users::User>> {
         Ok(sqlx::query_as(USER_BY_NAME)
             .bind(name)

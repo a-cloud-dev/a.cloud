@@ -4,14 +4,7 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
-mod calendar;
-mod calendar_requests;
-mod calls;
-mod chat;
-mod collection_sharing;
 mod components;
-mod contacts;
-mod contacts_requests;
 mod deletion;
 mod editing;
 mod error;
@@ -23,24 +16,16 @@ mod identity;
 mod instance;
 mod mail;
 mod mail_admin;
-mod mail_blocks;
-mod mail_web;
 mod notifications;
 mod office;
 mod plugins;
-mod projects;
-mod projects_issue_requests;
-mod projects_more;
-mod projects_requests;
+mod preferences;
 mod search;
 mod security;
 mod sharing;
 mod start;
 mod store;
-mod suite;
 mod teams;
-mod wiki;
-mod wiki_requests;
 
 pub use access::{
     AccessContextView, ExposurePolicyView, NetworkAdminView, NetworkZoneView, ResourceAccess,
@@ -71,50 +56,12 @@ pub use ai::{
     AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
     AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
-pub use calendar::{
-    AlertOffset, CalendarEventView, EventFields, EventKind, EventPatch, EventStatus,
-    FreeBusyStatus, Frequency, Link, LinkKind, NDay, Participant, ParticipantKind, ParticipantRole,
-    ParticipationStatus, Privacy, RecurrenceOverride, RecurrenceRule, Weekday,
-};
-pub use calendar_requests::{
-    CalendarFeed, CalendarImportResult, CalendarKind, CalendarRights, CalendarSettings,
-    CalendarView, CreateCalendarRequest, CreateEventRequest, EventChange, EventChanges, EventRange,
-    Occurrence, Scope, SubscribeCalendarRequest, UpdateCalendarRequest, UpdateEventRequest,
-    export_calendar_types,
-};
-pub use calls::{
-    AdmissionDecision, CallToken, ChatSetting, CreateMeetingRequest, GuestNameRequest,
-    GuestRequestView, JoinMeetingRequest, JoinState, MeetAccess, MeetHome, RoomView,
-    export_calls_types,
-};
-pub use chat::{
-    ChatCallJoin, ChatCallState, ChatFileRef, ChatHome, ChatMedia, ChatMember, ChatMessage,
-    ChatNotificationView, ChatPerson, ChatQuote, ChatReaction, ChatRoomDetail, ChatRoomView,
-    ChatSearchHit, ChatThread, ChatUpload, CreateChatRoom, EditChatMessage, InviteChatMember,
-    ReactChatMessage, ReadChatRoom, SaveChatFile, SendChatMessage, SetChatNotifications,
-    SetChatRole, ShareFileToChat, TypingChatRoom, UpdateChatRoom, export_chat_types,
-};
-pub use collection_sharing::{
-    BusyInterval, BusyStatus, CollectionGrantee, CollectionShare, CreateCollectionShare,
-    FreeBusyAnswer, NewCollectionGrantee, PersonBusy, RsvpRequest, ShareRole,
-    UpdateCollectionShare, export_dav_types,
-};
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
     ComponentImportView, ComponentMigrationView, ComponentPlanView, ComponentProviderView,
     ComponentRequestView, ComponentReviewView, ComponentRuntimeView, ComponentSourceView,
     ComponentSubscriptionView, ComponentVersionView, export_component_types,
-};
-pub use contacts::{
-    Address, ContactFields, ContactPatch, ContactSummary, ContactView, DuplicateGroup, LabelCount,
-    LabeledValue,
-};
-pub use contacts_requests::{
-    AddressBookName, AddressBookRights, AddressBookView, BirthdayRange, BirthdayView,
-    BookDuplicates, ContactChange, ContactChanges, ContactCounts, ContactList,
-    CreateContactRequest, ImportResult, MergeRequest, RelabelRequest, UpdateContactRequest,
-    export_contact_types,
 };
 pub use deletion::{DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView};
 pub use editing::{
@@ -155,25 +102,19 @@ pub use mail::{
     MailRecordState, UpdateMailDomainRequest, export_mail_types,
 };
 pub use mail_admin::*;
-pub use mail_blocks::*;
-pub use mail_web::*;
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
 };
 pub use office::*;
 pub use plugins::{
-    CreateRegistryRequest, PluginRegistryView, PluginStoreView, export_plugin_types,
+    CreateRegistryRequest, PluginApp, PluginRegistryView, PluginStoreView, export_plugin_types,
 };
-pub use projects::*;
-pub use projects_issue_requests::*;
-pub use projects_more::*;
-pub use projects_requests::*;
+pub use preferences::{Preferences, ThemeRequest, export_preference_types};
 pub use search::{
-    CalendarSearchAnswer, CalendarSearchHit, SearchAnswer, SearchBackfill, SearchBacklog,
-    SearchChip, SearchDateCount, SearchEmbeddingSettings, SearchFacets, SearchGroup, SearchHit,
-    SearchKind, SearchKindCount, SearchPersonCount, SearchSettings, SearchSnippet,
-    UpdateSearchEmbeddings, export_search_types,
+    SearchAnswer, SearchBackfill, SearchBacklog, SearchChip, SearchDateCount,
+    SearchEmbeddingSettings, SearchFacets, SearchGroup, SearchHit, SearchKind, SearchKindCount,
+    SearchPersonCount, SearchSettings, SearchSnippet, UpdateSearchEmbeddings, export_search_types,
 };
 pub use security::{
     AdminSecurityOverview, PasswordPolicyRequest, SessionUsageView, TokenUsageView,
@@ -183,34 +124,14 @@ pub use sharing::{
     CreateShareRequest, NewShareGrantee, PasswordUpdate, PublicPasswordRequest, PublicShare, Role,
     ShareGrantee, ShareTargets, ShareView, UpdateShareRequest,
 };
-pub use start::{
-    AdminNote, CompanionView, HomeDay, HomeEvent, HomeEvents, HomeIssue, HomeView,
-    StartPageRequest, WaitingItem, export_start_types,
-};
+pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
 pub use store::{
     AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
     StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
     StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreReleaseView,
     StoreSection, StoreSubscription, StoreSubscriptionView, export_store_types,
 };
-pub use suite::{
-    HomeChat, HomeChatRoom, HomeMail, HomeMailRow, Preferences, SuiteBadges, ThemeRequest,
-    export_suite_types,
-};
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,
     UpdateTeamFolderRequest,
-};
-pub use wiki::{
-    WikiAttachment, WikiComment, WikiDraftView, WikiGrant, WikiHome, WikiLabelCount, WikiNode,
-    WikiPageHit, WikiPageView, WikiPerson, WikiReaction, WikiRecent, WikiRestriction, WikiRole,
-    WikiSpaceView, WikiTemplate, WikiTrashEntry, WikiVersionContent, WikiVersionView,
-    export_wiki_types,
-};
-pub use wiki_requests::{
-    WikiCommentRequest, WikiCommentUpdate, WikiCopyRequest, WikiDraftRequest, WikiGrantRequest,
-    WikiGranteeRef, WikiHomeRequest, WikiLabelsRequest, WikiLocaleRequest, WikiLookRequest,
-    WikiMoveRequest, WikiNewPageRequest, WikiPublishRequest, WikiPublished,
-    WikiRestrictionsRequest, WikiSaved, WikiSpaceRequest, WikiStarter, WikiStateRequest,
-    WikiTemplateRequest, WikiToggleRequest,
 };

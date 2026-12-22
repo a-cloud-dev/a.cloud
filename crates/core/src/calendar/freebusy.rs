@@ -1,12 +1,12 @@
 use super::range;
 use super::read::master;
 use super::schedule::{key_of as address_key, keys_of_user as address_keys};
-use super::service::{Calendars, MAX_RANGE_SECONDS};
+use super::service::Calendars;
 use crate::{Error, Result};
 use acloud_ical::Node;
 
+const MAX_RANGE_SECONDS: i64 = 427 * 86_400;
 const MAX_PEOPLE: usize = 50;
-const EXPANSION: usize = 5_000;
 const MAX_INTERVALS: usize = 2_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,12 +131,13 @@ impl Calendars {
                 else {
                     continue;
                 };
-                let found = range::occurrences(&root, &object.data, "busy", from, to, EXPANSION)?;
-                intervals.extend(found.occurrences.into_iter().map(|occurrence| Interval {
-                    start_ms: occurrence.start_ms,
-                    end_ms: occurrence.end_ms.max(occurrence.start_ms + 1),
-                    status,
-                }));
+                intervals.extend(range::occurrences(&object.data, from, to).into_iter().map(
+                    |span| Interval {
+                        start_ms: span.start * 1000,
+                        end_ms: (span.end * 1000).max(span.start * 1000 + 1),
+                        status,
+                    },
+                ));
             }
         }
         let mut merged = merged(intervals);

@@ -32,91 +32,6 @@ pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
         "Bytes",
         "The body is the produced file itself (a DOCX, XLSX or PPTX package), raw bytes with no JSON to validate, exactly like the content upload of a file. The path, epoch, upToSeq and revision are validated through Query<Position>; CSRF, session, the 96 MiB body limit and the file permission check (UPDATE) still run, and the bytes go through the ordinary file save path with its quota and lock checks.",
     ),
-    (
-        "server/src/http/handlers/project_issues.rs",
-        "Bytes",
-        "Issue descriptions and comments are rich-text documents whose text runs such as \"Hallo \" and empty paragraphs are content, and patches tell an absent field from an explicit null so that a due date or an assignee can be cleared. Valid<T> and Request::json run TrimStrings and ConvertEmptyStringsToNull over every string of the body (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, src/validation/request.rs:43), which would strip the spaces of text runs, and the nested document tree has no paths that except() could name. The body is read with serde from the raw bytes, the CSRF, session and rate-limit middleware still run, and the validation lives in acloud-core with tests that assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/project_transfer.rs",
-        "Bytes",
-        "The import body carries the text of a CSV file, where leading and trailing spaces and empty cells are content, and Valid<T> and Request::json run TrimStrings and ConvertEmptyStringsToNull over every string (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, src/validation/request.rs:43). IssueImportRequest also lives in crates/api, which must not depend on the framework, so it cannot derive FromInput. CSRF, session and rate-limit middleware still run, and acloud-core caps the size at 1 MiB and 1000 rows and validates every row.",
-    ),
-    (
-        "server/src/http/handlers/project_worklogs.rs",
-        "Bytes",
-        "WorklogRequest lives in crates/api, which must not depend on the framework, so it cannot derive FromInput for Valid<T>, and an absent date must stay absent rather than null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:147-156). CSRF, session and rate-limit middleware still run, and acloud-core validates the minutes, the date and the note and the tests assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/project_rules.rs",
-        "Bytes",
-        "NewProjectRuleRequest lives in crates/api, which must not depend on the framework, so it cannot derive FromInput for Valid<T>; the comment text of a rule keeps its spaces and the optional status must stay absent rather than null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:147-156). CSRF, session and rate-limit middleware still run, and acloud-core validates every field and the tests assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/project_dashboard.rs",
-        "Bytes",
-        "NewGadgetRequest lives in crates/api, which must not depend on the framework, so it cannot derive FromInput for Valid<T>, and an absent group-by must stay absent rather than null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:147-156). CSRF, session and rate-limit middleware still run, and acloud-core validates the title, kind, group and query and the tests assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/project_work.rs",
-        "Bytes",
-        "Issue descriptions and comments are rich-text documents whose text runs such as \"Hallo \" and empty paragraphs are content, and patches tell an absent field from an explicit null so that a due date or an assignee can be cleared. Valid<T> and Request::json run TrimStrings and ConvertEmptyStringsToNull over every string of the body (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, src/validation/request.rs:43), which would strip the spaces of text runs, and the nested document tree has no paths that except() could name. The body is read with serde from the raw bytes, the CSRF, session and rate-limit middleware still run, and the validation lives in acloud-core with tests that assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/projects_write.rs",
-        "Bytes",
-        "Issue descriptions and comments are rich-text documents whose text runs such as \"Hallo \" and empty paragraphs are content, and patches tell an absent field from an explicit null so that a due date or an assignee can be cleared. Valid<T> and Request::json run TrimStrings and ConvertEmptyStringsToNull over every string of the body (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, src/validation/request.rs:43), which would strip the spaces of text runs, and the nested document tree has no paths that except() could name. The body is read with serde from the raw bytes, the CSRF, session and rate-limit middleware still run, and the validation lives in acloud-core with tests that assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/calendars.rs",
-        "Bytes",
-        "The calendar bodies are read with serde from the raw body, because Valid<T> and Request::json first run TrimStrings and ConvertEmptyStringsToNull over every field (laravel-rust-http-0.3.0/src/validation/request.rs:43 value.transform(), src/http/middleware/input.rs:148-152 turns an empty string into null), so an event could never clear its description or location. ConvertEmptyStringsToNull::except (input.rs:131-136) names exact paths, and participants and links are maps with dynamic keys, so their paths cannot be listed. FromInput also needs laravel derives on every nested type, but crates/api must not depend on the framework. The CSRF, session and rate-limit middleware still run; validation lives in acloud-core and the tests assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/calendar_events.rs",
-        "Bytes",
-        "Same reason as calendars.rs: event text fields must keep an empty string as a real value, and the nested participant and link maps have dynamic paths that ConvertEmptyStringsToNull::except cannot name.",
-    ),
-    (
-        "server/src/http/handlers/address_books.rs",
-        "Bytes",
-        "Same reason as calendars.rs: JSON bodies of the contacts interface are read with serde from the raw body so that an empty string stays a value (laravel-rust-http-0.3.0/src/validation/request.rs:43, src/http/middleware/input.rs:148-152).",
-    ),
-    (
-        "server/src/http/handlers/contacts.rs",
-        "Bytes",
-        "Contact fields such as notes, nickname or an address line must be clearable with an empty string, but ConvertEmptyStringsToNull turns it into null for every field of Valid<T> and Request::json (input.rs:148-152); its except() names exact paths, and emails, phones and addresses are lists whose entries cannot be listed.",
-    ),
-    (
-        "server/src/http/handlers/contact_transfers.rs",
-        "Bytes",
-        "The import body is a vCard file (text/vcard), not form or JSON input, so Valid<T>, Query<T> and Request::parse cannot read it (laravel docs/requests.md offers only fields and JSON); its size is limited by the LimitBody middleware on the route.",
-    ),
-    (
-        "server/src/http/handlers/calendar_feeds.rs",
-        "Bytes",
-        "The subscription request is JSON read with serde like the other calendar handlers (its type lives in crates/api, which must not depend on the framework, so it cannot derive FromInput for Valid<T>), and the import body is the raw text of an .ics file, where leading spaces and empty lines are content that TrimStrings and ConvertEmptyStringsToNull would alter (laravel-rust-http-0.3.0/src/validation/request.rs:43, src/http/middleware/input.rs:147-156). CSRF, session and rate-limit middleware still run, the size is capped at 8 MiB and acloud-core validates every field; the tests assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/calendar_settings.rs",
-        "Bytes",
-        "CalendarSettings lives in crates/api, which must not depend on the framework, so it cannot derive FromInput for Valid<T>; the second time zone must stay absent rather than an empty string turned into null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:147-156). CSRF, session and rate-limit middleware still run, and acloud-core validates every field with tests that assert the 422 codes.",
-    ),
-    (
-        "server/src/http/handlers/calendar_shares.rs",
-        "Bytes",
-        "Share requests are JSON read with serde from the raw body like the other calendar handlers (laravel-rust-http-0.3.0/src/validation/request.rs:43 and src/http/middleware/input.rs:148-152): Valid<T> would need the framework derive on the api types, which crates/api must not depend on.",
-    ),
-    (
-        "server/src/http/handlers/contact_shares.rs",
-        "Bytes",
-        "Same reason as calendar_shares.rs: the share request types live in crates/api, which must not depend on the framework, and the body is parsed by serde from the raw bytes.",
-    ),
-    (
-        "server/src/http/handlers/collection_shares.rs",
-        "Bytes",
-        "The shared helper of calendar_shares.rs and contact_shares.rs receives the raw body bytes for the same reason (api types without framework derives).",
-    ),
 ];
 
 fn is_allowed(file: &str, extractor: &str) -> bool {
@@ -212,7 +127,7 @@ mod tests {
         );
         assert!(!streams.failed());
         let allowed = run_with(
-            "server/src/http/handlers/calendars.rs",
+            "server/src/http/handlers/plugin_api.rs",
             "use axum::body::Bytes;\n",
         );
         assert!(!allowed.failed());

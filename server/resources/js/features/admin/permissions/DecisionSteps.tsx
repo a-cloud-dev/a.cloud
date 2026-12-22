@@ -1,4 +1,3 @@
-import { ruleName } from './ruleText'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { StatusChip, Tag } from '@/ui/kit'
@@ -30,7 +29,7 @@ export function DecisionSteps({ decision, data, onRule }: Props) {
               {step.detail}
               {rule && onRule ? (
                 <Button variant="quiet" compact onClick={() => onRule(rule.id)}>
-                  {t('admin.permissions.result.rule', { name: ruleName(t, rule) })}
+                  {t('admin.permissions.result.rule', { name: rule.name })}
                 </Button>
               ) : null}
             </span>

@@ -1,13 +1,10 @@
 mod backup;
-mod calendar_feeds;
 mod chat_upkeep;
 mod create_user;
 mod healthcheck;
 mod mail_healthcheck;
 mod mail_serve;
-mod meetings;
 mod plugin_work;
-mod reminders;
 mod search_backfill;
 mod search_work;
 mod serve;
@@ -16,11 +13,8 @@ mod unreachable;
 
 use laravel::console::Commands;
 
-pub use calendar_feeds::{refresh_feeds, remind_events};
 pub use chat_upkeep::chat_upkeep;
-pub use meetings::expire_requests;
 pub use plugin_work::plugin_work;
-pub use reminders::remind_due;
 pub use search_work::search_work;
 pub use sweep::sweep;
 

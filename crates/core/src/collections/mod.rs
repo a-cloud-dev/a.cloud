@@ -15,7 +15,7 @@ use crate::{Error, Result};
 
 pub use access::Access;
 pub(crate) use access::level_of;
-pub use batch::{Action, Batch, Done, Op};
+pub use batch::{Action, Done, Op};
 pub use objects::{Change, Changes, Head, Object, Stored};
 pub use roles::{Grants, Role, Target, home_uri, split_home_uri};
 pub use sharing::{Grantee, ShareEntry, SharedWith};
@@ -157,24 +157,6 @@ impl Collections {
         &self.db
     }
 
-    pub(crate) async fn refuse_feed(&self, owner: i64, kind: Kind, uri: &str) -> Result<()> {
-        let is_feed: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM calendar_subscriptions s \
-             JOIN dav_collections c ON c.id = s.collection_id \
-             WHERE c.owner_id = $1 AND c.kind = $2 AND c.uri = $3)",
-        )
-        .bind(owner)
-        .bind(kind.as_str())
-        .bind(uri)
-        .fetch_one(&self.db)
-        .await?;
-        if is_feed {
-            Err(Error::Forbidden)
-        } else {
-            Ok(())
-        }
-    }
-
     pub(crate) async fn ensure_default(&self, user_id: i64, kind: Kind) -> Result<()> {
         sqlx::query(ENSURE_DEFAULT)
             .bind(user_id)
@@ -294,8 +276,7 @@ impl Collections {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
-        let undo = self.prune_undo().await?;
-        Ok(old.rows_affected() + excess.rows_affected() + undo)
+        Ok(old.rows_affected() + excess.rows_affected())
     }
 
     pub async fn delete(&self, user_id: i64, kind: Kind, uri: &str) -> Result<()> {

@@ -1,6 +1,6 @@
 # Interfaces of the services
 
-Status: contract fixed for version 1.0.0, not implemented. These files replace the table in [services.md](../services.md) as soon as a service is built and move to `crates/platform/wit`.
+Status: contract fixed for version 1.0.0. The built interfaces are in `crates/platform/wit`. These files replace the table in [services.md](../services.md) as soon as a service is built and move to `crates/platform/wit`.
 
 ## Rules for every interface
 

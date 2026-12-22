@@ -4,21 +4,17 @@ use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passwords, account_profile, address_books, admin_invitations, admin_settings,
-    agent_tokens, ai, app_tokens, calendar_events, calendar_feeds, calendar_freebusy,
-    calendar_page, calendar_search, calendar_settings, calendar_shares, calendars,
-    contact_birthdays, contact_shares, contact_transfers, contacts, contacts_page, file_activity,
-    file_archive, file_comments, file_content, file_copies, file_relocations, file_restores,
-    file_selections, file_shares, file_stars, file_suggestions, file_thumbnails, file_trash,
-    file_versions, files, files_home, folder_children, folders, global_search, home, login_flows,
-    notifications, office_bytes, office_creations, office_editors, profile, public_files,
-    public_shares, recent_files, search_full, search_results, security, sessions, setup,
-    share_targets, shared_files, shares, starred_files, trashed_files, version_content,
-    version_restores,
+    account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
+    app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
+    file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
+    file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
+    global_search, home, login_flows, notifications, office_bytes, office_creations,
+    office_editors, profile, public_files, public_shares, recent_files, search_full,
+    search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
+    trashed_files, version_content, version_restores,
 };
-use crate::http::middleware::ensure_app_enabled;
 use crate::identity::guard::bound_session;
-use crate::routes::{admin, chat, editing, identity, mail, meet, plugins, projects, wiki};
+use crate::routes::{admin, editing, identity, plugins};
 
 pub fn routes(route: &mut Router) {
     guests(route);
@@ -26,11 +22,9 @@ pub fn routes(route: &mut Router) {
     identity::open(route);
     public(route);
     plugins::public(route);
-    meet::routes(route);
-    chat::routes(route);
     editing::routes(route);
     route
-        .middleware((Authenticate, bound_session, ensure_app_enabled))
+        .middleware((Authenticate, bound_session))
         .group(|route| {
             identity::authenticated(route);
             route.post("/logout", sessions::destroy);
@@ -41,12 +35,7 @@ pub fn routes(route: &mut Router) {
             office(route);
             sharing(route);
             account(route);
-            calendar(route);
-            contacts(route);
-            wiki::routes(route);
-            mail::routes(route);
             plugins::authenticated(route);
-            projects::routes(route);
         });
     admin::routes(route);
     route.fallback(async || laravel::abort(404));
@@ -82,7 +71,6 @@ fn login_flow(route: &mut Router) {
 fn browsing(route: &mut Router) {
     route.get("/", home::landing);
     route.get("/home", home::show);
-    route.get("/companion", home::companion);
     route.get("/ai/status", ai::status);
     route
         .post("/ai/chat", ai::chat)
@@ -184,83 +172,4 @@ fn account(route: &mut Router) {
     route.get("/avatars/{id}", account_profile::avatar_show);
     route.get("/account/export.zip", account_profile::export);
     route.delete("/account", account_profile::destroy);
-}
-
-fn calendar(route: &mut Router) {
-    route.get("/calendar", calendar_page::index);
-    route.get("/calendar/calendars", calendars::index);
-    route.post("/calendar/calendars", calendars::store);
-    route.put("/calendar/calendars/{calendar}", calendars::update);
-    route.delete("/calendar/calendars/{calendar}", calendars::destroy);
-    route.post("/calendar/subscriptions", calendar_feeds::subscribe);
-    route.post(
-        "/calendar/calendars/{calendar}/refresh",
-        calendar_feeds::refresh,
-    );
-    route.post(
-        "/calendar/calendars/{calendar}/import",
-        calendar_feeds::import,
-    );
-    route.get(
-        "/calendar/calendars/{calendar}/export",
-        calendar_feeds::export,
-    );
-    route.get("/calendar/settings", calendar_settings::show);
-    route.put("/calendar/settings", calendar_settings::update);
-    route.get("/calendar/events", calendar_events::index);
-    route.post("/calendar/events", calendar_events::store);
-    route.post("/calendar/changes/{id}/undo", calendar_events::undo);
-    route.post(
-        "/calendar/calendars/{calendar}/events/{uid}/rsvp",
-        calendar_events::rsvp,
-    );
-    route.get("/calendar/freebusy", calendar_freebusy::index);
-    route.get("/calendar/search", calendar_search::index);
-    route.get(
-        "/calendar/calendars/{calendar}/shares",
-        calendar_shares::index,
-    );
-    route.post(
-        "/calendar/calendars/{calendar}/shares",
-        calendar_shares::store,
-    );
-    route.put("/calendar/shares/{id}", calendar_shares::update);
-    route.delete("/calendar/shares/{id}", calendar_shares::destroy);
-    route.put(
-        "/calendar/calendars/{calendar}/events/{uid}",
-        calendar_events::update,
-    );
-    route.delete(
-        "/calendar/calendars/{calendar}/events/{uid}",
-        calendar_events::destroy,
-    );
-}
-
-fn contacts(route: &mut Router) {
-    route.get("/contacts", contacts_page::index);
-    route.get("/contacts/books", address_books::index);
-    route.post("/contacts/books", address_books::store);
-    route.put("/contacts/books/{book}", address_books::update);
-    route.delete("/contacts/books/{book}", address_books::destroy);
-    route.get("/contacts/cards", contacts::index);
-    route.get("/contacts/birthdays", contact_birthdays::index);
-    route.post("/contacts/books/{book}/cards", contacts::store);
-    route.get("/contacts/books/{book}/cards/{uid}", contacts::show);
-    route.put("/contacts/books/{book}/cards/{uid}", contacts::update);
-    route.delete("/contacts/books/{book}/cards/{uid}", contacts::destroy);
-    route.get("/contacts/books/{book}/cards/{uid}/photo", contacts::photo);
-    route.post("/contacts/books/{book}/labels", contacts::relabel);
-    route.post("/contacts/books/{book}/merge", contacts::merge);
-    route.post("/contacts/changes/{id}/undo", contacts::undo);
-    route.get("/contacts/books/{book}/shares", contact_shares::index);
-    route.post("/contacts/books/{book}/shares", contact_shares::store);
-    route.put("/contacts/shares/{id}", contact_shares::update);
-    route.delete("/contacts/shares/{id}", contact_shares::destroy);
-    route
-        .post("/contacts/books/{book}/import", contact_transfers::import)
-        .middleware((
-            LimitBody::bytes(contact_transfers::MAX_IMPORT_BYTES),
-            Timeout::none(),
-        ));
-    route.get("/contacts/books/{book}/export", contact_transfers::export);
 }

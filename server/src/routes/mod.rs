@@ -1,13 +1,8 @@
 pub mod admin;
-pub mod chat;
 pub mod discovery;
 pub mod editing;
 pub mod identity;
-pub mod mail;
-pub mod meet;
 pub mod nextcloud;
 pub mod plugins;
-pub mod projects;
 pub mod rtc;
 pub mod web;
-pub mod wiki;

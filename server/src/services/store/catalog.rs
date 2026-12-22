@@ -1,27 +1,22 @@
 use std::collections::BTreeMap;
 
 use acloud_core::Cloud;
-use acloud_core::plugins::{INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry};
-use acloud_plugins::listing::{Listing, Screenshot, Texts};
+use acloud_core::plugins::{
+    DEFAULT_COMPONENT_SCOPE, INSTALLED_ARTWORK, InstalledPlugin, PluginArtwork, PluginRegistry,
+};
+use acloud_plugins::listing::Listing;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};
 use axum::http::HeaderMap;
 
 use super::language;
 use super::sync::owner;
-use crate::http::handlers::admin_store_views::{SuiteApp, suite_apps, suite_listing};
 
 pub(crate) struct Offered {
     pub(crate) registry: PluginRegistry,
     pub(crate) entry: RegistryPackageEntry,
 }
 
-pub(crate) struct Builtin {
-    pub(crate) home: Option<String>,
-    pub(crate) is_off: bool,
-}
-
 pub(crate) struct App {
-    pub(crate) builtin: Option<Builtin>,
     pub(crate) id: String,
     pub(crate) name: String,
     pub(crate) description: String,
@@ -32,6 +27,7 @@ pub(crate) struct App {
     pub(crate) pictures: BTreeMap<String, String>,
     pub(crate) installed: Option<InstalledPlugin>,
     pub(crate) offered: Option<Offered>,
+    pub(crate) has_page: bool,
 }
 
 impl App {
@@ -61,11 +57,12 @@ pub(crate) async fn load_for(
 }
 
 pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
-    let (records, mut registries, settings, kept) = tokio::try_join!(
+    let (records, mut registries, settings, kept, pages) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),
         cloud.instance.read(),
         cloud.plugins.list_artwork(INSTALLED_ARTWORK),
+        cloud.plugins.live_component_pages(DEFAULT_COMPONENT_SCOPE),
     )?;
     registries.sort_by(|a, b| a.id.cmp(&b.id));
     let unreachable = registries
@@ -89,8 +86,10 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
             offer_entry(&mut apps, registry, entry, &stored);
         }
     }
-    for suite in suite_apps() {
-        adopt(&mut apps, &suite, &settings.disabled_apps)?;
+    for page in pages {
+        if let Some(app) = apps.get_mut(&page.plugin) {
+            app.has_page = true;
+        }
     }
     Ok(Catalog {
         apps: apps.into_values().collect(),
@@ -117,7 +116,6 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
             .unwrap_or_default()
     };
     App {
-        builtin: None,
         id: record.id.clone(),
         name: Some(text(|m| &m.name))
             .filter(|name| !name.is_empty())
@@ -130,6 +128,7 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         pictures,
         installed: Some(record),
         offered: None,
+        has_page: false,
     }
 }
 
@@ -140,7 +139,6 @@ fn offer_entry(
     stored: &[PluginArtwork],
 ) {
     let app = apps.entry(entry.id.clone()).or_insert_with(|| App {
-        builtin: None,
         id: entry.id.clone(),
         name: entry.name.clone(),
         description: entry.description.clone(),
@@ -151,6 +149,7 @@ fn offer_entry(
         pictures: BTreeMap::new(),
         installed: None,
         offered: None,
+        has_page: false,
     });
     let source = app
         .installed
@@ -181,62 +180,6 @@ fn offer_entry(
         registry: registry.clone(),
         entry,
     });
-}
-
-fn adopt(
-    apps: &mut BTreeMap<String, App>,
-    suite: &SuiteApp,
-    disabled: &[String],
-) -> Result<(), acloud_core::Error> {
-    let app = apps.entry(suite.id.to_owned()).or_insert_with(|| App {
-        builtin: None,
-        id: suite.id.to_owned(),
-        name: suite.name.to_owned(),
-        description: suite.description.to_owned(),
-        category: suite.category.to_owned(),
-        publisher: String::new(),
-        version: suite.version.to_owned(),
-        listing: Listing::default(),
-        pictures: BTreeMap::new(),
-        installed: None,
-        offered: None,
-    });
-    if app.installed.is_some() {
-        return Ok(());
-    }
-    if let Some(source) = suite_listing(suite.id) {
-        let own = Listing::parse(source)
-            .map_err(|error| acloud_core::Error::invalid("listing", error.to_string()))?;
-        fill(&mut app.listing.names, own.names);
-        fill(&mut app.listing.summaries, own.summaries);
-        fill(&mut app.listing.descriptions, own.descriptions);
-    }
-    if app.listing.icon.is_none() {
-        app.listing.icon = Some(suite.icon.to_owned());
-        app.pictures
-            .insert(suite.icon.to_owned(), suite.icon.to_owned());
-    }
-    if app.listing.screenshots.is_empty() {
-        for &shot in suite.screenshots {
-            app.listing
-                .screenshots
-                .push(Screenshot::Path(shot.to_owned()));
-            app.pictures.insert(shot.to_owned(), shot.to_owned());
-        }
-    }
-    suite.version.clone_into(&mut app.version);
-    app.offered = None;
-    app.builtin = Some(Builtin {
-        home: suite.home.map(str::to_owned),
-        is_off: disabled.iter().any(|off| off == suite.id),
-    });
-    Ok(())
-}
-
-fn fill(texts: &mut Texts, own: Texts) {
-    for (language, text) in own {
-        texts.entry(language).or_insert(text);
-    }
 }
 
 fn artwork_url(file: &PluginArtwork) -> String {

@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react'
 import { ArrowLeftIcon, DownloadIcon, EllipsisVerticalIcon, FileIcon, FileTextIcon, HistoryIcon, LockIcon, PresentationIcon, PrinterIcon, SearchIcon, SheetIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { CollabPresence } from '@/features/collab/light'
-import { useConnect } from '@/features/connect/light'
 import { BarEnd, InstanceMark, SuiteBarControls, TopBar } from '@/features/shell/light'
 import { Button, IconButton } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
@@ -48,18 +47,15 @@ const KEEP = { only: ['editor'], preserveScroll: true, preserveState: true }
 export function EngineHeader({ editor, status, readOnly, roster, youConnection, onPalette, onShare, onHistory, onPresent, onBack, leaving }: Props) {
   const t = useT()
   const phone = useIsPhone()
-  const connect = useConnect()
   const entry = editor.file
   const extension = extensionOf(entry.name)
   const parentId = editor.parentId
   const canRename = parentId !== undefined && editor.permission === 'edit'
   const mark = kindMark(editor.kind)
-  const suite = connect.file({ id: entry.id, name: entry.name, link: `/office/${entry.id}` })
   const moreEntries: MenuEntry[] = [
     { id: 'download', label: t('office.cmd.download'), icon: DownloadIcon, onSelect: () => triggerDownload(`/files/${entry.id}/content?download=1`) },
     { id: 'print', label: t('office.cmd.print'), icon: PrinterIcon, onSelect: printPage },
     ...(phone ? [{ id: 'history', label: t('office.header.history'), icon: HistoryIcon, onSelect: onHistory }] : []),
-    ...(suite.length > 0 ? [{ kind: 'separator' as const, id: 'sep-connect' }, ...suite] : []),
   ]
   return (
     <div className="print:hidden">

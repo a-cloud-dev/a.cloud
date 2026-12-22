@@ -1,4 +1,3 @@
-mod events;
 mod notes;
 mod preferences;
 mod waiting;
@@ -8,19 +7,15 @@ use std::time::Duration;
 
 use sqlx::PgPool;
 
-use crate::calendar::Calendars;
 use crate::files::{Entry, Files};
 use crate::identity::Notices;
 use crate::secret::unix_now;
 use crate::users::Users;
-use crate::wiki::{RecentPage, Wiki};
 
-pub use events::{DayName, HomeEvent, HomeEvents};
 pub use waiting::Waiting;
 
 const PART_TIMEOUT: Duration = Duration::from_millis(200);
 const RECENT_FILES: i64 = 8;
-const RECENT_WIKI_PAGES: i64 = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdminNote {
@@ -29,18 +24,15 @@ pub struct AdminNote {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Reader<'a> {
+pub struct Reader {
     pub id: i64,
     pub is_admin: bool,
-    pub time_zone: Option<&'a str>,
 }
 
 #[derive(Debug, Default)]
 pub struct HomeParts {
-    pub events: Option<HomeEvents>,
     pub waiting: Option<Vec<Waiting>>,
     pub recent: Option<Vec<Entry>>,
-    pub wiki: Option<Vec<RecentPage>>,
     pub notes: Option<Vec<AdminNote>>,
 }
 
@@ -48,9 +40,7 @@ pub struct HomeParts {
 pub struct Home {
     db: PgPool,
     files: Files,
-    calendars: Calendars,
     notices: Notices,
-    wiki: Wiki,
     users: Users,
     patience: Duration,
 }
@@ -70,20 +60,11 @@ async fn within<T>(patience: Duration, part: impl Future<Output = crate::Result<
 }
 
 impl Home {
-    pub(crate) const fn new(
-        db: PgPool,
-        files: Files,
-        calendars: Calendars,
-        notices: Notices,
-        wiki: Wiki,
-        users: Users,
-    ) -> Self {
+    pub(crate) const fn new(db: PgPool, files: Files, notices: Notices, users: Users) -> Self {
         Self {
             db,
             files,
-            calendars,
             notices,
-            wiki,
             users,
             patience: PART_TIMEOUT,
         }
@@ -94,32 +75,25 @@ impl Home {
         Self { patience, ..self }
     }
 
-    pub async fn read(&self, reader: Reader<'_>) -> HomeParts {
+    pub async fn read(&self, reader: Reader) -> HomeParts {
         self.read_at(reader, unix_now()).await
     }
 
-    pub async fn read_at(&self, reader: Reader<'_>, now: i64) -> HomeParts {
-        let (events, waiting, recent, wiki, notes) = tokio::join!(
-            within(self.patience, self.events(reader, now)),
+    pub async fn read_at(&self, reader: Reader, now: i64) -> HomeParts {
+        let (waiting, recent, notes) = tokio::join!(
             within(self.patience, self.waiting(reader, now)),
             within(self.patience, self.files.recent(reader.id, RECENT_FILES)),
-            within(
-                self.patience,
-                self.wiki.recently_updated(reader.id, RECENT_WIKI_PAGES)
-            ),
             self.admin_notes(reader, now),
         );
 
         HomeParts {
-            events,
             waiting,
             recent,
-            wiki,
             notes,
         }
     }
 
-    async fn admin_notes(&self, reader: Reader<'_>, now: i64) -> Option<Vec<AdminNote>> {
+    async fn admin_notes(&self, reader: Reader, now: i64) -> Option<Vec<AdminNote>> {
         if !reader.is_admin {
             return None;
         }

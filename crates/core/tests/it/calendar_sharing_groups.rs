@@ -174,27 +174,19 @@ async fn address_books_share_without_a_busy_role(db: PgPool) {
         .await
         .unwrap();
     let book = home_uri("contacts", "alice");
-    let contacts = &setup.world.cloud.contacts;
+    let viewer = collections
+        .access(setup.bob, Kind::AddressBook, &book)
+        .await
+        .unwrap();
     assert_eq!(
-        contacts
-            .list(setup.bob, Some(&book), None, None, 0, 10)
-            .await
-            .unwrap()
-            .total,
-        1
+        (viewer.owner_id, viewer.role, viewer.grants.write),
+        (setup.alice, Role::View, false)
     );
-    assert_eq!(
-        contacts.contact(setup.bob, &book, "c1").await.unwrap().id,
-        format!("{book}/c1")
-    );
-    let fields = acloud_core::contacts::ContactFields {
-        full_name: "Neu".into(),
-        ..Default::default()
-    };
-    assert!(matches!(
-        contacts.create(setup.bob, &book, &fields, None).await,
-        Err(Error::Forbidden)
-    ));
+    let seen = collections
+        .object(viewer.owner_id, Kind::AddressBook, "contacts", "c1.vcf")
+        .await
+        .unwrap();
+    assert!(seen.data.contains("Eva Berg"));
     collections
         .share_with_user(
             setup.alice,
@@ -205,21 +197,9 @@ async fn address_books_share_without_a_busy_role(db: PgPool) {
         )
         .await
         .unwrap();
-    let made = contacts
-        .create(setup.bob, &book, &fields, None)
+    let editor = collections
+        .access(setup.bob, Kind::AddressBook, &book)
         .await
         .unwrap();
-    assert!(matches!(
-        contacts.undo(setup.alice, &made.change_id).await,
-        Err(Error::NotFound)
-    ));
-    contacts.undo(setup.bob, &made.change_id).await.unwrap();
-    assert_eq!(
-        contacts
-            .list(setup.alice, None, None, None, 0, 10)
-            .await
-            .unwrap()
-            .total,
-        1
-    );
+    assert!(editor.grants.write && !editor.grants.manage);
 }

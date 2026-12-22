@@ -2,26 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::{Config, ExportError, TS};
 
 use crate::account::Person;
-use crate::calendar::CalendarEventView;
-use crate::calendar_requests::Occurrence;
 use crate::files::FileEntry;
-use crate::wiki::WikiPageHit;
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct CalendarSearchHit {
-    pub event: CalendarEventView,
-    pub occurrence: Occurrence,
-    pub is_past: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export_to = "api.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct CalendarSearchAnswer {
-    pub hits: Vec<CalendarSearchHit>,
-}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
@@ -29,8 +10,6 @@ pub struct CalendarSearchAnswer {
 pub struct SearchAnswer {
     pub files: Vec<FileEntry>,
     pub people: Vec<Person>,
-    pub events: Vec<CalendarSearchHit>,
-    pub pages: Vec<WikiPageHit>,
     pub late: Vec<String>,
     pub groups: Vec<SearchGroup>,
     pub facets: SearchFacets,
@@ -47,8 +26,6 @@ pub struct SearchAnswer {
 #[serde(rename_all = "camelCase")]
 pub enum SearchKind {
     File,
-    Wiki,
-    Issue,
     Mail,
     Chat,
     Event,
@@ -205,8 +182,6 @@ pub struct UpdateSearchEmbeddings {
 }
 
 pub fn export_search_types(config: &Config) -> Result<(), ExportError> {
-    CalendarSearchHit::export_all(config)?;
-    CalendarSearchAnswer::export_all(config)?;
     SearchAnswer::export_all(config)?;
     SearchKind::export_all(config)?;
     SearchSnippet::export_all(config)?;

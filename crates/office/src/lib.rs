@@ -8,8 +8,6 @@ mod error;
 mod limits;
 mod model;
 mod package;
-mod pdf;
-mod plain;
 mod pptx;
 mod rels;
 mod xlsx;
@@ -29,8 +27,6 @@ pub use error::{OfficeError, Result};
 pub use limits::Limits;
 pub use model::*;
 pub use package::Package;
-pub use pdf::{MAX_PICTURES, document_pdf, documents_pdf, pdf_image_ids};
-pub use plain::plain_document;
 pub use xml::{canonical, parse_xml};
 
 pub fn semantic_eq(left: &str, right: &str) -> bool {

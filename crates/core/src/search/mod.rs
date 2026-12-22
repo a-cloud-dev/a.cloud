@@ -7,9 +7,7 @@ mod grants;
 mod index_chat;
 mod index_dav;
 mod index_files;
-mod index_issues;
 mod index_mail;
-mod index_wiki;
 mod kind;
 mod lanes;
 pub mod locator;
@@ -34,7 +32,7 @@ use crate::settings::Settings;
 
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
-pub use kind::{Kind, MAILBOX_JOB, PROJECT_JOB, ROOM_JOB, WIKI_SPACE_JOB};
+pub use kind::{Kind, MAILBOX_JOB, ROOM_JOB};
 pub use model::{Answer, Facets, Group, Hit, Mode, Request, Snippet};
 pub use outbox::{Backlog, Lane, Op, touch};
 pub use rerank::Reranker;

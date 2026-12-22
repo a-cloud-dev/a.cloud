@@ -3,10 +3,7 @@ use crate::{Error, Result};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ladder {
     Site,
-    Wiki,
-    Projects,
     Chat,
-    Calls,
     Mail,
     Collections,
     Files,
@@ -14,12 +11,9 @@ pub enum Ladder {
 }
 
 impl Ladder {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 5] = [
         Self::Site,
-        Self::Wiki,
-        Self::Projects,
         Self::Chat,
-        Self::Calls,
         Self::Mail,
         Self::Collections,
         Self::Files,
@@ -28,10 +22,7 @@ impl Ladder {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Site => "site",
-            Self::Wiki => "wiki",
-            Self::Projects => "projects",
             Self::Chat => "chat",
-            Self::Calls => "calls",
             Self::Mail => "mail",
             Self::Collections => "collections",
             Self::Files => "files",
@@ -42,10 +33,7 @@ impl Ladder {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Site => "Site",
-            Self::Wiki => "Wiki",
-            Self::Projects => "Projects",
             Self::Chat => "Chat",
-            Self::Calls => "Calls",
             Self::Mail => "Mail",
             Self::Collections => "Calendars and contacts",
             Self::Files => "Files",
@@ -61,11 +49,7 @@ impl Ladder {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     System,
-    Space,
-    Page,
-    Project,
     Room,
-    Call,
     Mailbox,
     Collection,
     Node,
@@ -73,13 +57,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 6] = [
         Self::System,
-        Self::Space,
-        Self::Page,
-        Self::Project,
         Self::Room,
-        Self::Call,
         Self::Mailbox,
         Self::Collection,
         Self::Node,
@@ -89,11 +69,7 @@ impl Kind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::System => "system",
-            Self::Space => "space",
-            Self::Page => "page",
-            Self::Project => "project",
             Self::Room => "room",
-            Self::Call => "call",
             Self::Mailbox => "mailbox",
             Self::Collection => "collection",
             Self::Node => "node",
@@ -104,10 +80,7 @@ impl Kind {
     pub const fn ladder(self) -> Ladder {
         match self {
             Self::System => Ladder::Site,
-            Self::Space | Self::Page => Ladder::Wiki,
-            Self::Project => Ladder::Projects,
             Self::Room => Ladder::Chat,
-            Self::Call => Ladder::Calls,
             Self::Mailbox => Ladder::Mail,
             Self::Collection => Ladder::Collections,
             Self::Node => Ladder::Files,
@@ -131,34 +104,6 @@ impl Resource {
         kind: Kind::System,
         id: 0,
     };
-
-    pub const fn space(id: i64) -> Self {
-        Self {
-            kind: Kind::Space,
-            id,
-        }
-    }
-
-    pub const fn page(id: i64) -> Self {
-        Self {
-            kind: Kind::Page,
-            id,
-        }
-    }
-
-    pub const fn call(id: i64) -> Self {
-        Self {
-            kind: Kind::Call,
-            id,
-        }
-    }
-
-    pub const fn project(id: i64) -> Self {
-        Self {
-            kind: Kind::Project,
-            id,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

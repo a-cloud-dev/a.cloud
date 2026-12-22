@@ -1,33 +1,17 @@
-use std::collections::BTreeMap;
-
-use acloud_core::calendar::{EventFields, ParticipationStatus};
 use sqlx::PgPool;
 
-use crate::calendar_invites::{Setup, person, setup, stored};
+use crate::calendar_invites::{ALICE, Setup, answer, invitation, save, setup, status_of, stored};
 
-async fn invite(setup: &Setup, organizer: &str, guests: &[&str]) -> (String, Vec<String>) {
-    let mut fields = EventFields::blank("2026-06-01T10:00:00");
-    fields.title = "Planung".to_owned();
-    fields.time_zone = Some("Europe/Berlin".to_owned());
-    fields.participants = BTreeMap::from_iter(
-        std::iter::once(person(organizer, true))
-            .chain(guests.iter().map(|guest| person(guest, false))),
-    );
-    let created = setup
-        .world
-        .cloud
-        .calendars
-        .create(setup.alice, "personal", &fields, &[])
-        .await
-        .unwrap();
-    let uid = created.changes[0].after.as_ref().unwrap().uid.clone();
-    (uid, created.not_notified)
+const BOB_BY_PATH: &str = "/remote.php/dav/principals/users/bob/";
+const MALLORY_BY_NAME: &str = "principal:principals/users/mallory";
+
+async fn invite(setup: &Setup, organizer: &str, guests: &[&str]) -> Vec<String> {
+    let data = invitation("plan", "20260601T100000Z", organizer, guests);
+    save(setup, setup.alice, "plan", &data).await.not_notified
 }
 
-async fn status_at(setup: &Setup, reader: i64, uid: &str, guest: &str) -> ParticipationStatus {
-    let calendars = &setup.world.cloud.calendars;
-    let event = calendars.event(reader, "personal", uid).await.unwrap();
-    event.fields.participants[guest].participation_status
+async fn status_at(setup: &Setup, reader: i64, guest: &str) -> String {
+    status_of(&stored(setup, reader, "plan").await, guest)
 }
 
 #[sqlx::test]
@@ -38,23 +22,14 @@ async fn a_guest_chosen_by_user_name_is_invited_and_answers(db: PgPool) {
         .execute(&setup.world.db)
         .await
         .unwrap();
-    let guests = ["bob", "mallory"];
-    let (uid, not_notified) = invite(&setup, "alice@example.org", &guests).await;
+    let not_notified = invite(&setup, ALICE, &[BOB_BY_PATH, MALLORY_BY_NAME]).await;
     assert!(not_notified.is_empty(), "{not_notified:?}");
-    let data = stored(&setup, setup.alice, &uid).await.replace("\r\n ", "");
-    assert!(data.contains(":principal:principals/users/bob"), "{data}");
-    assert!(!data.contains("bob@example.org"), "{data}");
 
-    for (id, name) in [(setup.bob, "bob"), (setup.mallory, "mallory")] {
-        let waiting = status_at(&setup, id, &uid, name).await;
-        assert_eq!(waiting, ParticipationStatus::NeedsAction);
-        let calendars = &setup.world.cloud.calendars;
-        calendars
-            .rsvp(id, "personal", &uid, ParticipationStatus::Accepted)
-            .await
-            .unwrap();
-        let seen = status_at(&setup, setup.alice, &uid, name).await;
-        assert_eq!(seen, ParticipationStatus::Accepted, "{name}");
+    for (id, guest) in [(setup.bob, BOB_BY_PATH), (setup.mallory, MALLORY_BY_NAME)] {
+        assert_eq!(status_at(&setup, id, guest).await, "NEEDS-ACTION");
+        answer(&setup, id, "plan", guest, "ACCEPTED").await;
+        let seen = status_at(&setup, setup.alice, guest).await;
+        assert_eq!(seen, "ACCEPTED", "{guest}");
     }
 }
 
@@ -65,8 +40,10 @@ async fn an_organizer_without_an_address_invites_and_unknown_names_are_reported(
         .execute(&setup.world.db)
         .await
         .unwrap();
-    let (uid, not_notified) = invite(&setup, "alice", &["bob", "nobody"]).await;
+    let organizer = "principal:principals/users/alice";
+    let guests = [BOB_BY_PATH, "principal:principals/users/nobody"];
+    let not_notified = invite(&setup, organizer, &guests).await;
     assert_eq!(not_notified, vec!["nobody"]);
-    let waiting = status_at(&setup, setup.bob, &uid, "bob").await;
-    assert_eq!(waiting, ParticipationStatus::NeedsAction);
+    let waiting = status_at(&setup, setup.bob, BOB_BY_PATH).await;
+    assert_eq!(waiting, "NEEDS-ACTION");
 }

@@ -232,11 +232,6 @@ impl Calendars {
             .and_then(|root| master(root).ok())
             .and_then(|head| head.text("SUMMARY"))
             .unwrap_or_default();
-        let day = old_root
-            .as_ref()
-            .or(new_root.as_ref())
-            .and_then(|root| master(root).ok())
-            .and_then(super::day_of);
         let Some(status) = after.filter(|status| {
             ANSWERS.contains(&status.as_str()) && before.as_deref() != Some(status.as_str())
         }) else {
@@ -253,7 +248,6 @@ impl Calendars {
                 uid,
                 status,
                 title,
-                day,
                 who: owner.display_name.clone(),
             }),
             Some(_) => {}

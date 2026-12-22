@@ -14,24 +14,6 @@ struct Scene {
 }
 
 async fn fill_domains(w: &World, alice: i64) {
-    let space = wiki_space(w, alice, "PRIV").await;
-    wiki_page(
-        w,
-        alice,
-        space.id,
-        &format!("{CANARY} Plan"),
-        &format!("{CANARY} wiki body"),
-    )
-    .await;
-    let project = project(w, alice, "ZEB").await;
-    issue(
-        w,
-        alice,
-        project,
-        &format!("{CANARY} issue"),
-        &format!("{CANARY} description"),
-    )
-    .await;
     put_event(w, alice, "open", &format!("{CANARY} Termin"), "").await;
     put_event(
         w,
@@ -91,7 +73,7 @@ async fn the_owner_finds_every_kind(db: PgPool) {
     let s = scene(db).await;
     let answer = find(&s.w, s.alice, CANARY).await;
     let kinds: Vec<&str> = answer.groups.iter().map(|g| g.kind.name()).collect();
-    for expected in ["file", "wiki", "issue", "event", "contact"] {
+    for expected in ["file", "event", "contact"] {
         assert!(kinds.contains(&expected), "{expected} missing in {kinds:?}");
     }
     let found = titles(&answer).join("|").to_lowercase();
@@ -108,43 +90,11 @@ async fn a_stranger_never_sees_a_hit_title_snippet_or_count(db: PgPool) {
         "secret plan",
         "Termin",
         "von:alice zebrakanarie",
-        "typ:ticket",
+        "typ:kontakt",
     ] {
         assert_blind(&find(&s.w, s.eve, query).await);
         assert_blind(&instant(&s.w, s.eve, query).await);
     }
-}
-
-#[sqlx::test]
-async fn a_stale_index_with_a_stranger_added_to_a_space_still_hides_restricted_pages(db: PgPool) {
-    let s = scene(db).await;
-    let space = wiki_space(&s.w, s.alice, "TEAM").await;
-    let page = wiki_page(
-        &s.w,
-        s.alice,
-        space.id,
-        "Quartalsplan kanarienvogel",
-        "kanarienvogel intern",
-    )
-    .await;
-    index(&s.w).await;
-    sqlx::query("INSERT INTO wiki_space_grants (space_id, user_id, role) VALUES ($1, $2, 1)")
-        .bind(space.id)
-        .bind(s.eve)
-        .execute(&s.w.db)
-        .await
-        .unwrap();
-    assert_eq!(titles(&find(&s.w, s.eve, "kanarienvogel").await).len(), 1);
-    sqlx::query("INSERT INTO wiki_restrictions (page_id, kind, user_id) VALUES ($1, 'view', $2)")
-        .bind(page)
-        .bind(s.alice)
-        .execute(&s.w.db)
-        .await
-        .unwrap();
-    assert!(hits(&find(&s.w, s.eve, "kanarienvogel").await).is_empty());
-    index(&s.w).await;
-    assert!(hits(&find(&s.w, s.eve, "kanarienvogel").await).is_empty());
-    assert_eq!(titles(&find(&s.w, s.alice, "kanarienvogel").await).len(), 1);
 }
 
 #[sqlx::test]
@@ -192,29 +142,5 @@ async fn shared_calendars_show_public_events_only(db: PgPool) {
         )
         .await
         .unwrap();
-    assert!(hits(&find(&s.w, s.eve, CANARY).await).is_empty());
-}
-
-#[sqlx::test]
-async fn project_members_see_issues_and_others_do_not(db: PgPool) {
-    let s = scene(db).await;
-    let project: i64 = sqlx::query_scalar("SELECT id FROM projects WHERE key = 'ZEB'")
-        .fetch_one(&s.w.db)
-        .await
-        .unwrap();
-    s.w.cloud
-        .projects
-        .set_member(
-            s.alice,
-            project,
-            Some(s.bob),
-            None,
-            acloud_core::projects::model::Role::Member,
-        )
-        .await
-        .unwrap();
-    let found = find(&s.w, s.bob, CANARY).await;
-    assert_eq!(found.groups.len(), 1);
-    assert_eq!(found.groups[0].kind.name(), "issue");
     assert!(hits(&find(&s.w, s.eve, CANARY).await).is_empty());
 }

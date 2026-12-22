@@ -17,7 +17,7 @@ import { useSubscription } from '@/ui/hooks/useSubscription'
 import { later } from '@/ui/timers'
 import { useCollab } from '@/features/collab/light'
 import { ShareDialog } from '@/features/share'
-import { BarEnd, CompanionRail, InstanceMark, SuiteBarControls, TopBar } from '@/features/shell/light'
+import { BarEnd, Assistant, InstanceMark, SuiteBarControls, TopBar } from '@/features/shell/light'
 import { SaveController } from '../port/SaveController'
 import { VersionsDialog } from '../shell/VersionsDialog'
 import { returnPath } from './returnPath'
@@ -154,7 +154,7 @@ function Ready({ editor, session, extra, generation, onReopen }: { editor: Offic
         <div className="min-h-0 min-w-0 flex-1">
           <EditorHost session={session} adapter={profileOf(editor).adapter} readOnly={readOnly} label={editor.file.name} labels={labels} collab={live} paletteOpen={palette} onPaletteOpenChange={setPalette} remotes={marksOf(collab.roster, you)} />
         </div>
-        <CompanionRail />
+        <Assistant />
       </div>
       {ui.presenting ? <SlideShow session={session} onExit={() => patch({ presenting: false })} /> : null}
       {dialog === 'share' ? <ShareDialog entry={editor.file} onClose={() => setDialog(null)} /> : null}

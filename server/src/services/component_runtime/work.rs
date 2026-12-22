@@ -163,10 +163,8 @@ impl Engine {
         if total >= AT_ONCE || self.retiring.is_closed() {
             return Ok(None);
         }
-        let switched_off = self.cloud.instance.read().await?.disabled_apps;
         let claim = Claim {
             now: now_micros(),
-            switched_off: &switched_off,
             running: &running,
             per_plugin: AT_ONCE_PER_PLUGIN,
             limit: 1,

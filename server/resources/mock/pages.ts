@@ -1,7 +1,6 @@
 import { iamProps } from './iam.ts'
 import { searchProps } from './search.ts'
 import { folderView, rootOf, roleOf, toEntry, ancestors, visibleTo } from './entries.ts'
-import { calendarPage } from './calendar.ts'
 import { homeOf as suiteHome } from './home.ts'
 import { createStore, nodeSize, type Node, type Store, type User } from './store.ts'
 
@@ -119,9 +118,7 @@ export function resolvePage(store: Store, session: Session, path: string, query:
     if (!node || !node.isDir || roleOf(store, user, node) === null) return { status: 404, message: 'Not found' }
     return { component: 'files/Folder', props: { view: folderView(store, user, node, null) } }
   }
-  if (path === '/calendar') return calendarPage()
   if (path === '/home') return { component: 'home/Home', props: { home: suiteHome(store, user, query.get('state') ?? 'day', Date.now()) } }
-  if (path === '/meet') return { component: 'meet/Landing', props: { meet: { rooms: [{ code: 'abc-defg-hij', title: 'Sprint planning', lobby: true, chat: true, host: true, eventUid: null, link: '/meet/abc-defg-hij', createdAt: Math.floor(Date.now() / 1000) - 3600 }, { code: 'klm-nopq-rst', title: '', lobby: true, chat: true, host: true, eventUid: null, link: '/meet/klm-nopq-rst', createdAt: Math.floor(Date.now() / 1000) - 86400 }] } } }
   if (path === '/files/home') return { component: 'files/Home', props: { home: homeOf(store, user) } }
   const kind = path.match(/^\/files\/(recent|starred|shared|trash|search)$/)
   if (kind) {

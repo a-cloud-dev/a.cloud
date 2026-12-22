@@ -1,6 +1,5 @@
 use acloud_api::{AdminAppVersionView, AdminAppView, StorePermission};
 use acloud_core::Cloud;
-use acloud_core::instance::InstanceChange;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
     InstalledPlugin,
@@ -12,7 +11,6 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_component_views as component_views;
-use crate::http::handlers::admin_store_views::suite_apps;
 use crate::http::handlers::store_install::{
     EdgeInput, PermissionInput, permission_set, same_edges,
 };
@@ -51,22 +49,17 @@ pub async fn show(
     let entry = found
         .apps
         .iter()
-        .find(|app| app.id == id && (app.installed.is_some() || app.builtin.is_some()))
+        .find(|app| app.id == id && app.installed.is_some())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let card = views::card(entry, &found.language);
-    let record = match entry.builtin {
-        Some(_) => None,
-        None => Some(installed(&cloud, &id).await?),
-    };
+    let record = installed(&cloud, &id).await?;
     let versions = versions(&cloud, &id, &found.language).await?;
     let subscriptions = events::installed(&cloud, &id, &found.language).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
-        installed_version: record
-            .as_ref()
-            .map_or_else(|| card.version.clone(), |found| found.version.clone()),
+        installed_version: record.version.clone(),
         card,
-        permissions: views::described(permissions_of(entry, record.as_ref()), &found.language),
+        permissions: views::described(permissions_of(entry, &record), &found.language),
         subscriptions,
         versions,
         revision: cloud
@@ -77,8 +70,8 @@ pub async fn show(
     Ok(inertia::render("admin/App", props! { app }))
 }
 
-fn permissions_of(entry: &App, record: Option<&InstalledPlugin>) -> Vec<StorePermission> {
-    match record.and_then(catalog::manifest_of) {
+fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {
+    match catalog::manifest_of(record) {
         Some(manifest) => views::declared(&manifest).into_iter().collect(),
         None => views::app_permissions(entry),
     }
@@ -143,9 +136,7 @@ pub async fn set_enabled(
     cloud: Inject<Cloud>,
     Valid(input): Valid<EnabledInput>,
 ) -> Result<Redirect> {
-    if suite_apps().any(|suite| suite.id == id) {
-        set_suite_app(&cloud, operator.user.id, &id, input.enabled).await?;
-    } else if input.enabled {
+    if input.enabled {
         cloud
             .plugins
             .turn_component_on(&id, Some(operator.user.id))
@@ -177,26 +168,6 @@ pub async fn remove(
             other => component_views::runtime_failure(other.into()),
         })?;
     Ok(Redirect::to("/store?section=installed"))
-}
-
-async fn set_suite_app(cloud: &Cloud, actor: i64, id: &str, is_enabled: bool) -> Result<()> {
-    let current = cloud.instance.read().await?;
-    let mut disabled = current.disabled_apps;
-    disabled.retain(|entry| entry != id);
-    if !is_enabled {
-        disabled.push(id.to_owned());
-    }
-    let change = InstanceChange {
-        name: current.name,
-        language: current.language,
-        start_page: current.start_page,
-        disabled_apps: disabled,
-        links_enabled: current.links_enabled,
-        link_expiry_days: current.link_expiry_days,
-        link_password_required: current.link_password_required,
-    };
-    cloud.instance.update(actor, &change).await?;
-    Ok(())
 }
 
 pub(crate) async fn set_version(

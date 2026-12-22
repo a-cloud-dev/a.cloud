@@ -93,27 +93,6 @@ impl Worker {
         write_atomic(&self.path(key, suffix), bytes).await
     }
 
-    pub async fn memo<E: From<Busy> + From<std::io::Error>>(
-        &self,
-        user_id: i64,
-        key: &str,
-        suffix: &str,
-        make: impl AsyncFnOnce() -> Result<Vec<u8>, E>,
-    ) -> Result<Vec<u8>, E> {
-        if let Some(known) = self.read(key, suffix).await {
-            return Ok(known);
-        }
-        let turn = self.turn(&format!("{key}.{suffix}"));
-        let _alone = turn.lock().await;
-        if let Some(known) = self.read(key, suffix).await {
-            return Ok(known);
-        }
-        let _slot = self.slot(user_id).await?;
-        let made = make().await?;
-        self.write(key, suffix, &made).await?;
-        Ok(made)
-    }
-
     pub async fn sweep(&self, keeps: impl Fn(&str) -> bool) -> u64 {
         let mut removed = 0;
         let mut kept: Vec<Cached> = Vec::new();

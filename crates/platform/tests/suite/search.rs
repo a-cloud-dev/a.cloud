@@ -108,7 +108,6 @@ async fn claim_sources(env: &Env) -> Vec<Delivery> {
     let running = BTreeMap::new();
     let claim = Claim {
         running: &running,
-        switched_off: &[],
         now: now_micros(),
         per_plugin: 100,
         limit: 100,

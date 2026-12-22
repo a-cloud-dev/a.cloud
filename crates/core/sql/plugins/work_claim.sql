@@ -6,11 +6,10 @@ WITH due AS (
     JOIN plugin_component_scopes s ON s.scope = w.scope
     JOIN plugin_component_live_members m
         ON m.scope = s.scope AND m.generation = s.active_generation AND m.plugin_id = w.plugin_id
-    LEFT JOIN unnest($6::text[], $7::bigint[]) AS busy (plugin_id, running)
+    LEFT JOIN unnest($5::text[], $6::bigint[]) AS busy (plugin_id, running)
         ON busy.plugin_id = w.plugin_id
     WHERE w.scope = $1 AND w.kind IN ('event', 'job', 'source') AND w.failed_at IS NULL
       AND w.run_at <= $2 AND (w.claimed_until IS NULL OR w.claimed_until < $2)
-      AND w.plugin_id <> ALL($4)
       AND (w.kind <> 'event' OR EXISTS (
           SELECT 1 FROM plugin_component_subscriptions a
           WHERE (a.scope, a.consumer, a.consumer_digest, a.source, a.name)
@@ -18,7 +17,7 @@ WITH due AS (
 ),
 chosen AS (
     SELECT id FROM plugin_work
-    WHERE id IN (SELECT id FROM due WHERE place <= $8 ORDER BY run_at, id LIMIT $5)
+    WHERE id IN (SELECT id FROM due WHERE place <= $7 ORDER BY run_at, id LIMIT $4)
       AND (claimed_until IS NULL OR claimed_until < $2)
     FOR UPDATE SKIP LOCKED
 )

@@ -6,7 +6,7 @@ use crate::chat_common as chat;
 use crate::kit::*;
 
 #[sqlx::test]
-async fn issue_and_file_hits_name_where_to_open_them(db: PgPool) {
+async fn file_hits_name_where_to_open_them(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let root = root_id(&w, alice).await;
@@ -15,19 +15,9 @@ async fn issue_and_file_hits_name_where_to_open_them(db: PgPool) {
         .await
         .node
         .id;
-    let project = project(&w, alice, "TGT").await;
-    issue(&w, alice, project, "targetword issue", "details").await;
     index(&w).await;
     let answer = find(&w, alice, "targetword").await;
     let found = hits(&answer);
-    let issue_hit = found.iter().find(|h| h.kind.name() == "issue").unwrap();
-    assert_eq!(
-        issue_hit.target,
-        Target::Issue {
-            project_key: "TGT".to_owned(),
-            key: "TGT-1".to_owned()
-        }
-    );
     let file_hit = found.iter().find(|h| h.kind.name() == "file").unwrap();
     assert_eq!(file_hit.id, note);
     assert_eq!(

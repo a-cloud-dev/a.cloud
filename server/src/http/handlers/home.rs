@@ -1,18 +1,10 @@
 use acloud_core::Cloud;
 use acloud_core::home::Reader;
-use acloud_matrix::Matrix;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::support::{Account, home_views, places, suite};
-
-const ISSUES: usize = 6;
-
-#[laravel::query]
-pub struct Zone {
-    tz: Option<String>,
-}
+use crate::support::{Account, home_views, places};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -24,85 +16,22 @@ pub struct StartPage {
 
 pub async fn show(
     Authenticated(account): Authenticated<Account>,
-    Query(zone): Query<Zone>,
     cloud: Inject<Cloud>,
-    matrix: Inject<Matrix>,
 ) -> Result<Page> {
     let user = &account.user;
-    let stored = cloud.profiles.time_zone(user.id).await.unwrap_or_default();
-    let time_zone = if stored.is_empty() {
-        zone.tz.as_deref()
-    } else {
-        Some(stored.as_str())
-    };
-    let (parts, work) = tokio::join!(
-        cloud.home.read(Reader {
+    let parts = cloud
+        .home
+        .read(Reader {
             id: user.id,
             is_admin: user.is_admin,
-            time_zone,
-        }),
-        cloud.projects.work(user.id),
-    );
+        })
+        .await;
     let mut home = home_views::home(parts, user.start_page.clone());
     if let Some(recent) = home.recent.as_mut() {
         places::fill(&cloud, user.id, recent).await;
     }
 
-    home.issues = work
-        .map(|work| {
-            work.assigned
-                .into_iter()
-                .take(ISSUES)
-                .map(home_views::issue)
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let user_id = user.id;
-    let mail_cloud = cloud.clone();
-    let mail = inertia::defer(
-        async move || -> laravel::Result<Option<acloud_api::HomeMail>> {
-            Ok(suite::home_mail(&mail_cloud, user_id).await)
-        },
-    );
-    let chat_matrix = matrix.clone();
-    let chat = inertia::defer(
-        async move || -> laravel::Result<Option<acloud_api::HomeChat>> {
-            Ok(suite::home_chat(&chat_matrix, user_id).await)
-        },
-    );
-
-    Ok(inertia::render(
-        "home/Home",
-        props! { home, mail => mail, chat => chat },
-    ))
-}
-
-pub async fn companion(
-    Authenticated(account): Authenticated<Account>,
-    Query(zone): Query<Zone>,
-    cloud: Inject<Cloud>,
-) -> Result<Json<acloud_api::CompanionView>> {
-    let user = &account.user;
-    let stored = cloud.profiles.time_zone(user.id).await.unwrap_or_default();
-    let time_zone = if stored.is_empty() {
-        zone.tz.as_deref()
-    } else {
-        Some(stored.as_str())
-    };
-    let (events, assigned) = tokio::join!(
-        cloud.home.today_events(Reader {
-            id: user.id,
-            is_admin: user.is_admin,
-            time_zone,
-        }),
-        cloud.projects.assigned_issues(user.id, ISSUES as i64),
-    );
-    let events = events.ok().map(home_views::events);
-    let issues = assigned
-        .map(|items| items.into_iter().map(home_views::issue).collect())
-        .unwrap_or_default();
-    Ok(Json(acloud_api::CompanionView { events, issues }))
+    Ok(inertia::render("home/Home", props! { home }))
 }
 
 #[laravel::auth::page(home)]

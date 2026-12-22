@@ -33,7 +33,7 @@ Phones and desktop programs sync with a protocol server, not with an app. What s
 | WebDAV, CalDAV, CardDAV | In the core, because they share storage and rights with files. Requests, collections, objects, sync tokens, sharing of collections, scheduling between accounts | Calendar and Contacts: pages, views, feeds, reminders, import and export |
 | IMAP, SMTP | Mail service. Connections, mailboxes, delivery, submission, rules that run at delivery, domains and keys | Mail: pages, reading, writing, settings of rules |
 | Matrix, call signalling | Matrix service. The whole Matrix server with rooms and events, media tokens | Chat and Calls: pages, bell texts, meetings, guest lobby |
-| Office, PDF, TeX | Sandboxed child processes | Editors and document workflows |
+| Office, PDF | Sandboxed child processes | Editors and document workflows |
 
 - No plugin is on the path of a protocol request. A client syncs as fast as today, and it keeps syncing while an app is off, being updated or not installed.
 - The store is the truth. A plugin writes through the port first and then its own tables. It learns of changes from durable events and repairs what it missed.
@@ -54,18 +54,15 @@ An earlier version of this page gave the data to the plugins. That would have pu
 - Without the service its port answers `unavailable`, and everything else works.
 - Transactions do not span core and service. A plugin writes through the port first and repairs from events.
 
-The mail server and the Matrix server leave the core together with the apps Mail and Chat. Until then they stay where they are, and the ports hide the difference. Whether calendar and contacts sync follow is decided after that, with measurements.
+The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. Whether calendar and contacts sync follow is decided after that, with measurements.
 
 ## Leaves
 
 | App | Today |
 | --- | --- |
-| Projects, Wiki | Source already in the plugins repository, still compiled into the core |
-| Calendar, Contacts | `crates/core`, `server` |
-| Chat, Calls and Meet | `server`, `server/resources`, `crates/core/src/calls` |
-| Mail | `crates/mail/src/web`, `server`, `server/resources` |
+| Projects, Wiki, Calendar, Contacts, Chat, Meet, Mail | Built-in pages and their code are removed; the protocol servers and their data stay. The apps come back as plugins |
 | Drive interface, home page widgets, AI panel | `server`, `server/resources` |
-| Editors for documents, sheets, slides, PDF and TeX | `crates/editor`, `server`, `server/resources` |
+| Editors for documents, sheets, slides, PDF | `crates/editor`, `server`, `server/resources` |
 
 ## Rules
 
@@ -79,6 +76,4 @@ The mail server and the Matrix server leave the core together with the apps Mail
 
 ## Order
 
-Projects, Wiki, Contacts, Calendar, Chat with Calls and the Matrix service, Mail with the mail service, Drive interface with home and AI panel, the editors.
-
-The TeX editor is missing until it is ported; the server compile and the TeX project APIs stay.
+The plugins for Projects, Wiki, Contacts, Calendar, Chat with Calls and Mail, then the Drive interface with home and AI panel, then the editors.

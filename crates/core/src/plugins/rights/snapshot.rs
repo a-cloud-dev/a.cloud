@@ -4,7 +4,6 @@ use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::access::{ZoneSnapshot, load_zones};
 use crate::error::Result;
-use crate::instance::{APPS_OFF, switched_off};
 use crate::transactions::begin_snapshot;
 
 use super::super::components::ComponentHop;
@@ -19,7 +18,6 @@ pub(super) enum Accounts {
 
 #[derive(Clone, Copy, FromRow)]
 pub(super) struct Account {
-    pub(super) is_admin: bool,
     pub(super) is_disabled: bool,
 }
 
@@ -33,7 +31,6 @@ pub(super) struct Snapshot {
     pub(super) revision: i64,
     pub(super) scopes: HashMap<String, HashMap<i64, Generation>>,
     pub(super) zones: ZoneSnapshot,
-    pub(super) disabled_apps: Vec<String>,
     pub(super) accounts: HashMap<i64, Account>,
 }
 
@@ -62,17 +59,12 @@ impl Snapshot {
             .await?;
         let scopes = load_scopes(&mut tx).await?;
         let zones = load_zones(&mut tx).await?;
-        let apps: Option<String> = sqlx::query_scalar("SELECT value FROM settings WHERE key = $1")
-            .bind(APPS_OFF)
-            .fetch_optional(&mut *tx)
-            .await?;
         let accounts = load_accounts(&mut tx, accounts).await?;
         tx.commit().await?;
         Ok(Self {
             revision,
             scopes,
             zones,
-            disabled_apps: switched_off(apps.as_deref().unwrap_or_default()),
             accounts,
         })
     }
@@ -123,7 +115,7 @@ async fn load_accounts(tx: &mut PgConnection, wanted: Accounts) -> Result<HashMa
         Accounts::One(id) => (false, id),
     };
     let rows: Vec<AccountRow> =
-        sqlx::query_as("SELECT id, is_admin, is_disabled FROM users WHERE $1 OR id = $2")
+        sqlx::query_as("SELECT id, is_disabled FROM users WHERE $1 OR id = $2")
             .bind(all)
             .bind(one)
             .fetch_all(tx)

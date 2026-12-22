@@ -14,15 +14,15 @@ import { translatorFor } from '@/i18n'
 const CATALOGUE: IamCatalogueView = {
   actions: [
     { id: 'files.share.link', app: 'site', area: 'Files', summary: 'Create links that anyone with the address can open', grantable: true },
-    { id: 'wiki.page.restrict', app: 'wiki', area: 'Wiki', summary: 'Restrict who may view or edit a page', grantable: true },
+    { id: 'files.node.share', app: 'files', area: 'Files', summary: 'Share a file or folder with others', grantable: true },
   ],
   apps: [
     { app: 'site', label: 'Site', resourceKinds: ['system'], roles: [{ name: 'user', level: 1, summary: 'A normal account.', actions: ['files.share.link'] }] },
-    { app: 'wiki', label: 'Wiki', resourceKinds: ['space'], roles: [{ name: 'admin', level: 4, summary: 'Manages the space.', actions: ['wiki.page.restrict'] }] },
+    { app: 'files', label: 'Files', resourceKinds: ['node'], roles: [{ name: 'full', level: 3, summary: 'Everything.', actions: ['files.node.share'] }] },
   ],
 }
 
-const BUILT_IN: IamRuleView = { id: 1, name: 'Only space admins may restrict pages', description: '', effect: 'deny', actions: ['wiki.page.restrict'], principal: null, scope: null, condition: 'role_below', conditionRole: 'admin', enabled: true, builtIn: true, builtinKey: 'wiki.restrict-admins-only', createdAt: 1, updatedAt: 1 }
+const BUILT_IN: IamRuleView = { id: 1, name: 'Only full access may share', description: '', effect: 'deny', actions: ['files.node.share'], principal: null, scope: null, condition: 'role_below', conditionRole: 'full', enabled: true, builtIn: true, builtinKey: 'files.share-full-only', createdAt: 1, updatedAt: 1 }
 const GUESTS: IamRuleView = { id: 2, name: 'No links for guests', description: 'Guests stay inside', effect: 'deny', actions: ['files.share.link'], principal: { kind: 'group', id: 7 }, scope: null, condition: 'always', conditionRole: null, enabled: false, builtIn: false, builtinKey: null, createdAt: 1, updatedAt: 1 }
 
 const DATA: Data = {
@@ -63,11 +63,11 @@ test('the permissions page explains roles, lists the rules, and answers can-do a
 
   const roles = renderToStaticMarkup(<RolesPanel catalogue={CATALOGUE} />)
   expect(roles).toContain('How access is decided')
-  expect(roles).toContain('Everything in the space, including its grants')
-  expect(roles).toContain('Restrict who may view or edit a page')
+  expect(roles).toContain('Everything including sharing')
+  expect(roles).toContain('Share a file or folder with others')
 
   const rules = renderToStaticMarkup(<RulesPanel data={DATA} highlight={null} />)
-  expect(rules).toContain('Only space admins may restrict pages')
+  expect(rules).toContain('Only full access may share')
   expect(rules).toContain('Built-in')
   expect(rules).toContain('Guests')
   expect(rules.match(/role="switch"/g)).toHaveLength(2)

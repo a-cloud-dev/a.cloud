@@ -113,12 +113,10 @@ const BARREL_EDGES = {
   auth: ['sso'],
   files: ['share', 'upload', 'viewer'],
   office: ['share'],
-  projects: ['richtext'],
   public: ['viewer'],
   security: ['account'],
   sessions: ['account'],
   sso: ['account', 'admin'],
-  wiki: ['richtext'],
 }
 const barrelRegex = (allowed) => `^@/features/${allowed.length ? `(?!(${allowed.join('|')})$)` : ''}[a-z]+$`
 const barrelBan = (allowed) => ({

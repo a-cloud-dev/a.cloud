@@ -7,7 +7,7 @@ use crate::secret::unix_now;
 use crate::{Error, Result};
 
 const MAX_LIST: i64 = 100;
-pub const NOTIFYING_APPS: [&str; 6] = ["files", "wiki", "mail", "chat", "calendar", "projects"];
+pub const NOTIFYING_APPS: [&str; 4] = ["files", "mail", "chat", "calendar"];
 
 #[derive(Clone, Debug)]
 pub struct NewNotification<'a> {
@@ -67,12 +67,7 @@ impl Notifications {
     }
 
     pub async fn silenced_apps(&self, user_id: i64) -> Result<Vec<String>> {
-        let (mut silenced, off) = tokio::try_join!(
-            self.muted_apps(user_id),
-            crate::instance::switched_off_apps(&self.db)
-        )?;
-        silenced.extend(off);
-        Ok(silenced)
+        self.muted_apps(user_id).await
     }
 
     async fn muted_apps(&self, user_id: i64) -> Result<Vec<String>> {

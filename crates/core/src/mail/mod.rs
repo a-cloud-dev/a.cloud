@@ -22,7 +22,6 @@ mod relay;
 mod rules;
 mod search;
 mod sequence;
-mod settings;
 mod sts;
 mod summary;
 mod threads;

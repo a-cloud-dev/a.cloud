@@ -1,10 +1,14 @@
 use acloud_core::Cloud;
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_runtime::Caller;
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
-use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
-use crate::http::middleware::zone;
-use crate::support::{Account, notification_feed, suite, views};
+use crate::config::{CloudConfig, ClusterConfig};
+use crate::http::handlers::plugin_api::caller;
+use crate::http::middleware::zone::{self, ResolvedZone};
+use crate::services::component_runtime::ComponentRuntime;
+use crate::support::{Account, notification_feed, plugin_page, views};
 
 pub struct HandleInertiaRequests;
 
@@ -14,7 +18,6 @@ impl inertia::Middleware for HandleInertiaRequests {
             .section::<CloudConfig>()
             .product_name
             .clone();
-        let calls = laravel::config().section::<CallsConfig>().enabled();
         let account: Option<Account> = request.user().await?;
         let cloud = laravel::resolve::<Cloud>().await?;
         let signed_in = account.as_ref().map(|account| account.user.id);
@@ -23,15 +26,6 @@ impl inertia::Middleware for HandleInertiaRequests {
             async move || -> laravel::Result<Option<acloud_api::NotificationFeed>> {
                 match signed_in {
                     Some(user_id) => Ok(Some(notification_feed::feed(&feed_cloud, user_id).await?)),
-                    None => Ok(None),
-                }
-            },
-        );
-        let badges_cloud = cloud.clone();
-        let badges = inertia::defer(
-            async move || -> laravel::Result<Option<acloud_api::SuiteBadges>> {
-                match signed_in {
-                    Some(user_id) => Ok(Some(suite::badges(&badges_cloud, user_id).await)),
                     None => Ok(None),
                 }
             },
@@ -48,6 +42,12 @@ impl inertia::Middleware for HandleInertiaRequests {
                 }
             },
         );
+        let zone = resolved_zone(request, &cloud).await?;
+        let access = zone::access_context_view(&zone.snapshot, &zone.trust);
+        let caller = account.as_ref().map(|account| caller(account, &zone));
+        let apps_cloud = cloud.clone();
+        let plugin_apps =
+            inertia::lazy(async move || plugin_apps(&apps_cloud, caller.clone()).await);
         let me_cloud = cloud.clone();
         let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
             let Some(account) = account else {
@@ -64,12 +64,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         });
 
         let ai_enabled = crate::ai::settings::load(&cloud).await.enabled;
-        let access = access_context(request, &cloud).await?;
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
         Ok(
-            props! { product, calls, aiEnabled => ai_enabled, access => access, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, badges => badges, preferences => preferences },
+            props! { product, aiEnabled => ai_enabled, access => access, pluginApps => plugin_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences },
         )
     }
 
@@ -82,17 +81,45 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-async fn access_context(
-    request: &Request,
+async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<ResolvedZone> {
+    if let Some(resolved) = request.extension::<ResolvedZone>() {
+        return Ok(resolved.clone());
+    }
+    let cluster = laravel::config().section::<ClusterConfig>().clone();
+    let (snapshot, trust) = zone::resolve_request_trust(request, cloud, &cluster).await?;
+    Ok(ResolvedZone { snapshot, trust })
+}
+
+async fn plugin_apps(
     cloud: &Cloud,
-) -> laravel::Result<acloud_api::AccessContextView> {
-    let (snapshot, trust) = if let Some(resolved) = request.extension::<zone::ResolvedZone>() {
-        (resolved.snapshot.clone(), resolved.trust.clone())
-    } else {
-        let cluster = laravel::config().section::<ClusterConfig>().clone();
-        zone::resolve_request_trust(request, cloud, &cluster).await?
+    caller: Option<Caller>,
+) -> laravel::Result<Vec<acloud_api::PluginApp>> {
+    let Some(caller) = caller else {
+        return Ok(Vec::new());
     };
-    Ok(zone::access_context_view(&snapshot, &trust))
+    let pages = cloud
+        .plugins
+        .live_component_pages(DEFAULT_COMPONENT_SCOPE)
+        .await
+        .map_err(|error| laravel::Error::new(500, error))?;
+    if pages.is_empty() {
+        return Ok(Vec::new());
+    }
+    let runtime = laravel::resolve::<ComponentRuntime>().await?;
+    let flight = match runtime.flight().await {
+        Ok(flight) => flight,
+        Err(error) => {
+            tracing::error!(?error, "the plugins are missing from the launcher");
+            return Ok(Vec::new());
+        }
+    };
+    let mut apps = Vec::new();
+    for page in pages {
+        if flight.may_open(&caller, &page).await {
+            apps.extend(plugin_page::app(page));
+        }
+    }
+    Ok(apps)
 }
 
 async fn instance_info(cloud: &Cloud) -> laravel::Result<acloud_api::InstanceInfo> {
@@ -106,6 +133,5 @@ async fn instance_info(cloud: &Cloud) -> laravel::Result<acloud_api::InstanceInf
         name: found.name,
         language: found.language,
         logo_version: found.logo_version,
-        disabled_apps: found.disabled_apps,
     })
 }

@@ -71,13 +71,8 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
 fn hit_href(kind: Kind, id: i64, path: &str) -> String {
     match kind {
         Kind::File => format!("/files?select={id}"),
-        Kind::Wiki => format!("/wiki/pages/{id}"),
-        Kind::Issue => "/projects".to_owned(),
-        Kind::Mail => "/mail".to_owned(),
-        Kind::Chat => format!("/chat/hit/{id}"),
-        Kind::Event => "/calendar".to_owned(),
-        Kind::Contact | Kind::Person => "/contacts".to_owned(),
         Kind::Plugin => path.to_owned(),
+        _ => "/search/results".to_owned(),
     }
 }
 

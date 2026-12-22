@@ -7,16 +7,10 @@ export function draftOf(settings: InstanceSettingsView): Draft {
     name: settings.name,
     language: settings.language,
     startPage: settings.startPage,
-    disabledApps: settings.disabledApps,
     linksEnabled: settings.linksEnabled,
     linkExpiryDays: settings.linkExpiryDays,
     linkPasswordRequired: settings.linkPasswordRequired,
   }
-}
-
-export function toggled(apps: string[], app: string, on: boolean): string[] {
-  const rest = apps.filter((name) => name !== app)
-  return on ? rest : [...rest, app].sort()
 }
 
 export function isDirty(draft: Draft, saved: InstanceSettingsView): boolean {

@@ -372,6 +372,8 @@ Generated: ACL rights `l r s w i p k x t e a` (RFC 4314) x commands `LIST LSUB S
 
 ## 10. Web mailer (web-html)
 
+There is no web mailer today. These are requirements for the mail plugin.
+
 The message body is hostile HTML. The web mailer is an Inertia page in our component system, so the policy is mostly about how the body is displayed.
 
 - **WH-10** sanitise on the server with an allowlist sanitiser (a maintained crate such as `ammonia`, version pinned, configuration reviewed), not a denylist: remove `script`, `style` (or keep only through our own safe subset), `iframe`, `frame`, `object`, `embed`, `applet`, `form`, `input`, `button`, `meta`, `link`, `base`, `svg`, `math`, `template`, `audio`, `video`, `source`, `track`, `portal`, event-handler attributes, `srcdoc`, `formaction`, `xlink:href`, `javascript:`, `vbscript:`, `data:` (except `data:image/png|jpeg|gif|webp` after the user allows images), `<a target>` forced to `_blank` with `rel="noopener noreferrer nofollow"`. Test with the OWASP XSS filter evasion corpus (public, CC-licensed; source noted in the test data README), mutation XSS payloads (`<noscript><p title="</noscript><img src=x onerror=...>">`, `<math><mtext><table><mglyph><style><!--</style><img ...>`), unclosed tags, nested forms, UTF-7 and charset sniffing tricks (`+ADw-script+AD4-`), `<a href="  javascript:...">` with leading whitespace, control characters and entities in the scheme, and 1 MB of nested `<div>` (depth bound to 256, output truncated with a notice).

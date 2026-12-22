@@ -40,7 +40,7 @@ async fn a_trashed_file_is_hidden_before_the_index_catches_up(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn a_removed_group_member_and_a_removed_project_member_lose_access_at_once(db: PgPool) {
+async fn a_removed_group_member_loses_access_at_once(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let bob = user(&w, "bob").await;

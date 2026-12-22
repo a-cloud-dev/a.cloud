@@ -13,13 +13,6 @@ Copyright (c) 2021 Mechiel Lukkien. Only the cases (commands and expected verdic
 were taken, rewritten against our own test client; no mox source file is part of this
 repository. Source files and commit: see the section "Ported from mox" in docs/mail.md.
 
-crates/office/fonts: Liberation Sans Regular and Bold, version 2.1.5 (https://github.com/liberationfonts/liberation-fonts), SIL Open Font License 1.1, Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation, digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine. The files are embedded unchanged in the binary and written into PDF exports as subsets. The licence text is crates/office/fonts/OFL.txt.
-
-crates/mail: depends on mailcraft-html (https://github.com/UCSLabs/mailcraft, crate crates/html),
-commit b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761, licensed under MIT OR Apache-2.0, with its
-dependencies mailcraft-link and mailcraft-names from the same repository and commit. It turns
-HTML mail into display blocks; it is used as a pinned dependency, not copied.
-
 crates/engines: depends, unmodified, on the ArtCraft engines and the shared craft-libs, dual licensed
 under the MIT License or the Apache License, Version 2.0, Copyright (c) 2026 ArtCraft Team and
 contributors, as stated in the LICENSE-MIT, LICENSE-APACHE and NOTICE files of each repository. We use

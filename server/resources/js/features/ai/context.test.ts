@@ -18,15 +18,8 @@ describe('detectAiContext', () => {
     })
   })
 
-  test('extracts active Chat room and Mail thread metadata', () => {
-    const chatCtx = detectAiContext('/chat/!r1:local', { chat: { room: { id: '!r1:local', name: 'Produkt & Design' } } })
-    expect(chatCtx.app).toBe('chat')
-    expect(chatCtx.roomId).toBe('!r1:local')
-    expect(chatCtx.title).toBe('Produkt & Design')
-
-    const mailCtx = detectAiContext('/mail', { thread: { threadId: 501, subject: 'Freigabe Q2' } })
-    expect(mailCtx.app).toBe('mail')
-    expect(mailCtx.threadId).toBe(501)
-    expect(mailCtx.title).toBe('Freigabe Q2')
+  test('falls back to home outside files and documents', () => {
+    expect(detectAiContext('/account', {}).app).toBe('home')
+    expect(detectAiContext('/files/folders/4', {}).app).toBe('files')
   })
 })

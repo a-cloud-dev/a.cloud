@@ -59,7 +59,6 @@ pub enum Work {
 #[derive(Debug, Clone, Copy)]
 pub struct Claim<'a> {
     pub now: i64,
-    pub switched_off: &'a [String],
     pub running: &'a BTreeMap<String, i64>,
     pub per_plugin: i64,
     pub limit: i64,
@@ -205,7 +204,6 @@ impl Capabilities {
             .bind(scope)
             .bind(claim.now)
             .bind(claim.now + LEASE * MICROS)
-            .bind(claim.switched_off)
             .bind(claim.limit)
             .bind(plugins)
             .bind(running)

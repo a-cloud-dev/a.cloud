@@ -1,6 +1,6 @@
 # PDF on the pdfcraft engine: what exists and what the adapter needs
 
-Status: stopped by the change of course to one editing architecture (the pdfcraft engine behind `crates/editor`). No web UI and no server routes for PDF exist. What survives is the sandboxed server side.
+Status: stopped by the change of course to one editing architecture (the pdfcraft engine behind `crates/editor`). PDF files open in the browser through the pdfcraft adapter of that architecture (`features/office/engine/adapters/pdf`). This page records the sandboxed server worker built before the change; the viewer tools described under "Not done" are about that worker.
 
 ## Built
 

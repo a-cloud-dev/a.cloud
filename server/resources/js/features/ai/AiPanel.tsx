@@ -17,15 +17,12 @@ import { aiReducer, INITIAL_AI_STATE, type Entry } from './state'
 
 function suggestionsFor(context: AiContext, t: ReturnType<typeof useT>): string[] {
   if (context.app === 'office' && context.fileKind === 'presentation') {
-    return [t('shell.ai.suggest.pptx'), t('shell.ai.suggest.preview'), t('shell.ai.suggest.today')]
+    return [t('shell.ai.suggest.pptx'), t('shell.ai.suggest.preview'), t('shell.ai.suggest.files')]
   }
   if (context.app === 'office') {
-    return [t('shell.ai.suggest.doc'), t('shell.ai.suggest.today')]
+    return [t('shell.ai.suggest.doc'), t('shell.ai.suggest.files')]
   }
-  if (context.app === 'mail') {
-    return [t('shell.ai.suggest.mail'), t('shell.ai.suggest.today')]
-  }
-  return [t('shell.ai.suggest.today'), t('shell.ai.suggest.mail')]
+  return [t('shell.ai.suggest.files')]
 }
 
 function PendingCard({

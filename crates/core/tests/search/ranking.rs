@@ -6,7 +6,6 @@ use crate::kit::*;
 async fn corpus(db: PgPool) -> (World, i64) {
     let w = world(db);
     let alice = user(&w, "alice").await;
-    let space = wiki_space(&w, alice, "DOC").await;
     for (title, body) in [
         (
             "Rechnungen 2026",
@@ -33,7 +32,7 @@ async fn corpus(db: PgPool) -> (World, i64) {
             "Das Treffen mit Herrn Müller war produktiv.",
         ),
     ] {
-        wiki_page(&w, alice, space.id, title, body).await;
+        page(&w, alice, title, body).await;
     }
     index(&w).await;
     (w, alice)

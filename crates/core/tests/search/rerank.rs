@@ -27,23 +27,8 @@ impl Reranker for Prefers {
 async fn corpus(db: PgPool) -> (World, i64) {
     let w = world(db);
     let alice = user(&w, "alice").await;
-    let space = wiki_space(&w, alice, "RR").await;
-    wiki_page(
-        &w,
-        alice,
-        space.id,
-        "Bericht Alpha",
-        "bericht quartal alpha routine",
-    )
-    .await;
-    wiki_page(
-        &w,
-        alice,
-        space.id,
-        "Bericht Beta",
-        "bericht quartal beta wichtig",
-    )
-    .await;
+    page(&w, alice, "Bericht Alpha", "bericht quartal alpha routine").await;
+    page(&w, alice, "Bericht Beta", "bericht quartal beta wichtig").await;
     index(&w).await;
     (w, alice)
 }

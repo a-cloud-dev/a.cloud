@@ -81,15 +81,8 @@ pub const LINUX_STEP: Step = Step {
     ..STEP
 };
 
-const SHARED_WITH_HOST: &str = "plugins";
-
 pub fn runs_in_container(step: &Step) -> bool {
-    step.program == "cargo"
-        || [SHARED_WITH_HOST, "plugin cli dependencies", "verify"].contains(&step.name)
-}
-
-pub fn on_host_beside_container(step: &Step) -> bool {
-    step.name == SHARED_WITH_HOST || !runs_in_container(step)
+    step.program == "cargo" || ["plugin cli dependencies", "verify"].contains(&step.name)
 }
 
 pub fn all() -> impl Iterator<Item = &'static Step> {
@@ -138,11 +131,10 @@ mod tests {
     #[test]
     fn groups_select_their_own_steps() {
         let editor = names(&[Group::Editor]);
-        assert!(editor.contains(&"editor deny") && editor.contains(&"plugins"));
+        assert!(editor.contains(&"editor deny"));
         assert!(!editor.contains(&"test") && !editor.contains(&"web install"));
         let pages = names(&[Group::Pages]);
         assert!(pages.contains(&"web install") && pages.contains(&"pages"));
-        assert!(!pages.contains(&"plugins"));
         let engines = names(&[Group::Engines]);
         assert!(engines.contains(&"wasm size") && engines.contains(&"engines pdf test"));
         assert!(names(&[Group::Wasm]).contains(&"glue pdf"));
@@ -150,11 +142,6 @@ mod tests {
 
     #[test]
     fn the_container_takes_the_rust_steps_and_the_host_keeps_web_and_wasm() {
-        let both: Vec<&str> = all()
-            .filter(|s| runs_in_container(s) && on_host_beside_container(s))
-            .map(|s| s.name)
-            .collect();
-        assert_eq!(both, ["plugins"]);
         for name in [
             "test",
             "clippy",

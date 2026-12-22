@@ -116,11 +116,6 @@ impl Editing {
             receiver: hub.sender.subscribe(),
         })
     }
-
-    pub async fn notify_permissions(&self) -> Result<()> {
-        let mut conn = self.db.acquire().await?;
-        notify(&mut conn, "m").await
-    }
 }
 
 pub async fn announce_permissions(conn: &mut PgConnection) -> Result<()> {

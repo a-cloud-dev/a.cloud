@@ -27,10 +27,6 @@ pub struct RoleDef {
 
 pub const SHARE_LINK: &str = "files.share.link";
 pub const SHARE_FEDERATED: &str = "files.share.federated";
-pub const CALL_START: &str = "calls.room.start";
-pub const CALL_JOIN: &str = "calls.room.join";
-pub const CALL_HOST: &str = "calls.room.host";
-pub const GUEST_ADMIT: &str = "calls.guest.admit";
 pub const OFFICE_VIEW: &str = "office.doc.view";
 pub const OFFICE_COMMENT: &str = "office.doc.comment";
 pub const OFFICE_EDIT: &str = "office.doc.edit";
@@ -43,16 +39,6 @@ pub const NODE_SHARE: &str = "files.node.share";
 pub const ITEMS_READ: &str = "collections.items.read";
 pub const ITEMS_WRITE: &str = "collections.items.write";
 pub const SHARING_MANAGE: &str = "collections.sharing.manage";
-pub const WIKI_VIEW: &str = "wiki.page.view";
-pub const WIKI_COMMENT: &str = "wiki.page.comment";
-pub const WIKI_EDIT: &str = "wiki.page.edit";
-pub const WIKI_RESTRICT: &str = "wiki.page.restrict";
-pub const WIKI_MANAGE: &str = "wiki.space.manage";
-pub const WIKI_MODERATE: &str = "wiki.comment.moderate";
-pub const PROJECT_MODERATE: &str = "projects.comment.moderate";
-pub const PROJECT_VIEW: &str = "projects.project.view";
-pub const PROJECT_EDIT: &str = "projects.issue.edit";
-pub const PROJECT_ADMIN: &str = "projects.project.administer";
 
 pub fn action(id: &str) -> Option<&'static ActionDef> {
     ACTIONS.iter().find(|action| action.id == id)

@@ -4,7 +4,7 @@ import { failureOf, type Failure } from './engine'
 
 const ONLY = ['engine', 'store']
 
-export type Payload = Record<string, string | number | boolean | null | { plugin: string; digest: string }[]>
+type Payload = Record<string, string | number | boolean | null | { plugin: string; digest: string }[]>
 
 export function useEngineActions() {
   const [failure, setFailure] = useState<Failure | null>(null)
