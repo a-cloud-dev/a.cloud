@@ -24,7 +24,7 @@ test('users: create, edit quota, suspend, reset password, delete', async ({ page
   await edit.getByLabel('Storage limit in GB').fill('5')
   await edit.getByLabel('Suspend account').check()
   await edit.getByRole('button', { name: 'Save' }).click()
-  await expect(userRow.getByText('Suspended').first()).toBeVisible()
+  await expect(userRow.getByText('Suspended').filter({ visible: true })).toBeVisible()
 
   await userRow.getByRole('button', { name: /Actions for Pat Person/ }).click()
   await page.getByRole('menuitem', { name: 'Reset password' }).click()
