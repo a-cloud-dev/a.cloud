@@ -49,7 +49,7 @@ function Body({ entry }: { entry: MenuItemEntry }) {
         {entry.description ? <span className="text-xs text-muted-foreground">{entry.description}</span> : null}
       </span>
       {(entry.icon && entry.checked) || (entry.checked === undefined && entry.selected) ? <CheckIcon className="size-4 shrink-0 text-foreground" /> : null}
-      {entry.shortcut ? <kbd className="ml-4 font-sans text-xs text-subtle">{entry.shortcut}</kbd> : null}
+      {entry.shortcut ? <kbd className="ml-4 font-sans text-xs text-muted-foreground">{entry.shortcut}</kbd> : null}
     </>
   )
 }
