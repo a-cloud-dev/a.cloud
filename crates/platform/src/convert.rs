@@ -18,6 +18,16 @@ pub(crate) fn list(value: &Val) -> Result<&[Val], Fault> {
     }
 }
 
+pub(crate) fn bytes(values: &[Val]) -> Result<Vec<u8>, Fault> {
+    values
+        .iter()
+        .map(|value| match value {
+            Val::U8(byte) => Ok(*byte),
+            _ => Err(malformed()),
+        })
+        .collect()
+}
+
 pub(crate) fn texts(value: &Val) -> Result<Vec<String>, Fault> {
     list(value)?
         .iter()

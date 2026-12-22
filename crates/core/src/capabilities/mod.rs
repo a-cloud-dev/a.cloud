@@ -1,5 +1,6 @@
 mod audit;
 mod authorization;
+mod blobs;
 mod directory;
 mod grant;
 mod identity;
@@ -15,6 +16,7 @@ mod work;
 pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
+pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
 pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
@@ -33,6 +35,8 @@ use sqlx::PgPool;
 pub enum CapabilityError {
     #[error("denied")]
     Denied,
+    #[error("not found")]
+    NotFound,
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]
@@ -71,10 +75,11 @@ pub struct Invocation {
 #[derive(Clone)]
 pub struct Capabilities {
     db: PgPool,
+    blobs: Option<std::sync::Arc<crate::Blobs>>,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        Self { db }
+        Self { db, blobs: None }
     }
 }

@@ -177,6 +177,22 @@ ALTER TABLE suite_notifications
 CREATE INDEX suite_notifications_of_plugins ON suite_notifications (app, plugin_tenant)
     WHERE plugin_tenant IS NOT NULL;
 
+CREATE TABLE plugin_blobs (
+    id text PRIMARY KEY,
+    tenant text NOT NULL,
+    plugin_id text NOT NULL,
+    blob text NOT NULL CHECK (blob ~ '^[0-9a-f]{64}$'),
+    name text NOT NULL,
+    media_type text NOT NULL,
+    size bigint NOT NULL,
+    is_kept boolean NOT NULL DEFAULT false,
+    created_at bigint NOT NULL
+);
+CREATE INDEX plugin_blobs_blob ON plugin_blobs (blob);
+CREATE INDEX plugin_blobs_plugin ON plugin_blobs (plugin_id, tenant) WHERE is_kept;
+CREATE TRIGGER plugin_blobs_dead_blob AFTER DELETE ON plugin_blobs
+    FOR EACH ROW EXECUTE FUNCTION mark_dead_blob();
+
 CREATE TABLE plugin_search_entries (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tenant text NOT NULL,
@@ -228,6 +244,9 @@ BEGIN
             DELETE FROM public.suite_notifications
             WHERE app = of_plugin AND plugin_tenant = of_tenant
               AND plugin_about @> jsonb_build_array(effect -> 'payload' -> 'subject');
+        ELSIF effect ->> 'kind' IN ('keep', 'release') THEN
+            UPDATE public.plugin_blobs SET is_kept = (effect ->> 'kind' = 'keep')
+            WHERE id = effect ->> 'key' AND tenant = of_tenant AND plugin_id = of_plugin;
         ELSIF effect ->> 'kind' = 'live' THEN
             PERFORM pg_notify('acloud_plugin_live', jsonb_build_object('tenant', of_tenant,
                 'plugin', of_plugin, 'subject', effect -> 'payload' -> 'subject')::text);

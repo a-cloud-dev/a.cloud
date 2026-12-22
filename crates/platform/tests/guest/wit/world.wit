@@ -17,6 +17,7 @@ world fixture {
     import acloud:platform/directory@1.0.0;
     import acloud:platform/search@1.0.0;
     import acloud:platform/live@1.0.0;
+    import acloud:platform/blobs@1.0.0;
     export acloud:platform/search-source@1.0.0;
     export acloud:platform/event-handler@1.0.0;
     export acloud:platform/job-handler@1.0.0;

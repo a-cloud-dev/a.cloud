@@ -147,6 +147,7 @@ fn schema_failure(failure: SchemaFailure) -> Failure {
             Failure::from(laravel::abort_with(409, failure.to_string()))
         }
         CapabilityError::Denied => Failure::from(laravel::abort(403)),
+        CapabilityError::NotFound => Failure::from(laravel::abort(404)),
         CapabilityError::Unavailable => {
             tracing::warn!(plugin = failure.plugin, "a plugin database is unavailable");
             Failure::from(laravel::abort(503))

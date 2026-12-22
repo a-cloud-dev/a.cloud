@@ -1,4 +1,4 @@
-use crate::acloud::platform::{directory, live, search};
+use crate::acloud::platform::{blobs, directory, live, search, types};
 use crate::exports::acloud::platform::search_source;
 use crate::{Probe, failed, subject};
 
@@ -77,4 +77,47 @@ impl search_source::Guest for Probe {
             next,
         })
     }
+}
+
+fn shown_blob(found: types::Blob) -> String {
+    format!(
+        "{} {} {} {}",
+        found.id, found.name, found.media_type, found.size
+    )
+}
+
+thread_local! {
+    static LAST: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+fn upload(name: &str, chunks: &[&str]) -> Result<String, blobs::Error> {
+    let upload = blobs::Upload::create(name, "text/plain")?;
+    for chunk in chunks {
+        upload.write(chunk.as_bytes())?;
+    }
+    let found = blobs::Upload::finish(upload)?;
+    LAST.with_borrow_mut(|last| last.clone_from(&found.id));
+    Ok(shown_blob(found))
+}
+
+pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
+    let done = |()| String::new();
+    Some(match step {
+        ["upload", name, chunks @ ..] => upload(name, chunks).map_err(errors!(blobs)),
+        ["blob", id] => blobs::get(id).map(shown_blob).map_err(errors!(blobs)),
+        ["read", id, offset, length] => blobs::read(
+            id,
+            offset.parse().unwrap_or_default(),
+            length.parse().unwrap_or_default(),
+        )
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .map_err(errors!(blobs)),
+        ["keep-last"] => LAST
+            .with_borrow(|last| blobs::keep(last))
+            .map(done)
+            .map_err(errors!(blobs)),
+        ["keep", id] => blobs::keep(id).map(done).map_err(errors!(blobs)),
+        ["release", id] => blobs::release(id).map(done).map_err(errors!(blobs)),
+        _ => return None,
+    })
 }

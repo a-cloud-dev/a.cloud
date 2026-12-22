@@ -8,7 +8,7 @@ use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
 use self::exports::acloud::platform::{event_handler, job_handler};
-use self::services::{finding, people};
+use self::services::{finding, people, storing};
 
 struct Probe;
 
@@ -347,6 +347,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| telling(&step))
                             .or_else(|| people(&step))
                             .or_else(|| finding(&step))
+                            .or_else(|| storing(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

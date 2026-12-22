@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 11] = [
+pub const INTERFACES: [&str; 12] = [
     "identity",
     "authorization",
     "sql",
@@ -41,6 +41,7 @@ pub const INTERFACES: [&str; 11] = [
     "directory",
     "search",
     "live",
+    "blobs",
 ];
 
 pub fn database_url() -> String {
@@ -293,7 +294,7 @@ impl Env {
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
-        let capabilities = Capabilities::new(cloud.db.clone());
+        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =

@@ -1,4 +1,5 @@
 mod access;
+mod blobs;
 mod convert;
 mod directory;
 mod live;
@@ -21,7 +22,7 @@ use async_trait::async_trait;
 
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 13] = [
+pub const WIT: [(&str, &str); 14] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -35,6 +36,7 @@ pub const WIT: [(&str, &str); 13] = [
     ("directory", include_str!("../wit/directory.wit")),
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
+    ("blobs", include_str!("../wit/blobs.wit")),
 ];
 
 pub struct Platform {
@@ -57,6 +59,7 @@ impl Platform {
 fn fault(error: CapabilityError) -> Fault {
     match error {
         CapabilityError::Denied => Fault::new(FaultKind::Denied, ""),
+        CapabilityError::NotFound => Fault::new(FaultKind::NotFound, ""),
         CapabilityError::Invalid(message) => Fault::new(FaultKind::Invalid, message),
         CapabilityError::Conflict(message) => Fault::new(FaultKind::Conflict, message),
         CapabilityError::Limit(message) => Fault::new(FaultKind::Limit, message),

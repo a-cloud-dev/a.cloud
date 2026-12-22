@@ -63,6 +63,14 @@ impl Effect {
         }
     }
 
+    pub(crate) fn kept_bytes(&self) -> u64 {
+        if self.kind == "keep" {
+            self.payload["size"].as_u64().unwrap_or_default()
+        } else {
+            0
+        }
+    }
+
     pub(crate) fn queues(&self, name: &str, key: &str) -> bool {
         self.kind == "job" && self.name == name && self.key.as_deref() == Some(key)
     }

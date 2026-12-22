@@ -3,7 +3,8 @@ use acloud_runtime::{Fault, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
 use crate::{
-    access, convert::malformed, directory, live, notifications, search, sql, unavailable, work,
+    access, blobs::Blobs, convert::malformed, directory, live, notifications, search, sql,
+    unavailable, work,
 };
 
 struct Ready {
@@ -14,6 +15,7 @@ struct Ready {
 pub(crate) struct Session {
     capabilities: Capabilities,
     ready: Result<Ready, Fault>,
+    blobs: Blobs,
 }
 
 impl Session {
@@ -33,6 +35,7 @@ impl Session {
         Self {
             capabilities,
             ready,
+            blobs: Blobs::default(),
         }
     }
 }
@@ -63,6 +66,12 @@ impl PlatformSession for Session {
             "directory" => directory::call(capabilities, invocation, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
+            "blobs" => {
+                let transaction = &mut ready.transaction;
+                self.blobs
+                    .call(capabilities, invocation, transaction, function, args)
+                    .await
+            }
             _ => Err(malformed()),
         }
     }
@@ -77,5 +86,6 @@ impl PlatformSession for Session {
         if let Ok(ready) = self.ready.as_mut() {
             ready.transaction.close().await;
         }
+        self.blobs.close(&self.capabilities).await;
     }
 }

@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::blobs::CallBlobs;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
 use super::sql::{Rows, SqlSession, SqlValue};
@@ -142,6 +143,24 @@ impl PlatformTransaction {
 
     pub async fn withdraw(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(work::withdrawn(kind, id)?).await
+    }
+
+    pub async fn keep(&mut self, id: &str, call: &CallBlobs) -> CapabilityResult<()> {
+        let waiting = self.effects.iter().map(Effect::kept_bytes).sum();
+        let effect = self
+            .capabilities
+            .keepable(&self.invocation, id, call, waiting)
+            .await?;
+        self.emit(effect).await
+    }
+
+    pub async fn release(&mut self, id: &str, call: &mut CallBlobs) -> CapabilityResult<()> {
+        let effect = self
+            .capabilities
+            .releasable(&self.invocation, id, call)
+            .await?;
+        call.released(id);
+        self.emit(effect).await
     }
 
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {

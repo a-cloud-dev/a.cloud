@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod blobs;
+#[cfg(test)]
 mod delegation;
 #[cfg(test)]
 mod directory;
