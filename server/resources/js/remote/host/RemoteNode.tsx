@@ -12,6 +12,7 @@ import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
+import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
@@ -190,6 +191,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
     case 'Toast':
       return <RemoteToast session={session} message={node.props.message} />
+    case 'CommandPicker':
+      return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'Board':
       return <BoardPart session={session} node={node} />
     case 'FileField':

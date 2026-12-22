@@ -36,6 +36,12 @@ export function matches(keys: string, event: KeyPress): boolean {
   return event.key.toLowerCase() === key.toLowerCase()
 }
 
+const ACTIVATED = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"]'
+
+function activates(event: KeyboardEvent): boolean {
+  return event.key === 'Enter' && event.target instanceof Element && event.target.closest(ACTIVATED) !== null
+}
+
 export function display(keys: string, mac: boolean): string {
   return keys
     .split(' ')
@@ -76,7 +82,7 @@ export function useHotkeyDispatcher(): void {
     let pending: string | null = null
     let cancel = (): void => undefined
     const listener = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      if (event.defaultPrevented || event.isComposing || event.repeat || activates(event)) return
       pending = dispatch(event, pending)
       cancel()
       if (pending !== null) cancel = later(() => (pending = null), SEQUENCE_MS)
