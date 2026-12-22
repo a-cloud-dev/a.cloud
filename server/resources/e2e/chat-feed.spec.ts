@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request, type Route } from '@playwright/test'
 import { unique } from './helpers'
 import { joinAs, makeRoom, openRoom, say } from './support/chatRoom'
 import { fillRoom } from './support/longRoom'
@@ -8,6 +8,8 @@ test.skip(process.env.E2E_REAL !== '1', 'needs the real server')
 const feedOf = (page: Page): Locator => page.getByRole('log')
 const fieldOf = (page: Page): Locator => page.getByRole('textbox', { name: 'Message', exact: true })
 const fromEnd = (feed: Locator): Promise<number> => feed.evaluate((element) => Math.round(element.scrollHeight - element.clientHeight - element.scrollTop))
+const isRefresh = (request: Request): boolean => request.method() === 'GET' && request.headers()['x-inertia-partial-data'] === 'chat' && !request.url().includes('window=')
+const hasWindow = (url: URL): boolean => url.searchParams.get('window') === '240'
 const topOf = async (row: Locator): Promise<number> => (await row.boundingBox())?.y ?? Number.NaN
 
 test('a room with a thousand messages draws only those in view and opens at the newest', async ({ page }) => {
@@ -74,6 +76,79 @@ test('scrolling to the start loads earlier messages without moving the ones on s
   await feedOf(page).focus()
   await page.keyboard.press('PageUp')
   await expect(page.getByText(/^Message 21[0-5]/).first()).toBeInViewport()
+})
+
+async function answerLate(route: Route, until: Promise<unknown>): Promise<void> {
+  const response = await route.fetch()
+  await until
+  await route.fulfill({ response }).catch(() => undefined)
+}
+
+async function expectEarlierStay(page: Page, room: string): Promise<void> {
+  await expect(page.getByText(/^Message 220/)).toBeAttached()
+  await page.waitForTimeout(1500)
+  await expect(page.getByText(/^Message 220/)).toBeAttached()
+  await expect(page).toHaveURL(hasWindow)
+  await say(page, room, 'Still live')
+  await feedOf(page).focus()
+  await expect(async () => {
+    await page.keyboard.press('End')
+    await expect(feedOf(page).getByText('Still live')).toBeInViewport({ timeout: 1000 })
+  }).toPass()
+  await page.keyboard.press('Home')
+  await expect(page.getByText(/^Message (6[1-9]|7\d)( |$)/).first()).toBeInViewport()
+}
+
+test('earlier messages stay when the opening refresh is still running while they load', async ({ page }) => {
+  const room = await makeRoom(page, unique('Refresh first'))
+  fillRoom(room, 300)
+  const loaded = page.waitForResponse((response) => hasWindow(new URL(response.url())))
+  await page.route('**/chat/*', (route) => (isRefresh(route.request()) ? answerLate(route, loaded.then(() => page.waitForTimeout(500))) : route.fallback()))
+  const refresh = page.waitForRequest(isRefresh)
+  await openRoom(page, room)
+  await refresh
+  await feedOf(page).focus()
+  await page.keyboard.press('Home')
+  await expectEarlierStay(page, room)
+})
+
+test('earlier messages stay when the opening refresh is due while they load', async ({ page }) => {
+  const room = await makeRoom(page, unique('Refresh second'))
+  fillRoom(room, 300)
+  const asked = page.waitForRequest((request) => hasWindow(new URL(request.url())))
+  const loaded = page.waitForResponse((response) => hasWindow(new URL(response.url())))
+  await page.route('**/chat/events', async (route) => {
+    await asked
+    await route.continue()
+  })
+  await page.route(hasWindow, (route) => answerLate(route, page.waitForTimeout(1000)), { times: 1 })
+  await page.route('**/chat/*', (route) => (isRefresh(route.request()) ? answerLate(route, loaded.then(() => page.waitForTimeout(500))) : route.fallback()))
+  await openRoom(page, room)
+  await feedOf(page).focus()
+  await page.keyboard.press('Home')
+  await expectEarlierStay(page, room)
+})
+
+test('earlier messages stay when a read marker is answered after they loaded', async ({ page, browser }) => {
+  const { guest, username, join } = await joinAs(browser, page, 'Rea')
+  const room = await makeRoom(page, unique('Late read'), [username])
+  await join(room)
+  fillRoom(room, 300)
+  await say(guest, room, 'Unread news')
+  const loaded = page.waitForResponse((response) => hasWindow(new URL(response.url())))
+  const read = page.waitForRequest((request) => request.url().endsWith('/read'))
+  await page.route('**/read', async (route) => {
+    await loaded
+    await page.waitForTimeout(500)
+    await route.continue()
+  })
+  await openRoom(page, room)
+  await read
+  await feedOf(page).focus()
+  await page.keyboard.press('Home')
+  await expectEarlierStay(page, room)
+  await expect(page.getByRole('navigation').getByText('1', { exact: true })).toHaveCount(0)
+  await guest.context().close()
 })
 
 test('the first unread message is marked, can be jumped to, and counts as read once seen', async ({ page, browser }) => {

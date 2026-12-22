@@ -2232,7 +2232,7 @@ area = "chat"
 title = "Page back beyond the latest 80 events, jump to the first unread message or to a date"
 status = "done"
 endpoints = ["GET /chat/{room}"]
-tests = ["server/tests/chat_rooms_admin.rs::older_history_is_reached_by_widening_the_window_or_jumping"]
+tests = ["server/tests/chat_rooms_admin.rs::older_history_is_reached_by_widening_the_window_or_jumping", "server/resources/js/features/chat/model/refresher.test.ts::a visit cancels the running refresh, which runs again afterwards", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when the opening refresh is still running while they load", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when the opening refresh is due while they load", "server/resources/e2e/chat-feed.spec.ts::earlier messages stay when a read marker is answered after they loaded"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Load earlier messages, jump to unread, date jump"
