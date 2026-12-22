@@ -3526,7 +3526,7 @@ control = "Plugin store page: first-party suite plugin cards with screenshots, d
 [[feature]]
 id = "plugins.suite-extensions"
 area = "plugins"
-title = "Three-tier plugin UI slots (Declarative, Remote-UI Web Worker, Sandboxed Canvas), materialized entity link badges, Drive virtual mounts, plugin search kind and zone-aware enforcement"
+title = "Plugin UI slots (declarative tree and sandboxed canvas), materialized entity link badges, Drive virtual mounts, plugin search kind and zone-aware enforcement"
 status = "done"
 endpoints = [
   "GET /plugins/slots",
@@ -3576,7 +3576,7 @@ tests = [
 ]
 [feature.ui]
 route = "/apps/{plugin}"
-control = "Lighthouse plugin apps and slots: Paperless OCR Remote-UI inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
+control = "Lighthouse plugin apps and slots: Paperless OCR inspector, GitHub Projects sidebar, and Forms Sandboxed Canvas"
 
 [[feature]]
 id = "plugins.editor-exports"
@@ -3607,19 +3607,28 @@ route = "/files/{id}/edit/{plugin}"
 control = "Dynamic Drive filetype dispatch, Material 3 plugin editor bar with Save/status chips, sandboxed editor iframe, and 1-click Wiki/Projects enable switches in Plugin Store"
 
 [[feature]]
-id = "plugins.modular-engines"
+id = "plugins.origin-isolation"
 area = "plugins"
-title = "Modular Rust/WASM Office engine plugins (mode = engine) loaded dynamically into the generic collab EditorHost via worker-ready plugin assets"
+title = "Plugin code never runs with the origin of the site: plugin files have an opaque origin and no network, are refused as worker or script, and packages that ask for more are refused at installation"
 status = "done"
 endpoints = [
   "GET /plugin-assets/{plugin}/{version}/{*file}",
+  "POST /admin/store/upload",
 ]
 tests = [
-  "server/tests/plugins_engine_and_registry_e2e.rs::modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_csp",
+  "server/tests/plugin_isolation.rs::plugin_bytes_have_an_opaque_origin_and_never_run_as_a_worker_or_script",
+  "server/tests/plugin_isolation.rs::static_suite_plugin_files_are_isolated_however_the_path_is_spelled",
+  "server/tests/plugin_isolation.rs::workers_built_from_the_core_keep_their_policy",
+  "server/tests/plugin_isolation.rs::manifests_with_a_removed_kind_are_refused_with_the_reason",
+  "server/tests/plugin_isolation.rs::an_already_installed_plugin_with_removed_kinds_loads_and_is_not_offered",
+  "server/tests/plugins_engine_and_registry_e2e.rs::editor_plugin_serves_its_wasm_assets_and_keeps_its_data",
+  "server/resources/js/ui/hooks/pluginIsolation.test.ts::the only workers are built from the core engine files, never from a plugin URL",
+  "server/resources/js/ui/hooks/pluginLinks.test.ts::a plugin cannot leave the site, sign out, download or start anything",
+  "server/resources/js/features/plugins/PluginSlot.test.tsx::a slot of a removed kind says so and loads nothing of the plugin",
 ]
 [feature.ui]
-route = "/office/{id}"
-control = "Generic Collab + EditorHost dynamically booting installed DOCX, XLSX, PPTX, and PDF WASM engine plugins"
+route = "/apps/{plugin}"
+control = "Sandboxed plugin canvas and editor frames, declarative plugin trees, and a notice for slots of a removed kind"
 
 [[feature]]
 id = "files.sweep-unreachable"

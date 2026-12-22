@@ -14,7 +14,7 @@ import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
 import { SuiteCard } from './SuiteCard'
 import { UploadPluginDialog } from './UploadPluginDialog'
-import { storeApi } from './storeApi'
+import { refusal, storeApi } from './storeApi'
 
 type Tab = 'installed' | 'catalog' | 'registries'
 
@@ -119,9 +119,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       patch({ uploading: false, uploadOpen: false, installed: [...state.installed.filter((p) => p.builtin || p.id !== added.id), added] })
       notify(t('admin.store.uploaded', { name: added.name }))
       refresh()
-    } catch {
+    } catch (cause) {
       patch({ uploading: false })
-      notifyError(t('admin.store.uploadFailed'))
+      notifyError(refusal(cause) ?? t('admin.store.uploadFailed'))
     }
   }
 
@@ -169,9 +169,9 @@ export function ShopPage({ store }: { store: PluginStoreView }) {
       })
       notify(t('admin.store.installedOk', { name: installed.name }))
       refresh()
-    } catch {
+    } catch (cause) {
       patch({ busyId: null })
-      notifyError(t('admin.store.installFailed'))
+      notifyError(refusal(cause) ?? t('admin.store.installFailed'))
     }
   }
 

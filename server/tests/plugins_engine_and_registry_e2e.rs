@@ -20,11 +20,11 @@ const ENGINE_PLUGIN_WAT: &str = r#"
 )
 "#;
 
-const DOCS_ENGINE_MANIFEST: &str = r#"
+const DOCS_EDITOR_MANIFEST: &str = r#"
 id = "docs-editor"
-name = "Docs Engine"
+name = "Docs Editor"
 version = "2.0.0"
-description = "Real Rust/WASM DOCX engine plugin"
+description = "Real Rust/WASM DOCX editor plugin"
 runtime = "wasm"
 entry = "plugin.wasm"
 icon = "assets/icon.svg"
@@ -37,11 +37,11 @@ scopes = ["storage:kv", "files:read", "files:write"]
 
 [[contributes.editors]]
 id = "document"
-title = "Docs Engine"
+title = "Docs Editor"
 extensions = [".docx"]
 mime_types = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
-mode = "engine"
-entry = "assets/worker.js"
+mode = "canvas"
+entry = "assets/editor.html"
 capabilities = ["view", "edit"]
 "#;
 
@@ -79,24 +79,22 @@ async fn assert_collection_crud(app: &Application, user_id: i64) {
 }
 
 #[laravel::test(app = plugin_app)]
-async fn modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_csp(
-    app: Application,
-) {
+async fn editor_plugin_serves_its_wasm_assets_and_keeps_its_data(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let (priv_hex, pub_hex) = generate_keypair_hex().expect("generate signing key");
     let signing_key = parse_signing_key(&priv_hex).expect("parse signing key");
     let wasm = wat::parse_str(ENGINE_PLUGIN_WAT).expect("compile wat");
     let fake_engine_wasm = b"\x00asm\x01\x00\x00\x00";
     let pkg = build_acpkg(
-        DOCS_ENGINE_MANIFEST,
+        DOCS_EDITOR_MANIFEST,
         Some(&wasm),
         &[
             ("assets/icon.svg", b"<svg/>"),
-            ("assets/worker.js", b"export default {};"),
+            ("assets/editor.html", b"<!doctype html>"),
             ("assets/acloud_editor_wasm_bg.wasm", fake_engine_wasm),
         ],
     )
-    .expect("build engine acpkg");
+    .expect("build editor acpkg");
     let sig_hex = sign_bytes(&pkg, &signing_key);
     trust::trust_plugin_key(&app, &pub_hex).await;
 
@@ -107,16 +105,6 @@ async fn modular_wasm_engine_plugin_serves_worker_and_wasm_assets_with_worker_cs
         .body(pkg)
         .await
         .assert_ok();
-
-    let worker = app
-        .get("/plugin-assets/docs-editor/2.0.0/assets/worker.js")
-        .await;
-    worker.assert_ok();
-    worker.assert_header("content-type", "application/javascript; charset=utf-8");
-    worker.assert_header(
-        "content-security-policy",
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'",
-    );
 
     let engine_wasm = app
         .get("/plugin-assets/docs-editor/2.0.0/assets/acloud_editor_wasm_bg.wasm")
@@ -208,15 +196,7 @@ async fn real_signed_registry_packages_install_and_execute_end_to_end(app: Appli
     let index: serde_json::Value = serde_json::from_slice(&index_bytes).expect("parse index");
     let admin = support::member(&app, "admin", true).await;
     trust::trust_plugin_key(&app, pub_hex).await;
-    let targets = [
-        "wiki",
-        "projects",
-        "markdown-pro",
-        "docs-editor",
-        "sheets-editor",
-        "slides-editor",
-        "pdf-editor",
-    ];
+    let targets = ["wiki", "projects", "markdown-pro"];
     for entry in index["packages"].as_array().expect("packages") {
         let id = entry["id"].as_str().expect("id");
         if targets.contains(&id) {
@@ -225,20 +205,4 @@ async fn real_signed_registry_packages_install_and_execute_end_to_end(app: Appli
     }
 
     assert_live_wasm_actions(&app, &admin).await;
-
-    for (id, ver) in [
-        ("docs-editor", "2.0.0"),
-        ("sheets-editor", "2.0.0"),
-        ("slides-editor", "2.0.0"),
-        ("pdf-editor", "1.0.0"),
-    ] {
-        app.get(format!("/plugin-assets/{id}/{ver}/assets/worker.js"))
-            .await
-            .assert_ok();
-        app.get(format!(
-            "/plugin-assets/{id}/{ver}/assets/acloud_editor_wasm_bg.wasm"
-        ))
-        .await
-        .assert_ok();
-    }
 }

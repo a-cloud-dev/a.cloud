@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::package::sanitize_entry_path;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkSection {
@@ -226,6 +227,35 @@ impl PluginManifest {
         }
         Ok(())
     }
+
+    pub fn require_installable(&self) -> Result<()> {
+        let slots = self
+            .contributes
+            .slots
+            .iter()
+            .map(|slot| (slot.mode.as_str(), slot.entry.as_str()));
+        let editors = self
+            .contributes
+            .editors
+            .iter()
+            .map(|editor| (editor.mode.as_str(), editor.entry.as_str()));
+        for (mode, entry) in slots.chain(editors) {
+            require_isolated(mode, entry)?;
+        }
+        Ok(())
+    }
+}
+
+fn require_isolated(mode: &str, entry: &str) -> Result<()> {
+    if !matches!(mode, "declarative" | "canvas" | "action") {
+        return Err(PluginError::InvalidManifest(format!(
+            "mode `{mode}` is not supported: plugin code never runs with the origin of the site, use `canvas` or `declarative`"
+        )));
+    }
+    if mode == "canvas" && !entry.is_empty() {
+        sanitize_entry_path(entry.trim_start_matches('/'))?;
+    }
+    Ok(())
 }
 
 pub fn valid_plugin_id(id: &str) -> bool {

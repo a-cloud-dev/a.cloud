@@ -106,7 +106,9 @@ pub fn verify_and_extract(
 ) -> Result<ExtractedPackage> {
     let actual_sha256 = checked_sha256(bytes, expected_sha256)?;
     verify_signature(bytes, signature.public_key_hex, signature.signature_hex)?;
-    extract_tar_zst(bytes, actual_sha256)
+    let extracted = extract_tar_zst(bytes, actual_sha256)?;
+    extracted.manifest.require_installable()?;
+    Ok(extracted)
 }
 
 #[cfg(feature = "runtime")]

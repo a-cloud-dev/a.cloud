@@ -1,6 +1,7 @@
 import type { PluginCatalogItemView, PluginDetailView, PluginStoreView } from '@/types/api'
-import { call, fetchText } from '@/http/client'
+import { call, fetchText, HttpFailure } from '@/http/client'
 import { sendBinary } from '@/http/xsrf'
+import { UploadFailure } from '@/http/upload'
 
 export const storeApi = {
   syncRegistry: (id: string) => call<PluginStoreView>('post', `/admin/store/registries/${encodeURIComponent(id)}/sync`),
@@ -19,4 +20,8 @@ export const storeApi = {
       minZoneId: item.minZone,
       grantedScopes: item.scopes,
     }),
+}
+
+export function refusal(cause: unknown): string | null {
+  return (cause instanceof HttpFailure || cause instanceof UploadFailure) && cause.status === 422 ? cause.message : null
 }

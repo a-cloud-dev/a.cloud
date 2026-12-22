@@ -178,6 +178,17 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
     }
 }
 
+fn is_local_page(url: &str) -> bool {
+    url.starts_with('/')
+        && !url.starts_with("//")
+        && !url.contains(['\\', '%'])
+        && !url.contains("..")
+}
+
+fn is_package_media(url: &str) -> bool {
+    is_local_page(url) && (url.starts_with("/plugin-assets/") || url.starts_with("/suite-plugins/"))
+}
+
 pub fn catalog_from_registries(
     registries: &[PluginRegistry],
     installed_map: &BTreeMap<String, PluginCatalogItemView>,
@@ -197,13 +208,13 @@ pub fn catalog_from_registries(
                 .map(|_| format!("/admin/store/catalog/{}/readme", entry.id));
             let icon_url = existing
                 .and_then(|e| e.icon_url.clone())
-                .or_else(|| entry.icon_url.filter(|u| u.starts_with('/')));
+                .or_else(|| entry.icon_url.filter(|u| is_package_media(u)));
             let screenshots = entry
                 .screenshots
                 .into_iter()
-                .filter(|u| u.starts_with('/'))
+                .filter(|u| is_package_media(u))
                 .collect();
-            let video_url = entry.video_url.filter(|u| u.starts_with('/'));
+            let video_url = entry.video_url.filter(|u| is_package_media(u));
             catalog.push(PluginCatalogItemView {
                 id: entry.id,
                 name: entry.name,
@@ -218,7 +229,7 @@ pub fn catalog_from_registries(
                 screenshots,
                 video_url,
                 readme_url,
-                home_url: entry.home_url.filter(|u| u.starts_with('/')),
+                home_url: entry.home_url.filter(|u| is_local_page(u)),
                 author: entry.author,
                 registry_id: Some(reg.id.clone()),
                 min_zone: entry.min_zone,
