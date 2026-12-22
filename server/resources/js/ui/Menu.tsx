@@ -1,5 +1,6 @@
-import type { MouseEvent, ReactElement, ReactNode } from 'react'
+import { useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
+import { returnFocusInto } from './hooks/returnFocus'
 import { glyph, type LucideIcon } from './Icon'
 import { surfaceClass } from './shadcn/popover'
 import { cn } from './shadcn/utils'
@@ -128,21 +129,41 @@ type MenuProps = {
 }
 
 export function Menu({ trigger, entries, align = 'start', side = 'bottom', open, onOpenChange, restoreFocus = true }: MenuProps) {
+  const [ownOpen, setOwnOpen] = useState(false)
+  const [opening, setOpening] = useState(0)
+  const triggerRef = useRef<HTMLSpanElement>(null)
+  const leftOutside = useRef(false)
+  const change = (next: boolean) => {
+    if (next) {
+      leftOutside.current = false
+      setOpening((count) => count + 1)
+    }
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   return (
-    <DropdownPrimitive.Root open={open} onOpenChange={onOpenChange} modal={false}>
+    <DropdownPrimitive.Root open={open ?? ownOpen} onOpenChange={change} modal={false}>
       <DropdownPrimitive.Trigger asChild>
-        <span data-slot="menu-trigger" className="inline-flex">
+        <span ref={triggerRef} data-slot="menu-trigger" className="inline-flex">
           {trigger}
         </span>
       </DropdownPrimitive.Trigger>
       <DropdownPrimitive.Portal>
         <DropdownPrimitive.Content
+          key={opening}
           data-slot="menu"
           className={contentClass}
           align={align}
           side={side}
           sideOffset={4}
-          onCloseAutoFocus={restoreFocus ? undefined : (event) => event.preventDefault()}
+          onInteractOutside={(event) => {
+            if (event.target instanceof Node && triggerRef.current?.contains(event.target)) event.preventDefault()
+            else leftOutside.current = true
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (restoreFocus && !leftOutside.current) returnFocusInto(triggerRef.current)
+          }}
         >
           <Entries parts={DropdownPrimitive} entries={entries} />
         </DropdownPrimitive.Content>

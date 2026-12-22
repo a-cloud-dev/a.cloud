@@ -1,28 +1,24 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { GALLERY as BASE, startGallery, stopGallery } from './support/gallery'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const SHOTS = resolve(ROOT, '../artifacts/ui/gallery')
-const BASE = 'http://127.0.0.1:4041'
 
 test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
 test.describe.configure({ mode: 'serial' })
 
-let preview: ChildProcess | null = null
+let gallery: ChildProcess | null = null
 
 test.beforeAll(async () => {
-  execFileSync('pnpm', ['exec', 'vite', 'build', '-c', 'vite.gallery.config.ts'], { cwd: ROOT, stdio: 'ignore' })
-  preview = spawn('pnpm', ['exec', 'vite', 'preview', '-c', 'vite.gallery.config.ts', '--bypass-lock'], { cwd: ROOT, stdio: 'ignore' })
-  await expect.poll(async () => (await fetch(`${BASE}/gallery.html`).catch(() => null))?.ok ?? false, { timeout: 30_000 }).toBe(true)
+  gallery = await startGallery()
   mkdirSync(SHOTS, { recursive: true })
 })
 
-test.afterAll(() => {
-  preview?.kill()
-})
+test.afterAll(() => stopGallery(gallery))
 
 async function unreadable(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()
