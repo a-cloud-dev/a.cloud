@@ -1,0 +1,295 @@
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
+
+use tokio::time::Instant;
+use tokio_util::{
+    sync::CancellationToken, task::TaskTracker, task::task_tracker::TaskTrackerToken,
+};
+use wash_runtime::host::Host;
+use wasmtime::component::Val;
+
+use crate::{
+    audit::AuditSink,
+    auth::{Authorizer, EntryRequest},
+    broker::BrokerPlugin,
+    engine,
+    error::{Error, Result},
+    execute::Target,
+    frame::{Chain, Frame},
+    generation::{GenerationData, GenerationSpec, Member, PreparedPlugin},
+    limits::Limits,
+    load::Loader,
+    pool::{Lease, Pool, Probe},
+    recording::Recording,
+    shape::incompatible,
+    state::Core,
+    types::{Caller, Digest, GenerationId, PluginId},
+    values,
+};
+
+#[derive(Clone, Debug)]
+pub struct Call {
+    pub generation: GenerationId,
+    pub plugin: PluginId,
+    pub interface: String,
+    pub function: String,
+    pub args: Vec<Val>,
+    pub caller: Caller,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Budget {
+    pub timeout: Duration,
+    pub fuel: u64,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Reply {
+    pub results: Vec<Val>,
+    pub fuel_used: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    pub generations: usize,
+    pub loaded_workloads: usize,
+    pub compilations: u64,
+    pub running_calls: usize,
+    pub queued_calls: usize,
+    pub live_stores: usize,
+}
+
+struct Active {
+    data: Arc<GenerationData>,
+    tracker: TaskTracker,
+    leases: Vec<Lease>,
+}
+
+struct Admitted {
+    data: Arc<GenerationData>,
+    _running: TaskTrackerToken,
+}
+
+pub struct Runtime {
+    core: Arc<Core>,
+    pool: Arc<Pool>,
+    host: Arc<Host>,
+    generations: Mutex<HashMap<GenerationId, Active>>,
+}
+
+impl Runtime {
+    pub async fn start(
+        limits: Limits,
+        authorizer: Arc<dyn Authorizer>,
+        audit: Arc<dyn AuditSink>,
+    ) -> Result<Self> {
+        let core = Arc::new(Core::new(limits.clone(), authorizer, audit));
+        let plugin = Arc::new(BrokerPlugin::new(&core));
+        let host = engine::host(&limits, plugin.clone()).await?;
+        let pool = Pool::new(Loader {
+            host: host.clone(),
+            plugin,
+            limits,
+        });
+        Ok(Self {
+            core,
+            pool,
+            host,
+            generations: Mutex::default(),
+        })
+    }
+
+    pub async fn prepare(&self, spec: GenerationSpec) -> Result<Vec<PreparedPlugin>> {
+        let mut members = HashMap::new();
+        let mut leases = Vec::new();
+        let mut prepared = Vec::new();
+        for artifact in spec.artifacts {
+            let lease = self.pool.acquire(&artifact.digest, artifact.bytes).await?;
+            prepared.push(PreparedPlugin {
+                plugin: artifact.plugin.clone(),
+                digest: artifact.digest.clone(),
+                shape: lease.loaded.shape.clone(),
+            });
+            let member = Member {
+                digest: artifact.digest,
+                loaded: lease.loaded.clone(),
+            };
+            leases.push(lease);
+            if members.insert(artifact.plugin.clone(), member).is_some() {
+                return Err(incompatible(format!("{} appears twice", artifact.plugin)));
+            }
+        }
+        let data = Arc::new(GenerationData::link(spec.id.clone(), members, spec.edges)?);
+        let mut generations = self.generations();
+        if generations.contains_key(&spec.id) {
+            return Err(incompatible(format!("generation {} exists", spec.id)));
+        }
+        generations.insert(
+            spec.id,
+            Active {
+                data,
+                tracker: TaskTracker::new(),
+                leases,
+            },
+        );
+        Ok(prepared)
+    }
+
+    pub async fn invoke(
+        &self,
+        call: Call,
+        budget: Budget,
+        cancel: CancellationToken,
+    ) -> Result<Reply> {
+        let admitted = self.admit(&call.generation)?;
+        let entry = self.entry(&admitted, &call)?;
+        let timeout = budget.timeout.min(self.core.limits.max_timeout);
+        let fuel = budget.fuel.min(self.core.limits.max_fuel);
+        let deadline = Instant::now() + timeout;
+        let mut recording = Recording::new(self.core.audit.clone(), deadline, entry);
+        let outcome = {
+            let run = self.run(&admitted, &mut recording, call, deadline, fuel);
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Err(Error::Cancelled),
+                result = tokio::time::timeout_at(deadline, run) => {
+                    result.unwrap_or(Err(Error::Deadline))
+                }
+            }
+        };
+        recording.finish(outcome.as_ref().map(|_| ()).map_err(Error::clone));
+        outcome
+    }
+
+    fn entry(&self, admitted: &Admitted, call: &Call) -> Result<EntryRequest> {
+        let member = admitted
+            .data
+            .members
+            .get(&call.plugin)
+            .ok_or_else(|| Error::Unavailable(format!("{} is not active", call.plugin)))?;
+        let signature = member
+            .loaded
+            .shape
+            .export(&call.interface)
+            .and_then(|found| found.functions.get(&call.function))
+            .ok_or_else(|| incompatible("function is not exported"))?;
+        if signature.params.len() != call.args.len() {
+            return Err(incompatible("argument count differs"));
+        }
+        values::check(&call.args, &self.core.limits)?;
+        Ok(EntryRequest {
+            caller: call.caller.clone(),
+            generation: call.generation.clone(),
+            plugin: call.plugin.clone(),
+            digest: member.digest.clone(),
+            interface: call.interface.clone(),
+            function: call.function.clone(),
+        })
+    }
+
+    async fn run(
+        &self,
+        admitted: &Admitted,
+        recording: &mut Recording<EntryRequest>,
+        call: Call,
+        deadline: Instant,
+        fuel: u64,
+    ) -> Result<Reply> {
+        let _permit = self
+            .core
+            .gate
+            .enter(&call.caller.tenant, &call.plugin)
+            .await?;
+        let entry = &recording.subject;
+        self.core
+            .authorizer
+            .authorize_entry(entry)
+            .await
+            .map_err(|denial| Error::Denied(denial.reason))?;
+        let member = admitted
+            .data
+            .members
+            .get(&entry.plugin)
+            .ok_or_else(|| Error::Unavailable(format!("{} is not active", entry.plugin)))?;
+        let chain = Arc::new(Chain::new(call.caller, admitted.data.clone(), deadline));
+        let frame = Frame::root(chain, call.plugin, member.digest.clone());
+        let target = Target {
+            loaded: &member.loaded,
+            export: &call.interface,
+            function: &call.function,
+        };
+        let (outcome, remaining) = self.core.execute(frame, target, &call.args, fuel).await;
+        recording.fuel_used = fuel.saturating_sub(remaining);
+        let results = outcome?;
+        values::check(&results, &self.core.limits)?;
+        Ok(Reply {
+            results,
+            fuel_used: recording.fuel_used,
+        })
+    }
+
+    pub async fn retire(&self, generation: &GenerationId) -> Result<()> {
+        let active = self
+            .generations()
+            .remove(generation)
+            .ok_or_else(|| unknown(generation))?;
+        active.tracker.close();
+        active.tracker.wait().await;
+        drop(active.data);
+        for lease in active.leases {
+            lease.release().await;
+        }
+        Ok(())
+    }
+
+    pub async fn shutdown(self) -> Result<()> {
+        let ids: Vec<GenerationId> = self.generations().keys().cloned().collect();
+        for id in ids {
+            self.retire(&id).await?;
+        }
+        self.host
+            .clone()
+            .stop()
+            .await
+            .map_err(|error| Error::Unavailable(format!("{error:#}")))
+    }
+
+    pub fn stats(&self) -> Stats {
+        Stats {
+            generations: self.generations().len(),
+            loaded_workloads: self.pool.loaded(),
+            compilations: self.pool.compilations(),
+            running_calls: self.core.gate.running(),
+            queued_calls: self.core.gate.queued(),
+            live_stores: self.core.live_stores(),
+        }
+    }
+
+    pub fn probe(&self, digest: &Digest) -> Option<Probe> {
+        self.pool.probe(digest)
+    }
+
+    fn admit(&self, generation: &GenerationId) -> Result<Admitted> {
+        let generations = self.generations();
+        let active = generations
+            .get(generation)
+            .ok_or_else(|| unknown(generation))?;
+        Ok(Admitted {
+            data: active.data.clone(),
+            _running: active.tracker.token(),
+        })
+    }
+
+    fn generations(&self) -> MutexGuard<'_, HashMap<GenerationId, Active>> {
+        self.generations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn unknown(generation: &GenerationId) -> Error {
+    Error::Unavailable(format!("generation {generation} is not active"))
+}

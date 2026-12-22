@@ -1,0 +1,128 @@
+use axum::Extension;
+use axum::body::Bytes;
+use axum::http::request::Parts;
+use laravel::http::{HeaderMap, StatusCode};
+use laravel::prelude::*;
+
+use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
+
+use crate::http::handlers::admin_component_views::runtime_failure;
+use crate::http::middleware::zone::ResolvedZone;
+use crate::http::{Failure, Result};
+use crate::services::component_runtime::{
+    ComponentRuntime, HttpReply, HttpRequest, RefusedResponse, forwarded_headers, response_headers,
+};
+use crate::support::Account;
+
+const MAX_PATH_BYTES: usize = 2048;
+
+struct Incoming {
+    parts: Parts,
+    body: Bytes,
+}
+
+pub(crate) async fn root(
+    Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
+    Params(plugin): Params<String>,
+    runtime: Inject<ComponentRuntime>,
+    parts: Parts,
+    body: Bytes,
+) -> Result<Response> {
+    let incoming = Incoming { parts, body };
+    let caller = caller(&account, &zone);
+    forward(&runtime, &plugin, "", caller, incoming).await
+}
+
+pub(crate) async fn path(
+    Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
+    Params((plugin, rest)): Params<(String, String)>,
+    runtime: Inject<ComponentRuntime>,
+    parts: Parts,
+    body: Bytes,
+) -> Result<Response> {
+    let incoming = Incoming { parts, body };
+    let caller = caller(&account, &zone);
+    forward(&runtime, &plugin, &rest, caller, incoming).await
+}
+
+fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
+    let scope = acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+    Caller {
+        scope: Scope::new(scope),
+        tenant: TenantId::new(scope),
+        zone: Zone::new(zone.trust.zone_id.as_str()),
+        identity: Identity::User(account.user.id.to_string().into()),
+    }
+}
+
+async fn forward(
+    runtime: &ComponentRuntime,
+    plugin: &str,
+    rest: &str,
+    caller: Caller,
+    incoming: Incoming,
+) -> Result<Response> {
+    refuse_other_sites(&incoming.parts.headers)?;
+    let request = plugin_request(rest, incoming)?;
+    let flight = runtime.flight().await.map_err(runtime_failure)?;
+    let reply = flight
+        .handle_http(plugin, caller, request)
+        .await
+        .map_err(runtime_failure)?;
+    plugin_response(plugin, reply)
+}
+
+fn refuse_other_sites(headers: &HeaderMap) -> Result<()> {
+    let site = headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok());
+    if matches!(site, Some("cross-site" | "same-site")) {
+        return Err(Failure::from(laravel::abort(403)));
+    }
+    Ok(())
+}
+
+fn plugin_request(rest: &str, incoming: Incoming) -> Result<HttpRequest> {
+    let method = match incoming.parts.method.as_str() {
+        "GET" => "get",
+        "HEAD" => "head",
+        "POST" => "post",
+        "PUT" => "put",
+        "PATCH" => "patch",
+        "DELETE" => "delete",
+        "OPTIONS" => "options",
+        _ => return Err(Failure::from(laravel::abort(405))),
+    };
+    let path = format!("/{rest}");
+    let query = incoming.parts.uri.query().unwrap_or_default();
+    if path.len() + query.len() > MAX_PATH_BYTES {
+        return Err(Failure::from(laravel::abort(414)));
+    }
+    Ok(HttpRequest {
+        method,
+        path,
+        query: query.to_owned(),
+        headers: forwarded_headers(&incoming.parts.headers),
+        body: incoming.body,
+    })
+}
+
+fn plugin_response(plugin: &str, reply: HttpReply) -> Result<Response> {
+    let refused = |_: RefusedResponse| {
+        tracing::warn!(plugin, "a plugin response was refused");
+        Failure::from(laravel::abort(502))
+    };
+    let headers = response_headers(plugin, reply.status, reply.headers).map_err(refused)?;
+    let status = StatusCode::from_u16(reply.status).map_err(|_| refused(RefusedResponse))?;
+    let mut response = (status, reply.body).into_response();
+    let target = response.headers_mut();
+    target.remove("content-type");
+    for name in headers.keys() {
+        for value in headers.get_all(name) {
+            target.append(name.clone(), value.clone());
+        }
+    }
+    Ok(response)
+}

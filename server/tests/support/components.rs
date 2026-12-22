@@ -2,19 +2,23 @@ use std::{path::Path, process::Command};
 
 use anyhow::{Context, Result, ensure};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) enum Fixture {
-    Provider,
-    WrongShapeProvider,
-    Consumer,
+    Front,
+    Middle,
+    Tail,
+    UpgradedTail,
+    WrongShapeTail,
 }
 
 impl Fixture {
-    fn variant(self) -> (&'static str, &'static [&'static str]) {
+    fn variant(self) -> (&'static str, &'static str) {
         match self {
-            Self::Provider => ("provider", &[]),
-            Self::WrongShapeProvider => ("wrong-shape", &["--features", "wrong-shape"]),
-            Self::Consumer => ("consumer", &["--features", "consumer"]),
+            Self::Front => ("front", "front"),
+            Self::Middle => ("middle", "middle"),
+            Self::Tail => ("tail", "tail"),
+            Self::UpgradedTail => ("upgraded", "tail,upgraded"),
+            Self::WrongShapeTail => ("wrong-shape", "tail,wrong-shape"),
         }
     }
 }
@@ -24,12 +28,11 @@ pub(crate) fn build(fixture: Fixture) -> Result<Vec<u8>> {
     let (name, features) = fixture.variant();
     let target = root.join("target").join(name);
     let status = Command::new(env!("CARGO"))
-        .args(["build", "--locked", "--release"])
+        .args(["build", "--locked", "--release", "--features", features])
         .args(["--target", "wasm32-unknown-unknown", "--manifest-path"])
         .arg(root.join("Cargo.toml"))
         .arg("--target-dir")
         .arg(&target)
-        .args(features)
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .status()

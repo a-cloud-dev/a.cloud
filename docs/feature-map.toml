@@ -3638,19 +3638,34 @@ control = "Drive + New TeX project template dialog and Overleaf-style TeX projec
 [[feature]]
 id = "admin.component-plugins"
 area = "admin"
-title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed WASI components, approve a binding, activate and invoke it"
+title = "Component plugins (preview, build feature component-runtime): trust a registry, stage signed components, approve edges, plan, activate and roll back a generation, and call a plugin over HTTP"
 status = "done"
 endpoints = [
   "PUT /admin/store/registries/{id}/component-trust",
   "PUT /admin/plugins/{id}/component-desired",
-  "PUT /admin/plugins/{id}/component-binding",
+  "GET /admin/plugins/components",
+  "PUT /admin/plugins/components/approvals",
+  "PUT /admin/plugins/components/grants",
+  "POST /admin/plugins/components/plan",
   "POST /admin/plugins/components/activate",
-  "POST /admin/plugins/components/invoke",
+  "POST /admin/plugins/components/rollback",
+  "GET /plugins/{plugin}/api",
+  "POST /plugins/{plugin}/api",
+  "PUT /plugins/{plugin}/api",
+  "PATCH /plugins/{plugin}/api",
+  "DELETE /plugins/{plugin}/api",
+  "GET /plugins/{plugin}/api/{*path}",
+  "POST /plugins/{plugin}/api/{*path}",
+  "PUT /plugins/{plugin}/api/{*path}",
+  "PATCH /plugins/{plugin}/api/{*path}",
+  "DELETE /plugins/{plugin}/api/{*path}",
 ]
 tests = [
-  "server/tests/component_registry_install.rs::authenticated_registry_stages_two_independent_components_without_grants",
-  "server/tests/component_vertical.rs::signed_install_link_and_invoke_obey_current_binding",
+  "server/tests/component_http/chain.rs::a_normal_user_calls_an_unknown_interface_chain_over_http",
+  "server/tests/component_http/generations.rs::upgrade_and_rollback_replace_the_serving_generation",
+  "server/tests/component_http/rules.rs::headers_cookies_and_csrf_stay_on_the_platform_side",
 ]
 [feature.ui]
 route = "/admin/store"
 control = "No control yet: administrator API beside the plugin store"
+

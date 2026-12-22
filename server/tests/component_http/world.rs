@@ -1,0 +1,332 @@
+use std::path::Path;
+use std::time::Duration;
+
+use acloud_core::Cloud;
+use acloud_core::identity::AuditFilter;
+use acloud_core::plugins::PluginRegistry;
+use acloud_plugins::{RegistryPackageEntry, build_acpkg, sha256_hex, sign_bytes};
+use app::support::Account;
+use axum::{Router, routing::get};
+use ed25519_dalek::SigningKey;
+use laravel::Application;
+use laravel::container::Container;
+use laravel::testing::prelude::*;
+use serde_json::Value;
+use tempfile::TempDir;
+
+use crate::fixtures::{self, Fixture};
+use crate::support;
+
+pub const FRONT: &str = "chain-front";
+pub const MIDDLE: &str = "chain-middle";
+pub const TAIL: &str = "chain-tail";
+pub const MIDDLE_INTERFACE: &str = "vendor:chain/middle@1.0.0";
+pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
+
+pub struct Database {
+    url: String,
+    data: TempDir,
+}
+
+pub struct World {
+    pub database: Database,
+    pub app: Application,
+    pub admin: Account,
+    pub member: Account,
+}
+
+#[derive(Clone)]
+pub struct Digests {
+    pub front: String,
+    pub middle: String,
+    pub tail: String,
+}
+
+impl Database {
+    pub async fn new() -> Self {
+        let base = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+        Self {
+            url: support::empty_database(&base).await.expect("database"),
+            data: TempDir::new().expect("data directory"),
+        }
+    }
+
+    pub fn unreachable() -> Self {
+        Self {
+            url: "postgres://acloud@127.0.0.1:1/absent".to_owned(),
+            data: TempDir::new().expect("data directory"),
+        }
+    }
+
+    pub fn unbooted(&self) -> Application {
+        application(self.url.clone(), self.data.path())
+    }
+
+    pub fn blob_directory(&self) -> std::path::PathBuf {
+        self.data.path().join("blobs")
+    }
+
+    pub async fn process(&self) -> Application {
+        let app = self.unbooted();
+        app.boot().await.expect("boot");
+        app
+    }
+}
+
+fn application(url: String, data: &Path) -> Application {
+    let data = data.to_string_lossy().into_owned();
+    app::testing::configure_with_component_runtime()
+        .with_envs([
+            ("ACLOUD_TRUST_ZONE_HEADER", "true"),
+            ("DATA_DIR", data.as_str()),
+        ])
+        .with_services(move |services| {
+            services.singleton(move |container| open_cloud(container, url.clone()));
+        })
+        .create()
+}
+
+async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud> {
+    let config = container.config().section::<app::config::CloudConfig>();
+    let cloud = app::services::open(acloud_core::CloudConfig {
+        database_url: url,
+        data: config.data_dir.clone(),
+        max_connections: config.db_max_connections,
+    })
+    .await?;
+    Ok(cloud)
+}
+
+impl World {
+    pub async fn new() -> Self {
+        let database = Database::new().await;
+        let app = database.process().await;
+        let admin = support::member(&app, "component-admin", true).await;
+        let member = support::member(&app, "component-member", false).await;
+        Self {
+            database,
+            app,
+            admin,
+            member,
+        }
+    }
+
+    pub async fn installed() -> (Self, Digests) {
+        let world = Self::new().await;
+        let digests = Digests {
+            front: world.install(FRONT, "1.0.0", Fixture::Front).await,
+            middle: world.install(MIDDLE, "1.0.0", Fixture::Middle).await,
+            tail: world.install(TAIL, "1.0.0", Fixture::Tail).await,
+        };
+        (world, digests)
+    }
+
+    pub async fn serving() -> (Self, Digests) {
+        let (world, digests) = Self::installed().await;
+        world.approve_chain(&digests).await;
+        let (status, body) = world.activate(&digests).await;
+        assert_eq!(status, 200, "{body}");
+        (world, digests)
+    }
+
+    pub async fn admin_send(&self, method: &str, path: &str, body: Value) -> (u16, String) {
+        let request = match method {
+            "PUT" => self.app.put(path),
+            "POST" => self.app.post(path),
+            "DELETE" => self.app.delete(path),
+            _ => self.app.get(path),
+        };
+        let response = request
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
+            .header("accept", "application/json")
+            .json(body)
+            .await;
+        (response.status().as_u16(), response.text())
+    }
+
+    pub async fn call(&self, path: &str) -> (u16, String) {
+        call(&self.app, &self.member, path).await
+    }
+
+    pub async fn audited(&self, action: &str) -> String {
+        let cloud = self.app.resolve::<Cloud>().await;
+        let written = async {
+            loop {
+                let events = cloud
+                    .identity
+                    .audit
+                    .search(&AuditFilter::default(), 50)
+                    .await
+                    .expect("audit events");
+                let found = events.into_iter().find(|event| {
+                    event.action == action
+                        && event.details.values().any(|value| value.contains("#note"))
+                });
+                if let Some(event) = found {
+                    return event.object_id;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(2), written)
+            .await
+            .expect("an audit record")
+    }
+
+    pub async fn status(&self) -> Value {
+        let (status, body) = self
+            .admin_send("GET", "/admin/plugins/components", json!({}))
+            .await;
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str(&body).expect("status json")
+    }
+
+    pub async fn revision(&self) -> i64 {
+        self.status().await["revision"].as_i64().expect("revision")
+    }
+
+    pub async fn install(&self, id: &str, version: &str, fixture: Fixture) -> String {
+        let component = fixtures::build(fixture).expect("build the guest component");
+        let manifest = format!(
+            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n"
+        );
+        let package =
+            build_acpkg(&manifest, None, &[("component.wasm", &component)]).expect("build package");
+        let digest = sha256_hex(&package);
+        let signer = SigningKey::from_bytes(&[seed(id); 32]);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind package server");
+        let url = format!(
+            "http://{}/component.acpkg",
+            listener.local_addr().expect("address")
+        );
+        let entry: RegistryPackageEntry = serde_json::from_value(json!({
+            "id": id, "name": id, "version": version, "runtime": "component",
+            "downloadUrl": url, "sha256": digest,
+            "signatureEd25519": sign_bytes(&package, &signer),
+        }))
+        .expect("registry entry");
+        let registry = format!("{id}-{version}-registry");
+        self.app
+            .resolve::<Cloud>()
+            .await
+            .plugins
+            .upsert_registry(&PluginRegistry {
+                id: registry.clone(),
+                name: registry.clone(),
+                url,
+                public_key_ed25519: hex::encode(signer.verifying_key().to_bytes()),
+                enabled: true,
+                etag: String::new(),
+                cached_index_json: json!([entry]),
+                synced_at: None,
+            })
+            .await
+            .expect("seed registry");
+        let routes = Router::new().route(
+            "/component.acpkg",
+            get(move || {
+                let bytes = package.clone();
+                async move { bytes }
+            }),
+        );
+        let serving = tokio::spawn(async move { axum::serve(listener, routes).await });
+        self.stage(id, &registry).await;
+        serving.abort();
+        digest
+    }
+
+    async fn stage(&self, id: &str, registry: &str) {
+        let trust = format!("/admin/store/registries/{registry}/component-trust");
+        let (status, body) = self
+            .admin_send("PUT", &trust, json!({ "trusted": true }))
+            .await;
+        assert_eq!(status, 204, "{body}");
+        let install = format!("/admin/store/{id}/install");
+        let (status, body) = self
+            .admin_send("POST", &install, json!({ "registryId": registry }))
+            .await;
+        assert_eq!(status, 200, "{body}");
+        let desired = format!("/admin/plugins/{id}/component-desired");
+        let (status, body) = self
+            .admin_send("PUT", &desired, json!({ "enabled": true }))
+            .await;
+        assert_eq!(status, 204, "{body}");
+    }
+
+    pub async fn approval(
+        &self,
+        consumer: (&str, &str),
+        interface: &str,
+        provider: (&str, &str),
+        approved: bool,
+    ) {
+        let edge = json!({
+            "consumer": consumer.0, "consumerDigest": consumer.1, "interface": interface,
+            "provider": provider.0, "providerDigest": provider.1, "approved": approved,
+        });
+        let (status, body) = self
+            .admin_send("PUT", "/admin/plugins/components/approvals", edge)
+            .await;
+        assert_eq!(status, 204, "{body}");
+    }
+
+    pub async fn approve_chain(&self, digests: &Digests) {
+        self.approval(
+            (FRONT, &digests.front),
+            MIDDLE_INTERFACE,
+            (MIDDLE, &digests.middle),
+            true,
+        )
+        .await;
+        self.approval(
+            (MIDDLE, &digests.middle),
+            TAIL_INTERFACE,
+            (TAIL, &digests.tail),
+            true,
+        )
+        .await;
+    }
+
+    pub async fn activate(&self, digests: &Digests) -> (u16, String) {
+        let body = json!({
+            "artifacts": artifacts(digests),
+            "expectedRevision": self.revision().await,
+        });
+        self.admin_send("POST", "/admin/plugins/components/activate", body)
+            .await
+    }
+
+    pub async fn rollback(&self, generation: i64) -> (u16, String) {
+        let body = json!({
+            "generation": generation,
+            "expectedRevision": self.revision().await,
+        });
+        self.admin_send("POST", "/admin/plugins/components/rollback", body)
+            .await
+    }
+}
+
+pub fn artifacts(digests: &Digests) -> Value {
+    json!([
+        { "plugin": FRONT, "digest": digests.front },
+        { "plugin": MIDDLE, "digest": digests.middle },
+        { "plugin": TAIL, "digest": digests.tail },
+    ])
+}
+
+pub async fn call(app: &Application, account: &Account, path: &str) -> (u16, String) {
+    let response = app
+        .get(format!("/plugins/{FRONT}/api/{path}"))
+        .acting_as(account)
+        .header("x-acloud-zone", "admin")
+        .header("accept", "application/json")
+        .await;
+    (response.status().as_u16(), response.text())
+}
+
+fn seed(id: &str) -> u8 {
+    id.bytes().fold(7, u8::wrapping_add)
+}

@@ -16,6 +16,8 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::{Value, json};
 
+#[cfg(feature = "component-runtime")]
+use crate::http::handlers::admin_store_components;
 use crate::http::handlers::admin_store_views::{
     build_detail_view, build_store_view, builtin_views, installed_view,
 };
@@ -63,7 +65,7 @@ pub struct ConfigInput {
     mask_metadata: Option<bool>,
 }
 
-fn map_plugin_error(error: PluginError) -> Failure {
+pub(super) fn map_plugin_error(error: PluginError) -> Failure {
     match error {
         PluginError::InvalidManifest(msg)
         | PluginError::InvalidPackage(msg)
@@ -99,28 +101,6 @@ pub async fn show(
     Ok(Json(detail))
 }
 
-#[cfg(feature = "component-packages")]
-async fn component_install_authority(
-    cloud: &Cloud,
-    registry: &PluginRegistry,
-    entry: &RegistryPackageEntry,
-    input: &InstallInput,
-) -> Result<Option<crate::services::component_packages::TrustedAuthority>> {
-    if entry.runtime != "component" {
-        return Ok(None);
-    }
-    if input.min_zone_id.is_some() || !input.granted_scopes.is_empty() {
-        return Err(Failure::invalid(
-            "plugin",
-            "component installation does not grant capabilities or change zones",
-        ));
-    }
-    crate::services::component_packages::trusted_authority(cloud, registry)
-        .await
-        .map(Some)
-        .map_err(map_plugin_error)
-}
-
 pub async fn install(
     Authenticated(account): Authenticated<Account>,
     Params(id): Params<String>,
@@ -131,14 +111,20 @@ pub async fn install(
     let registries = cloud.plugins.list_registries().await?;
     let (reg, entry) = find_registry_entry(&registries, &id, input.registry_id.as_deref())
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    #[cfg(feature = "component-packages")]
-    let component_authority = component_install_authority(&cloud, reg, &entry, &input).await?;
+    #[cfg(feature = "component-runtime")]
+    let component_authority = admin_store_components::install_authority(
+        &cloud,
+        reg,
+        &entry,
+        input.min_zone_id.is_some() || !input.granted_scopes.is_empty(),
+    )
+    .await?;
     let bytes = manager
         .registry()
         .download_package(&entry.download_url)
         .await
         .map_err(map_plugin_error)?;
-    #[cfg(feature = "component-packages")]
+    #[cfg(feature = "component-runtime")]
     if let Some(authority) = component_authority {
         let record = crate::services::component_packages::stage_registry_package(
             &cloud,
@@ -149,7 +135,7 @@ pub async fn install(
             &bytes,
         )
         .await
-        .map_err(map_plugin_error)?;
+        .map_err(admin_store_components::failure)?;
         return Ok(Json(installed_view(&record, &[])));
     }
     let signature = (!reg.public_key_ed25519.trim().is_empty()).then(|| {
@@ -374,7 +360,17 @@ pub async fn destroy(
     cloud: Inject<Cloud>,
     manager: Inject<PluginManager>,
 ) -> Result<Json<Value>> {
-    let deleted = cloud.plugins.delete_plugin(&id).await?;
+    let deleted = cloud
+        .plugins
+        .delete_plugin(&id)
+        .await
+        .map_err(|error| match error {
+            acloud_core::Error::Invalid {
+                field: "plugin",
+                reason,
+            } => Failure::from(laravel::abort_with(409, reason)),
+            other => other.into(),
+        })?;
     let _ = manager.reload_plugin(&id).await;
     Ok(Json(json!({ "ok": deleted })))
 }

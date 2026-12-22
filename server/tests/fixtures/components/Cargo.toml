@@ -14,5 +14,8 @@ wasip2 = "=1.0.4"
 wit-bindgen = "=0.57.1"
 
 [features]
-consumer = []
+front = []
+middle = []
+tail = []
+upgraded = []
 wrong-shape = []

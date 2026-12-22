@@ -20,6 +20,10 @@ const UNLISTED_ALLOWED: &[(&str, &str)] = &[(
     "crates/mail/fuzz",
     "cargo-fuzz harness with a workspace of its own; it only depends on crates/mail",
 )];
+const BEFORE_A_ROOT_PATH: &[&str] = &[
+    "as", "break", "dyn", "else", "for", "if", "impl", "in", "match", "mut", "pub", "return",
+    "use", "where",
+];
 const RAW_SQL_NAMES: &[&str] = &["raw_sql", "QueryBuilder"];
 
 pub fn run(repo: &Repo) -> Result<Findings> {
@@ -129,8 +133,10 @@ fn check_sources(
                 continue;
             }
         };
-        for token in &tokens {
-            if let Some((dir, _)) = forbidden.iter().find(|(_, ident)| token.is_ident(ident)) {
+        for (index, token) in tokens.iter().enumerate() {
+            if let Some((dir, _)) = forbidden.iter().find(|(_, ident)| token.is_ident(ident))
+                && !is_nested_segment(&tokens, index)
+            {
                 findings.push(Violation::new(
                     &file.rel,
                     line_of(&file.text, token.start),
@@ -148,6 +154,15 @@ fn check_sources(
         }
     }
     Ok(())
+}
+
+fn is_nested_segment(tokens: &[Token], index: usize) -> bool {
+    index >= 3
+        && tokens[index - 1].is_punct(':')
+        && tokens[index - 2].is_punct(':')
+        && tokens[index - 3]
+            .ident()
+            .is_some_and(|name| !BEFORE_A_ROOT_PATH.contains(&name))
 }
 
 fn check_sql(rel: &str, text: &str, tokens: &[Token], findings: &mut Findings) {
@@ -290,6 +305,14 @@ mod tests {
         let findings = run_with(&[("crates/core/src/lib.rs", "\nuse acloud_dav::x;\n")]);
         assert_eq!(findings.violations.len(), 1);
         assert_eq!(findings.violations[0].line, 2);
+    }
+
+    #[test]
+    fn a_nested_module_with_a_crate_name_passes_but_the_crate_root_does_not() {
+        let nested = run_with(&[("crates/core/src/lib.rs", "use exports::acloud_dav::x;\n")]);
+        assert!(!nested.failed(), "{:?}", nested.violations);
+        let rooted = run_with(&[("crates/core/src/lib.rs", "use ::acloud_dav::x;\n")]);
+        assert_eq!(rooted.violations.len(), 1);
     }
 
     #[test]

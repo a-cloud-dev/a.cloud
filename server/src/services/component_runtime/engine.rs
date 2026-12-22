@@ -1,0 +1,124 @@
+use std::sync::{Arc, Mutex, RwLock, atomic::AtomicU64};
+
+use acloud_core::{Cloud, plugins::DEFAULT_COMPONENT_SCOPE};
+use acloud_runtime::{Budget, Call, Caller, Limits, PluginId, Runtime};
+use tokio::task::JoinHandle;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
+
+use super::audit::AuditQueue;
+use super::authority::CoreAuthority;
+use super::failure::RuntimeFailure;
+use super::generations::{Lease, Refusal, Serving};
+use super::wire::{self, HttpReply, HttpRequest};
+
+pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
+const HANDLER_FUNCTION: &str = "handle";
+const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
+
+pub(super) struct Engine {
+    pub(super) runtime: Arc<Runtime>,
+    pub(super) cloud: Cloud,
+    pub(super) audit: Arc<AuditQueue>,
+    audit_writer: JoinHandle<()>,
+    pub(super) serving: RwLock<Option<Arc<Serving>>>,
+    pub(super) switching: tokio::sync::Mutex<()>,
+    pub(super) refusal: Mutex<Option<Refusal>>,
+    pub(super) sequence: AtomicU64,
+    pub(super) retiring: TaskTracker,
+}
+
+fn limits() -> Limits {
+    let defaults = Limits::default();
+    Limits {
+        max_concurrent_per_tenant: defaults.max_concurrent_calls,
+        max_queued_per_tenant: defaults.max_queued_calls,
+        ..defaults
+    }
+}
+
+fn rejected_before_entry(error: &acloud_runtime::Error) -> bool {
+    matches!(
+        error,
+        acloud_runtime::Error::Unavailable(_) | acloud_runtime::Error::Incompatible(_)
+    )
+}
+
+impl Engine {
+    pub(super) async fn start(cloud: Cloud) -> acloud_runtime::Result<Self> {
+        let authority = Arc::new(CoreAuthority::new(cloud.clone()));
+        let (audit, audit_writer) = AuditQueue::start(cloud.clone());
+        let runtime = Runtime::start(limits(), authority, audit.clone()).await?;
+        Ok(Self {
+            runtime: Arc::new(runtime),
+            cloud,
+            audit,
+            audit_writer,
+            serving: RwLock::default(),
+            switching: tokio::sync::Mutex::default(),
+            refusal: Mutex::default(),
+            sequence: AtomicU64::default(),
+            retiring: TaskTracker::new(),
+        })
+    }
+
+    pub(super) async fn active_number(&self) -> Result<i64, RuntimeFailure> {
+        self.cloud
+            .plugins
+            .active_component_number(DEFAULT_COMPONENT_SCOPE)
+            .await?
+            .ok_or(RuntimeFailure::NotServing)
+    }
+
+    pub(super) async fn handle_http(
+        &self,
+        lease: &Lease,
+        plugin: &str,
+        caller: Caller,
+        request: HttpRequest,
+        cancel: CancellationToken,
+    ) -> Result<HttpReply, RuntimeFailure> {
+        let serving = &lease.serving;
+        let target = format!("{HANDLER_INTERFACE}#{HANDLER_FUNCTION}");
+        if !serving.http_plugins.contains(plugin) {
+            let missing = acloud_runtime::Error::Unavailable("no HTTP endpoint".to_owned());
+            self.audit.failed(&caller, plugin, &target, &missing);
+            return Err(RuntimeFailure::NoEndpoint);
+        }
+        let call = Call {
+            generation: serving.id.clone(),
+            plugin: PluginId::new(plugin),
+            interface: HANDLER_INTERFACE.to_owned(),
+            function: HANDLER_FUNCTION.to_owned(),
+            args: vec![wire::request_value(request)],
+            caller: caller.clone(),
+        };
+        let budget = Budget {
+            timeout: CALL_TIMEOUT,
+            fuel: limits().max_fuel,
+        };
+        let reply = self
+            .runtime
+            .invoke(call, budget, cancel)
+            .await
+            .map_err(|error| {
+                if rejected_before_entry(&error) {
+                    self.audit.failed(&caller, plugin, &target, &error);
+                }
+                RuntimeFailure::Call(error)
+            })?;
+        wire::reply(reply.results).ok_or(RuntimeFailure::Malformed)
+    }
+
+    pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {
+        self.retiring.close();
+        self.retiring.wait().await;
+        let engine = Arc::into_inner(self).ok_or("component engine is still in use")?;
+        let runtime = Arc::into_inner(engine.runtime).ok_or("component runtime is still in use")?;
+        runtime
+            .shutdown()
+            .await
+            .map_err(|error| error.to_string())?;
+        drop(engine.audit);
+        engine.audit_writer.await.map_err(|error| error.to_string())
+    }
+}

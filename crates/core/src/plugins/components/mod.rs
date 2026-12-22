@@ -8,6 +8,7 @@ mod grants;
 mod interface;
 mod live;
 mod resolve;
+mod serving;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
@@ -20,6 +21,8 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+
+pub use serving::{ComponentBlob, ComponentFailure};
 
 pub const DEFAULT_COMPONENT_SCOPE: &str = "default";
 const MAX_SCOPE: usize = 64;

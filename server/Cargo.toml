@@ -14,26 +14,15 @@ name = "acloud"
 path = "src/main.rs"
 
 [features]
-component-packages = ["acloud-plugins/component-preview"]
 component-runtime = [
-    "component-packages",
-    "dep:anyhow",
+    "acloud-plugins/component-preview",
+    "dep:acloud-runtime",
     "dep:async-trait",
-    "dep:http",
-    "dep:wash-runtime",
-    "dep:wasmparser",
-    "dep:wasmtime",
-    "dep:wasmtime-wasi-http",
 ]
 
 [dependencies]
-anyhow = { version = "1", optional = true }
+acloud-runtime = { workspace = true, optional = true }
 async-trait = { version = "0.1", optional = true }
-http = { version = "1", optional = true }
-wash-runtime = { version = "=2.14.0", default-features = false, optional = true }
-wasmparser = { version = "=0.254.2", optional = true }
-wasmtime = { version = "=48.0.12", default-features = false, features = ["component-model", "async"], optional = true }
-wasmtime-wasi-http = { version = "=48.0.12", default-features = false, features = ["p2"], optional = true }
 acloud-api.workspace = true
 acloud-core.workspace = true
 acloud-dav.workspace = true
@@ -97,6 +86,7 @@ ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zero
 hex = "0.4"
 wat = "1"
 wit-component = "=0.254.2"
+anyhow = "1"
 
 [lints]
 workspace = true

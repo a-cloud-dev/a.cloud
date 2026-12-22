@@ -1,5 +1,6 @@
-#[cfg(not(feature = "consumer"))]
-mod provider;
-
-#[cfg(feature = "consumer")]
-mod consumer;
+#[cfg(feature = "front")]
+mod front;
+#[cfg(feature = "middle")]
+mod middle;
+#[cfg(feature = "tail")]
+mod tail;

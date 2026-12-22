@@ -8,6 +8,11 @@ const BYPASS_EXTRACTORS: &[&str] = &["Bytes", "Json", "Form", "Query"];
 
 pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
     (
+        "server/src/http/handlers/plugin_api.rs",
+        "Bytes",
+        "The body belongs to the plugin behind the generic HTTP ingress and is forwarded byte for byte in any media type; the server must not parse, trim or convert it (laravel-rust-http-0.3.0 docs/requests.md offers only fields and JSON). Session, CSRF, the rate limit, the 256 KiB LimitBody cap, plugin access and network zone checks still run, and server/tests/component_http asserts them.",
+    ),
+    (
         "server/src/http/handlers/editing_ops.rs",
         "Bytes",
         "The params of an editing command are opaque engine JSON whose strings are the typed text itself: a space typed at the end of a run and an empty string are content. Valid<T> and Request::json run TrimStrings and ConvertEmptyStringsToNull over every string of the body (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156, src/validation/request.rs:43), which would change the text that every collaborator replays, and the nested tree has no paths that except() could name. SubmitOps and PresenceUpdate live in crates/api, which must not depend on the framework, so they cannot derive FromInput. The body is read with serde from the raw bytes; CSRF, session and the 2 MiB body limit still run, and acloud-core validates sizes, depth, command names and the batch and tests assert the 422, 413 and 429 answers.",

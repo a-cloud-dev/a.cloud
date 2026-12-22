@@ -1,3 +1,6 @@
+#[cfg(feature = "component-runtime")]
+use std::future::Future;
+
 use laravel::Application;
 use laravel::foundation::ApplicationBuilder;
 
@@ -24,10 +27,11 @@ pub fn configure() -> ApplicationBuilder {
 #[cfg(feature = "component-runtime")]
 pub fn configure_with_component_runtime() -> ApplicationBuilder {
     configure().booted(|container| async move {
+        let cloud = container.resolve::<acloud_core::Cloud>().await?;
         container
             .resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await?
-            .start()
+            .start((*cloud).clone())
             .await
     })
 }
@@ -37,5 +41,17 @@ pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
     app.resolve::<crate::services::component_runtime::ComponentRuntime>()
         .await
         .stop()
+        .await
+}
+
+#[cfg(feature = "component-runtime")]
+pub async fn serve_with_component_runtime<T>(
+    app: &Application,
+    serve_and_drain: impl Future<Output = laravel::Result<T>>,
+) -> laravel::Result<T> {
+    app.boot().await?;
+    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await
+        .run(app, serve_and_drain)
         .await
 }

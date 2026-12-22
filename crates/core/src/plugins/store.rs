@@ -9,6 +9,8 @@ use super::model::{
     InstalledPlugin, NewInstalledPlugin, PluginConfigEntry, PluginGrant, PluginRegistry,
 };
 
+const RETAINED: &str = include_str!("../../sql/plugins/component_plugin_retained.sql");
+
 impl Plugins {
     pub async fn list_registries(&self) -> Result<Vec<PluginRegistry>> {
         let rows = sqlx::query_as::<_, PluginRegistry>(
@@ -170,6 +172,16 @@ impl Plugins {
     }
 
     pub async fn delete_plugin(&self, id: &str) -> Result<bool> {
+        let retained: bool = sqlx::query_scalar(RETAINED)
+            .bind(id)
+            .fetch_one(&self.db)
+            .await?;
+        if retained {
+            return Err(Error::invalid(
+                "plugin",
+                "a retained component generation still uses this plugin",
+            ));
+        }
         let result = sqlx::query("DELETE FROM plugins WHERE id = $1")
             .bind(id)
             .execute(&self.db)

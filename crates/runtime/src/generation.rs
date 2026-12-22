@@ -1,0 +1,180 @@
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
+
+use bytes::Bytes;
+
+use crate::{
+    auth::{HopRequest, Provider},
+    error::{Error, Result},
+    pool::Loaded,
+    shape::{ComponentShape, InterfaceKind, incompatible},
+    types::{Digest, GenerationId, PluginId},
+};
+
+#[derive(Clone, Debug)]
+pub struct Artifact {
+    pub plugin: PluginId,
+    pub digest: Digest,
+    pub bytes: Bytes,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edge {
+    pub consumer: PluginId,
+    pub interface: String,
+    pub provider: PluginId,
+    pub export: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct GenerationSpec {
+    pub id: GenerationId,
+    pub artifacts: Vec<Artifact>,
+    pub edges: Vec<Edge>,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedPlugin {
+    pub plugin: PluginId,
+    pub digest: Digest,
+    pub shape: Arc<ComponentShape>,
+}
+
+pub(crate) struct Member {
+    pub(crate) digest: Digest,
+    pub(crate) loaded: Arc<Loaded>,
+}
+
+pub(crate) struct GenerationData {
+    pub(crate) id: GenerationId,
+    pub(crate) members: HashMap<PluginId, Member>,
+    edges: HashMap<PluginId, HashMap<String, Edge>>,
+}
+
+impl GenerationData {
+    pub(crate) fn link(
+        id: GenerationId,
+        members: HashMap<PluginId, Member>,
+        edges: Vec<Edge>,
+    ) -> Result<Self> {
+        let mut linked: HashMap<PluginId, HashMap<String, Edge>> = HashMap::new();
+        for edge in edges {
+            check_edge(&members, &edge)?;
+            let interface = edge.interface.clone();
+            let consumer = linked.entry(edge.consumer.clone()).or_default();
+            if consumer.insert(interface, edge.clone()).is_some() {
+                return Err(incompatible(format!(
+                    "{} has two providers for {}",
+                    edge.consumer, edge.interface
+                )));
+            }
+        }
+        check_complete(&members, &linked)?;
+        check_acyclic(&linked)?;
+        Ok(Self {
+            id,
+            members,
+            edges: linked,
+        })
+    }
+
+    pub(crate) fn target(&self, request: &HopRequest, provider: &Provider) -> Result<&Loaded> {
+        let edge = self
+            .edges
+            .get(&request.consumer)
+            .and_then(|bound| bound.get(&request.interface))
+            .ok_or_else(|| Error::Unavailable("no binding in this generation".into()))?;
+        if edge.provider != provider.plugin || edge.export != provider.export {
+            return Err(incompatible(
+                "authorized provider differs from the generation binding",
+            ));
+        }
+        self.members
+            .get(&provider.plugin)
+            .filter(|member| member.digest == provider.digest)
+            .map(|member| member.loaded.as_ref())
+            .ok_or_else(|| incompatible("authorized digest differs from the generation"))
+    }
+}
+
+fn check_edge(members: &HashMap<PluginId, Member>, edge: &Edge) -> Result<()> {
+    let shape = |plugin: &PluginId| {
+        members
+            .get(plugin)
+            .map(|member| &member.loaded.shape)
+            .ok_or_else(|| incompatible(format!("{plugin} is not part of the generation")))
+    };
+    let import = shape(&edge.consumer)?
+        .import(&edge.interface)
+        .filter(|found| found.kind == InterfaceKind::Business)
+        .ok_or_else(|| {
+            incompatible(format!(
+                "{} does not import {}",
+                edge.consumer, edge.interface
+            ))
+        })?;
+    let export = shape(&edge.provider)?.export(&edge.export).ok_or_else(|| {
+        incompatible(format!("{} does not export {}", edge.provider, edge.export))
+    })?;
+    for (name, wanted) in &import.functions {
+        if export.functions.get(name) != Some(wanted) {
+            return Err(incompatible(format!(
+                "{}#{name} does not match {}#{name}",
+                edge.interface, edge.export
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn check_complete(
+    members: &HashMap<PluginId, Member>,
+    edges: &HashMap<PluginId, HashMap<String, Edge>>,
+) -> Result<()> {
+    for (plugin, member) in members {
+        let missing = member.loaded.shape.imports.iter().find(|import| {
+            import.kind == InterfaceKind::Business
+                && !import.functions.is_empty()
+                && edges
+                    .get(plugin)
+                    .is_none_or(|bound| !bound.contains_key(&import.name))
+        });
+        if let Some(import) = missing {
+            return Err(incompatible(format!(
+                "{plugin} has no provider for {}",
+                import.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn check_acyclic(edges: &HashMap<PluginId, HashMap<String, Edge>>) -> Result<()> {
+    let mut done = HashSet::new();
+    edges
+        .keys()
+        .try_for_each(|plugin| visit(plugin, edges, &mut Vec::new(), &mut done))
+}
+
+fn visit<'a>(
+    plugin: &'a PluginId,
+    edges: &'a HashMap<PluginId, HashMap<String, Edge>>,
+    path: &mut Vec<&'a PluginId>,
+    done: &mut HashSet<&'a PluginId>,
+) -> Result<()> {
+    if done.contains(plugin) {
+        return Ok(());
+    }
+    if path.contains(&plugin) {
+        return Err(incompatible(format!("bindings form a cycle at {plugin}")));
+    }
+    path.push(plugin);
+    for edge in edges.get(plugin).into_iter().flat_map(HashMap::values) {
+        visit(&edge.provider, edges, path, done)?;
+    }
+    path.pop();
+    done.insert(plugin);
+    Ok(())
+}

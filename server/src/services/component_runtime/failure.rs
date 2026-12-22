@@ -1,0 +1,23 @@
+use acloud_core::plugins::ComponentError;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum RuntimeFailure {
+    #[error(transparent)]
+    Component(#[from] ComponentError),
+    #[error(transparent)]
+    Core(#[from] acloud_core::Error),
+    #[error(transparent)]
+    Call(acloud_runtime::Error),
+    #[error("the generation could not be prepared: {0}")]
+    Prepare(acloud_runtime::Error),
+    #[error("a staged component blob failed content verification")]
+    Corrupt,
+    #[error("no component generation is serving")]
+    NotServing,
+    #[error("the component runtime is not running")]
+    Stopped,
+    #[error("the plugin has no HTTP endpoint")]
+    NoEndpoint,
+    #[error("the plugin returned a malformed response")]
+    Malformed,
+}

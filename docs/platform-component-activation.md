@@ -2,8 +2,8 @@
 
 `crates/core` stores signed component artifacts, operator approvals, immutable
 deployment generations, capability grants and their audit trail. It does not
-load or run a component. The broker, workload reuse and the invocation context
-of `docs/platform-2/architecture.md` are not part of this crate.
+load or run a component. `crates/runtime` runs them, and the server connects the
+two behind the build feature `component-runtime`.
 
 ## Scope
 
@@ -81,8 +81,43 @@ the change. A refused hop is recorded at most once per hour for each scope,
 consumer and declared import. Disabling through the generic plugin store is not
 recorded here.
 
+## Server
+
+The engine starts after boot, stops once on shutdown after running calls end and
+refuses to start again. The active generation is prepared at start and whenever
+a call finds that another one is active, so several server processes may share a
+database. A process never serves an outdated generation: while the active one
+cannot be prepared, calls answer 503, the reason is logged and shown by
+`GET /admin/plugins/components`, and preparation is tried again after 30 seconds.
+
+Activation and rollback plan, prepare the exact planned generation, commit by
+revision and only then retire the previous one once its calls have ended.
+
+Every entry call and every hop asks the core again: live membership, approval,
+account state, network zone rules for the app and plugin, and the disabled apps.
+A database error denies. Scope and tenant are `default`; identity and zone come
+from the verified session.
+
+## HTTP ingress
+
+`/plugins/{plugin}/api/{path}` calls `acloud:http/handler@1.0.0`
+(`crates/api/wit/acloud-http/handler.wit`) of an active plugin for any signed-in
+user. Requests from another origin or site are refused, and Laravel CSRF,
+session and rate limits apply. The request body is at most 256 KiB.
+
+Only a fixed set of request headers and `x-plugin-*` reaches the plugin; cookies,
+authorization and CSRF headers never do. A plugin may set only content headers,
+`etag`, `last-modified`, `x-plugin-*` and a `location` inside its own path.
+Every answer carries a sandboxing content security policy, `nosniff` and
+`private, no-store`.
+
+Imports under `acloud:platform/` are refused at staging: plugins have no host
+capabilities yet.
+
 ## Tests
+
 
 ```sh
 DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud-core --test component_activation
+DATABASE_URL=postgresql://localhost/postgres cargo test --locked -p acloud --features component-runtime --test component_http
 ```

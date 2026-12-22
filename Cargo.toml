@@ -22,6 +22,7 @@ acloud-mcp = { path = "crates/mcp" }
 acloud-office = { path = "crates/office" }
 acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }
+acloud-runtime = { path = "crates/runtime" }
 acloud-sandbox = { path = "crates/sandbox" }
 acloud-tex-compiler = { path = "crates/tex-compiler" }
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "query", "json"] }
