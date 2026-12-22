@@ -2,8 +2,33 @@ ALTER TABLE dav_objects
     ADD COLUMN title TEXT NOT NULL DEFAULT '',
     ADD COLUMN categories TEXT[] NOT NULL DEFAULT '{}';
 
-UPDATE dav_objects SET title = coalesce(
-    btrim(substring(data FROM E'\n(?:FN|SUMMARY)(?:;[^:\r\n]*)?:([^\r\n]*)')), '');
+CREATE FUNCTION public.collection_text_of(escaped text) RETURNS text
+    LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT replace(replace(replace(replace(replace(replace(replace(escaped,
+        '\\', chr(1)), '\,', ','), '\;', ';'), '\n', chr(10)), '\N', chr(10)),
+        chr(2), ','), chr(1), '\')
+$$;
+
+WITH unfolded AS (
+    SELECT id, regexp_replace(data, E'\r?\n[ \t]', '', 'g') AS flat FROM dav_objects
+)
+UPDATE dav_objects o SET
+    title = coalesce(left(public.collection_text_of(substring(u.flat FROM
+        E'(?i)\n(?:[a-z0-9-]+\\.)?(?:FN|SUMMARY)(?:;(?:"[^"\r\n]*"|[^":\r\n])*)?:([^\r\n]*)')), 200), ''),
+    categories = ARRAY(
+        SELECT DISTINCT btrim(public.collection_text_of(part)) COLLATE "C" AS name
+        FROM regexp_matches(u.flat,
+                 E'(?i)\n(?:[a-z0-9-]+\\.)?CATEGORIES(?:;(?:"[^"\r\n]*"|[^":\r\n])*)?:([^\r\n]*)',
+                 'g') AS line,
+            regexp_split_to_table(
+                replace(replace(line[1], '\\', chr(1)), '\,', chr(2)), ',') AS part
+        WHERE btrim(public.collection_text_of(part)) <> ''
+        ORDER BY name
+        LIMIT 50)
+FROM unfolded u
+WHERE u.id = o.id;
+
+DROP FUNCTION public.collection_text_of(text);
 
 CREATE INDEX dav_objects_title ON dav_objects (collection_id, (lower(title) COLLATE "C"), id);
 

@@ -105,14 +105,16 @@ impl Capabilities {
             .fetch_all(&self.db)
             .await?;
         let mut answer = Fetched::default();
-        let mut bytes = 0_i64;
+        let mut bytes = 0;
         for object in rows {
-            let held = holder(&all, object.collection_id)?;
-            bytes += i64::from(object.size);
-            if bytes > MAX_PAGE_BYTES && !answer.items.is_empty() {
-                answer.rest.push(held.key(object.uid));
+            let Some(shaped) = holder(&all, object.collection_id)?.shape(object)? else {
+                continue;
+            };
+            bytes += shaped.data.len();
+            if bytes > MAX_PAGE_BYTES as usize && !answer.items.is_empty() {
+                answer.rest.push(shaped.key);
             } else {
-                answer.items.extend(held.shape(object)?);
+                answer.items.push(shaped);
             }
         }
         Ok(answer)
@@ -126,7 +128,10 @@ impl Capabilities {
         after: Option<&str>,
     ) -> CapabilityResult<Span> {
         let actor = self.require_user(invocation).await?;
-        if start >= end || end - start > MAX_WINDOW {
+        let is_short_enough = end
+            .checked_sub(start)
+            .is_some_and(|length| length <= MAX_WINDOW);
+        if start >= end || !is_short_enough {
             return Err(CapabilityError::Invalid(
                 "ask for at most 14 months at a time".into(),
             ));

@@ -22,7 +22,7 @@ fn card(uid: &str, name: &str, label: &str) -> String {
 }
 
 impl Env {
-    async fn as_user(&self, user: i64, step: &[&str]) -> String {
+    pub async fn as_user(&self, user: i64, step: &[&str]) -> String {
         let call = self.invocation(NOTES, user, "main", &[step]);
         self.call(call, Duration::from_secs(30))
             .await
@@ -30,7 +30,7 @@ impl Env {
             .remove(0)
     }
 
-    async fn done(&self, user: i64, step: &[&str]) -> String {
+    pub async fn done(&self, user: i64, step: &[&str]) -> String {
         let line = self.as_user(user, step).await;
         line.strip_prefix("ok:")
             .unwrap_or_else(|| panic!("{step:?} answered {line}"))
@@ -42,7 +42,7 @@ impl Env {
         found.split('|').next().unwrap().to_owned()
     }
 
-    async fn stored(&self, user: i64, collection: &str, uid: &str, data: &str) -> String {
+    pub async fn stored(&self, user: i64, collection: &str, uid: &str, data: &str) -> String {
         let written = self.done(user, &["put", collection, uid, data, "-"]).await;
         written.split_once('=').unwrap().1.to_owned()
     }

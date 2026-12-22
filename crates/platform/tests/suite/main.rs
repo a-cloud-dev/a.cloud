@@ -7,6 +7,8 @@ mod collections;
 #[cfg(test)]
 mod collections_measure;
 #[cfg(test)]
+mod collections_review;
+#[cfg(test)]
 mod delegation;
 #[cfg(test)]
 mod directory;

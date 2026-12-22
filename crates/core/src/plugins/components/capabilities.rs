@@ -160,11 +160,11 @@ pub(super) const CAPABILITIES: [Capability; 15] = [
         "acloud:platform/collections",
         (
             "Work with your calendars and address books",
-            "Reads, changes and shares only what you may",
+            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
         ),
         (
             "Mit deinen Kalendern und Adressbüchern arbeiten",
-            "Liest, ändert und teilt nur, was du darfst",
+            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
         ),
     ),
     declared(
