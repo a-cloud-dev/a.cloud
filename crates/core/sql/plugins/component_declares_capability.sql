@@ -1,0 +1,13 @@
+SELECT EXISTS (
+    SELECT 1
+    FROM plugin_component_artifacts a
+    JOIN plugin_component_authorities t ON t.id = a.authority AND t.trusted
+    WHERE a.plugin_id = $1 AND a.digest = $2
+      AND COALESCE(
+          CASE
+              WHEN $3 <> 'http' THEN a.manifest_json -> 'capabilities' -> 'scopes' ? $3
+              WHEN $4 = '' THEN
+                  jsonb_array_length(a.manifest_json -> 'capabilities' -> 'http') > 0
+              ELSE a.manifest_json -> 'capabilities' -> 'http' ? $4
+          END,
+          false))

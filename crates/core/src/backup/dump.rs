@@ -21,7 +21,7 @@ const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE
 
 const BLOBS: &str = "SELECT blob FROM (SELECT blob FROM nodes WHERE blob IS NOT NULL \
      UNION SELECT blob FROM versions UNION SELECT blob FROM chat_media UNION SELECT blob FROM wiki_attachments UNION SELECT blob FROM mail_messages \
-     UNION SELECT blob FROM mail_queue) b ORDER BY blob";
+     UNION SELECT blob FROM mail_queue UNION SELECT blob_hash FROM plugin_component_artifacts) b ORDER BY blob";
 
 fn copy_statement(table: &str) -> String {
     let query = if table == "nodes" {
