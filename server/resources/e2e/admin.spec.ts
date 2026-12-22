@@ -61,7 +61,7 @@ test('groups: create, add a member, remove, delete', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Group name' }).fill(group)
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('link', { name: new RegExp(group) }).click()
-  await page.getByRole('textbox', { name: 'Add a member' }).fill(member)
+  await page.getByLabel('Search people to add').fill(member)
   await page.getByRole('button', { name: new RegExp(member) }).first().click()
   await expect(page.getByRole('button', { name: /^Remove / })).toBeVisible()
   await page.reload()
