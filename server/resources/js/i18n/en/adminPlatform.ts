@@ -72,6 +72,7 @@ export const enAdminPlatform = {
   'admin.store.registryKey': 'Ed25519 public key (hex)',
   'admin.store.addRegistry': 'Add registry',
   'admin.store.registryAdded': 'Registry added',
+  'admin.store.registryUnreachable': '{name} was added, but its catalog could not be loaded. Sync to try again.',
   'admin.store.testConnection': 'Test connection',
   'admin.store.testFailed': 'Connection test failed',
   'admin.store.configSaved': 'Plugin configuration saved',

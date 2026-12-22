@@ -24,7 +24,12 @@ export function ReviewPermissions({ requirements, names, actions }: { requiremen
                 {item.resource === null ? '' : ` ${item.resource}`}
               </p>
             </div>
-            {item.granted ? (
+            {!item.supported ? (
+              <div className="flex flex-col items-end gap-0.5">
+                <StatusChip tone="warning" label={t('admin.engine.unsupported')} />
+                <span className="text-xs text-muted-foreground">{t('admin.engine.unsupportedHint')}</span>
+              </div>
+            ) : item.granted ? (
               <StatusChip tone="success" label={t('admin.engine.allowed')} />
             ) : (
               <Button

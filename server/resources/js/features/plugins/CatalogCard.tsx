@@ -4,6 +4,8 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { StatusChip } from '@/ui/kit'
+import { ComponentState } from './engine/ComponentState'
+import type { PluginState } from './engine/pluginState'
 import { ExtensionMark, extensionMarkUrl } from './ExtensionMark'
 
 type Props = {
@@ -11,9 +13,10 @@ type Props = {
   busy: boolean
   onInstall: (item: PluginCatalogItemView) => void
   onPreview: (item: PluginCatalogItemView) => void
+  component?: PluginState | undefined
 }
 
-export function CatalogCard({ item, busy, onInstall, onPreview }: Props) {
+export function CatalogCard({ item, busy, onInstall, onPreview, component }: Props) {
   const t = useT()
   const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
 
@@ -25,11 +28,13 @@ export function CatalogCard({ item, busy, onInstall, onPreview }: Props) {
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <StatusChip tone={item.installed ? 'success' : 'neutral'} label={`v${item.version}`} />
+          <StatusChip tone={item.installed && !component ? 'success' : 'neutral'} label={component ? t('admin.engine.component.offered', { version: item.version }) : `v${item.version}`} />
           <StatusChip tone="neutral" label={item.runtime} />
           <StatusChip tone="neutral" label={`${t('admin.network.minZone')}: ${item.minZone}`} />
           {item.installed ? <StatusChip tone="success" label={t('admin.store.installedBadge')} /> : null}
         </div>
+
+        {component ? <ComponentState state={component} /> : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <StatusChip tone="neutral" label={item.author || 'a.cloud'} />

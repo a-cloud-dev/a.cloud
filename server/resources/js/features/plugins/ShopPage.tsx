@@ -11,6 +11,7 @@ import { PanelTabs } from '@/ui/PanelTabs'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { CatalogCard } from './CatalogCard'
 import { EnginePanel } from './engine/EnginePanel'
+import { pluginState } from './engine/pluginState'
 import { PluginConfigDialog } from './PluginConfigDialog'
 import { PluginPreviewDialog } from './PluginPreviewDialog'
 import { RegistriesPanel } from './RegistriesPanel'
@@ -170,6 +171,7 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
   const collections = new Map(store.installed.filter((item) => !item.builtin && suiteIds.has(item.id)).map((item) => [item.id, item]))
   const cards = store.installed.filter((item) => item.builtin || !collections.has(item.id))
   const primaryRegistry = store.registries[0] ?? null
+  const componentOf = (item: PluginCatalogItemView) => (item.runtime === 'component' && item.installed ? pluginState(engine, item.id) : undefined)
 
   return (
     <Page
@@ -214,6 +216,7 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
                 onRemove={(target) => void remove(target)}
                 onPreview={(target) => void openPreview(target)}
                 onManage={() => patch({ tab: 'engine' })}
+                component={componentOf(item)}
               />
             ))}
           </div>
@@ -241,6 +244,7 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
                   busy={state.busyId === item.id}
                   onInstall={(target) => void installFromCatalog(target)}
                   onPreview={(target) => void openPreview(target)}
+                  component={componentOf(item)}
                 />
               ))
             )}

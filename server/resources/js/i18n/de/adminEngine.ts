@@ -99,4 +99,12 @@ export const deAdminEngine = {
   'admin.engine.cap.storageCollections': 'Eigene Datensätze speichern',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.unknown': 'Eine Berechtigung, die diese a.cloud-Version nicht beschreibt',
+  'admin.engine.unsupported': 'Nicht unterstützt',
+  'admin.engine.unsupportedHint': 'Diese a.cloud-Version kann das nicht erlauben. Es hat keine Wirkung.',
+  'admin.engine.component.active': 'Version {version} ist aktiv',
+  'admin.engine.component.inactive': 'Keine Version ist aktiv',
+  'admin.engine.component.ready': 'Version {version} kann aktiviert werden',
+  'admin.engine.component.stalled': 'Version {version} ist freigegeben, läuft aber nicht',
+  'admin.engine.component.review': 'Prüfen und aktivieren',
+  'admin.engine.component.offered': 'In der Registry: {version}',
 }

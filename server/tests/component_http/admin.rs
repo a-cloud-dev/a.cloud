@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::plugins::{KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY};
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -50,9 +51,9 @@ async fn the_page_lists_versions_sources_and_requests_by_their_raw_names() {
     assert_eq!(
         version["requests"],
         json!([
-            {"capability": "files:read", "resource": null},
-            {"capability": "vendor:unheard", "resource": null},
-            {"capability": "http", "resource": "api.example.test"},
+            {"capability": "files:read", "resource": null, "supported": true},
+            {"capability": "vendor:unheard", "resource": null, "supported": false},
+            {"capability": "http", "resource": "api.example.test", "supported": true},
         ])
     );
     assert!(source_is_trusted(
@@ -118,8 +119,17 @@ async fn grants_are_stored_listed_and_revoked_only_for_declared_capabilities() {
         })
     };
 
+    let (status, text) = world
+        .admin_send("PUT", GRANTS, grant("vendor:unheard", None, true))
+        .await;
+    assert_eq!(status, 422, "{text}");
+    assert!(
+        text.contains("does not support the permission vendor:unheard"),
+        "{text}"
+    );
+
     for body in [
-        grant("vendor:unheard", None, true),
+        grant("files:read", None, true),
         grant("http", Some("api.example.test"), true),
     ] {
         let (status, text) = world.admin_send("PUT", GRANTS, body).await;
@@ -133,13 +143,13 @@ async fn grants_are_stored_listed_and_revoked_only_for_declared_capabilities() {
     assert_eq!(
         engine["grants"],
         json!([
-            {"plugin": TAIL, "capability": "http", "resource": "api.example.test"},
-            {"plugin": TAIL, "capability": "vendor:unheard", "resource": null},
+            {"plugin": TAIL, "capability": "files:read", "resource": null, "supported": true},
+            {"plugin": TAIL, "capability": "http", "resource": "api.example.test", "supported": true},
         ])
     );
 
     let (status, text) = world
-        .admin_send("PUT", GRANTS, grant("vendor:unheard", None, false))
+        .admin_send("PUT", GRANTS, grant("files:read", None, false))
         .await;
     assert_eq!(status, 302, "{text}");
     let engine = world.engine(&world.app, "").await;
@@ -297,4 +307,15 @@ async fn only_administrators_reach_the_page_and_every_action() {
         .await
         .expect("active");
     assert_eq!(active, None);
+}
+
+#[test]
+fn the_engine_tab_describes_every_known_capability() {
+    let page = include_str!("../../resources/js/features/plugins/engine/engine.ts");
+    for capability in KNOWN_CAPABILITIES {
+        let is_described = capability == SERVICE_IDENTITY_CAPABILITY
+            || page.contains(&format!("['{capability}', "));
+        assert!(is_described, "{capability} has no description");
+    }
+    assert!(page.contains("['service-identity', "));
 }

@@ -87,7 +87,7 @@ export function requirements(engine: ComponentEngineView): Requirement[] {
       ...request,
       plugin: member.plugin,
       digest: member.digest,
-      granted: coveringGrant(engine.grants, member.plugin, request) !== undefined,
+      granted: request.supported && coveringGrant(engine.grants, member.plugin, request) !== undefined,
     }))
   })
 }

@@ -15,7 +15,9 @@ pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
-pub use grants::{ComponentGrant, SERVICE_IDENTITY_CAPABILITY};
+pub use grants::{
+    ComponentGrant, KNOWN_CAPABILITIES, SERVICE_IDENTITY_CAPABILITY, is_known_capability,
+};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
 pub use live::{ComponentHop, LiveComponent};
 pub use resolve::{

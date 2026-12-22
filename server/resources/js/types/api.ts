@@ -240,7 +240,7 @@ export type ComponentEngineView = { runtime: ComponentRuntimeView | null, versio
 
 export type ComponentGenerationView = { generation: number, revision: number, rollbackOf: number | null, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
 
-export type ComponentGrantView = { plugin: string, capability: string, resource: string | null, };
+export type ComponentGrantView = { plugin: string, capability: string, resource: string | null, supported: boolean, };
 
 export type ComponentHistoryView = { generation: number, rollbackOf: number | null, createdAt: number, order: Array<ComponentArtifactView>, edges: Array<ComponentEdgeView>, };
 
@@ -250,7 +250,7 @@ export type ComponentPlanView = { revision: number, order: Array<ComponentArtifa
 
 export type ComponentProviderView = { plugin: string, digest: string, version: string, approved: boolean, };
 
-export type ComponentRequestView = { capability: string, resource: string | null, };
+export type ComponentRequestView = { capability: string, resource: string | null, supported: boolean, };
 
 export type ComponentReviewView = { selection: Array<ComponentArtifactView>, bindings: Array<ComponentBindingView>, plan: ComponentPlanView | null, problem: string | null, };
 
@@ -808,7 +808,7 @@ export type PluginMountsResponse = { mounts: Array<PluginMountView>, };
 
 export type PluginNavItem = { id: string, name: string, href: string, iconUrl: string | null, };
 
-export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, };
+export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, };
 
 export type PluginRuntime = "wasm" | "http" | "builtin" | "component";
 

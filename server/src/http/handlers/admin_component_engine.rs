@@ -7,7 +7,7 @@ use acloud_api::{
 use acloud_core::Cloud;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers,
+    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
 };
 use serde_json::Value;
 
@@ -50,6 +50,7 @@ pub(super) async fn build(
             .into_iter()
             .map(|grant| ComponentGrantView {
                 plugin: grant.plugin,
+                supported: is_known_capability(&grant.capability),
                 capability: grant.capability,
                 resource: Some(grant.resource).filter(|resource| !resource.is_empty()),
             })
@@ -247,11 +248,13 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
     };
     listed("/capabilities/scopes")
         .map(|capability| ComponentRequestView {
+            supported: is_known_capability(capability),
             capability: capability.to_owned(),
             resource: None,
         })
         .chain(
             listed("/capabilities/http").map(|host| ComponentRequestView {
+                supported: is_known_capability("http"),
                 capability: "http".to_owned(),
                 resource: Some(host.to_owned()),
             }),

@@ -65,7 +65,9 @@ one does not contain unchanged. A generation that was pruned answers nothing.
 ## Grants
 
 A grant is per scope, plugin, capability and optional exact resource, and
-denies by default. The named digest has to declare it in `capabilities.scopes`,
+denies by default. Only the names in `KNOWN_CAPABILITIES` can be granted or
+count; anything else is refused and shown as not supported, so a name that gains
+a meaning later never inherits an older approval. The named digest has to declare it in `capabilities.scopes`,
 or for `http` in `capabilities.http`, and at lookup the member of the
 generation has to declare it too. Acting without a user needs a grant of
 `service-identity`. The host still applies the user's own permissions.
@@ -114,6 +116,9 @@ generation or an unknown one as `errors.generation`; nothing is applied. Revokin
 switching a plugin off, distrusting a source, rolling back and an immediate
 cutover ask for confirmation first. Capabilities and interfaces the page does not
 know are shown by their raw name.
+
+The Installed and Catalog tabs name the version that runs and, separately, a
+newer staged one with a link to its review.
 
 Grants are recorded and checked against the manifest. No platform capability
 exists yet, so a grant other than `service-identity` changes nothing a plugin can

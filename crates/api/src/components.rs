@@ -79,6 +79,7 @@ pub struct ComponentImportView {
 pub struct ComponentRequestView {
     pub capability: String,
     pub resource: Option<String>,
+    pub supported: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -115,6 +116,7 @@ pub struct ComponentGrantView {
     pub plugin: String,
     pub capability: String,
     pub resource: Option<String>,
+    pub supported: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

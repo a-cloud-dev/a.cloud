@@ -102,13 +102,16 @@ test('marks requested permissions as granted per resource', () => {
       versions: [
         version('a', '1', {
           requests: [
-            { capability: 'http', resource: 'one.test' },
-            { capability: 'http', resource: 'two.test' },
-            { capability: 'vendor:unheard', resource: null },
+            { capability: 'http', resource: 'one.test', supported: true },
+            { capability: 'http', resource: 'two.test', supported: true },
+            { capability: 'vendor:unheard', resource: null, supported: false },
           ],
         }),
       ],
-      grants: [{ plugin: 'a', capability: 'http', resource: 'one.test' }],
+      grants: [
+        { plugin: 'a', capability: 'http', resource: 'one.test', supported: true },
+        { plugin: 'a', capability: 'vendor:unheard', resource: null, supported: false },
+      ],
       review: review([{ plugin: 'a', digest: '1' }]),
     }),
   )

@@ -10,6 +10,23 @@ use super::generations::lock_scope;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 
+pub const KNOWN_CAPABILITIES: [&str; 10] = [
+    "http",
+    "files:read",
+    "files:write",
+    "users:read",
+    "mail:send",
+    "events:emit",
+    "entity:links",
+    "storage:kv",
+    "storage:collections",
+    SERVICE_IDENTITY_CAPABILITY,
+];
+
+pub fn is_known_capability(capability: &str) -> bool {
+    KNOWN_CAPABILITIES.contains(&capability)
+}
+
 const DECLARES: &str = include_str!("../../../sql/plugins/component_declares_capability.sql");
 const ALLOWS: &str = include_str!("../../../sql/plugins/component_capability.sql");
 
@@ -42,6 +59,11 @@ impl Plugins {
         actor: Option<i64>,
     ) -> Result<(), ComponentError> {
         check_scope(grant.scope)?;
+        if !is_known_capability(grant.capability) {
+            return Err(ComponentError::UnsupportedCapability {
+                capability: grant.capability.to_owned(),
+            });
+        }
         let resource = grant.stored_resource()?;
         let mut tx = self.db.begin().await?;
         lock_scope(&mut tx, grant.scope).await?;
@@ -125,6 +147,9 @@ impl Plugins {
         capability: &str,
         resource: Option<&str>,
     ) -> crate::Result<bool> {
+        if !is_known_capability(capability) {
+            return Ok(false);
+        }
         Ok(sqlx::query_scalar(ALLOWS)
             .bind(scope)
             .bind(generation)

@@ -99,4 +99,12 @@ export const enAdminEngine = {
   'admin.engine.cap.storageCollections': 'Store its own records',
   'admin.engine.cap.serviceIdentity': 'Act on its own, without a signed-in user',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
+  'admin.engine.unsupported': 'Not supported',
+  'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',
+  'admin.engine.component.active': 'Version {version} is active',
+  'admin.engine.component.inactive': 'No version is active',
+  'admin.engine.component.ready': 'Version {version} is ready to activate',
+  'admin.engine.component.stalled': 'Version {version} is activated but not running',
+  'admin.engine.component.review': 'Review and activate',
+  'admin.engine.component.offered': 'In the registry: {version}',
 } as const

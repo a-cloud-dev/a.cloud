@@ -187,3 +187,25 @@ async fn official_registry_is_seeded_and_one_click_sync_install_populates_nav(ap
             .any(|item| item.id == "forms" && item.href == "/apps/forms")
     );
 }
+
+#[laravel::test(app = plugin_app)]
+async fn a_registry_that_cannot_be_read_is_added_and_says_why(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let added = app
+        .post("/admin/store/registries")
+        .acting_as(&admin)
+        .header("x-acloud-zone", "admin")
+        .json(json!({"name": "Gone", "url": "http://127.0.0.1:1/index.json"}))
+        .await;
+    added.assert_ok();
+    let view: serde_json::Value = added.json();
+    assert!(
+        view["syncError"]
+            .as_str()
+            .is_some_and(|why| !why.is_empty()),
+        "{view}"
+    );
+    let cloud = (*app.resolve::<Cloud>().await).clone();
+    let kept = cloud.plugins.list_registries().await.expect("list");
+    assert!(kept.iter().any(|registry| registry.id == "gone"));
+}

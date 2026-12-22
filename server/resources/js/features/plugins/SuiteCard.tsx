@@ -7,6 +7,8 @@ import { Card } from '@/ui/Card'
 import { Switch } from '@/ui/Fields'
 import { Icon } from '@/ui/Icon'
 import { StatusChip } from '@/ui/kit'
+import { ComponentState } from './engine/ComponentState'
+import type { PluginState } from './engine/pluginState'
 import { ExtensionMark, extensionMarkUrl } from './ExtensionMark'
 
 type Props = {
@@ -18,9 +20,10 @@ type Props = {
   onRemove: (item: PluginCatalogItemView) => void
   onPreview: (item: PluginCatalogItemView) => void
   onManage?: () => void
+  component?: PluginState | undefined
 }
 
-export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview, onManage }: Props) {
+export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRemove, onPreview, onManage, component }: Props) {
   const t = useT()
   const managed = item.builtin ? collection : item
   const hasShowcase = item.screenshots.length > 0 || item.videoUrl !== null || item.readmeUrl !== null
@@ -47,10 +50,12 @@ export function SuiteCard({ item, collection, busy, onToggle, onConfigure, onRem
         ) : null}
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <StatusChip tone={item.enabled ? 'success' : 'neutral'} label={`v${item.version}`} />
+          {component ? null : <StatusChip tone={item.enabled ? 'success' : 'neutral'} label={`v${item.version}`} />}
           <StatusChip tone="neutral" label={isFirstParty ? t('admin.store.suitePlugin') : item.runtime} />
           <StatusChip tone="neutral" label={`${t('admin.network.minZone')}: ${item.minZone}`} />
         </div>
+
+        {component ? <ComponentState state={component} /> : null}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           {item.builtin && !isFirstParty ? (

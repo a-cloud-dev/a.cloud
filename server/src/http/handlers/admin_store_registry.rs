@@ -67,17 +67,23 @@ pub async fn add_registry(
             synced_at: None,
         })
         .await?;
-    if let Ok(FetchIndexResult::Updated { etag, entries }) = manager
+    let sync_error = match manager
         .registry()
         .fetch_index_if_changed(&url, &pub_key, None)
         .await
-        && let Ok(value) = serde_json::to_value(&entries)
     {
-        let _ = cloud
-            .plugins
-            .update_registry_cache(&id, &etag, &value)
-            .await;
-    }
+        Ok(FetchIndexResult::Updated { etag, entries }) => {
+            let value = serde_json::to_value(&entries)
+                .map_err(|error| Failure::invalid("registry", error.to_string()))?;
+            cloud
+                .plugins
+                .update_registry_cache(&id, &etag, &value)
+                .await?;
+            None
+        }
+        Ok(FetchIndexResult::NotModified) => None,
+        Err(error) => Some(error.to_string()),
+    };
     let fresh = cloud
         .plugins
         .list_registries()
@@ -85,7 +91,10 @@ pub async fn add_registry(
         .into_iter()
         .find(|row| row.id == id)
         .unwrap_or(created);
-    Ok(Json(registry_view(&fresh)))
+    Ok(Json(PluginRegistryView {
+        sync_error,
+        ..registry_view(&fresh)
+    }))
 }
 
 pub async fn sync_registry(
@@ -162,6 +171,7 @@ pub fn registry_view(row: &PluginRegistry) -> PluginRegistryView {
         enabled: row.enabled,
         synced_at: row.synced_at,
         plugin_count,
+        sync_error: None,
     }
 }
 

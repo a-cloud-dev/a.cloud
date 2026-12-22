@@ -51,7 +51,7 @@ export function EnginePanel({ engine }: { engine: ComponentEngineView }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div data-testid="engine-panel" className="flex min-w-0 flex-col gap-4">
       {actions.failure === null ? null : <FailureNotice failure={actions.failure} onDismiss={actions.dismiss} />}
       <EngineStatus runtime={engine.runtime} />
       <EngineSources sources={engine.sources} actions={actions} ask={ask} />

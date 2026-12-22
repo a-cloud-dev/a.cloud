@@ -72,6 +72,7 @@ export const deAdminPlatform = {
   'admin.store.registryKey': 'Ed25519-Public-Key (Hex)',
   'admin.store.addRegistry': 'Registry hinzufügen',
   'admin.store.registryAdded': 'Registry hinzugefügt',
+  'admin.store.registryUnreachable': '{name} wurde hinzugefügt, aber der Katalog konnte nicht geladen werden. Zum erneuten Versuch synchronisieren.',
   'admin.store.testConnection': 'Verbindung testen',
   'admin.store.testFailed': 'Verbindungstest fehlgeschlagen',
   'admin.store.configSaved': 'Plugin-Konfiguration gespeichert',

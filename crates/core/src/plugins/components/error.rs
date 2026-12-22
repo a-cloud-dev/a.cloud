@@ -14,6 +14,8 @@ pub enum ComponentError {
     ForeignPublisher { plugin: String },
     #[error("the artifact does not declare this")]
     NotDeclared,
+    #[error("this version of a.cloud does not support the permission {capability}")]
+    UnsupportedCapability { capability: String },
     #[error(transparent)]
     Core(#[from] crate::Error),
 }

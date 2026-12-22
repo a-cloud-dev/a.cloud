@@ -3669,6 +3669,9 @@ tests = [
   "server/tests/component_http/admin.rs::history_keeps_earlier_generations_and_a_refusal_says_why",
   "server/tests/component_http/admin.rs::distrusting_a_source_is_shown_and_takes_effect",
   "server/tests/component_http/admin.rs::only_administrators_reach_the_page_and_every_action",
+  "server/tests/component_http/admin.rs::the_engine_tab_describes_every_known_capability",
+  "server/tests/plugins_registry_sync.rs::a_registry_that_cannot_be_read_is_added_and_says_why",
+  "crates/core/tests/component_activation/grants.rs::only_known_capabilities_can_be_granted_or_count",
 ]
 [feature.ui]
 route = "/admin/store"

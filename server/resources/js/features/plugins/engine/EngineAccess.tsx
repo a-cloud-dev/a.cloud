@@ -53,7 +53,7 @@ export function EngineAccess({ engine, names, actions, ask }: Props) {
           return (
             <Row
               key={`${grant.plugin}:${grant.capability}:${grant.resource ?? ''}`}
-              title={`${nameOf(grant.plugin)}: ${meaning}`}
+              title={`${nameOf(grant.plugin)}: ${meaning}${grant.supported ? '' : ` (${t('admin.engine.unsupported')})`}`}
               detail={`${grant.capability} ${grant.resource ?? ''}`.trim()}
               label={`${nameOf(grant.plugin)}, ${grant.capability} ${grant.resource ?? ''}`.trim()}
               disabled={actions.busy}
