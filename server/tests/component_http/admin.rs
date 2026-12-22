@@ -9,7 +9,7 @@ use crate::component_http::world::{
     self, Digests, FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_INTERFACE, World,
 };
 
-const ASKS: &str = "[capabilities]\nscopes = [\"files:read\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
+const ASKS: &str = "[capabilities]\nscopes = [\"acloud:platform/config\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
 const GRANTS: &str = "/admin/plugins/components/grants";
 
 fn selection(digests: &Digests) -> String {
@@ -54,7 +54,7 @@ async fn the_page_lists_versions_sources_and_requests_by_their_raw_names() {
     assert_eq!(
         version["requests"],
         json!([
-            {"capability": "files:read", "resource": null, "supported": true},
+            {"capability": "acloud:platform/config", "resource": null, "supported": true},
             {"capability": "vendor:unheard", "resource": null, "supported": false},
             {"capability": "http", "resource": "api.example.test", "supported": true},
         ])
@@ -132,27 +132,27 @@ async fn grants_are_stored_listed_and_revoked_only_for_declared_capabilities() {
     );
 
     for body in [
-        grant("files:read", None, true),
+        grant("acloud:platform/config", None, true),
         grant("http", Some("api.example.test"), true),
     ] {
         let (status, text) = world.admin_send("PUT", GRANTS, body).await;
         assert_eq!(status, 302, "{text}");
     }
     let (status, text) = world
-        .admin_send("PUT", GRANTS, grant("mail:send", None, true))
+        .admin_send("PUT", GRANTS, grant("acloud:platform/sql", None, true))
         .await;
     assert_eq!(status, 422, "{text}");
     let engine = world.engine(&world.app, "").await;
     assert_eq!(
         engine["grants"],
         json!([
-            {"plugin": TAIL, "capability": "files:read", "resource": null, "supported": true},
+            {"plugin": TAIL, "capability": "acloud:platform/config", "resource": null, "supported": true},
             {"plugin": TAIL, "capability": "http", "resource": "api.example.test", "supported": true},
         ])
     );
 
     let (status, text) = world
-        .admin_send("PUT", GRANTS, grant("files:read", None, false))
+        .admin_send("PUT", GRANTS, grant("acloud:platform/config", None, false))
         .await;
     assert_eq!(status, 302, "{text}");
     let engine = world.engine(&world.app, "").await;

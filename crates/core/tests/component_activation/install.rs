@@ -8,11 +8,11 @@ use sqlx::PgPool;
 use crate::support::{QUERY, SCOPE, TestResult, World, authority_of, edge, spec, world};
 
 const READ: RequestedCapability<'static> = RequestedCapability {
-    capability: "files:read",
+    capability: "acloud:platform/config",
     resource: None,
 };
 const USERS: RequestedCapability<'static> = RequestedCapability {
-    capability: "users:read",
+    capability: "acloud:platform/identity",
     resource: None,
 };
 
@@ -31,7 +31,7 @@ impl Package {
             version,
             digest: blake3::hash(&content).to_hex().to_string(),
             blob: world.store(content).await?,
-            manifest: json!({"capabilities": {"scopes": ["files:read", "users:read"], "http": []}}),
+            manifest: json!({"capabilities": {"scopes": ["acloud:platform/config", "acloud:platform/identity"], "http": []}}),
             imports: vec![ComponentImport::new(QUERY, true)],
         })
     }
@@ -119,7 +119,7 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     assert_eq!(traces(&world).await?, 0);
     let generation = world.plugins.install_component(&install, &planned).await?;
     assert_eq!(generation.graph, planned.graph);
-    assert!(granted(&world, generation.generation, "users:read").await?);
+    assert!(granted(&world, generation.generation, "acloud:platform/identity").await?);
     assert_eq!(
         world
             .provider_of(generation.generation, "app", QUERY)
@@ -133,8 +133,8 @@ async fn install_stores_grants_connections_and_the_generation_at_once(db: PgPool
     let install = update.install(&capabilities, &connections, revision(&world).await?);
     let planned = world.plugins.plan_component_install(&install).await?;
     let generation = world.plugins.install_component(&install, &planned).await?;
-    assert!(granted(&world, generation.generation, "files:read").await?);
-    assert!(!granted(&world, generation.generation, "users:read").await?);
+    assert!(granted(&world, generation.generation, "acloud:platform/config").await?);
+    assert!(!granted(&world, generation.generation, "acloud:platform/identity").await?);
     let version: String = sqlx::query_scalar("SELECT version FROM plugins WHERE id = 'app'")
         .fetch_one(&world.db)
         .await?;
@@ -151,7 +151,7 @@ async fn a_refused_install_leaves_nothing_behind(db: PgPool) -> TestResult {
     let before = revision(&world).await?;
 
     let undeclared = [RequestedCapability {
-        capability: "mail:send",
+        capability: "acloud:platform/jobs",
         resource: None,
     }];
     let install = package.install(&undeclared, &connections, before);

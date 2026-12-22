@@ -6,7 +6,7 @@ use sqlx::PgPool;
 
 use crate::support::{SCOPE, TestResult, World, spec, world};
 
-const BLOBS: &str = "files:read";
+const BLOBS: &str = "acloud:platform/config";
 
 fn grant<'a>(capability: &'a str, resource: Option<&'a str>) -> ComponentGrant<'a> {
     ComponentGrant {
@@ -38,7 +38,7 @@ async fn capabilities_are_denied_by_default_and_bound_to_the_declaration(db: PgP
     assert!(!allowed(&world, 1, BLOBS, None).await?);
     let undeclared = world
         .plugins
-        .grant_component_capability(&grant("users:read", None), &app.digest, None)
+        .grant_component_capability(&grant("acloud:platform/identity", None), &app.digest, None)
         .await;
     assert!(matches!(undeclared, Err(ComponentError::NotDeclared)));
     world
@@ -138,6 +138,6 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     .execute(&world.db)
     .await?;
     assert!(!allowed(&world, 1, "vendor:unheard", None).await?);
-    assert!(allowed(&world, 1, "files:read", None).await?);
+    assert!(allowed(&world, 1, "acloud:platform/config", None).await?);
     Ok(())
 }

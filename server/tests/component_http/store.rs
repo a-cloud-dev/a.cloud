@@ -152,7 +152,7 @@ fn icon_of(view: &Value) -> String {
 async fn anything_else_than_what_was_shown_is_refused_and_stores_nothing() {
     let (world, _shelf) = stocked(&[tail(
         "1.0.0",
-        r#""files:read", "users:read""#,
+        r#""acloud:platform/config", "acloud:platform/identity""#,
         Fixture::Tail,
     )])
     .await;
@@ -166,7 +166,7 @@ async fn anything_else_than_what_was_shown_is_refused_and_stores_nothing() {
     more["permissions"]
         .as_array_mut()
         .expect("list")
-        .push(json!({"capability": "files:write", "resource": null}));
+        .push(json!({"capability": "acloud:platform/jobs", "resource": null}));
     let mut stale = shown.clone();
     stale["expectedRevision"] = json!(offer["revision"].as_i64().expect("revision") + 1);
     for request in [fewer, more, stale] {
@@ -185,7 +185,7 @@ async fn anything_else_than_what_was_shown_is_refused_and_stores_nothing() {
 #[tokio::test]
 async fn an_update_names_what_is_new_turns_on_openly_and_can_go_back() {
     let (world, shelf) = stocked(&[
-        tail("1.0.0", r#""files:read""#, Fixture::Tail),
+        tail("1.0.0", r#""acloud:platform/config""#, Fixture::Tail),
         release(MIDDLE, "1.0.0", Fixture::Middle),
     ])
     .await;
@@ -194,7 +194,7 @@ async fn an_update_names_what_is_new_turns_on_openly_and_can_go_back() {
     shelf.publish(&[
         tail(
             "2.0.0",
-            r#""files:read", "users:read""#,
+            r#""acloud:platform/config", "acloud:platform/identity""#,
             Fixture::UpgradedTail,
         ),
         release(MIDDLE, "1.0.0", Fixture::Middle),
@@ -219,7 +219,7 @@ async fn an_update_names_what_is_new_turns_on_openly_and_can_go_back() {
     assert_eq!(offer["isAskingForMore"], true);
     assert_eq!(
         offer["permissions"][0]["permission"]["capability"],
-        "users:read"
+        "acloud:platform/identity"
     );
     assert_eq!(offer["permissions"][0]["isNew"], true);
     assert_eq!(offer["permissions"][1]["isNew"], false);

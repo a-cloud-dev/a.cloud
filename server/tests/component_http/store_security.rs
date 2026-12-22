@@ -176,7 +176,7 @@ async fn the_admin_page_shows_what_the_installed_version_may_do() {
     let (world, shelf) = stocked(&[release(TAIL, "1.0.0", Fixture::Tail)]).await;
     world.take_offer(TAIL).await;
     shelf.publish(&[Release {
-        scopes: r#""files:read", "users:read""#,
+        scopes: r#""acloud:platform/config", "acloud:platform/identity""#,
         ..release(TAIL, "2.0.0", Fixture::UpgradedTail)
     }]);
     world.sync().await;
@@ -189,5 +189,5 @@ async fn the_admin_page_shows_what_the_installed_version_may_do() {
         .iter()
         .map(|view| &view["permission"]["capability"])
         .collect();
-    assert_eq!(shown, ["files:read"]);
+    assert_eq!(shown, ["acloud:platform/config"]);
 }

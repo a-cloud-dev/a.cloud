@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::component_http::fixtures::{self, Fixture};
 use crate::component_http::world::{FRONT, MIDDLE, TAIL};
 
-const ASKS: &str = "[capabilities]\nscopes = [\"files:read\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
+const ASKS: &str = "[capabilities]\nscopes = [\"acloud:platform/config\", \"vendor:unheard\"]\nhttp = [\"api.example.test\"]\n";
 const SIGNING_SEED: [u8; 32] = [42; 32];
 
 struct Registry {

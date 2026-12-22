@@ -1,15 +1,7 @@
-import { BadgeCheckIcon, BellIcon, BellRingIcon, ClockIcon, ContactIcon, DatabaseIcon, FilePenIcon, FileTextIcon, GlobeIcon, LinkIcon, MailIcon, PaperclipIcon, RefreshCwIcon, SearchIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon, type LucideIcon } from 'lucide-react'
+import { BadgeCheckIcon, BellIcon, BellRingIcon, ClockIcon, ContactIcon, DatabaseIcon, GlobeIcon, LinkIcon, PaperclipIcon, RefreshCwIcon, SearchIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon, type LucideIcon } from 'lucide-react'
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   http: GlobeIcon,
-  'files:read': FileTextIcon,
-  'files:write': FilePenIcon,
-  'users:read': UsersIcon,
-  'mail:send': MailIcon,
-  'events:emit': BellIcon,
-  'entity:links': LinkIcon,
-  'storage:kv': SlidersHorizontalIcon,
-  'storage:collections': DatabaseIcon,
   'service-identity': BadgeCheckIcon,
   'acloud:platform/identity': UsersIcon,
   'acloud:platform/authorization': LinkIcon,

@@ -15,14 +15,6 @@ export type Failure = { kind: 'conflict' | 'refused' | 'other'; reason: string |
 
 const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['http', 'admin.engine.cap.http'],
-  ['files:read', 'admin.engine.cap.filesRead'],
-  ['files:write', 'admin.engine.cap.filesWrite'],
-  ['users:read', 'admin.engine.cap.usersRead'],
-  ['mail:send', 'admin.engine.cap.mailSend'],
-  ['events:emit', 'admin.engine.cap.eventsEmit'],
-  ['entity:links', 'admin.engine.cap.entityLinks'],
-  ['storage:kv', 'admin.engine.cap.storageKv'],
-  ['storage:collections', 'admin.engine.cap.storageCollections'],
   ['service-identity', 'admin.engine.cap.serviceIdentity'],
   ['acloud:platform/identity', 'admin.engine.cap.platformIdentity'],
   ['acloud:platform/authorization', 'admin.engine.cap.platformAuthorization'],
