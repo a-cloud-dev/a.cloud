@@ -26,6 +26,7 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Nothing there yet | `Empty`, with the action that changes it |
 | Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog`, `ConfirmDialog` |
 | Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
+| Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
 | Cutting a square or round part out of a picture | `ImageCropper`. Takes the file, answers with a JPEG data URL |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
@@ -40,3 +41,9 @@ There is exactly one filled button per view: the create button, or the confirmin
 - `startIn(app, intent)` opens the other app with the form already filled in. The app receives it with `useIntent(app, receive)`.
 
 The target opens ready to confirm: nothing has to be typed again, and nothing is sent before the user confirms.
+
+## Components for plugins
+
+`ScheduleGrid`, `AccessDialog`, `ImageCropper` and `SortableTree` take plain data, texts and callbacks: no class, no style, no ref, no HTML and no function that returns text. A page without access to the DOM can therefore describe them. Texts with a gap are templates such as `'Role of {name}'`.
+
+`resources/dev/components.html` shows all four with data of its own. `pnpm exec vite build -c vite.gallery.config.ts` builds it, `pnpm mock` serves it at `/components` (`?theme=dark`, `?lang=de`), and `resources/e2e/components.spec.ts` drives it.
