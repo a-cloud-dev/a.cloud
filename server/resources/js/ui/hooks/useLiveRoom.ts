@@ -2,28 +2,25 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { Room } from 'livekit-client'
 import { later } from '../timers'
 import {
-  CHAT_KEPT,
-  CHAT_MAX_CHARS,
-  CHAT_TOPIC,
   HAND_ATTRIBUTE,
   REACTION_KEPT,
   REACTION_TOPIC,
   REACTION_TTL_MS,
-  encodeChat,
   encodeReaction,
-  parseChat,
   parseReaction,
+  readData,
   roomEvents,
   tilesOf,
-  type ChatMessage,
+  writeData,
+  type DataSender,
   type LiveReaction,
   type LiveTile,
 } from './liveSnapshot'
-import type { MediaChoice } from './useMediaPreview'
+import type { DeviceChoice } from './useMediaPreview'
 
 export type LiveStatus = 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'failed'
 export type DeviceKind = 'audioinput' | 'videoinput' | 'audiooutput'
-export type LiveToken = { url: string; token: string }
+export type LiveTicket = { url: string; token: string }
 
 export type LiveControls = {
   setMic: (on: boolean) => Promise<void>
@@ -32,7 +29,7 @@ export type LiveControls = {
   setHand: (on: boolean) => Promise<void>
   useDevice: (kind: DeviceKind, id: string) => Promise<void>
   leave: () => Promise<void>
-  sendChat: (text: string) => Promise<void>
+  send: (topic: string, text: string, reliable: boolean) => Promise<void>
   sendReaction: (emoji: string) => Promise<void>
 }
 
@@ -40,16 +37,18 @@ type Live = {
   status: LiveStatus
   tiles: LiveTile[]
   controls: LiveControls | null
-  chat: ChatMessage[]
   reactions: LiveReaction[]
   connectedAt: number | null
 }
 
-const IDLE: Live = { status: 'connecting', tiles: [], controls: null, chat: [], reactions: [], connectedAt: null }
-
-function withMessage(previous: Live, message: ChatMessage): Live {
-  return { ...previous, chat: [...previous.chat, message].slice(-CHAT_KEPT) }
+type Options = {
+  ticket: LiveTicket | 'failed' | null
+  choice: DeviceChoice
+  onStatus: (status: LiveStatus) => void
+  onData: (topic: string, from: DataSender, text: string) => void
 }
+
+const IDLE: Live = { status: 'connecting', tiles: [], controls: null, reactions: [], connectedAt: null }
 
 function withReaction(previous: Live, reaction: LiveReaction): Live {
   return { ...previous, reactions: [...previous.reactions, reaction].slice(-REACTION_KEPT) }
@@ -59,11 +58,7 @@ function withoutReaction(previous: Live, id: string): Live {
   return { ...previous, reactions: previous.reactions.filter((entry) => entry.id !== id) }
 }
 
-function controlsOf(
-  room: Room,
-  rememberChat: (message: ChatMessage) => void,
-  rememberReaction: (reaction: LiveReaction) => void,
-): LiveControls {
+function controlsOf(room: Room, rememberReaction: (reaction: LiveReaction) => void): LiveControls {
   const local = room.localParticipant
   return {
     setMic: async (on) => void (await local.setMicrophoneEnabled(on)),
@@ -72,11 +67,7 @@ function controlsOf(
     setHand: (on) => local.setAttributes({ [HAND_ATTRIBUTE]: on ? '1' : '' }),
     useDevice: async (kind, id) => void (await room.switchActiveDevice(kind, id)),
     leave: () => room.disconnect(),
-    sendChat: async (text) => {
-      const message: ChatMessage = { id: crypto.randomUUID(), name: local.name || local.identity, text: text.slice(0, CHAT_MAX_CHARS), at: Date.now(), mine: true }
-      await local.publishData(encodeChat(message), { reliable: true, topic: CHAT_TOPIC })
-      rememberChat(message)
-    },
+    send: (topic, text, reliable) => local.publishData(writeData(crypto.randomUUID(), text, Date.now()), { reliable, topic }),
     sendReaction: async (emoji) => {
       const reaction: LiveReaction = { id: crypto.randomUUID(), name: local.name || local.identity, emoji, at: Date.now() }
       await local.publishData(encodeReaction(reaction), { reliable: false, topic: REACTION_TOPIC })
@@ -85,13 +76,18 @@ function controlsOf(
   }
 }
 
-export function useLiveRoom(enabled: boolean, fetchToken: () => Promise<LiveToken>, choice: MediaChoice): Live {
+export function useLiveRoom({ ticket, choice, onStatus, onData }: Options): Live {
   const [live, setLive] = useState<Live>(IDLE)
-  const connect = useEffectEvent(fetchToken)
   const chosen = useEffectEvent(() => choice)
+  const report = useEffectEvent(onStatus)
+  const receive = useEffectEvent(onData)
+  const { url, token } = ticket === null || ticket === 'failed' ? { url: null, token: null } : ticket
+  const status = ticket === 'failed' ? 'failed' : live.status
+
+  useEffect(() => report(status), [status])
 
   useEffect(() => {
-    if (!enabled) return
+    if (url === null || token === null) return
     let cancelled = false
     let current: Room | null = null
     const timers: Array<() => void> = []
@@ -101,9 +97,8 @@ export function useLiveRoom(enabled: boolean, fetchToken: () => Promise<LiveToke
     }
     const run = async () => {
       const lk = await import('livekit-client')
-      const start = chosen()
-      const { url, token } = await connect()
       if (cancelled) return
+      const start = chosen()
       const room = new lk.Room({
         adaptiveStream: true,
         dynacast: true,
@@ -112,17 +107,17 @@ export function useLiveRoom(enabled: boolean, fetchToken: () => Promise<LiveToke
         publishDefaults: { simulcast: true },
       })
       current = room
-      const controls = controlsOf(room, (message) => setLive((previous) => withMessage(previous, message)), pushReaction)
+      const controls = controlsOf(room, pushReaction)
       room.on(lk.RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
-        if (!participant) return
-        const sender = participant.name || participant.identity
-        if (topic === CHAT_TOPIC) {
-          const message = parseChat(payload, sender)
-          if (message) setLive((previous) => withMessage(previous, message))
-        } else if (topic === REACTION_TOPIC) {
-          const reaction = parseReaction(payload, sender)
+        if (!participant || !topic) return
+        const name = participant.name || participant.identity
+        if (topic === REACTION_TOPIC) {
+          const reaction = parseReaction(payload, name)
           if (reaction) pushReaction(reaction)
+          return
         }
+        const text = readData(payload)
+        if (text !== null) receive(topic, { id: participant.identity, name }, text)
       })
       const refresh = () => setLive((previous) => ({ ...previous, tiles: tilesOf(lk, room) }))
       roomEvents(lk).forEach((event) => room.on(event, refresh))
@@ -146,7 +141,7 @@ export function useLiveRoom(enabled: boolean, fetchToken: () => Promise<LiveToke
       timers.forEach((cancel) => cancel())
       void current?.disconnect()
     }
-  }, [enabled])
+  }, [url, token])
 
-  return live
+  return { ...live, status }
 }
