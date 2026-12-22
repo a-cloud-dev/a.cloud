@@ -2550,7 +2550,7 @@ area = "mail"
 title = "Recipients are suggested from the person's contacts and earlier mail while typing"
 status = "done"
 endpoints = ["GET /mail/suggestions"]
-tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail"]
+tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail", "server/resources/js/ui/ChipInput.test.tsx::a picked suggestion replaces what was typed and leaves room for the next one"]
 [feature.ui]
 route = "/mail"
 control = "Suggestion list under the To, Cc and Bcc fields"

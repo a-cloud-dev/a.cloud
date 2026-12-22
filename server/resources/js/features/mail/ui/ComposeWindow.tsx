@@ -1,4 +1,4 @@
-import { useReducer, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useReducer, useRef, type KeyboardEvent } from 'react'
 import type { MailRef, MailSenderView } from '@/types/api'
 import { HttpFailure } from '@/http/client'
 import { IconButton } from '@/ui/Button'
@@ -18,7 +18,7 @@ import { closeCompose, toggleLarge, toggleMinimized } from '../state/compose'
 import { FileNodePicker } from '@/ui/FileNodePicker'
 import { httpApi } from '@/http/client'
 import { FormatBar } from './FormatBar'
-import { RecipientRow } from './RecipientRow'
+import { RecipientField } from './RecipientField'
 import { FolderOpenIcon, MaximizeIcon, MinimizeIcon, MinusIcon, PaperclipIcon, SendIcon, Trash2Icon, XIcon } from 'lucide-react'
 
 type Props = { init: ComposeInit; senders: MailSenderView[]; large: boolean; minimized: boolean }
@@ -48,10 +48,10 @@ const SAVE_KEYS: Record<Exclude<SaveState, 'idle'>, MailKey> = { saving: 'mail.d
 
 const FRAME = 'fixed inset-0 z-30 flex flex-col border border-border bg-popover shadow-lg md:inset-auto md:right-6 md:bottom-0 md:w-panel md:rounded-t-lg'
 
-function Row({ label, value, onChange, trailing }: { label: string; value: string; onChange: (value: string) => void; trailing?: ReactNode }) {
+function Row({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <div className="border-b border-border">
-      <InlineInput variant="plain" label={label} value={value} onChange={(event) => onChange(event.target.value)} startIcon={<span className="w-12 shrink-0 -translate-y-1 text-base text-subtle">{label}</span>} endAdornment={trailing} />
+      <InlineInput variant="plain" label={label} value={value} onChange={(event) => onChange(event.target.value)} startIcon={<span className="w-12 shrink-0 -translate-y-1 text-base text-subtle">{label}</span>} />
     </div>
   )
 }
@@ -150,11 +150,11 @@ export function ComposeWindow({ init, senders, large, minimized }: Props) {
                 </SelectField>
               </div>
             ) : null}
-            <RecipientRow label={t('mail.to')} value={to} onChange={(value) => edit({ to: value })} trailing={extra ? null : <Button variant="text" compact onClick={() => patch({ extra: true })}>{t('mail.ccBcc')}</Button>} />
+            <RecipientField label={t('mail.to')} value={to} onChange={(value) => edit({ to: value })} onExtra={extra ? null : () => patch({ extra: true })} />
             {extra ? (
               <>
-                <RecipientRow label={t('mail.cc')} value={cc} onChange={(value) => edit({ cc: value })} />
-                <RecipientRow label={t('mail.bcc')} value={bcc} onChange={(value) => edit({ bcc: value })} />
+                <RecipientField label={t('mail.cc')} value={cc} onChange={(value) => edit({ cc: value })} />
+                <RecipientField label={t('mail.bcc')} value={bcc} onChange={(value) => edit({ bcc: value })} />
               </>
             ) : null}
             <Row label={t('mail.subject')} value={subject} onChange={(value) => edit({ subject: value })} />
