@@ -9,7 +9,8 @@ import { Button } from '@/ui/Button'
 import { Crumbs } from '@/ui/Crumbs'
 import { Page } from '@/ui/Page'
 import { Section } from '@/ui/Section'
-import { Clip, Picture } from '@/ui/Picture'
+import { Gallery } from '@/ui/Gallery'
+import { Clip } from '@/ui/Picture'
 import { Properties, Property } from '@/ui/kit/Properties'
 
 function languageNames(codes: readonly string[], locale: string): string {
@@ -32,16 +33,22 @@ function Facts({ app }: { app: StoreAppView }) {
   )
 }
 
-function Pictures({ shots, video }: { shots: readonly StorePictureView[]; video: string | null }) {
+function Pictures({ name, shots, video }: { name: string; shots: readonly StorePictureView[]; video: string | null }) {
   const t = useT()
   if (shots.length === 0 && video === null) return null
   return (
-    <div role="group" aria-label={t('store.screenshots')} className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
-      {video === null ? null : <Clip src={video} label={t('store.video')} />}
-      {shots.map((shot) => (
-        <Picture key={shot.url} src={shot.url} alt={shot.alt} framed />
-      ))}
-    </div>
+    <Gallery
+      pictures={shots.map((shot) => ({ src: shot.url, alt: shot.alt }))}
+      lead={video === null ? undefined : <Clip src={video} label={t('store.video')} />}
+      labels={{
+        list: t('store.screenshots'),
+        title: t('store.screenshotsOf', { name }),
+        close: t('store.closePicture'),
+        previous: t('store.previousPicture'),
+        next: t('store.nextPicture'),
+        open: (position) => t('store.openPicture', { position, total: shots.length }),
+      }}
+    />
   )
 }
 
@@ -103,8 +110,7 @@ export default function App({ app }: { app: StoreAppView }) {
             <CardAction card={card} primary />
           </div>
         </div>
-        <Facts app={app} />
-        <Pictures shots={app.screenshots} video={app.videoUrl} />
+        <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-3">
             <About app={app} />
@@ -115,6 +121,7 @@ export default function App({ app }: { app: StoreAppView }) {
             </Section>
           )}
         </div>
+        <Facts app={app} />
       </div>
       {app.offer ? <InstallDialog key={card.id} id={card.id} name={card.name} offer={app.offer} isUpdate={card.state === 'update'} onClose={() => router.visit(appHref(card.id), { preserveScroll: true, replace: true })} /> : null}
     </Page>

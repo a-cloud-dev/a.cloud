@@ -3738,3 +3738,19 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Turned off list with an Allow button"
+
+[[feature]]
+id = "plugins.store-gallery"
+area = "plugins"
+title = "The pictures of an app come first on its store page, in one row that scrolls with arrows only where there is more, and open large"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/store-gallery.spec.ts::the pictures of an app scroll in one row and open large",
+  "server/resources/js/ui/Gallery.test.tsx::arrows are offered only towards where there is more to see",
+  "server/resources/js/ui/Gallery.test.tsx::one picture fills the width and has no arrows",
+  "server/resources/js/ui/Gallery.test.tsx::every picture can be opened by name",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Row of pictures under the name of the app"
