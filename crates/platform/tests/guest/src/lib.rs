@@ -94,13 +94,33 @@ fn shown_share(share: &authorization::ShareEntry) -> String {
     format!("{}|{to}|{}", share.id, share.actions.join(","))
 }
 
-fn grant(kind: &str, id: &str, to: &str, actions: &str) -> Result<String, String> {
-    let to = match to.strip_prefix("group:") {
+fn grantee(to: &str) -> authorization::Grantee {
+    match to.strip_prefix("group:") {
         Some(group) => authorization::Grantee::Group(group.to_owned()),
         None => authorization::Grantee::User(to.to_owned()),
-    };
-    let actions: Vec<String> = actions.split(',').map(str::to_owned).collect();
-    authorization::grant(kind, id, &to, &actions)
+    }
+}
+
+fn names(actions: &str) -> Vec<String> {
+    actions.split(',').map(str::to_owned).collect()
+}
+
+fn register_shared(kind: &str, id: &str, members: &[&str]) -> Result<String, String> {
+    let members: Vec<authorization::Member> = members
+        .iter()
+        .filter_map(|member| member.split_once('='))
+        .map(|(to, actions)| authorization::Member {
+            grantee: grantee(to),
+            actions: names(actions),
+        })
+        .collect();
+    authorization::register_shared(kind, id, &members)
+        .map(|()| String::new())
+        .map_err(errors!(authorization))
+}
+
+fn grant(kind: &str, id: &str, to: &str, actions: &str) -> Result<String, String> {
+    authorization::grant(kind, id, &grantee(to), &names(actions))
         .map(|share| share.id.to_string())
         .map_err(errors!(authorization))
 }
@@ -127,6 +147,7 @@ fn sharing(step: &[&str]) -> Option<Result<String, String>> {
             .map(|()| String::new())
             .map_err(errors!(authorization)),
         ["grant", kind, id, to, actions] => grant(kind, id, to, actions),
+        ["shared", kind, id, members @ ..] => register_shared(kind, id, members),
         ["grants", kind, id] => authorization::grants(kind, id)
             .map(|shares| shares.iter().map(shown_share).collect::<Vec<_>>().join(";"))
             .map_err(errors!(authorization)),

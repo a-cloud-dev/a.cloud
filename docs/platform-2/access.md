@@ -1,6 +1,6 @@
 # Access to plugin resources
 
-Status: decided, not implemented. The first version of `authorization` has the gaps named below. No plugin with shared data ships before they are closed.
+Status: shared resources, the manager guard and deny rules are implemented. Lists, questions about other people, the service identity, `directory` and the separate budgets are not. No plugin with shared data ships before they are.
 
 ## One place for membership
 

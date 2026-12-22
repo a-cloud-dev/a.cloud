@@ -1,0 +1,79 @@
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+use sqlx::PgPool;
+
+use super::super::Iam;
+use crate::Result;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PluginKind {
+    pub plugin: String,
+    pub kind: String,
+    pub actions: Vec<String>,
+    pub roles: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct Declaration {
+    kind: String,
+    actions: Vec<String>,
+    #[serde(default)]
+    roles: BTreeMap<String, Vec<String>>,
+}
+
+const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'
+    FROM plugin_component_members m
+    JOIN plugin_component_scopes s ON s.scope = m.scope AND s.active_generation = m.generation
+    JOIN plugin_component_artifacts a ON a.plugin_id = m.plugin_id AND a.digest = m.digest
+    ORDER BY m.plugin_id";
+
+const ARTIFACT: &str = "SELECT plugin_id, manifest_json -> 'resources'
+    FROM plugin_component_artifacts WHERE plugin_id = $1 AND digest = $2";
+
+fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
+    let parsed: Vec<Declaration> = declared
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default();
+    parsed
+        .into_iter()
+        .map(|found| PluginKind {
+            plugin: plugin.to_owned(),
+            kind: found.kind,
+            actions: found.actions,
+            roles: found.roles,
+        })
+        .collect()
+}
+
+pub(crate) async fn declared_kinds(
+    db: &PgPool,
+    plugin: &str,
+    digest: &str,
+) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
+    let found: Option<(String, Option<serde_json::Value>)> = sqlx::query_as(ARTIFACT)
+        .bind(plugin)
+        .bind(digest)
+        .fetch_optional(db)
+        .await?;
+    Ok(found.map_or_else(Vec::new, |(plugin, declared)| kinds(&plugin, declared)))
+}
+
+impl Iam {
+    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
+        let rows: Vec<(String, Option<serde_json::Value>)> =
+            sqlx::query_as(ACTIVE).fetch_all(&self.db).await?;
+        let mut found: Vec<PluginKind> = Vec::new();
+        for (plugin, declared) in rows {
+            for kind in kinds(&plugin, declared) {
+                let known = found
+                    .iter()
+                    .any(|other| other.plugin == kind.plugin && other.kind == kind.kind);
+                if !known {
+                    found.push(kind);
+                }
+            }
+        }
+        Ok(found)
+    }
+}

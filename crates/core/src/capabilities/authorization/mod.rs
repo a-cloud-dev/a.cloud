@@ -1,17 +1,19 @@
+mod declared;
 mod delegation;
+mod members;
 mod ownership;
+mod standing;
 
 use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use self::delegation::{Change, require_may_change};
+use self::delegation::{Change, require_manager_left, require_may_change};
+use self::members::NewShare;
+use self::standing::Standing;
 use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::secret::unix_now;
 
 pub const SHARE_ACTION: &str = "share";
-const MAX_ACTIONS: usize = 16;
-const MAX_SHARES_PER_RESOURCE: i64 = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
@@ -41,6 +43,12 @@ impl Grantee {
             Self::Group(id) => (None, Some(id)),
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    pub grantee: Grantee,
+    pub actions: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,34 +92,6 @@ fn check_reference(kind: &str, id: &str) -> CapabilityResult<()> {
     Ok(())
 }
 
-const HOLDS: &str = "SELECT EXISTS (
-    SELECT 1 FROM plugin_resources
-    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND owner_id = $6)
-OR EXISTS (
-    SELECT 1 FROM plugin_resource_shares
-    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
-      AND $5 = ANY(actions)
-      AND (user_id = $6
-           OR group_id IN (SELECT group_id FROM group_members WHERE user_id = $6)))";
-
-async fn holds(
-    connection: &mut PgConnection,
-    tenant: &str,
-    resource: &Resource,
-    action: &str,
-    user: i64,
-) -> Result<bool, sqlx::Error> {
-    sqlx::query_scalar(HOLDS)
-        .bind(tenant)
-        .bind(&resource.owner)
-        .bind(&resource.kind)
-        .bind(&resource.id)
-        .bind(action)
-        .bind(user)
-        .fetch_one(connection)
-        .await
-}
-
 fn owned(invocation: &Invocation, kind: &str, id: &str) -> Resource {
     Resource {
         owner: invocation.plugin.clone(),
@@ -141,8 +121,9 @@ impl Capabilities {
     ) -> CapabilityResult<bool> {
         check_reference(&resource.kind, &resource.id)?;
         let user = self.require_user(invocation).await?;
+        let standing = self.standing(&invocation.tenant, resource, user).await?;
         let mut connection = self.db.acquire().await?;
-        Ok(holds(&mut connection, &invocation.tenant, resource, action, user).await?)
+        Ok(standing.held(&mut connection, user).await?.may(action))
     }
 
     pub async fn share(
@@ -154,22 +135,28 @@ impl Capabilities {
         actions: &[String],
     ) -> CapabilityResult<ResourceShare> {
         check_reference(kind, id)?;
-        if actions.is_empty()
-            || actions.len() > MAX_ACTIONS
-            || !actions.iter().all(|action| is_name(action, b"._-"))
-        {
-            return Err(CapabilityError::Invalid("1 to 16 action names".into()));
-        }
         let user = self.require_user(invocation).await?;
+        self.declared(invocation, kind).await?.require(actions)?;
         let resource = owned(invocation, kind, id);
+        let standing = self.standing(&invocation.tenant, &resource, user).await?;
         let mut tx = self.db.begin().await?;
         let change = Change {
             user,
             grantee,
             wanted: actions,
         };
-        require_may_change(&mut tx, &invocation.tenant, &resource, &change).await?;
-        let share = insert(&mut tx, invocation, &resource, grantee, actions, user).await?;
+        let shared = require_may_change(&mut tx, &standing, &change).await?;
+        let new = NewShare {
+            tenant: &invocation.tenant,
+            resource: &resource,
+            grantee,
+            actions,
+            user,
+        };
+        let share = new.write(&mut tx).await?;
+        if shared {
+            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+        }
         let details = json!({"kind": kind, "id": id, "share": share.id, "actions": actions});
         audited(tx, invocation, user, "component.share", details).await?;
         Ok(share)
@@ -184,8 +171,15 @@ impl Capabilities {
         check_reference(kind, id)?;
         let user = self.require_user(invocation).await?;
         let resource = owned(invocation, kind, id);
+        let standing = self.standing(&invocation.tenant, &resource, user).await?;
         let mut connection = self.db.acquire().await?;
-        require_manager(&mut connection, &invocation.tenant, &resource, user).await?;
+        if !standing
+            .held(&mut connection, user)
+            .await?
+            .may(SHARE_ACTION)
+        {
+            return Err(CapabilityError::Denied);
+        }
         let rows: Vec<ShareRow> = sqlx::query_as(
             "SELECT id, user_id, group_id, actions FROM plugin_resource_shares
              WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
@@ -202,18 +196,24 @@ impl Capabilities {
 
     pub async fn revoke_share(&self, invocation: &Invocation, share: i64) -> CapabilityResult<()> {
         let user = self.require_user(invocation).await?;
+        let mut connection = self.db.acquire().await?;
+        let (resource, grantee) = find_share(&mut connection, invocation, share).await?;
+        drop(connection);
+        let standing = self.standing(&invocation.tenant, &resource, user).await?;
         let mut tx = self.db.begin().await?;
-        let (resource, grantee) = find_share(&mut tx, invocation, share).await?;
         let change = Change {
             user,
             grantee,
             wanted: &[],
         };
-        require_may_change(&mut tx, &invocation.tenant, &resource, &change).await?;
+        let shared = require_may_change(&mut tx, &standing, &change).await?;
         sqlx::query("DELETE FROM plugin_resource_shares WHERE id = $1")
             .bind(share)
             .execute(&mut *tx)
             .await?;
+        if shared {
+            require_manager_left(&mut tx, &invocation.tenant, &resource).await?;
+        }
         let details = json!({"kind": resource.kind, "id": resource.id, "share": share});
         audited(tx, invocation, user, "component.unshare", details).await?;
         Ok(())
@@ -243,9 +243,9 @@ async fn lock_resource(
     connection: &mut PgConnection,
     tenant: &str,
     resource: &Resource,
-) -> CapabilityResult<Option<i64>> {
-    let owner: Option<Option<i64>> = sqlx::query_scalar(
-        "SELECT owner_id FROM plugin_resources
+) -> CapabilityResult<bool> {
+    let shared: Option<bool> = sqlx::query_scalar(
+        "SELECT shared FROM plugin_resources
          WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 FOR UPDATE",
     )
     .bind(tenant)
@@ -254,104 +254,10 @@ async fn lock_resource(
     .bind(&resource.id)
     .fetch_optional(connection)
     .await?;
-    owner.ok_or(CapabilityError::Denied)
+    shared.ok_or(CapabilityError::Denied)
 }
 
-async fn require_owner(
-    connection: &mut PgConnection,
-    tenant: &str,
-    resource: &Resource,
-    user: i64,
-) -> CapabilityResult<()> {
-    if lock_resource(connection, tenant, resource).await? == Some(user) {
-        Ok(())
-    } else {
-        Err(CapabilityError::Denied)
-    }
-}
-
-async fn require_manager(
-    connection: &mut PgConnection,
-    tenant: &str,
-    resource: &Resource,
-    user: i64,
-) -> CapabilityResult<()> {
-    if holds(connection, tenant, resource, SHARE_ACTION, user).await? {
-        Ok(())
-    } else {
-        Err(CapabilityError::Denied)
-    }
-}
-
-async fn require_room(
-    connection: &mut PgConnection,
-    invocation: &Invocation,
-    resource: &Resource,
-    grantee: Grantee,
-) -> CapabilityResult<()> {
-    let (to_user, to_group) = grantee.columns();
-    let exists: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled)
-             OR EXISTS (SELECT 1 FROM groups WHERE id = $2)",
-    )
-    .bind(to_user)
-    .bind(to_group)
-    .fetch_one(&mut *connection)
-    .await?;
-    if !exists {
-        return Err(CapabilityError::Invalid("unknown grantee".into()));
-    }
-    let (count, is_change): (i64, bool) = sqlx::query_as(
-        "SELECT count(*), coalesce(bool_or(user_id IS NOT DISTINCT FROM $5
-                                       AND group_id IS NOT DISTINCT FROM $6), false)
-         FROM plugin_resource_shares
-         WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",
-    )
-    .bind(&invocation.tenant)
-    .bind(&resource.owner)
-    .bind(&resource.kind)
-    .bind(&resource.id)
-    .bind(to_user)
-    .bind(to_group)
-    .fetch_one(&mut *connection)
-    .await?;
-    if !is_change && count >= MAX_SHARES_PER_RESOURCE {
-        return Err(CapabilityError::Limit("too many shares".into()));
-    }
-    Ok(())
-}
-
-async fn insert(
-    connection: &mut PgConnection,
-    invocation: &Invocation,
-    resource: &Resource,
-    grantee: Grantee,
-    actions: &[String],
-    user: i64,
-) -> CapabilityResult<ResourceShare> {
-    let (to_user, to_group) = grantee.columns();
-    require_room(connection, invocation, resource, grantee).await?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO plugin_resource_shares
-         (tenant, plugin_id, kind, resource_id, user_id, group_id, actions, created_by, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (tenant, plugin_id, kind, resource_id, user_id, group_id)
-         DO UPDATE SET actions = excluded.actions RETURNING id",
-    )
-    .bind(&invocation.tenant)
-    .bind(&resource.owner)
-    .bind(&resource.kind)
-    .bind(&resource.id)
-    .bind(to_user)
-    .bind(to_group)
-    .bind(actions)
-    .bind(user)
-    .bind(unix_now())
-    .fetch_one(connection)
-    .await?;
-    Ok(ResourceShare {
-        id,
-        grantee,
-        actions: actions.to_vec(),
-    })
+fn unavailable(error: crate::Error) -> CapabilityError {
+    tracing::error!(%error, "the access rules could not be read");
+    CapabilityError::Unavailable
 }

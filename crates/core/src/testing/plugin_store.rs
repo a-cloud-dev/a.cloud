@@ -153,3 +153,21 @@ pub async fn fill_shares<'e>(
     .await?;
     Ok(())
 }
+
+pub async fn resource_number<'e>(
+    db: impl PgExecutor<'e>,
+    tenant: &str,
+    plugin: &str,
+    id: &str,
+) -> Result<i64> {
+    let number = sqlx::query_scalar(
+        "SELECT number FROM plugin_resources
+         WHERE tenant = $1 AND plugin_id = $2 AND resource_id = $3",
+    )
+    .bind(tenant)
+    .bind(plugin)
+    .bind(id)
+    .fetch_one(db)
+    .await?;
+    Ok(number)
+}

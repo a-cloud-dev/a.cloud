@@ -1,5 +1,5 @@
 use acloud_core::capabilities::{
-    ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Resource, ResourceShare,
+    ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member, Resource, ResourceShare,
     SettingValue,
 };
 use acloud_runtime::{Fault, Val};
@@ -63,6 +63,13 @@ fn grantee(value: &Val) -> Result<Grantee, Fault> {
     }
 }
 
+fn member(value: &Val) -> Result<Member, Fault> {
+    Ok(Member {
+        grantee: grantee(field(value, "grantee")?)?,
+        actions: texts(field(value, "actions")?)?,
+    })
+}
+
 fn entry(share: ResourceShare) -> Val {
     let grantee = match share.grantee {
         Grantee::User(id) => case("user", string(id.to_string())),
@@ -82,7 +89,7 @@ pub(crate) async fn authorization(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     match function {
-        "register" | "transfer" | "unregister" => {
+        "register" | "register-shared" | "transfer" | "unregister" => {
             ownership(capabilities, invocation, function, args).await
         }
         _ => sharing(capabilities, invocation, function, args).await,
@@ -99,6 +106,15 @@ async fn ownership(
         ("register", [kind, id]) => {
             capabilities
                 .register(invocation, text(kind)?, text(id)?)
+                .await
+        }
+        ("register-shared", [kind, id, members]) => {
+            let members = list(members)?
+                .iter()
+                .map(member)
+                .collect::<Result<Vec<_>, Fault>>()?;
+            capabilities
+                .register_shared(invocation, text(kind)?, text(id)?, &members)
                 .await
         }
         ("transfer", [kind, id, owner]) => {

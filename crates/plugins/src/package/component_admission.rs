@@ -1,7 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::PluginManifest;
+use crate::manifest::{PluginManifest, ResourceSection};
 
 use super::{extract_files, manifest_text, sanitize_entry_path, verify_package_bytes};
 
@@ -73,6 +73,7 @@ pub fn verify_component_package(
         .map_err(|error| PluginError::InvalidPackage(format!("invalid component: {error}")))?;
     let migrations = migrations(files)?;
     require_reachable_floor(&manifest, &migrations)?;
+    require_sound_resources(&manifest.resources)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
@@ -125,6 +126,42 @@ fn migrations(files: BTreeMap<String, Vec<u8>>) -> Result<Vec<PackageMigration>>
         ));
     }
     Ok(found)
+}
+
+const MAX_KINDS: usize = 16;
+const MAX_ACTIONS: usize = 16;
+
+fn is_name(text: &str) -> bool {
+    (1..=64).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+}
+
+fn is_sound(resource: &ResourceSection) -> bool {
+    let declares = |action: &String| resource.actions.contains(action);
+    is_name(&resource.kind)
+        && (1..=MAX_ACTIONS).contains(&resource.actions.len())
+        && resource.actions.iter().all(|action| is_name(action))
+        && resource.roles.len() <= MAX_ACTIONS
+        && resource
+            .roles
+            .iter()
+            .all(|(name, actions)| is_name(name) && actions.iter().all(declares))
+}
+
+fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
+    let kinds: BTreeSet<&str> = resources.iter().map(|r| r.kind.as_str()).collect();
+    if resources.len() <= MAX_KINDS
+        && kinds.len() == resources.len()
+        && resources.iter().all(is_sound)
+    {
+        return Ok(());
+    }
+    Err(PluginError::InvalidManifest(
+        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ - and roles of declared actions"
+            .to_owned(),
+    ))
 }
 
 fn require_reachable_floor(

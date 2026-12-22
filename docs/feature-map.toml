@@ -3668,6 +3668,11 @@ tests = [
   "server/tests/component_http/platform.rs::a_guest_uses_the_platform_over_http",
   "server/tests/component_http/platform.rs::a_failed_migration_leaves_the_previous_generation_serving",
   "server/tests/component_http/platform.rs::an_older_version_returns_only_when_the_schema_allows_it",
+  "crates/platform/tests/suite/shared.rs::a_removed_creator_loses_access_at_the_next_call",
+  "crates/platform/tests/suite/shared.rs::two_managers_who_leave_at_once_leave_one",
+  "crates/platform/tests/suite/shared.rs::a_deny_rule_hides_a_resource_from_every_way_in",
+  "crates/platform/tests/suite/shared.rs::explorer_and_simulator_know_plugin_resources",
+  "crates/platform/tests/suite/shared.rs::a_site_administrator_without_a_grant_sees_nothing",
 ]
 [feature.ui]
 route = "/admin/store"

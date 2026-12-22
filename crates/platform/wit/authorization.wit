@@ -26,7 +26,13 @@ interface authorization {
         actions: list<string>,
     }
 
+    record member {
+        grantee: grantee,
+        actions: list<string>,
+    }
+
     register: func(kind: string, id: string) -> result<_, error>;
+    register-shared: func(kind: string, id: string, members: list<member>) -> result<_, error>;
     transfer: func(kind: string, id: string, new-owner: string) -> result<_, error>;
     unregister: func(kind: string, id: string) -> result<_, error>;
     check: func(target: resource-ref, action: string) -> result<bool, error>;

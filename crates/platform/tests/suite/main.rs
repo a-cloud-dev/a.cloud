@@ -13,7 +13,11 @@ mod migrations;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
+mod rules;
+#[cfg(test)]
 mod services;
+#[cfg(test)]
+mod shared;
 #[cfg(test)]
 mod store;
 #[cfg(test)]

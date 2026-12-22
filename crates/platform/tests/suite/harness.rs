@@ -161,6 +161,8 @@ fn manifest() -> serde_json::Value {
         .collect();
     json!({
         "capabilities": {"scopes": scopes},
+        "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
+            "roles": {"reader": ["read"]}}],
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

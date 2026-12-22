@@ -6,7 +6,7 @@ mod log;
 mod settings;
 pub mod sql;
 
-pub use authorization::{Grantee, Resource, ResourceShare};
+pub use authorization::{Grantee, Member, Resource, ResourceShare};
 pub use identity::{Actor, ActorKind, Person};
 pub use log::{Level, LogLine};
 pub use settings::{SettingValue, declared_settings};

@@ -13,7 +13,7 @@ use crate::support::{Account, iam_views as views};
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase")]
 pub struct ResourceInput {
-    #[validate(required.message("required"), one_of("system", "space", "page", "project"))]
+    #[validate(required.message("required"), one_of("system", "space", "page", "project", "plugin"))]
     pub kind: String,
     pub id: i64,
 }
@@ -93,7 +93,7 @@ pub async fn page(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let catalogue = views::catalogue();
+    let catalogue = views::catalogue(&cloud.iam.plugin_kinds().await?);
     let rules: Vec<IamRuleView> = cloud
         .iam
         .list_rules(account.user.id)

@@ -70,13 +70,16 @@ BEGIN
 END $$;
 
 CREATE TABLE plugin_resources (
+    number bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
     tenant text NOT NULL,
     plugin_id text NOT NULL,
     kind text NOT NULL CHECK (kind ~ '^[a-z0-9._-]{1,64}$'),
     resource_id text NOT NULL CHECK (length(resource_id) BETWEEN 1 AND 200),
     owner_id bigint REFERENCES users (id) ON DELETE SET NULL,
+    shared boolean NOT NULL DEFAULT false,
     created_at bigint NOT NULL,
-    PRIMARY KEY (tenant, plugin_id, kind, resource_id)
+    PRIMARY KEY (tenant, plugin_id, kind, resource_id),
+    CHECK (NOT shared OR owner_id IS NULL)
 );
 
 CREATE INDEX plugin_resources_owner ON plugin_resources (owner_id);

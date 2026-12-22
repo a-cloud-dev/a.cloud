@@ -17,7 +17,7 @@ fn sections(extra: &str) -> String {
         .collect();
     format!(
         "[capabilities]\nscopes = [{}]\n[config.instance.greeting]\ntype = \"text\"\n\
-         default = \"hello\"\n{extra}",
+         default = \"hello\"\n[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\n{extra}",
         scopes.join(", ")
     )
 }

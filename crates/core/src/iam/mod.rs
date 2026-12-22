@@ -6,6 +6,7 @@ mod explain;
 mod held;
 mod lens;
 mod model;
+pub(crate) mod plugin;
 mod rules;
 mod store;
 
@@ -24,6 +25,7 @@ pub use explain::{Explanation, Holding, Person, WhatCan, WhoCan};
 pub use held::Held;
 pub use lens::FileLens;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
+pub use plugin::PluginKind;
 
 const CACHE_TTL: Duration = Duration::from_secs(2);
 
@@ -109,6 +111,9 @@ impl Iam {
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {
+        if resource.kind == Kind::Plugin {
+            return self.decide_plugin(user, action, resource).await;
+        }
         let held = self.held(user, resource).await?;
         self.authorize(user, action, resource, &held).await
     }
