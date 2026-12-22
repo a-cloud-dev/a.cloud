@@ -131,7 +131,7 @@ export function Showcase({ touch }: { touch: boolean }) {
       </Cell>
       <Cell title="Date and time">
         <DateField locale={de ? 'de' : 'en'} label={de ? 'Datum' : 'Date'} openLabel={de ? 'Kalender öffnen' : 'Open calendar'} value={day} onChange={setDay} />
-        <TimeField label={de ? 'Zeit' : 'Time'} openLabel={de ? 'Zeiten' : 'Times'} value={minutes} onChange={setMinutes} />
+        <TimeField label={de ? 'Zeit' : 'Time'} value={minutes} onChange={setMinutes} />
       </Cell>
       <Cell title="Suggestion list">
         <div className="relative h-55">

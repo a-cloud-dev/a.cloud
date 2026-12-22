@@ -209,7 +209,7 @@ test('quick creation preserves details in the full page editor and after reload'
     return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date)
   })
   await expect(editor.getByRole('textbox', { name: 'Start', exact: true })).toHaveValue(tomorrow)
-  await expect(editor.getByRole('textbox', { name: 'Start · Time', exact: true })).toHaveValue('13:00')
+  await expect(editor.getByRole('combobox', { name: 'Start · Time', exact: true })).toHaveValue('13:00')
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
   await expect.poll(async () => (await stored(page, title)).length).toBe(1)
   expect((await stored(page, title))[0]?.location).toBe('Cafe Nord')

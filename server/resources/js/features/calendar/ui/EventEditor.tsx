@@ -25,7 +25,7 @@ type Props = {
   onClose: () => void
 }
 
-const TIME_BOX = 'w-24 [&_[data-slot=menu-trigger]]:w-full [&_[data-slot=menu-trigger]>span]:w-full'
+const TIME_BOX = 'w-24'
 const INPUT_BOX = 'w-full [&_input]:h-7'
 const ALERT_PRESETS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
 const REPEATS: readonly RepeatChoice[] = ['none', 'daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'yearly']
@@ -70,7 +70,7 @@ export function EventEditor({ draft, calendars, editing, repeatLocked, onChange,
               </div>
               {draft.allDay ? null : (
                 <div className={TIME_BOX}>
-                  <TimeField compact label={`${start} · ${t('cal.time')}`} openLabel={start} value={parseTimeText(draft.startTime)} onChange={(minutes) => set({ startTime: formatTimeText(minutes) })} />
+                  <TimeField label={`${start} · ${t('cal.time')}`} value={parseTimeText(draft.startTime)} onChange={(minutes) => set({ startTime: formatTimeText(minutes) })} />
                 </div>
               )}
             </div>
@@ -82,7 +82,7 @@ export function EventEditor({ draft, calendars, editing, repeatLocked, onChange,
               </div>
               {draft.allDay ? null : (
                 <div className={TIME_BOX}>
-                  <TimeField compact label={`${end} · ${t('cal.time')}`} openLabel={end} value={parseTimeText(draft.endTime)} onChange={(minutes) => set({ endTime: formatTimeText(minutes) })} />
+                  <TimeField label={`${end} · ${t('cal.time')}`} value={parseTimeText(draft.endTime)} onChange={(minutes) => set({ endTime: formatTimeText(minutes) })} />
                 </div>
               )}
               {draft.allDay ? null : <span className="text-sm text-subtle max-sm:hidden">{displayZone}</span>}
