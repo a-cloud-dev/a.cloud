@@ -2,11 +2,6 @@ FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4f
 
 FROM rust:1.99-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c
 
-ENV CARGO_BUILD_JOBS=3 \
-    CARGO_INCREMENTAL=0 \
-    CARGO_PROFILE_DEV_DEBUG=line-tables-only \
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=lld"
-
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-common ca-certificates \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
@@ -65,7 +60,11 @@ GIT_LITERAL_PATHSPECS=1 git add --force --pathspec-from-file=.manifest
 exec "$@"
 EOF
 
-ENV ACLOUD_CI_CONTAINER=1 \
+ENV CARGO_BUILD_JOBS=5 \
+    CARGO_INCREMENTAL=0 \
+    CARGO_PROFILE_DEV_DEBUG=line-tables-only \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=lld" \
+    ACLOUD_CI_CONTAINER=1 \
     CI=true \
     LARAVEL_BYPASS_ENV_CHECK=1 \
     PATH=/usr/lib/postgresql/17/bin:$PATH

@@ -3,8 +3,8 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::events::events;
-use crate::sessions::{alive, sign_in};
+use crate::audit::events::events;
+use crate::audit::sessions::{alive, sign_in};
 use crate::support;
 
 async fn signed_in_admin(app: &Application) -> TestResponse {

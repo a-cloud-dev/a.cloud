@@ -18,6 +18,7 @@ mod routes_toml;
 mod secrets;
 mod server_routes;
 mod size;
+mod test_programs;
 mod tests_ref;
 
 use crate::error::Result;
@@ -73,6 +74,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "secrets",
         run: secrets::run,
+    },
+    Check {
+        name: "test-programs",
+        run: test_programs::run,
     },
     Check {
         name: "hygiene",

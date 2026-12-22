@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use acloud_core::Cloud;
 use acloud_core::plugins::PluginRegistry;
 use acloud_plugins::sdk::{generate_keypair_hex, parse_signing_key};

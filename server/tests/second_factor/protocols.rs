@@ -6,7 +6,7 @@ use laravel::testing::prelude::*;
 use std::net::SocketAddr;
 use tower::ServiceExt;
 
-use crate::helpers::{cloud, enrol};
+use crate::second_factor::helpers::{cloud, enrol};
 use crate::support;
 
 async fn send(router: &Router, request: axum::http::request::Builder) -> StatusCode {
@@ -156,10 +156,10 @@ async fn a_cached_password_is_refused_at_once_when_a_passkey_is_the_only_factor(
     support::member(&app, "carol", false).await;
     let router = router(&app).await;
     warm(&router, "carol").await;
-    let session = crate::helpers::password_login(&app, "carol").await;
+    let session = crate::second_factor::helpers::password_login(&app, "carol").await;
     let mut authenticator = webauthn_authenticator_rs::softpasskey::SoftPasskey::new(true);
 
-    crate::passkeys::register(&app, &session, &mut authenticator, "Laptop")
+    crate::second_factor::passkeys::register(&app, &session, &mut authenticator, "Laptop")
         .await
         .assert_redirect_back();
 

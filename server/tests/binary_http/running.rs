@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used, clippy::panic)]
+
 use std::fmt::Write as _;
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};

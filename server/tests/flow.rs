@@ -1,7 +1,6 @@
 #![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use std::net::SocketAddr;
 
 use acloud_core::Cloud;

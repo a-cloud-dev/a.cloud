@@ -92,6 +92,7 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 ```
 
 - The Docker client runs with an empty configuration written to `target/ci/docker-config`: no registry login or credential helper of yours is read. All images are public. (A credential helper of a stopped Docker Desktop otherwise makes every pull hang.)
+- The server tests are one program, `server/tests/suite.rs`, because every program links the whole server again: 78 programs took 33 GB. A new test file is added there with `mod <name>;`. Only tests that change the state of the whole process or measure it stand alone in `server/Cargo.toml`. The check `test-programs` reports a file that no program contains.
 - On aarch64 the image links with `lld`, as Rust does by default on x86_64. The GNU linker needs about 3 GB per test binary and was killed inside the 6 GB limit.
 - `deploy/Dockerfile.ci` is the image `acloud-ci:local`, built on every run from the Docker cache. PostgreSQL 17 runs beside it on the private network `acloud-ci-net` and demands a password (`scram-sha-256`), made new for each run and handed over through the environment only. Test databases run with `fsync` and `jit` off: their content is thrown away, and the production image has `jit` off too. A test that opens another database takes the credentials from `DATABASE_URL`.
 - The source is a `git archive` of the commit, sent to the container on standard input. With a dirty tree it is a snapshot of tracked and untracked files without ignored ones; `container_source` in the report names it, and `dirty` is true.
@@ -101,7 +102,7 @@ DOCKER_HOST="unix://$HOME/.colima/acloud-ci/docker.sock" cargo xtask ci --linux
 To run one command in the same container, for example a failed suite:
 
 ```sh
-cargo xtask ci-linux sh -c 'python3 scripts/suite_plugins.py --test-fixtures && cargo test -p acloud --test office'
+cargo xtask ci-linux sh -c 'python3 scripts/suite_plugins.py --test-fixtures && cargo test -p acloud --test suite office::'
 ```
 
 ## Landlock

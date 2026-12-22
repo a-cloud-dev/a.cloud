@@ -1,7 +1,6 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-
+use crate::support;
 use acloud_core::wiki::{Grantee, Role, SpaceFields, SpaceStarter, blank_document};
 use app::support::Account;
 use laravel::testing::TestResponse;

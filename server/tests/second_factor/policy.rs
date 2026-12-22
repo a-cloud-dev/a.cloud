@@ -1,7 +1,7 @@
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::helpers::{cloud, enrol};
+use crate::second_factor::helpers::{cloud, enrol};
 use crate::support;
 
 async fn set_policy(app: &Application, admin: &app::support::Account, policy: &str) {

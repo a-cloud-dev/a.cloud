@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used)]
+
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 use app::support::Account;

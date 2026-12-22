@@ -1,9 +1,7 @@
-#![expect(dead_code, clippy::expect_used)]
+#![expect(clippy::expect_used)]
 
-mod support;
-#[path = "support/trust.rs"]
-mod trust;
-
+use crate::support;
+use crate::trust;
 use std::path::{Path, PathBuf};
 
 use acloud_core::Cloud;

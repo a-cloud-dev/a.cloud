@@ -1,3 +1,5 @@
+#![expect(clippy::expect_used)]
+
 use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
