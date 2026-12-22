@@ -19,6 +19,8 @@ export type AdapterContext = {
 
 export type Zoom = { min: number; max: number; steps: readonly number[]; initial: number; phone: number }
 
+export type PanelChord = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
+
 export type EditorAdapter = {
   kind: EngineKind
   queries: Queries
@@ -40,7 +42,7 @@ export type EditorAdapter = {
   extraWidth: number
   panelCommands: Readonly<Record<string, string>>
   parameterPanels?: readonly string[]
-  inputPanelShortcut?: (event: KeyboardEvent, apple: boolean) => string | undefined
+  inputPanelShortcut?: (event: PanelChord, apple: boolean) => string | undefined
   context: readonly string[]
 }
 

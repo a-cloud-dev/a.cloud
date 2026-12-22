@@ -5,7 +5,7 @@ import { documentAdapter } from './index'
 
 describe.skipIf(!wasmBuilt)('native Word comments', () => {
   test('only the platform-specific Word shortcut enters comment compose', () => {
-    const chord = (code: string, ctrlKey: boolean, metaKey: boolean, shiftKey = false) => ({ code, ctrlKey, metaKey, altKey: true, shiftKey }) as KeyboardEvent
+    const chord = (code: string, ctrlKey: boolean, metaKey: boolean, shiftKey = false) => ({ code, ctrlKey, metaKey, altKey: true, shiftKey })
     const action = documentAdapter.inputPanelShortcut
     expect(action?.(chord('KeyM', true, false), false)).toBe('review.newComment')
     expect(action?.(chord('KeyA', false, true), true)).toBe('review.newComment')
