@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import type { NotificationItem } from '@/types/api'
 import { APPS } from '@/apps/registry'
+import { useInstalledApps } from '@/apps/installed'
+import type { InstalledApp } from '@/types/api'
 import { call } from '@/http/client'
 import { useFormat, useT, type Translator } from '@/i18n'
 import { deviceLabel } from '@/i18n/device'
@@ -42,14 +44,15 @@ function groupsOf(items: readonly NotificationItem[]): [string, NotificationItem
   return [...items.reduce((found, item) => found.set(item.app, [...(found.get(item.app) ?? []), item]), new Map<string, NotificationItem[]>())]
 }
 
-function appLabel(app: string, t: Translator): string {
+function appLabel(app: string, t: Translator, installed: readonly InstalledApp[]): string {
   const known = APPS.find((entry) => entry.id === app)
-  return known ? t(known.label) : app
+  return known ? t(known.label) : (installed.find((entry) => entry.id === app)?.name ?? app)
 }
 
 export function Notifications() {
   const t = useT()
   const format = useFormat()
+  const installed = useInstalledApps()
   const [open, setOpen] = useState(false)
   const feed = usePage().props.notifications
   const unread = feed?.unread ?? 0
@@ -89,9 +92,9 @@ export function Notifications() {
         ) : (
           <div className="scroll-thin max-h-96 overflow-y-auto">
             {groupsOf(items).map(([app, group]) => (
-              <section key={app} aria-label={appLabel(app, t)}>
+              <section key={app} aria-label={appLabel(app, t, installed)}>
                 <div className="flex h-8 items-center justify-between bg-sidebar pr-1 pl-3">
-                  <h3 className="text-xs font-medium text-muted-foreground">{appLabel(app, t)}</h3>
+                  <h3 className="text-xs font-medium text-muted-foreground">{appLabel(app, t, installed)}</h3>
                   {group.some((item) => !item.read) ? (
                     <Button compact onClick={() => void mark({ app })}>
                       {t('shell.notifications.markRead')}

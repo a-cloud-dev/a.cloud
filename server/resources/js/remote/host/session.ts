@@ -9,7 +9,7 @@ import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW }
 import { pluginUrl } from './path.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
 
-export type PluginRef = PageManifest & { id: string; bundle: string; digest: string }
+export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 export type State = { tree: Tree; ack: number; failure: string | null }
 

@@ -1,5 +1,7 @@
+use acloud_core::Cloud;
 use axum::Extension;
 use axum::body::Bytes;
+use axum::http::Method;
 use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::inertia::{self, props};
@@ -9,6 +11,7 @@ use serde_json::Value;
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
+use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PageVisit};
@@ -48,6 +51,21 @@ pub(crate) async fn path(
     visit(&runtime, &plugin, &rest, caller, incoming).await
 }
 
+pub(crate) async fn logo(
+    Params((plugin, sha256)): Params<(String, String)>,
+    method: Method,
+    headers: HeaderMap,
+    cloud: Inject<Cloud>,
+) -> Result<axum::response::Response> {
+    let file = cloud
+        .plugins
+        .logo(&plugin)
+        .await?
+        .filter(|file| file.sha256 == sha256)
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    serve_artwork(file, method, headers, &cloud).await
+}
+
 async fn visit(
     runtime: &ComponentRuntime,
     plugin: &str,
@@ -63,11 +81,12 @@ async fn visit(
         .open_page(plugin, &caller)
         .await
         .map_err(runtime_failure)?;
+    let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let answer = flight
         .handle_page(plugin, caller, request)
         .await
         .map_err(runtime_failure)?;
-    respond(PluginRef::new(plugin, page)?, asked, answer)
+    respond(PluginRef::new(plugin, page, logo)?, asked, answer)
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

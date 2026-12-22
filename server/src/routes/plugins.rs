@@ -12,6 +12,7 @@ pub fn public(route: &mut Router) {
 fn pages(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/apps/{plugin}/bundle/{file}", plugin_realm::bundle);
+    route.get("/apps/{plugin}/logo/{sha256}", plugin_pages::logo);
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));

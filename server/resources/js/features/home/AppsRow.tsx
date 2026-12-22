@@ -1,6 +1,7 @@
 import { LockIcon } from 'lucide-react'
 import { visibleApps } from '@/apps/registry'
-import { AppIcon } from '@/apps/icons'
+import { AppIcon, AppLogo } from '@/apps/icons'
+import { useInstalledApps } from '@/apps/installed'
 import { useT } from '@/i18n'
 import type { AccessContextView } from '@/types/api'
 import { Frame } from '@/ui/Box'
@@ -20,6 +21,7 @@ export function AppsRow({
   access?: AccessContextView
 }) {
   const t = useT()
+  const installed = useInstalledApps()
   return (
     <nav aria-label={t('home.apps')} className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
       {visibleApps(isAdmin, calls, disabled, access)
@@ -50,6 +52,12 @@ export function AppsRow({
             </Tile>
           )
         })}
+      {installed.map((app) => (
+        <Tile key={app.id} href={`/apps/${app.id}`} flush className="flex h-control items-center gap-2 px-3 font-medium">
+          <AppLogo src={app.logo} size={16} />
+          <span className="truncate">{app.name}</span>
+        </Tile>
+      ))}
     </nav>
   )
 }

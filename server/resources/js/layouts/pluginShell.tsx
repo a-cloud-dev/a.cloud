@@ -1,23 +1,10 @@
-import type { SwitcherApp } from '@/features/shell'
 import { pluginUrl } from '@/remote/host/path'
-import { Icon } from '@/ui/Icon'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SideList } from '@/ui/SideList'
 import type { PluginRef } from '@/remote/host/session'
 import { activeHref } from './activeHref'
 
 const ANY_ORIGIN = 'http://local'
-
-export const pluginBrand = (plugin: PluginRef): SwitcherApp => ({
-  id: `plugin:${plugin.id}`,
-  href: `/apps/${plugin.id}`,
-  label: plugin.name,
-  icon: (
-    <span className="inline-flex flex-none text-primary">
-      <Icon icon={PLUGIN_ICON_GLYPHS[plugin.icon]} size={24} />
-    </span>
-  ),
-})
 
 export function PluginNav({ plugin, path }: { plugin: PluginRef; path: string }) {
   const entries = plugin.nav.flatMap((entry) => {

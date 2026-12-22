@@ -147,8 +147,9 @@ pub use identity::{
     export_identity_types,
 };
 pub use instance::{
-    DeleteAccountRequest, InstanceInfo, InstanceSettingsView, NotificationPreferenceRequest,
-    ProfileView, UpdateInstanceSettings, UpdateProfileRequest, export_instance_types,
+    DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
+    NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
+    export_instance_types,
 };
 pub use mail::{
     CreateMailDomainRequest, MailDnsCheckView, MailDnsRecordView, MailDomainSetup, MailDomainView,

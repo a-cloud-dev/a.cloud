@@ -1,6 +1,6 @@
 use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
 use acloud_core::Cloud;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, release_day};
+use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
 use acloud_core::secret::unix_now;
 use acloud_plugins::RegistryClient;
 use acloud_plugins::listing::localized;
@@ -139,6 +139,15 @@ pub async fn artwork(
         .artwork(&sha256)
         .await?
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    serve_artwork(file, method, headers, &cloud).await
+}
+
+pub(crate) async fn serve_artwork(
+    file: PluginArtwork,
+    method: Method,
+    headers: HeaderMap,
+    cloud: &Cloud,
+) -> Result<Response> {
     let size = u64::try_from(file.size).unwrap_or(0);
     let quoted = format!("\"{}\"", file.sha256);
     let builder = Response::builder()
