@@ -18,7 +18,7 @@ pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
-pub(crate) use indexing::visible_entries;
+pub(crate) use indexing::{readable_entries, visible_entries};
 pub use log::{Level, LogLine};
 pub use notices::Notice;
 pub use settings::{SettingValue, declared_settings};

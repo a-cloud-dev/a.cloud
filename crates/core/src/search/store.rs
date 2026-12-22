@@ -85,7 +85,7 @@ pub(crate) struct PluginDoc<'a> {
 }
 
 pub(crate) async fn store_plugin_doc(tx: &mut PgConnection, doc: PluginDoc<'_>) -> Result<()> {
-    let locators = vec![super::locator::locate(super::locator::Place::Org, 0)];
+    let locators = vec![super::locator::document(Kind::Plugin, doc.number)];
     let stored = NewDoc {
         kind: Kind::Plugin,
         ref_id: doc.number,

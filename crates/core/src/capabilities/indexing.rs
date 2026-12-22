@@ -7,7 +7,7 @@ use super::authorization::Audience;
 use super::notices::{app_path, check_subjects, subjects};
 use super::work::{Delivery, Effect, check_id};
 use super::{Capabilities, CapabilityError, CapabilityResult};
-use crate::iam::plugin::PluginRules;
+use crate::iam::plugin::{PluginLens, PluginRules};
 use crate::search::store::{PluginDoc, store_plugin_doc};
 
 const DUE: &str = "SELECT id, tenant, plugin_id, job_key, payload FROM plugin_work
@@ -36,6 +36,8 @@ const REINDEX: &str = "SELECT acloud_plugin_host.put(m.plugin_id, $2, m.scope,
     JOIN plugin_component_live_members m ON m.scope = s.scope AND m.generation = s.active_generation
     JOIN plugin_component_exports e ON e.plugin_id = m.plugin_id AND e.digest = m.digest
     WHERE s.scope = $1 AND e.interface_id LIKE 'acloud:platform/search-source@%'";
+
+const READABLE: &str = include_str!("../../sql/plugins/readable_entries.sql");
 
 const MAX_TITLE: usize = 300;
 const MAX_TEXT: usize = 64 * 1024;
@@ -106,19 +108,13 @@ pub(crate) async fn visible_entries(
 ) -> crate::Result<HashSet<i64>> {
     let rows: Vec<(i64, String, String, Value)> =
         sqlx::query_as(ENTRIES).bind(ids).fetch_all(db).await?;
-    let person: Option<(bool, String)> = sqlx::query_as(PERSON)
-        .bind(user)
-        .bind(crate::instance::APPS_OFF)
-        .fetch_optional(db)
-        .await?;
-    let Some((is_admin, apps_off)) = person else {
+    let Some(hidden) = hidden_apps(db, user).await? else {
         return Ok(HashSet::new());
     };
-    let apps_off = crate::instance::switched_off(&apps_off);
     let rules = PluginRules::load(db).await?;
     let mut visible = HashSet::new();
     for (id, tenant, plugin, about) in &rows {
-        if !is_admin && apps_off.contains(plugin) {
+        if hidden.contains(plugin) {
             continue;
         }
         let audience = Audience { tenant, plugin };
@@ -130,6 +126,35 @@ pub(crate) async fn visible_entries(
         }
     }
     Ok(visible)
+}
+
+async fn hidden_apps(db: &PgPool, user: i64) -> crate::Result<Option<Vec<String>>> {
+    let person: Option<(bool, String)> = sqlx::query_as(PERSON)
+        .bind(user)
+        .bind(crate::instance::APPS_OFF)
+        .fetch_optional(db)
+        .await?;
+    Ok(person.map(|(is_admin, apps_off)| {
+        if is_admin {
+            Vec::new()
+        } else {
+            crate::instance::switched_off(&apps_off)
+        }
+    }))
+}
+
+pub(crate) async fn readable_entries(db: &PgPool, user: i64) -> crate::Result<Vec<i64>> {
+    let Some(hidden) = hidden_apps(db, user).await? else {
+        return Ok(Vec::new());
+    };
+    let opened = PluginLens::load(db, user).await?.opened();
+    Ok(sqlx::query_scalar(READABLE)
+        .bind(user)
+        .bind(opened.plugins)
+        .bind(opened.numbers)
+        .bind(hidden)
+        .fetch_all(db)
+        .await?)
 }
 
 async fn forget(tx: &mut PgConnection, due: &Due) -> CapabilityResult<()> {

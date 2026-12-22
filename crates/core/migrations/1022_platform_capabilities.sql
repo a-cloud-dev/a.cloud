@@ -185,6 +185,8 @@ CREATE TABLE plugin_search_entries (
     about jsonb NOT NULL,
     UNIQUE (tenant, plugin_id, entry_id)
 );
+CREATE INDEX plugin_search_entries_subject ON plugin_search_entries
+    (tenant, plugin_id, (about -> 0 ->> 'kind'), (about -> 0 ->> 'id'));
 
 CREATE FUNCTION public.plugin_notify(of_plugin text, of_tenant text, of_key text, notice jsonb)
     RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$

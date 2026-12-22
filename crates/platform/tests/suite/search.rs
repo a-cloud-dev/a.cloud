@@ -77,6 +77,33 @@ async fn an_entry_is_found_only_by_who_may_see_what_it_is_about() {
     assert!(found(&env, env.ada, "zeppelin").await.is_empty());
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn better_ranked_entries_of_others_do_not_crowd_out_what_the_viewer_may_see() {
+    let env = Env::new().await;
+    let bob = env.bob.to_string();
+    env.notes(&[
+        &["register", "page", "p1"],
+        &["register", "page", "p2"],
+        &["grant", "page", "p2", &bob, "read"],
+        &["index", "shown", "p2", "zeppelin notes"],
+    ])
+    .await;
+    let ids: Vec<String> = (0..200).map(|number| format!("e{number}")).collect();
+    let hidden: Vec<[&str; 4]> = ids
+        .iter()
+        .map(|id| ["index", id.as_str(), "p1", "zeppelin"])
+        .collect();
+    let steps: Vec<&[&str]> = hidden.iter().map(|step| step.as_slice()).collect();
+    env.notes(&steps).await;
+    for _ in 0..3 {
+        index(&env).await;
+    }
+
+    let seen = found(&env, env.bob, "zeppelin").await;
+
+    assert_eq!(seen, [format!("zeppelin notes /apps/{NOTES}/pages/p2")]);
+}
+
 async fn claim_sources(env: &Env) -> Vec<Delivery> {
     let running = BTreeMap::new();
     let claim = Claim {
