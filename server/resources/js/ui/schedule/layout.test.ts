@@ -6,7 +6,7 @@ import { packColumns, type PackItem } from './columns'
 import { dayShape } from './day'
 import { layoutMonthWeek } from './month'
 import { packBars } from './bars'
-import { layoutDay } from './timegrid'
+import { layoutDay } from './dayLayout'
 
 const itemsArb = fc
   .array(fc.record({ start: fc.integer({ min: 0, max: 1400 }), length: fc.integer({ min: 0, max: 300 }) }), { minLength: 0, maxLength: 40 })

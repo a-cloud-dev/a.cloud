@@ -5,7 +5,7 @@ import type { FocusRegistry } from '../hooks/useFocusRegistry'
 import { useScheduleText } from './context'
 import { sameEntry } from './items'
 import type { MachineStore } from './machineStore'
-import type { Block } from './timegrid'
+import type { Block } from './dayLayout'
 import { MIN_BLOCK_PX } from './geometry'
 import { chipClass, SignalBar } from './chip'
 
