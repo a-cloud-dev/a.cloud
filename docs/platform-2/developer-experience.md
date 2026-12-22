@@ -20,6 +20,7 @@ fn list(page: Page) -> Result<Json<Vec<Note>>> {
 #[post("/notes")]
 fn create(input: Json<NewNote>) -> Result<Json<Note>> {
     let note = Note::insert(input)?;
+    acloud::db::save()?;
     contacts::notify(note.id, &me()?.id)?;
     Ok(Json(note))
 }
@@ -44,6 +45,7 @@ acloud publish
 | A table | Schema, tenant column, isolation, key per tenant, migration from the difference to the last version |
 | A query | Prepared path, pooled connection, limits, paging |
 | Several changes in one function | One transaction, rolled back on an error |
+| A call to another plugin after a change | `save()` first, so nobody hears of a change that is undone later |
 | A call to another plugin | Binding, check of the right to call, reuse of the instance, block copy |
 | `me()` | The verified user of this call, never a parameter |
 | A used capability | An entry in the manifest, so the permission request is complete and never wider than the code |

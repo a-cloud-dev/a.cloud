@@ -57,6 +57,20 @@ Linking components directly inside one store is the comparison to beat. It is us
 - Large content travels as a reference to a blob, not through three plugins.
 - Every function documents its limits. The SDK generates bindings, so a call reads like a normal function call.
 
+## Working with another plugin's data
+
+A plugin never reads or writes the tables of another plugin. Writing there would skip its checks, history and notifications, and every schema change would break its neighbours.
+
+| Need | Way |
+| --- | --- |
+| Read or change something of another plugin | One call for many entries: `get-many(ids)` |
+| Show, filter or sort foreign data all the time | An own small copy, kept current by events |
+| React to a change elsewhere | An event, stored in the same transaction as the change and delivered until it arrives |
+
+A change in two plugins is therefore not one transaction: the second follows shortly after the first.
+
+A shared read-only view, joined inside the database and filtered by the rights of the reader, is not planned. It is considered only if a measurement with Projects or Calendar shows that batches and events are not enough.
+
 ## Proof
 
 A benchmark compares a hop with a native function call, a direct component link and the broker, idle and under load, with p50 and p99. Tests revoke a right between two calls of one request, on another node, with a cut notification channel and with an expired lease. A regression of more than 20 % fails the local check.
