@@ -9,7 +9,7 @@ const members = [memberOf('Anna Weber', 'anna')]
 const none = () => undefined
 
 function render(overrides: Partial<Parameters<typeof Composer>[0]> = {}): string {
-  return renderToStaticMarkup(<Composer roomId="!room" roomName="Design" members={members} t={t} reply={null} edit={null} onClearReply={none} onClearEdit={none} {...overrides} />)
+  return renderToStaticMarkup(<Composer roomId="!room" roomName="Design" members={members} t={t} reply={null} edit={null} onClear={none} {...overrides} />)
 }
 
 describe('Composer', () => {

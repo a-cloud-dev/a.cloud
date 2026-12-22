@@ -1,16 +1,6 @@
 import type { ChatMessage } from '@/types/api'
 
-export type MessageGroup = {
-  kind: 'group'
-  key: string
-  sender: string
-  senderName: string
-  own: boolean
-  at: number
-  messages: ChatMessage[]
-}
-
-export type TimelineItem = { kind: 'day'; key: string; at: number } | { kind: 'unread'; key: string } | MessageGroup
+export type TimelineRow = { kind: 'day'; key: string; at: number } | { kind: 'message'; key: string; message: ChatMessage; first: boolean }
 
 export const GROUP_GAP_MS = 5 * 60 * 1000
 
@@ -41,26 +31,13 @@ export function continues(previous: ChatMessage, next: ChatMessage): boolean {
   )
 }
 
-export function groupMessages(messages: readonly ChatMessage[], firstUnread: string | null): TimelineItem[] {
-  const items: TimelineItem[] = []
-  let current: MessageGroup | null = null
+export function timelineRows(messages: readonly ChatMessage[], firstUnread: string | null): TimelineRow[] {
+  const rows: TimelineRow[] = []
   let previous: ChatMessage | null = null
   for (const message of messages) {
-    if (previous === null || dayKey(previous.at) !== dayKey(message.at)) {
-      items.push({ kind: 'day', key: `day-${dayKey(message.at)}`, at: message.at })
-      current = null
-    }
-    if (firstUnread === message.id) {
-      items.push({ kind: 'unread', key: `unread-${message.id}` })
-      current = null
-    }
-    if (current !== null && previous !== null && continues(previous, message)) {
-      current.messages.push(message)
-    } else {
-      current = { kind: 'group', key: `group-${message.id}`, sender: message.sender, senderName: message.senderName, own: message.own, at: message.at, messages: [message] }
-      items.push(current)
-    }
+    if (previous === null || dayKey(previous.at) !== dayKey(message.at)) rows.push({ kind: 'day', key: `day-${dayKey(message.at)}`, at: message.at })
+    rows.push({ kind: 'message', key: message.id, message, first: previous === null || firstUnread === message.id || !continues(previous, message) })
     previous = message
   }
-  return items
+  return rows
 }

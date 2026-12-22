@@ -1758,7 +1758,7 @@ area = "chat"
 title = "Write messages with Enter, new lines with Shift+Enter, reply to a message, edit and delete your own messages"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages", "PUT /chat/rooms/{room}/messages/{event}", "DELETE /chat/rooms/{room}/messages/{event}"]
-tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/features/chat/model/composer.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
+tests = ["server/tests/chat_web.rs::edits_and_replies_show_the_current_text_of_the_message", "server/tests/chat_web.rs::only_the_author_may_delete_and_deleted_messages_lose_their_text", "server/resources/js/ui/messageInput/keys.test.ts::Enter sends and Shift+Enter keeps the newline", "server/resources/e2e/chat-input.spec.ts::Enter sends, Shift+Enter breaks the line and Enter of an input method does neither", "server/resources/js/features/chat/Composer.test.tsx::replying shows who you answer and editing starts with the old text", "server/resources/js/features/chat/Message.test.tsx::own messages offer edit and delete, other people messages do not", "server/resources/js/features/chat/Message.test.tsx::edited messages are marked, deleted ones are replaced by a notice"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Composer and the message toolbar"
@@ -1791,7 +1791,7 @@ area = "chat"
 title = "Unread counts per room, a divider above the first unread message, read markers, and who has seen your last message"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/read"]
-tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message gets a divider and starts a group"]
+tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message starts a group", "server/resources/js/ui/Feed.test.tsx::the first unread message gets a divider", "server/resources/e2e/chat-feed.spec.ts::the first unread message is marked, can be jumped to, and counts as read once seen"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Unread badges, new-messages divider, seen by line"
@@ -1802,7 +1802,7 @@ area = "chat"
 title = "See who is typing in the room, sent as throttled typing notices while you type"
 status = "done"
 endpoints = ["PUT /chat/rooms/{room}/typing"]
-tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/features/chat/model/composer.test.ts::typing pings are throttled to one per interval"]
+tests = ["server/tests/chat_web.rs::typing_shows_for_the_others_only", "server/resources/js/ui/messageInput/keys.test.ts::typing pings are throttled to one per interval"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Typing line above the composer"
@@ -1813,7 +1813,7 @@ area = "chat"
 title = "Mention room members with @ and an autocomplete list; mentioned people get a highlighted notification"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/messages"]
-tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/features/chat/model/mentions.test.ts::an @ at the start or after a space opens a mention with the typed query", "server/resources/js/features/chat/model/mentions.test.ts::picking a member replaces the query with the name and moves the caret behind it", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
+tests = ["server/tests/chat_web.rs::a_direct_message_is_reused_and_mentions_notify_the_other_person", "server/resources/js/ui/messageInput/triggers.test.ts::a character at the start or after a space opens its list with the typed query", "server/resources/js/ui/messageInput/triggers.test.ts::picking an item replaces the query with the name and moves the caret behind it", "server/resources/e2e/chat-input.spec.ts::a mention is picked with the keyboard at the caret and tells the others that you type at most once", "server/resources/js/features/chat/Message.test.tsx::mentions of you are highlighted and links stay safe"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Mention list in the composer"
@@ -1824,7 +1824,7 @@ area = "chat"
 title = "Attach files and images to a message with the button, paste or drop, stored as Matrix media; active content is served as an attachment in a sandbox"
 status = "done"
 endpoints = ["POST /chat/uploads", "GET /chat/media/{id}"]
-tests = ["server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
+tests = ["server/resources/e2e/chat-input.spec.ts::a file is uploaded, shown before sending and sent without text", "server/tests/chat_extras.rs::uploads_are_shared_with_the_room_and_nobody_else", "server/tests/chat_extras.rs::active_content_is_served_as_an_attachment"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Attach button and image messages"
@@ -2166,7 +2166,7 @@ area = "mail"
 title = "Show HTML mail as display blocks drawn by the app, with no script or style engine, remote pictures only after the reader allows them and only through the server"
 status = "done"
 endpoints = ["GET /mail/messages/{mailbox}/{uid}/remote"]
-tests = ["crates/mail/tests/web/main.rs::hostile_html_reads_as_blocks_without_script_style_or_unsafe_links", "crates/mail/tests/web/main.rs::tracking_pixels_are_not_offered_and_pictures_on_the_web_are_marked_remote", "crates/mail/tests/web/main.rs::huge_and_deeply_nested_html_stays_bounded", "server/tests/mail_web/html.rs::hostile_html_reaches_the_page_only_as_inert_blocks", "server/tests/mail_web/html.rs::deeply_nested_and_very_large_html_still_loads", "server/tests/mail_web/html.rs::the_picture_proxy_fetches_only_what_the_message_names_and_only_for_its_reader", "server/tests/mail_web/html.rs::a_private_address_that_the_message_names_is_never_fetched", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::a white cell loses its background on the dark page so its text stays readable", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::a picture on the web shows its description until the reader allows it", "server/resources/js/features/mail/ui/blocks/blocks.test.tsx::links open in a new tab without giving the sender the opener or the referrer"]
+tests = ["crates/mail/tests/web/main.rs::hostile_html_reads_as_blocks_without_script_style_or_unsafe_links", "crates/mail/tests/web/main.rs::tracking_pixels_are_not_offered_and_pictures_on_the_web_are_marked_remote", "crates/mail/tests/web/main.rs::huge_and_deeply_nested_html_stays_bounded", "server/tests/mail_web/html.rs::hostile_html_reaches_the_page_only_as_inert_blocks", "server/tests/mail_web/html.rs::deeply_nested_and_very_large_html_still_loads", "server/tests/mail_web/html.rs::the_picture_proxy_fetches_only_what_the_message_names_and_only_for_its_reader", "server/tests/mail_web/html.rs::a_private_address_that_the_message_names_is_never_fetched", "server/resources/js/ui/richDocument/Sheet.test.tsx::a white cell loses its background on the dark page so its text stays readable", "server/resources/js/ui/richDocument/Sheet.test.tsx::a picture on the web shows its description until the reader allows it", "server/resources/js/ui/richDocument/Sheet.test.tsx::links open in a new tab without giving the sender the opener or the referrer", "server/resources/js/ui/richDocument/Sheet.test.tsx::a picture is only ever loaded from this site", "server/resources/js/ui/richDocument/Sheet.test.tsx::an address that runs code or acts on this site is shown as plain text", "server/resources/js/ui/richDocument/Sheet.test.tsx::tables nested without end keep their text and stop nesting", "server/resources/js/ui/richDocument/Sheet.test.tsx::a document that is too long is cut and says so"]
 [feature.ui]
 route = "/mail"
 control = "Show images bar above an HTML message"
@@ -2188,7 +2188,7 @@ area = "mail"
 title = "Write, reply, reply to all and forward with attachments and send through our own delivery"
 status = "done"
 endpoints = ["POST /mail/send"]
-tests = ["crates/mail/tests/web/main.rs::a_built_message_reads_back_and_keeps_bcc_out_of_the_delivered_copy", "crates/mail/tests/web/main.rs::recipients_must_be_plain_addresses", "server/tests/mail_web/writing.rs::sending_delivers_locally_queues_remote_mail_and_keeps_a_copy_with_bcc", "server/tests/mail_web/writing.rs::a_person_cannot_send_as_another_address", "server/resources/js/features/mail/model/compose.test.ts::a reply goes to the sender only and keeps the thread reference", "server/resources/js/features/mail/model/compose.test.ts::reply all drops the own address and keeps the others", "server/resources/js/features/mail/model/compose.test.ts::a forward carries the attachments of the original"]
+tests = ["crates/mail/tests/web/main.rs::a_built_message_reads_back_and_keeps_bcc_out_of_the_delivered_copy", "crates/mail/tests/web/main.rs::recipients_must_be_plain_addresses", "server/tests/mail_web/writing.rs::sending_delivers_locally_queues_remote_mail_and_keeps_a_copy_with_bcc", "server/tests/mail_web/writing.rs::a_person_cannot_send_as_another_address", "server/resources/js/features/mail/model/compose.test.ts::a reply goes to the sender only and keeps the thread reference", "server/resources/js/features/mail/model/compose.test.ts::reply all drops the own address and keeps the others", "server/resources/js/features/mail/model/compose.test.ts::a forward carries the attachments of the original", "server/resources/e2e/mail-window.spec.ts::the compose window keeps its text while the folder changes and while it is minimized", "server/resources/e2e/mail-window.spec.ts::Escape closes only what is on top and saves the draft"]
 [feature.ui]
 route = "/mail"
 control = "Compose window at the lower right"
@@ -2199,7 +2199,7 @@ area = "mail"
 title = "Save drafts, reopen them and replace them when saved again or sent"
 status = "done"
 endpoints = ["POST /mail/drafts"]
-tests = ["server/tests/mail_web/writing.rs::drafts_are_replaced_when_saved_again_and_sending_a_reply_threads_it", "server/resources/js/features/mail/model/compose.test.ts::a draft reopens with its recipients and replaces itself on saving", "server/resources/e2e/mail.spec.ts::a draft is saved while typing and replaced by later saves, then opens again from Drafts"]
+tests = ["server/tests/mail_web/writing.rs::drafts_are_replaced_when_saved_again_and_sending_a_reply_threads_it", "server/resources/js/features/mail/model/compose.test.ts::a draft reopens with its recipients and replaces itself on saving", "server/resources/e2e/mail.spec.ts::a draft is saved while typing and replaced by later saves, then opens again from Drafts", "server/resources/js/features/mail/state/compose.test.ts::a failed save says so, keeps the last draft and does not block the next one"]
 [feature.ui]
 route = "/mail"
 control = "Drafts mailbox and the save on close of the compose window"
@@ -2572,7 +2572,7 @@ area = "mail"
 title = "Recipients are suggested from the person's contacts and earlier mail while typing"
 status = "done"
 endpoints = ["GET /mail/suggestions"]
-tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail"]
+tests = ["server/tests/mail_web/settings.rs::suggestions_come_from_the_own_mail_history_only", "server/resources/e2e/mail.spec.ts::the signature is added to new messages and recipients are suggested from earlier mail", "server/resources/js/ui/ChipInput.test.tsx::a picked suggestion replaces what was typed and leaves room for the next one", "server/resources/e2e/mail-window.spec.ts::on a phone the compose window fills the screen and a suggestion is picked with the keyboard"]
 [feature.ui]
 route = "/mail"
 control = "Suggestion list under the To, Cc and Bcc fields"
@@ -2616,7 +2616,7 @@ area = "mail"
 title = "Format messages with bold, italic, links, lists and quotes and insert inline pictures; they are sent as HTML with a plain-text alternative"
 status = "done"
 endpoints = []
-tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files"]
+tests = ["crates/mail/tests/web/main.rs::text_markup_becomes_safe_html_with_a_plain_alternative", "crates/mail/tests/web/main.rs::a_message_with_markup_and_a_picture_carries_both_bodies", "server/tests/mail_web/attachments.rs::formatted_text_goes_out_as_html_with_a_plain_alternative_and_inline_pictures", "server/resources/e2e/mail.spec.ts::formatting is sent as html and an attachment is saved to the files", "server/resources/js/ui/hooks/textSelection.test.ts::a list or quote marks every line the selection touches", "server/resources/js/ui/TextArea.test.tsx::no more pictures can be inserted than allowed", "server/resources/e2e/mail-window.spec.ts::formats change the selected text, a picture is inserted and Ctrl+Enter sends"]
 [feature.ui]
 route = "/mail"
 control = "Formatting bar above the message body in the compose window"

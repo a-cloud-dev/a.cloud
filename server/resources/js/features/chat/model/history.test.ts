@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { WINDOW_MAX, WINDOW_STEP, canLoadEarlier, sinceOf, unreadJump, widerWindow } from './history'
+import { WINDOW_MAX, WINDOW_STEP, canLoadEarlier, sinceOf, widerWindow } from './history'
 
 describe('history window', () => {
   test('the window grows by 160 messages and stops at 1000', () => {
@@ -17,11 +17,5 @@ describe('history window', () => {
     expect(sinceOf('2026-12-16')).toBe(new Date(2026, 11, 16).getTime())
     expect(sinceOf('16.12.2026')).toBeNull()
     expect(sinceOf('')).toBeNull()
-  })
-
-  test('the first unread message is scrolled to when it is loaded and visited when it is not', () => {
-    expect(unreadJump(null, ['a'])).toBe('none')
-    expect(unreadJump('a', ['a', 'b'])).toBe('scroll')
-    expect(unreadJump('z', ['a', 'b'])).toBe('visit')
   })
 })

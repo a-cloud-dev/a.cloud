@@ -36,7 +36,7 @@ export const chatActions = {
   edit: (room: string, event: string, body: EditChatMessage, done: Done = {}) => router.put(`/chat/rooms/${enc(room)}/messages/${enc(event)}`, body, opts(done)),
   remove: (room: string, event: string) => router.delete(`/chat/rooms/${enc(room)}/messages/${enc(event)}`, opts()),
   react: (room: string, event: string, body: ReactChatMessage) => router.post(`/chat/rooms/${enc(room)}/messages/${enc(event)}/reactions`, body, opts()),
-  read: (room: string, body: ReadChatRoom) => router.post(`/chat/rooms/${enc(room)}/read`, body, opts()),
+  read: (room: string, body: ReadChatRoom) => router.post(`/chat/rooms/${enc(room)}/read`, body, { ...opts(), async: true }),
   invite: (room: string, body: InviteChatMember, done: Done = {}) => router.post(`/chat/rooms/${enc(room)}/members`, body, opts(done)),
   join: (room: string) => router.post(`/chat/rooms/${enc(room)}/join`, {}, { preserveScroll: true, ...failing() }),
   leave: (room: string) => router.post(`/chat/rooms/${enc(room)}/leave`, {}, failing()),

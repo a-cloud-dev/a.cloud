@@ -1,8 +1,16 @@
 import { dayDistance, toMillis } from './model/group'
 import type { ChatTranslator } from './messages'
 
+const clocks = new Map<string, Intl.DateTimeFormat>()
+
+function clockOf(locale: string): Intl.DateTimeFormat {
+  const clock = clocks.get(locale) ?? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
+  clocks.set(locale, clock)
+  return clock
+}
+
 export function timeText(at: number, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(toMillis(at))
+  return clockOf(locale).format(toMillis(at))
 }
 
 export function dayText(at: number, now: number, t: ChatTranslator): string {
