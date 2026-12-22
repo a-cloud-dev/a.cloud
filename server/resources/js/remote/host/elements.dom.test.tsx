@@ -175,9 +175,9 @@ describe('a board is drawn from its data', () => {
   test('with column counts, limits, lanes and card marks', async () => {
     const drawn = await draw([[2, 'Board', { label: 'Sprint', columns, cards, lanes: [{ id: 'pia', title: 'Pia Nord', marks: [{ kind: 'avatar', name: 'Pia Nord' }] }], selected: 'HAR-4' }, ['add', 'open'], []]])
 
-    expect([...drawn.querySelectorAll('[data-slot="board-head"] h3')].map((head) => head.textContent)).toEqual(['To Do', 'In Progress'])
+    expect([...drawn.querySelectorAll('[data-slot="board-head"] h2')].map((head) => head.textContent)).toEqual(['To Do', 'In Progress'])
     expect(drawn.querySelectorAll('[data-slot="board-head"]')[1]?.textContent).toContain('1/0')
-    expect(drawn.querySelector('[data-slot="board-lane"] h4')?.textContent).toBe('Pia Nord')
+    expect(drawn.querySelector('[data-slot="board-lane"] h3')?.textContent).toBe('Pia Nord')
     expect(drawn.querySelector('button[aria-current="true"]')?.textContent).toContain('ports')
     expect(drawn.querySelector('button[aria-label="Add to To Do"]')).not.toBeNull()
     expect(drawn.querySelector('button a')).toBeNull()

@@ -1,3 +1,4 @@
+import { harbourBoard } from './harbourData.ts'
 type Note = { id: number; title: string; body: string; kind: string; done: boolean }
 type Card = { id: string; column: string; title: string; meta: string }
 export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[] }
@@ -31,6 +32,7 @@ export const pluginTotal = (data: PluginData): number => data.notes.length
 
 export function pluginData(data: PluginData, id: string, route: string, query: URLSearchParams, only: readonly string[], named: (file: string) => string): { view: string; data: object } | null {
   if (id === 'notes' || id === 'tampered') return { view: 'Notes', data: { notes: data.notes.map(({ id: key, title }) => ({ id: key, title })) } }
+  if (id === 'harbour') return { view: 'Harbour', data: harbourBoard() }
   if (id === 'showcase') {
     if (route === '/parts') {
       const received = data.received.map(named)

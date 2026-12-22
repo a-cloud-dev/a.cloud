@@ -44,7 +44,7 @@ function ColumnHead({ column, count, onAdd }: { column: BoardColumn; count: numb
   return (
     <div data-slot="board-head" className="flex h-toolbar w-64 shrink-0 items-center gap-2 px-2">
       {column.signal ? <Dot signal={column.signal} /> : null}
-      <h3 className="min-w-0 truncate text-xs font-semibold text-muted-foreground">{column.title}</h3>
+      <h2 className="min-w-0 truncate text-xs font-semibold text-muted-foreground">{column.title}</h2>
       <span className={cn('text-xs tabular-nums', over ? 'text-destructive' : 'text-subtle')}>{column.limit === undefined ? count : `${count}/${column.limit}`}</span>
       {onAdd && column.add ? (
         <span className="ml-auto">
@@ -159,7 +159,7 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
               <div key={lane.id} data-slot="board-lane" className="flex flex-col gap-2">
                 <div className="sticky left-0 flex h-control w-max items-center gap-2">
                   {laneLead?.(lane)}
-                  <h4 className="text-sm font-semibold">{lane.title}</h4>
+                  <h3 className="text-sm font-semibold">{lane.title}</h3>
                   <span className="text-sm text-subtle tabular-nums">{shown.filter((card) => card.lane === lane.id).length}</span>
                 </div>
                 {row(lane)}

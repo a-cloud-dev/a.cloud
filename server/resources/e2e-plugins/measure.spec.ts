@@ -165,7 +165,7 @@ for (const count of [300, 1000]) {
     for (let run = 0; run < RUNS; run++) {
       await page.goto(`/apps/showcase/board?cards=${count}`, { waitUntil: 'commit' })
       await page.waitForSelector('#app > *', { state: 'attached' })
-      const end = await painted(page, { selector: 'h3', text: `Done ${count / 4}` })
+      const end = await painted(page, { selector: '[data-slot="board-head"]', text: `Done${count / 4}` })
       first.push(end - (await page.evaluate<number>(NAVIGATION_END)))
     }
     print(info.project.name, `board ${count} full load to cards`, first)
