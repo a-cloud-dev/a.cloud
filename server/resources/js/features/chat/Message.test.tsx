@@ -2,22 +2,19 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 import { ChatContext, type MessageContext } from './context'
 import { messageOf, memberOf, reactionOf } from './fixtures'
-import { MessageGroupView } from './Message'
+import { MessageRow } from './Message'
 import { menuEntries } from './MessageActions'
 import { chatTranslator } from './messages'
 
 const t = chatTranslator('en')
 const context: MessageContext = { t, roomId: '!room', members: [memberOf('Anna Weber', 'anna')], canSend: true, threadRoot: null, onReply: () => undefined, onEdit: () => undefined, onSave: () => undefined }
 
-function group(messages: ReturnType<typeof messageOf>[]) {
-  const first = messages[0] ?? messageOf()
-  return { kind: 'group' as const, key: 'g', sender: first.sender, senderName: first.senderName, own: first.own, at: first.at, messages }
-}
-
 function render(messages: ReturnType<typeof messageOf>[], canSend = true): string {
   return renderToStaticMarkup(
     <ChatContext value={{ ...context, canSend }}>
-      <MessageGroupView group={group(messages)} />
+      {messages.map((message, index) => (
+        <MessageRow key={message.id} message={message} first={index === 0} />
+      ))}
     </ChatContext>,
   )
 }

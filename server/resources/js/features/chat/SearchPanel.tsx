@@ -1,5 +1,4 @@
 import type { ChatRoomDetail } from '@/types/api'
-import { revealMessage } from '@/ui/hooks/useAbove'
 import { moveFocus } from '@/ui/hooks/useHotkeys'
 import { RowButton, SearchField } from '@/ui/kit'
 import { chatActions } from './actions'
@@ -7,9 +6,9 @@ import { timeText } from './clock'
 import type { ChatTranslator } from './messages'
 import { excerpt, highlightParts, termState, trimTerm } from './model/search'
 
-type Props = { room: ChatRoomDetail; term: string; t: ChatTranslator; onTerm: (term: string) => void; onClose: () => void }
+type Props = { room: ChatRoomDetail; term: string; t: ChatTranslator; onTerm: (term: string) => void; onReveal: (id: string) => void; onClose: () => void }
 
-export function SearchPanel({ room, term, t, onTerm, onClose }: Props) {
+export function SearchPanel({ room, term, t, onTerm, onReveal, onClose }: Props) {
   const wanted = trimTerm(term)
   const ready = termState(term) === 'ready'
   const submit = () => {
@@ -17,7 +16,7 @@ export function SearchPanel({ room, term, t, onTerm, onClose }: Props) {
   }
   const open = (id: string) => {
     onClose()
-    chatActions.history(room.id, { around: id }, { onFinish: () => revealMessage(id) })
+    chatActions.history(room.id, { around: id }, { onFinish: () => onReveal(id) })
   }
   return (
     <div

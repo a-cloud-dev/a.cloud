@@ -1791,7 +1791,7 @@ area = "chat"
 title = "Unread counts per room, a divider above the first unread message, read markers, and who has seen your last message"
 status = "done"
 endpoints = ["POST /chat/rooms/{room}/read"]
-tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message gets a divider and starts a group"]
+tests = ["server/tests/chat_web.rs::reading_clears_the_unread_count_and_shows_who_has_seen_a_message", "server/resources/js/features/chat/model/group.test.ts::the first unread message starts a group", "server/resources/js/ui/Feed.test.tsx::the first unread message gets a divider", "server/resources/e2e/chat-feed.spec.ts::the first unread message is marked, can be jumped to, and counts as read once seen"]
 [feature.ui]
 route = "/chat/{room}"
 control = "Unread badges, new-messages divider, seen by line"

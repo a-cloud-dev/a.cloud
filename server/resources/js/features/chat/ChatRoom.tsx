@@ -1,4 +1,4 @@
-import { Suspense, lazy, useReducer } from 'react'
+import { Suspense, lazy, useReducer, useRef } from 'react'
 import { LockIcon } from 'lucide-react'
 import type { ChatMessage, ChatPerson, ChatRoomDetail } from '@/types/api'
 import { chatApi } from '@/http/chat'
@@ -42,9 +42,15 @@ type Props = {
 }
 
 export function ChatRoom({ room, narrow, calls, unread, invited, people, t, draft = null, autoCall = null, onAutoCallDone }: Props) {
-  const [{ target, call, panel, search, saving }, dispatch] = useReducer(roomReducer, narrow ? NARROW_START : ROOM_START)
+  const [{ target, call, panel, search, saving, reveal }, dispatch] = useReducer(roomReducer, narrow ? NARROW_START : ROOM_START)
   const last = room.messages[room.messages.length - 1]
-  useWhenVisible(unread > 0 && last !== undefined, last?.id ?? '', () => (last ? chatActions.read(room.id, { eventId: last.id }) : undefined))
+  const hidden = room.encrypted || (call !== null && narrow)
+  const seen = useRef('')
+  const read = (eventId: string) => {
+    seen.current = eventId
+    if (unread > 0) chatActions.read(room.id, { eventId })
+  }
+  useWhenVisible(unread > 0 && last !== undefined, last?.id ?? '', () => (last && (hidden || seen.current === last.id) ? read(last.id) : undefined))
   const contextFor = (scope: string | null): MessageContext => ({
     t,
     roomId: room.id,
@@ -112,13 +118,13 @@ export function ChatRoom({ room, narrow, calls, unread, invited, people, t, draf
         }} />
     </Suspense>
   ) : (
-    <Timeline room={room} />
+    <Timeline room={room} reveal={reveal} onRead={read} />
   )
   const showComposer = !invited && !room.encrypted && !call
   const side = invited ? null : call && narrow ? null : call ? (
     <ResizablePane storageKey="chat-call-side" side="right" defaultWidth={280} minWidth={240} maxWidth={480} aria-label={t('chat.call.chat')} className="border-l border-border">
       <h3 className="flex h-toolbar shrink-0 items-center border-b border-border px-4 text-sm font-semibold">{t('chat.call.chat')}</h3>
-      <Timeline room={room} />
+      <Timeline room={room} reveal={reveal} onRead={read} />
       <Composer key={main?.message.id ?? 'call'} roomId={room.id} roomName={room.name} members={room.members} t={t} disabled={!room.canSend} reply={main?.mode === 'reply' ? main.message : null} edit={main?.mode === 'edit' ? main.message : null} onClearReply={clear} onClearEdit={clear} />
     </ResizablePane>
   ) : room.thread || search !== null || panel !== 'closed' ? (
@@ -139,7 +145,7 @@ export function ChatRoom({ room, narrow, calls, unread, invited, people, t, draf
         {search !== null ? (
           <TabsContent value="search" className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
             <Suspense fallback={null}>
-              <SearchPanel room={room} term={search} t={t} onTerm={(term) => dispatch({ type: 'search', term })} onClose={closeSearch} />
+              <SearchPanel room={room} term={search} t={t} onTerm={(term) => dispatch({ type: 'search', term })} onReveal={(key) => dispatch({ type: 'reveal', key })} onClose={closeSearch} />
             </Suspense>
           </TabsContent>
         ) : null}

@@ -1,32 +1,29 @@
 import { describe, expect, test } from 'vitest'
 import { messageOf } from '../fixtures'
-import { GROUP_GAP_MS, dayDistance, groupMessages, toMillis } from './group'
+import { GROUP_GAP_MS, dayDistance, timelineRows, toMillis } from './group'
 
 const START = new Date(2026, 11, 16, 9, 0, 0).getTime()
 
-describe('groupMessages', () => {
+const shape = (rows: ReturnType<typeof timelineRows>) => rows.map((row) => (row.kind === 'day' ? 'day' : row.first ? 'first' : 'next'))
+
+describe('timelineRows', () => {
   test('consecutive messages of one sender within five minutes form one group', () => {
-    const items = groupMessages([messageOf({ at: START }), messageOf({ at: START + 60_000 }), messageOf({ at: START + 2 * 60_000 })], null)
-    const groups = items.filter((item) => item.kind === 'group')
-    expect(groups).toHaveLength(1)
-    expect(groups[0]?.kind === 'group' && groups[0].messages).toHaveLength(3)
+    expect(shape(timelineRows([messageOf({ at: START }), messageOf({ at: START + 60_000 }), messageOf({ at: START + 2 * 60_000 })], null))).toEqual(['day', 'first', 'next', 'next'])
   })
 
   test('another sender or a long pause starts a new group', () => {
-    const items = groupMessages([messageOf({ at: START }), messageOf({ at: START + 1000, sender: '@bob:example.test' }), messageOf({ at: START + 1000 + GROUP_GAP_MS + 1, sender: '@bob:example.test' })], null)
-    expect(items.filter((item) => item.kind === 'group')).toHaveLength(3)
+    const rows = timelineRows([messageOf({ at: START }), messageOf({ at: START + 1000, sender: '@bob:example.test' }), messageOf({ at: START + 1000 + GROUP_GAP_MS + 1, sender: '@bob:example.test' })], null)
+    expect(shape(rows)).toEqual(['day', 'first', 'first', 'first'])
   })
 
   test('a new day inserts one day separator before its first message', () => {
     const next = new Date(2026, 11, 17, 9, 0, 0).getTime()
-    const items = groupMessages([messageOf({ at: START }), messageOf({ at: next })], null)
-    expect(items.map((item) => item.kind)).toEqual(['day', 'group', 'day', 'group'])
+    expect(shape(timelineRows([messageOf({ at: START }), messageOf({ at: next })], null))).toEqual(['day', 'first', 'day', 'first'])
   })
 
-  test('the first unread message gets a divider and starts a group', () => {
+  test('the first unread message starts a group', () => {
     const unread = messageOf({ at: START + 1000 })
-    const items = groupMessages([messageOf({ at: START }), unread], unread.id)
-    expect(items.map((item) => item.kind)).toEqual(['day', 'group', 'unread', 'group'])
+    expect(shape(timelineRows([messageOf({ at: START }), unread], unread.id))).toEqual(['day', 'first', 'first'])
   })
 })
 

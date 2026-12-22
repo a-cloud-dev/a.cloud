@@ -12,7 +12,6 @@ import { MessageActions } from './MessageActions'
 import { MessageBody } from './MessageBody'
 import { stateText } from './model/stateText'
 import { orderReactions, reactionNames } from './model/reactions'
-import type { MessageGroup } from './model/group'
 
 function Quote({ message }: { message: ChatMessage }) {
   if (!message.replyTo) return null
@@ -64,7 +63,7 @@ function StateRow({ message }: { message: ChatMessage }) {
   )
 }
 
-function Row({ message, first }: { message: ChatMessage; first: boolean }) {
+function Line({ message, first }: { message: ChatMessage; first: boolean }) {
   const { t, members } = useMessageContext()
   if (message.kind === 'state') return <StateRow message={message} />
   const sender = members.find((member) => member.name === message.senderName)
@@ -95,12 +94,10 @@ function Row({ message, first }: { message: ChatMessage; first: boolean }) {
   )
 }
 
-export function MessageGroupView({ group }: { group: MessageGroup }) {
+export function MessageRow({ message, first }: { message: ChatMessage; first: boolean }) {
   return (
-    <div data-group={group.key} className="flex flex-col pt-2">
-      {group.messages.map((message, index) => (
-        <Row key={message.id} message={message} first={index === 0} />
-      ))}
+    <div className={cn('flex flex-col', first && 'pt-2')}>
+      <Line message={message} first={first} />
     </div>
   )
 }
