@@ -59,6 +59,8 @@ mod pictures;
 mod reading;
 mod recovery;
 #[cfg(test)]
+mod reminders;
+#[cfg(test)]
 mod roles;
 #[cfg(test)]
 mod rules;

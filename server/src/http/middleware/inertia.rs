@@ -34,17 +34,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             },
         );
 
-        let preferences_cloud = cloud.clone();
-        let preferences = inertia::lazy(
-            async move || -> laravel::Result<Option<acloud_api::Preferences>> {
-                match signed_in {
-                    Some(user_id) => Ok(Some(acloud_api::Preferences {
-                        theme: preferences_cloud.home.theme(user_id).await?,
-                    })),
-                    None => Ok(None),
-                }
-            },
-        );
+        let preferences = preferences_prop(&cloud, signed_in);
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
@@ -89,6 +79,20 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn configure(&self, config: inertia::Config) -> inertia::Config {
         config.encrypt_history(true)
     }
+}
+
+fn preferences_prop(cloud: &Cloud, person: Option<i64>) -> inertia::Prop {
+    let cloud = cloud.clone();
+    inertia::lazy(
+        async move || -> laravel::Result<Option<acloud_api::Preferences>> {
+            match person {
+                Some(user_id) => Ok(Some(acloud_api::Preferences {
+                    theme: cloud.home.theme(user_id).await?,
+                })),
+                None => Ok(None),
+            }
+        },
+    )
 }
 
 fn openers_prop(

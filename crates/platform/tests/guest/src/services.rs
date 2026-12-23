@@ -2,6 +2,11 @@ use crate::acloud::platform::{authorization, blobs, directory, live, search, typ
 use crate::exports::acloud::platform::search_source;
 use crate::{Probe, failed, subject};
 
+pub(crate) fn named(page: &str) -> types::Subject {
+    let (kind, id) = page.split_once('/').unwrap_or(("page", page));
+    subject(kind, id)
+}
+
 fn shown_parties(found: Vec<directory::Party>) -> String {
     let shown = found.into_iter().map(|party| {
         let kind = match party.kind {
@@ -42,7 +47,7 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
 fn entry(id: &str, page: &str, title: &str) -> search::Entry {
     search::Entry {
         id: id.to_owned(),
-        about: vec![subject("page", page)],
+        about: vec![named(page)],
         title: title.to_owned(),
         text: format!("{title} body"),
         path: format!("/pages/{page}"),

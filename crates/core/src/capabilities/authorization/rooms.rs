@@ -15,13 +15,13 @@ impl Capabilities {
     pub async fn room_rights(
         &self,
         watcher: Watcher<'_>,
-        kind: &str,
-        id: &str,
+        digest: &str,
+        (kind, id): (&str, &str),
     ) -> CapabilityResult<RoomRights> {
         if kind == FILE {
             return self.file_room_rights(watcher, id).await;
         }
-        let live = declared_kinds(&self.db, watcher.plugin, watcher.digest)
+        let live = declared_kinds(&self.db, watcher.plugin, digest)
             .await?
             .into_iter()
             .find(|found| found.kind == kind)

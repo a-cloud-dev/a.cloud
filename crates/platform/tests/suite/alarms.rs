@@ -12,16 +12,16 @@ use tokio_util::sync::CancellationToken;
 use crate::harness::{Env, NOTES, SCOPE};
 
 const START: i64 = 1_930_899_600;
-const FIRES: i64 = START - 900;
+pub(crate) const FIRES: i64 = START - 900;
 const MICROS: i64 = 1_000_000;
 
-fn event(uid: &str, extra: &str) -> String {
+pub(crate) fn event(uid: &str, extra: &str) -> String {
     format!(
         "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20310101T000000Z\r\nDTSTART:20310310T090000Z\r\nDTEND:20310310T100000Z\r\nSUMMARY:{uid}\r\n{extra}BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:r\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
     )
 }
 
-async fn put(env: &Env, uid: &str, data: &str) {
+pub(crate) async fn put(env: &Env, uid: &str, data: &str) {
     env.cloud
         .collections
         .put(
@@ -44,7 +44,7 @@ async fn shared_with_bob(env: &Env, role: &str) -> String {
     id
 }
 
-async fn delivered(env: &Env, at: i64) -> Vec<Alarm> {
+pub(crate) async fn delivered(env: &Env, at: i64) -> Vec<Alarm> {
     let now = at * MICROS;
     env.capabilities.prepare_work(SCOPE, now).await.unwrap();
     let claim = Claim {

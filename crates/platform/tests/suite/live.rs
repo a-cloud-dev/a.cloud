@@ -4,7 +4,6 @@ use std::time::Duration;
 use acloud_core::capabilities::{LiveChange, LiveSubject, Watcher, now_millis};
 use tokio::sync::broadcast::Receiver;
 
-use crate::guest::guest;
 use crate::harness::{Env, NOTES};
 
 async fn next(changes: &mut Receiver<Option<Arc<LiveChange>>>) -> (String, String, String) {
@@ -47,12 +46,10 @@ async fn a_change_is_told_when_the_transaction_commits_and_not_when_it_is_undone
 async fn a_change_reaches_only_who_still_holds_a_right_on_the_thing() {
     let env = Env::new().await;
     env.notes(&[&["register", "page", "mine"]]).await;
-    let digest = blake3::hash(guest()).to_hex().to_string();
     let may = async |user: i64, id: &str| {
         let watcher = Watcher {
             tenant: "main",
             plugin: NOTES,
-            digest: &digest,
             user,
         };
         let subject = LiveSubject {
@@ -95,4 +92,30 @@ async fn a_plugin_reaches_a_live_document_with_the_rights_of_the_person() {
     assert_eq!(lines[3], "ok:false");
     assert!(lines[4].starts_with("err:denied"), "{}", lines[4]);
     assert_eq!(lines[6], "ok:2:2::");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_of_a_calendar_reaches_only_who_still_has_it() {
+    let env = Env::new().await;
+    let calendar = env.own("calendar").await;
+    let may = async |user: i64| {
+        let watcher = Watcher {
+            tenant: "main",
+            plugin: NOTES,
+            user,
+        };
+        let subject = LiveSubject {
+            kind: "calendar".to_owned(),
+            id: calendar.clone(),
+        };
+        env.capabilities.may_watch(watcher, &subject).await.unwrap()
+    };
+    assert!(may(env.ada).await);
+    assert!(!may(env.bob).await);
+
+    let share = env.give_bob(&calendar, "busy").await;
+    assert!(may(env.bob).await);
+
+    env.done(env.ada, &["revoke", &calendar, &share]).await;
+    assert!(!may(env.bob).await);
 }
