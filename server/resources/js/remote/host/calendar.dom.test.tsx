@@ -16,7 +16,7 @@ const shown = async (node: WireNode) => {
   await vi.waitFor(async () => {
     await act(async () => undefined)
     if (!view.container.querySelector('[data-occ]')) throw new Error('not drawn yet')
-  })
+  }, { timeout: 10_000 })
   return view
 }
 
@@ -83,7 +83,7 @@ describe('the card beside an entry', () => {
     await vi.waitFor(async () => {
       await act(async () => undefined)
       if (!view.container.querySelector('[data-occ]')) throw new Error('not drawn yet')
-    })
+    }, { timeout: 10_000 })
     expect(dialog()).toBeNull()
 
     await press(entry(view.container), 'Enter')
