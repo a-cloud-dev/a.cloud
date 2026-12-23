@@ -2461,3 +2461,19 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Description"
+
+[[feature]]
+id = "plugins.pages.passages"
+area = "plugins"
+title = "A text of an app can be commented on selected words, headings have an address, and links to pages are searched while typing and open in the same tab"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/richtext.dom.test.tsx::marks the passages that were commented and tells which one is pressed",
+  "server/resources/js/remote/host/richtext.dom.test.tsx::gives every heading an address",
+  "server/resources/js/ui/RichText/field/triggers.test.ts::two square brackets ask for a page",
+  "server/resources/js/ui/hooks/followLink.dom.test.ts::to a page of this cloud opens here, and one to elsewhere in a new tab",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Comment on a selection"

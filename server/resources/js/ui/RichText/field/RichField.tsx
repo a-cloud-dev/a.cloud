@@ -61,7 +61,7 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
     )
   }
   return (
-    <div onClick={readOnly ? undefined : onEdit} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
+    <div onClick={readOnly ? undefined : (event) => (event.target instanceof Element && event.target.closest('a') ? undefined : onEdit())} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
       <Surface engine={engine} />
     </div>
   )

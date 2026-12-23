@@ -79,4 +79,23 @@ describe('formatted text of a plugin page', () => {
     expect(await around({ readOnly: true }, ['change'])).toEqual(await around({}, ['change']))
     expect(await around({}, [])).toEqual(await around({}, ['change']))
   })
+
+  test('marks the passages that were commented and tells which one is pressed', async () => {
+    const passages = [{ id: 7, quote: 'arrivals', active: true }]
+    const view = await draw([[2, 'RichText', { label: 'Text', value: paragraph('Print arrivals'), readOnly: true, passages }, ['passage'], []]])
+    await shown(view.container)
+    const marked = view.container.querySelector('[data-comment="7"]')
+
+    await click(marked)
+
+    expect([marked?.textContent, view.sent]).toEqual(['arrivals', [['passage', 7]]])
+  })
+
+  test('gives every heading an address', async () => {
+    const heading = (text: string) => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] })
+    const view = await draw([[2, 'RichText', { label: 'Text', value: { type: 'doc', content: [heading('Who lies where?'), heading('Who lies where')] }, readOnly: true }, [], []]])
+    await shown(view.container)
+
+    expect([...view.container.querySelectorAll('h2')].map((found) => found.id)).toEqual(['who-lies-where', 'who-lies-where-2'])
+  })
 })

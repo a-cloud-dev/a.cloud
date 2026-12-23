@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { documentLanguage } from '../hooks/documentLanguage'
-import { openInTab } from '../hooks/openTab'
+import { followLink } from '../hooks/followLink'
 import { notifyError } from '../hooks/snackbar'
 import { useCreated } from '../hooks/useCreated'
 import { useFocusWhenShown } from '../hooks/useFocusWhenShown'
@@ -11,9 +11,10 @@ import { RichTextSession } from './document/session'
 import { imageUpload, type RichTextUpload } from './document/upload'
 import type { Problem } from './document/validate'
 import { RichEditor } from './editor/RichEditor'
-import type { PersonHit } from './editor/hits'
+import type { PageHit, PersonHit } from './editor/hits'
 import type { RichTextLabels } from './labels'
 import type { DocNode } from './model/wire'
+import type { CommentAnchor } from './plugins/anchors'
 
 export type RichTextProps = {
   value: DocNode | null
@@ -25,17 +26,23 @@ export type RichTextProps = {
   onSearchMentions?: (query: string) => void
   images?: readonly RichTextImage[]
   onUpload?: (file: File) => Promise<RichTextUpload>
+  passages?: readonly CommentAnchor[]
+  onComment?: (quote: string, blockId: string | null) => void
+  onPassage?: (id: number) => void
+  searchPages?: (query: string) => Promise<readonly PageHit[]>
   labels: RichTextLabels
 }
 
 const NO_IMAGES: readonly RichTextImage[] = []
+const NO_PASSAGES: readonly CommentAnchor[] = []
 
-function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, labels }: RichTextProps) {
-  const session = useCreated(() => new RichTextSession({ value, readOnly, tickable: onCheck !== undefined, labels, lang: documentLanguage(), onNavigate: openInTab }))
+function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, labels }: RichTextProps) {
+  const session = useCreated(() => new RichTextSession({ value, readOnly, tickable: onCheck !== undefined, labels, lang: documentLanguage(), onNavigate: followLink }))
   const [problem, setProblem] = useState<Problem | null>(session.problem)
   useWhenChanged(value, (next) => setProblem(session.receive(next)))
   useWhenChanged(images, (next) => session.show(next))
-  useWhenChanged({ onChange, onCheck, readOnly, labels }, (latest) => session.listen({ change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
+  useWhenChanged(passages, (next) => session.rich?.setAnchors(next))
+  useWhenChanged({ onChange, onCheck, onPassage, readOnly, labels }, (latest) => session.listen({ passage: (id) => latest.onPassage?.(id), change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
   const keyboard = useCreated(() => ({ focus: () => (autoFocus ? session.rich?.engine.focus() : undefined) }))
   useFocusWhenShown(keyboard)
   useWhenChanged(autoFocus, (on) => {
@@ -49,7 +56,7 @@ function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, on
     )
   }
   const feed = mentions || onSearchMentions ? { hits: mentions ?? [], onSearch: onSearchMentions } : undefined
-  return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
+  return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
 }
 
 export function RichText(props: RichTextProps) {

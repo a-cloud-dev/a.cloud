@@ -27,11 +27,11 @@ import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
+import { RichTextPart } from './rich.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 
-const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 const RemoteGraph = lazy(() => import('./graph.tsx'))
@@ -220,9 +220,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':
       return (
-        <Suspense fallback={null}>
-          <RemoteRichText session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
+        <RichTextPart session={session} id={id} props={node.props} events={node.events} />
       )
     case 'Board':
       return <BoardPart session={session} node={node} />

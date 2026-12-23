@@ -8,7 +8,7 @@ import { setLink, toggle } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { useLabels } from '../labels'
 
-type Props = { engine: TextEngine; onLink: () => void; onComment?: () => void }
+type Props = { engine: TextEngine; editable: boolean; onLink: () => void; onComment?: () => void }
 
 function selectionRect(engine: TextEngine): Rect | null {
   const view = engine.getView()
@@ -21,20 +21,24 @@ function selectionRect(engine: TextEngine): Rect | null {
   return { left, top: start.top, width: Math.max(1, Math.abs(end.right - start.left)), height: Math.max(1, start.bottom - start.top) }
 }
 
-export function FormatBar({ engine, onLink, onComment }: Props) {
+export function FormatBar({ engine, editable, onLink, onComment }: Props) {
   const t = useLabels()
   const state = useSyncExternalStore(engine.subscribe, engine.getToolbar, engine.getToolbar)
   const rect = state.hasSelection ? selectionRect(engine) : null
   const mark = (name: string) => () => void engine.exec(toggle(name))
   return (
-    <FloatingToolbar open={rect !== null && !state.inTable} rect={rect} label={t('format.label')}>
-      <ToolbarButton icon={BoldIcon} label={t('bold')} shortcut="Ctrl+B" pressed={state.bold} onMouseDown={(event) => event.preventDefault()} onClick={mark('bold')} />
-      <ToolbarButton icon={ItalicIcon} label={t('italic')} shortcut="Ctrl+I" pressed={state.italic} onMouseDown={(event) => event.preventDefault()} onClick={mark('italic')} />
-      <ToolbarButton icon={UnderlineIcon} label={t('underline')} shortcut="Ctrl+U" pressed={state.underline} onMouseDown={(event) => event.preventDefault()} onClick={mark('underline')} />
-      <ToolbarButton icon={StrikethroughIcon} label={t('strike')} pressed={state.strike} onMouseDown={(event) => event.preventDefault()} onClick={mark('strike')} />
-      <ToolbarButton icon={LinkIcon} label={t('link')} shortcut="Ctrl+K" pressed={state.link !== null} onMouseDown={(event) => event.preventDefault()} onClick={onLink} />
-      {state.link ? <ToolbarButton icon={XIcon} label={t('unlink')} onMouseDown={(event) => event.preventDefault()} onClick={() => void engine.exec(setLink(null))} /> : null}
-      <ToolbarButton icon={RemoveFormattingIcon} label={t('clear')} onMouseDown={(event) => event.preventDefault()} onClick={() => void engine.exec(clearFormatting)} />
+    <FloatingToolbar open={rect !== null && !state.inTable && (editable || onComment !== undefined)} rect={rect} label={t('format.label')}>
+      {editable ? (
+        <>
+          <ToolbarButton icon={BoldIcon} label={t('bold')} shortcut="Ctrl+B" pressed={state.bold} onMouseDown={(event) => event.preventDefault()} onClick={mark('bold')} />
+          <ToolbarButton icon={ItalicIcon} label={t('italic')} shortcut="Ctrl+I" pressed={state.italic} onMouseDown={(event) => event.preventDefault()} onClick={mark('italic')} />
+          <ToolbarButton icon={UnderlineIcon} label={t('underline')} shortcut="Ctrl+U" pressed={state.underline} onMouseDown={(event) => event.preventDefault()} onClick={mark('underline')} />
+          <ToolbarButton icon={StrikethroughIcon} label={t('strike')} pressed={state.strike} onMouseDown={(event) => event.preventDefault()} onClick={mark('strike')} />
+          <ToolbarButton icon={LinkIcon} label={t('link')} shortcut="Ctrl+K" pressed={state.link !== null} onMouseDown={(event) => event.preventDefault()} onClick={onLink} />
+          {state.link ? <ToolbarButton icon={XIcon} label={t('unlink')} onMouseDown={(event) => event.preventDefault()} onClick={() => void engine.exec(setLink(null))} /> : null}
+          <ToolbarButton icon={RemoveFormattingIcon} label={t('clear')} onMouseDown={(event) => event.preventDefault()} onClick={() => void engine.exec(clearFormatting)} />
+        </>
+      ) : null}
       {onComment ? <ToolbarButton icon={MessageSquarePlusIcon} label={t('comment')} onMouseDown={(event) => event.preventDefault()} onClick={onComment} /> : null}
     </FloatingToolbar>
   )

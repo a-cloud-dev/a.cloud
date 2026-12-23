@@ -12,6 +12,7 @@ import { createMoves } from './moves.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
+import { loadRichText } from './rich.tsx'
 
 export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
@@ -27,7 +28,14 @@ async function verified(plugin: PluginRef): Promise<Uint8Array> {
 
 export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
 
-const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) => startRealm(bytes, listener))
+async function preload(bytes: Uint8Array): Promise<void> {
+  if (new TextDecoder().decode(bytes).includes('RichText')) await loadRichText()
+}
+
+const inSandbox: Load = (plugin) => verified(plugin).then(async (bytes) => {
+  await preload(bytes)
+  return (listener) => startRealm(bytes, listener)
+})
 
 export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()

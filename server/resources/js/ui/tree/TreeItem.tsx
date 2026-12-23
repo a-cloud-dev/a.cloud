@@ -52,7 +52,7 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
 export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
-  const beside = useRevealBeside<HTMLDivElement>(isCurrent)
+  const besideRef = useRevealBeside<HTMLDivElement>(isCurrent)
   useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
     if (row.isWaiting) onLoad?.(node.key)
   })
@@ -71,7 +71,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   return (
     <div
       ref={(element) => {
-        beside.current = element
+        besideRef.current = element
         return register(node.key, element)
       }}
       role="treeitem"

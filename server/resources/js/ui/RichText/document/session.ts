@@ -6,6 +6,7 @@ import type { RichTextLabels } from '../labels'
 import { readNode } from '../model/load'
 import { serializeNode } from '../model/serialize'
 import type { DocNode } from '../model/wire'
+import { headingAddresses } from '../plugins/headings'
 import { documentGuard } from './guard'
 import { embeddedOnly, imageSources, type RichTextImage } from './images'
 import { validateDocument, type Problem } from './validate'
@@ -21,7 +22,7 @@ export type SessionInput = {
   onNavigate: (href: string) => void
 }
 
-type Handlers = { change: (value: DocNode | null) => void; refuse: (problem: Problem) => void }
+type Handlers = { passage?: (id: number) => void; change: (value: DocNode | null) => void; refuse: (problem: Problem) => void }
 
 function isEmptyDocument(doc: PmNode): boolean {
   const first = doc.firstChild
@@ -47,7 +48,8 @@ export class RichTextSession {
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,
-      plugins: [documentGuard((problem) => this.handlers.refuse(problem)), imageSources(() => this.images)],
+      plugins: [documentGuard((problem) => this.handlers.refuse(problem)), imageSources(() => this.images), headingAddresses],
+      onAnchor: (id) => this.handlers.passage?.(id),
       onChange: () => this.emit(),
       onNavigate: input.onNavigate,
     })
