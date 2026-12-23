@@ -77,6 +77,34 @@ Firefox refuses a navigation out of a surface without a new load, so the surface
 
 Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Firefox / WebKit: first picture of a surface 70 / 476 / 68 ms after the frame was made, key press to drawn frame (two animation frames) median 21 / 10 / 24 ms, worst 63 / 25 / 45 ms.
 
+### Shared fonts
+
+The core ships open fonts once, so that no plugin packs its own copy and every surface breaks lines the same way.
+
+```js
+const list = await surface.fontList() // [{ family, weight, style, license }]
+const parts = await surface.font('Carlito', 400, 'normal', 'Grüße') // [{ unicodeRange, bytes }] or null
+for (const { unicodeRange, bytes } of parts ?? []) document.fonts.add(await new FontFace('Carlito', bytes, { unicodeRange }).load())
+```
+
+A face comes in one part per script. With the text as the fourth argument only the parts that write it are sent; without it all parts are. A weight inside the range of a variable face finds it. The page fetches the files from its own build and hands the bytes over, so the policy of the surface stays as it is. The bytes are WOFF2: `FontFace` takes them as they are, an engine that needs the tables of the font unpacks WOFF2 itself.
+
+| Family | Kind | Weights | Licence |
+| --- | --- | --- | --- |
+| Arimo (metrics of Arial) | sans-serif | 400, 700 | OFL-1.1 |
+| Caladea (metrics of Cambria) | serif | 400, 700 | OFL-1.1 |
+| Carlito (metrics of Calibri) | sans-serif | 400, 700 | OFL-1.1 |
+| Cousine (metrics of Courier New) | monospace | 400, 700 | OFL-1.1 |
+| Tinos (metrics of Times New Roman) | serif | 400, 700 | OFL-1.1 |
+| Caveat, Dancing Script | handwriting | 400 to 700 | OFL-1.1 |
+| Crimson Pro, EB Garamond, Libre Baskerville, Lora, Merriweather, Playfair Display, Source Serif 4 | serif | variable | OFL-1.1 |
+| Roboto Slab | serif, upright only | variable | Apache-2.0 |
+| DM Sans, Inter, Manrope, Montserrat, Nunito, Open Sans, Oswald, Raleway, Roboto, Source Sans 3, Space Grotesk, Work Sans | sans-serif | variable | OFL-1.1 |
+| Ubuntu Sans | sans-serif | variable | UFL-1.0 |
+| JetBrains Mono, Roboto Mono, Source Code Pro | monospace | variable | OFL-1.1 |
+
+Italics come with every family except Caveat, Dancing Script, Manrope, Oswald, Roboto Slab and Space Grotesk. Each licence text is part of the build, next to the addresses of the files. The list is the packages `@fontsource/*` and `@fontsource-variable/*` of the server; a test fails when one has no open licence text. Chinese, Japanese and Korean are not included.
+
 ## Live rooms
 
 A live room is one subject that several people work on at once: an ordered log of operations, a snapshot, who is there and short signals. The server never looks into operations or snapshots.

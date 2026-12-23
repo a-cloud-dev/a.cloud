@@ -36,6 +36,8 @@ function handlers(session: Session, id: number, fail: (reason: string) => void, 
       if (url === undefined) throw new Error(`the element names no file ${name}`)
       return new Uint8Array(await getBytes(url)).buffer
     },
+    fontList: async () => (await import('../surface/sharedFonts.ts')).sharedFontList(),
+    font: async (wanted) => (await import('../surface/sharedFonts.ts')).sharedFont(wanted),
     upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
     painted: () => void performance.measure(`surface:${current(session, id)?.name}`, { start: started }),
     fail,
