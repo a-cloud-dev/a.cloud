@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use sqlx::PgPool;
 
+use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::collections::Kind;
 use crate::iam::plugin::{Granted, Key, PluginRules};
 
@@ -40,6 +41,25 @@ pub(crate) struct Audience<'a> {
     pub plugin: &'a str,
 }
 
+impl Capabilities {
+    pub(in crate::capabilities) async fn require_seen(
+        &self,
+        invocation: &Invocation,
+        about: &[Subject],
+    ) -> CapabilityResult<()> {
+        let audience = Audience {
+            tenant: &invocation.tenant,
+            plugin: &invocation.plugin,
+        };
+        match audience.unknown_kind(&self.db, about).await? {
+            None => Ok(()),
+            Some(kind) => Err(CapabilityError::Invalid(format!(
+                "nobody can see `{kind}`: declare the resource"
+            ))),
+        }
+    }
+}
+
 impl Audience<'_> {
     pub(crate) async fn who_sees(
         &self,
@@ -65,14 +85,15 @@ impl Audience<'_> {
         Ok(remaining)
     }
 
-    pub(crate) async fn unknown_kind(
+    async fn unknown_kind(
         &self,
         db: &PgPool,
         subjects: &[Subject],
     ) -> Result<Option<String>, sqlx::Error> {
-        for (kind, _) in subjects {
+        let kinds: BTreeSet<&str> = subjects.iter().map(|(kind, _)| kind.as_str()).collect();
+        for kind in kinds {
             if collection_kind(kind).is_none() && !self.kept(db, kind).await?.is_declared {
-                return Ok(Some(kind.clone()));
+                return Ok(Some(kind.to_owned()));
             }
         }
         Ok(None)

@@ -1,5 +1,6 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
+import { CommitInput } from '@/ui/CommitInput'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { QuickEntry } from '@/ui/QuickEntry'
@@ -17,14 +18,18 @@ type Cell = Line['cells'][number]
 const words = (cell: Cell | undefined): string => {
   if (cell === undefined) return ''
   if (typeof cell === 'string') return cell
-  if ('below' in cell) return cell.text
+  if ('below' in cell || 'edit' in cell) return cell.text
   if (Array.isArray(cell)) return cell.map((mark) => words(mark)).join(' ')
   if (cell.kind === 'text') return cell.text
+  if (cell.kind === 'date') return String(cell.value)
   return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
 }
 
-function CellView({ session, cell, links }: { session: Session; cell: Cell | undefined; links: boolean }) {
+type Typed = { label: string; end: boolean; commit?: (text: string) => void }
+
+function CellView({ session, cell, links, typed }: { session: Session; cell: Cell | undefined; links: boolean; typed: Typed }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
+  if ('edit' in cell) return typed.commit ? <span className="-mx-2.25 block"><CommitInput label={typed.label} value={cell.text} onCommit={typed.commit} align={typed.end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" /></span> : cell.text
   if ('below' in cell)
     return (
       <Stack gap={0}>
@@ -41,6 +46,8 @@ function CellView({ session, cell, links }: { session: Session; cell: Cell | und
     </Row>
   )
 }
+
+const isEditing = (cell: Cell | undefined, events: readonly string[]) => typeof cell === 'object' && 'edit' in cell && events.includes('edit')
 
 function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
   const sorts = events.includes('sort')
@@ -59,7 +66,20 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
               toggle: () => void session.emit(id, 'sort', { column: column.key, descending: active && !props.sort?.descending }),
             }
           : undefined,
-      cell: (line, pressable) => <CellView session={session} cell={line.cells[at]} links={!pressable} />,
+      own: (line) => isEditing(line.cells[at], events),
+      figures: column.align === 'end' && props.rows.some((line) => isEditing(line.cells[at], events)),
+      cell: (line, pressable) => (
+        <CellView
+          session={session}
+          cell={line.cells[at]}
+          links={!pressable}
+          typed={{
+            label: `${column.title}, ${words(line.cells[0])}`,
+            end: column.align === 'end',
+            commit: events.includes('edit') ? (text) => void session.emit(id, 'edit', { row: line.id, column: column.key, text }) : undefined,
+          }}
+        />
+      ),
     }
   })
 }

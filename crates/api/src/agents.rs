@@ -13,12 +13,40 @@ pub struct AgentFolderOption {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AgentAppOption {
+    pub id: String,
+    pub name: String,
+    pub logo: Option<String>,
+    pub can_write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAppChoice {
+    pub id: String,
+    pub name: String,
+    pub may_write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAppInput {
+    pub id: String,
+    pub may_write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AgentTokenView {
     #[ts(type = "number")]
     pub id: i64,
     pub name: String,
     pub scopes: Vec<String>,
     pub folders: Vec<AgentFolderOption>,
+    pub apps: Vec<AgentAppChoice>,
     #[ts(type = "number")]
     pub created_at: i64,
     #[ts(type = "number")]
@@ -51,6 +79,7 @@ pub struct CreateAgentTokenRequest {
     pub write: bool,
     #[ts(type = "Array<number>")]
     pub folder_ids: Vec<i64>,
+    pub apps: Vec<AgentAppInput>,
     #[ts(type = "number")]
     pub days: i64,
 }

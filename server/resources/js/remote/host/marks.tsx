@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import type { Mark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
+import { isOutside, OutsideLink } from '@/ui/OutsideLink'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Icon } from '@/ui/Icon'
 import { SignalIcon, Tag } from '@/ui/kit/Dot'
@@ -10,11 +11,13 @@ import { Tooltip } from '@/ui/kit/Tooltip'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Row } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
-import type { Session } from './session.ts'
+import { fileAddress, type Session } from './session.ts'
+import { linkOf } from './linkOf.ts'
+import { DateMark } from './dates.tsx'
 
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
-const AVATAR_SIZE = 20
+const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
 const MOST_DOTS = 10
 
 export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind'>) {
@@ -36,25 +39,28 @@ export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind
   )
 }
 
-export function AvatarMark({ name, label, colour, square, showName }: Omit<Of<'avatar'>, 'kind'>) {
+export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small' }: Omit<Of<'avatar'>, 'kind'> & { session: Session }) {
+  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+  const src = fileAddress(files, file)
+  const pixels = AVATAR_SIZES[size]
   const shown = name ?? label
   const spoken = showName ? undefined : shown
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
-      {name === undefined ? <NoAvatar size={AVATAR_SIZE} label={spoken} /> : <Avatar name={name} size={AVATAR_SIZE} label={spoken} color={colour} square={square} />}
+      {name === undefined ? <NoAvatar size={pixels} label={spoken} /> : <Avatar name={name} size={pixels} label={spoken} color={colour} square={square} src={src} />}
       {showName && shown !== undefined ? <Text tone={name === undefined ? 'muted' : undefined}>{shown}</Text> : null}
     </span>
   )
 }
 
 function linked(session: Session, to: string | undefined, content: ReactNode, links: boolean): ReactNode {
-  const href = to === undefined || !links ? null : session.link(to)
-  return href === null ? (
-    content
-  ) : (
-    <Link href={href} className="inline-flex min-w-0 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
+  const href = links ? linkOf(session, to) : null
+  if (href === null) return content
+  const Anchor = isOutside(href) ? OutsideLink : Link
+  return (
+    <Anchor href={href} className="inline-flex min-w-0 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40">
       {content}
-    </Link>
+    </Anchor>
   )
 }
 
@@ -72,7 +78,7 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
     case 'icon':
       return <IconMark {...mark} />
     case 'avatar':
-      return <AvatarMark {...mark} />
+      return <AvatarMark session={session} {...mark} />
     case 'chip':
       return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} />, links)
     case 'tag':
@@ -90,6 +96,8 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
           <ProgressBar value={mark.value} label={mark.label} />
         </span>
       )
+    case 'date':
+      return <DateMark value={mark.value} show={mark.show} tone={mark.tone} struck={mark.struck} size={cell ? 'normal' : 'small'} />
     case 'dots':
       return (
         <Tooltip label={mark.label}>

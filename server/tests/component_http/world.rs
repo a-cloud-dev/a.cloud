@@ -61,7 +61,7 @@ impl Database {
     }
 
     pub fn unbooted(&self) -> Application {
-        application(self.url.clone(), self.data.path())
+        application(self.url.clone(), self.data.path(), &[])
     }
 
     pub fn blob_directory(&self) -> std::path::PathBuf {
@@ -75,7 +75,7 @@ impl Database {
     }
 }
 
-fn application(url: String, data: &Path) -> Application {
+fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application {
     let data = data.to_string_lossy().into_owned();
     app::testing::configure_with_component_runtime()
         .with_envs([
@@ -83,6 +83,7 @@ fn application(url: String, data: &Path) -> Application {
             ("DATA_DIR", data.as_str()),
             ("APP_KEY", SHARED_BY_EVERY_PROCESS),
         ])
+        .with_envs(extra.iter().copied())
         .with_services(move |services| {
             services.singleton(move |container| open_cloud(container, url.clone()));
         })
@@ -102,8 +103,13 @@ async fn open_cloud(container: Container, url: String) -> laravel::Result<Cloud>
 
 impl World {
     pub async fn new() -> Self {
+        Self::configured(&[]).await
+    }
+
+    pub async fn configured(envs: &[(&str, &str)]) -> Self {
         let database = Database::new().await;
-        let app = database.process().await;
+        let app = application(database.url.clone(), database.data.path(), envs);
+        app.boot().await.expect("boot");
         let admin = support::member(&app, "component-admin", true).await;
         let member = support::member(&app, "component-member", false).await;
         Self {

@@ -18,12 +18,6 @@ pub struct ChatCall {
     pub participants: Vec<ChatCaller>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ChatCallTicket {
-    pub id: String,
-    pub expires_at: i64,
-}
-
 impl Capabilities {
     pub async fn calls_available(&self, invocation: &Invocation) -> CapabilityResult<bool> {
         self.chatter(invocation).await?;
@@ -64,17 +58,24 @@ impl Capabilities {
         Ok(calls)
     }
 
-    pub async fn calls_join(
+    pub async fn calls_enter(
         &self,
         invocation: &Invocation,
         room: &str,
-    ) -> CapabilityResult<ChatCallTicket> {
+    ) -> CapabilityResult<Vec<i64>> {
         if !self.has_calls {
             return Err(CapabilityError::Unavailable);
         }
         let (user, chat) = self.unencrypted(invocation, room).await?;
-        let (id, expires_at) = chat.store.issue_call_ticket(user, room).await?;
-        Ok(ChatCallTicket { id, expires_at })
+        if !chat
+            .store
+            .call_seats(user, &[room.to_owned()])
+            .await?
+            .is_empty()
+        {
+            return Ok(Vec::new());
+        }
+        Ok(chat.store.call_partners(user, room).await?)
     }
 
     pub async fn calls_leave(&self, invocation: &Invocation, room: &str) -> CapabilityResult<()> {

@@ -11,6 +11,7 @@ mod live;
 mod mail;
 mod notifications;
 mod pictures;
+mod reading;
 mod scheduling;
 mod search;
 mod secrets;
@@ -148,7 +149,7 @@ impl PlatformProvider for Platform {
             self.capabilities.clone(),
             &self.sql,
             core_invocation(invocation),
-            invocation.files.clone(),
+            (invocation.files.clone(), invocation.caller.read_only),
             self.gateway.clone(),
         ))
     }

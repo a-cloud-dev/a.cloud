@@ -75,6 +75,7 @@ pub struct SqlSession {
     plugin: String,
     tenant: String,
     transaction: Transaction,
+    read_only: bool,
 }
 
 impl SqlHost {
@@ -84,6 +85,7 @@ impl SqlHost {
             plugin: invocation.plugin.clone(),
             tenant: invocation.tenant.clone(),
             transaction: Transaction::None,
+            read_only: false,
         }
     }
 }
@@ -97,6 +99,19 @@ fn failed_transaction() -> CapabilityError {
 }
 
 impl SqlSession {
+    #[must_use]
+    pub fn reading_only(self, read_only: bool) -> Self {
+        Self { read_only, ..self }
+    }
+
+    fn opening(&self) -> &'static str {
+        if self.read_only {
+            "BEGIN READ ONLY"
+        } else {
+            "BEGIN"
+        }
+    }
+
     pub fn holds_transaction(&self) -> bool {
         !matches!(self.transaction, Transaction::None)
     }
@@ -108,7 +123,7 @@ impl SqlSession {
             ));
         }
         let mut held = self.host.acquire(&self.plugin, &self.tenant).await?;
-        held.command("BEGIN").await.map_err(errors::map)?;
+        held.command(self.opening()).await.map_err(errors::map)?;
         self.transaction = Transaction::Open(Box::new(Open {
             held,
             has_failed: false,
@@ -256,12 +271,13 @@ impl SqlSession {
         limits: &SqlLimits,
     ) -> CapabilityResult<Rows> {
         let mut held = self.host.acquire(&self.plugin, &self.tenant).await?;
-        if writes {
-            held.command("BEGIN").await.map_err(errors::map)?;
+        let is_framed = writes || self.read_only;
+        if is_framed {
+            held.command(self.opening()).await.map_err(errors::map)?;
         }
         match fetch(&mut held.connection, statement, arguments, limits).await {
             Ok(rows) => {
-                if writes {
+                if is_framed {
                     held.finish("COMMIT").await?;
                 } else {
                     held.is_settled = true;
@@ -271,7 +287,7 @@ impl SqlSession {
             Err(Failure::Overflow(error)) => Err(error),
             Err(Failure::Database(error)) if held.was_cut_off(&error) => Err(too_large()),
             Err(Failure::Database(error)) => {
-                if writes {
+                if is_framed {
                     held.finish("ROLLBACK").await?;
                 } else {
                     held.is_settled = matches!(error, sqlx::Error::Database(_));

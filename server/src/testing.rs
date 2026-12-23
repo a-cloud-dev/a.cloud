@@ -102,3 +102,5 @@ pub async fn stage_component(
         .then_some(())
         .ok_or_else(|| "the artifact was not admitted".to_owned())
 }
+
+pub use crate::http::server::agent_router;

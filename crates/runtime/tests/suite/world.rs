@@ -168,6 +168,7 @@ pub fn caller(user: &str) -> Caller {
         tenant: TenantId::new("tenant"),
         zone: Zone::new("zone"),
         identity: Identity::User(user.into()),
+        read_only: false,
     }
 }
 

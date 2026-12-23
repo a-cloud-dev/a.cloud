@@ -59,28 +59,28 @@ export function BoardColumn<C extends BoardCard>({ name, cards, bounded, face, s
   const drop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setOver(false)
-    const view = event.currentTarget.getBoundingClientRect()
-    const rows = cardRows(event.currentTarget, dragged)
+    const column = scroll.current ?? event.currentTarget
+    const view = column.getBoundingClientRect()
+    const rows = cardRows(column, dragged)
     onDrop(rows.length === 0 ? 0 : withoutDragged(dropIndex(rows, event.clientY, view), draggedAt))
   }
 
   return (
-    <div className={cn('flex w-64 shrink-0 flex-col rounded-md border border-transparent bg-sidebar p-1', targeted && 'border-ring')}>
-      <div
-        ref={scroll}
-        data-slot="board-scroll"
-        className={cn('scroll-thin min-h-16 overflow-y-auto p-0.5', bounded && 'max-h-[calc(100dvh-16rem)]')}
-        onDragEnter={(event) => event.preventDefault()}
-        onDragOver={(event) => {
-          event.preventDefault()
-          pointer.current = event.clientY
-          setOver(true)
-        }}
-        onDragLeave={(event) => {
-          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false)
-        }}
-        onDrop={drop}
-      >
+    <div
+      data-slot="board-column"
+      className={cn('flex w-64 shrink-0 flex-col rounded-md border border-transparent bg-sidebar p-1', targeted && 'border-ring')}
+      onDragEnter={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        event.preventDefault()
+        pointer.current = event.clientY
+        setOver(true)
+      }}
+      onDragLeave={(event) => {
+        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(false)
+      }}
+      onDrop={drop}
+    >
+      <div ref={scroll} data-slot="board-scroll" className={cn('scroll-thin min-h-16 overflow-y-auto p-0.5', bounded && 'max-h-[calc(100dvh-16rem)]')}>
         <ul aria-label={name} className="relative m-0 list-none p-0" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const card = cards[item.index]

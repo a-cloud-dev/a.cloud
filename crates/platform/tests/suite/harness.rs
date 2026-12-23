@@ -344,6 +344,7 @@ impl Env {
                 tenant: TenantId::new(tenant),
                 zone: Zone::new("internal"),
                 identity: Identity::User(user.to_string().into()),
+                read_only: false,
             },
             files: Vec::new(),
         }

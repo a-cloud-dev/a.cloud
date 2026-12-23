@@ -51,7 +51,7 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
 - All functions act for the current person with that person's rights.
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
-- `join` and `join-call` return a ticket only the component `CallRoom` can redeem. The plugin sees no address, key or media.
+- A page opens a call with the element `CallRoom room="…"`; the cloud asks for camera and microphone, joins and announces it. The plugin sees no ticket, address, key or media, only who is there. The policy that allows the media server applies to the pages of apps approved for `calls`; walking elsewhere with a call running keeps that document.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
 - Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only for a signed in person and is limited.
 - The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.

@@ -15,9 +15,9 @@ pub use components::{
     ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
     InstalledComponent, KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LiveAsset, LivePage,
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
-    RequestedCapability, ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, StoredAsset,
-    capability_sentence, component_interface_offers, is_known_capability, platform_event_sentence,
-    resolve_components,
+    OfferingApp, RequestedCapability, ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY,
+    StoredAsset, capability_sentence, component_interface_offers, is_known_capability,
+    platform_event_sentence, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use rights::{Actor, PROVIDER_OFF, Rights, Settlement, Verdict, Who};

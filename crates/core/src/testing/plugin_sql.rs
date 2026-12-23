@@ -36,6 +36,8 @@ pub const SET_SEARCH_PATH: &str = "SELECT set_config('search_path', 'public', fa
 
 pub const MISSING_COLUMN: &str = "SELECT missing FROM notes";
 
+pub const LIFT_READ_ONLY: &str = "SELECT set_config('transaction_read_only', 'off', true)";
+
 pub const DIVIDE_BY_ZERO: &str = "SELECT 1 / 0";
 
 pub const CAST_TEXT: &str = "SELECT CAST($1 AS text)";

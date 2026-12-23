@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use super::{AgentFolder, AgentToken, Agents, MAX_DAYS, READ, SECRET_PREFIX, WRITE};
+use super::{
+    AgentApp, AgentFolder, AgentToken, Agents, MAX_DAYS, READ, SECRET_PREFIX, WRITE, apps,
+};
 use crate::secret::{digest, random_token, unix_now};
 use crate::{Error, Result};
 
@@ -31,6 +33,7 @@ pub struct NewAgentToken {
     pub name: String,
     pub scopes: i32,
     pub folder_ids: Vec<i64>,
+    pub apps: Vec<AgentApp>,
     pub days: i64,
 }
 
@@ -48,6 +51,7 @@ fn validate(new: &NewAgentToken) -> Result<String> {
     if new.folder_ids.is_empty() || new.folder_ids.len() > MAX_FOLDERS {
         return Err(Error::invalid("folders", "choose between 1 and 20 folders"));
     }
+    apps::validate(&new.apps, new.scopes)?;
     if !(1..=MAX_DAYS).contains(&new.days) {
         return Err(Error::invalid("days", "an agent token lasts 1 to 365 days"));
     }
@@ -86,6 +90,7 @@ impl Agents {
         .bind(&new.folder_ids)
         .execute(&mut *tx)
         .await?;
+        apps::choose(&mut tx, id, &new.apps).await?;
         tx.commit().await?;
         let token = self.find(user_id, id).await?;
         Ok((token, secret))
@@ -122,9 +127,11 @@ impl Agents {
                 name: row.name,
             });
         }
+        let mut apps = self.apps_of(user_id).await?;
         Ok(rows
             .into_iter()
             .map(|row| AgentToken {
+                apps: apps.remove(&row.id).unwrap_or_default(),
                 folders: by_token.remove(&row.id).unwrap_or_default(),
                 id: row.id,
                 user_id: row.user_id,

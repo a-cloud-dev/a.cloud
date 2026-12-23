@@ -44,16 +44,17 @@ pub struct Applied {
     pub not_notified: Vec<String>,
 }
 
-struct Writing<'a> {
-    tx: Transaction<'static, Postgres>,
-    all: Vec<Held>,
+pub(super) struct Writing<'a> {
+    pub(super) tx: Transaction<'static, Postgres>,
+    pub(super) all: Vec<Held>,
     owners: &'a [User],
-    applied: Applied,
+    pub(super) applied: Applied,
     scheduled: Vec<Prepared>,
+    invites: bool,
 }
 
 impl Operation {
-    fn key(&self) -> &Key {
+    pub(super) fn key(&self) -> &Key {
         match self {
             Self::Put { key, .. } | Self::Remove { key, .. } | Self::Move { key, .. } => key,
         }
@@ -85,7 +86,20 @@ fn file_name(uid: &str, kind: Kind) -> String {
     format!("{base}-{}.{extension}", random_token(6).to_lowercase())
 }
 
-fn uid_of(data: &str, kind: Kind) -> CapabilityResult<String> {
+pub(super) fn uri_for(uid: &str, kind: Kind) -> String {
+    let extension = match kind {
+        Kind::Calendar => "ics",
+        Kind::AddressBook => "vcf",
+    };
+    let wanted = format!("{uid}.{extension}");
+    if crate::collections::validate_uri(&wanted).is_ok() {
+        wanted
+    } else {
+        file_name(uid, kind)
+    }
+}
+
+pub(super) fn uid_of(data: &str, kind: Kind) -> CapabilityResult<String> {
     Ok(match kind {
         Kind::Calendar => crate::collections::ical::extract(data)?.uid,
         Kind::AddressBook => crate::collections::vcard::extract(data)?.uid,
@@ -175,6 +189,23 @@ impl Capabilities {
         invocation: &Invocation,
         operations: &[Operation],
     ) -> CapabilityResult<Applied> {
+        self.write(invocation, operations, true).await
+    }
+
+    pub async fn apply_quietly(
+        &self,
+        invocation: &Invocation,
+        operations: &[Operation],
+    ) -> CapabilityResult<Applied> {
+        self.write(invocation, operations, false).await
+    }
+
+    async fn write(
+        &self,
+        invocation: &Invocation,
+        operations: &[Operation],
+        invites: bool,
+    ) -> CapabilityResult<Applied> {
         let actor = self.require_user(invocation).await?;
         if operations.len() > MAX_OPERATIONS {
             return Err(CapabilityError::Limit("at most 200 operations".into()));
@@ -190,9 +221,12 @@ impl Capabilities {
             owners: &owners,
             applied: Applied::default(),
             scheduled: Vec::new(),
+            invites,
         };
-        for operation in operations {
-            self.operate(&mut writing, operation).await?;
+        if !self.add_together(&mut writing, operations).await? {
+            for operation in operations {
+                self.operate(&mut writing, operation).await?;
+            }
         }
         writing.tx.commit().await?;
         for prepared in &writing.scheduled {
@@ -215,7 +249,7 @@ impl Capabilities {
         }
     }
 
-    async fn schedule(
+    pub(super) async fn schedule(
         &self,
         writing: &mut Writing<'_>,
         collection: i64,
@@ -223,7 +257,7 @@ impl Capabilities {
         new: Option<&str>,
     ) -> CapabilityResult<Option<String>> {
         let held = holder(&writing.all, collection)?;
-        if held.kind() != Kind::Calendar {
+        if held.kind() != Kind::Calendar || !writing.invites {
             return Ok(None);
         }
         let owner = writing
@@ -275,16 +309,7 @@ impl Capabilities {
         let uri = match old {
             Some(old) => old.uri,
             None => {
-                let wanted = format!(
-                    "{}.{}",
-                    key.uid,
-                    if kind == Kind::Calendar { "ics" } else { "vcf" }
-                );
-                let wanted = if crate::collections::validate_uri(&wanted).is_ok() {
-                    wanted
-                } else {
-                    file_name(&key.uid, kind)
-                };
+                let wanted = uri_for(&key.uid, kind);
                 free_name(&mut writing.tx, collection, wanted, &key.uid, kind).await?
             }
         };

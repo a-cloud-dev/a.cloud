@@ -19,6 +19,7 @@ mod resolve;
 mod serving;
 mod subscriptions;
 mod switches;
+mod tools;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
@@ -41,6 +42,7 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub use tools::OfferingApp;
 
 pub use serving::{ComponentBlob, ComponentFailure};
 pub use subscriptions::{ComponentSubscription, platform_event_sentence};
