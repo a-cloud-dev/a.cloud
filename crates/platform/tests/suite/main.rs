@@ -89,6 +89,8 @@ mod store;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]
+mod uploads;
+#[cfg(test)]
 mod vault;
 #[cfg(test)]
 mod walls;

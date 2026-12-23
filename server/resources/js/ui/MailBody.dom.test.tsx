@@ -44,3 +44,12 @@ test('a message that cannot be read says so', async () => {
   await act(async () => root.render(<MailBody message="2" load={() => Promise.reject(new Error('gone'))} allow={() => Promise.resolve(content(true))} texts={texts} />))
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Failed')
 })
+
+test('line breaks of a message stay breaks in paragraphs, headings and list entries', async () => {
+  const spans = [{ text: 'Boat House\nHarbour Road 4' }]
+  const blocks = [{ kind: 'paragraph', spans }, { kind: 'heading', level: 2, spans }, { kind: 'item', marker: '-', spans }]
+  await act(async () => root.render(<MailBody message="3" load={() => Promise.resolve({ ...content(true), blocks })} allow={() => Promise.resolve(content(true))} texts={texts} />))
+  const lines = [...container.querySelectorAll('span')].filter((span) => span.textContent === spans[0]?.text)
+  expect(lines.length).toBeGreaterThanOrEqual(3)
+  expect(lines.filter((span) => span.closest('.whitespace-pre-line') === null)).toEqual([])
+})

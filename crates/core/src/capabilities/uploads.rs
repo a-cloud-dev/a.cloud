@@ -4,9 +4,18 @@ use super::blobs::{BlobUpload, PluginBlob};
 use super::{Capabilities, CapabilityError, CapabilityResult};
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
-    WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND NOT is_kept";
+    WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3
+      AND NOT is_kept AND NOT is_used";
 const UNCLAIMED: &str = "SELECT id, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND NOT is_kept AND id = ANY($4)";
+const MARK_USED: &str = "UPDATE plugin_blobs SET is_used = true
+    WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND id = $4 AND NOT is_kept";
+const FORGET_OLD_USED: &str = "DELETE FROM plugin_blobs WHERE id IN (
+    SELECT id FROM (SELECT id, row_number() OVER newest AS place, sum(size) OVER newest AS total
+        FROM plugin_blobs
+        WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND NOT is_kept AND is_used
+        WINDOW newest AS (ORDER BY created_at DESC, id)) used
+    WHERE place > $4 OR (total > $5 AND place > 1))";
 const KEPT_FILE: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
 
@@ -83,6 +92,31 @@ impl Capabilities {
                 })
             })
             .collect()
+    }
+
+    pub(super) async fn used_up(&self, by: Uploader<'_>, id: &str) {
+        if let Err(error) = self.mark_used(by, id).await {
+            tracing::warn!(%error, "a used upload counts as waiting until it is swept");
+        }
+    }
+
+    async fn mark_used(&self, by: Uploader<'_>, id: &str) -> CapabilityResult<()> {
+        sqlx::query(MARK_USED)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.user)
+            .bind(id)
+            .execute(&self.db)
+            .await?;
+        sqlx::query(FORGET_OLD_USED)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.user)
+            .bind(MAX_PENDING_FILES)
+            .bind(MAX_PENDING_BYTES)
+            .execute(&self.db)
+            .await?;
+        Ok(())
     }
 
     pub async fn kept_file(
