@@ -1,28 +1,185 @@
-# Providers: a new field without a change to the core
+# A new field without a change to the core
 
-Status: agreed design. Built parts are marked **exists**. Mail is the case.
+Status: the manifest part is built and marked **exists**. The permanently running part is agreed and not built: the measurement below comes first.
 
-A field such as mail has its own WIT package, `acloud:mail`, owned by its provider. A provider is an extension from the store that exports it. It is a sandboxed plugin (**exists**) or, where connections stay open, a native program. Both use the same package, generation, connections, approval and audit. There is no second mechanism.
+A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
-## One package, one difference
+## Running permanently
 
-A native provider is a normal signed package with two additions:
+A plugin may have one part that keeps running and holds connections. It stays in the sandbox and has no database, no files and no socket of the machine. For everything with data it calls a **step**: an ordinary function of the same plugin with the usual rights, time limit and transaction. A failed step does not end the connection.
 
-- `entry` stays a WebAssembly component. The SDK generates it from the WIT: it exports `acloud:mail/*`, imports the platform interfaces used, and every function in it traps. The engine reads the types from it as for any plugin, so admission, version check, graph, digest and rollback stay as they are.
-- `[native]` names one program per target, such as `native/x86_64-unknown-linux-musl`.
+```rust
+use acloud::prelude::*;
 
-After the broker has checked caller, connection, digest and budget, it runs the call in a store or sends it to the program. Only this last step is new.
+#[derive(Table)]
+pub struct Item {
+    pub id: Id,
+    #[unique]
+    pub code: String,
+    pub title: String,
+    pub shelf: String,
+    pub amount: i64,
+    pub reorder_at: i64,
+}
 
-| Step | How |
+#[derive(Table)]
+pub struct Scanner {
+    pub id: Id,
+    #[unique]
+    pub key: String,
+    pub shelf: String,
+}
+
+#[event(about = "The amount of an item changed.")]
+pub const AMOUNT_CHANGED: Event<Item>;
+
+fn change(code: String, by: i64) -> Result<Item> {
+    let item = acloud::db::statement(
+        r#"UPDATE "item" SET "amount" = "amount" + $1 WHERE "code" = $2
+           RETURNING "id", "code", "title", "shelf", "amount", "reorder_at""#,
+    )
+    .bind(by)
+    .bind(code)
+    .one::<Item>()?
+    .ok_or_else(|| Error::invalid("no item has this code"))?;
+    AMOUNT_CHANGED.publish(&item)?;
+    if item.amount <= item.reorder_at {
+        scanners::tell(&item.shelf, format!("order {}", item.title))?;
+    }
+    Ok(item)
+}
+
+#[acloud::service]
+mod scanners {
+    use acloud::prelude::*;
+    use acloud::service::{Connection, Heard};
+
+    use super::{Scanner, change};
+
+    #[step]
+    fn shelf_of(key: String) -> Result<Option<String>> {
+        let scanner = Scanner::query().filter(Scanner::KEY.eq(key)).first()?;
+        Ok(scanner.map(|scanner| scanner.shelf))
+    }
+
+    #[step]
+    fn take(code: String) -> Result<i64> {
+        change(code, -1).map(|item| item.amount)
+    }
+
+    #[port(7400, secure)]
+    async fn scanner(mut scanner: Connection) -> Result<()> {
+        let Some(key) = scanner.line().await? else {
+            return Ok(());
+        };
+        let Some(shelf) = shelf_of(key).await? else {
+            return scanner.send("unknown scanner\n").await;
+        };
+        scanner.identified()?;
+        scanner.listen(&shelf)?;
+        scanner.send(format!("ready {shelf}\n")).await?;
+        while let Some(heard) = scanner.next().await? {
+            let answer = match heard {
+                Heard::Line(code) => match take(code).await {
+                    Ok(left) => format!("left {left}\n"),
+                    Err(error) => format!("error {error}\n"),
+                },
+                Heard::Told(news) => format!("{news}\n"),
+                Heard::Missed => "look again\n".to_owned(),
+            };
+            scanner.send(answer).await?;
+        }
+        Ok(())
+    }
+}
+```
+
+**Telling connections.** A connection says what it listens to, up to 100 names. `tell` names one of them, leaves after the changes are saved, carries at most 4 KiB and reaches the connections on every node. It is a hint, not a store: a protocol that must lose nothing listens first, then reads the state with a step. If a node may have missed something, its connections hear `Missed` and read again.
+
+**Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
+
+**Encryption.** The server does it with its own certificate; no plugin sees a private key. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. Bytes that arrived before the switch are thrown away.
+
+**Ports.** The administrator sees "Accepts connections from outside on port 7400", approves it and may choose another outside port. Without approval nothing listens. A second plugin with the same port is refused, naming the first. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
+
+| Limit, per node | Value | What happens |
+| --- | --- | --- |
+| Connections of one plugin | 2,000 | Refused before the plugin sees it |
+| Connections of one address that have not said who they are (IPv6: one /64) | 20 | Refused before the plugin sees it |
+| Silence before the first data, encryption included | 10 s | Closed before the plugin sees it |
+| Silence later | 30 min, shorter with `#[port(7400, quiet = "5m")]` | Closed |
+| Line | 8 KiB, up to 1 MiB with `line_up_to` | Error to the plugin |
+| Data waiting to be sent | 64 KiB, at most 30 s | Closed |
+| Messages of `tell` waiting | 64 | Dropped, then `Missed` |
+| Memory of the part | 64 MiB | The part ends and starts again |
+
+A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. It then no longer counts for its address, so an office behind one address is not locked out. A plugin that forgets the call stays at the stricter limit. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
+
+### Whose rights
+
+- A step has no person, like a job. It may use the plugin's own tables and blobs, events, jobs, notifications, secrets and `fetch`, as far as granted. `me()` is an error, and so is everything that belongs to a person: files, calendars, address books, `allowed_to`.
+- `let person = connection.sign_in(name, password).await?` accepts app passwords only, never an account password. The server counts failed attempts per name and address. The plugin gets a handle, not a token.
+- `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
+- When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
+- What remains: one part holds the connections of many people. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
+
+### Update, switching off, several nodes
+
+- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. If the new part is not ready, the old one stays.
+- **Switching off or taking the port away.** Connections close at once.
+- **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
+- **Watch.** The server asks the part every 10 s for a sign of life. No answer within 10 s, an error or too much memory end it; it starts again with growing pauses, and the page of the plugin shows it.
+
+### How a second node hears of a switch
+
+Checked in the code on 2026-12-23. Today a node finds out about a new version when somebody calls: `Flight::lease` compares the active number before every call. A quiet part would never find out, so it needs a notice of its own.
+
+The way for it exists. Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of that lease will also announce each new revision inside the process, and that the lease is lost. The supervisor of the permanent parts listens to it and compares what runs with what should run.
+
+| What the node hears | What it does |
 | --- | --- |
-| Sign | The Ed25519 signature over the package covers the program. An authority needs a second, separate trust to deliver native programs. No setting and no developer switch of a release build goes around it |
-| Install | By an administrator, who sees "runs outside the sandbox", the ports and the outgoing connections. Migrations run through the plugin SQL host (**exists**) |
-| Start | The server writes the program for its target to the data directory, checks its digest and starts it as a confined child with an empty environment. The channel is a socket pair handed over at start, so there is no address and no password to steal. The child inherits no other open file of the server |
-| Watch | A question over the channel every 10 s. After a crash: restart with growing pauses. State and the last log lines are on the page of the extension |
-| Update | The new program starts and reports ready before the generation switches. Then the old one closes its ports and finishes its calls, and the new one opens them. Mail programs reconnect. If it is not ready, the old one stays |
-| Switch off | The next call is refused, the program is stopped |
+| Another version is active | Loads it, starts the new part, closes the old one as in an update |
+| It cannot load the new version | Ends the old part, opens no port, shows the reason, tries again after 30 s like today |
+| Plugin off, port or right taken away, access of a person withdrawn, account disabled | Closes the connections concerned at once |
+| App password deleted | The same. Deleting one must raise the revision, which it does not today |
+| Lease lost | Accepts nothing new, refuses steps, closes signed-in connections; the others stay and hear `Missed` afterwards |
 
-Values travel as `postcard`, already in our lock file. The server encodes and decodes along the types of the component, so a wrong answer is an error and never a wrong type. The program uses Rust types from the same WIT generator as the SDK.
+Two versions side by side:
+
+- After the switch is saved, a node that has not confirmed it may run steps of the old version for at most 3 s, normally under half a second. The administrator's request waits for the confirmation.
+- The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
+- Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. That such a migration is refused or warned about is not built.
+
+Test with two nodes on one database: a quiet connection on the second node, then a switch, a switched-off plugin, a deleted app password and a cut notification channel. Each must close it within 3 s, without a call.
+
+### Better than today
+
+- **IMAP** learns of an app password withdrawn in the web app only after up to 60 s, because the mail server is a process of its own and counts withdrawals only in itself. In the new form the server closes the connection within 3 s.
+- **Matrix sync** checks the device once when a request begins. If the device is signed out while the request waits, that request may still bring news. In the new form everything that is sent after a wait goes through a step, and the step asks again.
+
+### Measurement before building
+
+Against a small native program that does the same, on the same machine:
+
+| Question | Good enough |
+| --- | --- |
+| Start until the first answer | under 1 s |
+| Memory at rest, per part | under 10 MB |
+| 500 quiet connections | under 50 MB |
+| New connections, eight at a time | over 1,000 per second |
+| Message of 64 bytes, median, one connection | under 100 µs |
+| Endless loop in one part | neighbour at most twice as slow, switched off within 1 s |
+| Memory eaten without end | only this part ends, back within 1 s |
+
+Then two trials decide about mail: looking up MX and TXT records from the sandbox, and one IMAP session with signing in, waiting for news and switching to encryption.
+
+### Where the sandbox does not carry it
+
+- Media of calls need UDP and many threads. They stay an outside server.
+- A Rust server built on tokio does not run as it is. Its author keeps the protocol code and writes the connections with the SDK.
+- Lookup of DNS records is missing and is one of the two trials.
+
+A native program beside the sandbox was designed and measured (see Cost). It is not built unless mail fails in the sandbox. It would then be open to every author, with a second trust for the authority that no setting goes around.
 
 ## What the core learns from the manifest (**exists**)
 
@@ -57,24 +214,11 @@ text = { en = "Learn when mail changes", de = "..." }
 - `[[needs]]` in an app may name a provider; the store offers to install it in the same step (not built).
 - An optional import without a provider leaves the app running. If the function returns the platform's `error` type, the app gets `unavailable` when the provider is missing, starting, off or failed, and `denied` when refused (**exists**). A function without this type still ends the request, and so do a spent budget, a deadline, a cancelled request, an open transaction and a call that enters the caller again.
 
-## What a native provider may reach
+## Transactions
 
-It has no more rights at the broker than a sandboxed plugin. It calls `acloud:platform` interfaces over its channel, each granted, for the person of the current call or as its own service identity.
+No transaction spans the core and a plugin. Quota and "is this person active" are asked directly before the write; the event `person.removed` and a sweep repair the rest. A blob crosses a call only if its owner offers it to the direct neighbour for this request (not built).
 
-| Part | Rule |
-| --- | --- |
-| Files | None, except what the manifest declares and the administrator sets, for mail the certificate directory. Landlock as for our converters; without Landlock it does not start |
-| Network | Only declared ports: mail listens on SMTP and IMAP and connects to 25, 53, the relay and the database. Landlock limits ports, not addresses. The consent says so |
-| Database | Its own schema and login role, which sees no table of the core or of another plugin (role pattern **exists**). It connects directly, because IMAP needs it |
-| Blobs | Through `blobs`, counted for the person. A blob crosses a call only if its owner offers it to the direct neighbour for this request. This is missing for sandboxed plugins too |
-| People signing in | New general interface `sign-in`, native only: checks an app password and returns a session. Account passwords are refused. The session is asked again before every command, never cached |
-| Search, notifications, events, live, jobs | The existing interfaces. The provider writes to an outbox table in its transaction and forwards after commit |
-
-No transaction spans core and provider. Quota and "is this person active" are asked directly before the write; the event `person.removed` and a sweep repair the rest.
-
-What remains open to a bad provider: it can use everything in its own field and every app password sent to it. A signature says who built it, not that it is harmless.
-
-Nothing in this way is tied to mail: a later need, such as another listener or a device, would be one more declared and granted entry of the same kind.
+What remains open to a bad plugin: it can use everything in its own field and every app password sent to it. A signature says who built it, not that it is harmless.
 
 ## Time
 
@@ -91,7 +235,7 @@ Measured on 2026-12-23 on an Apple M4 with 10 cores and macOS, release build, on
 
 "First" is the first call of a request, "repeated" every later one. The limit for the small call was 100 µs.
 
-Not covered: the rights check against the database, for which the program used a fixed answer; the database behind the provider; answers larger than 100 short messages, where `postcard` and copying grow with the size; many calls at once and a busy machine; Linux, where the server runs. The socket path was measured behind a platform interface with a simple child process, because the native step does not exist yet.
+Not covered: the rights check against the database, for which the program used a fixed answer; the database behind the provider; answers larger than 100 short messages, where `postcard` and copying grow with the size; many calls at once and a busy machine; Linux, where the server runs. The socket path is the native program that is not built. It was measured behind a platform interface with a simple child process.
 
 Two consequences for apps: calls to mail count against 256 calls to plugins per request, no longer against 10,000 to the platform, and they are refused while a transaction is open. Apps read in batches and call after `save()`.
 
@@ -107,20 +251,14 @@ Two consequences for apps: calls to mail count against 256 calls to plugins per 
 
 ## Proof
 
-1. An example field in the SDK, a stock of goods: one sandboxed provider with tables and an event, one consumer with a page. It is installed on an unchanged server.
-2. The same field from a native provider. The consumer is not rebuilt.
-3. Tests: a crash, a revoked connection and a revoked session take effect at the next call; the role reads no foreign table; the program opens no undeclared file or port.
-4. `xtask` refuses names of fields in the core, the platform crate and the web part.
+1. The stock of goods above as the example field in the SDK: tables, an event, a permanent part with a port, a webhook, and a second plugin with a page that uses it. It is installed on an unchanged server.
+2. Tests: a crash, an endless loop, a full memory, a slow reader, a withdrawn app password on a quiet connection, an update with open connections, and the two-node test above.
+3. `xtask` refuses names of fields in the core, the platform crate and the web part.
 
 ## Order
 
-1. Manifest, consent, admission, audit, typed failures, offered blobs, example field.
-2. The server's own database role.
-3. The native step, `sign-in`, `sql` for programs.
-4. Mail, then chat and calls, calendar, contacts. Each step deletes the old way in the same commit.
-
-## Decided
-
-- **The core cannot read provider tables.** The server runs under a database role without rights on their schemas. Only installing and migrating use the strong role.
-- **One process tree.** The mail program is a child of the server. A restart of the server closes mail connections: mail programs reconnect, and other mail servers try again later.
-- **Ports in a container.** Installing from the store cannot open ports of the host. The administrator adds them to the Compose file once; the page of the extension shows the lines.
+1. Manifest, consent, admission, audit, typed failures.
+2. The server's own database role: it has no rights on the schemas of plugins. Only installing, migrating and backup use the strong role.
+3. Measurement and the two trials for mail.
+4. The permanent part with ports and `sign_in`; offered blobs; the example field.
+5. Mail, then chat, calendar, contacts. Each step deletes the old way in the same commit.
