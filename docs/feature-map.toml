@@ -2094,3 +2094,17 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Files in apps"
+
+[[feature]]
+id = "plugins.secrets.admin"
+area = "plugins"
+title = "An administrator enters the keys an app names; they are never shown again and go only to the chosen address"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-secrets", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_keys.rs::an_administrator_keeps_and_removes_a_key_that_is_never_sent_back",
+  "server/tests/component_http/store_keys.rs::a_key_is_kept_only_by_an_administrator_for_a_named_secret_and_address",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"

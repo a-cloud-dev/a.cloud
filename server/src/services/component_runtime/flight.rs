@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::{CapabilityError, SettingValue};
+use acloud_core::capabilities::{CapabilityError, NewSecret, SettingValue};
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
@@ -86,6 +86,20 @@ impl Flight {
             .services
             .capabilities
             .write_setting(DEFAULT_COMPONENT_SCOPE, plugin, name, value, operator)
+            .await
+    }
+
+    pub(crate) async fn keep_secret(
+        &self,
+        plugin: &str,
+        name: &str,
+        new: Option<&NewSecret>,
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .administer_secret((DEFAULT_COMPONENT_SCOPE, plugin, name), new, operator)
             .await
     }
 

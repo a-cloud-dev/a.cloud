@@ -10,6 +10,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
+use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::store_install::{
     EdgeInput, PermissionInput, permission_set, same_edges,
@@ -63,6 +64,7 @@ pub async fn show(
     turned_off::mark(&refused, &id, &mut permissions);
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
+    let (secrets, secret_hosts) = keys::listed(&cloud, &record).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
@@ -71,6 +73,8 @@ pub async fn show(
         subscriptions,
         turned_off,
         versions,
+        secrets,
+        secret_hosts,
         revision: cloud
             .plugins
             .component_revision(DEFAULT_COMPONENT_SCOPE)

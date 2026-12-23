@@ -180,6 +180,12 @@ fn component_routes(route: &mut Router) {
         )
         .middleware(LimitBody::bytes(8 * 1024));
     route
+        .put(
+            "/plugins/{id}/component-secrets",
+            crate::http::handlers::admin_component_settings::keep_secret,
+        )
+        .middleware(LimitBody::bytes(8 * 1024));
+    route
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));
     route

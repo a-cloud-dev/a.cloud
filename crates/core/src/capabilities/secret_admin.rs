@@ -1,0 +1,100 @@
+use std::collections::BTreeMap;
+use std::fmt;
+
+use serde_json::json;
+
+use super::audit::record;
+use super::settings::require_operator;
+use super::{Capabilities, CapabilityError, CapabilityResult};
+use crate::plugins::Plugins;
+
+const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2";
+const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
+    WHERE plugin_id = $1 AND coalesce(manifest_json -> 'secrets' ? $2, false)
+      AND coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false))";
+const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
+    VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
+    ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
+        host = excluded.host, updated_at = excluded.updated_at";
+const FORGET: &str = "DELETE FROM plugin_secrets
+    WHERE tenant = $1 AND plugin_id = $2 AND name = $3";
+
+pub struct NewSecret {
+    pub value: String,
+    pub host: String,
+}
+
+impl fmt::Debug for NewSecret {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "NewSecret(.., {})", self.host)
+    }
+}
+
+impl Plugins {
+    pub async fn component_secret_hosts(
+        &self,
+        tenant: &str,
+        plugin: &str,
+    ) -> crate::Result<BTreeMap<String, String>> {
+        let rows: Vec<(String, String)> = sqlx::query_as(SENT_TO)
+            .bind(tenant)
+            .bind(plugin)
+            .fetch_all(&self.db)
+            .await?;
+        Ok(rows.into_iter().collect())
+    }
+}
+
+impl Capabilities {
+    pub async fn administer_secret(
+        &self,
+        (tenant, plugin, name): (&str, &str, &str),
+        new: Option<&NewSecret>,
+        operator: i64,
+    ) -> CapabilityResult<()> {
+        let sealed = match new {
+            Some(new) => Some((self.seal_secret(&new.value)?, new.host.as_str())),
+            None => None,
+        };
+        let mut tx = self.db.begin().await?;
+        require_operator(&mut tx, operator).await?;
+        let (action, host) = match sealed {
+            Some((sealed, host)) => {
+                let is_declared: bool = sqlx::query_scalar(IS_DECLARED)
+                    .bind(plugin)
+                    .bind(name)
+                    .bind(host)
+                    .fetch_one(&mut *tx)
+                    .await?;
+                if !is_declared {
+                    return Err(CapabilityError::Invalid(
+                        "the app does not name this secret and address".into(),
+                    ));
+                }
+                sqlx::query(KEEP)
+                    .bind(tenant)
+                    .bind(plugin)
+                    .bind(name)
+                    .bind(sealed)
+                    .bind(host)
+                    .execute(&mut *tx)
+                    .await?;
+                ("component.secret.set", Some(host))
+            }
+            None => {
+                sqlx::query(FORGET)
+                    .bind(tenant)
+                    .bind(plugin)
+                    .bind(name)
+                    .execute(&mut *tx)
+                    .await?;
+                ("component.secret.remove", None)
+            }
+        };
+        let details = json!({ "scope": tenant, "name": name, "host": host });
+        record(&mut tx, Some(operator), action, plugin, details).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+}
