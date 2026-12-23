@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { IconButton } from './Button'
+import { withRange } from './listMove'
 import { RowCheck } from './RowCheck'
 import { SortButton } from './StateButtons'
 import { TableCell, TableHead, TableHeader, TableRow } from './Table'
@@ -19,6 +20,7 @@ export type DataColumn<R> = {
 }
 
 type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; allLabel: string; rowLabel: (row: R) => string }
+type Choose = (id: string, checked: boolean, ranged: boolean) => void
 type Paging = { range: string; previousLabel: string; nextLabel: string; previous?: () => void; next?: () => void }
 
 type Props<R extends { id: string }> = {
@@ -27,6 +29,7 @@ type Props<R extends { id: string }> = {
   rows: readonly R[]
   struck?: (row: R) => boolean
   href?: (row: R) => string | undefined
+  current?: string
   onPress?: (row: R) => void
   actions?: (row: R) => ReactNode
   selection?: Selection<R>
@@ -65,10 +68,12 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection }: P
   )
 }
 
-function Line<R extends { id: string }>({ row, at, columns, struck, href, onPress, actions, selection }: Props<R> & { row: R; at: number }) {
+function Line<R extends { id: string }>({ row, at, columns, struck, href, current, onPress, actions, selection, choose }: Props<R> & { row: R; at: number; choose: Choose }) {
   const link = href?.(row)
   const pressable = link !== undefined || onPress !== undefined
   const checked = selection?.selected.includes(row.id) ?? false
+  const open = current === row.id
+  const ranged = useRef(false)
   const content = (column: DataColumn<R>, first: boolean) => {
     const drawn = column.cell(row, first && pressable)
     if (!first || !pressable) return drawn
@@ -85,10 +90,12 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, onPres
     )
   }
   return (
-    <TableRow data-row={row.id} data-state={checked ? 'selected' : undefined} aria-rowindex={at + 2} className={cn('group', struck?.(row) && 'text-muted-foreground line-through')}>
+    <TableRow data-row={row.id} data-state={checked || open ? 'selected' : undefined} aria-current={open || undefined} aria-rowindex={at + 2} className={cn('group', struck?.(row) && 'text-muted-foreground line-through')}>
       {selection ? (
         <TableCell className={cn(HELD, 'left-0')}>
-          <RowCheck label={selection.rowLabel(row)} checked={checked} onChange={(next) => selection.onChange(next ? [...selection.selected, row.id] : selection.selected.filter((id) => id !== row.id))} />
+          <span className="contents" onClickCapture={(event) => (ranged.current = event.shiftKey)}>
+            <RowCheck label={selection.rowLabel(row)} checked={checked} onChange={(next) => choose(row.id, next, ranged.current)} />
+          </span>
         </TableCell>
       ) : null}
       {columns.map((column, index) => (
@@ -126,6 +133,13 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
   'use no memo'
   const { label, columns, rows, actions, selection, paging } = props
   const scroll = useRef<HTMLDivElement>(null)
+  const anchor = useRef<string | null>(null)
+  const choose: Choose = (id, checked, ranged) => {
+    if (!selection) return
+    const ids = rows.map((row) => row.id)
+    selection.onChange(withRange(ids, selection.selected, ranged ? anchor.current : null, id, checked))
+    anchor.current = id
+  }
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroll.current,
@@ -147,7 +161,7 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
             <Gap height={shown[0]?.start ?? 0} span={span} />
             {shown.map((item) => {
               const row = rows[item.index]
-              return row ? <Line key={row.id} {...props} row={row} at={item.index} /> : null
+              return row ? <Line key={row.id} {...props} row={row} at={item.index} choose={choose} /> : null
             })}
             <Gap height={virtualizer.getTotalSize() - (shown.at(-1)?.end ?? 0)} span={span} />
           </tbody>

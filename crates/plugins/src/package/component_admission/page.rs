@@ -4,10 +4,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
 
+use super::assets::assets;
+
 const BUNDLE: &str = "page/page.js";
 const MANIFEST: &str = "page/page.json";
 const MAX_BUNDLE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_NAV: usize = 20;
+const MAX_SURFACES: usize = 8;
+const MAX_NAME: usize = 32;
 const MAX_LABEL: usize = 60;
 const MAX_PATH: usize = 2000;
 const ICONS: [&str; 12] = [
@@ -29,12 +33,21 @@ pub struct PageManifest {
     pub name: String,
     pub icon: String,
     pub nav: Vec<NavEntry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub surfaces: BTreeMap<String, SurfaceSpec>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceSpec {
+    pub script: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackagePage {
     pub manifest: PageManifest,
     pub bundle: Vec<u8>,
+    pub assets: Vec<String>,
 }
 
 pub(super) fn page(files: &BTreeMap<String, Vec<u8>>) -> Result<Option<PackagePage>> {
@@ -44,9 +57,12 @@ pub(super) fn page(files: &BTreeMap<String, Vec<u8>>) -> Result<Option<PackagePa
             let manifest: PageManifest = serde_json::from_slice(manifest)
                 .map_err(|error| refused(&format!("{MANIFEST}: {error}")))?;
             require_sound(&manifest)?;
+            let assets = assets(files)?;
+            require_scripts(&manifest, &assets)?;
             Ok(Some(PackagePage {
                 manifest,
                 bundle: bundle.clone(),
+                assets,
             }))
         }
         (Some(_), Some(_)) => Err(refused("the page is larger than 4 MiB")),
@@ -75,6 +91,29 @@ fn require_sound(manifest: &PageManifest) -> Result<()> {
     ))
 }
 
+pub(super) fn is_name(name: &str) -> bool {
+    name.len() <= MAX_NAME
+        && name.starts_with(|first: char| first.is_ascii_lowercase())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+fn require_scripts(manifest: &PageManifest, assets: &[String]) -> Result<()> {
+    let is_script = |script: &str| {
+        (script.ends_with(".js") || script.ends_with(".mjs"))
+            && assets.iter().any(|path| path == script)
+    };
+    let is_surface =
+        |(name, surface): (&String, &SurfaceSpec)| is_name(name) && is_script(&surface.script);
+    if manifest.surfaces.len() <= MAX_SURFACES && manifest.surfaces.iter().all(is_surface) {
+        return Ok(());
+    }
+    Err(refused(
+        "page/page.json names at most 8 surfaces, each with a script in assets/",
+    ))
+}
+
 fn refused(reason: &str) -> PluginError {
     PluginError::InvalidPackage(reason.to_owned())
 }
@@ -96,6 +135,19 @@ mod tests {
         let mut half = files("{}");
         half.remove(MANIFEST);
         assert!(page(&half).is_err());
+    }
+
+    #[test]
+    fn a_surface_needs_its_script_in_the_assets() {
+        let declared =
+            r#"{"name":"Draw","icon":"app","nav":[],"surfaces":{"editor":{"script":"editor.js"}}}"#;
+        let mut package = files(declared);
+        assert!(page(&package).is_err());
+        package.insert("assets/editor.js".to_owned(), b"export default 1".to_vec());
+        let found = page(&package).ok().flatten().map(|found| found.assets);
+        assert_eq!(found.map(|assets| assets.len()), Some(1));
+        package.insert("assets/notes.exe".to_owned(), b"x".to_vec());
+        assert!(page(&package).is_err());
     }
 
     #[test]

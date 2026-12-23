@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use sqlx::PgConnection;
 
+use super::Picking;
 use super::rows::{ChildRow, EntryRow};
 use super::{Crumb, Entry, Node, Usage, mounts, sql};
 use crate::secret::unix_now;
@@ -273,6 +274,7 @@ pub(crate) async fn search(
     query: &str,
     limit: i64,
     place: PlaceFilter,
+    picking: &Picking,
 ) -> Result<Vec<Entry>> {
     if query.trim().is_empty() {
         return Ok(Vec::new());
@@ -285,6 +287,8 @@ pub(crate) async fn search(
         .bind(SEARCH_CANDIDATES)
         .bind(place.parts().0)
         .bind(place.parts().1)
+        .bind(picking.parts().0)
+        .bind(picking.parts().1)
         .persistent(false)
         .fetch_all(&mut *conn)
         .await?;

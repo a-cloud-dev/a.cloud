@@ -3,7 +3,12 @@ import { afterEach, describe, expect, test } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
-afterEach(() => cleanup())
+const dragged: (string | null | undefined)[] = []
+
+afterEach(() => {
+  cleanup()
+  dragged.length = 0
+})
 
 const list = (id: number, key: string, label: string, rows: number[]): WireNode => [id, 'List', { id: key, group: 'backlog', label, selectable: true }, ['move', 'select', 'add'], rows]
 const item = (id: number, key: string): WireNode => [id, 'ListItem', { id: key, title: `Issue ${key}` }, [], []]
@@ -15,7 +20,7 @@ const row = (container: HTMLElement, key: string) => container.querySelector<HTM
 const drag = (element: Element | null | undefined, type: string) =>
   act(async () => {
     const event = new Event(type, { bubbles: true, cancelable: true })
-    Object.assign(event, { dataTransfer: { setData: () => undefined, types: [] }, clientY: 0 })
+    Object.assign(event, { dataTransfer: { setData: () => undefined, setDragImage: (ghost: Element) => dragged.push(ghost.querySelector('[data-drag-count]')?.textContent), types: [] }, clientY: 0 })
     element?.dispatchEvent(event)
   })
 
@@ -43,6 +48,7 @@ describe('lists whose rows are moved', () => {
     await drag(empty, 'drop')
 
     expect(sent.at(-1)).toEqual(['move', { items: ['a', 'b'], list: 'later', before: null }])
+    expect(dragged).toEqual(['2'])
   })
 
   test('is moved with shift and the arrows', async () => {

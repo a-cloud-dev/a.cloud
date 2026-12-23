@@ -30,7 +30,7 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
       </div>
     )
   }
-  const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength, helper: props.hint, autoFocus: props.autoFocus }
+  const shared = { label: props.label, error: props.error, disabled: props.disabled, required: props.required, maxLength: props.maxLength, helper: props.hint, autoFocus: props.autoFocus, placeholder: props.placeholder }
   const held = commits
     ? { key: props.value, defaultValue: props.value, ...commitHandlers({ value: props.value, multiline: props.multiline, onCommit: commit }) }
     : { value }

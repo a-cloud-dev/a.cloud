@@ -20,7 +20,9 @@ struct One {
 
 #[acloud::pages]
 mod screens {
+    use acloud::Subject;
     use acloud::blobs::{self, Blob};
+    use acloud::live;
     use acloud::pages::{Answer, Presentation, files, invalid, redirect, show};
     use acloud::prelude::*;
 
@@ -28,9 +30,10 @@ mod screens {
 
     #[get("/", read_only)]
     fn notes() -> Result<Answer> {
-        show(&Notes {
+        let notes = show(&Notes {
             notes: Note::query().allowed_to("view")?.order_by("title").all()?,
-        })
+        })?;
+        Ok(notes.watch(Subject::new("list", "notes"), &["notes"]))
     }
 
     #[post("/")]
@@ -43,6 +46,7 @@ mod screens {
             picture: None,
         })?;
         Note::item(note.id).register()?;
+        live::changed(Subject::new("list", "notes"))?;
         Ok(redirect("/"))
     }
 

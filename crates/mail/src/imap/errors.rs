@@ -9,6 +9,7 @@ pub fn core_reply(error: &Error) -> Reply {
         Error::QuotaExceeded => Reply::no_code("OVERQUOTA", "quota exceeded"),
         Error::Forbidden => Reply::no_code("NOPERM", "permission denied"),
         Error::Unauthorized => Reply::no_code("AUTHENTICATIONFAILED", "authentication failed"),
+        Error::Busy => Reply::no_code("UNAVAILABLE", "the server is busy, try again shortly"),
         Error::Throttled => Reply::no_code("UNAVAILABLE", "too many attempts, try again later"),
         Error::Changed | Error::Locked => {
             Reply::no_code("CONTACTADMIN", "the mailbox changed, try again")

@@ -153,9 +153,17 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
 }
 
 fn default_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+    std::env::current_dir()
+        .ok()
+        .and_then(|folder| checkout_around(&folder))
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".."))
+}
+
+fn checkout_around(folder: &Path) -> Option<PathBuf> {
+    folder
+        .ancestors()
+        .find(|parent| parent.join("xtask/Cargo.toml").is_file())
+        .map(Path::to_path_buf)
 }
 
 #[cfg(test)]
@@ -164,6 +172,16 @@ mod tests {
 
     fn strings(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_built_tool_works_on_the_checkout_it_is_started_in() {
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+
+        let found = checkout_around(&checkout.join("server/src"));
+
+        assert_eq!(found.as_deref(), Some(checkout));
+        assert_eq!(checkout_around(&std::env::temp_dir()), None);
     }
 
     #[test]

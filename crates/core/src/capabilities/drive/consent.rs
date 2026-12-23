@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
 
 use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
+use super::changes::Watch;
 use super::refused;
-use crate::files::Permissions;
+use crate::files::{Entry, Permissions};
 use crate::secret::unix_now;
 
 const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
@@ -51,17 +52,29 @@ pub struct GivenFile {
 }
 
 impl Capabilities {
+    async fn holds_files(&self, by: Giving<'_>) -> CapabilityResult<bool> {
+        Ok(sqlx::query_scalar(HOLDS_FILES)
+            .bind(by.scope)
+            .bind(by.plugin)
+            .fetch_one(&self.db)
+            .await?)
+    }
+
+    pub async fn file_for_viewer(&self, by: Giving<'_>, node: i64) -> CapabilityResult<Entry> {
+        if !self.holds_files(by).await? {
+            return Err(CapabilityError::NotFound);
+        }
+        let holder = (by.tenant, by.plugin);
+        let access = self.access_of(holder, Some(by.person), node).await?;
+        Ok(access.entry)
+    }
+
     pub async fn give_file(
         &self,
         by: Giving<'_>,
         wanted: FileGrant,
     ) -> CapabilityResult<Option<FileGrant>> {
-        let holds_files: bool = sqlx::query_scalar(HOLDS_FILES)
-            .bind(by.scope)
-            .bind(by.plugin)
-            .fetch_one(&self.db)
-            .await?;
-        if !holds_files {
+        if !self.holds_files(by).await? {
             return Ok(None);
         }
         let entry = self
@@ -92,6 +105,13 @@ impl Capabilities {
         let action = "component.file.give";
         audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
         tx.commit().await?;
+        let watch = Watch {
+            scope: by.scope,
+            tenant: by.tenant,
+            plugin: by.plugin,
+            root: given.node,
+        };
+        self.watch_root(watch, unix_now() * 1_000_000).await?;
         Ok(Some(given))
     }
 

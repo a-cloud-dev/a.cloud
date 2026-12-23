@@ -18,6 +18,7 @@ use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
+pub use others::Watcher;
 pub(super) use visible::Audience;
 
 pub const SHARE_ACTION: &str = "share";

@@ -126,17 +126,30 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & 
   tone?: keyof typeof ICON_TONES
   tipAlign?: 'start' | 'center' | 'end'
   tip?: boolean
+  count?: number
   dot?: boolean
 }
 
+const MOST_SHOWN = 99
+
+function Count({ of }: { of?: number }) {
+  if (!of) return null
+  return (
+    <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums">
+      {of > MOST_SHOWN ? `${MOST_SHOWN}+` : of}
+    </span>
+  )
+}
+
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, filled, small, tone = 'default', className, tipAlign = 'center', tip = true, dot, type = 'button', ...rest },
+  { icon, label, filled, small, tone = 'default', className, tipAlign = 'center', tip = true, dot, count, type = 'button', ...rest },
   ref,
 ) {
   const button = (
-    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={label} className={cn(ICON_TONES[tone], dot && 'relative', className)} {...rest}>
+    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={count ? `${label}, ${count}` : label} className={cn(ICON_TONES[tone], (dot || count) && 'relative', className)} {...rest}>
       <Icon icon={icon} filled={filled} size={small ? 16 : 18} />
       {dot ? <span aria-hidden="true" data-slot="button-dot" className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
+      <Count of={count} />
     </Base>
   )
   return tip ? (
@@ -148,14 +161,15 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   )
 })
 
-type IconLinkProps = { href: string; icon: LucideIcon; label: string; download?: boolean; target?: string }
+type IconLinkProps = { href: string; icon: LucideIcon; label: string; download?: boolean; target?: string; count?: number }
 
-export function IconLink({ href, icon, label, download, target }: IconLinkProps) {
+export function IconLink({ href, icon, label, download, target, count }: IconLinkProps) {
   return (
     <Tip label={label}>
-      <Base asChild variant="ghost" size="icon">
-        <Anchor href={href} download={download} target={target} aria-label={label}>
+      <Base asChild variant="ghost" size="icon" className={count ? 'relative' : undefined}>
+        <Anchor href={href} download={download} target={target} aria-label={count ? `${label}, ${count}` : label}>
           <Icon icon={icon} size={18} />
+          <Count of={count} />
         </Anchor>
       </Base>
     </Tip>

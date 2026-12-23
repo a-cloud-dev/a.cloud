@@ -1,10 +1,24 @@
 use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{plugin_api, plugin_choices, plugin_files, plugin_pages, plugin_realm};
+use crate::http::handlers::{
+    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages, plugin_realm,
+    plugin_surface, plugin_watch,
+};
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_UPLOAD_MEGABYTES: usize = 64;
+
+pub fn stateless(route: &mut Router) {
+    route.get(
+        "/plugin-surface/{plugin}/{digest}/{surface}",
+        plugin_surface::document,
+    );
+    route.get(
+        "/plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+        plugin_surface::asset,
+    );
+}
 
 pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);
@@ -35,6 +49,22 @@ fn pages(route: &mut Router) {
             plugin_files::show,
         )
         .middleware(ValidateSignature);
+    route
+        .get(
+            "/apps/{plugin}/drive/{viewer}/{presentation}/{node}",
+            plugin_drive::show,
+        )
+        .middleware(ValidateSignature);
+    route
+        .get(
+            "/apps/{plugin}/watch/{viewer}/{about}",
+            plugin_watch::stream,
+        )
+        .middleware((
+            ValidateSignature,
+            Timeout::none(),
+            Throttle::per_minute(120).bucket("plugin-watch"),
+        ));
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));

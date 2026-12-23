@@ -1,3 +1,4 @@
+use super::Picking;
 use super::read::limits;
 use super::read::{
     children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
@@ -78,7 +79,21 @@ impl Files {
         limit: i64,
         place: PlaceFilter,
     ) -> Result<Vec<Entry>> {
-        let found = search(&mut *self.db.acquire().await?, user_id, query, limit, place).await?;
+        let any = Picking::default();
+        let conn = &mut *self.db.acquire().await?;
+        let found = search(conn, user_id, query, limit, place, &any).await?;
+        self.lensed(user_id, found).await
+    }
+
+    pub async fn suggest(
+        &self,
+        user_id: i64,
+        query: &str,
+        limit: i64,
+        picking: &Picking,
+    ) -> Result<Vec<Entry>> {
+        let conn = &mut *self.db.acquire().await?;
+        let found = search(conn, user_id, query, limit, PlaceFilter::Any, picking).await?;
         self.lensed(user_id, found).await
     }
 

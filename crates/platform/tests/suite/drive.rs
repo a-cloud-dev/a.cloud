@@ -12,11 +12,11 @@ use crate::harness::{Env, NOTES, OTHER, SCOPE};
 
 const MAIN: &str = "main";
 
-async fn root(env: &Env, person: i64) -> i64 {
+pub(crate) async fn root(env: &Env, person: i64) -> i64 {
     env.cloud.files.root(person).await.unwrap().node.id
 }
 
-async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
+pub(crate) async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
     let files = &env.cloud.files;
     files
         .create_dir(person, parent, name)
@@ -26,7 +26,7 @@ async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
         .id
 }
 
-async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
+pub(crate) async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
     let bytes = Bytes::copy_from_slice(text.as_bytes());
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]));
     let blob = env.cloud.blobs.store(stream, None).await.unwrap();
@@ -41,12 +41,12 @@ async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i6
         .id
 }
 
-async fn own_file(env: &Env, person: i64, name: &str) -> i64 {
+pub(crate) async fn own_file(env: &Env, person: i64, name: &str) -> i64 {
     let root = root(env, person).await;
     file(env, person, root, name, "content").await
 }
 
-fn by(person: i64) -> Giving<'static> {
+pub(crate) fn by(person: i64) -> Giving<'static> {
     Giving {
         scope: SCOPE,
         tenant: MAIN,
@@ -55,7 +55,7 @@ fn by(person: i64) -> Giving<'static> {
     }
 }
 
-async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<FileGrant> {
+pub(crate) async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<FileGrant> {
     let wanted = FileGrant { node, can_write };
     env.capabilities
         .give_file(by(person), wanted)
@@ -63,7 +63,7 @@ async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<File
         .unwrap()
 }
 
-async fn share(env: &Env, node: i64, permissions: Permissions) -> i64 {
+pub(crate) async fn share(env: &Env, node: i64, permissions: Permissions) -> i64 {
     let terms = ShareTerms {
         permissions,
         expires_at: None,

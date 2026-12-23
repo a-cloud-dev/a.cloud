@@ -15,6 +15,7 @@ import type { Session } from './session.ts'
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZE = 20
+const MOST_DOTS = 10
 
 export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind'>) {
   const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={framed ? 14 : 16} />
@@ -57,13 +58,13 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   )
 }
 
-export function MarkView({ session, mark, links }: { session: Session; mark: Mark; links: boolean }): ReactNode {
+export function MarkView({ session, mark, links, truncate = false }: { session: Session; mark: Mark; links: boolean; truncate?: boolean }): ReactNode {
   switch (mark.kind) {
     case 'text':
       return linked(
         session,
         mark.to,
-        <Text size="small" tone={mark.tone} struck={mark.struck}>
+        <Text size="small" tone={mark.tone} struck={mark.struck} truncate={truncate}>
           {mark.text}
         </Text>,
         links,
@@ -89,14 +90,24 @@ export function MarkView({ session, mark, links }: { session: Session; mark: Mar
           <ProgressBar value={mark.value} label={mark.label} />
         </span>
       )
+    case 'dots':
+      return (
+        <Tooltip label={mark.label}>
+          <span role="img" aria-label={mark.label} className="inline-flex shrink-0 items-center gap-0.5">
+            {Array.from({ length: Math.min(mark.count, MOST_DOTS) }, (_, index) => (
+              <span key={index} className="size-1 rounded-full bg-muted-foreground" />
+            ))}
+          </span>
+        </Tooltip>
+      )
   }
 }
 
-export function Marks({ session, marks, links }: { session: Session; marks: readonly Mark[]; links: boolean }) {
+export function Marks({ session, marks, links, truncate }: { session: Session; marks: readonly Mark[]; links: boolean; truncate?: boolean }) {
   return (
     <Row gap={2}>
       {marks.map((mark, index) => (
-        <MarkView key={index} session={session} mark={mark} links={links} />
+        <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} />
       ))}
     </Row>
   )

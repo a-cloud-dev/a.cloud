@@ -1,5 +1,7 @@
 mod access;
+mod changes;
 mod consent;
+mod watch;
 mod write;
 
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
@@ -68,7 +70,7 @@ pub(super) fn refused(error: Error) -> CapabilityError {
         Error::Locked => CapabilityError::Conflict("the file is locked".into()),
         Error::AlreadyExists(_) => CapabilityError::Conflict("the name is taken".into()),
         Error::Invalid { field, reason } => CapabilityError::Invalid(format!("{field}: {reason}")),
-        Error::QuotaExceeded | Error::TeamFolderFull(_) | Error::Throttled => {
+        Error::QuotaExceeded | Error::TeamFolderFull(_) | Error::Throttled | Error::Busy => {
             CapabilityError::Limit(error.to_string())
         }
         other => {

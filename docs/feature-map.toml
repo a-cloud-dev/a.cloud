@@ -1883,6 +1883,10 @@ tests = [
   "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
   "server/resources/js/remote/host/tables.dom.test.tsx::a name is typed in place and saved with Enter",
   "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at its new place at once, also in another list",
+  "server/resources/js/remote/host/moves.dom.test.tsx::goes back and says why when the answer keeps the old order",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere in a tree too",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
   "server/resources/js/remote/host/lists.dom.test.tsx::offers the other lists in the menu of a row, for a phone",
@@ -1897,6 +1901,188 @@ tests = [
   "server/resources/js/remote/host/documents.dom.test.tsx::is typed in large letters without a box and saved on leaving",
   "server/resources/js/remote/host/documents.dom.test.tsx::shows one mark per entry and opens branches, which it keeps",
   "server/resources/js/remote/host/documents.dom.test.tsx::a readable page holds a column in the middle",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-charts"
+area = "plugins"
+title = "Pages of apps draw charts of lines, bars, areas and single points with a target and an average, a legend that switches series, exact values on hover and with the keyboard, bars and points that open something, and a table of the numbers for screen readers"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/chart.dom.test.tsx::draws its series and its target",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the legend switches a series off and on",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
+  "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
+  "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
+  "server/resources/js/remote/host/chart.dom.test.tsx::a point opens by pointer and by keys, and the keys change the series",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-planning"
+area = "plugins"
+title = "Pages of apps choose one of the named colours and have buttons in the head line of a section"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/planning.dom.test.tsx::a colour is chosen by its name",
+  "server/resources/js/remote/host/planning.dom.test.tsx::a section has its buttons in the head line",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-timeline"
+area = "plugins"
+title = "Pages of apps plan on a timeline: folding and reorderable rows, bars moved and resized by pointer and keys, dependencies made and removed, releases and a scale switch"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a thousand rows draw only those in view",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows fold and unfold",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a bar is dragged by whole days, and its ends change the length",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a bar and its ends, Enter keeps it and Escape takes it back",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a press on a line picks it, and Delete removes it",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a row among its neighbours, into another and out",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row is dragged by its name to another place",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the scale is chosen where the page listens",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::releases stand in a line of their own under the dates",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.surfaces"
+area = "plugins"
+title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
+status = "done"
+endpoints = [
+  "GET /plugin-surface/{plugin}/{digest}/{surface}",
+  "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+]
+tests = [
+  "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+  "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+  "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
+
+[[feature]]
+id = "plugins.live-reload"
+area = "plugins"
+title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"
+status = "done"
+endpoints = [
+  "GET /apps/{plugin}/watch/{viewer}/{about}",
+]
+tests = [
+  "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
+  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-graph"
+area = "plugins"
+title = "Pages of apps edit a workflow: states and transitions with pan and zoom, by pointer and keys, placed on their own where no place is given"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/graph.dom.test.tsx::states and transitions are drawn, and listed for screen readers",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a state is dragged on a grid, and a press without a drag opens it",
+  "server/resources/js/remote/host/graph.dom.test.tsx::the keys move a state, Enter keeps the place and Escape takes it back",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is made by dragging from a state and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is removed from its arrow and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a finger moves a state only after it was picked, else it moves the view",
+  "server/resources/js/remote/host/graph.dom.test.tsx::without listening it is only read",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-phone-rows"
+area = "plugins"
+title = "On a phone a row of a list keeps its title readable and folds several actions into one menu; a page may name its browser tab apart from its heading"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/rows.dom.test.tsx::puts several actions into one menu, which sends the chosen one",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps a single action as its button",
+  "server/resources/js/remote/host/rows.dom.test.tsx::shows every action as a button on a wider window",
+  "server/resources/js/remote/host/rows.dom.test.tsx::is also the one of the browser tab",
+  "server/resources/js/remote/host/rows.dom.test.tsx::can differ in the browser tab from the heading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-call-reason"
+area = "plugins"
+title = "A page of an app learns why the app refused what it asked for"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/http/pluginCall.test.ts::hands the reason for one field to the page",
+  "server/resources/js/http/pluginCall.test.ts::hands a reason without a field over as the one of the call, as for a conflict",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-fields"
+area = "plugins"
+title = "Fields of app pages show placeholders and take the width they need, and a card can say with dots how long it has rested"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/controls.dom.test.tsx::shows it on several lines too",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a field of several choices is as wide as the others while nothing is chosen",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a search field takes the line when the app asks for it",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are one dot each, named for everyone",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are ten dots at most",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-documents"
+area = "plugins"
+title = "Pages of apps show a cover, a path that folds, compared texts, a success note, an emoji at the title and counts on buttons; a tree opens the way to the shown page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens the way to the page that is shown",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens it when the nodes of the way arrive later",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::folds the middle of a long one into a menu",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::keeps only the page itself beside the menu on a phone",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover in a colour",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover as a picture of the page",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the added and removed words, named for screen readers",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a note of success",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::an emoji beside the title, which asks for another",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the number of comments on their button",
+  "server/resources/js/ui/diff/words.test.ts::marks a replaced word as removed and added",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2100,3 +2286,59 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Account, Files in apps"
+
+[[feature]]
+id = "plugins.files.shown"
+area = "plugins"
+title = "A page of an app shows a chosen Drive file, checked again on every request"
+status = "done"
+endpoints = ["GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}"]
+tests = [
+  "server/tests/component_http/store_drive.rs::a_page_shows_a_chosen_drive_file_to_viewers_who_may_read_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "A file shown by the page"
+
+[[feature]]
+id = "plugins.files.picker"
+area = "plugins"
+title = "The file dialog of an app offers only the kind and media types the app asks for, and a box for changes only when it asks"
+status = "done"
+endpoints = ["GET /files/suggest"]
+tests = [
+  "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+  "server/resources/js/remote/host/files.dom.test.tsx::the page narrows what can be picked, and asking for changes leaves the person to decide",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Choose a file"
+
+[[feature]]
+id = "plugins.files.events"
+area = "plugins"
+title = "An app hears that a file it was given changed or is gone, and that a folder was withdrawn"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/watch.rs::a_chosen_file_is_heard_once_however_often_it_changed",
+  "crates/platform/tests/suite/watch.rs::a_given_folder_names_the_files_that_changed_inside_it",
+  "crates/platform/tests/suite/watch.rs::taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Files in apps"
+
+[[feature]]
+id = "plugins.secrets.admin"
+area = "plugins"
+title = "An administrator enters the keys an app names; they are never shown again and go only to the chosen address"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-secrets", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_keys.rs::an_administrator_keeps_and_removes_a_key_that_is_never_sent_back",
+  "server/tests/component_http/store_keys.rs::a_key_is_kept_only_by_an_administrator_for_a_named_secret_and_address",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"

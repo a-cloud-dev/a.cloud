@@ -147,7 +147,10 @@ impl Capabilities {
     }
 }
 
-async fn require_operator(connection: &mut PgConnection, user: i64) -> CapabilityResult<()> {
+pub(super) async fn require_operator(
+    connection: &mut PgConnection,
+    user: i64,
+) -> CapabilityResult<()> {
     let is_operator: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
     )
