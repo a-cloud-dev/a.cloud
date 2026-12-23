@@ -1,5 +1,7 @@
 pub mod artwork;
 pub mod error;
+#[path = "../../core/src/hidden.rs"]
+mod hidden;
 pub mod listing;
 pub mod manifest;
 mod manifest_sections;

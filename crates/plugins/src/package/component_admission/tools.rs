@@ -4,9 +4,11 @@ use jsonschema::{PatternOptions, Validator};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::hidden::has_hidden;
 use crate::manifest::PluginManifest;
 use crate::manifest_sections::ToolSection;
 
+mod prose;
 mod reach;
 
 pub const TOOLS_SCOPE: &str = "acloud:platform/assistant-tools";
@@ -39,7 +41,7 @@ fn is_about(about: &BTreeMap<String, String>) -> bool {
             language.len() == 2
                 && !text.trim().is_empty()
                 && text.chars().count() <= MAX_ABOUT
-                && !text.chars().any(char::is_control)
+                && !has_hidden(text)
         })
 }
 
@@ -68,7 +70,7 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
     if file.len() > MAX_SCHEMA {
         return Err(wrong("is a schema of more than 16 KiB"));
     }
-    let schema: Value = serde_json::from_slice(file).map_err(|_| wrong("is not JSON"))?;
+    let mut schema: Value = serde_json::from_slice(file).map_err(|_| wrong("is not JSON"))?;
     if schema["type"] != "object" {
         return Err(wrong("is a schema of type object"));
     }
@@ -76,6 +78,10 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
         return Err(wrong("is nested too deeply"));
     }
     reach::require_bounded(&schema).map_err(wrong)?;
+    prose::tidy(&mut schema, MAX_ABOUT);
+    if prose::holds_hidden(&schema) {
+        return Err(wrong("holds invisible characters in a name or a value"));
+    }
     validator(&schema).map_err(|error| wrong(&format!("is no schema: {error}")))?;
     Ok(schema)
 }

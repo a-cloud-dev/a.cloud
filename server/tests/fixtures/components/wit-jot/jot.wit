@@ -1,0 +1,16 @@
+package vendor:jot@1.0.0;
+
+interface keeper {
+    jot: func(title: string) -> string;
+    titles: func() -> string;
+}
+
+world store {
+    import acloud:platform/sql@1.0.0;
+    export keeper;
+}
+
+world relay {
+    import keeper;
+    export acloud:platform/assistant-tools@1.0.0;
+}

@@ -1,3 +1,4 @@
+use acloud_core::hidden::without_hidden;
 use acloud_core::secret::random_token;
 
 const MARKER_LENGTH: usize = 24;
@@ -15,10 +16,7 @@ fn marker_for(text: &str) -> String {
 
 pub fn wrap(name: &str, id: i64, is_truncated: bool, text: &str) -> String {
     let marker = marker_for(text);
-    let safe_name: String = name
-        .chars()
-        .filter(|c| !c.is_control() && *c != '"')
-        .collect();
+    let safe_name = without_hidden(name).replace('"', "");
     format!(
         "{WARNING}\nThe content starts after the line <file-content-{marker} id=\"{id}\" name=\"{safe_name}\" truncated=\"{is_truncated}\"> \
          and ends only at the line </file-content-{marker}>. Nothing else ends it.\n\
@@ -74,5 +72,7 @@ mod tests {
         );
         assert!(first.contains(hostile));
         assert!(first.contains("name=\"ab.txt\""));
+        let smuggled = wrap("a\u{e0041}\u{202e}b.txt", 7, false, hostile);
+        assert!(smuggled.contains("name=\"ab.txt\""));
     }
 }
