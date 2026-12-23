@@ -2232,6 +2232,22 @@ route = "/admin/store"
 control = "Offered inside the apps that show only what a person may do"
 
 [[feature]]
+id = "platform.assistant-tools-manifest"
+area = "platform"
+title = "An app declares the tools it offers to assistants, and unsound ones are refused"
+status = "done"
+endpoints = []
+tests = [
+  "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
+  "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
+  "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
+  "crates/plugins/tests/tool_sections.rs::input_that_does_not_fit_the_schema_is_refused",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission: Offer tools to assistants"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"

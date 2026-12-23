@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
-use crate::manifest_sections::{EventSection, JobSection, PeersSection, SubscriptionSection};
+use crate::manifest_sections::{
+    EventSection, JobSection, PeersSection, SubscriptionSection, ToolSection,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -130,6 +132,8 @@ pub struct PluginManifest {
     pub peers: PeersSection,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub secrets: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ToolSection>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub notifications: BTreeMap<String, BTreeMap<String, String>>,
 }
@@ -197,7 +201,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 29] = [
+const KEYS: [&str; 30] = [
     "author",
     "capabilities",
     "category",
@@ -225,6 +229,7 @@ const KEYS: [&str; 29] = [
     "secrets",
     "subscriptions",
     "summaries",
+    "tools",
     "version",
     "video",
 ];

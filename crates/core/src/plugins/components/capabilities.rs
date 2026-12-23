@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 19] = [
+pub(super) const CAPABILITIES: [Capability; 20] = [
     declared(
         "http",
         (
@@ -124,6 +124,17 @@ pub(super) const CAPABILITIES: [Capability; 19] = [
         (
             "Personen und Gruppen beim Namen finden",
             "Zum Beispiel um sie zuzuweisen oder zu erwähnen",
+        ),
+    ),
+    declared(
+        "acloud:platform/assistant-tools",
+        (
+            "Offer tools to assistants",
+            "Assistants you connect can use it for you, as far as you may yourself",
+        ),
+        (
+            "Assistenten Werkzeuge anbieten",
+            "Von dir verbundene Assistenten nutzen es für dich, nur so weit wie du selbst",
         ),
     ),
     declared(

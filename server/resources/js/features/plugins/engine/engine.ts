@@ -32,6 +32,7 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
   ['acloud:platform/http-client', 'admin.engine.cap.platformHttpClient'],
   ['acloud:platform/collections', 'admin.engine.cap.platformCollections'],
   ['acloud:platform/scheduling', 'admin.engine.cap.platformScheduling'],
+  ['acloud:platform/assistant-tools', 'admin.engine.cap.platformAssistantTools'],
   ['acloud:surface', 'admin.engine.cap.surface'],
 ])
 
