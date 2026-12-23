@@ -227,6 +227,10 @@ impl Blobs {
         Ok(self.blobs.join(&hash[..2]).join(&hash[2..4]).join(hash))
     }
 
+    pub(crate) fn staging_directory(&self) -> &Path {
+        &self.staging
+    }
+
     fn stage(&self) -> Staged {
         Staged {
             path: self.staging.join(random_token(24)),

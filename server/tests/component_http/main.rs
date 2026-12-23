@@ -32,6 +32,7 @@ mod store_world;
 mod surface;
 mod tools;
 mod tools_reach;
+mod upload_memory;
 mod work;
 mod work_start;
 mod world;

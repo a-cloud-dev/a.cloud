@@ -182,7 +182,7 @@ Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50
 
 ## Files
 
-Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a blob that belongs to the person and the plugin, 40 files and 256 MiB waiting at most. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
+Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 256 MiB as a blob that belongs to the person and the plugin, 40 files and 512 MiB waiting at most. The body is written to the blob store's own staging folder as it arrives, never held in memory. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
 
 A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
 
@@ -244,3 +244,15 @@ names = { en = "Document", de = "Dokument" }
 `<DockWindow keep={{ to: '/timer' }}>` in the `windows` of an app keeps that window, its surfaces and the app's page code alive while the person is in another app. It shrinks to a pill with the title and the app's name. Pressing it leads to `to`, inside the app; the cross emits `close` and ends the app's page code half a second later, whether the app removed the window or not.
 
 The frame is never moved, so nothing in it restarts. One pill per app, three at once, the oldest ends for a fourth. It ends on sign-out, on another person, and when the app is no longer among the person's apps, which the shell asks every thirty seconds while something is kept. A check that fails or lists no app at all is no answer; a minute of those ends what is away. A full load of the document ends it, and the browser asks first while a kept window is open. While away, `visit` answers `{ visit: 'away' }`; `call` works.
+
+## Several apps in one plugin
+
+```toml
+[[apps]]
+id = "docs"
+names = { en = "Documents", de = "Dokumente" }
+icon = "note"
+path = "/docs"
+```
+
+Up to 8 entries. Each has its own entry in the launcher, on the home page and in the palette, in place of the plugin's one entry, and its name is shown while the person is inside `path`. A `[[creates]]` whose extension is opened under `path` has that icon in the New menu. `icon` is a name of the page icons, `path` a path of the page. It stays one install with one set of rights.

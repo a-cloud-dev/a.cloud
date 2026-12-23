@@ -11,7 +11,7 @@ const KEPT_FILE: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
 
 const MAX_PENDING_FILES: i64 = 40;
-const MAX_PENDING_BYTES: i64 = 256 * 1024 * 1024;
+const MAX_PENDING_BYTES: i64 = 512 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Uploader<'a> {

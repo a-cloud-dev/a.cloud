@@ -3,9 +3,7 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    BlobUpload, CallBlobs, Capabilities, CapabilityError, Invocation, Principal,
-};
+use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation, Principal};
 use acloud_core::files::{PreviewPainter, Previews};
 
 use crate::drive::{MAIN, give, own_file};
@@ -45,7 +43,7 @@ async fn upload(
     bytes: &[u8],
 ) -> (String, CallBlobs) {
     let mut call = CallBlobs::default();
-    let mut upload = BlobUpload::start("p.png", "image/png").unwrap();
+    let mut upload = capabilities.start_upload("p.png", "image/png").unwrap();
     upload.write(bytes).await.unwrap();
     let blob = capabilities
         .finish_upload(invocation, upload, &mut call)

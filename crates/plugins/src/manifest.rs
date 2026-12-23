@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, SubscriptionSection,
-    ToolSection,
+    AppSection, CreatesSection, EventSection, JobSection, OpensSection, PeersSection,
+    SubscriptionSection, ToolSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -156,6 +156,8 @@ pub struct PluginManifest {
     pub opens: Vec<OpensSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub creates: Vec<CreatesSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apps: Vec<AppSection>,
 }
 
 fn default_min_acloud() -> String {
@@ -221,7 +223,8 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 32] = [
+const KEYS: [&str; 33] = [
+    "apps",
     "author",
     "capabilities",
     "category",

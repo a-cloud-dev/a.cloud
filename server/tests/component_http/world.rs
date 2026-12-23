@@ -64,6 +64,15 @@ impl Database {
         application(self.url.clone(), self.data.path(), &[])
     }
 
+    pub fn environment(&self) -> [(&'static str, String); 4] {
+        [
+            ("DATABASE_URL", self.url.clone()),
+            ("DATA_DIR", self.data.path().to_string_lossy().into_owned()),
+            ("APP_KEY", SHARED_BY_EVERY_PROCESS.to_owned()),
+            ("ACLOUD_TRUST_ZONE_HEADER", "true".to_owned()),
+        ]
+    }
+
     pub fn blob_directory(&self) -> std::path::PathBuf {
         self.data.path().join("blobs")
     }

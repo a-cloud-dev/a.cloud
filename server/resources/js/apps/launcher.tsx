@@ -3,9 +3,10 @@ import { usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import type { SwitcherApp } from '@/features/shell'
 import { AppMark } from '@/ui/AppMark'
+import { EntryMark } from '@/ui/EntryMark'
 import { accessStateFor } from '@/ui/useAccess'
 import { AppIcon } from './icons'
-import { pluginApp, useInstalledApps } from './installed'
+import { entryApp, pluginApp, useInstalledApps } from './installed'
 import { visibleApps, type SuiteApp } from './registry'
 
 type LauncherApp = SwitcherApp & { mark: (size: number) => ReactElement }
@@ -26,7 +27,11 @@ export function useLauncher() {
       mark,
     }
   }
-  const plugins: LauncherApp[] = installed.map((app) => ({ ...pluginApp(app), mark: (size) => <AppMark src={app.logo} size={size} /> }))
+  const plugins: LauncherApp[] = installed.flatMap((app) =>
+    app.apps.length === 0
+      ? [{ ...pluginApp(app), mark: (size) => <AppMark src={app.logo} size={size} /> }]
+      : app.apps.map((entry) => ({ ...entryApp(app.id, entry), mark: (size) => <EntryMark icon={entry.icon} size={size} /> })),
+  )
   const apps = [...visibleApps(me?.isAdmin === true, access).map(describe), ...plugins]
   return { apps, describe }
 }
