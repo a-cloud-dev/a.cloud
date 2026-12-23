@@ -12,7 +12,7 @@ export function RemoteNotice({ session, id, props, events }: { session: Session;
       label={`${props.title}, ${t('plugin.from', { name: session.plugin.name })}`}
       title={props.title}
       text={props.text}
-      leading={props.avatar ? <AvatarMark session={session} {...props.avatar} size={props.avatar.size ?? 'large'} showName={false} /> : undefined}
+      leading={props.avatar ? <AvatarMark session={session} {...props.avatar} size={props.avatar.size ?? 'medium'} showName={false} /> : undefined}
       actions={(props.actions ?? []).map((action) => ({ ...action, icon: action.icon && PLUGIN_ICON_GLYPHS[action.icon] }))}
       onAction={(chosen) => {
         if (events.includes('action')) session.emit(id, 'action', chosen)

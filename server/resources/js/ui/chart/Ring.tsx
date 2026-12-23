@@ -39,7 +39,7 @@ export function Ring({ label, x, series, format, onPress }: ChartProps) {
           {whole.label}
         </text>
       </svg>
-      <ul data-slot="chart-parts" aria-label={label} className="m-0 min-w-48 flex-1 list-none p-0">
+      <ul data-slot="chart-parts" aria-label={label} className="m-0 min-w-48 max-w-sm flex-1 list-none p-0">
         {x.labels.map((name, at) => {
           const row = (
             <>
