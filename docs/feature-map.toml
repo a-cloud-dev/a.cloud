@@ -2446,3 +2446,18 @@ tests = ["server/resources/js/http/failedVisit.test.ts::shows the not found page
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Not found"
+
+[[feature]]
+id = "plugins.pages.fields"
+area = "plugins"
+title = "An empty text of an app looks like a field, and mod+enter sends a form, a title or a text to the page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/RichText.dom.test.tsx::an empty field has the edge of a field",
+  "server/resources/js/ui/RichText/RichText.dom.test.tsx::mod+enter is left to the page in a compact text, and breaks no page",
+  "server/resources/js/remote/host/documents.dom.test.tsx::is sent with mod+enter from a text of several lines, and plain enter stays a new line",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Description"
