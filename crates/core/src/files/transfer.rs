@@ -1,5 +1,6 @@
 use sqlx::PgConnection;
 
+use super::Files;
 use super::limits::require_node_room;
 use super::names::{validate_name, with_suffix};
 use super::txn::bump;
@@ -35,6 +36,15 @@ fn candidates(base: &str) -> Vec<String> {
 
 async fn free_name(conn: &mut PgConnection, parent_id: i64, label: &str) -> Result<String> {
     let wanted = candidates(&validate_name(label)?);
+    first_free(conn, parent_id, label, wanted).await
+}
+
+async fn first_free(
+    conn: &mut PgConnection,
+    parent_id: i64,
+    label: &str,
+    wanted: Vec<String>,
+) -> Result<String> {
     let taken: Vec<String> = sqlx::query_scalar(TAKEN_NAMES)
         .bind(parent_id)
         .bind(&wanted)
@@ -124,4 +134,23 @@ pub(crate) async fn move_account_tree(
         bytes,
         container_id,
     })
+}
+
+fn numbered(label: &str) -> Vec<String> {
+    let (stem, ending) = match label.rfind('.') {
+        Some(dot) if dot > 0 => label.split_at(dot),
+        _ => (label, ""),
+    };
+    let mut names = vec![label.to_owned()];
+    names.extend((2..=MAX_SUFFIX).map(|number| format!("{stem} {number}{ending}")));
+    names
+}
+
+impl Files {
+    pub async fn unused_name(&self, user_id: i64, parent_id: i64, label: &str) -> Result<String> {
+        self.find(user_id, parent_id).await?;
+        let wanted = numbered(&validate_name(label)?);
+        let mut conn = self.db.acquire().await?;
+        first_free(&mut conn, parent_id, label, wanted).await
+    }
 }

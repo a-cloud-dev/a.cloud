@@ -3,6 +3,8 @@ import type { ViewKind } from './viewState'
 
 export type ActionId =
   | 'open'
+  | 'openWith'
+  | 'preview'
   | 'download'
   | 'share'
   | 'star'
@@ -15,7 +17,7 @@ export type ActionId =
   | 'restore'
   | 'purge'
 
-export type ActionContext = { view: ViewKind; inFolder: boolean }
+export type ActionContext = { view: ViewKind; inFolder: boolean; hasApps?: (entry: FileEntry) => boolean }
 
 export function availableActions(entries: readonly FileEntry[], context: ActionContext): ActionId[] {
   if (entries.length === 0) return []
@@ -27,6 +29,7 @@ export function availableActions(entries: readonly FileEntry[], context: ActionC
   }
   const actions: ActionId[] = []
   if (single) actions.push('open')
+  if (single && context.hasApps?.(single)) actions.push('openWith', 'preview')
   actions.push('download')
   if (entries.every((entry) => entry.canShare)) actions.push('share')
   actions.push(entries.every((entry) => entry.isStarred) ? 'unstar' : 'star')

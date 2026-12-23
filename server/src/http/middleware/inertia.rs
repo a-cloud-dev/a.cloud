@@ -8,6 +8,7 @@ use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
+use crate::services::opening;
 use crate::support::{Account, notification_feed, plugin_page, views};
 
 pub struct HandleInertiaRequests;
@@ -45,6 +46,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
+        let openers_cloud = cloud.clone();
+        let openers_caller = caller.clone();
+        let openers = inertia::lazy(async move || {
+            opening::shared(&openers_cloud, openers_caller, signed_in).await
+        });
         let apps_cloud = cloud.clone();
         let installed_apps =
             inertia::lazy(async move || installed_apps(&apps_cloud, caller.clone()).await);
@@ -68,7 +74,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let password_min_length = acloud_core::users::minimum_password_length();
 
         Ok(
-            props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences },
+            props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, openers => openers, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences },
         )
     }
 
@@ -90,7 +96,7 @@ async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<Reso
     Ok(ResolvedZone { snapshot, trust })
 }
 
-async fn installed_apps(
+pub(crate) async fn installed_apps(
     cloud: &Cloud,
     caller: Option<Caller>,
 ) -> laravel::Result<Vec<acloud_api::InstalledApp>> {

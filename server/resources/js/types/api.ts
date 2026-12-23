@@ -4,9 +4,13 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, opens: Array<AdminOpenerView>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
+
+export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
+
+export type AdminOpenerView = { extension: string, isDefault: boolean, };
 
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, };
 
@@ -296,6 +300,8 @@ export type NetworkZoneView = { id: string, label: string, rank: number, cidrs: 
 
 export type NewFileComment = { body: string, };
 
+export type NewFileRequest = { app: string, extension: string, name: string, };
+
 export type NewShareGrantee = { "kind": "user", id: number, } | { "kind": "group", id: number, } | { "kind": "link" };
 
 export type NoticeView = { id: number, kind: string, details: { [key in string]: string }, message: string, createdAt: number, isRead: boolean, };
@@ -307,6 +313,16 @@ export type NotificationItem = { id: string, app: string, kind: string, title: s
 export type NotificationPreference = { app: string, enabled: boolean, };
 
 export type NotificationPreferenceRequest = { app: string, enabled: boolean, };
+
+export type OpenFileRequest = { app: string, always: boolean, };
+
+export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
+
+export type OpenerCreate = { extension: string, names: { [key in string]: string }, };
+
+export type OpenerDefaultRequest = { extension: string, app: string | null, };
+
+export type Openers = { apps: Array<OpenerApp>, defaults: { [key in string]: string }, };
 
 export type PasskeyAssertion = Record<string, unknown>;
 

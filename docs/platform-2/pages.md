@@ -120,3 +120,22 @@ Production build, mock server instead of the core, Playwright builds on one Mac 
 - Core pages take about 310 ms after a visit in the app. The cause is unknown, so the comparison for later views has to be repeated against the real core.
 - Under load 45 Firefox needed 590 ms for the first view of a plugin page and 539 ms for a core page. The slowness came from the machine.
 - A list with a form takes the author 21 lines.
+
+## Opening files
+
+An app with `acloud:platform/files` and a page can open and create Drive files.
+
+```toml
+[[opens]]
+extensions = ["docx"]
+types = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+path = "/open/{file}"
+write = true
+
+[[creates]]
+extension = "docx"
+template = "blank.docx"
+names = { en = "Document", de = "Dokument" }
+```
+
+`template` is a file in `assets/` of at most 1 MiB. A double click in Files or search opens the file in the person's default app, else in the only app, else it asks. The person's default comes before the administrator's. The click gives the app that one file, writable only if `write = true` and the person may write; only the pages of the core can do this. The grant is listed under Files in apps and is dropped when the file was not opened for 90 days. An app that is switched off or that the person may not open is not offered.

@@ -2338,3 +2338,25 @@ tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_ve
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Saving in an editor"
+
+[[feature]]
+id = "files.open-with"
+area = "files"
+title = "Open a file in an app, choosing among several, with a default per person and for everyone; the app gets that one file"
+status = "done"
+endpoints = ["POST /files/{id}/open", "PUT /account/openers", "PUT /admin/apps/{id}/opens"]
+tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
+[feature.ui]
+route = "/files"
+control = "Double click and Open with in the file menu"
+
+[[feature]]
+id = "files.new-from-app"
+area = "files"
+title = "New menu makes a file from an app's template in the open folder and opens it"
+status = "done"
+endpoints = ["POST /files/{id}/new"]
+tests = ["server/tests/component_http/store_open.rs::a_new_file_comes_from_the_template_and_only_into_a_folder_of_ones_own"]
+[feature.ui]
+route = "/files"
+control = "New menu"

@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react'
+import { DefaultApps } from './DefaultApps'
 import type { GivenFileView } from '@/types/api'
 import { useInstalledApps } from '@/apps/installed'
 import { useFormat, useT } from '@/i18n'
@@ -36,6 +37,7 @@ export function AppFilesView({ given }: { given: GivenFileView[] }) {
           </List>
         )}
       </Card>
+      <DefaultApps />
     </AccountPage>
   )
 }

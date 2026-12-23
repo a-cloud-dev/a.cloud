@@ -2,8 +2,8 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages, plugin_realm,
-    plugin_surface, plugin_watch,
+    file_opening, plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages,
+    plugin_realm, plugin_surface, plugin_watch,
 };
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
@@ -28,6 +28,9 @@ fn pages(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/apps/{plugin}/bundle/{file}", plugin_realm::bundle);
     route.get("/apps/{plugin}/logo/{sha256}", plugin_pages::logo);
+    route.post("/files/{id}/open", file_opening::open);
+    route.post("/files/{id}/new", file_opening::create);
+    route.put("/account/openers", file_opening::choose_default);
     route.get("/account/app-files", plugin_choices::index);
     route.delete(
         "/account/app-files/{plugin}/{node}",

@@ -2,7 +2,7 @@ mod admin_only;
 mod calls_enabled;
 mod compression;
 mod csp;
-mod inertia;
+pub(crate) mod inertia;
 mod page_media;
 pub mod precompressed;
 mod recording;

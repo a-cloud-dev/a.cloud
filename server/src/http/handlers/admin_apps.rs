@@ -11,6 +11,7 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_app_keys as keys;
+use crate::http::handlers::admin_app_opens as opens;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::store_install::{
     EdgeInput, PermissionInput, permission_set, same_edges,
@@ -65,6 +66,7 @@ pub async fn show(
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
     let (secrets, secret_hosts) = keys::listed(&cloud, &record).await?;
+    let opens = opens::listed(&cloud, &record).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
@@ -75,6 +77,7 @@ pub async fn show(
         versions,
         secrets,
         secret_hosts,
+        opens,
         revision: cloud
             .plugins
             .component_revision(DEFAULT_COMPONENT_SCOPE)

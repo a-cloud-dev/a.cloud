@@ -79,9 +79,14 @@
 product = "string"
 calls = "boolean"
 me = "Me | null"
+openers = "Openers"
 instance = "InstanceInfo"
 
 [visits]
+"POST /files/{id}/open" = { input = "OpenFileRequest", returns = "redirect to the page of the app, which was given this one file, writable only if the app writes and the person may", access = "session" }
+"POST /files/{id}/new" = { input = "NewFileRequest", returns = "redirect to the page of the app with the file just made from its template in this folder", access = "session" }
+"PUT /account/openers" = { input = "OpenerDefaultRequest", returns = "redirect back after choosing or clearing the app that opens this kind of file for the signed-in person", access = "session" }
+"PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin" }
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
 "DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
