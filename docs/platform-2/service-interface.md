@@ -1,6 +1,6 @@
 # A new field without a change to the core
 
-Status: the manifest part is built and marked **exists**. The permanently running part is agreed and not built: the measurement below comes first.
+Status: the manifest part is built and marked **exists**. The permanently running part is being built in `crates/runtime/src/service`: the server holds the connections, the part gets only events.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
@@ -95,7 +95,7 @@ mod scanners {
 
 **Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
 
-**Encryption.** The server does it with its own certificate; no plugin sees a private key. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. Bytes that arrived before the switch are thrown away.
+**Encryption.** The server does it with its own certificate; no plugin sees a private key. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
 **Ports.** The administrator sees "Accepts connections from outside on port 7400", approves it and may choose another outside port. Without approval nothing listens. A second plugin with the same port is refused, naming the first. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
 
@@ -108,6 +108,11 @@ mod scanners {
 | Line | 8 KiB, up to 1 MiB with `line_up_to` | Error to the plugin |
 | Data waiting to be sent | 64 KiB, at most 30 s | Closed |
 | Messages of `tell` waiting | 64 | Dropped, then `Missed` |
+| Received data of all connections the part has not taken | 8 MiB | The server reads no further |
+| Data of all connections and steps waiting to leave | 16 MiB | The connection that asks for more is closed, the step is refused |
+| Steps | 16 at a time, 2,000 waiting | Refused |
+| Orders waiting for one connection | 1,024 | Closed |
+| Permanent parts of all plugins | 32 | The next one does not start and says why |
 | Memory of the part | 64 MiB | The part ends and starts again |
 
 A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. It then no longer counts for its address, so an office behind one address is not locked out. A plugin that forgets the call stays at the stricter limit. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
@@ -125,7 +130,7 @@ A connection has said who it is after `sign_in`, or when the plugin calls `ident
 - **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. If the new part is not ready, the old one stays.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
-- **Watch.** The server asks the part every 10 s for a sign of life. No answer within 10 s, an error or too much memory end it; it starts again with growing pauses, and the page of the plugin shows it.
+- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the page of the plugin says why. Ten minutes without a failure start the count again.
 
 ### How a second node hears of a switch
 
@@ -156,25 +161,28 @@ Test with two nodes on one database: a quiet connection on the second node, then
 
 ### Measurement before building
 
-Against a small native program that does the same, on the same machine:
+Measured on 2026-12-23 on the Mac described under Cost, with a trial program and not with the code of the server. The machine was shared; its load average stands beside the numbers.
 
-| Question | Good enough |
-| --- | --- |
-| Start until the first answer | under 1 s |
-| Memory at rest, per part | under 10 MB |
-| 500 quiet connections | under 50 MB |
-| New connections, eight at a time | over 1,000 per second |
-| Message of 64 bytes, median, one connection | under 100 µs |
-| Endless loop in one part | neighbour at most twice as slow, switched off within 1 s |
-| Memory eaten without end | only this part ends, back within 1 s |
+| Question | Good enough | Server holds the connections | Sandbox holds the sockets |
+| --- | --- | --- | --- |
+| Start until the first answer | under 1 s | 48 ms | 82 ms |
+| Memory at rest, per further part | under 10 MB | 0.1 MB, the first 26 MB once | not measured |
+| 500 quiet connections | under 50 MB | 2.4 MB | not measured |
+| New connections, eight at a time | over 1,000 per second | 28,000 | not measured |
+| Message of 64 bytes, median | under 100 µs | 24 µs | 45 µs |
+| 200 busy connections | no loss | 174,000 messages per second | broke off twice |
+| Endless loop in one part | neighbour at most twice as slow, off within 1 s | 36 µs instead of 34 µs | not measured |
+| Memory eaten without end | only this part ends, back within 1 s | ended after 12 to 32 ms, back within 1 ms | not measured |
 
-Then two trials decide about mail: looking up MX and TXT records from the sandbox, and one IMAP session with signing in, waiting for news and switching to encryption.
+Load 11 to 13, for the endless loop 15 to 16. Therefore the server holds the connections. Not measured: Linux, several parts looping at once, 200 connections with real database steps, a message of 50 MiB in pieces.
+
+The trials for mail passed: looking up MX, TXT and PTR records, one IMAP session with switching to encryption, signing in and waiting for news, and sending to a local test server with encryption.
 
 ### Where the sandbox does not carry it
 
 - Media of calls need UDP and many threads. They stay an outside server.
 - A Rust server built on tokio does not run as it is. Its author keeps the protocol code and writes the connections with the SDK.
-- Lookup of DNS records is missing and is one of the two trials.
+- Lookup of DNS records is missing in the sandbox; the server does it for the part.
 
 A native program beside the sandbox was designed and measured (see Cost). It is not built unless mail fails in the sandbox. It would then be open to every author, with a second trust for the authority that no setting goes around.
 
@@ -256,6 +264,6 @@ Two consequences for apps: calls to mail count against 256 calls to plugins per 
 
 1. Manifest, consent, admission, audit, typed failures.
 2. The server's own database role: it has no rights on the schemas of plugins. Only installing, migrating and backup use the strong role (**exists**, `capabilities.md`).
-3. Measurement and the two trials for mail.
+3. Measurement and the two trials for mail (**done**).
 4. The permanent part with ports and `sign_in`; offered blobs; the example field.
 5. Mail, then chat, calendar, contacts. Each step deletes the old way in the same commit.

@@ -6,10 +6,12 @@ use wasmtime::{
 
 use crate::{
     error::Result,
+    service::PART,
     shape::{self, ComponentShape, InterfaceKind, InterfaceShape, Rules, incompatible},
 };
 
 pub(crate) const PLATFORM_PREFIX: &str = "acloud:platform/";
+pub(crate) const SERVICE_PREFIX: &str = "acloud:service/";
 pub(crate) const RESERVED_PREFIX: &str = "acloud:broker/";
 
 const ALLOWED_WASI: &[&str] = &[
@@ -66,6 +68,8 @@ pub(crate) fn kind(name: &str) -> InterfaceKind {
         InterfaceKind::Wasi
     } else if name.starts_with(PLATFORM_PREFIX) {
         InterfaceKind::Platform
+    } else if name.starts_with(SERVICE_PREFIX) {
+        InterfaceKind::Service
     } else {
         InterfaceKind::Business
     }
@@ -162,6 +166,11 @@ fn export(
     match item {
         ComponentItem::ComponentInstance(_) if kind == InterfaceKind::Wasi => {
             Ok(Some(opaque(name, kind)))
+        }
+        ComponentItem::ComponentInstance(_) if kind == InterfaceKind::Service && name != PART => {
+            Err(incompatible(format!(
+                "{name}: this interface belongs to the server"
+            )))
         }
         ComponentItem::ComponentInstance(instance) => {
             let rules = Rules {

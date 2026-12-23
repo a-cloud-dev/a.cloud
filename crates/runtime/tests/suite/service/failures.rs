@@ -1,0 +1,78 @@
+use std::time::{Duration, Instant};
+
+use acloud_runtime::{ServiceLimits, ServiceState};
+
+use super::{
+    guest,
+    house::{House, PATIENCE},
+};
+
+fn short() -> ServiceLimits {
+    ServiceLimits {
+        event_time: Duration::from_millis(500),
+        first_pause: Duration::from_millis(300),
+        ..ServiceLimits::default()
+    }
+}
+
+async fn ends_and_returns(command: &str, reason: &str, limits: ServiceLimits) {
+    let house = House::open(limits).await;
+    let mut client = house.enter().await;
+    client.say(command).await;
+    let state = house
+        .until(|state| !matches!(state, ServiceState::Running))
+        .await;
+    let ServiceState::Pausing { reason: found, .. } = state else {
+        panic!("{command} leaves the part {state:?}");
+    };
+    assert!(found.contains(reason), "{found}");
+    assert!(client.is_closed_within(PATIENCE).await);
+    assert_eq!(house.enter().await.ask("echo back").await, "back");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_endless_loop_is_noticed_and_the_part_starts_again() {
+    let limits = ServiceLimits {
+        event_time: Duration::from_secs(3_600),
+        ..short()
+    };
+    ends_and_returns("loop", "did not finish handling an event in time", limits).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_only_sleeps_is_noticed_too() {
+    ends_and_returns(
+        "rest 3600000",
+        "did not finish handling an event in time",
+        short(),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_takes_all_memory_ends_alone() {
+    ends_and_returns("eat", "used too much memory", short()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_crash_ends_the_connections_and_the_part_starts_again() {
+    ends_and_returns("die", "", short()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pauses_grow_and_the_part_stays_off_in_the_end() {
+    let limits = ServiceLimits {
+        first_pause: Duration::from_millis(100),
+        max_failures: 4,
+        ..short()
+    };
+    let begun = Instant::now();
+    let house = House::of(guest::broken_part(), limits).await;
+    let state = house
+        .until(|state| matches!(state, ServiceState::Off { .. }))
+        .await;
+    assert!(matches!(state, ServiceState::Off { reason } if !reason.is_empty()));
+    assert!(begun.elapsed() >= Duration::from_millis(100 + 200 + 400));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(matches!(house.service.state(), ServiceState::Off { .. }));
+}

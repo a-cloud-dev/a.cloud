@@ -7,8 +7,14 @@ use std::{
 };
 
 use crate::{
-    audit::AuditSink, auth::Authorizer, frame::Frame, gate::Gate, limits::Limits,
+    audit::AuditSink,
+    auth::Authorizer,
+    error::{Error, Result},
+    frame::Frame,
+    gate::Gate,
+    limits::Limits,
     platform::PlatformProvider,
+    service::Room,
 };
 
 pub(crate) struct Core {
@@ -18,6 +24,7 @@ pub(crate) struct Core {
     pub(crate) gate: Arc<Gate>,
     pub(crate) platform: Option<Arc<dyn PlatformProvider>>,
     frames: Mutex<HashMap<Arc<str>, Arc<Frame>>>,
+    rooms: Mutex<HashMap<Arc<str>, Arc<Room>>>,
     live_stores: AtomicUsize,
 }
 
@@ -35,6 +42,7 @@ impl Core {
             audit,
             platform,
             frames: Mutex::default(),
+            rooms: Mutex::default(),
             live_stores: AtomicUsize::new(0),
         }
     }
@@ -50,6 +58,28 @@ impl Core {
             core: self.clone(),
             store,
         }
+    }
+
+    pub(crate) fn room(&self, store: &str) -> Option<Arc<Room>> {
+        self.rooms().get(store).cloned()
+    }
+
+    pub(crate) fn seat(self: &Arc<Self>, store: Arc<str>, room: Arc<Room>) -> Result<Seated> {
+        let mut rooms = self.rooms();
+        if rooms.len() >= self.limits.max_permanent_parts {
+            return Err(Error::Unavailable(
+                "too many plugins with connections are running".into(),
+            ));
+        }
+        rooms.insert(store.clone(), room);
+        Ok(Seated {
+            core: self.clone(),
+            store,
+        })
+    }
+
+    fn rooms(&self) -> MutexGuard<'_, HashMap<Arc<str>, Arc<Room>>> {
+        self.rooms.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn live_stores(&self) -> usize {
@@ -70,5 +100,16 @@ impl Drop for Registered {
     fn drop(&mut self) {
         self.core.frames().remove(&self.store);
         self.core.live_stores.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+pub(crate) struct Seated {
+    core: Arc<Core>,
+    store: Arc<str>,
+}
+
+impl Drop for Seated {
+    fn drop(&mut self) {
+        self.core.rooms().remove(&self.store);
     }
 }

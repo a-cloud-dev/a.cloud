@@ -96,7 +96,7 @@ impl Core {
             .await
     }
 
-    async fn fresh_guest(&self, loaded: &Loaded, fuel: u64) -> Result<Guest> {
+    pub(crate) async fn fresh_guest(&self, loaded: &Loaded, fuel: u64) -> Result<Guest> {
         let (store, memory) = self.fresh_store(loaded, fuel).await?;
         Ok(Guest {
             store,
@@ -143,7 +143,7 @@ fn unavailable(error: wasmtime::Error) -> Error {
     Error::Unavailable(error.to_string())
 }
 
-fn classify(error: &wasmtime::Error, memory_refused: bool) -> Error {
+pub(crate) fn classify(error: &wasmtime::Error, memory_refused: bool) -> Error {
     if matches!(error.downcast_ref::<Trap>(), Some(Trap::OutOfFuel)) {
         Error::Budget(Resource::Fuel)
     } else if memory_refused {

@@ -1,0 +1,119 @@
+use std::{sync::Weak, time::Duration};
+
+use wash_runtime::engine::ctx::SharedCtx;
+use wasmtime::{StoreContextMut, component::LinkerInstance};
+
+use super::{
+    event::Event,
+    room::{Room, cost},
+};
+use crate::state::Core;
+
+pub(crate) const CONNECTIONS: &str = "acloud:service/connections@1.0.0";
+pub(crate) const PART: &str = "acloud:service/part@1.0.0";
+pub(crate) const RUN: &str = "run";
+
+type Store<'a> = StoreContextMut<'a, SharedCtx>;
+
+struct Seated {
+    room: std::sync::Arc<Room>,
+    call_fuel: u64,
+}
+
+fn seated(core: &Weak<Core>, store: &Store<'_>) -> wasmtime::Result<Seated> {
+    let core = core
+        .upgrade()
+        .ok_or_else(|| wasmtime::format_err!("runtime is gone"))?;
+    let room = core
+        .room(&store.data().active_ctx.store_id)
+        .ok_or_else(|| wasmtime::format_err!("only the permanent part holds connections"))?;
+    Ok(Seated {
+        room,
+        call_fuel: core.limits.platform_call_fuel,
+    })
+}
+
+fn paid(
+    core: &Weak<Core>,
+    store: &mut Store<'_>,
+    bytes: usize,
+) -> wasmtime::Result<std::sync::Arc<Room>> {
+    let seated = seated(core, store)?;
+    let price = seated.call_fuel.saturating_add(cost(bytes));
+    let left = store.get_fuel()?.checked_sub(price);
+    store.set_fuel(left.ok_or(wasmtime::Trap::OutOfFuel)?)?;
+    Ok(seated.room)
+}
+
+pub(crate) fn link(
+    linker: &mut LinkerInstance<'_, SharedCtx>,
+    core: &Weak<Core>,
+) -> wasmtime::Result<()> {
+    wait(linker, core)?;
+    let weak = core.clone();
+    linker.func_wrap("receive", move |mut store: Store<'_>, (line,): (u64,)| {
+        paid(&weak, &mut store, 0)?.receive(line);
+        Ok(())
+    })?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "send",
+        move |mut store: Store<'_>, (line, bytes): (u64, Vec<u8>)| {
+            paid(&weak, &mut store, bytes.len())?.send(line, bytes);
+            Ok(())
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "secure",
+        move |mut store: Store<'_>, (line, last): (u64, Vec<u8>)| {
+            paid(&weak, &mut store, last.len())?.secure(line, last);
+            Ok(())
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap("close", move |mut store: Store<'_>, (line,): (u64,)| {
+        paid(&weak, &mut store, 0)?.close(line);
+        Ok(())
+    })?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "listen",
+        move |mut store: Store<'_>, (line, name): (u64, String)| {
+            Ok((paid(&weak, &mut store, name.len())?.listen(line, name),))
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "identified",
+        move |mut store: Store<'_>, (line,): (u64,)| {
+            paid(&weak, &mut store, 0)?.identified(line);
+            Ok(())
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "step",
+        move |mut store: Store<'_>, (name, input): (String, Vec<u8>)| {
+            let room = paid(&weak, &mut store, name.len().saturating_add(input.len()))?;
+            Ok((room.step(name, input),))
+        },
+    )
+}
+
+fn wait(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
+    let weak = core.clone();
+    linker.func_wrap_async(
+        "wait",
+        move |mut store: Store<'_>, (longest,): (Option<u32>,)| {
+            let weak = weak.clone();
+            Box::new(async move {
+                let room = seated(&weak, &store)?.room;
+                let longest = longest.map(|longest| Duration::from_millis(longest.into()));
+                let events: Vec<Event> = room.wait(longest).await;
+                store.set_fuel(room.limits.event_fuel)?;
+                Ok((events,))
+            })
+        },
+    )
+}

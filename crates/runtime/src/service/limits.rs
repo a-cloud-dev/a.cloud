@@ -1,0 +1,65 @@
+use std::time::Duration;
+
+const KIB: usize = 1024;
+pub(super) const CHUNK: usize = 8 * KIB;
+
+#[derive(Clone, Debug)]
+pub struct ServiceLimits {
+    pub max_connections: usize,
+    pub max_unidentified_per_address: usize,
+    pub max_line_out_bytes: usize,
+    pub max_part_in_bytes: usize,
+    pub max_part_held_bytes: usize,
+    pub max_news_waiting: usize,
+    pub max_names_per_connection: usize,
+    pub max_steps_running: usize,
+    pub max_steps_waiting: usize,
+    pub first_data: Duration,
+    pub quiet: Duration,
+    pub write: Duration,
+    pub handshake: Duration,
+    pub event_fuel: u64,
+    pub event_time: Duration,
+    pub first_pause: Duration,
+    pub longest_pause: Duration,
+    pub max_failures: u32,
+    pub steady: Duration,
+}
+
+impl Default for ServiceLimits {
+    fn default() -> Self {
+        Self {
+            max_connections: 2_000,
+            max_unidentified_per_address: 20,
+            max_line_out_bytes: 64 * KIB,
+            max_part_in_bytes: 8 * KIB * KIB,
+            max_part_held_bytes: 16 * KIB * KIB,
+            max_news_waiting: 64,
+            max_names_per_connection: 100,
+            max_steps_running: 16,
+            max_steps_waiting: 2_000,
+            first_data: Duration::from_secs(10),
+            quiet: Duration::from_secs(30 * 60),
+            write: Duration::from_secs(30),
+            handshake: Duration::from_secs(10),
+            event_fuel: 1_000_000_000,
+            event_time: Duration::from_secs(10),
+            first_pause: Duration::from_millis(100),
+            longest_pause: Duration::from_secs(60),
+            max_failures: 10,
+            steady: Duration::from_secs(10 * 60),
+        }
+    }
+}
+
+impl ServiceLimits {
+    pub(super) fn part_in_bytes(&self) -> usize {
+        self.max_part_in_bytes.max(CHUNK)
+    }
+
+    pub(super) fn pause(&self, failures: u32) -> Duration {
+        self.first_pause
+            .saturating_mul(1 << failures.saturating_sub(1).min(16))
+            .min(self.longest_pause)
+    }
+}

@@ -1,0 +1,192 @@
+use std::time::Duration;
+
+use acloud_runtime::{ServiceLimits, ServiceState};
+use tokio::io::AsyncWriteExt;
+
+use super::house::{Client, House, PATIENCE};
+
+const KIB: usize = 1024;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_holds_only_so_many_connections() {
+    let house = House::open(ServiceLimits {
+        max_connections: 2,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut first = house.enter().await;
+    let _second = house.enter().await;
+    let mut third = Client::new(house.dial().await);
+    assert!(third.is_closed_within(PATIENCE).await);
+    first.say("bye").await;
+    assert!(first.is_closed_within(PATIENCE).await);
+    until_connections(&house, 1).await;
+    house.enter().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_holds_few_connections_until_they_say_who_they_are() {
+    let house = House::open(ServiceLimits {
+        max_unidentified_per_address: 2,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut first = house.enter().await;
+    let _second = house.enter().await;
+    let mut refused = Client::new(house.dial().await);
+    assert!(refused.is_closed_within(PATIENCE).await);
+    assert_eq!(first.ask("identified").await, "known");
+    house.enter().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn silence_closes_a_connection() {
+    let house = House::open(ServiceLimits {
+        first_data: Duration::from_millis(300),
+        quiet: Duration::from_millis(1_500),
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut silent = house.enter().await;
+    let mut talking = house.enter().await;
+    assert_eq!(talking.ask("echo here").await, "here");
+    assert!(silent.is_closed_within(Duration::from_millis(1_200)).await);
+    assert!(talking.is_closed_within(PATIENCE).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_encryption_that_never_begins_closes_the_connection() {
+    let house = House::open(ServiceLimits {
+        handshake: Duration::from_millis(300),
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut client = house.enter().await;
+    assert_eq!(client.ask("secure").await, "go");
+    assert!(client.is_closed_within(PATIENCE).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_holds_only_so_many_waiting_bytes() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+    client.say("push 65536").await;
+    client.take(64 * KIB).await;
+    client.say("push 65537").await;
+    assert!(client.is_closed_within(PATIENCE).await);
+    assert_eq!(house.service.state(), ServiceState::Running);
+    assert_eq!(house.enter().await.ask("echo others").await, "others");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_holds_only_so_many_waiting_bytes() {
+    let house = House::open(ServiceLimits {
+        max_line_out_bytes: 8 * KIB * KIB,
+        max_part_held_bytes: 900 * KIB,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut client = house.enter().await;
+    client.say("push 921601").await;
+    assert!(client.is_closed_within(PATIENCE).await);
+    assert_eq!(house.enter().await.ask("echo others").await, "others");
+}
+
+fn wide_open(write: Duration) -> ServiceLimits {
+    ServiceLimits {
+        max_line_out_bytes: 64 * KIB * KIB,
+        max_part_held_bytes: 64 * KIB * KIB,
+        write,
+        ..ServiceLimits::default()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_takes_nothing_is_closed() {
+    let house = House::open(wide_open(Duration::from_millis(300))).await;
+    let mut client = house.enter().await;
+    client.say("push 16000000").await;
+    until_connections(&house, 0).await;
+    assert_eq!(house.service.load().waiting_out, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_cannot_pile_up_small_pieces_for_one_client() {
+    let house = House::open(wide_open(Duration::from_secs(3_600))).await;
+    let mut client = house.enter().await;
+    client.say("pushes 40000").await;
+    until_connections(&house, 0).await;
+    assert_eq!(house.enter().await.ask("echo others").await, "others");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn data_the_part_has_not_taken_is_bounded() {
+    let house = House::open(ServiceLimits {
+        max_part_in_bytes: 8 * KIB,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut others = Vec::new();
+    for _ in 0..6 {
+        others.push(house.enter().await);
+    }
+    let mut busy = house.enter().await;
+    busy.say("rest 1000").await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    for client in &mut others {
+        client.send(&vec![b'a'; 8 * KIB]).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let waiting = house.service.load().waiting_in;
+    assert!(waiting > 0 && waiting <= 8 * KIB, "{waiting}");
+    assert_eq!(busy.hear().await, "rested");
+    for client in &mut others {
+        assert_eq!(client.ask("").await, "what?");
+        assert_eq!(client.ask("echo on").await, "on");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn steps_run_a_few_at_a_time_and_only_so_many_wait() {
+    let house = House::open(ServiceLimits {
+        max_steps_running: 1,
+        max_steps_waiting: 3,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut client = house.enter().await;
+    let begun = std::time::Instant::now();
+    client.send(&b"step slow a\n".repeat(4)).await;
+    assert_eq!(
+        client.hear().await,
+        "refused too many steps are waiting",
+        "the fourth is refused at once"
+    );
+    for _ in 0..3 {
+        assert_eq!(client.hear().await, "step a");
+    }
+    assert!(begun.elapsed() >= Duration::from_millis(900));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_leaves_in_the_middle_leaves_nothing_behind() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+    client.say("give 5000000").await;
+    client.take(1_000).await;
+    let mut stream = client.into_inner();
+    let _gone = stream.shutdown().await;
+    drop(stream);
+    until_connections(&house, 0).await;
+    let load = house.service.load();
+    assert_eq!((load.waiting_in, load.waiting_out), (0, 0));
+}
+
+async fn until_connections(house: &House, wanted: usize) {
+    let settled = tokio::time::timeout(PATIENCE, async {
+        while house.service.load().connections != wanted {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    });
+    assert!(settled.await.is_ok(), "{:?}", house.service.load());
+}

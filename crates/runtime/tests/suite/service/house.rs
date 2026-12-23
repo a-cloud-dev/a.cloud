@@ -1,0 +1,212 @@
+use std::{sync::Arc, time::Duration};
+
+use acloud_runtime::*;
+use async_trait::async_trait;
+use tokio::{
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
+    net::TcpStream,
+};
+use tokio_rustls::{
+    TlsConnector,
+    rustls::{
+        ClientConfig, RootCertStore, ServerConfig, crypto::aws_lc_rs, pki_types::PrivatePkcs8KeyDer,
+    },
+};
+
+use super::guest;
+use crate::world::World;
+
+pub const PATIENCE: Duration = Duration::from_secs(20);
+
+pub struct TestSteps;
+
+#[async_trait]
+impl StepRunner for TestSteps {
+    async fn step(&self, name: &str, input: Vec<u8>) -> std::result::Result<Vec<u8>, String> {
+        match name {
+            "upper" => Ok(input.to_ascii_uppercase()),
+            "slow" => {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                Ok(input)
+            }
+            _ => Err(format!("no step is called {name}")),
+        }
+    }
+}
+
+pub struct TestCertificate {
+    server: Arc<ServerConfig>,
+    pub client: Arc<ClientConfig>,
+}
+
+impl TestCertificate {
+    fn new() -> Self {
+        let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+        let certificate = made.cert.der().clone();
+        let key = PrivatePkcs8KeyDer::from(made.signing_key.serialize_der());
+        let provider = Arc::new(aws_lc_rs::default_provider());
+        let mut roots = RootCertStore::empty();
+        roots.add(certificate.clone()).unwrap();
+        Self {
+            server: Arc::new(
+                ServerConfig::builder_with_provider(provider.clone())
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_no_client_auth()
+                    .with_single_cert(vec![certificate], key.into())
+                    .unwrap(),
+            ),
+            client: Arc::new(
+                ClientConfig::builder_with_provider(provider)
+                    .with_safe_default_protocol_versions()
+                    .unwrap()
+                    .with_root_certificates(roots)
+                    .with_no_client_auth(),
+            ),
+        }
+    }
+}
+
+impl Certificates for TestCertificate {
+    fn current(&self) -> Option<Arc<ServerConfig>> {
+        Some(self.server.clone())
+    }
+}
+
+pub struct House {
+    pub world: Arc<World>,
+    pub service: Service,
+    pub certificate: Arc<TestCertificate>,
+}
+
+fn port(name: &str, is_secure: bool) -> ServicePort {
+    ServicePort {
+        name: name.to_owned(),
+        address: "127.0.0.1:0".parse().unwrap(),
+        is_secure,
+    }
+}
+
+impl House {
+    pub async fn open(limits: ServiceLimits) -> Self {
+        Self::of(guest::part(), limits).await
+    }
+
+    pub async fn of(part: &[u8], limits: ServiceLimits) -> Self {
+        let world = World::default().await;
+        world.prepare("one", &[("shop", part)], &[]).await.unwrap();
+        let certificate = Arc::new(TestCertificate::new());
+        let spec = ServiceSpec {
+            ports: vec![port("plain", false), port("closed", true)],
+            limits,
+            steps: Arc::new(TestSteps),
+            certificates: certificate.clone(),
+        };
+        let service = world
+            .runtime
+            .start_service(&GenerationId::new("one"), &PluginId::new("shop"), spec)
+            .await
+            .unwrap();
+        Self {
+            world,
+            service,
+            certificate,
+        }
+    }
+
+    pub async fn replace(&self, part: &[u8], grace: Duration) -> acloud_runtime::Result<()> {
+        let plugins: &[(&str, &[u8])] = &[("shop", part)];
+        self.world.prepare("two", plugins, &[]).await.unwrap();
+        let next = Replacement {
+            limits: ServiceLimits::default(),
+            steps: Arc::new(TestSteps),
+            grace,
+        };
+        let (generation, plugin) = (GenerationId::new("two"), PluginId::new("shop"));
+        self.world
+            .runtime
+            .replace_service(&self.service, &generation, &plugin, next)
+            .await
+    }
+
+    pub async fn until(&self, what: impl Fn(&ServiceState) -> bool) -> ServiceState {
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let state = self.service.state();
+                if what(&state) {
+                    return state;
+                }
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("the part stays {:?}", self.service.state()))
+    }
+
+    pub async fn dial(&self) -> TcpStream {
+        self.until(|state| *state == ServiceState::Running).await;
+        TcpStream::connect(self.service.addresses()[0])
+            .await
+            .unwrap()
+    }
+
+    pub async fn enter(&self) -> Client<TcpStream> {
+        let mut client = Client::new(self.dial().await);
+        assert_eq!(client.hear().await, "hello 127.0.0.1 on plain");
+        client
+    }
+
+    pub async fn encrypt(&self, plain: TcpStream) -> Client<impl AsyncRead + AsyncWrite + Unpin> {
+        let connector = TlsConnector::from(self.certificate.client.clone());
+        let shaking = connector.connect("localhost".try_into().unwrap(), plain);
+        let secured = tokio::time::timeout(PATIENCE, shaking).await.unwrap();
+        Client::new(secured.unwrap())
+    }
+}
+
+pub struct Client<S>(BufReader<S>);
+
+impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
+    pub fn new(stream: S) -> Self {
+        Self(BufReader::new(stream))
+    }
+
+    pub async fn say(&mut self, text: &str) {
+        self.send(format!("{text}\n").as_bytes()).await;
+    }
+
+    pub async fn send(&mut self, bytes: &[u8]) {
+        self.0.write_all(bytes).await.unwrap();
+        self.0.flush().await.unwrap();
+    }
+
+    pub async fn hear(&mut self) -> String {
+        let mut line = String::new();
+        let heard = tokio::time::timeout(PATIENCE, self.0.read_line(&mut line)).await;
+        heard.expect("nothing was said").unwrap();
+        line.trim_end().to_owned()
+    }
+
+    pub async fn ask(&mut self, text: &str) -> String {
+        self.say(text).await;
+        self.hear().await
+    }
+
+    pub async fn take(&mut self, count: usize) -> Vec<u8> {
+        let mut bytes = vec![0; count];
+        let taken = tokio::time::timeout(PATIENCE, self.0.read_exact(&mut bytes)).await;
+        taken.expect("too few bytes came").unwrap();
+        bytes
+    }
+
+    pub async fn is_closed_within(&mut self, time: Duration) -> bool {
+        let mut rest = Vec::new();
+        tokio::time::timeout(time, self.0.read_to_end(&mut rest))
+            .await
+            .is_ok()
+    }
+
+    pub fn into_inner(self) -> S {
+        self.0.into_inner()
+    }
+}

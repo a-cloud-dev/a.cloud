@@ -1,0 +1,175 @@
+use std::collections::HashMap;
+
+wit_bindgen::generate!({
+    path: ["../../../../crates/runtime/wit", "wit-service"],
+    world: "vendor:scanners/part@1.0.0",
+    generate_all,
+});
+
+use self::acloud::service::connections::{self as server, Event};
+
+const MIB: usize = 1024 * 1024;
+
+#[derive(Default)]
+struct Talk {
+    line: Vec<u8>,
+    is_switching: bool,
+    is_secure: bool,
+    owed: usize,
+}
+
+struct Part;
+
+impl exports::acloud::service::part::Guest for Part {
+    fn run() {
+        assert!(!cfg!(feature = "broken"), "cannot begin");
+        let mut talks: HashMap<u64, Talk> = HashMap::new();
+        let mut steps: HashMap<u64, u64> = HashMap::new();
+        loop {
+            for event in server::wait(None) {
+                handle(event, &mut talks, &mut steps);
+            }
+        }
+    }
+}
+
+fn say(connection: u64, text: &str) {
+    server::send(connection, format!("{text}\n").as_bytes());
+}
+
+fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64, u64>) {
+    match event {
+        Event::Arrived(new) => {
+            talks.insert(new.connection, Talk::default());
+            say(
+                new.connection,
+                &format!("hello {} on {}", new.peer, new.port),
+            );
+            server::receive(new.connection);
+        }
+        Event::Received(chunk) => {
+            if let Some(talk) = talks.get_mut(&chunk.connection) {
+                hear(chunk.connection, talk, &chunk.bytes, steps);
+            }
+        }
+        Event::Sent(connection) => {
+            if let Some(talk) = talks.get_mut(&connection) {
+                owe(connection, talk);
+            }
+        }
+        Event::Secured(connection) => {
+            if let Some(talk) = talks.get_mut(&connection) {
+                talk.is_switching = false;
+                talk.is_secure = true;
+                server::receive(connection);
+            }
+        }
+        Event::Closed(ending) => {
+            talks.remove(&ending.connection);
+        }
+        Event::Told(news) => say(
+            news.connection,
+            &format!("told {} {}", news.name, news.text),
+        ),
+        Event::Missed(connection) => say(connection, "missed"),
+        Event::Answered(outcome) => {
+            if let Some(connection) = steps.remove(&outcome.step) {
+                let answer = match outcome.answer {
+                    Ok(bytes) => format!("step {}", String::from_utf8_lossy(&bytes)),
+                    Err(error) => format!("refused {error}"),
+                };
+                say(connection, &answer);
+            }
+        }
+        Event::Stopping => {}
+    }
+}
+
+fn hear(connection: u64, talk: &mut Talk, bytes: &[u8], steps: &mut HashMap<u64, u64>) {
+    for byte in bytes {
+        if *byte != b'\n' {
+            talk.line.push(*byte);
+            continue;
+        }
+        let line = String::from_utf8_lossy(&std::mem::take(&mut talk.line)).into_owned();
+        obey(connection, talk, &line, steps);
+        if talk.is_switching {
+            return;
+        }
+    }
+    server::receive(connection);
+}
+
+fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u64>) {
+    let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+    let number = || rest.parse::<usize>().unwrap_or(0);
+    match word {
+        "echo" => say(connection, rest),
+        "secret" => say(connection, if talk.is_secure { "yes" } else { "no" }),
+        "secure" => {
+            talk.is_switching = true;
+            server::secure(connection, b"go\n");
+        }
+        "secure-and-rest" => {
+            talk.is_switching = true;
+            server::secure(connection, b"go\n");
+            rest_for(number() as u64);
+        }
+        "receive-and-secure" => {
+            server::receive(connection);
+            rest_for(number() as u64);
+            talk.is_switching = true;
+            server::secure(connection, b"go\n");
+        }
+        "rest" => {
+            rest_for(number() as u64);
+            say(connection, "rested");
+        }
+        "listen" => {
+            let heard = server::listen(connection, rest);
+            say(connection, if heard { "listening" } else { "too many" });
+        }
+        "identified" => {
+            server::identified(connection);
+            say(connection, "known");
+        }
+        "step" => {
+            let (name, input) = rest.split_once(' ').unwrap_or((rest, ""));
+            steps.insert(server::step(name, input.as_bytes()), connection);
+        }
+        "give" => {
+            talk.owed = number();
+            owe(connection, talk);
+        }
+        "push" => server::send(connection, &vec![b'x'; number()]),
+        "pushes" => (0..number()).for_each(|_| server::send(connection, &[b'x'; 1024])),
+        "loop" => loop {
+            std::hint::black_box(connection);
+        },
+        "version" => say(connection, "one"),
+        "eat" => {
+            let mut kept = Vec::new();
+            loop {
+                kept.push(vec![1u8; MIB]);
+                std::hint::black_box(&kept);
+            }
+        }
+        "die" => panic!("told to die"),
+        "bye" => server::close(connection),
+        _ => say(connection, "what?"),
+    }
+}
+
+fn rest_for(milliseconds: u64) {
+    wasip2::clocks::monotonic_clock::subscribe_duration(milliseconds * 1_000_000).block();
+}
+
+fn owe(connection: u64, talk: &mut Talk) {
+    let now = talk.owed.min(32 * 1024);
+    talk.owed -= now;
+    if now > 0 {
+        server::send(connection, &vec![b'y'; now]);
+    }
+}
+
+export!(Part);

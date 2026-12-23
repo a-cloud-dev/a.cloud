@@ -18,6 +18,7 @@ mod platform;
 mod pool;
 mod recording;
 mod runtime;
+mod service;
 mod shape;
 mod state;
 mod typed;
@@ -37,6 +38,10 @@ pub use platform::{
     PlatformSession, WitError,
 };
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
+pub use service::{
+    Certificates, Replacement, Service, ServiceLimits, ServiceLoad, ServicePort, ServiceSpec,
+    ServiceState, StepRunner,
+};
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};
 pub use wasmtime::component::{Val, types::Type};

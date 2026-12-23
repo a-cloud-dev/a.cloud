@@ -23,8 +23,9 @@ use crate::{
     limits::Limits,
     load::Loader,
     platform::PlatformProvider,
-    pool::{Lease, Pool, Probe},
+    pool::{Lease, Loaded, Pool, Probe},
     recording::Recording,
+    service::{PART, Replacement, Service, ServiceSpec},
     shape::incompatible,
     state::Core,
     types::{Caller, Digest, GenerationId, PluginId},
@@ -262,6 +263,42 @@ impl Runtime {
             results,
             fuel_used: recording.fuel_used,
         })
+    }
+
+    pub async fn start_service(
+        &self,
+        generation: &GenerationId,
+        plugin: &PluginId,
+        spec: ServiceSpec,
+    ) -> Result<Service> {
+        let loaded = self.part(generation, plugin)?;
+        Service::start(self.core.clone(), loaded, spec).await
+    }
+
+    pub async fn replace_service(
+        &self,
+        service: &Service,
+        generation: &GenerationId,
+        plugin: &PluginId,
+        next: Replacement,
+    ) -> Result<()> {
+        let loaded = self.part(generation, plugin)?;
+        service.replace(loaded, next).await
+    }
+
+    fn part(&self, generation: &GenerationId, plugin: &PluginId) -> Result<Arc<Loaded>> {
+        let admitted = self.admit(generation)?;
+        let member = admitted
+            .data
+            .members
+            .get(plugin)
+            .ok_or_else(|| Error::Unavailable(format!("{plugin} is not active")))?;
+        member
+            .loaded
+            .shape
+            .export(PART)
+            .ok_or_else(|| incompatible(format!("{plugin} has no permanent part")))?;
+        Ok(member.loaded.clone())
     }
 
     pub async fn retire(&self, generation: &GenerationId) -> Result<()> {

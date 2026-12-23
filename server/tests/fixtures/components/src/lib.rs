@@ -22,3 +22,5 @@ mod tools;
 mod keeper;
 #[cfg(feature = "relay")]
 mod relay;
+#[cfg(feature = "service")]
+mod service;

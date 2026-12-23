@@ -21,6 +21,7 @@ use crate::{
     error::{Error, Result},
     limits::Limits,
     platform::{self, PlatformInterface, PlatformProvider},
+    service::CONNECTIONS,
     shape::{ComponentShape, InterfaceKind, incompatible},
 };
 
@@ -122,6 +123,10 @@ fn served(imports: &[String], offered: &[PlatformInterface]) -> Result<Vec<Strin
             }
             InterfaceKind::Platform => Some(Err(incompatible(format!(
                 "{name}: the platform does not offer this interface"
+            )))),
+            InterfaceKind::Service if name == CONNECTIONS => Some(Ok(name.clone())),
+            InterfaceKind::Service => Some(Err(incompatible(format!(
+                "{name}: this server does not offer this interface"
             )))),
             InterfaceKind::Business if name.contains(':') && name.contains('@') => {
                 Some(Ok(name.clone()))

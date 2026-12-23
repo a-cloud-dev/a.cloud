@@ -1,0 +1,55 @@
+package acloud:service@1.0.0;
+
+interface connections {
+    record arrival {
+        connection: u64,
+        port: string,
+        peer: string,
+    }
+
+    record chunk {
+        connection: u64,
+        bytes: list<u8>,
+    }
+
+    record ending {
+        connection: u64,
+        reason: string,
+    }
+
+    record news {
+        connection: u64,
+        name: string,
+        text: string,
+    }
+
+    record outcome {
+        step: u64,
+        answer: result<list<u8>, string>,
+    }
+
+    variant event {
+        arrived(arrival),
+        received(chunk),
+        sent(u64),
+        secured(u64),
+        closed(ending),
+        told(news),
+        missed(u64),
+        answered(outcome),
+        stopping,
+    }
+
+    wait: func(milliseconds: option<u32>) -> list<event>;
+    receive: func(connection: u64);
+    send: func(connection: u64, bytes: list<u8>);
+    secure: func(connection: u64, last: list<u8>);
+    close: func(connection: u64);
+    listen: func(connection: u64, name: string) -> bool;
+    identified: func(connection: u64);
+    step: func(name: string, input: list<u8>) -> u64;
+}
+
+interface part {
+    run: func();
+}

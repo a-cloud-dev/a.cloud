@@ -12,7 +12,8 @@ async-trait = "0.1"
 blake3.workspace = true
 bytes.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-util = { workspace = true, features = ["rt"] }
 wash-runtime = { version = "=2.14.0", default-features = false }
 wasmparser = "=0.254.2"
@@ -21,6 +22,7 @@ wasmtime = { version = "=48.0.12", default-features = false, features = ["compon
 wasmtime-wasi = { version = "=48.0.12", default-features = false, features = ["p2"] }
 
 [dev-dependencies]
+rcgen = "0.14"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tokio-util.workspace = true
 wat = "1"

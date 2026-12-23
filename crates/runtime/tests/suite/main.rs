@@ -31,6 +31,8 @@ mod platform;
 #[cfg(test)]
 mod reuse;
 #[cfg(test)]
+mod service;
+#[cfg(test)]
 mod shapes;
 #[cfg(test)]
 mod typed_failures;
