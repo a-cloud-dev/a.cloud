@@ -1,7 +1,7 @@
 use super::others::Watcher;
 use super::{Resource, unavailable};
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult};
-use crate::iam::plugin::{PluginRules, declared_kinds};
+use crate::iam::plugin::{LiveRights, PluginRules, declared_kinds};
 
 const FILE: &str = "file";
 
@@ -26,9 +26,25 @@ impl Capabilities {
             .into_iter()
             .find(|found| found.kind == kind)
             .and_then(|found| found.live);
-        let Some(live) = live else {
-            return Ok(RoomRights::default());
-        };
+        match live {
+            None => Ok(RoomRights::default()),
+            Some(LiveRights::Word(_)) => match self.live_guard(watcher, kind, id).await? {
+                Some(guard) => self.guarded_rights(watcher, &guard).await,
+                None => Ok(RoomRights::default()),
+            },
+            Some(LiveRights::Shares { read, write }) => {
+                self.shared_room_rights(watcher, (kind, id), (&read, &write))
+                    .await
+            }
+        }
+    }
+
+    async fn shared_room_rights(
+        &self,
+        watcher: Watcher<'_>,
+        (kind, id): (&str, &str),
+        (read, write): (&str, &str),
+    ) -> CapabilityResult<RoomRights> {
         let resource = Resource {
             owner: watcher.plugin.to_owned(),
             kind: kind.to_owned(),
@@ -43,10 +59,10 @@ impl Capabilities {
                 .iter()
                 .any(|person| person.may(&rules, &resource, action))
         };
-        let write = may(&live.write);
+        let writes = may(write);
         Ok(RoomRights {
-            read: write || may(&live.read),
-            write,
+            read: writes || may(read),
+            write: writes,
         })
     }
 
