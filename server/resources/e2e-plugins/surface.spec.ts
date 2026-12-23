@@ -1,8 +1,14 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from '@playwright/test'
 import { startSink, type Sink } from './servers.ts'
 import { enter, requestLog } from './shell.ts'
 
 let sink: Sink
+
+async function text(download: Download): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString()
+}
 
 test.beforeAll(async () => {
   sink = await startSink()
@@ -92,3 +98,58 @@ test('a hostile surface reaches neither the cloud nor the network', async ({ pag
   await page.waitForTimeout(1000)
   expect(sink.hits.filter((hit) => hit !== 'tcp connection')).toEqual([])
 })
+
+test('the page hands the keyboard over and a click in the surface leads out', async ({ page, context }) => {
+  await context.route('https://elsewhere.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'elsewhere' }))
+  await page.goto('/apps/easel')
+  const inside = drawing(page)
+  const body = inside.getByRole('textbox', { name: 'Body' })
+  await expect(inside.getByRole('heading', { name: 'Editing A letter' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to the drawing' }).click()
+  await expect(body).toBeFocused()
+  await page.keyboard.type('without a click')
+  await expect(body).toHaveText('without a click')
+
+  const [popup] = await Promise.all([context.waitForEvent('page'), inside.getByRole('button', { name: 'Link' }).click()])
+  await popup.waitForLoadState()
+  expect(popup.url()).toBe('https://elsewhere.test/left')
+  expect(await popup.evaluate(() => [window.opener === null, document.referrer])).toEqual([true, ''])
+  await popup.close()
+
+  const [download] = await Promise.all([page.waitForEvent('download'), inside.getByRole('button', { name: 'Save' }).click()])
+  expect(await text(download)).toBe('a sample letter')
+
+  await page.waitForTimeout(6000)
+  await page.getByRole('button', { name: 'Tempt the drawing' }).click()
+  await expect(page.getByText(/^refused "only right after/)).toBeVisible()
+  await expect(page.getByText('held "nothing"')).toBeVisible()
+  expect(context.pages()).toHaveLength(1)
+})
+
+for (const size of [{ width: 1440, height: 900 }, { width: 375, height: 740 }]) {
+  test(`a page that is one surface fills the window at ${size.width}`, async ({ page }, info) => {
+    await page.setViewportSize(size)
+    await page.goto('/apps/easel/whole')
+    const inside = drawing(page)
+    await expect(inside.getByRole('textbox', { name: 'Body' })).toBeFocused()
+    await expect(page.getByText('Whole drawing')).toHaveCount(0)
+    const frame = await page.locator('iframe[title="Drawing"]').boundingBox()
+    const below = await page.evaluate(() => {
+      const bar = [...document.querySelectorAll('nav')].map((one) => one.getBoundingClientRect()).find((box) => box.height > 0 && box.width === innerWidth && box.bottom === innerHeight)
+      return bar ? bar.top : innerHeight
+    })
+    expect(Math.round((frame?.y ?? 0) + (frame?.height ?? 0))).toBe(Math.round(below))
+    expect(frame?.width).toBeGreaterThan(size.width - 300)
+    expect(await page.evaluate(() => document.scrollingElement?.scrollHeight)).toBe(size.height)
+    const tall = async () => (await page.locator('iframe[title="Drawing"]').boundingBox())?.height ?? 0
+    const before = await tall()
+    await page.setViewportSize({ width: size.width, height: size.height + 200 })
+    await expect.poll(tall).toBe(before + 200)
+    await page.setViewportSize(size)
+    await page.screenshot({ path: `test-results/surface-whole-${size.width}-${info.project.name}.png` })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(() => inside.locator('html').evaluate((root) => root.classList.contains('dark'))).toBe(true)
+    await page.screenshot({ path: `test-results/surface-whole-${size.width}-dark-${info.project.name}.png` })
+  })
+}

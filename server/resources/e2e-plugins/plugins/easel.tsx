@@ -9,6 +9,15 @@ function Easel({ surface, sink, core }: Props) {
   return (
     <Page title="Easel">
       <Button onPress={() => handle.send('greet', { greeting: 'from the page' })}>Greet the surface</Button>
+      <Button onPress={handle.focus}>Back to the drawing</Button>
+      <Button
+        onPress={() => {
+          handle.focus()
+          handle.send('tempt', {})
+        }}
+      >
+        Tempt the drawing
+      </Button>
       <Surface
         name={surface}
         label="Drawing"
@@ -24,4 +33,12 @@ function Easel({ surface, sink, core }: Props) {
   )
 }
 
-definePlugin({ views: { Easel } })
+function Whole({ surface, sink, core }: Props) {
+  return (
+    <Page title="Whole drawing">
+      <Surface name={surface} label="Drawing" height="fill" autoFocus data={{ title: 'A letter', sink, core }} files={{ sample: 'sample' }} />
+    </Page>
+  )
+}
+
+definePlugin({ views: { Easel, Whole } })

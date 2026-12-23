@@ -15,6 +15,7 @@ import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
+import { surfaceReach } from './surfaceReach.ts'
 import { fileAddress, type Session } from './session.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'Surface'> }
@@ -24,33 +25,52 @@ const current = (session: Session, id: number) => {
   return node?.type === 'Surface' ? node.props : undefined
 }
 
-function handlers(session: Session, id: number, fail: (reason: string) => void, started: number, rooms: ReturnType<typeof surfaceRooms>): SurfaceHandlers {
+type Wiring = {
+  session: Session
+  id: number
+  fail: (reason: string) => void
+  started: number
+  rooms: ReturnType<typeof surfaceRooms>
+  reach: ReturnType<typeof surfaceReach>
+}
+
+function fileOf(session: Session, id: number, name: string): string {
+  const files = current(session, id)?.files ?? {}
+  const url = Object.hasOwn(files, name) ? fileAddress(session.pageFiles(), files[name]) : undefined
+  if (url === undefined) throw new Error(`the element names no file ${name}`)
+  return url
+}
+
+function handlers({ session, id, fail, started, rooms, reach }: Wiring): SurfaceHandlers {
   return {
+    open: reach.open,
+    download: reach.download,
     live: rooms.act,
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
     shortcut: runGlobalKey,
-    read: async (name) => {
-      const files = current(session, id)?.files ?? {}
-      const url = Object.hasOwn(files, name) ? fileAddress(session.pageFiles(), files[name]) : undefined
-      if (url === undefined) throw new Error(`the element names no file ${name}`)
-      return new Uint8Array(await getBytes(url)).buffer
-    },
+    read: async (name) => new Uint8Array(await getBytes(fileOf(session, id, name))).buffer,
     upload: (name, blob) => uploadForPlugin(session.plugin.id, new File([blob], name, { type: blob.type }), () => undefined),
-    painted: () => void performance.measure(`surface:${current(session, id)?.name}`, { start: started }),
+    painted: () => {
+      performance.measure(`surface:${current(session, id)?.name}`, { start: started })
+      if (current(session, id)?.autoFocus) reach.focus()
+    },
     fail,
   }
 }
 
 function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: string) => void }) {
   const host = useRef<SurfaceHost | null>(null)
+  const shown = useRef<HTMLIFrameElement | null>(null)
   const release = useRef<(() => void)[]>([])
   const [started] = useState(() => performance.now())
   const names = Object.keys(props.files ?? {}).join('\n')
   const filled = use(Filled)
 
-  const open = (frame: Window) => {
+  const open = (frame: Window, element: HTMLIFrameElement) => {
+    shown.current = element
+    const reach = surfaceReach({ frame: () => shown.current, focused: () => host.current?.focus(), fileUrl: (name) => fileOf(session, id, name) })
     const closed = new AbortController()
     release.current.push(() => closed.abort())
     void surfaceFonts().then((fonts) => {
@@ -59,9 +79,9 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
       const files = Object.keys(current(session, id)?.files ?? {})
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
       release.current.push(rooms.leaveAll)
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers(session, id, fail, started, rooms))
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach }))
       host.current = opened
-      release.current.push(session.surface(id, opened.message), watchSurfaceTheme(opened.theme), opened.close)
+      release.current.push(session.surface(id, opened.message, reach.focus), watchSurfaceTheme(opened.theme), opened.close)
     })
   }
 
@@ -77,8 +97,8 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
     <SurfaceFrame
       src={`/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`}
       title={props.label}
-      height={props.height}
-      fill={filled && props.height === undefined}
+      height={props.height === 'fill' ? undefined : props.height}
+      fill={filled && (props.height === undefined || props.height === 'fill')}
       onOpen={open}
       onLeave={() => fail('the surface left its page')}
     />
