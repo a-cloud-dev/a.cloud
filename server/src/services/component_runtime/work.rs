@@ -1,9 +1,11 @@
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{Claim, Delivery, Work};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_runtime::{Budget, Call, Caller, Identity, PluginId, Scope, TenantId, Val, Zone};
+use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
 use super::engine::Engine;
@@ -85,6 +87,13 @@ fn outcome(results: &[Val]) -> Result<Option<Val>, String> {
     }
 }
 
+async fn contained<T>(work: impl Future<Output = T>) -> Result<T, String> {
+    AssertUnwindSafe(work)
+        .catch_unwind()
+        .await
+        .map_err(|_| "the work panicked".to_owned())
+}
+
 impl Engine {
     async fn run_handler(&self, lease: &Lease, delivery: &Delivery) -> Result<Option<Val>, String> {
         let (interface, function, args) = argument(delivery);
@@ -136,11 +145,18 @@ impl Engine {
         }
     }
 
-    async fn deliver(&self, delivery: &Delivery) -> Result<(), RuntimeFailure> {
+    async fn attempt(&self, delivery: &Delivery) -> Result<Result<(), String>, RuntimeFailure> {
         let lease = self.current_lease().await?;
-        let capabilities = &self.services.capabilities;
-        let outcome = match self.run_handler(&lease, delivery).await {
+        Ok(match self.run_handler(&lease, delivery).await {
             Ok(found) => self.settle(delivery, found).await,
+            Err(reason) => Err(reason),
+        })
+    }
+
+    async fn deliver(&self, delivery: &Delivery) -> Result<(), RuntimeFailure> {
+        let capabilities = &self.services.capabilities;
+        let outcome = match contained(self.attempt(delivery)).await {
+            Ok(attempted) => attempted?,
             Err(reason) => Err(reason),
         };
         match outcome {
@@ -194,12 +210,23 @@ impl Engine {
         }
     }
 
+    async fn deliver_contained(&self, delivery: &Delivery) {
+        let failed = match contained(self.deliver(delivery)).await {
+            Ok(Ok(())) => return,
+            Ok(Err(error)) => error.to_string(),
+            Err(reason) => reason,
+        };
+        tracing::error!(
+            error = failed,
+            plugin = delivery.plugin,
+            "cannot deliver work"
+        );
+    }
+
     async fn work_slot(self: Arc<Self>, first: Delivery) {
         let mut next = Some(first);
         while let Some(delivery) = next {
-            if let Err(error) = self.deliver(&delivery).await {
-                tracing::error!(%error, plugin = delivery.plugin, "cannot deliver work");
-            }
+            self.deliver_contained(&delivery).await;
             self.release(&delivery.plugin).await;
             next = self.claim_one().await.unwrap_or_else(|error| {
                 tracing::error!(%error, "cannot claim work");
@@ -219,8 +246,22 @@ impl Flight {
             .prepare_work(DEFAULT_COMPONENT_SCOPE, now_micros())
             .await?;
         while let Some(delivery) = engine.claim_one().await? {
-            engine.retiring.spawn(engine.clone().work_slot(delivery));
+            let slot = engine.clone().work_slot(delivery);
+            laravel::task::spawn(engine.retiring.track_future(slot));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::contained;
+
+    #[tokio::test]
+    async fn a_panic_becomes_a_reason_and_the_caller_goes_on() {
+        let failed: Result<(), String> = contained(async { panic!("lost") }).await;
+
+        assert_eq!(failed, Err("the work panicked".to_owned()));
+        assert_eq!(contained(async { 7 }).await, Ok(7));
     }
 }
