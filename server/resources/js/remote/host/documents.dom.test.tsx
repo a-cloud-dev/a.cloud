@@ -79,6 +79,35 @@ describe('a tree of pages', () => {
   })
 })
 
+describe('the page that is open', () => {
+  const at = (current: string): WireNode => [2, 'Tree', { label: 'Pages', nodes: [...pages, { key: 'log', parent: 'home', title: 'Log' }], current }, [], []]
+
+  test('its way opens every time the current page changes, also after it was closed', async () => {
+    const { update } = await draw([at('plan')])
+    await click(item('Home')?.querySelector('button[aria-label="Collapse"]'))
+    expect(item('Log')).toBeNull()
+
+    await update(at('log'))
+
+    expect(item('Log')?.getAttribute('aria-current')).toBe('page')
+  })
+
+  test('comes into view in the side column, and leaves a page where it is', async () => {
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const column = document.createElement('aside')
+    document.body.append(column)
+    const { container, update } = await draw([at('notes')])
+    expect(seen).not.toHaveBeenCalled()
+    column.append(container)
+
+    await update(at('plan'))
+
+    expect(seen.mock.contexts).toEqual([item('Plan')])
+    seen.mockRestore()
+    column.remove()
+  })
+})
+
 describe('the width of a page', () => {
   const page = (width?: string): WireNode[] => [
     [2, 'Stack', {}, [], [3]],

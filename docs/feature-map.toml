@@ -2421,3 +2421,17 @@ tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_ve
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.pages.tree-current"
+area = "plugins"
+title = "The page tree of an app opens the way to the open page and brings its row into view in the side column"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/documents.dom.test.tsx::its way opens every time the current page changes, also after it was closed",
+  "server/resources/js/remote/host/documents.dom.test.tsx::comes into view in the side column, and leaves a page where it is",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page tree"

@@ -5,6 +5,7 @@ import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
 import { useLoadOnChange } from '../hooks/useLoadOnChange'
+import { useRevealBeside } from '../hooks/useRevealBeside'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
 
@@ -51,6 +52,7 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
 export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
+  const beside = useRevealBeside<HTMLDivElement>(isCurrent)
   useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
     if (row.isWaiting) onLoad?.(node.key)
   })
@@ -68,7 +70,10 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   const faceClass = 'flex h-full min-w-0 flex-1 items-center gap-1 text-inherit no-underline outline-none'
   return (
     <div
-      ref={(element) => register(node.key, element)}
+      ref={(element) => {
+        beside.current = element
+        return register(node.key, element)
+      }}
       role="treeitem"
       data-tree-key={node.key}
       {...touch}
