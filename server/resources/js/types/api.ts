@@ -84,6 +84,8 @@ export type AiVisualKind = "chart" | "table" | "diagram" | "kpi_grid";
 
 export type ApiError = { code: string, message: string, field: string | null, };
 
+export type AppEntry = { id: string, name: string, icon: string, href: string, };
+
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
@@ -270,7 +272,7 @@ export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, }
 
 export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
-export type InstalledApp = { id: string, name: string, logo: string | null, };
+export type InstalledApp = { id: string, name: string, logo: string | null, apps: Array<AppEntry>, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, };
 
@@ -360,7 +362,7 @@ export type OpenFileRequest = { app: string, always: boolean, };
 
 export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
 
-export type OpenerCreate = { extension: string, names: { [key in string]: string }, };
+export type OpenerCreate = { extension: string, names: { [key in string]: string }, icon: string | null, };
 
 export type OpenerDefaultRequest = { extension: string, app: string | null, };
 

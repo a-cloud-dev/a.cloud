@@ -25,7 +25,7 @@ Open, edit and save work with what exists:
 | 5 | Fonts | host, every surface | M |
 | 6 | Larger uploads for PDF | host, one limit | S |
 | 7 | Print and export as PDF | plugin; a test decides about print | S |
-| 8 | Several apps in one plugin | host, manifest | M |
+| 8 | Several apps in one plugin | host, manifest | done |
 | 9 | Working together | host channel, merging in the plugin | L, later |
 | 10 | OCR and converters | plugin in the browser first; heavy jobs later | L, later |
 | 11 | Certificate signatures | host | L, later |
@@ -96,7 +96,7 @@ Files that nobody opened keep their icon. Later, if wanted: the render child tak
 
 ### 8. Apps in one plugin
 
-`[[apps]] id, names, icon, path` in the manifest: each gets its own entry in the launcher, the New menu and search. One install, one set of rights. Without it, Documents, Sheets and Slides are one entry with a navigation.
+`[[apps]] id, names, icon, path` in the manifest: each gets its own entry in the launcher, the New menu and search. One install, one set of rights. See `pages.md`.
 
 ### 9. Working together (after the first version)
 

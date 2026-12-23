@@ -54,3 +54,5 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   comment: MessageSquareIcon,
   phone: PhoneIcon,
 }
+
+export const pluginGlyph = (name: string): LucideIcon | undefined => Object.entries(PLUGIN_ICON_GLYPHS).find(([known]) => known === name)?.[1]
