@@ -30,7 +30,7 @@ export type ScheduleLane = {
 
 export type ScheduleWorkHours = { startMinute: number; endMinute: number; weekdays: readonly number[] }
 
-export type ScheduleAnchor = { x: number; y: number; side?: 'left' | 'right' }
+export type ScheduleAnchor = { x: number; y: number; side?: 'left' | 'right' | 'bottom' }
 
 export type ScheduleChange = { kind: 'move' | 'resize'; copy: boolean }
 

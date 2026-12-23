@@ -85,6 +85,7 @@ describe('the card beside an entry', () => {
     expect(dialog()).toBeNull()
 
     await press(entry(view.container), 'Enter')
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)))
     expect(dialog()?.textContent).toContain('Berth card')
 
     await press(dialog(), 'Escape')

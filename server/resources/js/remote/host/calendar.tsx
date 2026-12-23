@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useLocale, useT } from '@/i18n'
-import { focusEntry } from '@/ui/hooks/beside'
+import { focusEntry, withRoom } from '@/ui/hooks/beside'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/shadcn/utils'
 import { later } from '@/ui/timers'
@@ -57,6 +57,7 @@ export default function RemoteCalendar({ session, id, props, events, filled, car
   const [stepped, setStepped] = useState<string | null>(null)
   const [opened, setOpened] = useState<{ at: ScheduleAnchor; entry?: string } | null>(null)
   const date = listens('date') ? asked : (stepped ?? props.date)
+  const showAt = (at: ScheduleAnchor, entry?: string) => later(() => setOpened({ at: withRoom(at), entry }), 0)
   const putAway = () => {
     const back = opened?.entry
     if (back) later(() => focusEntry(back), 0)
@@ -97,7 +98,7 @@ export default function RemoteCalendar({ session, id, props, events, filled, car
         onOpen={
           listens('open')
             ? (entry, at) => {
-                setOpened({ at, entry })
+                showAt(at, entry)
                 session.emit(id, 'open', entry)
               }
             : undefined
@@ -105,7 +106,7 @@ export default function RemoteCalendar({ session, id, props, events, filled, car
         onCreate={
           listens('create')
             ? (span, at) => {
-                setOpened({ at })
+                showAt(at)
                 session.emit(id, 'create', span)
               }
             : undefined
