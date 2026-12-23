@@ -65,6 +65,8 @@ pub mod plugin_drive;
 pub mod plugin_files;
 pub mod plugin_pages;
 pub mod plugin_realm;
+pub mod plugin_surface;
+pub mod plugin_watch;
 pub mod profile;
 pub mod public_files;
 pub mod public_shares;

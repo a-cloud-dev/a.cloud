@@ -3,6 +3,7 @@
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
 "POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app" }
+"GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
 "POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app" }
 "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}" = { returns = "a file a page of this app shows to this viewer, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}" = { returns = "a Drive file a page of this app shows to this viewer: chosen for the app, readable by the viewer, newest content, Range supported, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
@@ -182,6 +183,8 @@ instance = "InstanceInfo"
 "DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /plugin-realm" = { returns = "the sandboxed document a plugin page runs in", access = "public" }
+"GET /plugin-surface/{plugin}/{digest}/{surface}" = { returns = "the sandboxed document a surface of a plugin draws in, with the policy that ties it to the assets of one version", access = "public", caller = "the frame of a Surface element" }
+"GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}" = { returns = "one file from the assets folder of an installed version, immutable", access = "public", caller = "the sandboxed frame of a surface, which sends no cookie" }
 "POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything", access = "admin" }
 "POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored", access = "admin" }
 "POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest" }

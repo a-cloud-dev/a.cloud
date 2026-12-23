@@ -28,6 +28,7 @@ pub(crate) struct AppInstall {
     pub(crate) connections: Vec<ComponentEdge>,
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
     pub(crate) page: Option<ComponentPage>,
+    pub(crate) page_files: Vec<Bytes>,
     pub(crate) subscriptions: Option<Vec<ComponentSubscription>>,
     pub(crate) expected_revision: i64,
     pub(crate) turn_on: bool,
@@ -157,7 +158,7 @@ impl Engine {
     async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
         let code = app.unstored();
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
-        for bytes in code.into_iter().chain(artwork) {
+        for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
             self.cloud.blobs.store(stream::iter([chunk]), None).await?;
         }

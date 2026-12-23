@@ -1,0 +1,44 @@
+import { label } from './label.js'
+
+export default async function editor(surface) {
+  const heading = document.createElement('h1')
+  heading.textContent = label(surface.data.title)
+  const page = document.createElement('div')
+  page.contentEditable = 'true'
+  page.setAttribute('role', 'textbox')
+  page.setAttribute('aria-label', 'Body')
+  page.style.cssText = 'min-height:8rem;border:1px solid var(--border);padding:8px;background:var(--card)'
+  const canvas = document.createElement('canvas')
+  canvas.width = 600
+  canvas.height = 80
+  const context = canvas.getContext('2d')
+  const delays = []
+  const draw = () => {
+    context.clearRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = surface.theme.tokens.foreground
+    context.font = '20px Inter'
+    context.fillText(page.textContent, 8, 40)
+  }
+  page.addEventListener('keydown', (event) => {
+    const pressed = event.timeStamp
+    requestAnimationFrame(() => requestAnimationFrame(() => delays.push(performance.now() - pressed)))
+  })
+  page.addEventListener('input', draw)
+  const button = (name, run) => {
+    const element = document.createElement('button')
+    element.textContent = name
+    element.onclick = () => Promise.resolve(run()).catch((error) => surface.send('failed', String(error)))
+    return element
+  }
+  document.body.append(
+    heading,
+    page,
+    canvas,
+    button('Say', () => surface.send('said', page.textContent)),
+    button('Read', async () => surface.send('read', new TextDecoder().decode(await surface.read('sample')))),
+    button('Store', async () => surface.send('stored', await surface.upload('note.png', new Blob(['drawn'], { type: 'image/png' })))),
+    button('Delays', () => surface.send('delays', delays.map((delay) => Math.round(delay * 10) / 10))),
+  )
+  surface.onMessage(({ type, data }) => (heading.textContent = `${type}: ${data.greeting}`))
+  surface.onTheme(draw)
+}

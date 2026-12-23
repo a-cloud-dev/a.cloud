@@ -1,5 +1,8 @@
+use acloud_core::capabilities::{LiveSubject, Watcher};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
-use acloud_runtime::{Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, PluginId};
+use acloud_runtime::{
+    Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
+};
 use tokio_util::sync::CancellationToken;
 
 use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
@@ -96,6 +99,36 @@ impl Flight {
             .component_bundle(plugin, &digest, bundle_digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)
+    }
+
+    pub(crate) async fn may_watch(
+        &self,
+        plugin: &str,
+        caller: &Caller,
+        subjects: &[&LiveSubject],
+    ) -> Result<Vec<bool>, RuntimeFailure> {
+        let lease = self.lease().await?;
+        let engine = self.engine();
+        let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
+        let Identity::User(user) = &caller.identity else {
+            return Ok(vec![false; subjects.len()]);
+        };
+        let watcher = Watcher {
+            tenant: caller.tenant.as_str(),
+            plugin,
+            digest: &digest,
+            user: user.parse().unwrap_or_default(),
+        };
+        let mut allowed = Vec::with_capacity(subjects.len());
+        for subject in subjects {
+            let may = engine
+                .services
+                .capabilities
+                .may_watch(watcher, subject)
+                .await;
+            allowed.push(may.map_err(|_| RuntimeFailure::Stopped)?);
+        }
+        Ok(allowed)
     }
 
     pub(crate) async fn handle_page(

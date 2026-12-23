@@ -158,7 +158,7 @@ const base = {
 }
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'public/**', 'target/**', 'gallery-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'eslint/fixtures/**', 'scripts/*.mjs'] },
+  { ignores: ['node_modules/**', 'resources/e2e-plugins/fixtures/**', 'resources/e2e-plugins/plugins/*.js', 'resources/js/remote/realm/launcher.js', 'resources/js/remote/surface/boot.js', 'resources/js/remote/surface/seal.js', 'resources/e2e-plugins/surface/**', 'public/**', 'target/**', 'gallery-dist/**', 'test-results/**', 'resources/js/types/api.ts', 'resources/js/ui/icons.generated.ts', 'eslint/fixtures/**', 'scripts/*.mjs'] },
   { linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' } },
   ...[js.configs.recommended, ...tseslint.configs.recommended].map((config) => ({ files: ['**/*.{js,mjs,cjs,ts,tsx,mts,cts}'], ...config })),
   {

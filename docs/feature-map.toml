@@ -1958,6 +1958,41 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.surfaces"
+area = "plugins"
+title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
+status = "done"
+endpoints = [
+  "GET /plugin-surface/{plugin}/{digest}/{surface}",
+  "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+]
+tests = [
+  "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
+  "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+  "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
+
+[[feature]]
+id = "plugins.live-reload"
+area = "plugins"
+title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"
+status = "done"
+endpoints = [
+  "GET /apps/{plugin}/watch/{viewer}/{about}",
+]
+tests = [
+  "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
+  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"
