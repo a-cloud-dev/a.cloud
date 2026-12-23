@@ -8,8 +8,7 @@ const NOTES: &str = "notes";
 const INTERFACES: [&str; 4] = ["identity", "authorization", "sql", "config"];
 pub(super) const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
 const SECOND: &str = include_str!("../fixtures/components/sql/0002_done.sql");
-const RENAMED: &str =
-    "ALTER TABLE notes RENAME COLUMN title TO name; ALTER TABLE notes ADD COLUMN title text";
+const RENAMED: &str = include_str!("../fixtures/components/sql/0002_renamed.sql");
 const BROKEN: &str = include_str!("../fixtures/components/sql/broken.sql");
 
 fn sections(extra: &str) -> String {
