@@ -213,15 +213,15 @@ fn migrated(name: &str, sql: &str) -> TempDir {
         (LIST, &list(0, 0)),
         (
             "crates/core/migrations/0001_core.sql",
-            "CREATE TABLE users (id bigint);\nCREATE TABLE agent_calls (id bigint);\n",
+            include_str!("testdata/core.sql"),
         ),
         (
             "crates/core/migrations/0403_sharing_and_scheduling.sql",
-            "CREATE TABLE IF NOT EXISTS dav_inbox (id bigint);\n",
+            include_str!("testdata/sharing.sql"),
         ),
         (
             "crates/core/migrations/0500_mail.sql",
-            "CREATE TABLE mail_messages (id bigint);\n",
+            include_str!("testdata/mail.sql"),
         ),
         (&format!("crates/core/migrations/{name}"), sql),
     ])
@@ -229,7 +229,7 @@ fn migrated(name: &str, sql: &str) -> TempDir {
 
 #[test]
 fn a_new_migration_may_drop_or_hand_over_a_field() {
-    let sql = "-- mail leaves; it is gone\nDROP TABLE mail_messages CASCADE;\nDELETE FROM users WHERE id IN (SELECT id FROM dav_inbox WHERE 'a;b' = 'c');\nREVOKE ALL ON mail_messages FROM acloud;\nALTER TABLE mail_messages SET SCHEMA mail;\nALTER TABLE mail.mail_messages OWNER TO mail;\n";
+    let sql = include_str!("testdata/leaves.sql");
     passes(&migrated("1200_mail_leaves.sql", sql));
 }
 
@@ -238,20 +238,14 @@ fn a_new_migration_that_adds_to_a_field_fails() {
     for (name, sql) in [
         (
             "1200_more_mail.sql",
-            "CREATE TABLE users_more (id bigint);\n",
+            include_str!("testdata/adds_table.sql"),
         ),
-        ("1200_more.sql", "CREATE TABLE chat_polls (id bigint);\n"),
+        ("1200_more.sql", include_str!("testdata/adds_chat.sql")),
+        ("1200_more.sql", include_str!("testdata/adds_column.sql")),
+        ("1200_more.sql", include_str!("testdata/updates.sql")),
         (
             "1200_more.sql",
-            "ALTER TABLE dav_inbox ADD COLUMN x text;\n",
-        ),
-        (
-            "1200_more.sql",
-            "DROP INDEX a;\nUPDATE mail_messages SET id = 1;\n",
-        ),
-        (
-            "1200_more.sql",
-            "ALTER TABLE mail_messages ADD x int, OWNER TO mail;\n",
+            include_str!("testdata/adds_and_hands_over.sql"),
         ),
     ] {
         one_problem(&migrated(name, sql), "is not in the list");
@@ -260,7 +254,7 @@ fn a_new_migration_that_adds_to_a_field_fails() {
 
 #[test]
 fn a_general_table_that_shares_a_word_stays_general() {
-    let sql = "ALTER TABLE agent_calls ADD COLUMN x text;\nALTER TABLE users ADD COLUMN email_seen boolean;\n";
+    let sql = include_str!("testdata/general.sql");
     passes(&migrated("1200_agents.sql", sql));
 }
 
