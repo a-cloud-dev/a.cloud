@@ -2932,3 +2932,69 @@ tests = ["server/tests/component_http/store_file_actions.rs::a_person_renames_an
 [feature.ui]
 route = "/apps/{plugin}"
 control = "File actions"
+
+[[feature]]
+id = "plugins.pages.notice"
+area = "plugins"
+title = "A card above the page of an app for what asks for an answer, read out and moving nothing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice"
+
+[[feature]]
+id = "plugins.pages.chart-ring"
+area = "plugins"
+title = "A chart on the page of an app as a ring of parts, or as a line in steps"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/ring.dom.test.tsx::a part pressed in the ring or in the list is told"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Chart"
+
+[[feature]]
+id = "plugins.pages.marked-words"
+area = "plugins"
+title = "A row of the page of an app sets off the words of a search"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/marked.dom.test.tsx::a row sets off the words of a search in its title and description"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.pages.rows-and-heads"
+area = "plugins"
+title = "Rows of an app are ticked, chips tinted, a button copies an address and a panel has buttons in its head"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/asked.dom.test.tsx::a row is ticked and told, apart from pressing it"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "documents.checklist-keyboard"
+area = "documents"
+title = "A reader who may tick a checklist does so with the keyboard"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/RichText/engine/clicks.dom.test.tsx::a reader who may tick has a real checkbox for the keyboard, which tells the new text"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.surface.avatar"
+area = "plugins"
+title = "A surface of an app draws people as the pages do"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/surfaceAvatar.test.ts::has the initials and the colour of the pages: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"

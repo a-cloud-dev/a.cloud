@@ -19,6 +19,7 @@ export default function RemoteChart({ props, onPress }: Props) {
     days: days?.map((day) => day.getTime() / DAY_MS),
     dayName: (day: number) => short.format(day * DAY_MS),
     notes: props.x.notes,
+    signals: props.x.kind === 'words' ? props.x.signals : undefined,
   }
   return <Chart {...props} x={x} format={(value) => number.format(value)} onPress={onPress} />
 }

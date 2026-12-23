@@ -42,6 +42,7 @@ import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteFileActions } from './fileActions.tsx'
 import { RemoteMailBody } from './lazyParts.ts'
+import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
@@ -216,6 +217,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
     case 'Toast':
       return <RemoteToast session={session} id={id} props={node.props} events={node.events} />
+    case 'Notice':
+      return <RemoteNotice session={session} id={id} props={node.props} events={node.events} />
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':
