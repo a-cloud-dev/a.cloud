@@ -1,9 +1,12 @@
+import type { LucideIcon } from '../Icon'
+
 export type TreeNode = {
   key: string
   parentKey: string | null
   title: string
   hasChildren: boolean
   emoji?: string
+  icon?: LucideIcon
   muted?: boolean
   href?: string
 }

@@ -19,6 +19,7 @@ type Content =
 
 type ItemProps = Content & {
   href?: string
+  download?: boolean
   onClick?: () => void
   trailing?: ReactNode
   actions?: ReactNode
@@ -45,7 +46,7 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
 }
 
 export function Item(props: ItemProps) {
-  const { href, onClick, trailing, actions, below, unread, selected, className } = props
+  const { href, download, onClick, trailing, actions, below, unread, selected, className } = props
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} />
   const pressable = href !== undefined || onClick !== undefined
   const classes = cn('flex min-h-row min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm text-foreground', pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
@@ -53,6 +54,10 @@ export function Item(props: ItemProps) {
     <button type="button" aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
     </button>
+  ) : href !== undefined && download ? (
+    <a href={href} download className={classes}>
+      {inner}
+    </a>
   ) : href !== undefined ? (
     <Link href={href} aria-current={selected ? 'true' : undefined} className={classes}>
       {inner}

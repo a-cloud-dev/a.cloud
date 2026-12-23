@@ -133,6 +133,8 @@
   --text-lg--line-height: 1.5rem;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.25rem;
   --radius-*: initial;
   --radius-sm: 4px;
   --radius-md: 6px;
