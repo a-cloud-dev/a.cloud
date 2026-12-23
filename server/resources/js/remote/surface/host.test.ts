@@ -38,6 +38,15 @@ describe('a surface host', () => {
     expect(handlers.fail).not.toHaveBeenCalled()
   })
 
+  test('passes on bytes a surface made for the device', async () => {
+    const { frame, handlers, replies } = opened()
+
+    frame.postMessage({ t: 'download', id: 1, name: 'plan.pdf', blob: new Blob(['%PDF']) })
+
+    await vi.waitFor(() => expect(replies).toHaveLength(1))
+    expect(handlers.download).toHaveBeenCalledWith('plan.pdf', expect.any(Blob))
+  })
+
   test('gives a surface the shared fonts it asks for', async () => {
     const { frame, handlers, replies } = opened()
 

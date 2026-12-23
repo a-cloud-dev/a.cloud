@@ -63,7 +63,7 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | The keyboard goes into it | `autoFocus`, or `focus()` of `useSurface`; the script hears `onFocus` and focuses its own field | A dialog is open that does not hold it, the person is in a field outside its page, or entered a field after their last click, Enter or shortcut |
 | Height | `height="fill"`: as the only element of a page without `AppHeader` it takes the page, without header, padding or scroll bar; in a filled page it takes the height left; elsewhere the usual height | |
 | `surface.open(address)` | The shell opens `https:`, `mailto:` or `tel:` with `noopener noreferrer`, at most 2000 characters | No click or key press in the surface |
-| `surface.download(name)` | The shell saves one of the `files` the element names | No click or key press in the surface, or a name the element does not give |
+| `surface.download(name, blob?)` | The shell saves one of the `files` the element names, or the bytes of `blob` under `name` | No click or key press in the surface, or without `blob` a name the element does not give |
 
 The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
 

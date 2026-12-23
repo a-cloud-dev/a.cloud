@@ -10,6 +10,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.file.searchFolders': 'Ordner durchsuchen',
   'plugin.file.consent': '{name} bekommt Zugriff auf deine Auswahl. Zurücknehmen kannst du das in deinem Konto unter Dateien in Apps.',
   'plugin.file.allowChanges': 'Auch Änderungen erlauben',
+  'plugin.file.openToChange': 'Öffnen und Änderungen erlauben',
+  'plugin.file.readOnly': 'Nur lesen',
   'plugin.file.none': 'Keine passenden Dateien',
   'plugin.file.noFolders': 'Keine passenden Ordner',
   'plugin.link.copied': 'Link kopiert',

@@ -56,6 +56,7 @@ export default async function editor(surface) {
     button('Delays', () => surface.send('delays', delays.map((delay) => Math.round(delay * 10) / 10))),
     button('Link', () => surface.open('https://elsewhere.test/left')),
     button('Save', () => surface.download('sample')),
+    button('Export', () => surface.download('export.txt', new Blob([page.textContent], { type: 'text/plain' }))),
   )
   const tempt = async () => {
     let port

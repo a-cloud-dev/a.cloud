@@ -8,6 +8,8 @@ export const enCore = {
   'plugin.file.searchFolders': 'Search your folders',
   'plugin.file.consent': '{name} gets access to what you choose. You can take it back under your account, Files in apps.',
   'plugin.file.allowChanges': 'Also allow changes',
+  'plugin.file.openToChange': 'Open and allow changes',
+  'plugin.file.readOnly': 'Only read',
   'plugin.file.none': 'No matching files',
   'plugin.file.noFolders': 'No matching folders',
   'plugin.link.copied': 'Link copied',

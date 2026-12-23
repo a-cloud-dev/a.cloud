@@ -3076,3 +3076,25 @@ tests = ["server/resources/js/apps/launcher.dom.test.tsx::has one launcher entry
 [feature.ui]
 route = "/home"
 control = "App launcher and app row"
+
+[[feature]]
+id = "plugins.surface.save-made"
+area = "plugins"
+title = "A surface of an app saves what it made to the device, right after a click"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/surfaceReach.dom.test.tsx::saves bytes the surface made, under the name it gives, as a plain file"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.pages.file-to-change"
+area = "plugins"
+title = "An app that must change a file asks to open and change it, or to only read it"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/files.dom.test.tsx::a page that needs to change the file asks for it or for reading: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"

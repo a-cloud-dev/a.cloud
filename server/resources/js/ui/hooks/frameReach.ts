@@ -5,6 +5,7 @@ const TYPED = 'input, textarea, select, [contenteditable="true"]'
 const SCOPE = '[role="dialog"], [data-slot="page"]'
 const SETTLING_MS = 250
 const TRIES = 3
+const SAVING_MS = 60_000
 
 let acted = 0
 let moved = 0
@@ -59,3 +60,9 @@ export function openOutside(address: string): void {
 }
 
 export const saveToDevice = (url: string): void => follow(url, (link) => (link.download = ''))
+
+export function saveBytes(bytes: Blob, name: string): void {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+  follow(url, (link) => (link.download = name))
+  later(() => URL.revokeObjectURL(url), SAVING_MS)
+}
