@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use acloud_core::capabilities::{BlobUpload, CapabilityError, CapabilityResult, Uploader};
+use acloud_core::capabilities::{CapabilityError, CapabilityResult, Uploader};
 
 use crate::drive::{MAIN, by, give, own_file};
 use crate::harness::{Env, NOTES};
@@ -14,7 +14,9 @@ fn uploader(env: &Env) -> Uploader<'static> {
 }
 
 async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
-    let mut upload = BlobUpload::start("page.pdf", "application/pdf")?;
+    let mut upload = env
+        .capabilities
+        .start_upload("page.pdf", "application/pdf")?;
     upload.write(text.as_bytes()).await?;
     let stored = env
         .capabilities
