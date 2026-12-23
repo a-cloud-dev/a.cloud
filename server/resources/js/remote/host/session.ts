@@ -12,6 +12,7 @@ import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
+import { unsavedIn } from './kept.ts'
 
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
@@ -278,7 +279,7 @@ const sessions = new Map<string, Session>()
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
-  if (existing && existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) return existing
+  if (existing && ((existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) || unsavedIn(existing.state().tree))) return existing
   existing?.destroy()
   const created = createSession(plugin, load)
   sessions.set(plugin.id, created)

@@ -1,27 +1,40 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
+import type { PendingVisit } from '@inertiajs/core'
 
-export function useCloseOnLeave(source: object, close: () => void): void {
-  const closed = useEffectEvent(close)
-  useEffect(() => () => closed(), [source])
+export function useWhileShown(source: object, shown: () => void, left: () => void): void {
+  const opened = useEffectEvent(shown)
+  const closed = useEffectEvent(left)
+  useEffect(() => {
+    opened()
+    return () => closed()
+  }, [source])
 }
 
-export function useLeaveGuard(root: string): { asked: URL | null; stay: () => void; leave: () => void } {
-  const [asked, ask] = useState<URL | null>(null)
+export function useArrivals(arrived: (person: number | undefined) => void): void {
+  const run = useEffectEvent(arrived)
+  useEffect(
+    () =>
+      router.on('navigate', (event) => {
+        run(event.detail.page.props.me?.id)
+      }),
+    [],
+  )
+}
+
+export function useLeaveGuard(asks: (url: URL) => boolean): { asked: boolean; stay: () => void; leave: () => void } {
+  const [visit, ask] = useState<PendingVisit | null>(null)
   const allowedRef = useRef(false)
-  const inside = useEffectEvent((url: URL) => {
-    const path = new URL(root, location.origin).pathname.replace(/\/$/, '')
-    return url.pathname === path || url.pathname.startsWith(`${path}/`)
-  })
+  const wanted = useEffectEvent(asks)
 
   useEffect(() => {
     const unload = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', unload)
     const stop = router.on('before', (event) => {
-      const { visit } = event.detail
-      if (allowedRef.current || visit.prefetch || inside(visit.url)) return
+      const next = event.detail.visit
+      if (allowedRef.current || next.prefetch || !wanted(next.url)) return
       event.preventDefault()
-      ask(visit.url)
+      ask(next)
     })
     return () => {
       window.removeEventListener('beforeunload', unload)
@@ -30,10 +43,11 @@ export function useLeaveGuard(root: string): { asked: URL | null; stay: () => vo
   }, [])
 
   const leave = () => {
-    if (asked === null) return
+    if (!visit) return
     allowedRef.current = true
-    router.visit(asked.href, { onFinish: () => (allowedRef.current = false) })
+    router.visit(visit.url.href, { method: visit.method, data: visit.data, replace: visit.replace })
+    allowedRef.current = false
     ask(null)
   }
-  return { asked, stay: () => ask(null), leave }
+  return { asked: visit !== null, stay: () => ask(null), leave }
 }

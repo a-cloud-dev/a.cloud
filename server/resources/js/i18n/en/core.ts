@@ -94,6 +94,7 @@ export const enCore = {
   'plugin.dock.leave.title': 'Leave and discard what was written?',
   'plugin.dock.leave.body': '{name} has something that is not saved yet. It is lost when you leave.',
   'plugin.dock.leave.confirm': 'Leave',
+  'plugin.dock.leave.kept': 'Something written in an app is not saved yet. It is lost when you leave.',
   'plugin.row.actions': 'Actions of {title}',
   'plugin.title.mark': 'Change symbol',
   'plugin.diff.added': 'Added',

@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import type { Tree, TreeNode } from '@a-cloud/ui/check'
 import { Dock } from '@/ui/Dock'
-import { useCloseOnLeave } from '@/ui/hooks/useLeaveGuard'
+import { useWhileShown } from '@/ui/hooks/useLeaveGuard'
+import { usePage } from '@inertiajs/react'
+import { keep, release, unsavedIn } from './kept.ts'
 import { RemoteNode } from './RemoteNode.tsx'
 import { LeaveGuard } from './leaving.tsx'
 import { sessionFor, type PluginRef, type Session } from './session.ts'
@@ -23,17 +25,20 @@ export function DockedWindows({ session }: { session: Session }) {
   )
 }
 
+const outside = (plugin: PluginRef) => (url: URL) => url.pathname !== `/apps/${plugin.id}` && !url.pathname.startsWith(`/apps/${plugin.id}/`)
+
 export function PluginWindows({ plugin }: { plugin: PluginRef }) {
   const session = sessionFor(plugin)
   const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
-  useCloseOnLeave(session, () => session.close())
-  const unsaved = windowIds(tree).some((id) => {
-    const node = tree.nodes.get(id)
-    return node?.type === 'DockWindow' && node.props.unsaved === true
-  })
+  const { me } = usePage<{ me?: { id?: number } }>().props
+  useWhileShown(
+    session,
+    () => release(session),
+    () => (unsavedIn(session.state().tree) ? keep(session, me?.id) : session.close()),
+  )
   return (
     <>
-      {unsaved ? <LeaveGuard plugin={plugin} /> : null}
+      {unsavedIn(tree) ? <LeaveGuard asks={outside(plugin)} name={plugin.name} onDiscard={() => session.close()} /> : null}
       <DockedWindows session={session} />
     </>
   )

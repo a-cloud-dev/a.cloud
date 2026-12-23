@@ -8,19 +8,21 @@ import * as v from 'valibot'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 import { PluginWindows } from './windows.tsx'
+import { KeptGuard } from './KeptGuard.tsx'
+import { forget } from './kept.ts'
 
-type Before = (event: { detail: { visit: { url: URL } }; preventDefault: () => void }) => void
+type Before = (event: { detail: { visit: { url: URL; method: string } }; preventDefault: () => void }) => void
 
-const inertia = vi.hoisted(() => ({ before: new Set<Before>(), visit: vi.fn() }))
+const inertia = vi.hoisted(() => ({ before: new Set<Before>(), navigate: new Set<(event: { detail: { page: { props: object } } }) => void>(), visit: vi.fn(), props: { me: { id: 1 } } }))
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()),
   Head: () => null,
-  usePage: () => ({ props: {}, url: '/apps/notes' }),
+  usePage: () => ({ props: inertia.props, url: '/apps/notes' }),
   router: {
-    on: (_: string, run: Before) => {
-      inertia.before.add(run)
-      return () => inertia.before.delete(run)
+    on: (name: 'before' | 'navigate', run: never) => {
+      inertia[name].add(run)
+      return () => inertia[name].delete(run)
     },
     visit: (url: string, options: { onFinish?: () => void }) => {
       inertia.visit(url, options)
@@ -64,8 +66,11 @@ const load: Load = async () => (listener) => {
 
 afterEach(() => {
   stops.splice(0).forEach((stop) => stop())
+  sessionFor(plugin).close()
+  forget()
   document.body.replaceChildren()
   inertia.visit.mockClear()
+  inertia.props = { me: { id: 1 } }
 })
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)))
@@ -94,12 +99,15 @@ async function app() {
   const show = async (view: string | null) => {
     await act(async () =>
       root.render(
-        view === null ? null : (
-          <>
-            <RemoteView key={view} plugin={plugin} shown={{ view, data: { label: view }, errors: {}, locale: 'en' }} />
-            <PluginWindows plugin={plugin} />
-          </>
-        ),
+        <>
+          {view === null ? null : (
+            <>
+              <RemoteView key={view} plugin={plugin} shown={{ view, data: { label: view }, errors: {}, locale: 'en' }} />
+              <PluginWindows plugin={plugin} />
+            </>
+          )}
+          <KeptGuard />
+        </>,
       ),
     )
     await settle()
@@ -130,9 +138,9 @@ test('a window keeps its text and cursor while another view is shown, and loses 
   expect(field()?.value).toBe('Plans for June')
 })
 
-const leave = async (path: string) => {
+const leave = async (path: string, method = 'get') => {
   const preventDefault = vi.fn()
-  await act(async () => inertia.before.forEach((run) => run({ detail: { visit: { url: new URL(path, location.origin) } }, preventDefault })))
+  await act(async () => inertia.before.forEach((run) => run({ detail: { visit: { url: new URL(path, location.origin), method } }, preventDefault })))
   return preventDefault
 }
 
@@ -153,13 +161,70 @@ test('leaving the app asks first when a window holds something unsaved', async (
   expect(inertia.visit.mock.calls.at(-1)?.[0]).toContain('/files')
 })
 
-test('once the app is left, its windows are gone when it is opened again', async () => {
+const unloading = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+const arrive = (props: object) => act(async () => inertia.navigate.forEach((run) => run({ detail: { page: { props } } })))
+
+async function leftWithBack() {
   const view = await app()
   await press('Compose')
   await type('Draft')
   await view.show(null)
-  await view.show('home')
-  await settle()
+  return view
+}
 
+test('after the browser went back to another app, what was written is there on return', async () => {
+  const view = await leftWithBack()
   expect(field()).toBeNull()
+  expect(unloading()).toBe(true)
+  expect((await leave('/files')).mock.calls).toHaveLength(0)
+
+  await view.show('home')
+  expect(field()?.value).toBe('Draft')
+})
+
+test('signing out while something is kept asks, and the request is sent as it was', async () => {
+  const view = await leftWithBack()
+  expect((await leave('/logout', 'post')).mock.calls).toHaveLength(1)
+  await settle()
+  await press('Leave')
+
+  expect(inertia.visit.mock.calls.at(-1)).toMatchObject([`${location.origin}/logout`, { method: 'post' }])
+  expect(unloading()).toBe(false)
+  await view.show('home')
+  expect(field()).toBeNull()
+})
+
+test('what one person wrote is never offered to another', async () => {
+  const view = await leftWithBack()
+  await arrive({})
+  expect(unloading()).toBe(true)
+  await arrive({ me: { id: 2 } })
+  inertia.props = { me: { id: 2 } }
+
+  await view.show('home')
+  expect(field()).toBeNull()
+})
+
+test('leaving on purpose discards, and nothing is left on return', async () => {
+  const view = await app()
+  await press('Compose')
+  await type('Draft')
+  await leave('/files')
+  await press('Leave')
+  await view.show(null)
+
+  expect(unloading()).toBe(false)
+  await view.show('home')
+  expect(field()).toBeNull()
+})
+
+test('an update of the app does not take away what is being written', async () => {
+  const view = await leftWithBack()
+
+  expect(sessionFor({ ...plugin, digest: 'newer' }, load)).toBe(view.session)
 })

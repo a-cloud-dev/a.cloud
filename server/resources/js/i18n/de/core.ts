@@ -96,6 +96,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.dock.leave.title': 'Verlassen und Geschriebenes verwerfen?',
   'plugin.dock.leave.body': 'In {name} ist noch etwas nicht gespeichert. Beim Verlassen geht es verloren.',
   'plugin.dock.leave.confirm': 'Verlassen',
+  'plugin.dock.leave.kept': 'In einer App ist noch etwas nicht gespeichert. Beim Verlassen geht es verloren.',
   'plugin.row.actions': 'Aktionen für {title}',
   'plugin.title.mark': 'Symbol ändern',
   'plugin.diff.added': 'Neu',
