@@ -8,11 +8,8 @@ use laravel::testing::prelude::*;
 
 async fn unreadable_settings_close_everything(app: &Application, admin: &Account) {
     let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .settings
-        .set("ai.settings", "not json")
-        .await
-        .expect("a broken value");
+    let broken = cloud.settings.set("ai.settings", "not json").await;
+    assert!(broken.is_ok(), "{broken:?}");
     app.get("/admin/ai")
         .acting_as(admin)
         .await

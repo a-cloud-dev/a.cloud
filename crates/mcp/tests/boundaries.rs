@@ -187,3 +187,25 @@ async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(poo
     let listed = client.list_all_tools().await.unwrap_or_default();
     assert!(!listed.is_empty(), "nothing stored keeps the default");
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn agents_switched_off_by_an_administrator_are_out_with_the_next_call(pool: PgPool) {
+    let fixture = start(pool).await;
+    let root = fixture.cloud.files.root(fixture.user).await;
+    let folder = root.map(|entry| entry.node.id).unwrap_or_default();
+    let client = connect(&fixture, &token(&fixture, READ, &[folder]).await).await;
+    let before = call(&client, "list_folder", json!({})).await;
+    assert_ne!(before.is_error, Some(true), "{}", text(&before));
+
+    let off = r#"{"allowExternalMcp":false}"#;
+    let saved = fixture.cloud.settings.set("ai.settings", off).await;
+    assert!(saved.is_ok());
+
+    let after = call(&client, "list_folder", json!({})).await;
+    assert_eq!(after.is_error, Some(true));
+    assert!(
+        text(&after).contains("disabled by an administrator"),
+        "{}",
+        text(&after)
+    );
+}
