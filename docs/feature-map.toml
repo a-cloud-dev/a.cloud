@@ -1941,7 +1941,7 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-timeline"
 area = "plugins"
-title = "Pages of apps plan on a timeline: folding rows, bars moved and resized by pointer and keys, dependencies and releases"
+title = "Pages of apps plan on a timeline: folding and reorderable rows, bars moved and resized by pointer and keys, dependencies made and removed, releases and a scale switch"
 status = "done"
 endpoints = []
 tests = [
@@ -1952,6 +1952,11 @@ tests = [
   "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
   "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
   "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a press on a line picks it, and Delete removes it",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a row among its neighbours, into another and out",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row is dragged by its name to another place",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the scale is chosen where the page listens",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::releases stand in a line of their own under the dates",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -1987,6 +1992,73 @@ tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
   "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-graph"
+area = "plugins"
+title = "Pages of apps edit a workflow: states and transitions with pan and zoom, by pointer and keys, placed on their own where no place is given"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/graph.dom.test.tsx::states and transitions are drawn, and listed for screen readers",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a state is dragged on a grid, and a press without a drag opens it",
+  "server/resources/js/remote/host/graph.dom.test.tsx::the keys move a state, Enter keeps the place and Escape takes it back",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is made by dragging from a state and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is removed from its arrow and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a finger moves a state only after it was picked, else it moves the view",
+  "server/resources/js/remote/host/graph.dom.test.tsx::without listening it is only read",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-phone-rows"
+area = "plugins"
+title = "On a phone a row of a list keeps its title readable and folds several actions into one menu; a page may name its browser tab apart from its heading"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/rows.dom.test.tsx::puts several actions into one menu, which sends the chosen one",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps a single action as its button",
+  "server/resources/js/remote/host/rows.dom.test.tsx::shows every action as a button on a wider window",
+  "server/resources/js/remote/host/rows.dom.test.tsx::is also the one of the browser tab",
+  "server/resources/js/remote/host/rows.dom.test.tsx::can differ in the browser tab from the heading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-call-reason"
+area = "plugins"
+title = "A page of an app learns why the app refused what it asked for"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/http/pluginCall.test.ts::hands the reason for one field to the page",
+  "server/resources/js/http/pluginCall.test.ts::hands a reason without a field over as the one of the call, as for a conflict",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-fields"
+area = "plugins"
+title = "Fields of app pages show placeholders and take the width they need, and a card can say with dots how long it has rested"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/controls.dom.test.tsx::shows it on several lines too",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a field of several choices is as wide as the others while nothing is chosen",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a search field takes the line when the app asks for it",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are one dot each, named for everyone",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are ten dots at most",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

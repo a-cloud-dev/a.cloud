@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { Line } from './rows'
+import { stepped, type Reorder } from './reorder'
 import { shifted, type Edge, type Span } from './time'
 import { spanOf, type Draft, type Linking, type TimelineRow } from './types'
 
@@ -9,6 +10,7 @@ const TURNS: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 }
 
 type Props = {
   lines: readonly Line<TimelineRow>[]
+  rows: readonly TimelineRow[]
   today: number
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
@@ -22,9 +24,11 @@ type Props = {
   onMove?: (id: string, span: Span) => void
   onOpen?: (id: string) => void
   onLink?: (from: string, to: string) => void
+  onReorder?: (move: Reorder) => void
+  unlink: (id: string) => boolean
 }
 
-export function useKeys({ lines, today, draft, setDraft, linking, setLinking, isOpen, fold, go, spans, saved, onMove, onOpen, onLink }: Props) {
+export function useKeys({ lines, rows, today, draft, setDraft, linking, setLinking, isOpen, fold, go, spans, saved, onMove, onOpen, onLink, onReorder, unlink }: Props) {
   const at = (id: string) => lines.findIndex((line) => line.row.id === id)
 
   const commit = () => {
@@ -41,6 +45,14 @@ export function useKeys({ lines, today, draft, setDraft, linking, setLinking, is
   }
 
   const onName = (event: KeyboardEvent, line: Line<TimelineRow>) => {
+    if (event.altKey) {
+      const move = onReorder ? stepped(rows, line.row.id, event.key) : null
+      if (!move) return
+      event.preventDefault()
+      onReorder?.(move)
+      go(line.row.id, 'name')
+      return
+    }
     const turn = TURNS[event.key]
     const next = turn === undefined ? undefined : lines[at(line.row.id) + turn]
     if (next) go(next.row.id, 'name')
@@ -87,6 +99,7 @@ export function useKeys({ lines, today, draft, setDraft, linking, setLinking, is
       else if (draft) commit()
       else onOpen?.(id)
     } else if (event.key === 'Escape' && draft) setDraft(null)
+    else if ((event.key === 'Delete' || event.key === 'Backspace') && unlink(id)) commit()
     else if (event.key === 'l' && onLink && span) setLinking({ from: id, to: id })
     else return
     event.preventDefault()

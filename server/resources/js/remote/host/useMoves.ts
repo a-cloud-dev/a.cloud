@@ -11,6 +11,6 @@ export function useMoves(session: Session, id: number, scope: string, order: () 
     const reasons = Object.values(errors).join(' ')
     notifyError(`${session.plugin.name}: ${reasons || t('plugin.move.refused')}`)
   }
-  const move = (detail: Json) => session.moves.send({ scope, node: id, detail, order, refused })
+  const move = (detail: Json, name?: string) => session.moves.send({ name, scope, node: id, detail, order, refused })
   return [pending, move] as const
 }

@@ -31,6 +31,7 @@ import { RemoteSurface } from './surface.tsx'
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
+const RemoteGraph = lazy(() => import('./graph.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -93,7 +94,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-      const actions = rowActions({ session, id, actions: node.props.actions ?? [], events: node.events })
+      const actions = rowActions({ session, id, title: node.props.title, actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
           itemKey={node.props.id}
@@ -236,6 +237,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Graph':
+      return (
+        <Suspense fallback={<div className="h-80 w-full" />}>
+          <RemoteGraph session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
+      )
     case 'Timeline':
       return (
         <Suspense fallback={<div className="h-60 w-full" />}>

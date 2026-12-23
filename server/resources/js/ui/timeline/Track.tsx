@@ -1,7 +1,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { cn } from '../shadcn/utils'
 import { Days } from './Days'
-import { HEAD, rangeText, type Drag, type TimelineFormat, type TimelineRow } from './types'
+import { rangeText, type Drag, type TimelineFormat, type TimelineRow } from './types'
 import type { Span } from './time'
 
 const NARROWEST = 10
@@ -63,7 +63,7 @@ export function Track({ row, span, from, dayWidth, column, active, targeted, dra
           else event.currentTarget.focus()
         }}
         onKeyDown={onKey}
-        style={{ scrollMarginTop: HEAD, scrollMarginLeft: column }}
+        style={{ scrollMarginTop: 'var(--timeline-head)', scrollMarginLeft: column }}
         className="absolute inset-y-1 inset-x-0 cursor-crosshair touch-pan-y rounded-sm pointer-coarse:touch-auto pointer-coarse:focus:touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset"
         />
       </>
@@ -96,7 +96,7 @@ export function Track({ row, span, from, dayWidth, column, active, targeted, dra
           movable ? 'cursor-grab touch-none pointer-coarse:focus:ring-2 pointer-coarse:focus:ring-ring pointer-coarse:touch-auto pointer-coarse:focus:touch-none active:cursor-grabbing' : onOpen && 'cursor-pointer',
           (targeted || draft) && 'ring-2 ring-primary',
         )}
-        style={{ left, width, scrollMarginTop: HEAD, scrollMarginLeft: column, backgroundColor: `color-mix(in srgb, ${color} 36%, var(--background))` }}
+        style={{ left, width, scrollMarginTop: 'var(--timeline-head)', scrollMarginLeft: column, backgroundColor: `color-mix(in srgb, ${color} 36%, var(--background))` }}
       >
         {row.progress ? <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-sm" style={{ width: `${row.progress * 100}%`, backgroundColor: color }} /> : null}
         {movable ? (
