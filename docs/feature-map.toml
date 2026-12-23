@@ -2506,6 +2506,21 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page of an installed app"
+[[feature]]
+id = "plugins.edit-together"
+area = "plugins"
+title = "Several people write in one rich text field of a plugin at once, with names at the cursors and one save"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
+  "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+]
+
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Rich text field with a session on a page of an installed app"
+
 
 [[feature]]
 id = "plugins.pages.dialog-and-properties"

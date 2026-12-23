@@ -1,0 +1,22 @@
+import type { Node as PmNode } from 'prosemirror-model'
+import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror'
+import * as Y from 'yjs'
+import { keepOwnPlace } from './ownPlace'
+import type { Presence } from './presence'
+import type { SharedEditing } from './shared'
+
+const BODY = 'body'
+
+export function collabPlugins(doc: Y.Doc, presence: Presence): SharedEditing {
+  return {
+    plugins: [ySyncPlugin(doc.getXmlFragment(BODY)), yCursorPlugin(presence.awareness), keepOwnPlace()],
+    history: { plugins: [yUndoPlugin()], undo: undoCommand, redo: redoCommand },
+    isFromOthers: (tr) => Boolean(tr.getMeta(ySyncPluginKey)),
+  }
+}
+
+export function seedUpdate(content: PmNode): Uint8Array {
+  const doc = new Y.Doc()
+  prosemirrorToYXmlFragment(content, doc.getXmlFragment(BODY))
+  return Y.encodeStateAsUpdate(doc)
+}

@@ -3,7 +3,7 @@ import { keymap } from 'prosemirror-keymap'
 import { undoInputRule } from 'prosemirror-inputrules'
 import { Plugin, type Command } from 'prosemirror-state'
 import { goToNextCell } from 'prosemirror-tables'
-import { redo, undo } from 'prosemirror-history'
+import { history, redo, undo } from 'prosemirror-history'
 import { changeListLevel } from '../commands/lists'
 import { toggle } from '../commands/marks'
 import { changeIndent, eachTextBlock } from '../commands/paragraph'
@@ -58,7 +58,11 @@ const sendKey = new Plugin({
   },
 })
 
-export function editingKeymaps(compact = false): Plugin[] {
+export type History = { plugins: Plugin[]; undo: Command; redo: Command }
+
+export const ownHistory = (): History => ({ plugins: [history()], undo, redo })
+
+export function editingKeymaps({ undo, redo }: History, compact?: boolean): Plugin[] {
   return [
     ...(compact ? [sendKey] : []),
     keymap({

@@ -1,0 +1,56 @@
+import { useRef, useState, useSyncExternalStore } from 'react'
+import { useCreated } from '../../hooks/useCreated'
+import { useWhenChanged } from '../../hooks/useWhenChanged'
+import { useWhileMounted } from '../../hooks/useWhileMounted'
+import { RichText, SessionText, type RichTextProps } from '../RichText'
+import styles from './CollabText.module.css'
+import { createLiveText, type LiveText } from './live'
+import { People } from './People'
+import type { CollabJoin } from './room'
+import type { CollabState } from './session'
+
+export type CollabTextProps = Omit<RichTextProps, 'onChange' | 'onCheck'> & {
+  join: CollabJoin
+  newName: () => string
+  onSave: (value: RichTextProps['value']) => void
+}
+
+function Editing({ live, state, ...props }: CollabTextProps & { live: LiveText; state: CollabState }) {
+  const editor = useCreated(live.open)
+  const canWrite = state.canWrite && !props.readOnly
+  useWhenChanged(`${state.self} ${canWrite}`, () => editor.presence.writes(canWrite))
+  useWhenChanged(state.members, (members) => editor.presence.show(members, state.self))
+  return <SessionText {...props} session={editor.text} shared readOnly={!canWrite} />
+}
+
+function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
+  const state = useSyncExternalStore(live.collab.subscribe, live.collab.current)
+  if (!state.isReady) return <RichText {...props} readOnly />
+  return (
+    <div className={styles.together}>
+      <People members={state.members} self={state.self} />
+      <Editing key={state.generation} {...props} live={live} state={state} />
+    </div>
+  )
+}
+
+export function CollabText(props: CollabTextProps) {
+  const latest = useRef(props)
+  const [live, setLive] = useState<LiveText | null>(null)
+  useWhenChanged(props, (next) => {
+    latest.current = next
+  })
+  useWhileMounted(() => {
+    const created = createLiveText({
+      join: latest.current.join,
+      value: () => latest.current.value,
+      labels: () => latest.current.labels,
+      onSave: (value) => latest.current.onSave(value),
+      newName: latest.current.newName,
+    })
+    created.collab.start()
+    setLive(created)
+    return created.stop
+  })
+  return live ? <Shared {...props} live={live} /> : <RichText {...props} readOnly />
+}
