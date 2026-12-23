@@ -125,3 +125,33 @@ async fn an_entry_shows_where_its_name_leads() {
     assert_eq!(entry["reach"], "unresolved");
     assert_eq!(entry["addresses"], json!([]));
 }
+
+#[tokio::test]
+async fn an_administrator_allows_an_entry_inside_the_network_and_its_authority_stays() {
+    let world = installed().await;
+    let ca = "-----BEGIN CERTIFICATE-----\nnot read before a connection\n-----END CERTIFICATE-----";
+    let refused =
+        json!({ "need": "requests", "host": HOST, "port": 8443, "inNetwork": false, "ca": ca });
+    assert!(enter(&world, &world.admin, refused).await < 400);
+    let allow = |account: Account, host: &str| {
+        world
+            .app
+            .put(format!("/admin/plugins/{PLUGIN}/component-servers/network"))
+            .acting_as(&account)
+            .header("x-acloud-zone", "admin")
+            .header("accept", "application/json")
+            .json(json!({ "host": host, "port": 8443 }))
+    };
+
+    let denied = allow(world.member.clone(), HOST).await;
+    assert_eq!(denied.status().as_u16(), 403);
+    let unknown = allow(world.admin.clone(), "other.example.org").await;
+    assert_eq!(unknown.status().as_u16(), 422);
+    assert_eq!(entries(&world).await["entries"][0]["inNetwork"], false);
+
+    let allowed = allow(world.admin.clone(), HOST).await;
+    assert!(allowed.status().as_u16() < 400, "{}", allowed.status());
+    let entry = entries(&world).await["entries"][0].clone();
+    assert_eq!(entry["inNetwork"], true);
+    assert_eq!(entry["hasOwnAuthority"], true);
+}

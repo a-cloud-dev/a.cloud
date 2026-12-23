@@ -83,6 +83,8 @@ mod shared;
 #[cfg(test)]
 mod signing;
 #[cfg(test)]
+mod staging;
+#[cfg(test)]
 mod steps;
 #[cfg(test)]
 mod store;

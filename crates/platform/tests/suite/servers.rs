@@ -179,7 +179,7 @@ async fn a_package_with_servers_and_without_the_right_is_refused() {
     let scopes = manifest["capabilities"]["scopes"].as_array_mut().unwrap();
     scopes.retain(|scope| scope != "acloud:platform/servers");
 
-    let staged = crate::harness::stage(&env.cloud, NOTES, "2.0.0", &manifest).await;
+    let staged = crate::staging::stage(&env.cloud, NOTES, "2.0.0", &manifest).await;
 
     let refused = staged.unwrap_err().to_string();
     assert!(refused.contains("add acloud:platform/servers"), "{refused}");

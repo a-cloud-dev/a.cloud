@@ -10,6 +10,8 @@ const DECLARED: &str = "SELECT manifest_json -> 'servers' -> $2 FROM plugin_comp
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'servers' ? $2, false) LIMIT 1";
 const KEPT: &str = "SELECT need, host, port, in_network, ca FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 ORDER BY need, created_at, host, port";
+const ENTERED: &str = "SELECT need, host, port, in_network, ca FROM plugin_servers
+    WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4";
 const ONLY_ONE: &str = "DELETE FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND need = $3";
 const KEEP: &str = "INSERT INTO plugin_servers
@@ -152,6 +154,29 @@ impl Capabilities {
         .await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    pub async fn allow_in_network(
+        &self,
+        (tenant, plugin): (&str, &str),
+        (host, port): (&str, i32),
+        operator: i64,
+    ) -> CapabilityResult<()> {
+        let entered: Option<ApprovedServer> = sqlx::query_as(ENTERED)
+            .bind(tenant)
+            .bind(plugin)
+            .bind(host)
+            .bind(port)
+            .fetch_optional(&self.db)
+            .await?;
+        let server =
+            entered.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
+        let allowed = ApprovedServer {
+            in_network: true,
+            ..server
+        };
+        self.approve_server((tenant, plugin), &allowed, operator)
+            .await
     }
 
     pub async fn remove_server(

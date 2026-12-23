@@ -17,6 +17,7 @@ mod page;
 mod refusals;
 mod resolve;
 mod serving;
+mod staging_checks;
 mod subscriptions;
 mod switches;
 mod tools;

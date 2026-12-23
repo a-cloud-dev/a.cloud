@@ -5,12 +5,12 @@ use std::time::Duration;
 use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging,
-    ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+    Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE,
 };
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
-use acloud_core::{BlobStream, Cloud, CloudConfig};
+use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::{Outbound, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
@@ -21,8 +21,9 @@ use bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
-use crate::manifest::{EXPORTS, SUBSCRIBED, manifest};
+use crate::manifest::{SUBSCRIBED, manifest};
 use crate::roles::DropRoles;
+use crate::staging::stage;
 pub use crate::vault::TestVault;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
@@ -140,47 +141,6 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .await
         .unwrap()
         .id
-}
-
-pub async fn stage(
-    cloud: &Cloud,
-    plugin: &str,
-    version: &str,
-    manifest: &serde_json::Value,
-) -> Result<ArtifactRef, ComponentError> {
-    let marked = match version {
-        "1.0.0" => guest().to_vec(),
-        _ => [guest(), version.as_bytes()].concat(),
-    };
-    let digest = blake3::hash(&marked).to_hex().to_string();
-    let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
-        Bytes::from_static(guest()),
-    )]));
-    let blob = cloud.blobs.store(stream, None).await.unwrap().hash;
-    let authority = format!("authority-{plugin}");
-    let plugins = &cloud.plugins;
-    plugins
-        .set_component_authority(&authority, true, None)
-        .await
-        .unwrap();
-    plugins
-        .stage_component_artifact(&ComponentStaging {
-            artifact: ComponentArtifact {
-                plugin_id: plugin,
-                version,
-                digest: &digest,
-                blob_hash: &blob,
-                authority: &authority,
-            },
-            manifest,
-            imports: &[],
-            exports: &EXPORTS.map(str::to_owned),
-            migrations: &[],
-            registry_id: None,
-            actor: None,
-        })
-        .await?;
-    Ok(ArtifactRef::new(plugin, digest))
 }
 
 async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {

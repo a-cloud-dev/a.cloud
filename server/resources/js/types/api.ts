@@ -14,13 +14,13 @@ export type AdminOpenerView = { extension: string, isDefault: boolean, };
 
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, isSigning: boolean, };
 
-export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, addresses: Array<string>, reach: AdminServerReach, };
-
-export type AdminServerReach = "internet" | "own-network" | "never" | "unresolved";
+export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
 
 export type AdminServerNeedView = { name: string, why: string, many: boolean, entries: Array<AdminServerView>, };
 
-export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
+export type AdminServerReach = "internet" | "own-network" | "never" | "unresolved";
+
+export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, addresses: Array<string>, reach: AdminServerReach, };
 
 export type AdminSessionView = { id: number, device: string, ip: string, method: string, createdAt: number, lastSeenAt: number, isSso: boolean, };
 

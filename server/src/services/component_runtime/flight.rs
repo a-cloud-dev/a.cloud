@@ -119,6 +119,19 @@ impl Flight {
             .await
     }
 
+    pub(crate) async fn allow_in_network(
+        &self,
+        plugin: &str,
+        server: (&str, i32),
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .allow_in_network((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .await
+    }
+
     pub(crate) async fn remove_server(
         &self,
         plugin: &str,

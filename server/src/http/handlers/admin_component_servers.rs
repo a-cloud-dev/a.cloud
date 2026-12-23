@@ -25,7 +25,7 @@ pub struct ServerInput {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct ServerRemoval {
+pub struct ServerAt {
     #[validate(required)]
     host: String,
     port: u16,
@@ -52,11 +52,29 @@ pub(crate) async fn approve(
     Ok(Redirect::back())
 }
 
+pub(crate) async fn allow(
+    Authenticated(operator): Authenticated<Account>,
+    Params(plugin): Params<String>,
+    runtime: Inject<ComponentRuntime>,
+    Valid(input): Valid<ServerAt>,
+) -> Result<Redirect> {
+    let flight = runtime.flight().await.map_err(runtime_failure)?;
+    flight
+        .allow_in_network(
+            &plugin,
+            (&input.host, i32::from(input.port)),
+            operator.user.id,
+        )
+        .await
+        .map_err(refused)?;
+    Ok(Redirect::back())
+}
+
 pub(crate) async fn remove(
     Authenticated(operator): Authenticated<Account>,
     Params(plugin): Params<String>,
     runtime: Inject<ComponentRuntime>,
-    Valid(input): Valid<ServerRemoval>,
+    Valid(input): Valid<ServerAt>,
 ) -> Result<Redirect> {
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
