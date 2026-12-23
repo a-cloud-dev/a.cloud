@@ -44,6 +44,15 @@ describe('files of a plugin page', () => {
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  test('a picture appears once the page names its file', async () => {
+    const view = await draw([[2, 'Image', { file: 'chosen', alt: 'Chosen' }, [], []]])
+    expect(view.container.querySelector('img')).toBeNull()
+
+    await view.show({ chosen: '/apps/notes/drive/2/inline/3' })
+
+    expect(view.container.querySelector('img')?.getAttribute('src')).toBe('/apps/notes/drive/2/inline/3')
+  })
+
   test('a file node links into Files', async () => {
     const view = await draw([[2, 'FileLink', { label: 'Open', node: 7, name: 'a & b.pdf' }, [], []]])
 

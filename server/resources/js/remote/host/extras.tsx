@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
@@ -8,7 +9,7 @@ import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
 import { filesAddress } from './files.tsx'
-import type { Session } from './session.ts'
+import { fileAddress, type Session } from './session.ts'
 
 type Extra = Extract<TreeNode, { type: 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover' }>
 
@@ -21,6 +22,7 @@ function RemoteHotkey({ session, id, keys, label }: { session: Session; id: numb
 
 export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
   const t = useT()
+  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   const emit = (name: string, detail: Parameters<Session['emit']>[2]) => {
     if (node.events.includes(name)) session.emit(id, name, detail)
   }
@@ -44,7 +46,7 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
         />
       )
     case 'Image': {
-      const source = session.file(node.props.file)
+      const source = fileAddress(files, node.props.file)
       return source ? <img src={source} alt={node.props.alt} loading="lazy" className="max-w-full self-start rounded-md" /> : null
     }
     case 'FileLink': {
@@ -55,7 +57,7 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
           </Button>
         )
       }
-      const source = node.props.file === undefined ? undefined : session.file(node.props.file)
+      const source = fileAddress(files, node.props.file)
       return source ? (
         <Button variant="text" className="self-start" href={source} download>
           {node.props.label}
