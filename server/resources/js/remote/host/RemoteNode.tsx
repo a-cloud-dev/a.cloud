@@ -8,6 +8,7 @@ import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteDockWindow } from './dock.tsx'
+import { RibbonPart } from './ribbon.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
@@ -98,6 +99,10 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         </SidePanelPart>
       )
     case 'Windows':
+      return null
+    case 'Ribbon':
+      return <RibbonPart session={session} node={node} />
+    case 'RibbonState':
       return null
     case 'DockWindow':
       return (
