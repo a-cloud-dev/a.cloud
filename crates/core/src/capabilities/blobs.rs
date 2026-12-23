@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 use futures_util::TryStreamExt;
@@ -89,13 +90,13 @@ fn is_label(text: &str, longest: usize) -> bool {
 }
 
 impl BlobUpload {
-    pub fn start(name: &str, media_type: &str) -> CapabilityResult<Self> {
+    fn start_in(directory: &Path, name: &str, media_type: &str) -> CapabilityResult<Self> {
         if !is_label(name, MAX_NAME) || !is_label(media_type, MAX_MEDIA_TYPE) {
             return Err(CapabilityError::Invalid(
                 "a blob has a name and a media type".into(),
             ));
         }
-        let staged = NamedTempFile::new().map_err(broken)?;
+        let staged = NamedTempFile::new_in(directory).map_err(broken)?;
         let file = File::from_std(staged.reopen().map_err(broken)?);
         Ok(Self {
             file,
@@ -194,6 +195,10 @@ impl Capabilities {
 
     pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
         self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
+    }
+
+    pub fn start_upload(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
+        BlobUpload::start_in(self.blobs()?.staging_directory(), name, media_type)
     }
 
     pub async fn finish_upload(
@@ -360,5 +365,22 @@ impl Capabilities {
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BlobUpload;
+
+    #[tokio::test]
+    async fn an_upload_waits_in_the_directory_of_the_blob_store() {
+        let directory = tempfile::tempdir().expect("a directory");
+        let mut upload =
+            BlobUpload::start_in(directory.path(), "a.bin", "application/octet-stream")
+                .expect("an upload");
+
+        upload.write(b"four").await.expect("written");
+
+        assert_eq!(upload.staged.path().parent(), Some(directory.path()));
     }
 }

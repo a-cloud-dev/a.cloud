@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acloud_core::capabilities::{
-    BlobUpload, CallBlobs, Capabilities, CapabilityError, ChatContent, ChatMembershipChange,
-    ChatMessage, ChatNotify, ChatPosition, ChatSettings, Invocation, Principal,
+    CallBlobs, Capabilities, CapabilityError, ChatContent, ChatMembershipChange, ChatMessage,
+    ChatNotify, ChatPosition, ChatSettings, Invocation, Principal,
 };
 use acloud_core::testing::reserve_room_key;
 use acloud_matrix::Matrix;
@@ -199,7 +199,7 @@ async fn a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text(db: PgP
     let chat = &port.capabilities;
     let ann = of(port.ann);
     let mut call = CallBlobs::default();
-    let mut upload = BlobUpload::start("menu.csv", "text/csv").unwrap();
+    let mut upload = chat.start_upload("menu.csv", "text/csv").unwrap();
     upload.write(b"soup,3").await.unwrap();
     let blob = chat.finish_upload(&ann, upload, &mut call).await.unwrap();
     let mut message = words(&room, "", "file");

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{BlobUpload, CapabilityError, PluginBlob};
+use acloud_core::capabilities::{CapabilityError, PluginBlob};
 use acloud_dav::ClientAddress;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
@@ -57,7 +57,7 @@ pub(crate) async fn upload(
         .acquire(Some(account.user.id), &client_of(address))?;
     let media = media_type(&headers)?;
     let name = file_name(&named.name)?;
-    let mut upload = BlobUpload::start(name, &media).map_err(refused)?;
+    let mut upload = flight.start_upload(name, &media).map_err(refused)?;
     let mut chunks = body.into_data_stream();
     while let Some(chunk) = chunks
         .try_next()

@@ -83,7 +83,7 @@ Files that nobody opened keep their icon. Later, if wanted: the render child tak
 | What | Today | Proposal |
 | --- | --- | --- |
 | Open a Drive file in a surface | no extra limit | stays |
-| Upload of a surface or page | 64 MiB, 256 MiB waiting | 256 MiB, 512 MiB waiting |
+| Upload of a surface or page | 256 MiB, 512 MiB waiting | done |
 | Asset, all assets, package | 32, 128, 64 MiB | stays; measure the engines first |
 
 64 MiB is enough for office files. Scanned PDFs are often larger. A surface has no threads (no `SharedArrayBuffer` in an opaque origin) and its memory is that of the browser, so engines draw only what is visible.
