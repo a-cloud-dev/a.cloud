@@ -23,8 +23,8 @@ if (typeof document !== 'undefined') {
 }
 
 export function isInFront(frame: Element): boolean {
-  if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"]')) return false
-  return [...document.querySelectorAll('[role="dialog"]')].every((dialog) => dialog.contains(frame))
+  if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"], [data-away]')) return false
+  return [...document.querySelectorAll('[role="dialog"]:not([data-slot="dock-window"])')].every((dialog) => dialog.contains(frame))
 }
 
 function takeFocus(frame: HTMLIFrameElement): boolean {

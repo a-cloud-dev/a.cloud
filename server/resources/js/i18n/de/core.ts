@@ -95,6 +95,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.people.removed': '{name} entfernt',
   'plugin.people.chosen': 'Gewählt bei {label}',
   'plugin.people.suggestions': 'Vorschläge',
+  'plugin.dock.back': 'Zurück zu {title}',
+  'plugin.dock.end': '{title} beenden',
   'plugin.dock.small': 'Verkleinern',
   'plugin.dock.restore': 'Wiederherstellen',
   'plugin.dock.large': 'Vergrößern',

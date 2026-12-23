@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { createContext, use, useState, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { DockWindow, type DockSize } from '@/ui/DockWindow'
 import { footFrom } from './footed.tsx'
 import type { Session } from './session.ts'
+
+export const Away = createContext(false)
 
 type Props = { session: Session; node: Extract<TreeNode, { type: 'DockWindow' }>; children: ReactNode[] }
 
@@ -15,6 +17,7 @@ function useSize(asked: DockSize | undefined): [DockSize, (size: DockSize) => vo
 
 export function RemoteDockWindow({ session, node, children }: Props) {
   const t = useT()
+  const isAway = use(Away)
   const [size, setSize] = useSize(node.props.size)
   const from = footFrom(session, node.children)
   const listens = (name: string) => node.events.includes(name)
@@ -23,6 +26,7 @@ export function RemoteDockWindow({ session, node, children }: Props) {
       title={node.props.title}
       note={t('plugin.from', { name: session.plugin.name })}
       size={size}
+      away={isAway}
       onSize={(next) => {
         setSize(next)
         if (listens('size')) void session.emit(node.id, 'size', next)

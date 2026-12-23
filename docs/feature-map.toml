@@ -2894,6 +2894,25 @@ route = "/apps/{plugin}"
 control = "DockWindow"
 
 [[feature]]
+id = "plugins.pages.kept"
+area = "plugins"
+title = "A docked window of an app keeps running while the person is in another app: a small pill leads back and ends it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/kept.dom.test.tsx::a kept window stays the same element while another app is shown, as a pill that leads back",
+  "server/resources/js/remote/host/kept.dom.test.tsx::the pill ends it, and nothing of it is left",
+  "server/resources/js/remote/host/kept.dom.test.tsx::it ends when the app is gone for this person or somebody else signs in",
+  "server/resources/js/remote/host/kept.dom.test.tsx::a kept window cannot take the person to another page",
+  "server/resources/js/remote/host/kept.dom.test.tsx::checks that %s end it only after a minute without an answer",
+  "server/resources/js/remote/host/kept.dom.test.tsx::loading the whole page again asks first while a kept window is open",
+  "server/resources/e2e-plugins/kept.spec.ts::a kept window runs on while the person is in another app, and leads back",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DockWindow"
+
+[[feature]]
 id = "plugins.pages.signs"
 area = "plugins"
 title = "Signs and capital letters as keys of a page of an app, on every keyboard layout and never while typing"

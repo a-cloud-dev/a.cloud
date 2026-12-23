@@ -8,7 +8,7 @@ import * as v from 'valibot'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 import { PluginWindows } from './windows.tsx'
-import { KeptGuard } from './KeptGuard.tsx'
+import { WindowHost } from './WindowHost.tsx'
 import { forget } from './kept.ts'
 
 type Before = (event: { detail: { visit: { url: URL; method: string } }; preventDefault: () => void }) => void
@@ -106,7 +106,7 @@ async function app() {
               <PluginWindows plugin={plugin} />
             </>
           )}
-          <KeptGuard />
+          <WindowHost />
         </>,
       ),
     )

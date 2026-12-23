@@ -238,3 +238,9 @@ names = { en = "Document", de = "Dokument" }
 ```
 
 `template` is a file in `assets/` of at most 1 MiB. A double click in Files or search opens the file in the person's default app, else in the only app, else it asks. The person's default comes before the administrator's. The click gives the app that one file, writable only if `write = true` and the person may write; only the pages of the core can do this. The grant is listed under Files in apps and is dropped when the file was not opened for 90 days. An app that is switched off or that the person may not open is not offered.
+
+## A window that keeps running
+
+`<DockWindow keep={{ to: '/timer' }}>` in the `windows` of an app keeps that window, its surfaces and the app's page code alive while the person is in another app. It shrinks to a pill with the title and the app's name. Pressing it leads to `to`, inside the app; the cross emits `close` and ends the app's page code half a second later, whether the app removed the window or not.
+
+The frame is never moved, so nothing in it restarts. One pill per app, three at once, the oldest ends for a fourth. It ends on sign-out, on another person, and when the app is no longer among the person's apps, which the shell asks every thirty seconds while something is kept. A check that fails or lists no app at all is no answer; a minute of those ends what is away. A full load of the document ends it, and the browser asks first while a kept window is open. While away, `visit` answers `{ visit: 'away' }`; `call` works.
