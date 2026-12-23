@@ -1,5 +1,5 @@
 ;(() => {
-  const entry = document.currentScript.dataset.entry
+  const { entry, assets } = document.currentScript.dataset
   addEventListener('message', function start(event) {
     if (event.source !== parent || !event.ports[0]) return
     removeEventListener('message', start)
@@ -66,6 +66,7 @@
     })
 
     const surface = Object.freeze({
+      assets,
       get data() {
         return state.data
       },

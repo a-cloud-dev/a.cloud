@@ -60,7 +60,11 @@ pub(crate) async fn admit(
     let interfaces = interfaces(admitted.component(), &manifest)
         .await
         .map_err(|error| error.to_string());
-    let (page, page_files) = match admitted.page().map(stored_page).transpose()? {
+    let (page, page_files) = match admitted
+        .page()
+        .map(|page| stored_page(page, admitted.files()))
+        .transpose()?
+    {
         Some(stored) => (Some(stored.page), stored.files),
         None => (None, Vec::new()),
     };

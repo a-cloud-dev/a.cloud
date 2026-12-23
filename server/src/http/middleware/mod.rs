@@ -4,7 +4,7 @@ mod compression;
 mod csp;
 mod inertia;
 mod page_media;
-mod precompressed;
+pub mod precompressed;
 mod recording;
 mod settlement;
 pub mod zone;

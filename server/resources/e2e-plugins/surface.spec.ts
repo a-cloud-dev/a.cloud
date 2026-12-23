@@ -36,6 +36,8 @@ test('a surface draws itself and talks with its page', async ({ page }, info) =>
   await page.keyboard.type('にほん')
   await inside.getByRole('button', { name: 'Say' }).click()
   await expect(page.getByText('said "Grüße にほん"')).toBeVisible()
+  await inside.getByRole('button', { name: 'Engine' }).click()
+  await expect(page.getByText('engine "Editing worker"')).toBeVisible()
   await inside.getByRole('button', { name: 'Read' }).click()
   await expect(page.getByText('read "a sample letter"')).toBeVisible()
   await inside.getByRole('button', { name: 'Store' }).click()

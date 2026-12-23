@@ -30,10 +30,19 @@ export default async function editor(surface) {
     element.onclick = () => Promise.resolve(run()).catch((error) => surface.send('failed', String(error)))
     return element
   }
+  const engine = async () => {
+    await WebAssembly.compileStreaming(fetch(new URL('engine.wasm', surface.assets)))
+    const source = await (await fetch(new URL('label.js', surface.assets))).text()
+    const code = `${source.replaceAll('export ', '')}\npostMessage(label('worker'))`
+    const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    worker.onmessage = ({ data }) => surface.send('engine', data)
+    worker.onerror = () => surface.send('failed', 'worker')
+  }
   document.body.append(
     heading,
     page,
     canvas,
+    button('Engine', engine),
     button('Say', () => surface.send('said', page.textContent)),
     button('Read', async () => surface.send('read', new TextDecoder().decode(await surface.read('sample')))),
     button('Store', async () => surface.send('stored', await surface.upload('note.png', new Blob(['drawn'], { type: 'image/png' })))),

@@ -12,7 +12,7 @@ export function surfaceDocument(assets: string, entry: string): SurfaceDocument 
   const hash = createHash('sha256').update(script).digest('base64')
   const policy = read('policy.txt').trimEnd().replaceAll('{hash}', hash).replaceAll('{assets}', assets).replaceAll('{webrtc}', "'block'").replaceAll('\n', '; ')
   return {
-    body: read('document.html').replace('{entry}', () => `${assets}${entry}`).replace('{script}', () => script),
+    body: read('document.html').replace('{entry}', () => `${assets}${entry}`).replace('{assets}', () => assets).replace('{script}', () => script),
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'content-security-policy': policy,

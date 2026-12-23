@@ -5,10 +5,11 @@ use acloud_core::plugins::{AssetVariant, DEFAULT_COMPONENT_SCOPE};
 use axum::body::Body;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
-use laravel::http::header::{HeaderName, HeaderValue};
+use laravel::http::header::{self, HeaderName, HeaderValue};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
+use crate::http::middleware::precompressed::accepted;
 use crate::http::{Failure, Result};
 use crate::services::store::SEAL;
 
@@ -49,6 +50,7 @@ pub async fn document(
     );
     let body = DOCUMENT
         .replace("{entry}", &format!("{assets}{script}"))
+        .replace("{assets}", &assets)
         .replace("{script}", &SCRIPT);
     answer(
         Body::from(body),
@@ -70,6 +72,7 @@ pub async fn document(
 pub async fn asset(
     Params((plugin, digest, variant, path)): Params<(String, String, String, String)>,
     cloud: Inject<Cloud>,
+    request: Request,
 ) -> Result<Response> {
     let variant = match variant.as_str() {
         "sealed" => AssetVariant::Sealed,
@@ -81,9 +84,15 @@ pub async fn asset(
         .live_asset(DEFAULT_COMPONENT_SCOPE, &plugin, &digest, variant, &path)
         .await?
         .ok_or_else(missing)?;
-    let size = u64::try_from(asset.size).unwrap_or(0);
-    let bytes = cloud.blobs.read(&asset.blob_hash, 0, size).await?;
-    answer(
+    let compressed = asset.br_blob_hash.zip(asset.br_size);
+    let has_variants = compressed.is_some();
+    let (blob, size, coding) = match compressed.filter(|_| accepted(&request, "br")) {
+        Some((blob, size)) => (blob, size, "br"),
+        None => (asset.blob_hash, asset.size, "identity"),
+    };
+    let size = u64::try_from(size).unwrap_or(0);
+    let bytes = cloud.blobs.read(&blob, 0, size).await?;
+    let mut response = answer(
         Body::from_stream(bytes),
         &[
             ("content-type", &asset.media_type),
@@ -94,7 +103,18 @@ pub async fn asset(
             ("x-content-type-options", "nosniff"),
             ("cache-control", "public, max-age=31536000, immutable"),
         ],
-    )
+    )?;
+    if coding != "identity" {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_ENCODING, HeaderValue::from_static(coding));
+    }
+    if has_variants {
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    }
+    Ok(response)
 }
 
 fn answer(body: Body, headers: &[(&'static str, &str)]) -> Result<Response> {
