@@ -2942,3 +2942,14 @@ tests = ["server/resources/js/remote/host/ring.dom.test.tsx::a part pressed in t
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Chart"
+
+[[feature]]
+id = "plugins.pages.marked-words"
+area = "plugins"
+title = "A row of the page of an app sets off the words of a search"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/marked.dom.test.tsx::a row sets off the words of a search in its title and description"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"

@@ -1,6 +1,7 @@
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { Item } from '@/ui/List'
+import { Marked } from '@/ui/Marked'
 import { Text } from '@/ui/Text'
 import { rowActions } from './actions.tsx'
 import { CopyButton } from './copy.tsx'
@@ -18,12 +19,13 @@ export function RemoteListItem({ session, id, node, files }: Props) {
   const pressable = href !== undefined || onPress !== undefined
   const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
   const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
+  const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
   return (
     <Item
       itemKey={node.props.id}
       name={node.props.title}
-      title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
-      description={node.props.description}
+      title={node.props.struck ? <Text struck>{marked(node.props.title)}</Text> : marked(node.props.title)}
+      description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
       leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
       trailing={
