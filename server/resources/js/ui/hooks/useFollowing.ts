@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 
-type Follow = (address: () => string | undefined) => () => void
+type Follow<T> = (address: () => T) => () => void
 
-export function useFollowing(key: string | undefined, url: string | undefined, follow: Follow): void {
-  const address = useEffectEvent(() => url)
+export function useFollowing<T>(key: string | undefined, target: T, follow: Follow<T>): void {
+  const address = useEffectEvent(() => target)
   const start = useEffectEvent(follow)
   useEffect(() => (key === undefined ? undefined : start(() => address())), [key])
 }

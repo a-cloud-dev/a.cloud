@@ -3,6 +3,7 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
 import { getBytes } from '@/http/bytes'
+import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -11,6 +12,7 @@ import { surfaceTheme, watchSurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
 import { useSurfaceLink } from '@/ui/hooks/useSurfaceLink'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
+import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { fileAddress, type Session } from './session.ts'
 
@@ -21,8 +23,9 @@ const current = (session: Session, id: number) => {
   return node?.type === 'Surface' ? node.props : undefined
 }
 
-function handlers(session: Session, id: number, fail: (reason: string) => void, started: number): SurfaceHandlers {
+function handlers(session: Session, id: number, fail: (reason: string) => void, started: number, rooms: ReturnType<typeof surfaceRooms>): SurfaceHandlers {
   return {
+    live: rooms.act,
     send: (type: string, data: Json) => {
       if (session.node(id)?.events.includes('message')) session.emit(id, 'message', { type, data })
     },
@@ -52,7 +55,9 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
       if (closed.signal.aborted) return
       const data = current(session, id)?.data ?? null
       const files = Object.keys(current(session, id)?.files ?? {})
-      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers(session, id, fail, started))
+      const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
+      release.current.push(rooms.leaveAll)
+      const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers(session, id, fail, started, rooms))
       host.current = opened
       release.current.push(session.surface(id, opened.message), watchSurfaceTheme(opened.theme), opened.close)
     })

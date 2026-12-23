@@ -1998,7 +1998,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
 [feature.ui]
@@ -2425,3 +2425,32 @@ tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_ve
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.live-rooms"
+area = "plugins"
+title = "People work on one document of a plugin at once: ordered changes, presence, access checked live"
+status = "done"
+endpoints = [
+  "POST /apps/{plugin}/live/{kind}/{id}/join",
+  "POST /apps/{plugin}/live/{kind}/{id}/ops",
+  "POST /apps/{plugin}/live/{kind}/{id}/presence",
+  "POST /apps/{plugin}/live/{kind}/{id}/signal",
+  "POST /apps/{plugin}/live/{kind}/{id}/snapshot",
+  "POST /apps/{plugin}/live/{kind}/{id}/leave",
+]
+tests = [
+  "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
+  "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
+  "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
+  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"

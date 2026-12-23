@@ -30,7 +30,7 @@ pub struct Watcher<'a> {
 }
 
 #[derive(sqlx::FromRow)]
-struct Person {
+pub(super) struct Person {
     person: i64,
     groups: Vec<i64>,
     #[sqlx(flatten)]
@@ -38,7 +38,7 @@ struct Person {
 }
 
 impl Person {
-    fn may(&self, rules: &PluginRules, resource: &Resource, action: &str) -> bool {
+    pub(super) fn may(&self, rules: &PluginRules, resource: &Resource, action: &str) -> bool {
         let key = Key {
             number: self.granted.number,
             plugin: &resource.owner,
@@ -143,7 +143,7 @@ impl Capabilities {
         }))
     }
 
-    async fn people_on(
+    pub(super) async fn people_on(
         &self,
         tenant: &str,
         resource: &Resource,

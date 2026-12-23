@@ -2,12 +2,13 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages, plugin_realm,
-    plugin_surface, plugin_watch,
+    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_live, plugin_pages,
+    plugin_realm, plugin_surface, plugin_watch,
 };
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_UPLOAD_MEGABYTES: usize = 64;
+const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
 pub fn stateless(route: &mut Router) {
     route.get(
@@ -65,12 +66,49 @@ fn pages(route: &mut Router) {
             Timeout::none(),
             Throttle::per_minute(120).bucket("plugin-watch"),
         ));
+    rooms(route);
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route
         .any("/apps/{plugin}/{*path}", plugin_pages::path)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+}
+
+fn rooms(route: &mut Router) {
+    let limits = || {
+        (
+            LimitBody::megabytes(MAX_SNAPSHOT_MEGABYTES),
+            Throttle::per_minute(1800).bucket("plugin-live"),
+        )
+    };
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/join", plugin_live::join)
+        .middleware(limits());
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/ops", plugin_live::ops)
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/presence",
+            plugin_live::presence,
+        )
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/signal",
+            plugin_live::signal,
+        )
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/snapshot",
+            plugin_live::snapshot,
+        )
+        .middleware(limits());
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/leave", plugin_live::leave)
+        .middleware(limits());
 }
 
 pub fn authenticated(route: &mut Router) {

@@ -68,6 +68,10 @@ impl SqlHost {
             statements.push(format!("DROP ROLE \"{role}\""));
         }
         run(&mut tx, &statements).await?;
+        sqlx::query("DELETE FROM plugin_live_documents WHERE plugin_id = $1")
+            .bind(plugin)
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("DELETE FROM plugin_resources WHERE plugin_id = $1")
             .bind(plugin)
             .execute(&mut *tx)

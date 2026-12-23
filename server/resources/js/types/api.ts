@@ -270,6 +270,36 @@ export type InvitationView = { id: number, email: string, displayName: string, g
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
 
+export type LiveClosed = "revoked" | "updated" | "reverted";
+
+export type LiveJoinAnswer = { member: string, };
+
+export type LiveJoinRequest = { stream: string, digest: string, after: number | null, };
+
+export type LiveLeaveRequest = { member: string, };
+
+export type LiveMemberView = { member: string, person: string, name: string, state: string | null, };
+
+export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
+
+export type LiveOpView = { seq: number, by: string, batch: string, data: string, };
+
+export type LiveOpsAnswer = { outcome: LiveOutcome, version: number, };
+
+export type LiveOpsRequest = { member: string, after: number, batch: string, ops: Array<string>, };
+
+export type LiveOutcome = "stored" | "behind" | "full";
+
+export type LivePresenceRequest = { member: string, state: string, };
+
+export type LiveRoomRef = { kind: string, id: string, };
+
+export type LiveSignalRequest = { member: string, data: string, };
+
+export type LiveSnapshot = { version: number, data: string | null, };
+
+export type LiveSnapshotRequest = { member: string, version: number, data: string, };
+
 export type LoginFlowView = { clientName: string, };
 
 export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: string | null, };

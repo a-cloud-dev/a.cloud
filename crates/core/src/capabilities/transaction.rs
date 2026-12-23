@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use super::FoundEntry;
 use super::blobs::CallBlobs;
+use super::channel::LiveDocument;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
 use super::sql::{Rows, SqlSession, SqlValue};
@@ -241,6 +242,35 @@ impl PlatformTransaction {
 
     pub async fn changed(&mut self, kind: &str, id: &str) -> CapabilityResult<()> {
         self.emit(changed_effect(kind, id)?).await
+    }
+
+    pub async fn live_document(&self, kind: &str, id: &str) -> CapabilityResult<LiveDocument> {
+        self.capabilities
+            .live_document(&self.invocation, kind, id)
+            .await
+    }
+
+    pub async fn seed_live_document(
+        &self,
+        kind: &str,
+        id: &str,
+        snapshot: &str,
+    ) -> CapabilityResult<bool> {
+        self.capabilities
+            .seed_live_document(&self.invocation, kind, id, snapshot)
+            .await
+    }
+
+    pub async fn revert_live_document(&self, kind: &str, id: &str) -> CapabilityResult<bool> {
+        self.capabilities
+            .revert_live_document(&self.invocation, kind, id)
+            .await
+    }
+
+    pub async fn clear_live_document(&self, kind: &str, id: &str) -> CapabilityResult<()> {
+        self.capabilities
+            .clear_live_document(&self.invocation, kind, id)
+            .await
     }
 
     pub async fn index(&mut self, entries: &[SearchEntry]) -> CapabilityResult<()> {

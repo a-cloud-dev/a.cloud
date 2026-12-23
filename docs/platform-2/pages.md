@@ -77,6 +77,45 @@ Firefox refuses a navigation out of a surface without a new load, so the surface
 
 Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Firefox / WebKit: first picture of a surface 70 / 476 / 68 ms after the frame was made, key press to drawn frame (two animation frames) median 21 / 10 / 24 ms, worst 63 / 25 / 45 ms.
 
+## Live rooms
+
+A live room is one subject that several people work on at once: an ordered log of operations, a snapshot, who is there and short signals. The server never looks into operations or snapshots.
+
+```toml
+[[resources]]
+kind = "page"
+actions = ["view", "edit"]
+live = { read = "view", write = "edit" }
+```
+
+The kind `file` needs no declaration: the file must be given to the plugin, reading needs the person's right to read it and writing the right to change it.
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Connection | The one event stream of the page, shared with `watch`; joins and writes are `POST /apps/{plugin}/live/{kind}/{id}/{join,ops,presence,signal,snapshot,leave}` | A browser holds six connections per origin over HTTP/1.1 |
+| Hidden tabs | Close their stream and join again when seen, after what they have | Tabs in the background take no connection. Six windows of one browser visible at once on HTTP/1.1 take all six and the seventh waits: an accepted limit, serve HTTP/2 (TLS through the proxy of `deploy`), which has none |
+| Order | One version counter per room under a row lock; `ops` names the version it was written on and is `behind` otherwise; a batch id makes a resend harmless | Central order, as collaborative editors expect |
+| Late join | Operations after `after`, or the snapshot and what follows it. An `after` beyond the version, as after `clear`, gets the whole state; versions never go back while the room exists | |
+| Seeding | Raises the version by one and tells everyone, so whoever has the empty state is behind | Nobody keeps a text without the seed |
+| Sending again | A batch keeps its name until it is answered; operations carry it, so a client knows its own | A lost answer adds nothing twice |
+| Snapshot | Accepted only for `snapshot version < version <= current`; the earlier one and its operations are kept for 24 hours and it is recorded who wrote it | A faulty client cannot destroy text |
+| Plugin update | The join carries the code version of the page; when another version is active the room closes with `updated`. The old page may still write while nobody of the new version is there | Two editor versions never write into one document |
+| Rights | Checked at each write, at once when rights, shares, people or plugins change, and every ten seconds as a safety net. `closed` says `revoked`, `rights` says whether writing is still allowed | Losing access stops reading within two seconds. A share that only expires closes within ten |
+| Two servers | Operations and members in PostgreSQL, `NOTIFY` wakes the streams | |
+| Storage | Counts into the 5 GiB of the plugin, is in the backup, goes with the resource and with uninstalling | |
+
+Limits: 100 operations and 64 KB per batch, presence 2 KB, a signal 4 KB, a snapshot 8 MB, 10 000 operations or 8 MB since the last snapshot (then `full`), 100 members, 1800 writes a minute per person.
+
+The plugin itself reads with `acloud:platform/live`: `read(about)` gives the version, the snapshot and who wrote it, `seed(about, snapshot)` fills an empty room, `revert` puts back the earlier snapshot and `clear` empties it. They need the person's right in the room and take effect at once, not with a transaction.
+
+A surface uses `surface.live.join(kind, id, { onSnapshot, onOps, onPresence, onSignal, onClosed })` and gets `send(ops, { after })`, `presence(state)`, `signal(data)`, `snapshot(version, data)` and `leave()`; `onRights(write)` tells when writing is withdrawn or given back. Operations and snapshots are strings.
+
+The server keeps the name of a batch as long as its operations: until a later snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it, so it must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
+
+The server keeps the name of a batch as long as its operations: until a snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it. It must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
+
+Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 members, 100 batches in 1.25 s, from the write to the last member median 12 ms, p95 20 ms.
+
 ## Limits
 
 - Browsers give no memory limit for a worker. A plugin that grows is ended by the time watchdog or by the browser.

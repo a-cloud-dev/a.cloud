@@ -184,6 +184,10 @@ fn is_sound(resource: &ResourceSection) -> bool {
             .roles
             .iter()
             .all(|(name, actions)| is_name(name) && actions.iter().all(declares))
+        && resource
+            .live
+            .iter()
+            .all(|live| declares(&live.read) && declares(&live.write))
 }
 
 fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
@@ -195,7 +199,7 @@ fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
         return Ok(());
     }
     Err(PluginError::InvalidManifest(
-        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ - and roles of declared actions"
+        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ -, roles and live access of declared actions"
             .to_owned(),
     ))
 }

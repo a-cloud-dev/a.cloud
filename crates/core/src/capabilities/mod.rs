@@ -1,6 +1,7 @@
 mod audit;
 mod authorization;
 mod blobs;
+mod channel;
 mod chat;
 mod collections;
 mod directory;
@@ -23,9 +24,15 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, Watcher,
+    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomRights,
+    Watcher,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use channel::{
+    Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
+    MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
+    RoomEvent, RoomNotice,
+};
 pub use chat::{Addressed, Performed};
 pub use chat::{
     CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCallTicket, ChatCaller, ChatChanges,
