@@ -37,7 +37,6 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     state: () => ({ ...real.state(), tree, ack: acked, visiting }),
     moves: createMoves({ emit, subscribe, answered: () => acked, running: () => running }),
     node: (id) => tree.nodes.get(id),
-    link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
     pageFiles: () => shownFiles,
     subscribe,

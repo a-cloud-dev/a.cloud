@@ -1,5 +1,6 @@
 import type { MarkSpec } from 'prosemirror-model'
 import styles from '../surface.module.css'
+import { css, drawnColor, drawnFont, drawnNumber } from './drawn'
 import { fontStack } from './fonts'
 import { isActiveHref } from '@/href'
 
@@ -34,17 +35,15 @@ export const MARKS: Record<string, MarkSpec> = {
       },
     ],
     toDOM: (mark) => {
-      const css: string[] = []
-      if (mark.attrs.color) css.push(`color:${mark.attrs.color}`)
-      if (mark.attrs.fontFamily) css.push(`font-family:${fontStack(String(mark.attrs.fontFamily))}`)
-      if (mark.attrs.fontSize) css.push(`font-size:${mark.attrs.fontSize}pt`)
-      return ['span', { style: css.join(';') }, 0]
+      const family = drawnFont(mark.attrs.fontFamily)
+      const style = [...css('color', drawnColor(mark.attrs.color)), ...css('font-family', family === null ? null : fontStack(family)), ...css('font-size', drawnNumber(mark.attrs.fontSize), 'pt')]
+      return ['span', { style: style.join(';') }, 0]
     },
   },
   highlight: {
     attrs: { color: { default: '#ffff00' } },
     parseDOM: [{ tag: 'mark', getAttrs: (dom) => ({ color: /^#[0-9a-f]{6}$/i.test(dom.style.backgroundColor) ? dom.style.backgroundColor : '#ffff00' }) }],
-    toDOM: (mark) => ['mark', { style: `background:${mark.attrs.color}` }, 0],
+    toDOM: (mark) => ['mark', { style: css('background', drawnColor(mark.attrs.color)).join(';') }, 0],
   },
   link: {
     attrs: { href: { default: '' }, title: { default: null } },

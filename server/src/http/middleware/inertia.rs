@@ -34,23 +34,12 @@ impl inertia::Middleware for HandleInertiaRequests {
             },
         );
 
-        let preferences_cloud = cloud.clone();
-        let preferences = inertia::lazy(
-            async move || -> laravel::Result<Option<acloud_api::Preferences>> {
-                match signed_in {
-                    Some(user_id) => Ok(Some(acloud_api::Preferences {
-                        theme: preferences_cloud.home.theme(user_id).await?,
-                    })),
-                    None => Ok(None),
-                }
-            },
-        );
+        let preferences = preferences_prop(&cloud, signed_in);
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let listed = Arc::new(opening::AppList::new());
-        let language =
-            plugin_page::language(request.header("cookie"), request.header("accept-language"));
+        let language = language_of(request);
         let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
         let apps_cloud = cloud.clone();
         let installed_apps = inertia::lazy(async move || {
@@ -91,6 +80,20 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
+fn preferences_prop(cloud: &Cloud, person: Option<i64>) -> inertia::Prop {
+    let cloud = cloud.clone();
+    inertia::lazy(
+        async move || -> laravel::Result<Option<acloud_api::Preferences>> {
+            match person {
+                Some(user_id) => Ok(Some(acloud_api::Preferences {
+                    theme: cloud.home.theme(user_id).await?,
+                })),
+                None => Ok(None),
+            }
+        },
+    )
+}
+
 fn openers_prop(
     request: &Request,
     cloud: &Cloud,
@@ -98,14 +101,17 @@ fn openers_prop(
     person: Option<i64>,
     listed: &Arc<opening::AppList>,
 ) -> Option<inertia::Prop> {
-    let language =
-        plugin_page::language(request.header("cookie"), request.header("accept-language"));
+    let language = language_of(request);
     shows_files(request.path()).then(|| {
         let (cloud, listed) = (cloud.clone(), Arc::clone(listed));
         inertia::lazy(async move || {
             opening::shared(&cloud, caller.clone(), person, &listed, language).await
         })
     })
+}
+
+fn language_of(request: &Request) -> &'static str {
+    plugin_page::language(request.header("cookie"), request.header("accept-language"))
 }
 
 fn shows_files(path: &str) -> bool {

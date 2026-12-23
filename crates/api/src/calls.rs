@@ -14,12 +14,13 @@ pub struct CallJoin {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct CallTicket {
-    pub ticket: String,
+pub struct CallStart {
+    pub room: String,
+    pub to: Option<String>,
 }
 
 pub fn export_call_types(config: &Config) -> Result<(), ExportError> {
-    CallTicket::export_all(config)?;
+    CallStart::export_all(config)?;
     CallJoin::export_all(config)?;
     Ok(())
 }

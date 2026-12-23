@@ -2,9 +2,12 @@ import type { DOMOutputSpec, NodeSpec } from 'prosemirror-model'
 import styles from '../surface.module.css'
 import { bordersCss } from './borders'
 import { asAlign, asIndent, asList, asSpacing } from './attrGuards'
+import { css, drawnColor, drawnNumber } from './drawn'
 import { imageWrapCss } from './imageWrap'
 import { parsedImage, parsedParagraph } from './parseParagraph'
 import { paragraphCss, styleClass, type ParagraphAttrsValue } from './paragraphStyle'
+
+const VERTICAL: Readonly<Record<string, string>> = Object.assign(Object.create(null), { top: 'top', center: 'middle', bottom: 'bottom' })
 
 const paragraphAttrs = {
   id: { default: null },
@@ -80,7 +83,7 @@ export function buildNodes(media: MediaUrl): Record<string, NodeSpec> {
       attrs: { id: { default: null }, widths: { default: null }, styleId: { default: null }, borders: { default: null } },
       parseDOM: [{ tag: 'table' }],
       toDOM: (node) => {
-        const widths = Array.isArray(node.attrs.widths) ? node.attrs.widths.filter((value): value is number => typeof value === 'number' && value > 0) : []
+        const widths = Array.isArray(node.attrs.widths) ? node.attrs.widths.filter((value): value is number => (drawnNumber(value) ?? 0) > 0) : []
         const edges = bordersCss(node.attrs.borders).join(';')
         if (widths.length === 0) return ['table', { style: `width:100%;${edges}` }, ['tbody', 0]]
         const total = widths.reduce((sum, value) => sum + value, 0)
@@ -92,7 +95,10 @@ export function buildNodes(media: MediaUrl): Record<string, NodeSpec> {
       tableRole: 'row',
       attrs: { id: { default: null }, header: { default: false }, height: { default: null } },
       parseDOM: [{ tag: 'tr' }],
-      toDOM: (node) => ['tr', node.attrs.height ? { style: `height:${node.attrs.height}pt` } : {}, 0],
+      toDOM: (node) => {
+        const height = css('height', drawnNumber(node.attrs.height), 'pt')
+        return ['tr', height.length > 0 ? { style: height.join(';') } : {}, 0]
+      },
     },
     tableCell: {
       content: 'block+',
@@ -118,13 +124,13 @@ export function buildNodes(media: MediaUrl): Record<string, NodeSpec> {
         { tag: 'th', getAttrs: (dom) => ({ colspan: Number(dom.getAttribute('colspan')) || 1, rowspan: Number(dom.getAttribute('rowspan')) || 1 }) },
       ],
       toDOM: (node) => {
-        const style: string[] = []
-        if (node.attrs.background) style.push(`background:${node.attrs.background}`)
-        style.push(...bordersCss(node.attrs.borders))
-        if (node.attrs.vAlign) style.push(`vertical-align:${node.attrs.vAlign === 'center' ? 'middle' : node.attrs.vAlign}`)
+        const vAlign = VERTICAL[String(node.attrs.vAlign)] ?? null
+        const style = [...css('background', drawnColor(node.attrs.background)), ...bordersCss(node.attrs.borders), ...css('vertical-align', vAlign)]
         const dom: Record<string, string | number> = {}
-        if (node.attrs.colspan !== 1) dom.colspan = node.attrs.colspan
-        if (node.attrs.rowspan !== 1) dom.rowspan = node.attrs.rowspan
+        for (const span of ['colspan', 'rowspan'] as const) {
+          const value = drawnNumber(node.attrs[span])
+          if (value !== null && value !== 1) dom[span] = value
+        }
         if (style.length > 0) dom.style = style.join(';')
         return ['td', dom, 0]
       },
@@ -172,7 +178,7 @@ function imageDom(media: MediaUrl, attrs: Record<string, unknown>): Record<strin
   const dom = {
     src: media(src),
     alt: String(attrs.alt ?? ''),
-    style: `width:${attrs.width}pt;height:${attrs.height}pt;${imageWrapCss(attrs.wrap, attrs.margin)}`,
+    style: [...css('width', drawnNumber(attrs.width), 'pt'), ...css('height', drawnNumber(attrs.height), 'pt'), imageWrapCss(attrs.wrap, attrs.margin)].join(';'),
     'data-width': String(attrs.width),
     'data-height': String(attrs.height),
     'data-wrap': String(attrs.wrap),

@@ -155,6 +155,7 @@ Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 mem
 | Someone who only reads | Sees changes and cursors, cannot type, turns writable or back while open. What was typed in the moment the right was withdrawn stays on that screen only and is sent if the right returns |
 | Connection lost | Typing goes on; what was typed is sent when the stream is back |
 | Undo | Only one's own changes |
+| Another member's browser is not trusted | What their operations hold is drawn only if it passes the checks of the document (numbers, `#rrggbb` colours, font names, links). `onSave` gets the document with everything else left out; one that is too large is not handed on and the person is told, the text stays in the room |
 
 Nothing of this is loaded without `session`: with it, one more chunk of 43 kB compressed (Yjs, y-prosemirror and y-protocols, all MIT).
 

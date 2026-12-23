@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { use, useRef, useState } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
@@ -14,6 +14,7 @@ import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
+import { Filled } from './named.ts'
 import { fileAddress, type Session } from './session.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'Surface'> }
@@ -49,6 +50,7 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
   const release = useRef<(() => void)[]>([])
   const [started] = useState(() => performance.now())
   const names = Object.keys(props.files ?? {}).join('\n')
+  const filled = use(Filled)
 
   const open = (frame: Window) => {
     const closed = new AbortController()
@@ -78,6 +80,7 @@ function LiveSurface({ session, id, props, fail }: Props & { fail: (reason: stri
       src={`/plugin-surface/${session.plugin.id}/${session.plugin.assets}/${props.name}`}
       title={props.label}
       height={props.height}
+      fill={filled && props.height === undefined}
       onOpen={open}
       onLeave={() => fail('the surface left its page')}
     />

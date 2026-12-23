@@ -1,9 +1,10 @@
 import type { Align, Indent, ListAttrs, Spacing } from '../model/wire'
+import { drawnNumber } from './drawn'
 
 type Bag = Record<string, unknown>
 
 const isBag = (value: unknown): value is Bag => typeof value === 'object' && value !== null && !Array.isArray(value)
-const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
+const num = (value: unknown): number | undefined => drawnNumber(value) ?? undefined
 
 export function asAlign(value: unknown): Align | null {
   return value === 'left' || value === 'center' || value === 'right' || value === 'justify' ? value : null

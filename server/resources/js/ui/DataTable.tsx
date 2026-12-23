@@ -19,6 +19,8 @@ export type DataColumn<R> = {
   end?: boolean
   sort?: { direction: 'asc' | 'desc' | null; toggle: () => void }
   cell: (row: R, pressable: boolean) => ReactNode
+  own?: (row: R) => boolean
+  figures?: boolean
 }
 
 type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; allLabel: string; rowLabel: (row: R) => string }
@@ -59,7 +61,7 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection }: P
         {columns.map((column, at) => (
           <TableHead
             key={column.key}
-            className={cn(column.grow ? undefined : 'w-36', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
+            className={cn(column.grow ? undefined : column.figures ? 'w-24' : 'w-36', column.end && 'text-right', at === 0 && 'sticky z-[1] bg-background', at === 0 && (selection ? 'left-10' : 'left-0'))}
             aria-sort={column.sort?.direction ? (column.sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}
           >
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
@@ -79,7 +81,7 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
   const ranged = useRef(false)
   const content = (column: DataColumn<R>, first: boolean) => {
     const drawn = column.cell(row, first && pressable)
-    if (!first || !pressable) return drawn
+    if (!first || !pressable || column.own?.(row)) return drawn
     if (onPress)
       return (
         <button type="button" className={PRESS} onClick={() => onPress(row)}>

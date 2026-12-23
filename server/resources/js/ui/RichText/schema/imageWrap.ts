@@ -1,3 +1,5 @@
+import { drawnNumber } from './drawn'
+
 const GAP = 9
 
 type Margins = { top: number; right: number; bottom: number; left: number }
@@ -6,7 +8,7 @@ function margins(value: unknown): Margins | null {
   if (typeof value !== 'object' || value === null) return null
   const read = (key: keyof Margins) => {
     const found = Object.entries(value).find(([name]) => name === key)?.[1]
-    return typeof found === 'number' ? found : 0
+    return drawnNumber(found) ?? 0
   }
   return { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') }
 }

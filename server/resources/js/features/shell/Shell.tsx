@@ -43,7 +43,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const drawerOpen = openAt === url
   useLoadOnChange('nav-closer', () => setNavCloser(() => setOpenAt(null)))
   const navigating = useNavigating()
-  const { settings } = useAppBar()
+  const { settings, filled } = useAppBar()
   const me = props.me
   const sidebar = (
     <>
@@ -57,8 +57,8 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
       <TopBar busy={navigating}>
         <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (wide ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={wide ? !collapsed : drawerOpen} tipAlign="start" />
         <InstanceMark />
-        {phone && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
-        {phone ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
+        {phone && !filled && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
+        {phone && !filled ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
         {me ? <BarSearch>{search}</BarSearch> : null}
         <BarEnd>
           {me ? <BarActions create={canCreate && (!wide || collapsed)} /> : null}

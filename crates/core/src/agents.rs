@@ -1,3 +1,4 @@
+mod apps;
 mod session;
 mod store;
 
@@ -20,12 +21,19 @@ pub struct AgentFolder {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AgentApp {
+    pub plugin: String,
+    pub may_write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentToken {
     pub id: i64,
     pub user_id: i64,
     pub name: String,
     pub scopes: i32,
     pub folders: Vec<AgentFolder>,
+    pub apps: Vec<AgentApp>,
     pub created_at: i64,
     pub expires_at: i64,
     pub last_used_at: Option<i64>,

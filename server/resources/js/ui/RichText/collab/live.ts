@@ -1,6 +1,8 @@
 import { documentLanguage } from '../../hooks/documentLanguage'
 import { followLink } from '../../hooks/followLink'
+import { repairDocument } from '../document/repair'
 import { RichTextSession } from '../document/session'
+import { validateDocument, type Problem } from '../document/validate'
 import type { RichTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
 import { collabPlugins, seedUpdate } from './plugins'
@@ -14,6 +16,7 @@ export type LiveSources = {
   value: () => DocNode | null
   labels: () => RichTextLabels
   onSave: (value: DocNode | null) => void
+  onRefused: (problem: Problem) => void
   newName: () => string
 }
 
@@ -29,13 +32,20 @@ function seedOf(sources: LiveSources): Uint8Array {
   return seedUpdate(doc)
 }
 
+function handOn(sources: LiveSources, value: DocNode | null): void {
+  if (value === null) return sources.onSave(null)
+  const verdict = validateDocument(repairDocument(value))
+  if (verdict.ok) sources.onSave(verdict.doc)
+  else sources.onRefused(verdict.problem)
+}
+
 export function createLiveText(sources: LiveSources) {
   let editor: LiveEditor | null = null
   const collab = new CollabSession({
     join: sources.join,
     seed: () => seedOf(sources),
     save: () => {
-      if (editor) sources.onSave(editor.text.value())
+      if (editor) handOn(sources, editor.text.value())
     },
     newName: sources.newName,
   })

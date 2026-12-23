@@ -5,7 +5,7 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
-    app_tokens, call_joins, file_activity, file_archive, file_comments, file_content, file_copies,
+    app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
     file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
     file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
     global_search, home, login_flows, notifications, profile, public_files, public_shares,
@@ -141,7 +141,6 @@ fn sharing(route: &mut Router) {
 }
 
 fn account(route: &mut Router) {
-    route.post("/calls", call_joins::store);
     route.get("/account", profile::show);
     route.put("/account/start-page", home::choose);
     route.put("/account/theme", home::choose_theme);

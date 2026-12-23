@@ -1,0 +1,6 @@
+package vendor:tools@1.0.0;
+
+world app {
+    import acloud:platform/sql@1.0.0;
+    export acloud:platform/assistant-tools@1.0.0;
+}

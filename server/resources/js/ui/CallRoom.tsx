@@ -14,6 +14,7 @@ import type { CallRoomProps } from './call/types'
 import { cn } from './cn'
 import { notify, notifyError } from './hooks/snackbar'
 import { useKeyMap } from './hooks/useHotkeys'
+import { useLoadOnChange } from './hooks/useLoadOnChange'
 import { useLiveRoom, type DeviceKind } from './hooks/useLiveRoom'
 import { useIsPhone, useIsTablet } from './hooks/useMediaQuery'
 import type { DeviceChoice } from './hooks/useMediaPreview'
@@ -34,7 +35,7 @@ export function CallRoom(props: CallRoomProps) {
 
 const CROWD = 10
 
-function Session({ ticket, choice, onChoice, title, frame = 'window', layout, pinned, onPin, onLeft, onRetry, onStatus, side = null, onSideClose, banner, actions = [], data, onData, labels, ref }: CallRoomProps & { onRetry: () => void }) {
+function Session({ ticket, choice, onChoice, title, frame = 'window', layout, pinned, onPin, onLeft, onRetry, onStatus, onPeople, side = null, onSideClose, banner, actions = [], data, onData, labels, ref }: CallRoomProps & { onRetry: () => void }) {
   const [stored, setPanels] = useState(PANEL_START)
   const panels = followSide(stored, side !== null)
   if (panels !== stored) setPanels(panels)
@@ -52,6 +53,8 @@ function Session({ ticket, choice, onChoice, title, frame = 'window', layout, pi
       return controls.send(topic, text, reliable).then(() => true, () => false)
     },
   }))
+  const names = tiles.map((tile) => tile.name)
+  useLoadOnChange(names.join('\n'), () => (status === 'connected' ? onPeople?.(names) : undefined))
   const compact = frame === 'panel'
   const phone = useIsPhone()
   const tablet = useIsTablet()

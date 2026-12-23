@@ -8,7 +8,7 @@ import { AppHeader } from '@/ui/AppHeader'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useAppFilled, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
@@ -22,7 +22,7 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
-import { NamedByFrame } from './named.ts'
+import { Filled, NamedByFrame } from './named.ts'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -39,6 +39,18 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
+  const fill = node.props.fill === true
+  useAppFilled(fill)
+  const filled = (
+    <Filled value>
+      <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
+        {header}
+        <div data-slot="page-body" className="scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0">
+          {rest}
+        </div>
+      </div>
+    </Filled>
+  )
   const body = (
     <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
       {rest}
@@ -50,7 +62,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
       <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
         <div className="min-h-0 min-w-0 flex-1">
-          {header.length === 0 ? (
+          {fill ? filled : header.length === 0 ? (
             <Page title={node.props.title} actions={<From name={session.plugin.name} />}>
               {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
               {body}

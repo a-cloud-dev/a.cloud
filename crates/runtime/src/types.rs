@@ -77,4 +77,5 @@ pub struct Caller {
     pub tenant: TenantId,
     pub zone: Zone,
     pub identity: Identity,
+    pub read_only: bool,
 }

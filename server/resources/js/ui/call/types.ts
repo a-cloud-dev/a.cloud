@@ -67,7 +67,7 @@ export type CallLabels = SwitchLabels & {
   searchPeople: string
 }
 
-export type CallActionIcon = 'chat' | 'copy' | 'grid' | 'speaker'
+export type CallActionIcon = 'chat' | 'copy' | 'grid' | 'speaker' | 'minimize' | 'expand'
 
 export type CallPlace = 'title' | 'bar' | 'more' | 'alone'
 
@@ -98,6 +98,7 @@ export type CallRoomProps = {
   onLeft: () => void
   onRetry?: () => void
   onStatus?: (status: CallStatus) => void
+  onPeople?: (names: string[]) => void
   side?: CallSide | null
   onSideClose?: () => void
   banner?: ReactNode

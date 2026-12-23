@@ -234,6 +234,17 @@ impl World {
         self.page(&path, "store/App", "app").await["offer"].clone()
     }
 
+    pub async fn refuses(&self, id: &str, field: &str) {
+        let path = format!("/store/apps/{id}?install=true");
+        let response = self
+            .app
+            .get(&path)
+            .acting_as(&self.admin)
+            .header("x-acloud-zone", "admin")
+            .await;
+        response.assert_invalid(&[field]);
+    }
+
     pub async fn take(&self, id: &str, request: Value) -> (u16, String) {
         let path = format!("/store/apps/{id}/install");
         self.admin_send("POST", &path, request).await

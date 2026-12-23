@@ -1,4 +1,5 @@
 mod accounts;
+pub mod agent_tools;
 mod avatars;
 mod cloud;
 pub(crate) mod component_packages;

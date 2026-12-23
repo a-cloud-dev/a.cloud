@@ -268,10 +268,7 @@ fn reminder(version: &'static str, sections: &'static str) -> Release {
 #[tokio::test(flavor = "multi_thread", worker_threads = 8)]
 async fn an_app_with_reminders_is_installed_only_when_it_asks_for_them() {
     let (world, shelf) = stocked(&[reminder("1.0.0", "")]).await;
-    let unasked = world.offer("worker-reminder").await;
-    let (status, body) = world.take("worker-reminder", confirming(&unasked)).await;
-    assert_eq!(status, 422, "{body}");
-    assert!(body.contains("subscriptions"), "{body}");
+    world.refuses("worker-reminder", "subscriptions").await;
 
     shelf.publish(&[reminder("1.1.0", ALARMS)]);
     world.sync().await;

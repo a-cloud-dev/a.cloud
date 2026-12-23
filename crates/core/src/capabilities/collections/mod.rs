@@ -1,3 +1,4 @@
+mod additions;
 mod alarms;
 mod changes;
 mod content;

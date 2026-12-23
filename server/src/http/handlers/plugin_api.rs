@@ -54,6 +54,7 @@ pub(crate) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
         tenant: TenantId::new(scope),
         zone: Zone::new(zone.trust.zone_id.as_str()),
         identity: Identity::User(account.user.id.to_string().into()),
+        read_only: false,
     }
 }
 
