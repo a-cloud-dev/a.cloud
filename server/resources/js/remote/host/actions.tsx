@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
-import { copyLink } from '@/ui/hooks/clipboard'
+import { copyLink, copyText } from '@/ui/hooks/clipboard'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { Menu, type MenuEntry } from '@/ui/Menu'
@@ -17,11 +17,16 @@ type MenuItem = PropsOf<'Menu'>['items'][number]
 
 export function RemoteMenu({ session, id, props, events }: Bound<'Menu'>) {
   const t = useT()
-  const copy = async (address: string) => {
+  const copyAddress = async (address: string) => {
     const path = session.link(address)
     if (path !== null && (await copyLink(path))) notify(t('plugin.link.copied'))
     else notifyError(t('plugin.link.failed'))
   }
+  const copyValue = async (value: string) => {
+    if (await copyText(value)) notify(t('plugin.value.copied'))
+    else notifyError(t('plugin.value.failed'))
+  }
+  const copy = (given: string) => (given.startsWith('/') ? copyAddress(given) : copyValue(given))
   const select = (item: MenuItem) => {
     if (item.copy !== undefined) void copy(item.copy)
     if (events.includes('choose')) session.emit(id, 'choose', item.id)

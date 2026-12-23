@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
+import { Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -36,13 +36,20 @@ import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
-
-const RemoteChart = lazy(() => import('./chart.tsx'))
-const RemoteTimeline = lazy(() => import('./timeline.tsx'))
-const RemoteGraph = lazy(() => import('./graph.tsx'))
-const RemoteMailBody = lazy(() => import('./mail.tsx').then((module) => ({ default: module.RemoteMailBody })))
+import { RemoteDrawing } from './drawings.tsx'
+import { PartBoundary } from './PartBoundary.tsx'
+import { RemoteMailBody } from './lazyParts.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
+  const node = useSyncExternalStore(session.subscribe, () => session.node(id))
+  return (
+    <PartBoundary of={node} retry={session.retry}>
+      <DrawnNode session={session} id={id} />
+    </PartBoundary>
+  )
+}
+
+function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
@@ -53,6 +60,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
   const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
 
   switch (node.type) {
+    case 'FileActions':
+      return null
     case 'Page':
       return (
         <PageFrame
@@ -222,25 +231,16 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </Callout>
       )
-    case 'Chart':
-      return (
-        <Suspense fallback={<div className="h-60 w-full" />}>
-          <RemoteChart props={node.props} onPress={listens('press') ? (chosen) => void session.emit(id, 'press', chosen) : undefined} />
-        </Suspense>
-      )
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Chart':
+    case 'Calendar':
     case 'Graph':
-      return (
-        <Suspense fallback={<div className="h-80 w-full" />}>
-          <RemoteGraph session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
-      )
     case 'Timeline':
       return (
-        <Suspense fallback={<div className="h-60 w-full" />}>
-          <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
+        <RemoteDrawing session={session} id={id} node={node}>
+          {children}
+        </RemoteDrawing>
       )
     case 'MailBody':
       return (
