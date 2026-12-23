@@ -2786,3 +2786,14 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "DockWindow"
+
+[[feature]]
+id = "plugins.pages.signs"
+area = "plugins"
+title = "Signs and capital letters as keys of a page of an app, on every keyboard layout and never while typing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not while typing and not the shell"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Hotkey"
