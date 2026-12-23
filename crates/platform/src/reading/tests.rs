@@ -31,7 +31,7 @@ const CHANGING: &[(&str, &[&str])] = &[
             "release",
         ],
     ),
-    ("calls", &["join", "leave"]),
+    ("calls", &["leave"]),
     (
         "chat",
         &[
@@ -53,7 +53,14 @@ const CHANGING: &[(&str, &[&str])] = &[
     (
         "collections",
         &[
-            "apply", "create", "delete", "grant", "leave", "revoke", "update",
+            "apply",
+            "apply-quietly",
+            "create",
+            "delete",
+            "grant",
+            "leave",
+            "revoke",
+            "update",
         ],
     ),
     ("events", &["publish"]),
