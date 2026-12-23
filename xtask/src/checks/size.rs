@@ -11,14 +11,27 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     for file in repo.files("", &["rs"])? {
         inspect(&file.rel, &file.text, RUST_LIMIT, &mut findings);
     }
-    let web = repo.files("server", WEB_EXTENSIONS)?;
-    if web.is_empty() {
+    if web(repo, "server", &mut findings)? == 0 {
         findings.skip("server/ has no frontend source files yet");
     }
-    for file in web {
-        inspect(&file.rel, &file.text, WEB_LIMIT, &mut findings);
-    }
     Ok(findings)
+}
+
+pub fn run_plugin(repo: &Repo) -> Result<Findings> {
+    let mut findings = Findings::default();
+    for file in repo.files("", &["rs"])? {
+        inspect(&file.rel, &file.text, RUST_LIMIT, &mut findings);
+    }
+    web(repo, "", &mut findings)?;
+    Ok(findings)
+}
+
+fn web(repo: &Repo, dir: &str, findings: &mut Findings) -> Result<usize> {
+    let files = repo.files(dir, WEB_EXTENSIONS)?;
+    for file in &files {
+        inspect(&file.rel, &file.text, WEB_LIMIT, findings);
+    }
+    Ok(files.len())
 }
 
 fn inspect(rel: &str, text: &str, limit: usize, findings: &mut Findings) {

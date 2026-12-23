@@ -13,6 +13,7 @@ mod laravel_extractors;
 mod laravel_inputs;
 mod manifests;
 mod paths;
+mod plugin_setup;
 mod radius;
 mod routes_toml;
 mod secrets;
@@ -22,7 +23,7 @@ mod test_programs;
 mod tests_ref;
 mod vendored;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::repo::Repo;
 use crate::report::Findings;
 
@@ -90,12 +91,53 @@ pub const ALL: &[Check] = &[
     },
 ];
 
-pub fn find(name: &str) -> Option<&'static Check> {
-    ALL.iter().find(|check| check.name == name)
+pub const PLUGIN: &[Check] = &[
+    Check {
+        name: "setup",
+        run: plugin_setup::run,
+    },
+    Check {
+        name: "comments",
+        run: comments::run,
+    },
+    Check {
+        name: "size",
+        run: size::run_plugin,
+    },
+    Check {
+        name: "escape-hatches",
+        run: escapes::run,
+    },
+    Check {
+        name: "radius",
+        run: radius::run_plugin,
+    },
+    Check {
+        name: "secrets",
+        run: secrets::run,
+    },
+    Check {
+        name: "hygiene",
+        run: hygiene::run,
+    },
+];
+
+pub fn rules(name: Option<&str>) -> Result<&'static [Check]> {
+    match name {
+        None => Ok(ALL),
+        Some("plugin") => Ok(PLUGIN),
+        Some(other) => Err(Error::new(format!(
+            "unknown rules `{other}`; available: plugin"
+        ))),
+    }
 }
 
-pub fn names() -> Vec<&'static str> {
-    ALL.iter().map(|check| check.name).collect()
+pub fn find(checks: &'static [Check], name: &str) -> Option<&'static Check> {
+    checks.iter().find(|check| check.name == name)
+}
+
+pub fn names(checks: &'static [Check]) -> Vec<&'static str> {
+    checks.iter().map(|check| check.name).collect()
 }
 
 #[cfg(test)]
@@ -104,12 +146,16 @@ mod tests {
 
     #[test]
     fn every_check_has_a_unique_name_and_can_be_found() {
-        let names = names();
-        let mut sorted = names.clone();
-        sorted.sort_unstable();
-        sorted.dedup();
-        assert_eq!(sorted.len(), names.len());
-        assert!(find("contract").is_some());
-        assert!(find("nope").is_none());
+        for checks in [ALL, PLUGIN] {
+            let names = names(checks);
+            let mut sorted = names.clone();
+            sorted.sort_unstable();
+            sorted.dedup();
+            assert_eq!(sorted.len(), names.len());
+        }
+        assert!(find(ALL, "contract").is_some());
+        assert!(find(PLUGIN, "contract").is_none());
+        assert!(find(ALL, "nope").is_none());
+        assert!(rules(Some("nope")).is_err());
     }
 }
