@@ -14,7 +14,9 @@ export type AdminOpenerView = { extension: string, isDefault: boolean, };
 
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, };
 
-export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, };
+export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, addresses: Array<string>, reach: AdminServerReach, };
+
+export type AdminServerReach = "internet" | "own-network" | "never" | "unresolved";
 
 export type AdminServerNeedView = { name: string, why: string, many: boolean, entries: Array<AdminServerView>, };
 

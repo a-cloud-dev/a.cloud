@@ -2536,6 +2536,7 @@ endpoints = ["PUT /admin/plugins/{id}/component-servers", "DELETE /admin/plugins
 tests = [
   "server/tests/component_http/store_servers.rs::an_administrator_enters_one_server_and_removes_it_again",
   "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
+  "server/tests/component_http/store_servers.rs::an_entry_shows_where_its_name_leads",
   "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
   "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
 ]

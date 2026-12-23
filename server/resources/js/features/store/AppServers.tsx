@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import type { AdminServerNeedView, AdminServerView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { Switch, TextareaField, TextField } from '@/ui/Fields'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Section } from '@/ui/Section'
@@ -13,6 +14,28 @@ function addressOf(id: string): string {
   return `/admin/plugins/${encodeURIComponent(id)}/component-servers`
 }
 
+function warningFor(server: AdminServerView) {
+  if (server.reach === 'internet') return null
+  if (server.reach === 'never') return { title: 'store.servers.privateTitle', body: 'store.servers.never' } as const
+  if (server.reach === 'unresolved') return { title: 'store.servers.unresolvedTitle', body: 'store.servers.unresolved' } as const
+  return { title: 'store.servers.privateTitle', body: server.inNetwork ? 'store.servers.privateInside' : 'store.servers.privateRefused' } as const
+}
+
+function Address({ server }: { server: AdminServerView }) {
+  const t = useT()
+  const warning = warningFor(server)
+  return (
+    <>
+      {server.addresses.length > 0 ? <p className="text-sm break-all">{t('store.servers.address', { addresses: server.addresses.join(', ') })}</p> : null}
+      {warning ? (
+        <Callout tone="warning" title={t(warning.title)}>
+          {t(warning.body)}
+        </Callout>
+      ) : null}
+    </>
+  )
+}
+
 function Entry({ id, why, server }: { id: string; why: string; server: AdminServerView }) {
   const t = useT()
   const [asking, setAsking] = useState(false)
@@ -21,6 +44,7 @@ function Entry({ id, why, server }: { id: string; why: string; server: AdminServ
   return (
     <Section framed title={address} actions={<StatusChip label={t(server.inNetwork ? 'store.servers.inside' : 'store.servers.internet')} tone={server.inNetwork ? 'warning' : 'neutral'} />}>
       <p className="text-sm">{why}</p>
+      <Address server={server} />
       {server.hasOwnAuthority ? <p className="text-sm text-muted-foreground">{t('store.servers.ownAuthority')}</p> : null}
       {asking ? (
         <InlineConfirm title={t('store.servers.removeTitle', { name: address })} description={t('store.servers.removeHint')} confirmLabel={t('store.servers.remove')} cancelLabel={t('store.servers.cancel')} onConfirm={remove} onCancel={() => setAsking(false)} />

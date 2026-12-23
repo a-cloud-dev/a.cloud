@@ -13,11 +13,6 @@ pub const EXTRACTOR_ALLOWLIST: &[(&str, &str, &str)] = &[
         "The body is the input of the plugin's own form and reaches its handler as the text that was sent; the server does not know its fields, and Valid<T> and Request::json would trim its strings and turn empty ones into null (laravel-rust-http-0.3.0/src/http/middleware/input.rs:82-100 and 147-156). Session, CSRF, the rate limit, the body limit, the JSON content type, plugin access and network zone checks still run, and server/tests/component_http/pages.rs asserts them.",
     ),
     (
-        "server/src/http/handlers/hooks.rs",
-        "Bytes",
-        "A webhook's signature is over the exact bytes sent, and the body may only be read once the secret address is known, within its own time limit. Laravel's Request extractor loads the body before the handler runs (laravel-rust-http-0.3.0/src/http/request.rs, FromRequest calls load_input) and Valid<T> parses it. The route carries its own body limit and rate limit, has no session and so no CSRF, and server/tests/component_http/hooks.rs asserts the answers.",
-    ),
-    (
         "server/src/http/handlers/plugin_api.rs",
         "Bytes",
         "The body belongs to the plugin behind the generic HTTP ingress and is forwarded byte for byte in any media type; the server must not parse, trim or convert it (laravel-rust-http-0.3.0 docs/requests.md offers only fields and JSON). Session, CSRF, the rate limit, the 256 KiB LimitBody cap, plugin access and network zone checks still run, and server/tests/component_http asserts them.",

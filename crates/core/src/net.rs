@@ -7,6 +7,26 @@ pub fn is_public(ip: IpAddr) -> bool {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Internet,
+    OwnNetwork,
+    Never,
+    Unresolved,
+}
+
+pub fn reach_of(addresses: &[IpAddr]) -> Reach {
+    if addresses.is_empty() {
+        Reach::Unresolved
+    } else if addresses.iter().all(|ip| is_public(*ip)) {
+        Reach::Internet
+    } else if addresses.iter().any(|ip| is_reachable_inside(*ip)) {
+        Reach::OwnNetwork
+    } else {
+        Reach::Never
+    }
+}
+
 pub fn is_reachable_inside(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => public_v4(ip) || own_network_v4(ip),
@@ -74,7 +94,21 @@ fn public_v6(ip: Ipv6Addr) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_public, is_reachable_inside};
+    use super::{Reach, is_public, is_reachable_inside, reach_of};
+
+    #[test]
+    fn a_name_is_judged_by_every_address_it_leads_to() {
+        let judged = |addresses: &[&str]| {
+            let parsed: Vec<_> = addresses.iter().map(|ip| ip.parse().unwrap()).collect();
+            reach_of(&parsed)
+        };
+        assert_eq!(judged(&[]), Reach::Unresolved);
+        assert_eq!(judged(&["1.1.1.1"]), Reach::Internet);
+        assert_eq!(judged(&["1.1.1.1", "10.0.0.5"]), Reach::OwnNetwork);
+        assert_eq!(judged(&["192.168.1.1"]), Reach::OwnNetwork);
+        assert_eq!(judged(&["127.0.0.1", "::1"]), Reach::Never);
+        assert_eq!(judged(&["169.254.169.254"]), Reach::Never);
+    }
 
     #[test]
     fn private_loopback_link_local_and_metadata_addresses_are_not_public() {

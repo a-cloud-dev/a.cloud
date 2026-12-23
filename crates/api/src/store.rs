@@ -255,6 +255,18 @@ pub struct AdminServerView {
     pub port: u16,
     pub in_network: bool,
     pub has_own_authority: bool,
+    pub addresses: Vec<String>,
+    pub reach: AdminServerReach,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "kebab-case")]
+pub enum AdminServerReach {
+    Internet,
+    OwnNetwork,
+    Never,
+    Unresolved,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

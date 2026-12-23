@@ -73,10 +73,11 @@ async fn an_administrator_enters_one_server_and_removes_it_again() {
         assert!(enter(&world, &world.admin, server("requests", host)).await < 400);
     }
     let need = entries(&world).await;
-    let expected = json!([
-        { "host": HOST, "port": 8443, "inNetwork": true, "hasOwnAuthority": false }
-    ]);
-    assert_eq!(need["entries"], expected);
+    assert_eq!(need["entries"].as_array().map(Vec::len), Some(1));
+    assert_eq!(need["entries"][0]["host"], HOST);
+    assert_eq!(need["entries"][0]["port"], 8443);
+    assert_eq!(need["entries"][0]["inNetwork"], true);
+    assert_eq!(need["entries"][0]["hasOwnAuthority"], false);
 
     let removed = world
         .app
@@ -106,4 +107,20 @@ async fn only_an_administrator_enters_a_server_the_app_asks_for() {
         );
     }
     assert_eq!(entries(&world).await["entries"], json!([]));
+}
+
+#[tokio::test]
+async fn an_entry_shows_where_its_name_leads() {
+    let world = installed().await;
+
+    assert!(enter(&world, &world.admin, server("requests", "localhost")).await < 400);
+    let entry = entries(&world).await["entries"][0].clone();
+    assert_eq!(entry["reach"], "never");
+    let addresses = entry["addresses"].as_array().expect("addresses");
+    assert!(addresses.contains(&json!("127.0.0.1")), "{addresses:?}");
+
+    assert!(enter(&world, &world.admin, server("requests", "nowhere.invalid")).await < 400);
+    let entry = entries(&world).await["entries"][0].clone();
+    assert_eq!(entry["reach"], "unresolved");
+    assert_eq!(entry["addresses"], json!([]));
 }

@@ -8,5 +8,5 @@ interface servers {
         port: u16,
     }
 
-    list: func(name: string) -> result<list<server>, error>;
+    %list: func(name: string) -> result<list<server>, error>;
 }

@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 25] = [
+pub(super) const CAPABILITIES: [Capability; 27] = [
     declared(
         "http",
         (
