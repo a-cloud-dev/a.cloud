@@ -35,10 +35,10 @@ pub use channel::{
 };
 pub use chat::{Addressed, Performed};
 pub use chat::{
-    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCallTicket, ChatCaller, ChatChanges,
-    ChatContent, ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage,
-    ChatNotify, ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings,
-    ChatTimeline, NewChat, PORT_DEVICE,
+    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCaller, ChatChanges, ChatContent,
+    ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage, ChatNotify,
+    ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings, ChatTimeline,
+    NewChat, PORT_DEVICE,
 };
 pub use collections::{
     Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,

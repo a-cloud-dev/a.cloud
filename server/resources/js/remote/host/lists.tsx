@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useEvenEnds } from '@/ui/hooks/useEvenLeads'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
@@ -37,6 +39,7 @@ function shownRows(session: Session, group: string, listKey: string, rows: reado
 
 export function RemoteList({ session, id, props, events, rows, draw }: Props) {
   const t = useT()
+  const phone = useIsPhone()
   const listens = (name: string) => events.includes(name)
   const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], listens('select'), 'select')
   const listKey = props.id ?? String(id)
@@ -45,12 +48,19 @@ export function RemoteList({ session, id, props, events, rows, draw }: Props) {
   const moves = sent.filter((detail) => v.is(contract.List.events.move, detail))
   const shown = shownRows(session, group, listKey, rows, moves)
   const held = shown.map((row) => (nodeOf(session, row)?.type === 'ListItem' ? draw(row) : <li key={row}>{draw(row)}</li>))
+  const holderRef = useRef<HTMLDivElement>(null)
+  useEvenEnds(holderRef, props.aligned === true && !phone)
+  const holding = (content: ReactNode) => (
+    <div ref={holderRef} className="contents">
+      {content}
+    </div>
+  )
   if (!listens('move') && !listens('add') && !props.selectable) {
     if (held.length === 0) return props.empty ? <Empty layout="note" title={props.empty} /> : null
-    return <List label={props.label}>{held}</List>
+    return holding(<List label={props.label}>{held}</List>)
   }
   const items = shown.flatMap((row) => itemOf(session, row) ?? [])
-  return (
+  return holding(
     <DragList
       group={`${session.plugin.id}:${group}`}
       listKey={listKey}
@@ -71,6 +81,6 @@ export function RemoteList({ session, id, props, events, rows, draw }: Props) {
       <List plain label={props.label}>
         {held.length === 0 ? <li className="flex min-h-row items-center px-3 text-sm text-muted-foreground">{props.empty ?? t('plugin.list.empty')}</li> : held}
       </List>
-    </DragList>
+    </DragList>,
   )
 }

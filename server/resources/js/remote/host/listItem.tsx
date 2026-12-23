@@ -1,0 +1,46 @@
+import type { TreeNode } from '@a-cloud/ui/check'
+import { useT } from '@/i18n'
+import { Item } from '@/ui/List'
+import { Text } from '@/ui/Text'
+import { rowActions } from './actions.tsx'
+import { CopyButton } from './copy.tsx'
+import { linkOf } from './linkOf.ts'
+import { Marks } from './marks.tsx'
+import { fileAddress, type Session } from './session.ts'
+
+type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'ListItem' }>; files: Record<string, string> | undefined }
+
+export function RemoteListItem({ session, id, node, files }: Props) {
+  const t = useT()
+  const source = fileAddress(files, node.props.file)
+  const href = source ?? linkOf(session, node.props.to) ?? undefined
+  const onPress = node.events.includes('press') ? () => void session.emit(id, 'press', null) : undefined
+  const pressable = href !== undefined || onPress !== undefined
+  const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
+  const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
+  return (
+    <Item
+      itemKey={node.props.id}
+      name={node.props.title}
+      title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
+      description={node.props.description}
+      meta={node.props.meta}
+      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
+      trailing={
+        marks || actions.kept || node.props.copy ? (
+          <>
+            {marks ? <span data-ends className="contents">{marks}</span> : null}
+            {node.props.copy ? <CopyButton text={node.props.copy} /> : null}
+            {actions.kept}
+          </>
+        ) : undefined
+      }
+      actions={actions.revealed}
+      folded={actions.folded}
+      selected={node.props.selected}
+      href={href}
+      download={source !== undefined}
+      onClick={onPress}
+    />
+  )
+}

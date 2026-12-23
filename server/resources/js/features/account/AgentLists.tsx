@@ -23,7 +23,7 @@ export function AgentLists({ tokens, calls }: { tokens: AgentTokenView[]; calls:
                 key={token.id}
                 icon={KeyRoundIcon}
                 title={token.name}
-                description={`${token.scopes.join(', ')} · ${token.folders.map((folder) => folder.name).join(', ')} · ${t('account.agents.expires')} ${format.date(token.expiresAt)}`}
+                description={`${token.scopes.join(', ')} · ${[...token.folders.map((folder) => folder.name), ...token.apps.map((app) => t(app.mayWrite ? 'account.agents.appChanges' : 'account.agents.appReads', { name: app.name }))].join(', ')} · ${t('account.agents.expires')} ${format.date(token.expiresAt)}`}
                 trailing={token.revokedAt === null ? undefined : <StatusChip label={t('account.agents.revoked')} />}
                 actions={
                   token.revokedAt === null ? (

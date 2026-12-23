@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod alarms;
 #[cfg(test)]
+mod batches;
+#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;
@@ -56,7 +58,10 @@ mod notifications;
 mod outbound;
 mod pictures;
 #[cfg(test)]
+mod reading;
 mod recovery;
+#[cfg(test)]
+mod reminders;
 #[cfg(test)]
 mod roles;
 #[cfg(test)]

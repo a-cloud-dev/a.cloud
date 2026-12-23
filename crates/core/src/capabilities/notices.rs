@@ -118,6 +118,7 @@ impl Capabilities {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
         };
+        self.require_seen(invocation, about).await?;
         let seeing = audience.who_sees(&self.db, &rules, about, &asked).await?;
         Ok(seeing.into_iter().collect())
     }

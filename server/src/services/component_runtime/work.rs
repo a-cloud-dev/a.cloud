@@ -108,6 +108,7 @@ impl Engine {
                 tenant: TenantId::new(delivery.tenant.as_str()),
                 zone: Zone::new(BACKGROUND_ZONE),
                 identity: Identity::Service(delivery.plugin.as_str().into()),
+                read_only: false,
             },
             files: Vec::new(),
         };

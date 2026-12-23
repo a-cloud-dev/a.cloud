@@ -125,9 +125,6 @@ pub fn chatting(step: &[&str]) -> Option<Result<String, String>> {
             .map(|()| String::new())
             .map_err(errors!(types)),
         ["calls", room] => active(room),
-        ["call-join", room] => calls::join(room)
-            .map(|ticket| ticket.id.len().to_string())
-            .map_err(errors!(types)),
         ["call-leave", room] => calls::leave(room)
             .map(|()| String::new())
             .map_err(errors!(types)),

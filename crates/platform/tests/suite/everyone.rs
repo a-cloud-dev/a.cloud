@@ -11,7 +11,7 @@ async fn as_bob(env: &Env, step: &[&str]) -> String {
     env.run(NOTES, env.bob, "main", &[step]).await.remove(0)
 }
 
-async fn set_disabled(env: &Env, is_disabled: bool) {
+pub(crate) async fn set_disabled(env: &Env, is_disabled: bool) {
     let update = UserUpdate {
         display_name: "Bob".into(),
         email: None,

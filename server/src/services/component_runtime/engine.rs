@@ -20,10 +20,11 @@ pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
 pub(super) const HANDLER_FUNCTION: &str = "handle";
 const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
-struct Endpoint {
-    interface: &'static str,
-    missing: &'static str,
-    exported: bool,
+pub(super) struct Endpoint {
+    pub(super) interface: &'static str,
+    pub(super) function: &'static str,
+    pub(super) missing: &'static str,
+    pub(super) exported: bool,
 }
 
 pub(super) struct Engine {
@@ -96,6 +97,7 @@ impl Engine {
     ) -> Result<HttpReply, RuntimeFailure> {
         let endpoint = Endpoint {
             interface: HANDLER_INTERFACE,
+            function: HANDLER_FUNCTION,
             missing: "no HTTP endpoint",
             exported: lease.serving.http_plugins.contains(plugin),
         };
@@ -116,6 +118,7 @@ impl Engine {
     ) -> Result<PageAnswer, RuntimeFailure> {
         let endpoint = Endpoint {
             interface: PAGE_INTERFACE,
+            function: HANDLER_FUNCTION,
             missing: "no page",
             exported: lease.serving.page_plugins.contains(plugin),
         };
@@ -127,7 +130,7 @@ impl Engine {
         page_wire::answer(results).ok_or(RuntimeFailure::Malformed)
     }
 
-    async fn call(
+    pub(super) async fn call(
         &self,
         lease: &Lease,
         plugin: &str,
@@ -137,7 +140,7 @@ impl Engine {
         cancel: CancellationToken,
     ) -> Result<Vec<Val>, RuntimeFailure> {
         if !endpoint.exported {
-            let target = format!("{}#{HANDLER_FUNCTION}", endpoint.interface);
+            let target = format!("{}#{}", endpoint.interface, endpoint.function);
             let missing = acloud_runtime::Error::Unavailable(endpoint.missing.to_owned());
             self.audit.failed(&caller, plugin, &target, &missing);
             return Err(RuntimeFailure::NoEndpoint);
@@ -146,7 +149,7 @@ impl Engine {
             generation: lease.serving.id.clone(),
             plugin: PluginId::new(plugin),
             interface: endpoint.interface.to_owned(),
-            function: HANDLER_FUNCTION.to_owned(),
+            function: endpoint.function.to_owned(),
             args,
             caller,
             files,

@@ -36,7 +36,7 @@ pub async fn start(pool: PgPool) -> Fixture {
         .id;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
-    let router = acloud_mcp::router(cloud.clone(), &base);
+    let router = acloud_mcp::router(cloud.clone(), &base, None);
     tokio::spawn(async move {
         let _ = axum::serve(listener, router).await;
     });
@@ -64,6 +64,7 @@ pub async fn put(cloud: &Cloud, user: i64, parent: i64, name: &str, body: &str) 
 
 pub async fn token(fixture: &Fixture, scopes: i32, folders: &[i64]) -> String {
     let new = NewAgentToken {
+        apps: Vec::new(),
         name: "test agent".to_owned(),
         scopes,
         folder_ids: folders.to_vec(),

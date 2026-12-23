@@ -3,6 +3,7 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { SearchField } from '@/ui/kit/SearchField'
 import { ToggleChip } from '@/ui/kit/ToggleChip'
+import { MarkView } from './marks.tsx'
 import { useDraft } from './draft.ts'
 import type { Session } from './session.ts'
 
@@ -34,5 +35,6 @@ export function RemoteSearchField({ session, id, props, events }: Bound<'SearchF
 
 export function RemoteToggleChip({ session, id, props, events }: Bound<'ToggleChip'>) {
   const [pressed, change] = useDraft(session, id, props.pressed, events.includes('change'))
-  return <ToggleChip label={props.label} pressed={pressed} onChange={change} />
+  const face = props.mark ? <MarkView session={session} mark={props.mark} links={false} /> : undefined
+  return <ToggleChip label={props.label} face={face} pressed={pressed} onChange={change} />
 }

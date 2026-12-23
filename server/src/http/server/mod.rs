@@ -23,6 +23,7 @@ pub use address::{TrustedProxies, client_address};
 pub use listener::ServeOptions;
 
 use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
+use crate::services::agent_tools;
 
 pub fn router(app: &Application, cloud: &Cloud) -> Router {
     let config = acloud_matrix::MatrixConfig {
@@ -68,7 +69,7 @@ pub fn router_beside(app: &Application, cloud: &Cloud, chat: &acloud_matrix::Mat
         combined = combined.merge(acloud_dav::router(cloud.clone()));
     }
     if cluster.has_any_role(&["mcp", "ai"]) {
-        combined = combined.merge(acloud_mcp::router(cloud.clone(), &app_url));
+        combined = combined.merge(agent_routes(app, cloud, &app_url));
     }
     if cluster.has_any_role(&["chat", "matrix"]) {
         combined = combined.merge(acloud_matrix::router_beside(chat, matrix));
@@ -77,6 +78,16 @@ pub fn router_beside(app: &Application, cloud: &Cloud, chat: &acloud_matrix::Mat
         .fallback_service(app.clone().into_router())
         .layer(from_fn_with_state(proxies, address::stamp_client_address))
         .layer(axum::middleware::from_fn(fill_host_header))
+}
+
+fn agent_routes(app: &Application, cloud: &Cloud, url: &str) -> Router {
+    let tools = agent_tools::installed(app, cloud);
+    acloud_mcp::router(cloud.clone(), url, Some(tools))
+}
+
+pub async fn agent_router(app: &Application, url: &str) -> Router {
+    let cloud = app.resolve::<Cloud>().await;
+    agent_routes(app, &cloud, url)
 }
 
 pub async fn serve(

@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
+import { isOutside, OutsideLink } from './OutsideLink'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { useEvenLeads } from './hooks/useEvenLeads'
@@ -74,6 +75,10 @@ export function Item(props: ItemProps) {
     <a href={href} download className={classes}>
       {inner}
     </a>
+  ) : href !== undefined && isOutside(href) ? (
+    <OutsideLink href={href} className={classes}>
+      {inner}
+    </OutsideLink>
   ) : href !== undefined ? (
     <Link href={href} aria-current={selected ? 'true' : undefined} className={classes}>
       {inner}

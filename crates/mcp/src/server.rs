@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::{LazyLock, RwLock};
+use std::sync::{Arc, LazyLock, RwLock};
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -14,6 +14,7 @@ use rmcp::model::{
 };
 use rmcp::service::{RequestContext, RoleServer};
 
+use crate::apps::AppTools;
 use crate::args::Args;
 use crate::ctx::Ctx;
 use crate::outcome::{Outcome, Refused};
@@ -37,18 +38,18 @@ static POLICY_CACHE: LazyLock<RwLock<Option<(Instant, McpPolicy)>>> =
 #[derive(Clone)]
 pub struct AgentServer {
     pub cloud: Cloud,
+    pub apps: Option<Arc<dyn AppTools>>,
 }
 
-fn session_of(context: &RequestContext<RoleServer>) -> Result<AgentSession, ErrorData> {
+fn session_of(context: &RequestContext<RoleServer>) -> Result<(AgentSession, &Parts), ErrorData> {
     context
         .extensions
         .get::<Parts>()
-        .and_then(|parts| parts.extensions.get::<AgentSession>())
-        .cloned()
+        .and_then(|parts| Some((parts.extensions.get::<AgentSession>()?.clone(), parts)))
         .ok_or_else(|| ErrorData::invalid_request("not signed in", None))
 }
 
-fn failure(text: &str) -> CallToolResponse {
+pub(crate) fn failure(text: &str) -> CallToolResponse {
     CallToolResult::error(vec![ContentBlock::text(text)]).into()
 }
 
@@ -78,7 +79,7 @@ async fn dispatch(ctx: &Ctx<'_>, name: &str, arguments: &JsonObject) -> Outcome 
 impl AgentServer {
     async fn run(
         &self,
-        session: &AgentSession,
+        (session, from): (&AgentSession, &Parts),
         name: &str,
         arguments: &JsonObject,
     ) -> CallToolResponse {
@@ -89,7 +90,10 @@ impl AgentServer {
             return failure("external MCP access has been disabled by an administrator");
         }
         let Some(spec) = tools::spec_of(name) else {
-            return failure("unknown tool");
+            let asked = (name, arguments);
+            return self
+                .run_app(session, from, asked, &policy.disabled_apps)
+                .await;
         };
         if policy.disabled_apps.iter().any(|app| app == spec.app) {
             self.audit(session, name, "app restricted", "denied").await;
@@ -99,13 +103,8 @@ impl AgentServer {
             self.audit(session, name, "scope missing", "denied").await;
             return failure("this agent token does not have the scope for that tool");
         }
-        match self.cloud.agents.is_over_limit(session).await {
-            Ok(false) => {}
-            Ok(true) => {
-                self.audit(session, name, "rate limit", "limited").await;
-                return failure("rate limit reached, try again in a minute");
-            }
-            Err(_) => return failure("the request could not be completed"),
+        if let Err(refused) = self.within_limit(session, name).await {
+            return failure(refused);
         }
         let ctx = Ctx {
             cloud: &self.cloud,
@@ -123,6 +122,21 @@ impl AgentServer {
                     .await;
                 failure(refused.message())
             }
+        }
+    }
+
+    pub(crate) async fn within_limit(
+        &self,
+        session: &AgentSession,
+        name: &str,
+    ) -> Result<(), &'static str> {
+        match self.cloud.agents.is_over_limit(session).await {
+            Ok(false) => Ok(()),
+            Ok(true) => {
+                self.audit(session, name, "rate limit", "limited").await;
+                Err("rate limit reached, try again in a minute")
+            }
+            Err(_) => Err("the request could not be completed"),
         }
     }
 
@@ -191,7 +205,13 @@ impl AgentServer {
         loaded
     }
 
-    async fn audit(&self, session: &AgentSession, tool: &str, summary: &str, outcome: &str) {
+    pub(crate) async fn audit(
+        &self,
+        session: &AgentSession,
+        tool: &str,
+        summary: &str,
+        outcome: &str,
+    ) {
         if let Err(error) = self
             .cloud
             .agents
@@ -215,13 +235,14 @@ impl ServerHandler for AgentServer {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let session = session_of(&context)?;
+        let (session, from) = session_of(&context)?;
         let policy = self.policy().await;
-        let tools = if policy.allow_external_mcp {
-            tools::definitions(session.scopes, &policy.disabled_apps)
-        } else {
-            Vec::new()
-        };
+        let mut tools = Vec::new();
+        if policy.allow_external_mcp {
+            tools = tools::definitions(session.scopes, &policy.disabled_apps);
+            let apps = self.app_definitions(&session, from, &policy.disabled_apps);
+            tools.extend(apps.await);
+        }
         Ok(ListToolsResult {
             tools,
             ..ListToolsResult::default()
@@ -233,8 +254,9 @@ impl ServerHandler for AgentServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let session = session_of(&context)?;
+        let (session, from) = session_of(&context)?;
         let arguments = request.arguments.unwrap_or_default();
-        Ok(self.run(&session, request.name.as_ref(), &arguments).await)
+        let name = request.name.as_ref();
+        Ok(self.run((&session, from), name, &arguments).await)
     }
 }

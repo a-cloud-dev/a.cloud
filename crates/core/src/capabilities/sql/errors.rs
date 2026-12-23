@@ -23,7 +23,7 @@ pub(super) fn map(error: sqlx::Error) -> CapabilityError {
         "57014" => CapabilityError::Limit("the statement ran too long".into()),
         "55P03" => CapabilityError::Limit("a lock was not free in time".into()),
         "25P03" => CapabilityError::Limit("the transaction was idle too long".into()),
-        "42501" => CapabilityError::Denied,
+        "25006" | "42501" => CapabilityError::Denied,
         "53100" | "53200" | "53300" | "53400" | "54000" => {
             CapabilityError::Limit(format!("database limit (SQLSTATE {state})"))
         }

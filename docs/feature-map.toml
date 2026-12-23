@@ -2005,6 +2005,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
+  "crates/platform/tests/suite/live.rs::a_change_of_a_calendar_reaches_only_who_still_has_it",
   "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
@@ -2158,6 +2159,8 @@ status = "done"
 endpoints = []
 tests = [
   "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
+  "crates/platform/tests/suite/batches.rs::many_new_events_are_added_together_or_not_at_all",
+  "crates/platform/tests/suite/batches.rs::only_events_added_quietly_invite_nobody",
   "crates/platform/tests/suite/collections.rs::a_shared_calendar_hides_and_masks_and_revoking_ends_it_at_once",
   "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
   "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
@@ -2185,6 +2188,12 @@ tests = [
   "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
   "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
   "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
+  "crates/platform/tests/suite/reminders.rs::a_reminder_arrives_in_the_bell_of_the_person_it_belongs_to_only",
+  "crates/platform/tests/suite/reminders.rs::news_about_a_calendar_reaches_whoever_can_read_it_now",
+  "crates/platform/tests/suite/reminders.rs::a_disabled_person_is_told_nothing_about_a_calendar",
+  "crates/platform/tests/suite/reminders.rs::without_the_permission_for_calendars_nobody_is_told_about_them",
+  "crates/platform/tests/suite/reminders.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
+  "crates/platform/tests/suite/reminders.rs::a_plugin_that_declares_calendars_itself_keeps_its_own_rules",
   "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
   "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
 ]
@@ -2233,6 +2242,7 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+  "crates/platform/tests/suite/reminders.rs::an_entry_about_a_calendar_is_found_by_whoever_can_read_it_and_nobody_else",
   "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]
@@ -2343,12 +2353,14 @@ control = "Permission rows of the app before it is installed"
 [[feature]]
 id = "platform.calls"
 area = "platform"
-title = "A plugin sees who is in a call of the person's rooms and hands out a one time ticket to join"
+title = "A plugin opens the call of a room in the frame of the cloud, sees who is in it and never gets a token; a direct call rings"
 status = "done"
-endpoints = ["POST /calls"]
+endpoints = ["POST /plugin-calls/{plugin}", "DELETE /plugin-calls/{plugin}/{room}"]
 tests = [
-  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join",
-  "server/tests/matrix_rtc.rs::a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it",
+  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_can_leave_it",
+  "server/resources/js/remote/host/call/call.dom.test.tsx::opens the call of the shell and hears how it goes",
+  "server/resources/js/remote/host/call/store.test.ts::a page that comes back hears the call it left running, and the call goes on without it",
+  "server/tests/component_http/plugin_calls.rs::a_call_is_joined_from_an_approved_app_rings_once_and_loosens_only_its_pages",
 ]
 
 [feature.ui]
@@ -2466,6 +2478,40 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Keys"
+
+[[feature]]
+id = "platform.read-only-calls"
+area = "platform"
+title = "A call that only reads is refused every change by the host"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_sees_everything_the_caller_sees",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_changes_nothing_in_the_store",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_has_no_effect_elsewhere",
+  "crates/platform/tests/suite/outbound.rs::a_call_that_only_reads_may_still_fetch",
+  "crates/platform/src/reading/tests.rs::every_platform_function_is_named_as_reading_or_changing",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission: Offer tools to assistants"
+
+[[feature]]
+id = "agents.app-tools"
+area = "agents"
+title = "An agent token uses the tools of the apps its owner chose, app by app"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
+  "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",
+  "server/tests/component_http/tools.rs::withdrawing_the_permission_or_the_app_works_at_the_next_call",
+  "server/tests/component_http/tools.rs::the_agents_page_offers_each_app_and_keeps_the_choice",
+  "crates/core/tests/it/agents.rs::apps_are_chosen_one_by_one_and_none_is_chosen_at_first",
+]
+[feature.ui]
+route = "/account/agents"
+control = "Apps it may use: May read, May also change"
 
 [[feature]]
 id = "plugins.files.autosave"
@@ -2608,3 +2654,125 @@ tests = ["server/tests/component_http/store_open.rs::a_new_file_comes_from_the_t
 [feature.ui]
 route = "/files"
 control = "New menu"
+
+[[feature]]
+id = "plugins.pages.fill"
+area = "plugins"
+title = "A page that is its content fills the screen, without title bar or padding, while the header keeps the name of the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fill.dom.test.tsx::has no title bar, no lead and no line saying who it is from",
+  "server/resources/js/remote/host/fill.dom.test.tsx::tells the frame, which keeps the name of the app in view",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.pages.moments"
+area = "plugins"
+title = "Days, times and timestamps of a page are written in the language of the person, in tables, lists and properties"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/i18n/moment.test.ts::is written as the language writes it, the same day everywhere",
+  "server/resources/js/remote/host/dates.dom.test.tsx::is written in the language of the person, in a table as anywhere",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table cell"
+
+[[feature]]
+id = "plugins.pages.columns"
+area = "plugins"
+title = "The marks at the end of the rows of a list may stand in columns"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/aligned.dom.test.tsx::stand in columns as wide as the widest of each",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List"
+
+[[feature]]
+id = "forms.field-errors"
+area = "web"
+title = "A form says below each field what is wrong in the language of the person and goes to the first one, without the bubble of the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/fieldCheck.dom.test.tsx::a form says below each field what is wrong, in the words of the app, and goes to the first",
+]
+[feature.ui]
+route = "/login"
+control = "Form fields"
+
+[[feature]]
+id = "store.install-refused"
+area = "plugins"
+title = "A refused install says why in plain words, with the words of the server behind Show details"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/store/refusal.test.ts::is said in plain words for what was refused, with the words of the server as details",
+]
+[feature.ui]
+route = "/store"
+control = "Install dialog"
+
+[[feature]]
+id = "plugins.pages.cells"
+area = "plugins"
+title = "Cells of a table of an app are typed into in place"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/cells.dom.test.tsx::is a field named after its column and row, and tells what was typed"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table cell"
+
+[[feature]]
+id = "plugins.pages.faces"
+area = "plugins"
+title = "A filter chip of an app may show a face in place of its words"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/cells.dom.test.tsx::shows the face, is named by its words and is pressed as any other"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Filter chip"
+
+[[feature]]
+id = "plugins.pages.outside"
+area = "plugins"
+title = "Mail addresses, phone numbers and web addresses in a page of an app open through the shell"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::is drawn on a property and on a cell of a table"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Link"
+
+[[feature]]
+id = "plugins.pages.copy"
+area = "plugins"
+title = "A value in a page of an app is copied with one press"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::on %s is put on the clipboard as it is"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Copy"
+
+[[feature]]
+id = "plugins.pages.picture"
+area = "plugins"
+title = "A face in a page of an app shows a picture, in three sizes"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows the picture the page named"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Avatar"

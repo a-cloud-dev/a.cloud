@@ -1,11 +1,12 @@
 use acloud_core::Error;
-use acloud_core::agents::{AgentSession, CALLS_PER_MINUTE, NewAgentToken, READ, WRITE};
+use acloud_core::agents::{AgentApp, AgentSession, CALLS_PER_MINUTE, NewAgentToken, READ, WRITE};
 use sqlx::PgPool;
 
 use crate::common::*;
 
 fn request(name: &str, scopes: i32, folders: &[i64], days: i64) -> NewAgentToken {
     NewAgentToken {
+        apps: Vec::new(),
         name: name.to_owned(),
         scopes,
         folder_ids: folders.to_vec(),
@@ -292,4 +293,39 @@ async fn old_calls_are_pruned_and_recent_ones_stay(db: PgPool) {
 
     assert_eq!(removed, 1);
     assert_eq!(w.cloud.agents.calls(ann, 10).await.unwrap().len(), 2);
+}
+
+#[sqlx::test]
+async fn apps_are_chosen_one_by_one_and_none_is_chosen_at_first(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let root = root_id(&w, ann).await;
+    let docs = dir(&w, ann, root, "docs").await.node.id;
+    let chosen = |plugin: &str, may_write| AgentApp {
+        plugin: plugin.to_owned(),
+        may_write,
+    };
+
+    let (session, id, _) = session_for(&w, ann, &[docs], READ).await;
+    assert_eq!(
+        w.cloud.agents.chosen_apps(session.token_id).await.unwrap(),
+        []
+    );
+    assert!(w.cloud.agents.find(ann, id).await.unwrap().apps.is_empty());
+
+    for (apps, scopes) in [
+        (vec![chosen("wiki", true)], READ),
+        (
+            vec![chosen("wiki", false), chosen("wiki", true)],
+            READ | WRITE,
+        ),
+        (vec![chosen("not-installed", false)], READ),
+    ] {
+        let wanted = NewAgentToken {
+            apps,
+            ..request("claude", scopes, &[docs], 30)
+        };
+        let refused = w.cloud.agents.issue(ann, wanted).await;
+        assert!(matches!(refused, Err(Error::Invalid { .. })));
+    }
 }

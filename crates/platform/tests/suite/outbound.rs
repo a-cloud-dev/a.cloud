@@ -1,8 +1,10 @@
+use std::time::Duration;
+
 use acloud_core::net::is_public;
 use acloud_platform::Outbound;
 
 use crate::capture::Captured;
-use crate::harness::Env;
+use crate::harness::{Env, NOTES};
 use crate::web::{LOCAL, PRIVATE, Web};
 
 const VALUE: &str = "hunter2-very-secret";
@@ -221,4 +223,17 @@ async fn a_plugin_has_a_budget_per_minute_and_sends_nothing_inside_a_transaction
     let next = env.notes(&[step]).await;
     assert_eq!(first[..2], ["ok:200|hello", "ok:200|hello"]);
     assert!(first[2].starts_with("err:limit:") && next[0].starts_with("err:limit:"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_that_only_reads_may_still_fetch() {
+    let (web, env) = started().await;
+    let url = web.url("api.example.test", "/items");
+    let step: &[&str] = &["http", "get", &url, "", "0"];
+    let mut call = env.invocation(NOTES, env.ada, "main", &[step]);
+    call.caller.read_only = true;
+
+    let lines = env.call(call, Duration::from_secs(20)).await.unwrap();
+
+    assert_eq!(lines, ["ok:200|hello"]);
 }

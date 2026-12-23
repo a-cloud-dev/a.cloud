@@ -20,11 +20,17 @@ export type AdminSessionView = { id: number, device: string, ip: string, method:
 
 export type AdminUser = { id: number, username: string, displayName: string, email: string | null, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
 
+export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
+
+export type AgentAppInput = { id: string, mayWrite: boolean, };
+
+export type AgentAppOption = { id: string, name: string, logo: string | null, canWrite: boolean, };
+
 export type AgentCallView = { id: number, agentName: string, tool: string, summary: string, outcome: string, createdAt: number, };
 
 export type AgentFolderOption = { id: number, name: string, };
 
-export type AgentTokenView = { id: number, name: string, scopes: Array<string>, folders: Array<AgentFolderOption>, createdAt: number, expiresAt: number, lastUsedAt: number | null, revokedAt: number | null, };
+export type AgentTokenView = { id: number, name: string, scopes: Array<string>, folders: Array<AgentFolderOption>, apps: Array<AgentAppChoice>, createdAt: number, expiresAt: number, lastUsedAt: number | null, revokedAt: number | null, };
 
 export type AiActionCard = { token: string, tool: string, app: string, title: string, summary: string, fields: Array<AiMetaPair>, };
 
@@ -90,7 +96,7 @@ export type AuditSettings = { retentionDays: number, };
 
 export type CallJoin = { url: string, token: string, identity: string, room: string, };
 
-export type CallTicket = { ticket: string, };
+export type CallStart = { room: string, to: string | null, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
@@ -140,7 +146,7 @@ export type ConfirmationRequest = { currentPassword: string | null, code: string
 
 export type ConnectedAppView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
 
-export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, days: number, };
+export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, apps: Array<AgentAppInput>, days: number, };
 
 export type CreateAppTokenRequest = { name: string, };
 

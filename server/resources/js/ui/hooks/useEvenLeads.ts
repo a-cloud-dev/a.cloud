@@ -19,3 +19,25 @@ export function useEvenLeads(listRef: RefObject<HTMLElement | null>): void {
     return () => observer.disconnect()
   }, [listRef])
 }
+
+function evenEnds(holder: HTMLElement): void {
+  const rows = [...holder.querySelectorAll<HTMLElement>('li [data-ends]')].map((ends) => [...ends.querySelectorAll<HTMLElement>(':scope > * > *')])
+  const places = Math.max(0, ...rows.map((row) => row.length))
+  for (let place = 0; place < places; place += 1) {
+    const column = rows.flatMap((row) => row[place] ?? [])
+    for (const mark of column) mark.style.minWidth = ''
+    const widest = Math.min(WIDEST, Math.max(0, ...column.map((mark) => Math.ceil(mark.getBoundingClientRect().width))))
+    for (const mark of column) mark.style.minWidth = widest > 0 ? `${widest}px` : ''
+  }
+}
+
+export function useEvenEnds(holderRef: RefObject<HTMLElement | null>, wanted: boolean): void {
+  useLayoutEffect(() => {
+    const holder = holderRef.current
+    if (!holder || !wanted) return
+    evenEnds(holder)
+    const observer = new MutationObserver(() => evenEnds(holder))
+    observer.observe(holder, { childList: true, subtree: true, characterData: true })
+    return () => observer.disconnect()
+  }, [holderRef, wanted])
+}
