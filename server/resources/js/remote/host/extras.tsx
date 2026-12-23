@@ -8,10 +8,11 @@ import { useRegisterHotkeys } from '@/ui/hooks/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
+import { DropArea } from '@/ui/DropArea'
 import { filesAddress } from './files.tsx'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = Extract<TreeNode, { type: 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover' }>
+type Extra = Extract<TreeNode, { type: 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover' }>
 
 type Props = { session: Session; id: number; node: Extra; children: ReactNode }
 
@@ -28,6 +29,17 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
   }
 
   switch (node.type) {
+    case 'DropArea':
+      return (
+        <DropArea
+          label={node.props.label}
+          accept={node.props.accept}
+          disabled={node.props.disabled || !node.events.includes('drop')}
+          texts={{ failed: t('upload.failed'), refused: t('plugin.upload.refused'), remove: (name) => t('plugin.upload.remove', { name }) }}
+          upload={(file, onProgress) => session.uploads.track(uploadForPlugin(session.plugin.id, file, onProgress))}
+          onDrop={(files) => emit('drop', files)}
+        />
+      )
     case 'FileField':
       return (
         <UploadField

@@ -26,7 +26,7 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
-import { Banner } from '@/ui/Banner'
+import { RemoteBanner } from './covers.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
@@ -228,7 +228,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Tree':
       return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
     case 'Banner':
-      return <Banner colour={node.props.colour} src={fileAddress(files, node.props.file)} alt={node.props.alt} />
+      return <RemoteBanner session={session} id={id} props={node.props} events={node.events} src={fileAddress(files, node.props.file)} />
     case 'Crumbs':
       return <RemoteCrumbs session={session} props={node.props} />
     case 'Diff':
@@ -269,6 +269,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'WhenVisible':
     case 'Hotkey':
     case 'Popover':
+    case 'DropArea':
       return (
         <RemoteExtra session={session} id={id} node={node}>
           {children}

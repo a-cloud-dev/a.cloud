@@ -24,7 +24,11 @@ async function tree() {
     act(() => root.unmount())
     holder.remove()
   })
-  const row = (key: string) => holder.querySelector<HTMLElement>(`[data-tree-key="${key}"]`) as HTMLElement
+  const row = (key: string): HTMLElement => {
+    const found = holder.querySelector<HTMLElement>(`[data-tree-key="${key}"]`)
+    if (!found) throw new Error(`no row ${key}`)
+    return found
+  }
   const touch = (target: Element, type: string, x = 0, y = 0) =>
     act(async () => {
       const event = new Event(type, { bubbles: true, cancelable: true })

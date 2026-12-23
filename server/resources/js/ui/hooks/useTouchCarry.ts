@@ -39,7 +39,7 @@ export function useTouchCarry({ lift, over, drop, cancel }: Handlers) {
     touch: (key: string) => ({
       onTouchStart: (event: TouchEvent) => {
         end()
-        const [finger] = event.touches
+        const finger = event.touches[0]
         if (!finger || event.touches.length > 1) return
         const next: Carry = { key, x: finger.clientX, y: finger.clientY, held: false, stop: () => undefined }
         next.stop = later(() => {
@@ -50,7 +50,7 @@ export function useTouchCarry({ lift, over, drop, cancel }: Handlers) {
       },
       onTouchMove: (event: TouchEvent) => {
         const now = carry.current
-        const [finger] = event.touches
+        const finger = event.touches[0]
         if (!now || !finger) return
         if (now.held) over(spotAt(finger.clientX, finger.clientY))
         else if (Math.hypot(finger.clientX - now.x, finger.clientY - now.y) > SLIP) end()
