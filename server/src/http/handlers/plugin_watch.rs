@@ -13,7 +13,7 @@ use laravel::http::sse::{Event, EventStream, Sender};
 use laravel::prelude::*;
 use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
-use tokio::sync::broadcast::error::RecvError;
+use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::time::{Instant, sleep, timeout_at};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
@@ -168,13 +168,18 @@ impl Watch {
             };
         }
         sleep(GATHERING).await;
-        while let Ok(change) = self.following.changes.try_recv() {
-            found.extend(match change {
-                Some(change) => self.matching(&[change]),
-                None => self.every(),
-            });
-        }
+        self.gather(&mut found);
         Some(found)
+    }
+
+    fn gather(&mut self, found: &mut BTreeSet<usize>) {
+        loop {
+            match self.following.changes.try_recv() {
+                Ok(Some(change)) => found.extend(self.matching(&[change])),
+                Ok(None) | Err(TryRecvError::Lagged(_)) => found.extend(self.every()),
+                Err(TryRecvError::Empty | TryRecvError::Closed) => return,
+            }
+        }
     }
 
     fn matching(&self, changes: &[Arc<LiveChange>]) -> BTreeSet<usize> {
@@ -230,5 +235,59 @@ impl Watch {
                 .collect(),
         };
         sender.send(Event::message(Json(again))).await.is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_runtime::{Scope, TenantId, Zone};
+    use tokio::sync::broadcast;
+
+    use super::*;
+
+    fn watched(id: &str) -> Watched {
+        Watched {
+            about: LiveSubject {
+                kind: "list".to_owned(),
+                id: id.to_owned(),
+            },
+            only: Vec::new(),
+        }
+    }
+
+    fn change(id: &str) -> Option<Arc<LiveChange>> {
+        Some(Arc::new(LiveChange {
+            tenant: "default".to_owned(),
+            plugin: "notes".to_owned(),
+            subject: watched(id).about,
+        }))
+    }
+
+    #[test]
+    fn changes_lost_while_gathering_load_everything_again() {
+        let (changes, received) = broadcast::channel(2);
+        let mut watch = Watch {
+            plugin: "notes".to_owned(),
+            caller: Caller {
+                scope: Scope::new("default"),
+                tenant: TenantId::new("default"),
+                zone: Zone::new("office"),
+                identity: Identity::User("1".into()),
+            },
+            watched: vec![watched("mine"), watched("shared")],
+            following: Following {
+                changes: received,
+                missed: Vec::new(),
+            },
+            is_back: false,
+        };
+        for id in ["shared", "elsewhere", "elsewhere"] {
+            changes.send(change(id)).expect("a receiver");
+        }
+        let mut found = BTreeSet::new();
+
+        watch.gather(&mut found);
+
+        assert_eq!(found, BTreeSet::from([0, 1]));
     }
 }
