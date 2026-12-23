@@ -8,7 +8,6 @@ use acloud_mcp::{AppRefusal, AppReply, AppTool, AppTools};
 use acloud_plugins::{ToolAccess, ToolSection, package::check_tool_input};
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 use async_trait::async_trait;
-use axum::Router;
 use axum::http::request::Parts;
 use laravel::Application;
 
@@ -162,11 +161,10 @@ pub(crate) async fn offering_apps(
     options
 }
 
-pub(crate) fn router(app: &Application, cloud: &Cloud, url: &str) -> Router {
-    let tools = InstalledTools {
+pub(crate) fn installed(app: &Application, cloud: &Cloud) -> Arc<dyn AppTools> {
+    Arc::new(InstalledTools {
         app: app.clone(),
         cloud: cloud.clone(),
         cluster: app.config().section::<ClusterConfig>().clone(),
-    };
-    acloud_mcp::router(cloud.clone(), url, Some(Arc::new(tools)))
+    })
 }

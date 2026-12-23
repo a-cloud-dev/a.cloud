@@ -174,7 +174,7 @@ impl AgentServer {
             return failure("this agent token may not use that tool");
         }
         if let Err(refused) = self.within_limit(session, name).await {
-            return refused;
+            return failure(refused);
         }
         let input = Value::Object(arguments.clone()).to_string();
         match apps.call(session.user_id, from, &tool, input).await {

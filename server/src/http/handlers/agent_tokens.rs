@@ -21,6 +21,7 @@ const CALLS_SHOWN: i64 = 50;
 #[laravel::input]
 #[serde(rename_all = "camelCase")]
 pub struct ChosenApp {
+    #[validate(required)]
     id: String,
     #[serde(default)]
     may_write: bool,

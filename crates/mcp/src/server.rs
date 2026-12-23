@@ -104,7 +104,7 @@ impl AgentServer {
             return failure("this agent token does not have the scope for that tool");
         }
         if let Err(refused) = self.within_limit(session, name).await {
-            return refused;
+            return failure(refused);
         }
         let ctx = Ctx {
             cloud: &self.cloud,
@@ -129,14 +129,14 @@ impl AgentServer {
         &self,
         session: &AgentSession,
         name: &str,
-    ) -> Result<(), CallToolResponse> {
+    ) -> Result<(), &'static str> {
         match self.cloud.agents.is_over_limit(session).await {
             Ok(false) => Ok(()),
             Ok(true) => {
                 self.audit(session, name, "rate limit", "limited").await;
-                Err(failure("rate limit reached, try again in a minute"))
+                Err("rate limit reached, try again in a minute")
             }
-            Err(_) => Err(failure("the request could not be completed")),
+            Err(_) => Err("the request could not be completed"),
         }
     }
 
