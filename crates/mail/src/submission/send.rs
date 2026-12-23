@@ -1,13 +1,11 @@
 use crate::rate::Rate;
 use acloud_core::Cloud;
-use acloud_core::mail::{
-    AppendOptions, Appended, DeliveryOptions, Flags, NewQueued, RecipientOutcome, Role,
-};
+use acloud_core::mail::{AppendOptions, Appended, Flags, Role};
 use acloud_core::secret::{random_token, unix_now};
 use bytes::Bytes;
 
 use super::compose::{Outgoing, build, validate};
-use crate::outbound::dkim::{self, Signing};
+use super::envelope::Envelope;
 use crate::smtp::KeyOpener;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,9 +24,9 @@ pub struct SendReport {
 
 #[derive(Clone)]
 pub struct Submission {
-    cloud: Cloud,
+    pub(super) cloud: Cloud,
     hostname: String,
-    keys: KeyOpener,
+    pub(super) keys: KeyOpener,
     messages: Rate,
     recipients: Rate,
 }
@@ -58,7 +56,17 @@ impl Submission {
         unix_now()
     }
 
-    async fn owns(&self, user_id: i64, address: &str) -> Result<bool, SendError> {
+    pub(super) async fn within_limits(&self, user_id: i64, count: usize) -> bool {
+        let key = format!("web:{user_id}");
+        if !self.messages.allows(&key).await || !self.recipients.allows(&key).await {
+            return false;
+        }
+        self.messages.add(&key, 1).await;
+        self.recipients.add(&key, count).await;
+        true
+    }
+
+    pub(super) async fn owns(&self, user_id: i64, address: &str) -> Result<bool, SendError> {
         let owned = self
             .cloud
             .mail
@@ -87,9 +95,14 @@ impl Submission {
             .flatten()
             .map(|person| person.address.as_str())
             .collect();
-        let failed = self
-            .route(user_id, outgoing, &addresses, &delivered)
-            .await?;
+        let envelope = Envelope {
+            from: &outgoing.from.address,
+            message_id: &outgoing.message_id,
+            recipients: &addresses,
+            outbox: None,
+        };
+        let routed = self.route(user_id, &envelope, &delivered).await?;
+        let failed = routed.refused;
         self.messages.add(&key, 1).await;
         self.recipients.add(&key, count).await;
         let sent = self.mailbox(user_id, Role::Sent).await?;
@@ -106,7 +119,7 @@ impl Submission {
         })
     }
 
-    async fn mailbox(&self, user_id: i64, role: Role) -> Result<i64, SendError> {
+    pub(super) async fn mailbox(&self, user_id: i64, role: Role) -> Result<i64, SendError> {
         self.cloud
             .mail
             .mailbox_by_role(user_id, role)
@@ -114,108 +127,9 @@ impl Submission {
             .map(|mailbox| mailbox.id)
             .map_err(|_| SendError::Failed)
     }
-
-    async fn route(
-        &self,
-        user_id: i64,
-        outgoing: &Outgoing,
-        addresses: &[&str],
-        raw: &[u8],
-    ) -> Result<Vec<String>, SendError> {
-        let mut locals: Vec<(i64, &str)> = Vec::new();
-        let mut remotes: Vec<String> = Vec::new();
-        for address in addresses {
-            match self.cloud.mail.resolve_recipient(address).await {
-                Ok(Some(user)) => locals.push((user, address)),
-                Ok(None) => remotes.push((*address).to_owned()),
-                Err(_) => return Err(SendError::Failed),
-            }
-        }
-        let mut failed = Vec::new();
-        if !locals.is_empty() {
-            failed = self.deliver_local(user_id, outgoing, &locals, raw).await?;
-        }
-        if !remotes.is_empty() {
-            self.enqueue(user_id, outgoing, remotes, raw).await?;
-        }
-        Ok(failed)
-    }
-
-    async fn deliver_local(
-        &self,
-        user_id: i64,
-        outgoing: &Outgoing,
-        locals: &[(i64, &str)],
-        raw: &[u8],
-    ) -> Result<Vec<String>, SendError> {
-        let mut users: Vec<i64> = locals.iter().map(|(user, _)| *user).collect();
-        users.sort_unstable();
-        users.dedup();
-        let mut stored = format!("Return-Path: <{}>\r\n", outgoing.from.address).into_bytes();
-        stored.extend_from_slice(raw);
-        let options = DeliveryOptions {
-            key: Some(format!("web:{user_id}:{}", outgoing.message_id)),
-            role: Some(Role::Inbox),
-            ..DeliveryOptions::default()
-        };
-        let report = self
-            .cloud
-            .mail
-            .deliver_with(&users, Bytes::from(stored), &options)
-            .await
-            .map_err(|_| SendError::Failed)?;
-        let mut failed = Vec::new();
-        for (user, outcome) in &report.recipients {
-            if matches!(
-                outcome,
-                RecipientOutcome::Rejected
-                    | RecipientOutcome::QuotaExceeded
-                    | RecipientOutcome::Temporary
-            ) {
-                failed.extend(
-                    locals
-                        .iter()
-                        .filter(|(id, _)| id == user)
-                        .map(|(_, address)| (*address).to_owned()),
-                );
-            }
-        }
-        Ok(failed)
-    }
-
-    async fn enqueue(
-        &self,
-        user_id: i64,
-        outgoing: &Outgoing,
-        remotes: Vec<String>,
-        raw: &[u8],
-    ) -> Result<(), SendError> {
-        let domain = outgoing
-            .from
-            .address
-            .rsplit_once('@')
-            .map(|(_, domain)| domain.to_owned())
-            .unwrap_or_default();
-        let signed = match dkim::sign(&self.cloud, &self.keys, &domain, raw).await {
-            Signing::Signed(signed) => signed,
-            Signing::NoKey | Signing::Failed(_) => raw.to_vec(),
-        };
-        self.cloud
-            .mail
-            .enqueue(NewQueued {
-                user_id: Some(user_id),
-                envelope_from: outgoing.from.address.clone(),
-                recipients: remotes,
-                raw: Bytes::from(signed),
-                dsn_needed: true,
-            })
-            .await
-            .map(|_| ())
-            .map_err(|_| SendError::Failed)
-    }
 }
 
-fn options(flags: Flags) -> AppendOptions {
+pub(super) fn options(flags: Flags) -> AppendOptions {
     AppendOptions {
         flags,
         internal_date: None,

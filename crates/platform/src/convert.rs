@@ -93,3 +93,35 @@ pub(crate) fn subject(value: &Val) -> Result<(String, String), Fault> {
 pub(crate) fn subjects(value: &Val) -> Result<Vec<(String, String)>, Fault> {
     list(value)?.iter().map(subject).collect()
 }
+
+pub(crate) fn boolean(value: &Val) -> Result<bool, Fault> {
+    match value {
+        Val::Bool(found) => Ok(*found),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn amount(value: &Val) -> Result<u32, Fault> {
+    match value {
+        Val::U32(found) => Ok(*found),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn optional_value(value: &Val) -> Result<Option<&Val>, Fault> {
+    match value {
+        Val::Option(found) => Ok(found.as_deref()),
+        _ => Err(malformed()),
+    }
+}
+
+pub(crate) fn records<T>(
+    value: &Val,
+    read: impl Fn(&Val) -> Result<T, Fault>,
+) -> Result<Vec<T>, Fault> {
+    list(value)?.iter().map(read).collect()
+}
+
+pub(crate) fn listed<T>(items: Vec<T>, show: impl Fn(T) -> Val) -> Val {
+    Val::List(items.into_iter().map(show).collect())
+}

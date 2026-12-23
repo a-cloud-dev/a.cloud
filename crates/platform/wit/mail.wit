@@ -1,0 +1,146 @@
+package acloud:platform@1.0.0;
+
+interface mail {
+    use types.{error, blob};
+
+    record address {
+        name: string,
+        address: string,
+    }
+
+    enum purpose {
+        inbox,
+        drafts,
+        sent,
+        archive,
+        junk,
+        trash,
+        other,
+    }
+
+    record mailbox {
+        id: string,
+        name: string,
+        purpose: purpose,
+        total: u64,
+        unread: u64,
+    }
+
+    record query {
+        mailbox: option<string>,
+        text: string,
+        label: string,
+        unread: bool,
+        starred: bool,
+    }
+
+    record thread {
+        id: string,
+        mailbox: string,
+        message: string,
+        subject: string,
+        sender: string,
+        sender-address: string,
+        recipients: string,
+        preview: string,
+        labels: list<string>,
+        messages: u64,
+        unread: u64,
+        is-starred: bool,
+        has-attachments: bool,
+        is-draft: bool,
+        at: u64,
+    }
+
+    record thread-page {
+        items: list<thread>,
+        next: option<string>,
+    }
+
+    record header {
+        id: string,
+        thread: string,
+        mailboxes: list<string>,
+        subject: string,
+        sender: string,
+        sender-address: string,
+        recipients: string,
+        copies: string,
+        labels: list<string>,
+        is-read: bool,
+        is-starred: bool,
+        is-draft: bool,
+        is-answered: bool,
+        preview: string,
+        has-attachments: bool,
+        size: u64,
+        at: u64,
+    }
+
+    record part {
+        index: u32,
+        name: string,
+        media-type: string,
+        size: u64,
+        content-id: option<string>,
+        is-inline: bool,
+    }
+
+    record message {
+        header: header,
+        message-id: option<string>,
+        author: option<address>,
+        reply-to: list<address>,
+        recipients: list<address>,
+        copies: list<address>,
+        blind-copies: list<address>,
+        text: string,
+        html: option<string>,
+        parts: list<part>,
+        is-truncated: bool,
+    }
+
+    record selection {
+        threads: list<string>,
+        messages: list<string>,
+        mailbox: option<string>,
+    }
+
+    record marks {
+        is-read: option<bool>,
+        is-starred: option<bool>,
+        add-labels: list<string>,
+        remove-labels: list<string>,
+    }
+
+    record change {
+        thread: string,
+        mailbox: string,
+        gone: bool,
+    }
+
+    record changes {
+        token: string,
+        threads: list<change>,
+        mailboxes: bool,
+        more: bool,
+    }
+
+    mailboxes: func() -> result<list<mailbox>, error>;
+    create-mailbox: func(name: string) -> result<mailbox, error>;
+    rename-mailbox: func(id: string, name: string) -> result<_, error>;
+    delete-mailbox: func(id: string) -> result<_, error>;
+    labels: func() -> result<list<string>, error>;
+
+    threads: func(wanted: query, after: option<string>, limit: u32) -> result<thread-page, error>;
+    thread-headers: func(threads: list<string>) -> result<list<header>, error>;
+    messages: func(ids: list<string>) -> result<list<message>, error>;
+    open-part: func(message: string, index: u32) -> result<blob, error>;
+    source: func(message: string) -> result<blob, error>;
+    recent-people: func(text: string, limit: u32) -> result<list<address>, error>;
+    changes-since: func(token: option<string>, limit: u32) -> result<changes, error>;
+
+    mark: func(wanted: selection, changes: marks) -> result<_, error>;
+    move-to: func(wanted: selection, mailbox: string) -> result<_, error>;
+    remove: func(wanted: selection) -> result<_, error>;
+}

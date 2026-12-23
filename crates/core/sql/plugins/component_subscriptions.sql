@@ -5,7 +5,8 @@ SELECT a.plugin_id AS consumer, a.digest AS consumer_digest,
             = ($1, a.plugin_id, a.digest, wanted ->> 'source', wanted ->> 'name')) AS approved,
     sent.text,
     sent.text IS NULL AND CASE WHEN wanted ->> 'source' = 'platform'
-        THEN wanted ->> 'name' NOT IN ('person.removed', 'group.removed', 'collection.changed', 'collection.alarm', 'file.changed', 'file.removed', 'folder.withdrawn')
+        THEN wanted ->> 'name' NOT IN ('person.removed', 'group.removed', 'mail.changed', 'chat.changed',
+            'collection.changed', 'collection.alarm', 'file.changed', 'file.removed', 'folder.withdrawn')
         ELSE true END AS undeclared
 FROM plugin_component_artifacts a
 CROSS JOIN LATERAL jsonb_array_elements(coalesce(a.manifest_json -> 'subscriptions', '[]')) AS wanted

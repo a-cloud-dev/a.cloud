@@ -84,6 +84,10 @@ export type AuditPage = { events: Array<AuditEventView>, hasMore: boolean, };
 
 export type AuditSettings = { retentionDays: number, };
 
+export type CallJoin = { url: string, token: string, identity: string, room: string, };
+
+export type CallTicket = { ticket: string, };
+
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
 export type ChangePasswordRequest = { currentPassword: string, newPassword: string, };

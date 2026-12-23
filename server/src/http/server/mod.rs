@@ -25,6 +25,20 @@ pub use listener::ServeOptions;
 use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
 
 pub fn router(app: &Application, cloud: &Cloud) -> Router {
+    let config = acloud_matrix::MatrixConfig {
+        public_url: app.config().app.url.clone(),
+        rtc_focus_url: None,
+        push_allow_local: false,
+        thumbnailer: None,
+    };
+    router_beside(
+        app,
+        cloud,
+        &acloud_matrix::Matrix::new(cloud.clone(), config),
+    )
+}
+
+pub fn router_beside(app: &Application, cloud: &Cloud, chat: &acloud_matrix::Matrix) -> Router {
     let proxies = TrustedProxies(app.config().section::<CloudConfig>().trusted_networks());
     let app_url = app.config().app.url.clone();
     let thumbnails = std::sync::Arc::new(crate::services::Thumbnails::new(
@@ -57,7 +71,7 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
         combined = combined.merge(acloud_mcp::router(cloud.clone(), &app_url));
     }
     if cluster.has_any_role(&["chat", "matrix"]) {
-        combined = combined.merge(acloud_matrix::router(cloud.clone(), matrix));
+        combined = combined.merge(acloud_matrix::router_beside(chat, matrix));
     }
     combined
         .fallback_service(app.clone().into_router())

@@ -30,6 +30,7 @@ pub mod admin_users;
 pub mod agent_tokens;
 pub mod ai;
 pub mod app_tokens;
+pub mod call_joins;
 pub mod confirmations;
 pub mod file_activity;
 pub mod file_archive;
