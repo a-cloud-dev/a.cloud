@@ -1,8 +1,13 @@
-export type Fitted = { grow?: boolean; hideOnNarrow?: boolean }
+export type Fitted = { grow?: boolean; figures?: boolean; hideOnNarrow?: boolean }
 
-export const COLUMN_WIDTH = { fixed: 144, grow: 256 }
+export const COLUMN_WIDTH = { fixed: 144, figures: 96, grow: 256 }
 
-export const leastWidth = (columns: readonly Fitted[]): number => columns.reduce((sum, column) => sum + (column.grow ? COLUMN_WIDTH.grow : COLUMN_WIDTH.fixed), 0)
+function widthOf(column: Fitted): number {
+  if (column.grow) return COLUMN_WIDTH.grow
+  return column.figures ? COLUMN_WIDTH.figures : COLUMN_WIDTH.fixed
+}
+
+export const leastWidth = (columns: readonly Fitted[]): number => columns.reduce((sum, column) => sum + widthOf(column), 0)
 
 export function fittingColumns<C extends Fitted>(columns: readonly C[], room: number): readonly C[] {
   if (room <= 0 || leastWidth(columns) <= room) return columns

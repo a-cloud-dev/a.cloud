@@ -29,7 +29,7 @@ type Typed = { label: string; end: boolean; commit?: (text: string) => void }
 
 function CellView({ session, cell, links, typed }: { session: Session; cell: Cell | undefined; links: boolean; typed: Typed }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
-  if ('edit' in cell) return typed.commit ? <CommitInput label={typed.label} value={cell.text} onCommit={typed.commit} align={typed.end ? 'right' : 'left'} /> : cell.text
+  if ('edit' in cell) return typed.commit ? <span className="-mx-2.25 block"><CommitInput label={typed.label} value={cell.text} onCommit={typed.commit} align={typed.end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" /></span> : cell.text
   if ('below' in cell)
     return (
       <Stack gap={0}>
@@ -67,6 +67,7 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
             }
           : undefined,
       own: (line) => isEditing(line.cells[at], events),
+      figures: column.align === 'end' && props.rows.some((line) => isEditing(line.cells[at], events)),
       cell: (line, pressable) => (
         <CellView
           session={session}
