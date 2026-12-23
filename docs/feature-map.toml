@@ -2953,3 +2953,14 @@ tests = ["server/resources/js/remote/host/marked.dom.test.tsx::a row sets off th
 [feature.ui]
 route = "/apps/{plugin}"
 control = "ListItem"
+
+[[feature]]
+id = "plugins.pages.rows-and-heads"
+area = "plugins"
+title = "Rows of an app are ticked, chips tinted, a button copies an address and a panel has buttons in its head"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/asked.dom.test.tsx::a row is ticked and told, apart from pressing it"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"

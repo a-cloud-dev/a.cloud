@@ -52,7 +52,7 @@ function follow(href: string, set: (link: HTMLAnchorElement) => void): void {
 }
 
 export function openOutside(address: string): void {
-  if (!isOutside(address)) throw new Error('only https, mailto and tel addresses are opened')
+  if (!isOutside(address)) throw new Error('only https, mailto, tel and sms addresses are opened')
   follow(address, (link) => {
     if (address.toLowerCase().startsWith('https:')) link.target = '_blank'
   })

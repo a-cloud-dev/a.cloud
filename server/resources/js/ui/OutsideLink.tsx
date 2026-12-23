@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export const isOutside = (href: string) => /^(mailto:|tel:|https:\/\/)/i.test(href)
+export const isOutside = (href: string) => /^(mailto:|tel:|sms:|https:\/\/)/i.test(href)
 
 export function OutsideLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
   return (

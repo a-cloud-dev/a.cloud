@@ -2,9 +2,11 @@ import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { Item } from '@/ui/List'
 import { Marked } from '@/ui/Marked'
+import { RowCheck } from '@/ui/RowCheck'
 import { Text } from '@/ui/Text'
 import { rowActions } from './actions.tsx'
 import { CopyButton } from './copy.tsx'
+import { useDraft } from './draft.ts'
 import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
 import { fileAddress, type Session } from './session.ts'
@@ -13,6 +15,7 @@ type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'Li
 
 export function RemoteListItem({ session, id, node, files }: Props) {
   const t = useT()
+  const [checked, check] = useDraft(session, id, node.props.checked ?? false, node.events.includes('check'), 'check')
   const source = fileAddress(files, node.props.file)
   const href = source ?? linkOf(session, node.props.to) ?? undefined
   const onPress = node.events.includes('press') ? () => void session.emit(id, 'press', null) : undefined
@@ -37,6 +40,7 @@ export function RemoteListItem({ session, id, node, files }: Props) {
           </>
         ) : undefined
       }
+      check={node.props.checked === undefined ? undefined : <RowCheck checked={checked} disabled={!node.events.includes('check')} onChange={check} label={node.props.title} />}
       actions={actions.revealed}
       folded={actions.folded}
       selected={node.props.selected}

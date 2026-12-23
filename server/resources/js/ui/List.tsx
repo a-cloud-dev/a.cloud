@@ -33,6 +33,7 @@ type ItemProps = Content & {
   trailing?: ReactNode
   actions?: ReactNode
   folded?: { label: string; entries: readonly MenuEntry[] }
+  check?: ReactNode
   below?: ReactNode
   unread?: boolean
   selected?: boolean
@@ -89,6 +90,7 @@ export function Item(props: ItemProps) {
   return (
     <li data-slot="item" {...row?.props} className={cn('group/item flex min-w-0 flex-wrap items-center outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
       {row?.check}
+      {props.check ? <span className="flex shrink-0 pl-3">{props.check}</span> : null}
       {main}
       <span className="ml-auto flex max-w-full min-w-0 items-center empty:hidden">
         {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}

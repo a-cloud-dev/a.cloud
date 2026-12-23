@@ -80,7 +80,7 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
     case 'avatar':
       return <AvatarMark session={session} {...mark} />
     case 'chip':
-      return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} />, links)
+      return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} tinted={mark.tinted} />, links)
     case 'tag':
       return linked(
         session,

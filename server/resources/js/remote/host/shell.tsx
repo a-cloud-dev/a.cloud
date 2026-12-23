@@ -25,6 +25,8 @@ import type { Session } from './session.ts'
 import { Filled, NamedByFrame } from './named.ts'
 import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
+import { sectionButtons } from './planning.tsx'
+import { useCopy } from './useCopy.ts'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -149,7 +151,13 @@ export function NavActionPart({ session, node }: Shell<'NavAction'>) {
 }
 
 export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
-  const { icon, label, pressed, disabled, to } = node.props
+  const { icon, label, pressed, disabled, to, copy } = node.props
+  const copyGiven = useCopy(session)
+  const listens = node.events.includes('press')
+  const press = () => {
+    if (copy !== undefined) void copyGiven(copy)
+    if (listens) session.emit(node.id, 'press', null)
+  }
   const href = to === undefined ? null : session.link(to)
   if (href !== null) return <IconLink href={href} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} count={node.props.count} />
   return (
@@ -161,7 +169,7 @@ export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
       filled={pressed}
       aria-pressed={pressed}
       disabled={disabled}
-      onClick={node.events.includes('press') ? () => void session.emit(node.id, 'press', null) : undefined}
+      onClick={copy !== undefined || listens ? press : undefined}
     />
   )
 }
@@ -180,6 +188,7 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
         <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
+        {sectionButtons(session, node.id, node.props.actions, node.events)}
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>
