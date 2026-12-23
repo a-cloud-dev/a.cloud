@@ -87,6 +87,17 @@ async fn prop(world: &World, account: &Account, page: &str, name: &str) -> Value
     response.assert_inertia().prop(name).cloned().expect("prop")
 }
 
+async fn loads_openers(world: &World, page: &str) -> bool {
+    let response = world
+        .app
+        .get(page)
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    response.assert_ok();
+    response.assert_inertia().prop("openers").is_some()
+}
+
 async fn given(world: &World, account: &Account) -> Vec<(i64, bool)> {
     let listed = prop(world, account, "/account/app-files", "given").await;
     listed
@@ -214,4 +225,21 @@ async fn the_default_is_the_persons_then_the_administrators_and_a_switched_off_a
     let openers = prop(&world, &world.member, "/account/app-files", "openers").await;
     assert_eq!(openers, json!({ "apps": [], "defaults": {} }));
     assert_eq!(open(&world, &world.member, file).await.0, 404);
+}
+
+#[tokio::test]
+async fn only_pages_that_show_files_load_the_apps_that_open_them() {
+    let (world, _shelf) = installed().await;
+    for path in [
+        "/files",
+        "/files/home",
+        "/files/recent",
+        "/account/app-files",
+    ] {
+        assert!(loads_openers(&world, path).await, "{path}");
+    }
+    let page = format!("/apps/{PLUGIN}");
+    for path in ["/home", "/account", page.as_str()] {
+        assert!(!loads_openers(&world, path).await, "{path}");
+    }
 }
