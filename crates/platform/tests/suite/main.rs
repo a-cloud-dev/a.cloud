@@ -22,6 +22,7 @@ mod directory;
 mod drive;
 #[cfg(test)]
 mod everyone;
+#[cfg(test)]
 mod finding;
 #[cfg(test)]
 mod free;
@@ -29,6 +30,8 @@ mod free;
 mod guest;
 #[cfg(test)]
 mod harness;
+#[cfg(test)]
+mod invitations;
 #[cfg(test)]
 mod lifetime;
 #[cfg(test)]
@@ -45,11 +48,13 @@ mod manifest;
 mod measure;
 #[cfg(test)]
 mod migrations;
+#[cfg(test)]
 mod mine;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
 mod outbound;
+mod pictures;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]

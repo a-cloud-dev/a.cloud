@@ -32,7 +32,8 @@ interface mail-submission {
         blind-copies: list<address>,
         subject: string,
         text: string,
-        html: option<string>,
+        document: option<string>,
+        quotes: option<string>,
         in-reply-to: option<string>,
         attachments: list<attachment>,
     }

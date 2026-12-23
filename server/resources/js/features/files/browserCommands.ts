@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { router } from '@inertiajs/react'
-import type { FileEntry } from '@/types/api'
+import type { FileEntry, Openers } from '@/types/api'
+import { openByApp, openWith } from '@/features/opening/light'
 import { triggerDownload } from '@/http/download'
 import { urls } from '@/http/url'
 import type { ActionId } from './entryActions'
@@ -12,6 +13,7 @@ import type { ViewParams, ViewKind } from './viewState'
 export type CommandContext = {
   view: ViewKind
   parentId: number | null
+  openers: Openers | undefined
   selected: readonly FileEntry[]
   allIds: readonly number[]
   openDialog: (dialog: OpenDialog) => void
@@ -26,7 +28,13 @@ export function perform(context: CommandContext, action: ActionId, entries: read
     case 'open':
       if (!first) return
       if (first.isDir) router.visit(urls.folder(first.id))
-      else context.setParams({ open: first.id }, true)
+      else if (!openByApp(context.openers, first)) context.setParams({ open: first.id }, true)
+      return
+    case 'openWith':
+      if (first) openWith.ask({ entry: first })
+      return
+    case 'preview':
+      if (first) context.setParams({ open: first.id }, true)
       return
     case 'download':
       if (first && entries.length === 1 && !first.isDir) triggerDownload(urls.content(first.id, true))

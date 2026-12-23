@@ -24,7 +24,9 @@ function Results({
   q,
   entries,
   active,
+  onOpen,
 }: {
+  onOpen: (entry: FileEntry) => void
   q: string
   entries: readonly FileEntry[] | null
   active: number
@@ -43,7 +45,7 @@ function Results({
     <ul role="listbox" aria-label={t('search.suggestions')} className="p-0">
       {entries.map((entry, index) => (
         <li key={entry.id} id={`suggest-${entry.id}`} role="option" aria-selected={active === index}>
-          <RowButton tabIndex={-1} className={cn('h-9 rounded-none px-3', active === index && 'bg-accent')} onClick={() => openEntry(entry)}>
+          <RowButton tabIndex={-1} className={cn('h-9 rounded-none px-3', active === index && 'bg-accent')} onClick={() => onOpen(entry)}>
             <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} size={20} />
             <span className="truncate font-medium">{entry.name}</span>
             <span className="ml-auto truncate text-xs text-muted-foreground">{entry.owner.displayName}</span>
@@ -57,6 +59,7 @@ function Results({
 export function SearchBox() {
   const t = useT()
   const { props } = usePage<{ query?: string }>()
+  const { openers } = usePage().props
   const inputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [state, dispatch] = useReducer(searchReducer, initialSearch)
@@ -79,7 +82,7 @@ export function SearchBox() {
     const chosen = known[state.active]
     if (chosen) {
       dispatch({ type: 'close' })
-      openEntry(chosen)
+      openEntry(chosen, openers)
       return
     }
     if (q) {
@@ -123,7 +126,7 @@ export function SearchBox() {
       />
       {showResults ? (
         <div id="search-results" className="absolute inset-x-0 top-full z-20 overflow-hidden rounded-b-lg border border-t-0 border-border bg-popover py-1 shadow-md">
-          <Results q={debounced} entries={loaded} active={state.active} />
+          <Results onOpen={(entry) => openEntry(entry, openers)} q={debounced} entries={loaded} active={state.active} />
         </div>
       ) : null}
     </div>

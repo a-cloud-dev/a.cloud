@@ -1,19 +1,27 @@
+mod blocks;
 mod changes;
 mod compose;
 mod content;
+mod display;
 mod drafts;
 mod list;
 mod mailboxes;
 mod organize;
+mod picture_cache;
+mod pictures;
+mod quoting;
 mod settings;
 mod submit;
+mod written;
 
 pub use changes::{MailChanges, ThreadChange};
 pub use content::{MailMessage, MailPart};
+pub use display::{MailAddresses, MailDisplay};
 pub use drafts::{MailAttachment, MailDraft, MailSource};
 pub use list::{MailHeader, MailQuery, MailThread, ThreadPage};
 pub use mailboxes::MailMailbox;
 pub use organize::{Marks, Selection};
+pub use pictures::MailView;
 pub use settings::{MailAction, MailRule, MailVacation};
 pub use submit::{MailIdentity, SendRequest, Submitted};
 

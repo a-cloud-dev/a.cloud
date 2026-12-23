@@ -1,14 +1,15 @@
 import { useRef, type CSSProperties } from 'react'
+import { cn } from './cn'
 
-type Props = { src: string; title: string; height?: CSSProperties['height']; onOpen: (frame: Window) => void; onLeave: () => void }
+type Props = { src: string; title: string; height?: CSSProperties['height']; onOpen: (frame: Window) => void; onLeave: () => void; fill?: boolean }
 
-export function SurfaceFrame({ src, title, height = 'calc(100dvh - 12rem)', onOpen, onLeave }: Props) {
+export function SurfaceFrame({ src, title, height = 'calc(100dvh - 12rem)', onOpen, onLeave, fill }: Props) {
   const opened = useRef(false)
   return (
     <iframe
       data-slot="surface"
-      className="block w-full border-0"
-      style={{ height }}
+      className={cn('block w-full border-0', fill && 'min-h-0 grow !shrink')}
+      style={fill ? undefined : { height }}
       src={src}
       title={title}
       sandbox="allow-scripts allow-modals"

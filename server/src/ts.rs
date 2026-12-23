@@ -91,11 +91,13 @@ fn export_service_types(config: &Config) -> Result<(), ExportError> {
     acloud_api::export_search_types(config)?;
     acloud_api::export_mail_types(config)?;
     acloud_api::export_call_types(config)?;
+    acloud_api::export_mail_view_types(config)?;
     acloud_api::export_admin_user_types(config)?;
     acloud_api::export_ai_types(config)?;
     acloud_api::export_access_types(config)?;
     acloud_api::export_plugin_types(config)?;
     acloud_api::export_live_types(config)?;
+    acloud_api::export_opening_types(config)?;
     acloud_api::export_component_types(config)?;
     acloud_api::export_store_types(config)?;
 

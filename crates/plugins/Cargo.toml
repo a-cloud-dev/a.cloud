@@ -27,6 +27,7 @@ ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zero
 futures-util = { workspace = true, optional = true }
 hex = "0.4"
 image.workspace = true
+jsonschema = { version = "=0.67.0", default-features = false }
 quick-xml.workspace = true
 getrandom = "0.4"
 reqwest = { optional = true, version = "0.13", default-features = false, features = ["json", "rustls"] }

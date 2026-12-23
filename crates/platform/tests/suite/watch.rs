@@ -1,11 +1,11 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use acloud_core::capabilities::{Claim, Work};
+use acloud_core::capabilities::{Claim, FileGrant, Work};
 use acloud_core::files::Target;
 use acloud_core::testing::plugin_store as store;
 use sqlx::{Connection, PgConnection};
 
-use crate::drive::{by, file, folder, give, own_file, root, share};
+use crate::drive::{MAIN, by, file, folder, give, own_file, root, share};
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
 
 const LATER: i64 = 120 * 1_000_000;
@@ -263,4 +263,33 @@ async fn more_due_folders_than_one_sweep_takes_all_get_their_turn() {
     heard.sort();
     heard.dedup();
     assert_eq!(heard.len(), chosen.len());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays() {
+    let env = Env::new().await;
+    let ada = env.ada;
+    let opened = own_file(&env, ada, "opened.txt").await;
+    let chosen = own_file(&env, ada, "chosen.txt").await;
+    give(&env, ada, chosen, true).await.unwrap();
+    for node in [opened, chosen] {
+        let wanted = FileGrant {
+            node,
+            can_write: false,
+        };
+        let given = env.capabilities.give_opened_file(by(ada), wanted).await;
+        assert!(given.unwrap().is_some());
+    }
+
+    for (days, left) in [(89, 2), (91, 1)] {
+        let later = now() + days * 24 * HOUR;
+        env.capabilities.prepare_work(SCOPE, later).await.unwrap();
+        let given = env.capabilities.files_given_by(MAIN, ada).await.unwrap();
+        assert_eq!(given.len(), left, "after {days} days");
+        assert!(
+            given
+                .iter()
+                .any(|one| one.node_id == chosen && one.can_write)
+        );
+    }
 }

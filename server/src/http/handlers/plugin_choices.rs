@@ -18,11 +18,11 @@ pub struct Choice {
     write: bool,
 }
 
-fn capabilities(cloud: &Cloud) -> Capabilities {
+pub(crate) fn capabilities(cloud: &Cloud) -> Capabilities {
     Capabilities::new(cloud.db.clone()).with_files(cloud.files.clone())
 }
 
-fn refused(error: CapabilityError) -> Failure {
+pub(crate) fn refused(error: CapabilityError) -> Failure {
     let status = match error {
         CapabilityError::Denied => 403,
         CapabilityError::NotFound => 404,

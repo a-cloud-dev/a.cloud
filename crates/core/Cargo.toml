@@ -28,6 +28,7 @@ calcard = { version = "0.3.14", default-features = false }
 chrono = { version = "0.4.46", default-features = false, features = ["std"] }
 base64.workspace = true
 mail-builder = "2.0"
+mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761" }
 mail-parser = "1.0"
 csv = "1.4.0"
 semver = "1.0"

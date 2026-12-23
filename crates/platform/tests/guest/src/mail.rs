@@ -62,6 +62,21 @@ fn read(id: &str) -> Result<String, String> {
     Ok(shown.collect::<Vec<_>>().join(";"))
 }
 
+fn display(id: &str) -> Result<String, String> {
+    let found = mail::display(id).map_err(errors!(types))?;
+    Ok(format!("{}|{}", found.remote_pictures, found.blocks))
+}
+
+fn reply(from: &str, to: &str, message: &str) -> Result<String, String> {
+    let mut content = draft(from, to, "Re");
+    content.document = Some(
+        r#"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agreed","marks":[{"type":"bold"}]}]}]}"#
+            .to_owned(),
+    );
+    content.quotes = Some(message.to_owned());
+    mail_submission::save_draft(&content, None, "reply").map_err(errors!(types))
+}
+
 fn selection(thread: &str) -> mail::Selection {
     mail::Selection {
         threads: vec![thread.to_owned()],
@@ -91,7 +106,8 @@ fn draft(identity: &str, to: &str, subject: &str) -> mail_submission::Draft {
         blind_copies: Vec::new(),
         subject: subject.to_owned(),
         text: "Hello".to_owned(),
-        html: None,
+        document: None,
+        quotes: None,
         in_reply_to: None,
         attachments: Vec::new(),
     }
@@ -157,6 +173,8 @@ pub(crate) fn mailing(step: &[&str]) -> Option<Result<String, String>> {
         ["threads", rest @ ..] => threads(rest),
         ["read", id] => read(id),
         ["changes", token] => changes(token),
+        ["display", id] => display(id),
+        ["reply", from, to, message] => reply(from, to, message),
         ["star", thread] => mail::mark(
             &selection(thread),
             &mail::Marks {

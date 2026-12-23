@@ -5,10 +5,13 @@ use crate::manifest::{PluginManifest, ResourceSection};
 
 mod assets;
 mod component_sections;
+mod openers;
 mod page;
+mod tools;
 
 pub use assets::asset_media_type;
 pub use page::{NavEntry, PackagePage, PageManifest, SurfaceSpec};
+pub use tools::{TOOLS_SCOPE, check_tool_input};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
@@ -67,7 +70,7 @@ pub fn verify_component_package(
     let sha256 = checked_sha256(bytes, Some(expected_sha256))?;
     verify_signature(bytes, trusted_public_key, signature)?;
     let mut files = extract_files(bytes)?;
-    let manifest = PluginManifest::parse_component_toml(manifest_text(&files)?)?;
+    let mut manifest = PluginManifest::parse_component_toml(manifest_text(&files)?)?;
     if sanitize_entry_path(&manifest.entry)? != manifest.entry || manifest.entry == "manifest.toml"
     {
         return Err(PluginError::InvalidManifest(
@@ -91,6 +94,8 @@ pub fn verify_component_package(
     component_sections::require_sound(&manifest)?;
     let page = page::page(&files)?;
     require_surface_scope(&manifest, page.as_ref())?;
+    tools::admit(&mut manifest, &files)?;
+    openers::require_sound(&manifest, page.as_ref(), &files)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,

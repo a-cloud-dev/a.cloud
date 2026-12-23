@@ -43,6 +43,12 @@ fn role_name(role: collections::Role) -> &'static str {
     }
 }
 
+fn line(data: &str, name: &str) -> String {
+    let whole = data.replace("\r\n ", "");
+    let mut lines = whole.lines();
+    lines.find(|line| line.starts_with(name)).unwrap_or_default().to_owned()
+}
+
 fn shown_key(key: &collections::ObjectKey) -> String {
     format!("{}/{}", key.collection, key.uid)
 }
@@ -203,6 +209,9 @@ fn reading(step: &[&str]) -> Option<Result<String, String>> {
         ["get", id, uid] => collections::get(&[key(id, uid)])
             .map(|found| objects(&found.items))
             .map_err(errors!(collections)),
+        ["line", id, uid, name] => collections::get(&[key(id, uid)])
+            .map(|found| found.items.first().map_or_else(String::new, |object| line(&object.data, name)))
+            .map_err(errors!(collections)),
         ["between", in_ids, start, end] => {
             let (start, end) = (
                 start.parse().unwrap_or_default(),
@@ -256,6 +265,12 @@ fn planning(step: &[&str]) -> Option<Result<String, String>> {
                     .map(|one| format!("{}|{}|{}", shown_key(&one.key), one.title, one.organizer));
                 shown.collect::<Vec<_>>().join(",")
             })
+            .map_err(errors!(scheduling)),
+        ["addresses", people] => scheduling::addresses(&ids(people))
+            .map(|found| found.join(","))
+            .map_err(errors!(scheduling)),
+        ["my-addresses"] => scheduling::my_addresses()
+            .map(|found| found.join(","))
             .map_err(errors!(scheduling)),
         ["busy", person, start, end] => {
             let (start, end) = (

@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { router, usePage, usePoll } from '@inertiajs/react'
 import { visibleApps } from '@/apps/registry'
+import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/hooks/theme'
 import { accessStateFor } from '@/ui/useAccess'
@@ -44,6 +45,7 @@ export function Overlays() {
   useRegisterHotkeys(hotkeys)
   return (
     <Suspense fallback={null}>
+      <OpenWithHost />
       {overlay === 'palette' ? <Palette /> : null}
       {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} title={t('shell.hotkeys.title')} closeLabel={t('common.close')} /> : null}
     </Suspense>

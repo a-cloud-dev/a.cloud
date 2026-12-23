@@ -10,6 +10,8 @@ mod tail;
 mod caller;
 #[cfg(feature = "hang")]
 mod hang;
+#[cfg(feature = "reminder")]
+mod reminder;
 #[cfg(feature = "vault")]
 mod vault;
 #[cfg(feature = "gallery")]

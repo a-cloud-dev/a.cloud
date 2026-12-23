@@ -1,6 +1,7 @@
 mod access;
 mod changes;
 mod consent;
+mod openers;
 mod watch;
 mod write;
 
@@ -9,6 +10,7 @@ use crate::files::{Entry, Files};
 use crate::{Error, secret::random_token, secret::unix_now};
 
 pub use consent::{FileGrant, GivenFile, Giving};
+pub use openers::{DefaultFor, LiveOpener, OpenDefault};
 pub use write::Keep;
 
 const BORROW: &str = "INSERT INTO plugin_blobs

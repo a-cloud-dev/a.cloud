@@ -1,5 +1,5 @@
 import '@inertiajs/core'
-import type { AccessContextView, InstalledApp, InstanceInfo, Me, NotificationFeed, Preferences } from './api'
+import type { AccessContextView, InstalledApp, InstanceInfo, Me, NotificationFeed, Openers, Preferences } from './api'
 
 declare module '@inertiajs/core' {
   export interface InertiaConfig {
@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
       me: Me | null
       notifications?: NotificationFeed | null
       installedApps?: InstalledApp[]
+      openers?: Openers
       preferences?: Preferences | null
     }
     flashDataType: {

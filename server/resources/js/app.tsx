@@ -13,7 +13,7 @@ import { watchBack } from '@/ui/hooks/useBackCloses'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
-  return <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword') }}>{children}</FieldLabels>
+  return <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword'), check: (reason, limit) => t(`field.invalid.${reason}`, { limit: limit ?? '' }) }}>{children}</FieldLabels>
 }
 
 let current = ''
