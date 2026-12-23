@@ -145,7 +145,7 @@ Two versions side by side:
 
 - After the switch is saved, a node that has not confirmed it may run steps of the old version for at most 3 s, normally under half a second. The administrator's request waits for the confirmation.
 - The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
-- Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. That such a migration is refused or warned about is not built.
+- Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
 
 Test with two nodes on one database: a quiet connection on the second node, then a switch, a switched-off plugin, a deleted app password and a cut notification channel. Each must close it within 3 s, without a call.
 

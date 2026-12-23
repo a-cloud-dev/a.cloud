@@ -1,6 +1,7 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 
+use super::previous::leave_running_version_working;
 use super::roles::{
     PLUGIN_LOCK, Store, grant_statements, keep_secrets_out_of_logs, lock_plugin, password, run,
 };
@@ -229,16 +230,19 @@ impl SqlHost {
         compatible_from: Option<i64>,
     ) -> CapabilityResult<()> {
         check_migrations(migrations)?;
-        let floor = compatible_from.unwrap_or_else(|| newest_of(migrations));
         let (host, plugin, migrations) = (self.clone(), plugin.to_owned(), migrations.to_vec());
-        uninterrupted(async move { host.migrate_locked(&plugin, &migrations, floor).await }).await
+        uninterrupted(async move {
+            host.migrate_locked(&plugin, &migrations, compatible_from)
+                .await
+        })
+        .await
     }
 
     async fn migrate_locked(
         &self,
         plugin: &str,
         migrations: &[Migration],
-        floor: i64,
+        compatible_from: Option<i64>,
     ) -> CapabilityResult<()> {
         let store = self.ensure_store(plugin).await?;
         let mut lock = self.inner.owner.acquire().await?.detach();
@@ -251,12 +255,13 @@ impl SqlHost {
         if waiting.is_empty() {
             return Ok(lock.close().await?);
         }
+        leave_running_version_working(&mut lock, plugin, &waiting, compatible_from).await?;
         let secret = password();
         set_login(&self.inner.owner, &store.migrator_role, Some(&secret)).await?;
         let change = Change {
             plugin,
             waiting: &waiting,
-            floor,
+            floor: compatible_from.unwrap_or_else(|| newest_of(migrations)),
         };
         let outcome = self.migrate_as(&store, &secret, &change).await;
         let closed = set_login(&self.inner.owner, &store.migrator_role, None).await;

@@ -8,6 +8,8 @@ const NOTES: &str = "notes";
 const INTERFACES: [&str; 4] = ["identity", "authorization", "sql", "config"];
 pub(super) const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
 const SECOND: &str = include_str!("../fixtures/components/sql/0002_done.sql");
+const RENAMED: &str =
+    "ALTER TABLE notes RENAME COLUMN title TO name; ALTER TABLE notes ADD COLUMN title text";
 const BROKEN: &str = include_str!("../fixtures/components/sql/broken.sql");
 
 fn sections(extra: &str) -> String {
@@ -204,4 +206,21 @@ async fn a_package_is_refused_when_its_manifest_or_migrations_are_wrong() {
     let dangerous = world::package(NOTES, "1.0.1", Fixture::Notes, &sections(""), &files);
     let (status, body) = world.submit(NOTES, "1.0.1", &dangerous).await;
     assert_eq!(status, 422, "{body}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_breaks_the_running_version_needs_a_declaration_or_the_plugin_off() {
+    let world = World::new().await;
+    let first = release(&world, "1.0.0", "", &[SCHEMA]).await;
+    served(&world, &first, &[SCHEMA]).await;
+
+    let second = release(&world, "2.0.0", "", &[SCHEMA, RENAMED]).await;
+    let (status, body) = switch(&world, &second).await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(get(&world, "notes").await, (200, "hello:".to_owned()));
+
+    let declared = "[database]\ncompatible_from = 1\n";
+    let third = release(&world, "2.0.1", declared, &[SCHEMA, RENAMED]).await;
+    let (status, body) = switch(&world, &third).await;
+    assert_eq!(status, 302, "{body}");
 }

@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use super::SqlHost;
 use super::migrate::{Migration, check_migrations, pending};
+use super::previous::leave_running_version_working;
 use crate::capabilities::CapabilityResult;
 
 const INTERFACE: &str = "acloud:platform/sql";
@@ -63,6 +64,8 @@ impl SqlHost {
         }
         let mut connection = self.inner.db.acquire().await?;
         let waiting = pending(&mut connection, plugin, &release.migrations).await?;
+        leave_running_version_working(&mut connection, plugin, &waiting, release.compatible_from)
+            .await?;
         Ok(waiting.into_iter().cloned().collect())
     }
 

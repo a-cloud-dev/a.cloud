@@ -6,6 +6,7 @@ mod gate;
 mod lexer;
 mod migrate;
 mod pool;
+mod previous;
 mod purge;
 mod release;
 mod roles;
