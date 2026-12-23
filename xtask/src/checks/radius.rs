@@ -10,11 +10,20 @@ const MAX_STEP: u32 = 2;
 const ROUNDED_HINT: &str = "use the Tailwind theme radii `rounded-sm` (4px), `rounded-md` (6px), `rounded-lg` (8px) or `rounded-full` for circles; arbitrary radii are not part of the design.";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
-    let mut findings = Findings::default();
-    let files = repo.files(ROOT, &["ts", "tsx", "css"])?;
-    if files.is_empty() {
+    let mut findings = below(repo, ROOT)?;
+    if findings.scanned == 0 {
         findings.skip("server/resources has no frontend source files yet");
     }
+    Ok(findings)
+}
+
+pub fn run_plugin(repo: &Repo) -> Result<Findings> {
+    below(repo, "")
+}
+
+fn below(repo: &Repo, root: &str) -> Result<Findings> {
+    let mut findings = Findings::default();
+    let files = repo.files(root, &["ts", "tsx", "css"])?;
     for file in files.iter().filter(|file| !file.rel.contains(THEME)) {
         findings.scanned += 1;
         for (index, line) in file.text.lines().enumerate() {
