@@ -122,6 +122,7 @@ async fn offer_for(
             subscriptions: Vec::new(),
             choices: Vec::new(),
             is_asking_for_more: false,
+            is_sending_personal_data: false,
             turns_on: false,
             blocked: Some(error.to_string()),
         })),

@@ -18,6 +18,7 @@ pub(crate) struct Wiring<'a> {
     pub(crate) language: &'a str,
 }
 
+#[derive(Default)]
 pub(crate) struct Connected {
     pub(crate) connections: Vec<StoreConnectionView>,
     pub(crate) choices: Vec<StoreChoiceView>,

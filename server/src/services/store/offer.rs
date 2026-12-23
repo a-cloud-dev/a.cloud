@@ -5,7 +5,7 @@ use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability};
 
 use super::catalog::{Offered, manifest_of};
-use super::connections::{Wiring, connect};
+use super::connections::{Connected, Wiring, connect};
 use super::events;
 use super::package::Package;
 use super::turned_off;
@@ -30,28 +30,11 @@ pub(crate) async fn offer(
     turned_off::mark(&refused, &package.manifest.id, &mut permissions);
     permissions.sort_by_key(|view| !view.is_new);
     let component = &package.component;
-    let mut connections = Vec::new();
-    let mut choices = Vec::new();
-    let mut blocked = refusal(cloud, &component.authority, &package.manifest).await?;
-    let manifest = serde_json::to_value(&package.manifest)
-        .map_err(|error| acloud_core::Error::invalid("manifest", error.to_string()))?;
-    match &component.interfaces {
-        Ok((imports, exports)) => {
-            let wiring = Wiring {
-                plugin: &package.manifest.id,
-                digest: &component.digest,
-                imports,
-                exports,
-                manifest: &manifest,
-                language,
-            };
-            let found = connect(cloud, &wiring).await?;
-            connections = found.connections;
-            choices = found.choices;
-            blocked = blocked.or(found.missing);
-        }
-        Err(reason) => blocked = Some(reason.clone()),
-    }
+    let wired = wired(cloud, package, language).await?;
+    let (mut connections, choices) = (wired.connections, wired.choices);
+    let mut blocked = refusal(cloud, &component.authority, &package.manifest)
+        .await?
+        .or(wired.missing);
     connections.sort_by_key(|view| !view.is_new);
     let registry = offered.registry.id.as_str();
     let heard = events::offered(cloud, package, registry, installed.is_some(), language).await?;
@@ -65,11 +48,10 @@ pub(crate) async fn offer(
         || choices
             .iter()
             .any(|choice| choice.required && installed.is_some());
-    let offered_connections = choices.iter().flat_map(|choice| &choice.candidates);
     let is_sending_personal_data = is_reaching_out(&permissions)
         && connections
             .iter()
-            .chain(offered_connections)
+            .chain(choices.iter().flat_map(|choice| &choice.candidates))
             .any(|view| sees_personal_data(&package.manifest.id, view));
     Ok(StoreOfferView {
         registry_id: offered.registry.id.clone(),
@@ -87,6 +69,34 @@ pub(crate) async fn offer(
         turns_on: installed.is_some_and(|record| !record.enabled),
         blocked,
     })
+}
+
+async fn wired(
+    cloud: &Cloud,
+    package: &Package,
+    language: &str,
+) -> Result<Connected, acloud_core::Error> {
+    let component = &package.component;
+    let (imports, exports) = match &component.interfaces {
+        Ok(found) => found,
+        Err(reason) => {
+            return Ok(Connected {
+                missing: Some(reason.clone()),
+                ..Connected::default()
+            });
+        }
+    };
+    let manifest = serde_json::to_value(&package.manifest)
+        .map_err(|error| acloud_core::Error::invalid("manifest", error.to_string()))?;
+    let wiring = Wiring {
+        plugin: &package.manifest.id,
+        digest: &component.digest,
+        imports,
+        exports,
+        manifest: &manifest,
+        language,
+    };
+    connect(cloud, &wiring).await
 }
 
 fn is_reaching_out(permissions: &[StorePermissionView]) -> bool {

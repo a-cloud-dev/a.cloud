@@ -6,6 +6,7 @@ use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::{
     ArtifactRef, BoundEdge, ComponentError, ComponentPlan, ComponentSubscription, Generation,
 };
+use acloud_plugins::listing::localized;
 
 use crate::http::Failure;
 use crate::services::component_runtime::{
@@ -105,7 +106,6 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
 }
 
 pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
-    use acloud_plugins::listing::localized;
     use acloud_runtime::Error as Engine;
 
     let status = match error {
