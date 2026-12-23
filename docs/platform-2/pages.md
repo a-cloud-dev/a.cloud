@@ -116,6 +116,8 @@ The server keeps the name of a batch as long as its operations: until a snapshot
 
 Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 members, 100 batches in 1.25 s, from the write to the last member median 12 ms, p95 20 ms.
 
+A room whose thing does not decide alone, such as a wiki page that its space and its restrictions govern, has a kind that declares `live = "guarded"` and takes a guard: `guard(about, read, write)` names rights on registered things of the plugin in lists. Who holds one right of every list in `read` may enter, and writes if the same holds for every list in `write`; the shares of the room's own thing open nothing. Saying a guard again replaces it. Only a person who may share the room's thing can say it, a job cannot. It is removed with its thing. At least one and at most 10 lists to enter, at most 10 more to write, 1 to 5 rights in each. Without a guard nobody is in the room. A share given or taken, and a new guard, count for open pages within a second.
+
 ## Writing together in rich text
 
 `<RichText session={{ kind, id }}>` is all an author writes. Joining, merging (Yjs), cursors, names, avatars and reconnecting are the element's; who may read and write is what the room checks. `value` is only what fills a room that is still empty.

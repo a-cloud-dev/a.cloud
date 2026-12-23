@@ -1,0 +1,241 @@
+use std::time::{Duration, Instant};
+
+use acloud_core::Cloud;
+use acloud_core::capabilities::{
+    Capabilities, CapabilityError, Grantee, Invocation, Principal, RoomGuard, RoomRight,
+    RoomRights, Watcher,
+};
+use serde_json::json;
+
+use crate::component_http::live::{Editing, editing};
+use crate::component_http::platform::{SCHEMA, release};
+use crate::component_http::world::World;
+
+const DRAFTS: &str = "[[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
+const AT_ONCE: Duration = Duration::from_secs(1);
+const NOTHING: RoomRights = RoomRights {
+    read: false,
+    write: false,
+};
+const READING: RoomRights = RoomRights {
+    read: true,
+    write: false,
+};
+const WRITING: RoomRights = RoomRights {
+    read: true,
+    write: true,
+};
+
+struct Wiki {
+    capabilities: Capabilities,
+    plugin: &'static str,
+    digest: String,
+    owner: i64,
+    member: i64,
+}
+
+fn right(id: &str, action: &str) -> RoomRight {
+    RoomRight {
+        kind: "note".to_owned(),
+        id: id.to_owned(),
+        action: action.to_owned(),
+    }
+}
+
+fn guard() -> RoomGuard {
+    RoomGuard {
+        read: vec![
+            vec![right("space", "edit")],
+            vec![right("lock", "edit"), right("space", "share")],
+        ],
+        write: vec![vec![right("lock", "share")]],
+    }
+}
+
+fn of_the_space() -> RoomGuard {
+    RoomGuard {
+        read: vec![vec![right("space", "edit")]],
+        write: Vec::new(),
+    }
+}
+
+impl Wiki {
+    async fn new(world: &World, plugin: &'static str, digest: String) -> Self {
+        let cloud = world.app.resolve::<Cloud>().await;
+        let wiki = Self {
+            capabilities: Capabilities::new(cloud.db.clone()),
+            plugin,
+            digest,
+            owner: world.admin.user.id,
+            member: world.member.user.id,
+        };
+        for (kind, id) in [("note", "space"), ("note", "lock"), ("draft", "page")] {
+            let registered = wiki.capabilities.register(&wiki.owns(), kind, id).await;
+            registered.expect("registered");
+        }
+        wiki
+    }
+
+    async fn of_notes(world: &World) -> Self {
+        let digest = release(world, "1.0.0", DRAFTS, &[SCHEMA]).await;
+        Self::new(world, "notes", digest).await
+    }
+
+    async fn of_an_open_app(editing: &mut Editing) -> Self {
+        let cloud = editing.world.app.resolve::<Cloud>().await;
+        let installed = cloud.plugins.component_inventory().await;
+        let gallery = installed
+            .expect("installed")
+            .into_iter()
+            .find(|found| found.plugin == "gallery");
+        let digest = gallery.expect("the gallery").digest;
+        let wiki = Self::new(&editing.world, "gallery", digest).await;
+        editing.room = "draft/page".to_owned();
+        wiki
+    }
+
+    fn called_by(&self, principal: Principal) -> Invocation {
+        Invocation {
+            scope: String::new(),
+            generation: 0,
+            tenant: "default".to_owned(),
+            plugin: self.plugin.to_owned(),
+            digest: self.digest.clone(),
+            principal,
+        }
+    }
+
+    fn owns(&self) -> Invocation {
+        self.called_by(Principal::User(self.owner))
+    }
+
+    async fn share(&self, kind: &str, id: &str, actions: &[&str]) -> i64 {
+        let grantee = Grantee::User(self.member);
+        let actions: Vec<String> = actions.iter().map(|one| (*one).to_owned()).collect();
+        let shared = self
+            .capabilities
+            .share(&self.owns(), kind, id, grantee, &actions)
+            .await;
+        shared.expect("shared").id
+    }
+
+    async fn revoke(&self, share: i64) {
+        let revoked = self.capabilities.revoke_share(&self.owns(), share).await;
+        revoked.expect("revoked");
+    }
+
+    async fn say(&self, by: &Invocation, guard: &RoomGuard) -> Result<(), CapabilityError> {
+        self.capabilities
+            .guard_live_room(by, "draft", "page", guard)
+            .await
+    }
+
+    async fn rights(&self) -> RoomRights {
+        let watcher = Watcher {
+            tenant: "default",
+            plugin: self.plugin,
+            digest: &self.digest,
+            user: self.member,
+        };
+        let rights = self
+            .capabilities
+            .room_rights(watcher, "draft", "page")
+            .await;
+        rights.expect("rights")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_room_may_take_its_rights_from_several_things() {
+    let world = World::new().await;
+    let wiki = Wiki::of_notes(&world).await;
+    wiki.share("draft", "page", &["share"]).await;
+    assert_eq!(wiki.rights().await, NOTHING);
+    wiki.say(&wiki.owns(), &guard()).await.expect("guarded");
+    assert_eq!(wiki.rights().await, NOTHING);
+
+    let space = wiki.share("note", "space", &["edit"]).await;
+    assert_eq!(wiki.rights().await, NOTHING);
+    wiki.share("note", "lock", &["edit"]).await;
+    assert_eq!(wiki.rights().await, READING);
+    wiki.share("note", "lock", &["edit", "share"]).await;
+    assert_eq!(wiki.rights().await, WRITING);
+    wiki.revoke(space).await;
+    assert_eq!(wiki.rights().await, NOTHING);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_person_who_may_share_the_thing_says_its_guard() {
+    let world = World::new().await;
+    let wiki = Wiki::of_notes(&world).await;
+    wiki.share("note", "space", &["edit", "share"]).await;
+    let member = wiki.called_by(Principal::User(wiki.member));
+    let job = wiki.called_by(Principal::Service("job".to_owned()));
+    let mut stranger = wiki.owns();
+    stranger.plugin = "other".to_owned();
+
+    for by in [&member, &job, &stranger] {
+        assert!(wiki.say(by, &of_the_space()).await.is_err(), "{by:?}");
+    }
+    wiki.share("draft", "page", &["share"]).await;
+    wiki.say(&member, &of_the_space()).await.expect("shares it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guard_names_only_what_is_there_for_a_kind_that_takes_one() {
+    let world = World::new().await;
+    let wiki = Wiki::of_notes(&world).await;
+    let owner = wiki.owns();
+    let naming = |id: &str, action: &str| RoomGuard {
+        read: vec![vec![right(id, action)]],
+        write: Vec::new(),
+    };
+    let empty = RoomGuard {
+        read: Vec::new(),
+        write: Vec::new(),
+    };
+
+    assert!(wiki.say(&owner, &naming("space", "admire")).await.is_err());
+    assert!(wiki.say(&owner, &empty).await.is_err());
+    let unregistered = wiki.say(&owner, &naming("nowhere", "edit")).await;
+    assert!(matches!(unregistered, Err(CapabilityError::NotFound)));
+    let without_live = wiki
+        .capabilities
+        .guard_live_room(&owner, "note", "space", &of_the_space())
+        .await;
+    assert!(matches!(without_live, Err(CapabilityError::Invalid(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_loses_a_required_right_is_out_of_the_open_room_within_a_second() {
+    let mut editing = editing().await;
+    let wiki = Wiki::of_an_open_app(&mut editing).await;
+    wiki.share("draft", "page", &["share"]).await;
+    let space = wiki.share("note", "space", &["edit"]).await;
+    let lock = wiki.share("note", "lock", &["edit", "share"]).await;
+    wiki.say(&wiki.owns(), &guard()).await.expect("guarded");
+    let mut page = editing
+        .open(&editing.world.database.process().await.into_router())
+        .await;
+    let member = editing.join(&mut page).await;
+    assert_eq!(editing.type_in(&member, 0, "a").await["outcome"], "stored");
+
+    let since = Instant::now();
+    wiki.revoke(lock).await;
+    assert_eq!(page.message("closed").await["reason"], "revoked");
+    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    wiki.share("note", "lock", &["edit"]).await;
+    let mut page = editing
+        .open(&editing.world.database.process().await.into_router())
+        .await;
+    let body = json!({ "stream": page.name, "digest": editing.digest, "after": null });
+    assert_eq!(editing.post("join", body).await.0, 200);
+    assert_eq!(page.message("joined").await["write"], false);
+
+    let since = Instant::now();
+    wiki.revoke(space).await;
+    assert_eq!(page.message("closed").await["reason"], "revoked");
+    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    let body = json!({ "member": member, "after": 1, "batch": "late", "ops": ["b"] });
+    assert_eq!(editing.post("ops", body).await.0, 403);
+}

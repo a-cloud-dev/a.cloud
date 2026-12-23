@@ -9,6 +9,7 @@ mod export;
 mod generations;
 mod lifecycle;
 mod live;
+mod live_guards;
 mod load;
 mod pages;
 mod platform;

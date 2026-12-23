@@ -8,7 +8,7 @@ use super::live::changed_effect;
 use super::sql::{Rows, SqlSession, SqlValue};
 use super::work::{self, Effect, NewJob};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use super::{Notice, SearchEntry};
+use super::{Notice, RoomGuard, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;
@@ -264,6 +264,17 @@ impl PlatformTransaction {
     pub async fn revert_live_document(&self, kind: &str, id: &str) -> CapabilityResult<bool> {
         self.capabilities
             .revert_live_document(&self.invocation, kind, id)
+            .await
+    }
+
+    pub async fn guard_live_room(
+        &self,
+        kind: &str,
+        id: &str,
+        guard: &RoomGuard,
+    ) -> CapabilityResult<()> {
+        self.capabilities
+            .guard_live_room(&self.invocation, kind, id, guard)
             .await
     }
 

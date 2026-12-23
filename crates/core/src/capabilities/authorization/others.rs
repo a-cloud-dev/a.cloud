@@ -18,7 +18,7 @@ FROM plugin_resources r JOIN users u ON u.id = ANY($5) AND NOT u.is_disabled
 WHERE r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3 AND r.resource_id = $4
 ORDER BY u.id";
 
-const REGISTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
+pub(super) const REGISTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4)";
 
 #[derive(Debug, Clone, Copy)]

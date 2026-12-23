@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
-use crate::manifest::{PluginManifest, ResourceSection};
+use crate::manifest::{LiveSection, PluginManifest, ResourceSection};
 
 mod assets;
 mod component_sections;
@@ -189,10 +189,10 @@ fn is_sound(resource: &ResourceSection) -> bool {
             .roles
             .iter()
             .all(|(name, actions)| is_name(name) && actions.iter().all(declares))
-        && resource
-            .live
-            .iter()
-            .all(|live| declares(&live.read) && declares(&live.write))
+        && resource.live.iter().all(|live| match live {
+            LiveSection::Shares { read, write } => declares(read) && declares(write),
+            LiveSection::Word(_) => resource.actions.iter().any(|action| action == "share"),
+        })
 }
 
 fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
@@ -204,7 +204,7 @@ fn require_sound_resources(resources: &[ResourceSection]) -> Result<()> {
         return Ok(());
     }
     Err(PluginError::InvalidManifest(
-        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ -, roles and live access of declared actions"
+        "resources need unique kinds, 1 to 16 actions of a-z 0-9 . _ -, roles and live access of declared actions or \"guarded\" beside \"share\""
             .to_owned(),
     ))
 }

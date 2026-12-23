@@ -1,5 +1,6 @@
 mod declared;
 mod delegation;
+mod guards;
 mod listing;
 mod members;
 mod others;
@@ -18,6 +19,7 @@ use self::standing::Standing;
 use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
+pub use guards::{RoomGuard, RoomRight};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
 pub use rooms::RoomRights;

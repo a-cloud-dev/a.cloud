@@ -20,27 +20,31 @@ use crate::component_http::world::World;
 
 const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
+const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\n\
+    [[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
 const PATIENCE: Duration = Duration::from_secs(20);
 const PROMISED: Duration = Duration::from_secs(2);
 
-struct Editing {
+pub(super) struct Editing {
     zone: &'static str,
-    world: World,
+    pub(super) world: World,
+    pub(super) room: String,
     _shelf: Shelf,
     node: i64,
-    digest: String,
+    pub(super) digest: String,
     watching: String,
 }
 
-struct Page {
+pub(super) struct Page {
     lines: BodyDataStream,
     unread: String,
-    name: String,
+    pub(super) name: String,
 }
 
 fn gallery() -> Release {
     let mut release = release(PLUGIN, "1.0.0", Fixture::Gallery);
     release.scopes = r#""acloud:platform/files""#;
+    release.sections = ROOMS;
     release.assets.push(("page/page.js", b"export {}".to_vec()));
     release.assets.push(("page/page.json", PAGE.into()));
     release
@@ -61,7 +65,7 @@ async fn save(world: &World, account: &Account) -> i64 {
     written.expect("file").entry.node.id
 }
 
-async fn editing() -> Editing {
+pub(super) async fn editing() -> Editing {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[gallery()]);
@@ -95,6 +99,7 @@ async fn editing() -> Editing {
     Editing {
         zone: "admin",
         world,
+        room: format!("file/{node}"),
         _shelf: shelf,
         node,
         digest,
@@ -103,7 +108,7 @@ async fn editing() -> Editing {
 }
 
 impl Editing {
-    async fn open(&self, router: &axum::Router) -> Page {
+    pub(super) async fn open(&self, router: &axum::Router) -> Page {
         let mut request = Request::builder()
             .uri(&self.watching)
             .header("x-acloud-zone", self.zone)
@@ -124,12 +129,12 @@ impl Editing {
         page
     }
 
-    async fn post(&self, action: &str, body: Value) -> (u16, Value) {
-        let node = self.node;
+    pub(super) async fn post(&self, action: &str, body: Value) -> (u16, Value) {
+        let room = &self.room;
         let response = self
             .world
             .app
-            .post(format!("/apps/{PLUGIN}/live/file/{node}/{action}"))
+            .post(format!("/apps/{PLUGIN}/live/{room}/{action}"))
             .acting_as(&self.world.member)
             .header("x-acloud-zone", "admin")
             .header("content-type", "application/json")
@@ -141,7 +146,7 @@ impl Editing {
         (status, value)
     }
 
-    async fn join(&self, page: &mut Page) -> String {
+    pub(super) async fn join(&self, page: &mut Page) -> String {
         let body = json!({ "stream": page.name, "digest": self.digest, "after": null });
         let (status, answer) = self.post("join", body).await;
         assert_eq!(status, 200, "{answer}");
@@ -150,7 +155,7 @@ impl Editing {
         answer["member"].as_str().expect("a member").to_owned()
     }
 
-    async fn type_in(&self, member: &str, after: i64, text: &str) -> Value {
+    pub(super) async fn type_in(&self, member: &str, after: i64, text: &str) -> Value {
         let batch = format!("{member}-{after}-{text}");
         let body = json!({ "member": member, "after": after, "batch": batch, "ops": [text] });
         let (status, answer) = self.post("ops", body).await;
@@ -185,7 +190,7 @@ impl Page {
         }
     }
 
-    async fn message(&mut self, kind: &str) -> Value {
+    pub(super) async fn message(&mut self, kind: &str) -> Value {
         loop {
             let block = self.block().await;
             let found: Value = serde_json::from_str(&data_of(&block)).unwrap_or_default();
