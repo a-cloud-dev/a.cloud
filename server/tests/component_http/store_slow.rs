@@ -41,7 +41,7 @@ async fn post(
         .header("x-acloud-zone", "admin")
         .header("accept", "application/json");
     for (name, value) in headers {
-        request = request.header(*name, *value);
+        request = request.header(name, *value);
     }
     let response = request.json(body).await;
     (response.status().as_u16(), response.text())

@@ -6,7 +6,7 @@ use acloud_core::Cloud;
 use acloud_core::Error as CoreError;
 use acloud_core::plugins::{ComponentEdge, ComponentError};
 use acloud_plugins::{PluginError, RegistryClient};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
 use laravel::http::Response;
 use laravel::prelude::*;
 use laravel::validation::Valid;

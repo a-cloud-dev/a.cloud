@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::capabilities::now_millis;
+use acloud_core::plugins::ComponentPageRef;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -88,16 +89,8 @@ async fn visit(
     let mut request = page_visit(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
-    if is_visit && !is_loaded_soon(&flight).await {
+    let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return preparing(&flight, plugin).await;
-    }
-    let page = match flight.open_page(plugin, &caller).await {
-        Err(RuntimeFailure::NoEndpoint)
-            if is_visit && runtime.installations().is_preparing(plugin) =>
-        {
-            return preparing(&flight, plugin).await;
-        }
-        opened => opened.map_err(runtime_failure)?,
     };
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
@@ -132,6 +125,26 @@ async fn visit(
         watching,
     };
     respond(shown, asked, answer, &caller)
+}
+
+async fn opened(
+    runtime: &ComponentRuntime,
+    flight: &Flight,
+    plugin: &str,
+    caller: &acloud_runtime::Caller,
+    is_visit: bool,
+) -> Result<Option<ComponentPageRef>> {
+    if is_visit && !is_loaded_soon(flight).await {
+        return Ok(None);
+    }
+    match flight.open_page(plugin, caller).await {
+        Err(RuntimeFailure::NoEndpoint)
+            if is_visit && runtime.installations().is_preparing(plugin) =>
+        {
+            Ok(None)
+        }
+        opened => Ok(Some(opened.map_err(runtime_failure)?)),
+    }
 }
 
 async fn is_loaded_soon(flight: &Flight) -> bool {
