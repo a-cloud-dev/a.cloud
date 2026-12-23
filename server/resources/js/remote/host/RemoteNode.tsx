@@ -1,4 +1,4 @@
-import { Suspense, use, useSyncExternalStore, type ReactNode } from 'react'
+import { Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -36,12 +36,10 @@ import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
-
-import { RemoteChart, RemoteTimeline, RemoteGraph, RemoteCalendar, RemoteMailBody } from './lazyParts.ts'
-import { Filled } from './named.ts'
+import { RemoteDrawing } from './drawings.tsx'
+import { RemoteMailBody } from './lazyParts.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
-  const filled = use(Filled)
   const t = useT()
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
@@ -221,32 +219,13 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </Callout>
       )
-    case 'Chart':
-      return (
-        <Suspense fallback={<div className="h-60 w-full" />}>
-          <RemoteChart props={node.props} onPress={listens('press') ? (chosen) => void session.emit(id, 'press', chosen) : undefined} />
-        </Suspense>
-      )
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Chart':
     case 'Calendar':
-      return (
-        <Suspense fallback={<div className="h-96 w-full" />}>
-          <RemoteCalendar session={session} id={id} props={node.props} events={node.events} filled={filled} />
-        </Suspense>
-      )
     case 'Graph':
-      return (
-        <Suspense fallback={<div className="h-80 w-full" />}>
-          <RemoteGraph session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
-      )
     case 'Timeline':
-      return (
-        <Suspense fallback={<div className="h-60 w-full" />}>
-          <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
-      )
+      return <RemoteDrawing session={session} id={id} node={node} />
     case 'MailBody':
       return (
         <Suspense fallback={<div className="h-40 w-full" />}>
