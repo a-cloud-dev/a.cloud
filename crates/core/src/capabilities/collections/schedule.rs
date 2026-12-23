@@ -1,13 +1,18 @@
+use std::collections::HashMap;
+
 use acloud_ical::Node;
 
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Key};
-use crate::calendar::{PersonBusy, address_key, address_keys, range};
+use crate::calendar::{PersonBusy, address_key, address_keys, address_of, addresses_of, range};
 use crate::collections::{Object, Role};
 use crate::secret::unix_now;
 
 use super::write::{Applied, Operation};
 
 const WAITING: &str = include_str!("../../../sql/port/waiting.sql");
+const NAMED: &str =
+    "SELECT id, username FROM users WHERE id = ANY($1) AND NOT is_disabled AND NOT is_team";
+const MAX_PEOPLE: usize = 200;
 const SCANNED: i64 = 500;
 const LOOKAHEAD: i64 = 366 * 86_400;
 
@@ -122,6 +127,34 @@ impl Capabilities {
             etag: Some(object.etag.clone()),
         };
         self.apply_operations(invocation, &[put]).await
+    }
+
+    pub async fn addresses(
+        &self,
+        invocation: &Invocation,
+        people: &[i64],
+    ) -> CapabilityResult<Vec<String>> {
+        self.require_user(invocation).await?;
+        if people.len() > MAX_PEOPLE {
+            return Err(CapabilityError::Limit(format!(
+                "at most {MAX_PEOPLE} people at once"
+            )));
+        }
+        let found: Vec<(i64, String)> = sqlx::query_as(NAMED)
+            .bind(people)
+            .fetch_all(&self.db)
+            .await?;
+        let names: HashMap<i64, String> = found.into_iter().collect();
+        people
+            .iter()
+            .map(|id| names.get(id).map(|name| address_of(name)))
+            .collect::<Option<_>>()
+            .ok_or(CapabilityError::NotFound)
+    }
+
+    pub async fn my_addresses(&self, invocation: &Invocation) -> CapabilityResult<Vec<String>> {
+        let actor = self.require_user(invocation).await?;
+        Ok(addresses_of(&self.dav.calendars.user_by_id(actor).await?))
     }
 
     pub async fn free_busy(

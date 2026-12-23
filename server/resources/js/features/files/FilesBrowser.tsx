@@ -13,6 +13,7 @@ import { useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { collectDropped, uploads } from '@/features/upload'
 import { Viewer } from '@/features/viewer'
 import { BulkShareDialog, ShareDialog } from '@/features/share'
+import { appsFor } from '@/features/opening/light'
 import { BrowserSurface } from './BrowserSurface'
 import { Breadcrumbs } from './Breadcrumbs'
 import { FilesEmpty } from './EmptyViews'
@@ -90,6 +91,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
   const context: CommandContext = {
     view,
     parentId,
+    openers: page.props.openers,
     selected,
     allIds: ordered,
     openDialog: (next) => dispatchDialog({ type: 'open', dialog: next }),
@@ -97,7 +99,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     selectAll: (ids) => (cursor === null ? dispatchSelection({ type: 'selectAll', ordered: ids }) : selectEverything()),
     clear: () => dispatchSelection({ type: 'clear' }),
   }
-  const actionContext = { view, inFolder: parentId !== null }
+  const actionContext = { view, inFolder: parentId !== null, hasApps: (entry: FileEntry) => appsFor(page.props.openers, entry).length > 0 }
   const menuFor = (target: readonly FileEntry[]) => buildMenu(availableActions(target, actionContext), t, (action) => perform(context, action, target))
 
   useHotkeys((event) => {

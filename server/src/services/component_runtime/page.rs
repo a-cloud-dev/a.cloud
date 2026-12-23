@@ -1,4 +1,6 @@
-use acloud_core::capabilities::{LiveSubject, RoomRights, Watcher};
+use acloud_core::capabilities::{
+    Capabilities, Invocation, LiveSubject, Principal, RoomRights, Watcher,
+};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
@@ -82,6 +84,33 @@ impl Flight {
         let lease = self.lease().await?;
         let (_, page) = self.engine().open_page(&lease, plugin, caller).await?;
         Ok(page)
+    }
+
+    pub(crate) async fn person_using(
+        &self,
+        plugin: &str,
+        caller: &Caller,
+        interface: &str,
+    ) -> Result<Invocation, RuntimeFailure> {
+        let lease = self.lease().await?;
+        let engine = self.engine();
+        let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
+        let Identity::User(user) = &caller.identity else {
+            return Err(denied(Denial::new("nobody is signed in")));
+        };
+        let invocation = Invocation {
+            scope: caller.scope.as_str().to_owned(),
+            generation: lease.serving.number,
+            tenant: caller.tenant.as_str().to_owned(),
+            plugin: plugin.to_owned(),
+            digest,
+            principal: Principal::User(user.parse().unwrap_or_default()),
+        };
+        Capabilities::new(engine.cloud.db.clone())
+            .require_grant(&invocation, interface)
+            .await
+            .map_err(|_| denied(Denial::new("the app may not use this")))?;
+        Ok(invocation)
     }
 
     pub(crate) async fn page_bundle(

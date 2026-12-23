@@ -48,6 +48,14 @@ pub(crate) async fn call(
             .invitations(invocation, *limit)
             .await
             .map(|found| listed(found, shown::invitation)),
+        ("addresses", [asked]) => capabilities
+            .addresses(invocation, &people(asked)?)
+            .await
+            .map(|found| listed(found, string)),
+        ("my-addresses", []) => capabilities
+            .my_addresses(invocation)
+            .await
+            .map(|found| listed(found, string)),
         ("free-busy", [asked, start, end]) => capabilities
             .free_busy(invocation, &people(asked)?, number(start)?, number(end)?)
             .await

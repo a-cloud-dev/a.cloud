@@ -136,6 +136,10 @@ pub(crate) async fn call(
             .mail_messages(invocation, &texts(ids)?)
             .await
             .map(|found| listed(found, show::message)),
+        ("display", [message]) => capabilities
+            .mail_display(invocation, text(message)?, None)
+            .await
+            .map(show::display),
         ("open-part", [message, index]) => capabilities
             .open_mail_part(invocation, text(message)?, amount(index)?, call)
             .await

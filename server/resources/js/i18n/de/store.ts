@@ -62,6 +62,8 @@ export const deStore = {
   'store.crumbs': 'Pfad',
   'store.permissions': 'Berechtigungen',
   'store.versions': 'Versionen',
+  'store.opens': 'Öffnet Dateien',
+  'store.opens.default': 'Standard-App für .{extension}-Dateien',
   'store.keys': 'Schlüssel',
   'store.keys.intro': 'Passwörter und Zugangsschlüssel, die diese App braucht. Alles wird verschlüsselt gespeichert und nie wieder angezeigt, weder dir noch der App.',
   'store.keys.set': 'Hinterlegt',

@@ -70,7 +70,7 @@ impl Resolve for Guard {
 }
 
 impl Outbound {
-    pub(super) fn client(&self) -> Result<Client, reqwest::Error> {
+    pub(crate) fn client(&self) -> Result<Client, reqwest::Error> {
         let builder = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acloud_core::Cloud;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_runtime::Caller;
@@ -8,6 +10,7 @@ use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::{self, ResolvedZone};
 use crate::services::component_runtime::ComponentRuntime;
+use crate::services::opening;
 use crate::support::{Account, notification_feed, plugin_page, views};
 
 pub struct HandleInertiaRequests;
@@ -45,11 +48,13 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let apps_cloud = cloud.clone();
+        let listed = Arc::new(opening::AppList::new());
         let language =
             plugin_page::language(request.header("cookie"), request.header("accept-language"));
+        let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
+        let apps_cloud = cloud.clone();
         let installed_apps = inertia::lazy(async move || {
-            installed_apps(&apps_cloud, caller.clone(), language).await
+            opening::app_list(&apps_cloud, caller.clone(), &listed, language).await
         });
         let me_cloud = cloud.clone();
         let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
@@ -70,9 +75,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
-        Ok(
-            props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences },
-        )
+        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
+        if let Some(openers) = openers {
+            shared = shared.with("openers", openers);
+        }
+        Ok(shared)
     }
 
     fn error_page(&self) -> Option<&str> {
@@ -84,6 +91,27 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
+fn openers_prop(
+    request: &Request,
+    cloud: &Cloud,
+    caller: Option<Caller>,
+    person: Option<i64>,
+    listed: &Arc<opening::AppList>,
+) -> Option<inertia::Prop> {
+    let language =
+        plugin_page::language(request.header("cookie"), request.header("accept-language"));
+    shows_files(request.path()).then(|| {
+        let (cloud, listed) = (cloud.clone(), Arc::clone(listed));
+        inertia::lazy(async move || {
+            opening::shared(&cloud, caller.clone(), person, &listed, language).await
+        })
+    })
+}
+
+fn shows_files(path: &str) -> bool {
+    path == "/files" || path.starts_with("/files/") || path == "/account/app-files"
+}
+
 async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<ResolvedZone> {
     if let Some(resolved) = request.extension::<ResolvedZone>() {
         return Ok(resolved.clone());
@@ -93,7 +121,7 @@ async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<Reso
     Ok(ResolvedZone { snapshot, trust })
 }
 
-async fn installed_apps(
+pub(crate) async fn installed_apps(
     cloud: &Cloud,
     caller: Option<Caller>,
     language: &'static str,

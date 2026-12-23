@@ -1,5 +1,5 @@
 use futures_util::TryStreamExt;
-use mail_parser::{AddressList, Message, MessageParser, MessagePart, PartKind};
+use mail_parser::{AddressList, Message, MessageParser, MessagePart};
 
 use super::{
     Capabilities, CapabilityError, CapabilityResult, Invocation, MailAddressee, MailHeader, number,
@@ -36,7 +36,6 @@ pub struct MailMessage {
     pub cc: Vec<MailAddressee>,
     pub bcc: Vec<MailAddressee>,
     pub text: String,
-    pub html: Option<String>,
     pub parts: Vec<MailPart>,
     pub is_truncated: bool,
 }
@@ -108,17 +107,7 @@ fn read(header: MailHeader, raw: &[u8], room: &mut usize) -> MailMessage {
         *room -= text.len();
         (text, cut_off)
     };
-    let has_html = message.is_some_and(|message| {
-        message
-            .html_body()
-            .any(|part| matches!(part.kind(), PartKind::Html))
-    });
     let (text, text_cut) = take(message.and_then(|message| message.body_text(0)));
-    let (html, html_cut) = take(
-        message
-            .filter(|_| has_html)
-            .and_then(|message| message.body_html(0)),
-    );
     MailMessage {
         header,
         message_id: message.and_then(|m| m.message_id()).map(str::to_owned),
@@ -128,7 +117,6 @@ fn read(header: MailHeader, raw: &[u8], room: &mut usize) -> MailMessage {
         cc: people(message.and_then(|m| m.cc())),
         bcc: people(message.and_then(|m| m.bcc())),
         text,
-        html: has_html.then_some(html),
         parts: message
             .map(|message| {
                 attached(message)
@@ -138,7 +126,7 @@ fn read(header: MailHeader, raw: &[u8], room: &mut usize) -> MailMessage {
                     .collect()
             })
             .unwrap_or_default(),
-        is_truncated: text_cut || html_cut,
+        is_truncated: text_cut,
     }
 }
 
@@ -157,17 +145,26 @@ impl Capabilities {
         Ok(chunks.concat())
     }
 
-    pub(super) async fn raw_message(
+    pub(super) async fn message_blob(
         &self,
         user: i64,
         message: &str,
-    ) -> CapabilityResult<(Vec<u8>, String)> {
+    ) -> CapabilityResult<(String, String)> {
         let (hash, _, subject): (String, i64, String) = sqlx::query_as(RAW)
             .bind(user)
             .bind(number(message)?)
             .fetch_optional(&self.db)
             .await?
             .ok_or(CapabilityError::NotFound)?;
+        Ok((hash, subject))
+    }
+
+    pub(super) async fn raw_message(
+        &self,
+        user: i64,
+        message: &str,
+    ) -> CapabilityResult<(Vec<u8>, String)> {
+        let (hash, subject) = self.message_blob(user, message).await?;
         Ok((self.whole_blob(&hash).await?, subject))
     }
 

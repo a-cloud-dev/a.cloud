@@ -2162,6 +2162,10 @@ tests = [
   "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
   "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
   "crates/platform/tests/suite/collections.rs::an_invitation_is_answered_and_the_organiser_sees_it",
+  "crates/platform/tests/suite/invitations.rs::a_guest_chosen_by_id_is_invited_and_the_organizer_sees_the_answer",
+  "crates/platform/tests/suite/invitations.rs::addresses_name_only_people_who_can_be_invited",
+  "crates/platform/tests/suite/invitations.rs::my_addresses_are_the_user_name_and_the_mail_address",
+  "crates/dav/tests/dav/caldav_scheduling.rs::people_named_by_the_server_are_invited_and_phones_read_the_answer",
   "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
   "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
   "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
@@ -2182,6 +2186,7 @@ tests = [
   "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
   "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
   "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+  "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -2246,6 +2251,25 @@ route = "/admin/store"
 control = "Offered inside the apps that show only what a person may do"
 
 [[feature]]
+id = "platform.assistant-tools-manifest"
+area = "platform"
+title = "An app declares the tools it offers to assistants, and unsound ones are refused"
+status = "done"
+endpoints = []
+tests = [
+  "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
+  "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
+  "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::a_schema_that_refers_to_itself_for_the_same_value_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::a_schema_whose_check_grows_without_end_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::input_that_takes_too_much_work_to_check_is_refused",
+  "crates/plugins/tests/tool_sections.rs::input_that_does_not_fit_the_schema_is_refused",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission: Offer tools to assistants"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
@@ -2269,6 +2293,27 @@ tests = [
   "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
   "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
   "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.mail-html"
+area = "platform"
+title = "Formatted mail is shown safely, pictures from the web only when allowed, and replies quote the original"
+status = "done"
+endpoints = ["GET /plugin-mail/{plugin}/{message}", "POST /plugin-mail/{plugin}/{message}/pictures", "GET /plugin-mail/{plugin}/{message}/pictures/{index}", "GET /plugin-mail/{plugin}/{message}/parts/{index}"]
+tests = [
+  "crates/core/src/capabilities/mail/display_tests.rs::scripts_handlers_and_script_addresses_leave_only_their_words",
+  "crates/core/src/capabilities/mail/display_tests.rs::tables_nested_a_thousand_deep_and_ten_megabytes_stay_bounded",
+  "crates/core/src/capabilities/mail/written_tests.rs::a_reply_quotes_the_original_without_its_scripts",
+  "crates/core/tests/mail/mail_pictures.rs::pictures_from_the_web_stay_off_until_the_person_allows_them",
+  "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
+  "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
+  "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
+  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
 ]
 
 [feature.ui]
@@ -2520,3 +2565,25 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Side bar"
+
+[[feature]]
+id = "files.open-with"
+area = "files"
+title = "Open a file in an app, choosing among several, with a default per person and for everyone; the app gets that one file"
+status = "done"
+endpoints = ["POST /files/{id}/open", "PUT /account/openers", "PUT /admin/apps/{id}/opens"]
+tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
+[feature.ui]
+route = "/files"
+control = "Double click and Open with in the file menu"
+
+[[feature]]
+id = "files.new-from-app"
+area = "files"
+title = "New menu makes a file from an app's template in the open folder and opens it"
+status = "done"
+endpoints = ["POST /files/{id}/new"]
+tests = ["server/tests/component_http/store_open.rs::a_new_file_comes_from_the_template_and_only_into_a_folder_of_ones_own"]
+[feature.ui]
+route = "/files"
+control = "New menu"

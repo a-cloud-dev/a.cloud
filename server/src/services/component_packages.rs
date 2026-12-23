@@ -33,6 +33,7 @@ pub(crate) async fn interfaces(
     .map_err(|_| StagingError::Refused("component inspection stopped".to_owned()))?
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
+    require_tools_export(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
 
@@ -68,11 +69,37 @@ fn require_listed_platform_imports(
     Ok(())
 }
 
+const TOOLS: &str = "acloud:platform/assistant-tools@";
+
+fn require_tools_export(
+    shape: &ComponentShape,
+    manifest: &PluginManifest,
+) -> Result<(), StagingError> {
+    let exported = shape.exports.iter().any(|e| e.name.starts_with(TOOLS));
+    if manifest.tools.is_empty() || exported {
+        return Ok(());
+    }
+    Err(refused(
+        "acloud:platform/assistant-tools",
+        "the manifest lists tools and the component does not export them",
+    ))
+}
+
 fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
-const SEARCH_SOURCE: &str = "acloud:platform/search-source@";
+const CHECKED_HANDLERS: [&str; 3] = [
+    "acloud:platform/search-source@",
+    "acloud:platform/alarm-handler@",
+    TOOLS,
+];
+
+fn is_checked(export: &str) -> bool {
+    CHECKED_HANDLERS
+        .iter()
+        .any(|handler| export.starts_with(handler))
+}
 
 fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
     let peer = interface
@@ -99,9 +126,7 @@ fn declared(
     let exports = shape
         .exports
         .iter()
-        .filter(|export| {
-            export.kind == InterfaceKind::Business || export.name.starts_with(SEARCH_SOURCE)
-        })
+        .filter(|export| export.kind == InterfaceKind::Business || is_checked(&export.name))
         .map(|export| export.name.clone())
         .collect();
     (imports, exports)

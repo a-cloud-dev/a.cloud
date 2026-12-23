@@ -12,10 +12,13 @@ const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_me
       AND g.resource = ''
       AND coalesce(m.manifest_json -> 'capabilities' -> 'scopes' ? 'acloud:platform/files', false))";
 const GIVE: &str = "INSERT INTO plugin_file_grants
-    (tenant, plugin_id, node_id, person_id, can_write, given_at)
-    VALUES ($1, $2, $3, $4, $5, $6)
-    ON CONFLICT (tenant, plugin_id, person_id, node_id)
-    DO UPDATE SET can_write = excluded.can_write, given_at = excluded.given_at";
+    (tenant, plugin_id, node_id, person_id, can_write, given_at, by_opening)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
+    ON CONFLICT (tenant, plugin_id, person_id, node_id) DO UPDATE SET
+        can_write = excluded.can_write
+            OR (excluded.by_opening AND plugin_file_grants.can_write),
+        given_at = excluded.given_at,
+        by_opening = excluded.by_opening AND plugin_file_grants.by_opening";
 const TAKE_BACK: &str = "DELETE FROM plugin_file_grants
     WHERE tenant = $1 AND plugin_id = $2 AND node_id = $3 AND person_id = $4";
 const MINE: &str =
@@ -74,6 +77,23 @@ impl Capabilities {
         by: Giving<'_>,
         wanted: FileGrant,
     ) -> CapabilityResult<Option<FileGrant>> {
+        self.give(by, wanted, false).await
+    }
+
+    pub async fn give_opened_file(
+        &self,
+        by: Giving<'_>,
+        wanted: FileGrant,
+    ) -> CapabilityResult<Option<FileGrant>> {
+        self.give(by, wanted, true).await
+    }
+
+    async fn give(
+        &self,
+        by: Giving<'_>,
+        wanted: FileGrant,
+        by_opening: bool,
+    ) -> CapabilityResult<Option<FileGrant>> {
         if !self.holds_files(by).await? {
             return Ok(None);
         }
@@ -82,7 +102,8 @@ impl Capabilities {
             .find(by.person, wanted.node)
             .await
             .map_err(refused)?;
-        if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() {
+        let is_folder_opened = by_opening && entry.node.is_dir;
+        if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() || is_folder_opened {
             return Err(CapabilityError::Denied);
         }
         let can_change = entry.permissions.allows(Permissions::UPDATE)
@@ -99,6 +120,7 @@ impl Capabilities {
             .bind(by.person)
             .bind(given.can_write)
             .bind(unix_now())
+            .bind(by_opening)
             .execute(&mut *tx)
             .await?;
         let what = details(given.node, given.can_write);

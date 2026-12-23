@@ -199,6 +199,7 @@ impl Capabilities {
         self.index_waiting(scope).await?;
         self.watch_files(scope, now).await;
         self.drop_abandoned_blobs(now.div_euclid(MICROS)).await?;
+        self.drop_unused_openings(now.div_euclid(MICROS)).await?;
         let declared: Vec<(String, String, String)> = sqlx::query_as(DECLARED_SCHEDULES)
             .bind(scope)
             .fetch_all(&self.db)

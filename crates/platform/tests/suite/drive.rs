@@ -10,7 +10,7 @@ use bytes::Bytes;
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
 
-const MAIN: &str = "main";
+pub(crate) const MAIN: &str = "main";
 
 pub(crate) async fn root(env: &Env, person: i64) -> i64 {
     env.cloud.files.root(person).await.unwrap().node.id
