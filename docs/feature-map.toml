@@ -2975,3 +2975,14 @@ tests = ["server/resources/js/ui/RichText/engine/clicks.dom.test.tsx::a reader w
 [feature.ui]
 route = "/apps/{plugin}"
 control = "RichText"
+
+[[feature]]
+id = "plugins.surface.avatar"
+area = "plugins"
+title = "A surface of an app draws people as the pages do"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/surfaceAvatar.test.ts::has the initials and the colour of the pages: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
