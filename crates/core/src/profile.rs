@@ -132,7 +132,8 @@ impl Profiles {
             return Err(Error::invalid("email", "this is not an email address"));
         }
         let changed = sqlx::query(
-            "UPDATE users SET display_name = $2, email = $3 WHERE id = $1 AND NOT is_team",
+            "UPDATE users SET display_name = $2, email = $3, \
+             email_confirmed = email_confirmed AND lower(email) IS NOT DISTINCT FROM lower($3) WHERE id = $1 AND NOT is_team",
         )
         .bind(user)
         .bind(name)

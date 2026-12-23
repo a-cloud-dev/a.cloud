@@ -26,10 +26,35 @@ const INSTRUCTIONS: &str = "Tools for a person's a.cloud workspace (files, photo
 
 const POLICY_TTL: Duration = Duration::from_secs(15);
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 struct McpPolicy {
     allow_external_mcp: bool,
     disabled_apps: Vec<String>,
+}
+
+impl McpPolicy {
+    const fn unset() -> Self {
+        Self {
+            allow_external_mcp: true,
+            disabled_apps: Vec::new(),
+        }
+    }
+
+    fn parse(raw: &str) -> Option<Self> {
+        let stored: JsonObject = serde_json::from_str(raw).ok()?;
+        let mut policy = Self::unset();
+        if let Some(allow) = stored.get("allowExternalMcp") {
+            policy.allow_external_mcp = allow.as_bool()?;
+        }
+        if let Some(apps) = stored.get("disabledApps") {
+            policy.disabled_apps = apps
+                .as_array()?
+                .iter()
+                .map(|app| app.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?;
+        }
+        Some(policy)
+    }
 }
 
 static POLICY_CACHE: LazyLock<RwLock<Option<(Instant, McpPolicy)>>> =
@@ -83,7 +108,11 @@ impl AgentServer {
         name: &str,
         arguments: &JsonObject,
     ) -> CallToolResponse {
-        let policy = self.policy().await;
+        let Some(policy) = self.policy().await else {
+            self.audit(session, name, "policy unreadable", "denied")
+                .await;
+            return failure("external MCP access is unavailable, try again later");
+        };
         if !policy.allow_external_mcp {
             self.audit(session, name, "external mcp disabled", "denied")
                 .await;
@@ -165,44 +194,29 @@ impl AgentServer {
         }
     }
 
-    async fn policy(&self) -> McpPolicy {
+    async fn policy(&self) -> Option<McpPolicy> {
         let now = Instant::now();
         if let Ok(guard) = POLICY_CACHE.read()
             && let Some((at, cached)) = guard.as_ref()
             && now.duration_since(*at) < POLICY_TTL
         {
-            return cached.clone();
+            return Some(cached.clone());
         }
-        let parsed = match self.cloud.settings.get("ai.settings").await {
-            Ok(Some(raw)) => serde_json::from_str::<serde_json::Value>(&raw).ok(),
-            _ => None,
-        };
-        let loaded = match parsed {
-            Some(v) => McpPolicy {
-                allow_external_mcp: v
-                    .get("allowExternalMcp")
-                    .and_then(serde_json::Value::as_bool)
-                    .unwrap_or(true),
-                disabled_apps: v
-                    .get("disabledApps")
-                    .and_then(serde_json::Value::as_array)
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(serde_json::Value::as_str)
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-            },
-            None => McpPolicy {
-                allow_external_mcp: true,
-                disabled_apps: Vec::new(),
-            },
+        let loaded = match self.cloud.settings.get("ai.settings").await {
+            Ok(None) => McpPolicy::unset(),
+            Ok(Some(raw)) => McpPolicy::parse(&raw).or_else(|| {
+                tracing::error!("the stored AI settings are unreadable: external agents refused");
+                None
+            })?,
+            Err(error) => {
+                tracing::error!(%error, "the AI settings could not be read: external agents refused");
+                return None;
+            }
         };
         if let Ok(mut guard) = POLICY_CACHE.write() {
             *guard = Some((now, loaded.clone()));
         }
-        loaded
+        Some(loaded)
     }
 
     pub(crate) async fn audit(
@@ -236,9 +250,10 @@ impl ServerHandler for AgentServer {
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
         let (session, from) = session_of(&context)?;
-        let policy = self.policy().await;
         let mut tools = Vec::new();
-        if policy.allow_external_mcp {
+        if let Some(policy) = self.policy().await
+            && policy.allow_external_mcp
+        {
             tools = tools::definitions(session.scopes, &policy.disabled_apps);
             let apps = self.app_definitions(&session, from, &policy.disabled_apps);
             tools.extend(apps.await);

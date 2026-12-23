@@ -62,7 +62,7 @@ pub async fn resolve(w: &World, p: &Provider, c: &SsoClaims, confirmed: Option<i
 }
 
 async fn set_email(w: &World, id: i64, email: &str) {
-    sqlx::query("UPDATE users SET email = $2 WHERE id = $1")
+    sqlx::query("UPDATE users SET email = $2, email_confirmed = TRUE WHERE id = $1")
         .bind(id)
         .bind(email)
         .execute(&w.db)

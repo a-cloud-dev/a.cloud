@@ -12,7 +12,7 @@ use acloud_core::users::invitations::Invitation;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::http::Result;
+use crate::http::{Failure, Result};
 use crate::support::views;
 
 const EVENTS: i64 = 20;
@@ -185,6 +185,16 @@ pub async fn end_session(
 ) -> Result<Redirect> {
     cloud.users.find(id).await?;
     cloud.identity.sessions.end(id, session).await?;
+
+    Ok(Redirect::back())
+}
+
+pub async fn confirm_email(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Redirect> {
+    cloud
+        .users
+        .confirm_email(id)
+        .await
+        .map_err(|error| Failure::on_field(error, "email"))?;
 
     Ok(Redirect::back())
 }

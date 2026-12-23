@@ -205,6 +205,7 @@ export const deAccount = {
   'account.identity.body': 'Dein Bild, dein Name und deine E-Mail-Adresse. Die Zeitzone bestimmt, was auf deiner Startseite „heute“ heißt.',
   'account.identity.managed': 'Name und E-Mail-Adresse kommen von deinem Anmeldedienst und lassen sich hier nicht ändern. Bild und Zeitzone kannst du trotzdem setzen.',
   'account.identity.name': 'Vollständiger Name',
+  'account.identity.emailUnconfirmed': 'Diese Adresse ist noch nicht bestätigt. Bis ein Administrator sie bestätigt, wird darüber nichts gefunden oder zugestellt, und du kannst dich nicht damit anmelden.',
   'account.identity.email': 'E-Mail-Adresse',
   'account.identity.timeZone': 'Zeitzone',
   'account.identity.zoneAuto': 'Zeitzone dieses Browsers verwenden',

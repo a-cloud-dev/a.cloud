@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sqlx::{PgConnection, PgPool};
 
+mod address;
 mod csv;
 pub mod deletion;
 pub mod expiry;
@@ -29,6 +30,7 @@ pub struct User {
     pub username: String,
     pub display_name: String,
     pub email: Option<String>,
+    pub email_confirmed: bool,
     pub is_admin: bool,
     pub is_disabled: bool,
     pub quota_bytes: Option<i64>,
@@ -182,7 +184,7 @@ impl Users {
     pub async fn credentials_for_login(&self, login: &str) -> Result<Option<Credentials>> {
         Ok(sqlx::query_as(
             "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR lower(email) = lower($1)) AND NOT is_disabled AND NOT is_team
+             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
              ORDER BY lower(username) = lower($1) DESC LIMIT 1",
         )
         .bind(login)
@@ -247,7 +249,7 @@ impl Users {
     pub async fn list(&self, search: &str, limit: i64, offset: i64) -> Result<Vec<User>> {
         Ok(sqlx::query_as(
             "SELECT * FROM users
-             WHERE NOT is_team AND deleted_at IS NULL AND strpos(lower(concat_ws(' ', username, display_name, email)), lower($1)) > 0
+             WHERE NOT is_team AND deleted_at IS NULL AND strpos(lower(concat_ws(' ', username, display_name, CASE WHEN email_confirmed THEN email END)), lower($1)) > 0
              ORDER BY lower(display_name), id LIMIT $2 OFFSET $3",
         )
         .bind(search)
@@ -267,7 +269,8 @@ impl Users {
             .filter(|email| !email.is_empty());
         let user = sqlx::query_as(
             "UPDATE users SET display_name = $2, email = $3, is_admin = $4, is_disabled = $5,
-             quota_bytes = $6 WHERE id = $1 AND NOT is_team RETURNING *",
+             quota_bytes = $6, email_confirmed = $3::text IS NOT NULL
+             AND (email_confirmed OR lower(email) IS DISTINCT FROM lower($3)) WHERE id = $1 AND NOT is_team RETURNING *",
         )
         .bind(id)
         .bind(&update.display_name)
@@ -303,7 +306,7 @@ impl Users {
     pub async fn verify_password(&self, login: &str, password: &str) -> Result<User> {
         let found: Option<Login> = sqlx::query_as(
             "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR lower(email) = lower($1)) AND NOT is_disabled AND NOT is_team
+             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
              ORDER BY lower(username) = lower($1) DESC LIMIT 1",
         )
         .bind(login)
@@ -327,8 +330,8 @@ pub(crate) async fn insert(tx: &mut PgConnection, new: &NewUser, password: &str)
         name => name,
     };
     let user: User = sqlx::query_as(
-        "INSERT INTO users (username, display_name, email, password, is_admin, quota_bytes, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
+        "INSERT INTO users (username, display_name, email, password, is_admin, quota_bytes, created_at, email_confirmed)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $3::text IS NOT NULL) RETURNING *",
     )
     .bind(&new.username)
     .bind(display_name)

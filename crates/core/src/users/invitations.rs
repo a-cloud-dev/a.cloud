@@ -35,7 +35,7 @@ impl Users {
         if !(1..=MAX_VALID_DAYS).contains(&new.valid_days) {
             return Err(Error::invalid("validDays", "use 1 to 30 days"));
         }
-        let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM users WHERE lower(email) = lower($1) AND deleted_at IS NULL)")
+        let taken: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1) AND deleted_at IS NULL)")
             .bind(email)
             .fetch_one(&self.db)
             .await?;

@@ -305,3 +305,30 @@ async fn the_group_page_lists_candidates_and_where_the_group_is_used(app: Applic
         .has_count("usage.teamFolders", 0)
         .has_count("usage.rules", 0);
 }
+
+#[laravel::test(app = support::app)]
+async fn an_administrator_confirms_an_address_in_one_step(app: Application) {
+    let admin = support::member(&app, "root", true).await;
+    let mia = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    cloud
+        .profiles
+        .set_identity(mia.user.id, "Mia", Some("mia@example.org"))
+        .await
+        .expect("address");
+    let path = format!("/admin/users/{}/email-confirmation", mia.user.id);
+
+    app.post(path.clone())
+        .acting_as(&mia)
+        .await
+        .assert_forbidden();
+    app.get("/admin/users")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("users.0.emailConfirmed", false);
+    app.post(path).acting_as(&admin).await.assert_redirect();
+
+    let found = cloud.users.find(mia.user.id).await.expect("user");
+    assert_eq!(found.confirmed_email(), Some("mia@example.org"));
+}

@@ -11,7 +11,7 @@ mod provided_sections;
 mod tools;
 
 pub use assets::asset_media_type;
-pub use page::{NavEntry, PackagePage, PageManifest, SurfaceSpec};
+pub use page::{NavEntry, PackagePage, PageManifest, Side, SurfaceSpec};
 pub use provided_sections::is_field_interface;
 pub use tools::{TOOLS_SCOPE, check_tool_input};
 

@@ -165,6 +165,7 @@ instance = "InstanceInfo"
 "POST /admin/users" = { input = "CreateUserRequest", access = "admin" }
 "PUT /admin/users/{id}" = { input = "UpdateUserRequest", access = "admin" }
 "PUT /admin/users/{id}/password" = { input = "ResetPasswordRequest", access = "admin" }
+"POST /admin/users/{id}/email-confirmation" = { access = "admin" }
 "DELETE /admin/users/{id}" = { input = "DeleteUserRequest", access = "admin" }
 "POST /admin/users/{id}/restore" = { access = "admin" }
 "DELETE /admin/users/{id}/purge" = { access = "admin" }

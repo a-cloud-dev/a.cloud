@@ -37,17 +37,16 @@ pub fn plain(value: &str) -> String {
 
 pub fn keys_of_user(user: &User) -> Vec<String> {
     let mut keys = vec![format!("user:{}", user.username.to_lowercase())];
-    if let Some(email) = user.email.as_deref().filter(|email| !email.is_empty()) {
+    if let Some(email) = user.confirmed_email() {
         keys.push(format!("mailto:{}", email.to_lowercase()));
     }
     keys
 }
 
 pub fn of_user(user: &User) -> Vec<String> {
-    let email = user.email.as_deref().filter(|email| !email.is_empty());
-    std::iter::once(of_username(&user.username))
-        .chain(email.map(|email| format!("mailto:{email}")))
-        .collect()
+    let confirmed = user.confirmed_email().map(|at| format!("mailto:{at}"));
+    let own = std::iter::once(of_username(&user.username));
+    own.chain(confirmed).collect()
 }
 
 pub fn organizer(node: &Node) -> Option<&Prop> {

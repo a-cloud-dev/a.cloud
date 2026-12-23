@@ -1,4 +1,6 @@
 export const enAdminUsers = {
+  'admin.users.emailUnconfirmed': 'Address not confirmed',
+  'admin.users.confirmEmail': 'Confirm address',
   'admin.users.tab.people': 'People',
   'admin.users.tab.invitations': 'Invitations',
   'admin.users.filter.role': 'Role',

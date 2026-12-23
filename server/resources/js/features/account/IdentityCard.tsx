@@ -58,6 +58,7 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
       <div className="grid max-w-120 gap-3">
         <TextField label={t('account.identity.name')} value={state.name} disabled={!editable} error={error('displayName')} onChange={(event) => patch({ name: event.target.value })} />
         <TextField label={t('account.identity.email')} type="email" value={state.email} disabled={!editable} error={error('email')} onChange={(event) => patch({ email: event.target.value })} />
+        {me.email && !me.emailConfirmed ? <Callout tone="warning">{t('account.identity.emailUnconfirmed')}</Callout> : null}
         <SelectField label={t('account.identity.timeZone')} value={state.zone} onChange={(event) => patch({ zone: event.target.value })}>
           <option value="">{t('account.identity.zoneAuto')}</option>
           {timeZones().map((zone) => (

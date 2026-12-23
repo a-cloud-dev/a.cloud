@@ -99,11 +99,13 @@ async fn revoked_tokens_stop_working_in_other_processes(db: PgPool) {
 async fn parallel_guesses_are_reserved_atomically_and_keys_cover_username_and_email(db: PgPool) {
     let w = world(db);
     let id = user(&w, "alice").await;
-    sqlx::query("UPDATE users SET email = 'alice@example.org' WHERE id = $1")
-        .bind(id)
-        .execute(&w.db)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE users SET email = 'alice@example.org', email_confirmed = TRUE WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&w.db)
+    .await
+    .unwrap();
     let mut tasks = Vec::new();
     for index in 0..60 {
         let tokens = w.cloud.tokens.clone();

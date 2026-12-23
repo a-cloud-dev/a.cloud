@@ -41,6 +41,7 @@ export const AUDIT_ACTIONS = [
   'admin.user.restore',
   'admin.user.purge',
   'admin.user.password_reset',
+  'admin.user.email_confirm',
   'admin.user.second_factor_reset',
   'admin.group.create',
   'admin.group.delete',

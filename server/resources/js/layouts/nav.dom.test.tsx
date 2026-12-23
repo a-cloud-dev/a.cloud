@@ -49,6 +49,8 @@ const load: Load = async () => (listener) => {
   return { post: (message) => port1.postMessage(message), destroy: () => port1.close() }
 }
 
+const me = { id: 1, username: 'ada', displayName: 'Ada', email: null, isAdmin: false, usage: { used: 0, quota: null }, startPage: 'home', timeZone: 'UTC', avatarVersion: null }
+
 let width = 1440
 let unmount = () => {}
 
@@ -71,7 +73,7 @@ const settle = async () => {
 
 async function open(data: Data, at = 1440) {
   width = at
-  shown.props = { plugin, me: { id: 1, username: 'ada', displayName: 'Ada', email: null, isAdmin: false, usage: { used: 0, quota: null }, startPage: 'home', timeZone: 'UTC', avatarVersion: null }, installedApps: [] }
+  shown.props = { plugin, me, installedApps: [] }
   sessionFor(plugin, load)
   const container = document.createElement('div')
   document.body.append(container)
@@ -135,4 +137,17 @@ test('none has no side column, and neither has a filling page without navigation
 
   await open({ fill: true, entries: [] })
   expect(side()).toBeNull()
+})
+
+test('the shell has the width of the side bar before the page has drawn, from the package', async () => {
+  const silent: Load = () => new Promise(() => undefined)
+  shown.props = { plugin: { ...plugin, side: 'strip' }, me, installedApps: [] }
+  sessionFor(plugin, silent)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(SuiteLayout, null, null)))
+  unmount = () => act(() => root.unmount())
+
+  expect(side()?.getAttribute('data-nav')).toBe('strip')
 })

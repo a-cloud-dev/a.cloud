@@ -24,4 +24,4 @@ The built-in web pages for wiki, projects, calendar, contacts, chat, meetings an
 
 ## Later
 
-Nothing decided yet.
+- Confirming an address by a mailed link, once the server can send system mail; until then an administrator confirms it in the user list.

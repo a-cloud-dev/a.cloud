@@ -2,12 +2,28 @@
 
 mod support;
 
+use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
 #[laravel::test(app = support::app)]
 async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let member = support::member(&app, "alice", false).await;
+
+    let cloud = app.resolve::<Cloud>().await;
+    cloud
+        .settings
+        .set("ai.settings", "not json")
+        .await
+        .expect("a broken value");
+    app.get("/admin/ai")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("settings.enabled", false)
+        .equals("settings.allowExternalMcp", false)
+        .equals("settings.disabledApps", json!(["files"]));
 
     let initial: acloud_api::AiPublicStatus = serde_json::from_value(
         app.get("/ai/status")

@@ -247,7 +247,7 @@ impl Search {
         Ok(sqlx::query_scalar(
             "SELECT u.id FROM users u
              WHERE NOT u.is_disabled AND NOT u.is_team
-               AND lower(u.username || ' ' || u.display_name || ' ' || u.email) LIKE '%' || $1 || '%' ESCAPE '\\'
+               AND lower(u.username || ' ' || u.display_name || ' ' || CASE WHEN u.email_confirmed THEN u.email ELSE '' END) LIKE '%' || $1 || '%' ESCAPE '\\'
              ORDER BY (lower(u.display_name) LIKE $1 || '%' ESCAPE '\\') DESC, lower(u.display_name) LIMIT 20",
         )
         .bind(escape_like(&plain))
