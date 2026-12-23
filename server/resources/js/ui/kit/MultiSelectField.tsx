@@ -22,7 +22,7 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
   const selected = options.filter((option) => value.includes(option.id))
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
   return (
-    <div className={cn('grid gap-1', plain && 'w-full')}>
+    <div className="grid w-full min-w-0 gap-1">
       {name ? <input type="hidden" name={name} value={value.join(',')} /> : null}
       <span id={labelId} className={hideLabel ? 'sr-only' : 'text-xs text-muted-foreground'}>{label}</span>
       <Popover

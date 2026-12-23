@@ -2048,6 +2048,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-fields"
+area = "plugins"
+title = "Fields of app pages show placeholders and take the width they need, and a card can say with dots how long it has rested"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/controls.dom.test.tsx::shows it on several lines too",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a field of several choices is as wide as the others while nothing is chosen",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a search field takes the line when the app asks for it",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are one dot each, named for everyone",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are ten dots at most",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"
