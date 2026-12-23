@@ -2066,6 +2066,29 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-documents"
+area = "plugins"
+title = "Pages of apps show a cover, a path that folds, compared texts, a success note, an emoji at the title and counts on buttons; a tree opens the way to the shown page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens the way to the page that is shown",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens it when the nodes of the way arrive later",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::folds the middle of a long one into a menu",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::keeps only the page itself beside the menu on a phone",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover in a colour",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover as a picture of the page",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the added and removed words, named for screen readers",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a note of success",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::an emoji beside the title, which asks for another",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the number of comments on their button",
+  "server/resources/js/ui/diff/words.test.ts::marks a replaced word as removed and added",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"
