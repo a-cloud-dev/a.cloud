@@ -97,7 +97,7 @@ mod scanners {
 
 **Encryption.** The server does it with its own certificate; no plugin sees a private key. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
-**Ports.** The administrator sees "Accepts connections from outside on port 7400", approves it and may choose another outside port. Without approval nothing listens. A second plugin with the same port is refused, naming the first. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port asks again, and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
 
 | Limit, per node | Value | What happens |
 | --- | --- | --- |

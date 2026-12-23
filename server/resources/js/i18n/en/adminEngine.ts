@@ -88,6 +88,7 @@ export const enAdminEngine = {
   'admin.engine.error.refused': 'The engine refused this. The earlier generation keeps running.',
   'admin.engine.error.unsaved': 'The change was not saved.',
   'admin.engine.error.dismiss': 'Dismiss',
+  'admin.engine.cap.inbound': 'Accept connections from outside on port {resource}',
   'admin.engine.cap.http': 'Send requests to {resource}',
   'admin.engine.cap.serviceIdentity': 'Act on its own, without a signed-in user',
   'admin.engine.cap.platformIdentity': 'Know who is using it',

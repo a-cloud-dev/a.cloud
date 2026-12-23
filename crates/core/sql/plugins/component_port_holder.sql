@@ -1,0 +1,5 @@
+SELECT p.id, COALESCE(p.manifest_json -> 'names' ->> 'en', p.manifest_json ->> 'name', p.id)
+FROM plugin_component_grants g
+JOIN plugins p ON p.id = g.plugin_id
+WHERE g.capability = 'inbound' AND g.resource = $1 AND g.plugin_id <> $2
+LIMIT 1

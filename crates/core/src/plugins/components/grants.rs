@@ -9,6 +9,7 @@ use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
+use super::ports::require_free_port;
 use super::refusals::{ComponentRefusal, decide};
 
 pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
@@ -51,6 +52,7 @@ pub fn capability_sentence(
     CapabilitySentence {
         title: title
             .replace("{host}", resource.unwrap_or_default())
+            .replace("{port}", resource.unwrap_or_default())
             .replace("{name}", capability),
         hint: hint.to_owned(),
     }
@@ -182,10 +184,12 @@ pub(super) async fn grant_on(
     if !is_declared {
         return Err(ComponentError::NotDeclared);
     }
+    require_free_port(tx, grant).await?;
     let added = sqlx::query(
         "INSERT INTO plugin_component_grants
          (scope, plugin_id, capability, resource, granted_by, granted_at)
-         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (scope, plugin_id, capability, resource) DO NOTHING",
     )
     .bind(grant.scope)
     .bind(grant.plugin)
@@ -221,6 +225,8 @@ mod tests {
         }
         let address = capability_sentence("http", Some("api.example.org"), "de");
         assert!(address.title.contains("api.example.org"));
+        let port = capability_sentence("inbound", Some("7400"), "en");
+        assert!(port.title.ends_with("port 7400"));
         let unknown = capability_sentence("clock:set", None, "de");
         assert!(unknown.title.contains("(clock:set)"));
     }

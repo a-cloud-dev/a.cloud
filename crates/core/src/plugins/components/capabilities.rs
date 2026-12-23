@@ -1,3 +1,5 @@
+use super::ports::PORT_CAPABILITY;
+
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 
 pub(super) struct Capability {
@@ -18,7 +20,18 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 25] = [
+pub(super) const CAPABILITIES: [Capability; 26] = [
+    declared(
+        PORT_CAPABILITY,
+        (
+            "Accept connections from outside on port {port}",
+            "Devices and programs that reach your server can talk to this app there",
+        ),
+        (
+            "Verbindungen von außen auf Port {port} annehmen",
+            "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen",
+        ),
+    ),
     declared(
         "http",
         (

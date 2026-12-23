@@ -42,6 +42,10 @@ name = "sweep"
 every = "15m"
 [[jobs]]
 name = "import"
+[[ports]]
+name = "talk"
+port = 7400
+encryption = "later"
 [peers]
 optional = ["contacts"]
 [secrets]
@@ -82,6 +86,7 @@ fn every_section_the_sdk_writes_is_read() -> Result<(), Box<dyn Error>> {
     assert_eq!(manifest.capabilities.http, ["api.example.org"]);
     assert_eq!(manifest.subscriptions[0].name, "person.removed");
     assert_eq!(manifest.jobs.len(), 3);
+    assert_eq!((manifest.ports[0].name.as_str(), manifest.ports[0].port), ("talk", 7400));
     assert_eq!(manifest.jobs[1].every.as_deref(), Some("15m"));
     assert_eq!(manifest.peers.optional, ["contacts"]);
     assert_eq!(manifest.secrets["api_key"], "Key of the service");
@@ -124,6 +129,13 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[[jobs]]\nname = \"a\"\ndaily = \"24:00\"\n",
         "[[jobs]]\nname = \"a\"\nevery = \"1h\"\ndaily = \"03:00\"\n",
         "[[jobs]]\nname = \"a\"\n[[jobs]]\nname = \"a\"\n",
+        "[[ports]]\nname = \"Talk\"\nport = 7400\nencryption = \"none\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 0\nencryption = \"none\"\n",
+        "[[ports]]\nname = \"talk\"\nport = 7400\n",
+        "[[ports]]\nname = \"a\"\nport = 7400\nencryption = \"none\"\n\
+         [[ports]]\nname = \"b\"\nport = 7400\nencryption = \"always\"\n",
+        "[[ports]]\nname = \"a\"\nport = 7400\nencryption = \"none\"\n\
+         [[ports]]\nname = \"a\"\nport = 7401\nencryption = \"none\"\n",
         "[peers]\noptional = [\"projects\"]\n",
         "[peers]\nlistens = [\"projects\"]\n",
         "[[subscriptions]]\nsource = \"contacts\"\nname = \"b\"\n",

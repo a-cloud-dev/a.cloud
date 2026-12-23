@@ -18,6 +18,8 @@ pub enum ComponentError {
     NotDeclared,
     #[error("this version of a.cloud does not support the permission {capability}")]
     UnsupportedCapability { capability: String },
+    #[error("port {port} is already used by {app}")]
+    PortTaken { port: String, app: String },
     #[error(transparent)]
     Core(#[from] crate::Error),
 }

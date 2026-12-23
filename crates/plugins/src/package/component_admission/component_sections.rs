@@ -2,13 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{JobSection, SubscriptionSection};
+use crate::manifest_sections::{JobSection, PortSection, SubscriptionSection};
 
 use super::provided_sections::{are_events, are_provided, is_field_interface};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
 const MAX_HOSTS: usize = 32;
+const MAX_PORTS: usize = 16;
 const MAX_TEXT: usize = 500;
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
@@ -33,6 +34,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_jobs(&manifest.jobs),
         "jobs need unique names and at most one of every = \"15m\" or daily = \"03:00\"",
+    )?;
+    require(
+        are_ports(&manifest.ports),
+        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption",
     )?;
     require(
         are_peers(&manifest.id, &manifest.peers.optional),
@@ -123,6 +128,15 @@ fn are_jobs(found: &[JobSection]) -> bool {
         && found
             .iter()
             .all(|job| is_word(&job.name, 64, b"._-") && is_schedule(job))
+}
+
+fn are_ports(found: &[PortSection]) -> bool {
+    found.len() <= MAX_PORTS
+        && are_distinct(found.iter().map(|one| &one.name))
+        && are_distinct(found.iter().map(|one| one.port))
+        && found
+            .iter()
+            .all(|one| is_word(&one.name, 40, b"_-") && one.port > 0)
 }
 
 fn are_peers(own: &str, found: &[String]) -> bool {

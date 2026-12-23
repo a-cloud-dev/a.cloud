@@ -88,6 +88,7 @@ export const deAdminEngine = {
   'admin.engine.error.refused': 'Die Laufzeit hat das abgelehnt. Die bisherige Generation läuft weiter.',
   'admin.engine.error.unsaved': 'Die Änderung wurde nicht gespeichert.',
   'admin.engine.error.dismiss': 'Ausblenden',
+  'admin.engine.cap.inbound': 'Verbindungen von außen auf Port {resource} annehmen',
   'admin.engine.cap.http': 'Anfragen an {resource} senden',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.platformIdentity': 'Wissen, wer es benutzt',

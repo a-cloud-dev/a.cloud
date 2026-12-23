@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ProvidesSection,
-    SubscriptionSection, ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, PortSection,
+    ProvidesSection, SubscriptionSection, ToolSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,6 +146,8 @@ pub struct PluginManifest {
     pub provides: Vec<ProvidesSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<JobSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ports: Vec<PortSection>,
     #[serde(default)]
     pub peers: PeersSection,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -228,7 +230,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 34] = [
     "author",
     "capabilities",
     "category",
@@ -251,6 +253,7 @@ const KEYS: [&str; 33] = [
     "notifications",
     "opens",
     "peers",
+    "ports",
     "provides",
     "readme",
     "resources",

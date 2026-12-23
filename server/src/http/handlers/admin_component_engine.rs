@@ -8,7 +8,8 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::{
     ArtifactRef, ComponentEdge, ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledComponent,
-    MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
+    MAX_COMPONENT_NODES, PORT_CAPABILITY, PluginRegistry, component_interface_offers,
+    is_known_capability,
 };
 use serde_json::Value;
 
@@ -280,7 +281,20 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(host.to_owned()),
             }),
         )
+        .chain(ports(manifest).map(|port| ComponentRequestView {
+            supported: is_known_capability(PORT_CAPABILITY),
+            capability: PORT_CAPABILITY.to_owned(),
+            resource: Some(port.to_string()),
+        }))
         .collect()
+}
+
+fn ports(manifest: &Value) -> impl Iterator<Item = u64> {
+    let listed = manifest.get("ports").and_then(Value::as_array);
+    listed
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.get("port").and_then(Value::as_u64))
 }
 
 fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSourceView> {

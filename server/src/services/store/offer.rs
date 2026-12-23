@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_core::Cloud;
-use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability};
+use acloud_core::plugins::{
+    ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, PORT_CAPABILITY, is_known_capability,
+};
 
 use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
@@ -34,7 +36,8 @@ pub(crate) async fn offer(
     let (mut connections, choices) = (wired.connections, wired.choices);
     let mut blocked = refusal(cloud, &component.authority, &package.manifest)
         .await?
-        .or(wired.missing);
+        .or(wired.missing)
+        .or(taken_port(cloud, &package.manifest.id, &permissions, language).await?);
     connections.sort_by_key(|view| !view.is_new);
     let registry = offered.registry.id.as_str();
     let heard = events::offered(cloud, package, registry, installed.is_some(), language).await?;
@@ -69,6 +72,28 @@ pub(crate) async fn offer(
         turns_on: installed.is_some_and(|record| !record.enabled),
         blocked,
     })
+}
+
+async fn taken_port(
+    cloud: &Cloud,
+    plugin: &str,
+    permissions: &[StorePermissionView],
+    language: &str,
+) -> Result<Option<String>, acloud_core::Error> {
+    let ports = permissions
+        .iter()
+        .filter(|view| !view.is_turned_off && view.permission.capability == PORT_CAPABILITY)
+        .filter_map(|view| view.permission.resource.as_deref());
+    for port in ports {
+        if let Some(holder) = cloud.plugins.component_port_holder(port, plugin).await? {
+            let taken = ComponentError::PortTaken {
+                port: port.to_owned(),
+                app: events::name_of(cloud, &holder, None, language).await?,
+            };
+            return Ok(Some(taken.to_string()));
+        }
+    }
+    Ok(None)
 }
 
 async fn wired(

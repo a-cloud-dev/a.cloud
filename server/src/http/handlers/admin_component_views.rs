@@ -98,9 +98,9 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
         | ComponentError::UnknownGeneration { .. }) => {
             Failure::invalid("generation", unknown.to_string())
         }
-        refused @ (ComponentError::NotDeclared | ComponentError::UnsupportedCapability { .. }) => {
-            Failure::invalid("capability", refused.to_string())
-        }
+        refused @ (ComponentError::NotDeclared
+        | ComponentError::UnsupportedCapability { .. }
+        | ComponentError::PortTaken { .. }) => Failure::invalid("capability", refused.to_string()),
         ComponentError::Core(error) => error.into(),
     }
 }

@@ -2183,6 +2183,24 @@ route = "/store"
 control = "Connections in the permission list of the install dialog"
 
 [[feature]]
+id = "plugins.ports"
+area = "plugins"
+title = "An app that accepts connections from outside names its ports, the administrator allows each one at the installation, an update that adds a port asks again, and a port another app already uses is refused with the name of that app"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_ports.rs::a_port_is_asked_for_in_plain_words_and_only_then_allowed",
+  "server/tests/component_http/store_ports.rs::a_taken_port_is_refused_with_the_name_of_the_other_app",
+  "server/tests/component_http/store_ports.rs::a_port_given_up_goes_to_the_next_app_and_does_not_come_back_by_itself",
+  "server/tests/component_http/store_ports.rs::an_update_that_adds_a_port_asks_again",
+  "server/tests/component_http/store_ports.rs::a_permanent_part_and_its_ports_belong_together",
+  "server/tests/component_http/store_ports.rs::no_port_is_allowed_without_its_number",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Install dialog with the permissions of the app"
+
+[[feature]]
 id = "plugins.store-turned-off"
 area = "plugins"
 title = "What an administrator turned off for an app (a permission, a connection, an event) stays off through updates, is shown on its page and can be allowed again"

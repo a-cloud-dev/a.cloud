@@ -5,7 +5,7 @@ use acloud_api::{
     StorePictureView, StoreReleaseView, StoreSection,
 };
 use acloud_core::capabilities::FREE_INTERFACES;
-use acloud_core::plugins::capability_sentence;
+use acloud_core::plugins::{PORT_CAPABILITY, capability_sentence};
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::{Highlightable, highlight, localized};
 
@@ -77,10 +77,12 @@ pub(crate) fn releases(app: &App, language: &str) -> Vec<StoreReleaseView> {
 }
 
 pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
-    permissions_of(&manifest.capabilities.scopes, &manifest.capabilities.http)
+    let ports: Vec<u16> = manifest.ports.iter().map(|one| one.port).collect();
+    let capabilities = &manifest.capabilities;
+    permissions_of(&capabilities.scopes, &capabilities.http, &ports)
 }
 
-fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {
+fn permissions_of(scopes: &[String], hosts: &[String], ports: &[u16]) -> BTreeSet<StorePermission> {
     let asked = scopes
         .iter()
         .filter(|scope| !FREE_INTERFACES.contains(&scope.as_str()));
@@ -92,7 +94,11 @@ fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermissi
         capability: "http".to_owned(),
         resource: Some(host.clone()),
     });
-    scopes.chain(hosts).collect()
+    let ports = ports.iter().map(|port| StorePermission {
+        capability: PORT_CAPABILITY.to_owned(),
+        resource: Some(port.to_string()),
+    });
+    scopes.chain(hosts).chain(ports).collect()
 }
 
 pub(crate) fn described(
@@ -120,7 +126,10 @@ pub(crate) fn described(
 
 pub(crate) fn app_permissions(app: &App) -> Vec<StorePermission> {
     let found = match (&app.offered, app.manifest()) {
-        (Some(offered), _) => permissions_of(&offered.entry.scopes, &offered.entry.http_hosts),
+        (Some(offered), _) => {
+            let entry = &offered.entry;
+            permissions_of(&entry.scopes, &entry.http_hosts, &entry.ports)
+        }
         (None, Some(manifest)) => declared(&manifest),
         (None, None) => BTreeSet::new(),
     };

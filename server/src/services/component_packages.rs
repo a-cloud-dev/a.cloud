@@ -36,6 +36,7 @@ pub(crate) async fn interfaces(
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
+    require_ports(&shape, manifest)?;
     require_described(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
@@ -86,6 +87,17 @@ fn require_tools_export(
         "acloud:platform/assistant-tools",
         "the manifest lists tools and the component does not export them",
     ))
+}
+
+fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+    let mut found = shape.exports.iter().chain(&shape.imports);
+    let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
+    let reason = match (is_permanent, manifest.ports.is_empty()) {
+        (true, true) => "a permanent part needs [[ports]] in the manifest",
+        (false, false) => "the manifest lists [[ports]] and the component has no permanent part",
+        _ => return Ok(()),
+    };
+    Err(refused("acloud:service/part", reason))
 }
 
 pub(super) fn refused(interface: &str, reason: &str) -> StagingError {

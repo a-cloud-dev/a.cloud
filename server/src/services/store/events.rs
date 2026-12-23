@@ -219,7 +219,7 @@ async fn view(
     })
 }
 
-async fn name_of(
+pub(super) async fn name_of(
     cloud: &Cloud,
     plugin: &str,
     offering: Option<&PluginManifest>,

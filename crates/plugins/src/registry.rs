@@ -26,6 +26,8 @@ pub struct RegistryPackageEntry {
     #[serde(default)]
     pub http_hosts: Vec<String>,
     #[serde(default)]
+    pub ports: Vec<u16>,
+    #[serde(default)]
     pub icon_url: Option<String>,
     #[serde(flatten)]
     pub listing: Listing,

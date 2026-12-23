@@ -14,6 +14,7 @@ mod inventory;
 mod live;
 mod order;
 mod page;
+mod ports;
 mod refusals;
 mod resolve;
 mod serving;
@@ -36,6 +37,7 @@ pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interfac
 pub use live::ComponentHop;
 pub(crate) use live::Unbound;
 pub use page::{ComponentPage, ComponentPageRef, LivePage};
+pub use ports::PORT_CAPABILITY;
 pub use refusals::{ComponentRefusal, ComponentRefusals};
 pub use resolve::{
     ArtifactRef, BoundEdge, ComponentCandidate, ComponentEdge, ComponentImport, Graph,
