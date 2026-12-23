@@ -1,9 +1,10 @@
-use acloud_core::capabilities::{BlobUpload, CapabilityError};
+use acloud_core::capabilities::{ApprovedServer, BlobUpload, CapabilityError};
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};
 
 use super::send::failed;
+use super::servers::Right;
 use super::{Exchange, Gateway};
 use crate::blobs::shown;
 use crate::convert::{case, record, string};
@@ -80,11 +81,20 @@ impl Gateway {
         exchange: &mut Exchange<'_>,
         url: &Url,
         response: Response,
+        server: Option<&ApprovedServer>,
     ) -> Result<Val, CapabilityError> {
         let status = response.status().as_u16();
         let sent_headers = headers(&response);
         let media_type = media_type(&response);
-        let content = self.read(url, response).await?;
+        let right = Right {
+            capabilities: exchange.capabilities,
+            invocation: exchange.invocation,
+            server,
+        };
+        let content = self
+            .servers
+            .while_allowed(right, self.read(url, response))
+            .await?;
         let body = if content.len() <= self.outbound.max_inline {
             case(
                 "bytes",

@@ -27,7 +27,32 @@ pub fn reach_of(addresses: &[IpAddr]) -> Reach {
     }
 }
 
+const METADATA_V4: [(Ipv4Addr, u32); 2] = [
+    (Ipv4Addr::new(169, 254, 0, 0), 16),
+    (Ipv4Addr::new(100, 100, 100, 200), 32),
+];
+const METADATA_V6: [(Ipv6Addr, u32); 3] = [
+    (Ipv6Addr::new(0xfd00, 0x00c1, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0), 32),
+    (Ipv6Addr::new(0xfd20, 0x00ce, 0, 0, 0, 0, 0, 0), 32),
+];
+
+fn is_metadata(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => METADATA_V4
+            .iter()
+            .any(|(start, bits)| ip.to_bits() >> (32 - bits) == start.to_bits() >> (32 - bits)),
+        IpAddr::V6(ip) => METADATA_V6
+            .iter()
+            .any(|(start, bits)| ip.to_bits() >> (128 - bits) == start.to_bits() >> (128 - bits)),
+    }
+}
+
 pub fn is_reachable_inside(ip: IpAddr) -> bool {
+    !is_metadata(ip) && inside(ip)
+}
+
+fn inside(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => public_v4(ip) || own_network_v4(ip),
         IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
@@ -40,13 +65,12 @@ pub fn is_reachable_inside(ip: IpAddr) -> bool {
 fn own_network_v4(ip: Ipv4Addr) -> bool {
     let [a, b, _, _] = ip.octets();
     let is_shared = a == 100 && (64..128).contains(&b);
-    (ip.is_private() || is_shared) && ip != Ipv4Addr::new(100, 100, 100, 200)
+    ip.is_private() || is_shared
 }
 
 fn own_network_v6(ip: Ipv6Addr) -> bool {
     let segments = ip.segments();
-    let is_unique_local = (segments[0] & 0xfe00) == 0xfc00;
-    is_unique_local && (segments[0], segments[1]) != (0xfd00, 0x0ec2)
+    (segments[0] & 0xfe00) == 0xfc00
 }
 
 fn public_v4(ip: Ipv4Addr) -> bool {
@@ -134,6 +158,26 @@ mod tests {
         }
         for address in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
             assert!(is_public(address.parse().unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn no_address_of_a_metadata_service_is_ever_reached() {
+        for address in [
+            "169.254.0.1",
+            "169.254.169.254",
+            "169.254.170.2",
+            "::ffff:169.254.169.254",
+            "100.100.100.200",
+            "::ffff:100.100.100.200",
+            "fd00:ec2::254",
+            "fd00:ec2::23",
+            "fd20:ce::254",
+            "fd00:c1::a9fe:a9fe",
+        ] {
+            let address = address.parse().unwrap();
+            assert!(!is_reachable_inside(address), "{address}");
+            assert!(!is_public(address), "{address}");
         }
     }
 

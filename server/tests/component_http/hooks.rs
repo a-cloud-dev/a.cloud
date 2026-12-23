@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use acloud_core::Cloud;
-use acloud_core::testing::hooks::{age_repeats, queued_hooks};
+use acloud_core::capabilities::{Capabilities, Delivery, Work};
+use acloud_core::testing::hooks::{age_repeats, hook_rows, queued_hooks};
 use hmac::{Hmac, Mac};
 use laravel::testing::prelude::*;
 use serde_json::json;
@@ -214,4 +215,59 @@ async fn the_address_is_gone_when_the_app_is_switched_off() {
         post(&hooked, &hooked.path, Some(&signature), PUSH).await,
         404
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_used_address_can_be_replaced_by_a_new_one() {
+    let hooked = opened().await;
+    let signature = signed(SECRET, PUSH);
+    assert_eq!(
+        post(&hooked, &hooked.path, Some(&signature), PUSH).await,
+        202
+    );
+    errors_within(&hooked.world, PLUGIN, 2, WAIT).await;
+
+    let again = "\"open project-7\"";
+    enqueue(&hooked.world, PLUGIN, &hooked.digest, again, 1).await;
+    let answered = errors_within(&hooked.world, PLUGIN, 3, WAIT).await;
+
+    let start = answered[2].find("/hooks/").expect(&answered[2]);
+    let fresh = &answered[2][start..];
+    assert_ne!(fresh, hooked.path);
+    assert_eq!(post(&hooked, fresh, Some(&signature), PUSH).await, 202);
+    assert_eq!(
+        post(&hooked, &hooked.path, Some(&signature), PUSH).await,
+        404
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_report_that_is_given_up_on_is_not_kept() {
+    let hooked = opened().await;
+    let signature = signed(SECRET, PUSH);
+    assert_eq!(
+        post(&hooked, &hooked.path, Some(&signature), PUSH).await,
+        202
+    );
+    let cloud = hooked.world.app.resolve::<Cloud>().await;
+    let id = hook_rows(&cloud.db, PLUGIN).await.expect("rows")[0].0;
+    let delivery = Delivery {
+        id,
+        scope: String::new(),
+        tenant: "main".into(),
+        plugin: PLUGIN.into(),
+        name: "git".into(),
+        attempt: 10,
+        work: Work::Job {
+            input: String::new(),
+        },
+    };
+
+    Capabilities::new(cloud.db.clone())
+        .work_failed(&delivery, "it failed", 1)
+        .await
+        .expect("given up");
+
+    let kept = hook_rows(&cloud.db, PLUGIN).await.expect("rows");
+    assert_eq!(kept, [(id, "{}".to_owned())]);
 }

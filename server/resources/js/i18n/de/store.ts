@@ -72,6 +72,7 @@ export const deStore = {
   'store.keys.replace': 'Neuer Wert',
   'store.keys.address': 'Senden an',
   'store.keys.sentOnly': 'Wird nur an {address} gesendet.',
+  'store.keys.signingOnly': 'Wird nur zum Ausstellen von Ausweisen verwendet. Der Schlüssel wird nirgendwohin gesendet und nie wieder angezeigt. Mindestens 32 Zeichen.',
   'store.keys.save': 'Speichern',
   'store.keys.remove': 'Entfernen',
   'store.keys.cancel': 'Abbrechen',

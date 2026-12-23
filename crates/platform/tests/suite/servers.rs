@@ -1,16 +1,14 @@
 use std::net::IpAddr;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{ApprovedServer, CapabilityError};
 use acloud_core::net::{is_public, is_reachable_inside};
 use acloud_platform::Outbound;
-use serde_json::json;
 
 use crate::drive::MAIN;
 use crate::harness::{Env, NOTES};
 use crate::web::{LOCAL, OWN, PRIVATE, Web};
 
-const VALUE: &str = "hunter2-very-secret";
+pub const VALUE: &str = "hunter2-very-secret-and-long-enough";
 const DECLARED: &str = "api.example.test";
 
 fn no_public_address(_: IpAddr) -> bool {
@@ -21,18 +19,21 @@ fn this_machine(address: IpAddr) -> bool {
     address == LOCAL
 }
 
-async fn in_my_network() -> (Web, Env) {
+pub async fn in_my_network() -> (Web, Env) {
     let web = Web::start().await;
-    let outbound = Outbound {
-        permits: no_public_address,
-        permits_inside: this_machine,
-        ..web.outbound()
-    };
-    let env = Env::with_outbound(outbound).await;
+    let env = Env::with_outbound(inside(&web)).await;
     (web, env)
 }
 
-fn entry(web: &Web, host: &str, in_network: bool) -> ApprovedServer {
+pub fn inside(web: &Web) -> Outbound {
+    Outbound {
+        permits: no_public_address,
+        permits_inside: this_machine,
+        ..web.outbound()
+    }
+}
+
+pub fn entry(web: &Web, host: &str, in_network: bool) -> ApprovedServer {
     ApprovedServer {
         need: "requests".into(),
         host: host.into(),
@@ -42,18 +43,18 @@ fn entry(web: &Web, host: &str, in_network: bool) -> ApprovedServer {
     }
 }
 
-async fn approve(env: &Env, server: &ApprovedServer) {
+pub async fn approve(env: &Env, server: &ApprovedServer) {
     env.capabilities
         .approve_server((MAIN, NOTES), server, env.ada)
         .await
         .unwrap();
 }
 
-async fn step(env: &Env, step: &[&str]) -> String {
+pub async fn step(env: &Env, step: &[&str]) -> String {
     env.notes(&[step]).await.remove(0)
 }
 
-async fn get(env: &Env, url: &str, headers: &[&str]) -> String {
+pub async fn get(env: &Env, url: &str, headers: &[&str]) -> String {
     let mut wanted = vec!["http", "get", url, "", "0"];
     wanted.extend_from_slice(headers);
     step(env, &wanted).await
@@ -172,25 +173,14 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_token_of_a_secret_needs_a_bounded_lifetime() {
-    let (web, env) = in_my_network().await;
-    approve(&env, &entry(&web, OWN, true)).await;
-    step(&env, &["secret-set", "key", VALUE, OWN]).await;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    let claims = |after: Duration| json!({"exp": (now + after).as_secs()}).to_string();
-    let hours = |count: u64| Duration::from_secs(count * 60 * 60);
+async fn a_package_with_servers_and_without_the_right_is_refused() {
+    let (_web, env) = in_my_network().await;
+    let mut manifest = crate::manifest::manifest(NOTES);
+    let scopes = manifest["capabilities"]["scopes"].as_array_mut().unwrap();
+    scopes.retain(|scope| scope != "acloud:platform/servers");
 
-    let token = step(&env, &["sign-jwt", "key", &claims(hours(1))]).await;
-    for refused in [claims(Duration::ZERO), claims(hours(7)), "{}".to_owned()] {
-        let line = step(&env, &["sign-jwt", "key", &refused]).await;
-        assert!(line.starts_with("err:invalid:"), "{line}");
-    }
-    let unknown = step(&env, &["sign-jwt", "nothing", &claims(hours(1))]).await;
+    let staged = crate::harness::stage(&env.cloud, NOTES, "2.0.0", &manifest).await;
 
-    assert!(
-        token.starts_with("ok:") && token.split('.').count() == 3,
-        "{token}"
-    );
-    assert!(!token.contains(VALUE));
-    assert_eq!(unknown, "err:denied:");
+    let refused = staged.unwrap_err().to_string();
+    assert!(refused.contains("add acloud:platform/servers"), "{refused}");
 }

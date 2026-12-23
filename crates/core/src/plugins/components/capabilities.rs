@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 27] = [
+pub(super) const CAPABILITIES: [Capability; 28] = [
     declared(
         "http",
         (
@@ -231,6 +231,17 @@ pub(super) const CAPABILITIES: [Capability; 27] = [
         (
             "Passwörter und Zugangsschlüssel aufbewahren",
             "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "signing",
+        (
+            "Sign passes with the key \"{host}\"",
+            "It can create passes that the holder of this key accepts",
+        ),
+        (
+            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
+            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
         ),
     ),
     declared(

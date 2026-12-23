@@ -52,9 +52,12 @@ pub(crate) async fn keep_secret(
     Valid(input): Valid<SecretInput>,
 ) -> Result<Redirect> {
     let new = match (input.value, input.host) {
-        (Some(value), Some(host)) => Some(NewSecret { value, host }),
+        (Some(value), host) => Some(NewSecret {
+            value,
+            host: host.unwrap_or_default(),
+        }),
         (None, None) => None,
-        _ => {
+        (None, Some(_)) => {
             return Err(Failure::invalid("value", "a key is saved with its address"));
         }
     };

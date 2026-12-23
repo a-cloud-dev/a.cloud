@@ -33,7 +33,9 @@ const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXIS
 const RETRY: &str = "UPDATE plugin_work
     SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
 const GIVE_UP: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, failed_at = $2, error = left($3, 500) WHERE id = $1";
+    SET claimed_until = NULL, failed_at = $2, error = left($3, 500),
+        payload = CASE kind WHEN 'webhook' THEN '{}'::jsonb ELSE payload END
+    WHERE id = $1";
 
 const MAX_ATTEMPTS: i32 = 10;
 const FIRST_PAUSE: i64 = 30;

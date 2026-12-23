@@ -12,7 +12,7 @@ export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
 
-export type AdminSecretView = { name: string, label: string, sentTo: string | null, };
+export type AdminSecretView = { name: string, label: string, sentTo: string | null, isSigning: boolean, };
 
 export type AdminServerView = { host: string, port: number, inNetwork: boolean, hasOwnAuthority: boolean, addresses: Array<string>, reach: AdminServerReach, };
 

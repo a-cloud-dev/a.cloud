@@ -64,9 +64,12 @@ pub async fn show(
         .await?;
     let mut permissions = views::described(permissions_of(entry, &record), &found.language);
     turned_off::mark(&refused, &id, &mut permissions);
+    if let Some(manifest) = catalog::manifest_of(&record) {
+        views::explain(&mut permissions, &manifest, &found.language);
+    }
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
-    let (secrets, secret_hosts) = keys::listed(&cloud, &record).await?;
+    let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let app = AdminAppView {

@@ -81,6 +81,8 @@ mod services;
 #[cfg(test)]
 mod shared;
 #[cfg(test)]
+mod signing;
+#[cfg(test)]
 mod steps;
 #[cfg(test)]
 mod store;
@@ -94,5 +96,7 @@ mod walls;
 mod watch;
 #[cfg(test)]
 mod web;
+#[cfg(test)]
+mod withdrawal;
 #[cfg(test)]
 mod work;

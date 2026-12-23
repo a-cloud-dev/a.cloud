@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
 use crate::manifest_sections::{
-    EventSection, JobSection, ServerSection, SubscriptionSection, WebhookSection,
+    EventSection, JobSection, ServerSection, SigningSection, SubscriptionSection, WebhookSection,
 };
 
 const PLATFORM: &str = "platform";
@@ -49,6 +49,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_servers(&manifest.servers),
         "servers need a name of a-z 0-9 _ - and why in English",
+    )?;
+    require(
+        are_signing(&manifest.signing),
+        "signing keys need a name of a-z 0-9 _ - and why in English",
     )?;
     require(
         are_webhooks(&manifest.webhooks),
@@ -168,6 +172,13 @@ fn are_servers(found: &BTreeMap<String, ServerSection>) -> bool {
         && found
             .iter()
             .all(|(name, server)| is_word(name, 40, b"_-") && are_translations(&server.why))
+}
+
+fn are_signing(found: &BTreeMap<String, SigningSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(name, key)| is_word(name, 40, b"_-") && are_translations(&key.why))
 }
 
 fn are_webhooks(found: &BTreeMap<String, WebhookSection>) -> bool {

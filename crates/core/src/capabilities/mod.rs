@@ -16,13 +16,14 @@ mod live;
 mod log;
 mod mail;
 mod notices;
+mod rights_changes;
 mod secret_admin;
 mod secrets;
 mod server_admin;
 mod servers;
 mod settings;
+mod signing;
 pub mod sql;
-mod tokens;
 mod transaction;
 mod uploads;
 mod work;
@@ -69,6 +70,7 @@ pub use mail::{
     ThreadPage,
 };
 pub use notices::Notice;
+pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use servers::ApprovedServer;

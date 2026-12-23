@@ -80,7 +80,9 @@ fn token(secret: &str, sent: &str, claim: &str, body: &[u8], now: i64) -> Option
         return None;
     }
     let claims = read(claims)?;
-    let is_expired = claims["exp"].as_i64().is_some_and(|exp| exp <= now);
+    let is_expired = claims
+        .get("exp")
+        .is_some_and(|exp| exp.as_i64().is_none_or(|exp| exp <= now));
     let hash = hashed(body);
     (!is_expired && claims[claim].as_str() == Some(hash.as_str())).then_some(hash)
 }
@@ -169,6 +171,20 @@ mod tests {
         assert!(check(&section, &good, 5).is_some());
         for wrong in [expired, other, unsigned] {
             assert_eq!(check(&section, &wrong, 5), None);
+        }
+    }
+
+    #[test]
+    fn an_expiry_that_is_not_a_whole_number_still_counts() {
+        let section = json!({"scheme": "jwt-hs256", "prefix": "Bearer "});
+        let part = |value: Value| URL_SAFE_NO_PAD.encode(value.to_string());
+        for exp in [json!(4.5), json!("9"), json!("soon"), json!(null)] {
+            let claims = json!({"sha256": hashed(BODY), "exp": exp});
+            let content = format!("{}.{}", part(json!({"alg": "HS256"})), part(claims));
+            let signature = hex::decode(signed(content.as_bytes())).unwrap_or_default();
+            let sent = format!("Bearer {content}.{}", URL_SAFE_NO_PAD.encode(signature));
+
+            assert_eq!(check(&section, &sent, 5), None, "{exp}");
         }
     }
 

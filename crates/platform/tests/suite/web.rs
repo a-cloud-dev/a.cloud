@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -53,6 +54,7 @@ pub struct Web {
     pub names: Arc<Names>,
     root: Vec<u8>,
     seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
 }
 
 fn only_local(address: IpAddr) -> bool {
@@ -76,8 +78,10 @@ impl Web {
         let port = listener.local_addr().unwrap().port();
         let seen: Arc<Mutex<Vec<Seen>>> = Arc::default();
         let acceptor = TlsAcceptor::from(Arc::new(config));
-        tokio::spawn(accept(listener, acceptor, seen.clone()));
+        let dropped: Arc<AtomicUsize> = Arc::default();
+        tokio::spawn(accept(listener, acceptor, seen.clone(), dropped.clone()));
         Self {
+            dropped,
             port,
             names: Arc::default(),
             root,
@@ -102,17 +106,26 @@ impl Web {
         format!("https://{host}:{}{path}", self.port)
     }
 
+    pub fn dropped(&self) -> usize {
+        self.dropped.load(Ordering::SeqCst)
+    }
+
     pub fn seen(&self) -> Vec<Seen> {
         self.seen.lock().unwrap().clone()
     }
 }
 
-async fn accept(listener: TcpListener, acceptor: TlsAcceptor, seen: Arc<Mutex<Vec<Seen>>>) {
+async fn accept(
+    listener: TcpListener,
+    acceptor: TlsAcceptor,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
+) {
     while let Ok((stream, _)) = listener.accept().await {
-        let (acceptor, seen) = (acceptor.clone(), seen.clone());
+        let (acceptor, seen, dropped) = (acceptor.clone(), seen.clone(), dropped.clone());
         tokio::spawn(async move {
             if let Ok(stream) = acceptor.accept(stream).await {
-                serve(stream, seen).await;
+                serve(stream, seen, dropped).await;
             }
         });
     }
@@ -152,7 +165,29 @@ fn answered(status: &str, extra: &str, body: &str) -> String {
     )
 }
 
-async fn serve(mut stream: TlsStream<TcpStream>, seen: Arc<Mutex<Vec<Seen>>>) {
+async fn stay(mut stream: TlsStream<TcpStream>, dropped: &AtomicUsize) {
+    let answer = "HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nhello";
+    let _ = stream.write_all(answer.as_bytes()).await;
+    let _ = stream.flush().await;
+    let mut rest = [0u8; 4096];
+    while stream.read(&mut rest).await.is_ok_and(|count| count > 0) {}
+    dropped.fetch_add(1, Ordering::SeqCst);
+}
+
+async fn drip(mut stream: TlsStream<TcpStream>) {
+    let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 8\r\n\r\nfirs";
+    let _ = stream.write_all(head.as_bytes()).await;
+    let _ = stream.flush().await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let _ = stream.write_all(b"last").await;
+    let _ = stream.shutdown().await;
+}
+
+async fn serve(
+    mut stream: TlsStream<TcpStream>,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
+) {
     let Some(request) = read(&mut stream).await else {
         return;
     };
@@ -163,6 +198,11 @@ async fn serve(mut stream: TlsStream<TcpStream>, seen: Arc<Mutex<Vec<Seen>>>) {
         .unwrap_or_default()
         .to_owned();
     seen.lock().unwrap().push(request);
+    match target.as_str() {
+        "/stay" => return stay(stream, &dropped).await,
+        "/drip" => return drip(stream).await,
+        _ => {}
+    }
     let answer = match target.split_once('?') {
         Some(("/redirect", to)) => answered("302 Found", &format!("location: {to}\r\n"), ""),
         Some(("/keep", to)) => answered("307 Again", &format!("location: {to}\r\n"), ""),

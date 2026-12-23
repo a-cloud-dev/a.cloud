@@ -11,6 +11,7 @@ const HOST: &str = "tracker.example.org";
 
 fn needing() -> Release {
     let mut release = release(PLUGIN, "1.0.0", Fixture::Tail);
+    release.scopes = r#""acloud:platform/servers""#;
     release.sections = "[servers.requests]\nwhy = { en = \"Sends your web requests\" }\n";
     release
 }

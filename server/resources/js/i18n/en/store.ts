@@ -72,6 +72,7 @@ export const enStore = {
   'store.keys.replace': 'New value',
   'store.keys.address': 'Send to',
   'store.keys.sentOnly': 'Only ever sent to {address}.',
+  'store.keys.signingOnly': 'Used only to sign passes. It is never sent anywhere and never shown again. At least 32 characters.',
   'store.keys.save': 'Save',
   'store.keys.remove': 'Remove',
   'store.keys.cancel': 'Cancel',

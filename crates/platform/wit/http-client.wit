@@ -16,6 +16,7 @@ interface http-client {
         plain(string),
         secret(string),
         bearer(string),
+        bearer-signed(tuple<string, string>),
     }
 
     variant body {

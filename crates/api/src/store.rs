@@ -245,6 +245,7 @@ pub struct AdminSecretView {
     pub name: String,
     pub label: String,
     pub sent_to: Option<String>,
+    pub is_signing: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

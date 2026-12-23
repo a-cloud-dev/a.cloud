@@ -115,6 +115,7 @@ pub(super) async fn stage_on(
     check_interfaces(staging)?;
     check_alarms(staging)?;
     check_webhooks(staging)?;
+    check_servers(staging)?;
     let artifact = staging.artifact;
     sqlx::query(LOCK_BLOB)
         .bind(artifact.blob_hash)
@@ -240,6 +241,24 @@ fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
     Err(crate::Error::invalid(
         "webhooks",
         "[webhooks] and the export acloud:platform/webhook-handler@1.0.0 need each other",
+    ))
+}
+
+const SERVERS_SCOPE: &str = "acloud:platform/servers";
+
+fn check_servers(staging: &ComponentStaging<'_>) -> Result<()> {
+    let is_named = staging.manifest["servers"]
+        .as_object()
+        .is_some_and(|all| !all.is_empty());
+    let is_asked = staging.manifest["capabilities"]["scopes"]
+        .as_array()
+        .is_some_and(|all| all.iter().any(|one| one == SERVERS_SCOPE));
+    if !is_named || is_asked {
+        return Ok(());
+    }
+    Err(crate::Error::invalid(
+        "servers",
+        "[servers] needs the right: add acloud:platform/servers to capabilities.scopes",
     ))
 }
 

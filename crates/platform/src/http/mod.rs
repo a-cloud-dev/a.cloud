@@ -2,14 +2,13 @@ mod outbound;
 mod request;
 mod respond;
 mod send;
+mod servers;
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{
-    ApprovedServer, CallBlobs, Capabilities, CapabilityError, Invocation,
-};
+use acloud_core::capabilities::{CallBlobs, Capabilities, CapabilityError, Invocation};
 use acloud_runtime::{Fault, Val};
 use reqwest::Client;
 
@@ -21,14 +20,13 @@ use crate::fault;
 const MAX_CALLS_PER_INVOCATION: u32 = 32;
 const WINDOW: Duration = Duration::from_secs(60);
 
-type ServerKey = (String, u16, bool, Option<String>);
 type Windows = HashMap<(String, String), (Instant, u32)>;
 
 pub(crate) struct Gateway {
     outbound: Outbound,
     client: Client,
     windows: Mutex<Windows>,
-    servers: Mutex<HashMap<ServerKey, Client>>,
+    servers: servers::Servers,
 }
 
 impl Gateway {
@@ -37,29 +35,8 @@ impl Gateway {
             client: outbound.client()?,
             outbound,
             windows: Mutex::default(),
-            servers: Mutex::default(),
+            servers: servers::Servers::default(),
         })
-    }
-
-    fn client_of(&self, server: &ApprovedServer, port: u16) -> Result<Client, CapabilityError> {
-        let key = (
-            server.host.clone(),
-            port,
-            server.in_network,
-            server.ca.clone(),
-        );
-        let mut clients = self.servers.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(client) = clients.get(&key) {
-            return Ok(client.clone());
-        }
-        let client = self
-            .outbound
-            .client_of_server(server.in_network, server.ca.as_deref())
-            .map_err(|_| {
-                CapabilityError::Invalid("the certificate authority is unusable".into())
-            })?;
-        clients.insert(key, client.clone());
-        Ok(client)
     }
 
     fn admit(&self, invocation: &Invocation, used: &mut u32) -> Result<(), CapabilityError> {

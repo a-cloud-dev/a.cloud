@@ -32,6 +32,10 @@ fn header(written: &str) -> Option<(String, http_client::HeaderValue)> {
     let value = match kind {
         "secret" => http_client::HeaderValue::Secret(text),
         "bearer" => http_client::HeaderValue::Bearer(text),
+        "signed" => {
+            let (name, claims) = text.split_once('|')?;
+            http_client::HeaderValue::BearerSigned((name.to_owned(), claims.to_owned()))
+        }
         _ => http_client::HeaderValue::Plain(text),
     };
     Some((name.to_owned(), value))

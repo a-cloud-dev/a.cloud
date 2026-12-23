@@ -5,7 +5,7 @@ use std::time::Duration;
 use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
+    Activation, ArtifactRef, ComponentArtifact, ComponentError, ComponentGrant, ComponentStaging,
     ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
 };
 use acloud_core::testing::{TestDatabase, create_database};
@@ -142,8 +142,17 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .id
 }
 
-async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
-    let digest = blake3::hash(guest()).to_hex().to_string();
+pub async fn stage(
+    cloud: &Cloud,
+    plugin: &str,
+    version: &str,
+    manifest: &serde_json::Value,
+) -> Result<ArtifactRef, ComponentError> {
+    let marked = match version {
+        "1.0.0" => guest().to_vec(),
+        _ => [guest(), version.as_bytes()].concat(),
+    };
+    let digest = blake3::hash(&marked).to_hex().to_string();
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from_static(guest()),
     )]));
@@ -154,30 +163,36 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
         .set_component_authority(&authority, true, None)
         .await
         .unwrap();
-    let manifest = manifest(plugin);
     plugins
         .stage_component_artifact(&ComponentStaging {
             artifact: ComponentArtifact {
                 plugin_id: plugin,
-                version: "1.0.0",
+                version,
                 digest: &digest,
                 blob_hash: &blob,
                 authority: &authority,
             },
-            manifest: &manifest,
+            manifest,
             imports: &[],
             exports: &EXPORTS.map(str::to_owned),
             migrations: &[],
             registry_id: None,
             actor: None,
         })
+        .await?;
+    Ok(ArtifactRef::new(plugin, digest))
+}
+
+async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
+    let artifact = stage(cloud, plugin, "1.0.0", &manifest(plugin))
         .await
         .unwrap();
-    plugins
+    cloud
+        .plugins
         .set_component_desired_enabled(plugin, true, None)
         .await
         .unwrap();
-    ArtifactRef::new(plugin, digest)
+    artifact
 }
 
 pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
@@ -190,6 +205,20 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
         text: None,
         undeclared: false,
     }
+}
+
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef) {
+    let signing = ComponentGrant {
+        scope: SCOPE,
+        plugin: &artifact.plugin,
+        capability: "signing",
+        resource: Some("ticket_key"),
+    };
+    cloud
+        .plugins
+        .grant_component_capability(&signing, &artifact.digest, None)
+        .await
+        .unwrap();
 }
 
 async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
@@ -230,6 +259,7 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .await
                 .unwrap();
         }
+        grant_signing(cloud, artifact).await;
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
                 scope: SCOPE,

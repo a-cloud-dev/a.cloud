@@ -6,7 +6,7 @@ use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
     CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ServerSection,
-    SubscriptionSection, ToolSection, WebhookSection,
+    SigningSection, SubscriptionSection, ToolSection, WebhookSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +149,8 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub secrets: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub signing: BTreeMap<String, SigningSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub servers: BTreeMap<String, ServerSection>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub webhooks: BTreeMap<String, WebhookSection>,
@@ -216,6 +218,15 @@ impl PluginManifest {
             ));
         }
         self.listing.check()?;
+        if let Some(name) = self
+            .signing
+            .keys()
+            .find(|name| self.secrets.contains_key(*name))
+        {
+            return Err(PluginError::InvalidManifest(format!(
+                "`{name}` is in [secrets] and in [signing]: a key is one of the two"
+            )));
+        }
         if !valid_component_actions(&self.contributes.component_actions) {
             return Err(PluginError::InvalidManifest(
                 "component actions must be unique valid IDs (at most 64)".to_owned(),
@@ -225,7 +236,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 34] = [
+const KEYS: [&str; 35] = [
     "author",
     "capabilities",
     "category",
@@ -254,6 +265,7 @@ const KEYS: [&str; 34] = [
     "screenshots",
     "secrets",
     "servers",
+    "signing",
     "subscriptions",
     "summaries",
     "tools",

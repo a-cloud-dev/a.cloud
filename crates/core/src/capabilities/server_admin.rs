@@ -20,7 +20,7 @@ const KEEP: &str = "INSERT INTO plugin_servers
 const FORGET: &str = "DELETE FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4";
 const FORGET_UNBOUND_SECRETS: &str = "DELETE FROM plugin_secrets s
-    WHERE s.tenant = $1 AND s.plugin_id = $2
+    WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.host <> ''
       AND NOT EXISTS (SELECT 1 FROM plugin_servers v
           WHERE (v.tenant, v.plugin_id, v.host) = (s.tenant, s.plugin_id, s.host))
       AND NOT EXISTS (SELECT 1 FROM plugin_component_artifacts a

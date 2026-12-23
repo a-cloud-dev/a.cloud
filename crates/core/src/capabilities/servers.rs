@@ -2,6 +2,8 @@ use super::{Capabilities, CapabilityResult, Invocation};
 
 const ENTRIES: &str = "SELECT v.need, v.host, v.port, v.in_network, v.ca FROM plugin_servers v
     JOIN plugin_component_live_members m ON m.plugin_id = v.plugin_id
+    JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
+      AND g.capability = 'acloud:platform/servers' AND g.resource = ''
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
       AND v.tenant = $5 AND coalesce(m.manifest_json -> 'servers' ? v.need, false)
     ORDER BY v.created_at, v.host, v.port";

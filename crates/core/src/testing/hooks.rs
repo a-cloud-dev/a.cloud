@@ -18,3 +18,12 @@ pub async fn queued_hooks(db: &PgPool, plugin: &str) -> Result<i64> {
     .fetch_one(db)
     .await?)
 }
+
+pub async fn hook_rows(db: &PgPool, plugin: &str) -> Result<Vec<(i64, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT id, payload::text FROM plugin_work WHERE plugin_id = $1 AND kind = 'webhook'",
+    )
+    .bind(plugin)
+    .fetch_all(db)
+    .await?)
+}
