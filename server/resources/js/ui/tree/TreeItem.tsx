@@ -1,4 +1,4 @@
-import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
+import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
@@ -24,6 +24,7 @@ type Props = {
   onToggle: (key: string, open: boolean) => void
   onLoad?: (key: string) => void
   onAdd?: (parentKey: string) => void
+  menu?: ReactNode
   onDragStart: (event: DragEvent<HTMLElement>, node: TreeNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
   onDragLeave: () => void
@@ -45,7 +46,7 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }
 
-export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
   useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
@@ -96,6 +97,11 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
       ) : (
         <a href={node.href} tabIndex={-1} draggable={false} onClick={follow} className={faceClass}>{face}</a>
       )}
+      {menu ? (
+        <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
+          {menu}
+        </span>
+      ) : null}
       {onAdd ? (
         <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
           <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />

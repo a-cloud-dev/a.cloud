@@ -97,3 +97,23 @@ describe('the width of a page', () => {
     expect(container.querySelector('[data-slot="page-body"]')?.className).not.toContain('max-w-3xl')
   })
 })
+
+describe('the menu of an entry in a tree', () => {
+  const entry = { key: 'notes', title: 'Notes', actions: [{ id: 'remove', icon: 'trash', label: 'Remove', danger: true }] }
+
+  test('sends what was chosen for which entry', async () => {
+    const { container, sent } = await draw([one('Tree', { label: 'Pages', nodes: [entry] }, ['action'])])
+    const trigger = container.querySelector('button[aria-label="More for Notes"]')
+
+    await act(async () => void trigger?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+    await click(document.querySelector('[role="menuitem"]'))
+
+    expect(sent).toEqual([['action', { key: 'notes', action: 'remove' }]])
+  })
+
+  test('is not there when nothing listens', async () => {
+    const { container } = await draw([one('Tree', { label: 'Pages', nodes: [entry] }, [])])
+
+    expect(container.querySelector('button[aria-label="More for Notes"]')).toBeNull()
+  })
+})

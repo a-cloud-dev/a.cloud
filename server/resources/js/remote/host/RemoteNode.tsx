@@ -1,9 +1,8 @@
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
-import { Empty } from '@/ui/Empty'
 import { Properties, Property } from '@/ui/kit/Properties'
-import { Item, List } from '@/ui/List'
+import { Item } from '@/ui/List'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
@@ -13,6 +12,7 @@ import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from '
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
+import { RemoteList } from './lists.tsx'
 import { RemoteNameField } from './names.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteButton } from './buttons.tsx'
@@ -79,11 +79,10 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         </Section>
       )
     case 'List':
-      if (children.length === 0) return node.props.empty ? <Empty layout="note" title={node.props.empty} /> : null
       return (
-        <List label={node.props.label}>
-          {node.children.map((child, at) => (typeof child !== 'string' && session.node(child)?.type === 'ListItem' ? children[at] : <li key={child}>{children[at]}</li>))}
-        </List>
+        <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children}>
+          {children}
+        </RemoteList>
       )
     case 'ListItem': {
       const source = node.props.file === undefined ? undefined : session.file(node.props.file)
@@ -94,6 +93,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const actions = rowActions({ session, id, actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
+          itemKey={node.props.id}
+          name={node.props.title}
           title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
           description={node.props.description}
           meta={node.props.meta}

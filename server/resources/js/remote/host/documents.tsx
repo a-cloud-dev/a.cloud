@@ -1,3 +1,6 @@
+import { MoreHorizontalIcon } from 'lucide-react'
+import { IconButton } from '@/ui/Button'
+import { Menu, type MenuEntry } from '@/ui/Menu'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
@@ -42,11 +45,12 @@ export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
   const listens = (name: string) => events.includes(name)
   if (props.nodes.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
+  const parents = new Set(props.nodes.map((node) => node.parent))
   const nodes = props.nodes.map((node) => ({
     key: node.key,
     parentKey: node.parent ?? null,
     title: node.title,
-    hasChildren: node.children === true || props.nodes.some((other) => other.parent === node.key),
+    hasChildren: node.children === true || parents.has(node.key),
     emoji: node.mark,
     icon: node.mark === undefined && node.icon ? PLUGIN_ICON_GLYPHS[node.icon] : undefined,
     muted: node.muted,
@@ -67,6 +71,19 @@ export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
       onLoad={listens('load') ? (key) => void session.emit(id, 'load', key) : undefined}
       onMove={listens('move') ? (move) => void session.emit(id, 'move', { key: move.key, parent: move.parentKey, before: move.beforeKey }) : undefined}
       onAdd={listens('add') ? (key) => void session.emit(id, 'add', key) : undefined}
+      menu={(node, isReachable) => {
+        const actions = props.nodes.find((entry) => entry.key === node.key)?.actions
+        if (!actions?.length || !listens('action')) return null
+        const entries = actions.map<MenuEntry>((action) => ({
+          id: action.id,
+          label: action.label,
+          icon: PLUGIN_ICON_GLYPHS[action.icon],
+          danger: action.danger,
+          disabled: action.disabled,
+          onSelect: () => void session.emit(id, 'action', { key: node.key, action: action.id }),
+        }))
+        return <Menu trigger={<IconButton small tip={false} tabIndex={isReachable ? 0 : -1} icon={MoreHorizontalIcon} label={t('plugin.tree.more', { title: node.title })} />} entries={entries} />
+      }}
     />
   )
 }
