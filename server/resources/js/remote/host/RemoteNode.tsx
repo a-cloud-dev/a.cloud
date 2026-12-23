@@ -7,6 +7,7 @@ import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { RemoteDockWindow } from './dock.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
@@ -82,6 +83,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         <SidePanelPart session={session} node={node}>
           {children}
         </SidePanelPart>
+      )
+    case 'DockWindow':
+      return (
+        <RemoteDockWindow session={session} node={node}>
+          {children}
+        </RemoteDockWindow>
       )
     case 'IconButton':
       return <IconButtonPart session={session} node={node} />

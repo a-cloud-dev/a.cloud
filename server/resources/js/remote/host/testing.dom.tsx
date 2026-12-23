@@ -50,9 +50,9 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     act(() => root.unmount())
     container.remove()
   }
-  const update = (wire: WireNode) =>
+  const update = (...wires: WireNode[]) =>
     act(() => {
-      tree = applyCommit(tree, { nodes: [wire], roots: [1] }, () => true)
+      tree = applyCommit(tree, { nodes: wires, roots: [1] }, () => true)
       listeners.forEach((listener) => listener())
     })
   const setVisiting = (next: boolean) => {

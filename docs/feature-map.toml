@@ -2772,3 +2772,17 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "PeopleField"
+
+[[feature]]
+id = "plugins.pages.dock"
+area = "plugins"
+title = "Windows for writing at the lower edge of a page of an app: several side by side, small, large and closed, without losing what is in them"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/dock.dom.test.tsx::made small it keeps what was typed, and the page hears the size",
+  "server/resources/js/remote/host/dock.dom.test.tsx::several stand side by side, each with its own size",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DockWindow"

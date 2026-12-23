@@ -6,6 +6,7 @@ import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { AppHeader } from '@/ui/AppHeader'
 import { cn } from '@/ui/cn'
+import { Dock } from '@/ui/Dock'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { useAppFilled, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
@@ -27,7 +28,7 @@ import { Filled, NamedByFrame } from './named.ts'
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
 
-const OpenedWith = createContext<ReadonlyArray<number | string>>([])
+export const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
 
@@ -37,8 +38,9 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
+  const windows = of('DockWindow')
   const openedWith = useAtFirstDraw(node.children)
-  const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
+  const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel' && part.type !== 'DockWindow').map((part) => part.element)
   const fill = node.props.fill === true
   useAppFilled(fill)
   const filled = (
@@ -75,6 +77,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
           )}
         </div>
         {panels}
+        {windows.length > 0 ? <Dock>{windows}</Dock> : null}
       </div>
       </OpenedWith>
     </>
