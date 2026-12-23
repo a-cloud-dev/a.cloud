@@ -8,6 +8,7 @@ mod mail_mailboxes;
 mod mail_messages;
 mod mail_moves;
 mod mail_notify;
+mod mail_pictures;
 mod mail_queue;
 mod mail_rates;
 mod mail_raw;

@@ -190,3 +190,46 @@ async fn rules_vacation_and_signature_are_replaced_as_a_whole() {
     assert_eq!(lines[2], "err:not-found:");
     assert_eq!(lines[3], "ok:1|true|Ada L.");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others() {
+    let (env, inbox) = mail_env().await;
+    let own = env
+        .notes(&[&["threads", &inbox.to_string(), "", "", "10"]])
+        .await;
+    let message = after_ok(&own[0])
+        .trim_end_matches('#')
+        .rsplit(':')
+        .next()
+        .unwrap()
+        .to_owned();
+
+    let lines = env
+        .notes(&[
+            &["display", &message],
+            &["reply", "ada@example.test", "grace@example.org", &message],
+        ])
+        .await;
+    let written = env.notes(&[&["read", after_ok(&lines[1])]]).await;
+    let bob = env
+        .run(
+            NOTES,
+            env.bob,
+            "main",
+            &[
+                &["display", &message],
+                &["reply", "ada@example.test", "grace@example.org", &message],
+            ],
+        )
+        .await;
+
+    assert!(lines[0].starts_with("ok:0|["), "{}", lines[0]);
+    assert!(lines[0].contains("Lunch at noon?"), "{}", lines[0]);
+    assert!(
+        written[0].contains("**Agreed**") || written[0].contains("Agreed"),
+        "{}",
+        written[0]
+    );
+    assert!(written[0].contains("> Lunch at noon?"), "{}", written[0]);
+    assert_eq!(bob, ["err:not-found:", "err:denied:"]);
+}

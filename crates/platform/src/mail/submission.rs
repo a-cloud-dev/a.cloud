@@ -46,7 +46,8 @@ fn draft(value: &Val) -> Result<MailDraft, Fault> {
         bcc: records(field(value, "blind-copies")?, addressee)?,
         subject: text(field(value, "subject")?)?.to_owned(),
         text: text(field(value, "text")?)?.to_owned(),
-        html: owned(field(value, "html")?)?,
+        document: owned(field(value, "document")?)?,
+        quotes: owned(field(value, "quotes")?)?,
         in_reply_to: owned(field(value, "in-reply-to")?)?,
         attachments: records(field(value, "attachments")?, attachment)?,
     })

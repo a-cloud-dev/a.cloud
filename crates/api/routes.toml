@@ -1,4 +1,8 @@
 [pages]
+"GET /plugin-mail/{plugin}/{message}" = { output = "PluginMail (one message as display blocks)", access = "session", caller = "the mail body element of the shell, on a plugin page" }
+"POST /plugin-mail/{plugin}/{message}/pictures" = { input = "MailPictureConsent", returns = "PluginMail", access = "session", caller = "the mail body element of the shell, when the person allows pictures" }
+"GET /plugin-mail/{plugin}/{message}/pictures/{index}" = { output = "the bytes of one allowed picture from the web", access = "session", caller = "the mail body element of the shell" }
+"GET /plugin-mail/{plugin}/{message}/parts/{index}" = { output = "the bytes of one picture of the message", access = "session", caller = "the mail body element of the shell" }
 "POST /calls" = { input = "CallTicket", returns = "CallJoin (LiveKit address and token for the call of one room)", access = "session", caller = "the call component of the shell, for a ticket a plugin got from the calls port" }
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }

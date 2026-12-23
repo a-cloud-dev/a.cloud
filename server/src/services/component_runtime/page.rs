@@ -1,7 +1,7 @@
-use acloud_core::capabilities::{LiveSubject, Watcher};
+use acloud_core::capabilities::{Invocation, LiveSubject, Principal, Watcher};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
-    Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
+    Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, HopRequest, Identity, PluginId,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -82,6 +82,38 @@ impl Flight {
         let lease = self.lease().await?;
         let (_, page) = self.engine().open_page(&lease, plugin, caller).await?;
         Ok(page)
+    }
+
+    pub(crate) async fn person_using(
+        &self,
+        plugin: &str,
+        caller: &Caller,
+        interface: &str,
+    ) -> Result<Invocation, RuntimeFailure> {
+        let lease = self.lease().await?;
+        let engine = self.engine();
+        let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
+        let Identity::User(user) = &caller.identity else {
+            return Err(denied(Denial::new("nobody is signed in")));
+        };
+        let hop = HopRequest {
+            caller: caller.clone(),
+            generation: lease.serving.id.clone(),
+            consumer: PluginId::new(plugin),
+            consumer_digest: Digest::new(digest.clone()),
+            interface: interface.to_owned(),
+            function: String::new(),
+            chain: Vec::new(),
+        };
+        engine.authority.authorize(&hop).await.map_err(denied)?;
+        Ok(Invocation {
+            scope: caller.scope.as_str().to_owned(),
+            generation: lease.serving.number,
+            tenant: caller.tenant.as_str().to_owned(),
+            plugin: plugin.to_owned(),
+            digest,
+            principal: Principal::User(user.parse().unwrap_or_default()),
+        })
     }
 
     pub(crate) async fn page_bundle(

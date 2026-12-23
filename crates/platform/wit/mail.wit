@@ -95,9 +95,15 @@ interface mail {
         copies: list<address>,
         blind-copies: list<address>,
         text: string,
-        html: option<string>,
         parts: list<part>,
         is-truncated: bool,
+    }
+
+    record drawing {
+        message: string,
+        blocks: string,
+        remote-pictures: u32,
+        is-cut: bool,
     }
 
     record selection {
@@ -135,6 +141,7 @@ interface mail {
     threads: func(wanted: query, after: option<string>, limit: u32) -> result<thread-page, error>;
     thread-headers: func(threads: list<string>) -> result<list<header>, error>;
     messages: func(ids: list<string>) -> result<list<message>, error>;
+    display: func(message: string) -> result<drawing, error>;
     open-part: func(message: string, index: u32) -> result<blob, error>;
     source: func(message: string) -> result<blob, error>;
     recent-people: func(text: string, limit: u32) -> result<list<address>, error>;

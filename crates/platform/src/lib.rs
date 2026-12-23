@@ -10,6 +10,7 @@ mod http;
 mod live;
 mod mail;
 mod notifications;
+mod pictures;
 mod scheduling;
 mod search;
 mod secrets;
@@ -31,6 +32,7 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
+pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 pub use shown::alarm_value;
 
