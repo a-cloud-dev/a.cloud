@@ -43,6 +43,7 @@ export const enShell = {
   'shell.notifications.none': 'You are all caught up',
   'shell.notifications.readAll': 'Mark all as read',
   'shell.notifications.files.shared': '{by} shared {name} with you',
+  'shell.notifications.chat.call': '{from} is calling',
   'shell.notifications.mail.received': '{from}: {subject}',
   'account.nav.notifications': 'Notifications',
   'shell.notifications.markRead': 'Mark read',

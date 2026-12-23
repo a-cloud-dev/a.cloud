@@ -7,6 +7,8 @@ import { getLocale, tellServer } from '@/i18n/locale'
 import { FieldLabels } from '@/ui/fieldLabels'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
+import { CallHost } from '@/remote/host/call/CallHost'
+import { isCallRunning } from '@/remote/host/call/store'
 import { notifyError } from '@/ui/hooks/snackbar'
 
 function Labels({ children }: { children: ReactNode }) {
@@ -28,7 +30,7 @@ router.on('httpException', (event) => {
 })
 
 router.on('before', (event) => {
-  if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = 'on'
+  if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = isCallRunning() ? 'kept' : 'on'
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
@@ -46,6 +48,7 @@ void loadLocale(getLocale()).then(() =>
           <Labels>{app}</Labels>
           <SnackbarHost />
           <ConfirmHost />
+          <CallHost />
         </>
       )
     },

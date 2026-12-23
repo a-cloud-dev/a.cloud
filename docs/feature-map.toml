@@ -2312,12 +2312,14 @@ control = "Permission rows of the app before it is installed"
 [[feature]]
 id = "platform.calls"
 area = "platform"
-title = "A plugin sees who is in a call of the person's rooms and hands out a one time ticket to join"
+title = "A plugin opens the call of a room in the frame of the cloud, sees who is in it and never gets a token; a direct call rings"
 status = "done"
-endpoints = ["POST /calls"]
+endpoints = ["POST /plugin-calls/{plugin}", "DELETE /plugin-calls/{plugin}/{room}"]
 tests = [
-  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join",
-  "server/tests/matrix_rtc.rs::a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it",
+  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_can_leave_it",
+  "server/resources/js/remote/host/call/call.dom.test.tsx::opens the call of the shell and hears how it goes",
+  "server/resources/js/remote/host/call/store.test.ts::a page that comes back hears the call it left running, and the call goes on without it",
+  "server/tests/component_http/plugin_calls.rs::a_call_is_joined_from_an_approved_app_rings_once_and_loosens_only_its_pages",
 ]
 
 [feature.ui]

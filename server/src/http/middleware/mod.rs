@@ -14,7 +14,7 @@ pub use calls_enabled::ensure_calls;
 pub use compression::compression;
 pub use csp::{cache_build_assets, csp_headers};
 pub use inertia::HandleInertiaRequests;
-pub use page_media::{needs_media, reload_when_media_changes};
+pub use page_media::{PageMedia, needs_media, reload_when_media_changes, require_media};
 pub use recording::{audit_trail, audit_trail_stateless};
 pub(crate) use settlement::settle;
 pub use settlement::settle_rights;

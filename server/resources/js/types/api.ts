@@ -86,7 +86,7 @@ export type AuditSettings = { retentionDays: number, };
 
 export type CallJoin = { url: string, token: string, identity: string, room: string, };
 
-export type CallTicket = { ticket: string, };
+export type CallStart = { room: string, to: string | null, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 

@@ -30,6 +30,7 @@ import { Banner } from '@/ui/Banner'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
+import { RemoteCall } from './call/RemoteCall.tsx'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
@@ -269,6 +270,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           <RemoteMailBody plugin={session.plugin.id} message={node.props.message} />
         </Suspense>
       )
+    case 'CallRoom':
+      return <RemoteCall session={session} id={id} props={node.props} listens={listens} />
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'Surface':

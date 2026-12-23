@@ -44,6 +44,7 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.notifications.none': 'Alles erledigt',
   'shell.notifications.readAll': 'Alle als gelesen markieren',
   'shell.notifications.files.shared': '{by} hat {name} mit dir geteilt',
+  'shell.notifications.chat.call': '{from} ruft an',
   'shell.notifications.mail.received': '{from}: {subject}',
   'account.nav.notifications': 'Benachrichtigungen',
   'shell.notifications.markRead': 'Als gelesen markieren',

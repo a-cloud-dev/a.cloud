@@ -10,7 +10,7 @@ mod send;
 mod timeline;
 
 pub use action::{Addressed, ChatAction, ChatDone, ChatServer, NewChat, Performed};
-pub use calls::{CALL_DEVICE, CALL_MEMBER, ChatCall, ChatCallTicket, ChatCaller};
+pub use calls::{CALL_DEVICE, CALL_MEMBER, ChatCall, ChatCaller};
 pub use events::{ChatEvent, ChatReaction};
 pub use live::ChatChanges;
 pub use manage::{ChatMembershipChange, ChatNotify, ChatSettings};
