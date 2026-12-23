@@ -20,7 +20,7 @@ use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::middleware::{PageMedia, require_media};
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, PageVisit};
+use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
@@ -72,6 +72,8 @@ pub(crate) async fn logo(
     serve_artwork(file, method, headers, &cloud).await
 }
 
+const LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);
+
 async fn visit(
     runtime: &ComponentRuntime,
     plugin: &str,
@@ -85,10 +87,18 @@ async fn visit(
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
-    let page = flight
-        .open_page(plugin, &caller)
-        .await
-        .map_err(runtime_failure)?;
+    let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
+    if is_visit && !is_loaded_soon(&flight).await {
+        return preparing(&flight, plugin).await;
+    }
+    let page = match flight.open_page(plugin, &caller).await {
+        Err(RuntimeFailure::NoEndpoint)
+            if is_visit && runtime.installations().is_preparing(plugin) =>
+        {
+            return preparing(&flight, plugin).await;
+        }
+        opened => opened.map_err(runtime_failure)?,
+    };
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
@@ -122,6 +132,25 @@ async fn visit(
         watching,
     };
     respond(shown, asked, answer, &caller)
+}
+
+async fn is_loaded_soon(flight: &Flight) -> bool {
+    tokio::time::timeout(LOAD_PATIENCE, flight.lease())
+        .await
+        .is_ok()
+}
+
+async fn preparing(flight: &Flight, plugin: &str) -> Result<Response> {
+    let name = flight
+        .name_of(plugin)
+        .await
+        .map_err(runtime_failure)?
+        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+    Ok(inertia::render(
+        "plugins/View",
+        props! { preparing => inertia::always(name) },
+    )
+    .into_response())
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StoreSubscriptionView};
 use acloud_core::Cloud;
@@ -6,21 +7,25 @@ use acloud_core::Error as CoreError;
 use acloud_core::plugins::{ComponentEdge, ComponentError};
 use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::{HeaderMap, StatusCode};
-use laravel::http::{IntoResponse, Response};
+use laravel::http::Response;
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_component_views as component_views;
+use crate::http::handlers::installing;
 use crate::http::{Failure, Result};
 use crate::services::component_packages::StagingError;
-use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime, RuntimeFailure};
-use crate::services::store::catalog::{self, Offered};
+use crate::services::component_runtime::{
+    AppInstall, Asked, Code, ComponentRuntime, Outcome, RuntimeFailure,
+};
+use crate::services::store::catalog::{self, App, Offered};
 use crate::services::store::package::{self, Component};
-use crate::services::store::{events, offer, sync};
+use crate::services::store::{events, offer, sync, views};
 use crate::support::Account;
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub struct PermissionInput {
     #[validate(required)]
     capability: String,
@@ -30,6 +35,7 @@ pub struct PermissionInput {
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub struct EdgeInput {
     #[validate(required)]
     consumer: String,
@@ -49,6 +55,7 @@ pub struct EdgeInput {
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub struct ChoiceInput {
     #[validate(required)]
     interface: String,
@@ -58,6 +65,7 @@ pub struct ChoiceInput {
 
 #[laravel::input]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub struct SubscriptionInput {
     #[validate(required)]
     consumer: String,
@@ -72,6 +80,7 @@ pub struct SubscriptionInput {
 #[laravel::input]
 #[validate(authenticated)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Debug)]
 pub struct InstallAppInput {
     #[validate(required)]
     registry_id: String,
@@ -107,43 +116,85 @@ pub(crate) async fn install(
     Valid(input): Valid<InstallAppInput>,
 ) -> Result<Response> {
     let found = catalog::load_for(&cloud, &headers).await?;
-    let language = found.language;
     let app = found
         .apps
         .into_iter()
         .find(|app| app.id == id)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let offered = app
-        .offered
-        .as_ref()
-        .filter(|offered| {
-            offered.registry.id == input.registry_id && offered.entry.sha256 == input.sha256
-        })
-        .ok_or_else(|| Failure::from(laravel::abort_with(409, "the offer has changed")))?;
-    let package = package::fetch(&client, &offered.registry, &offered.entry)
-        .await
-        .map_err(failure)?;
-    let installed = app.installed.as_ref();
-    let mut current = offer::offer(&cloud, offered, &package, installed, &language).await?;
-    if let Some(reason) = &current.blocked {
-        return Err(Failure::invalid("plugin", reason.clone()));
+    let is_offered = app.offered.as_ref().is_some_and(|offered| {
+        offered.registry.id == input.registry_id && offered.entry.sha256 == input.sha256
+    });
+    if !is_offered {
+        return Err(Failure::from(laravel::abort_with(
+            409,
+            "the offer has changed",
+        )));
     }
-    let Some(picked) = chosen(&input, &current).filter(|_| confirms(&input, &current)) else {
-        return Ok((StatusCode::CONFLICT, Json(current)).into_response());
-    };
-    current.connections.extend(picked);
     let actor = operator.user.id;
-    let component = package.component;
-    let mut request = app_install(offered, package.manifest, component, &current, actor)?;
-    request.turn_on = input.turn_on;
-    runtime
-        .flight()
-        .await
-        .map_err(component_views::runtime_failure)?
-        .install(request)
-        .await
-        .map_err(refused)?;
-    Ok(Redirect::back().into_response())
+    let asked = Asked {
+        app: id,
+        name: views::card(&app, &found.language).name,
+        actor,
+        key: format!("install {input:?}"),
+    };
+    let order = Order {
+        cloud: (*cloud).clone(),
+        client: (*client).clone(),
+        runtime: (*runtime).clone(),
+        app,
+        language: found.language,
+        input,
+        actor,
+    };
+    installing::prepared(&runtime, &headers, asked, async move {
+        order.carry_out().await.map_err(laravel::Error::from)
+    })
+    .await
+}
+
+struct Order {
+    cloud: Cloud,
+    client: RegistryClient,
+    runtime: ComponentRuntime,
+    app: App,
+    language: String,
+    input: InstallAppInput,
+    actor: i64,
+}
+
+impl Order {
+    async fn carry_out(self) -> Result<Outcome> {
+        let offered = self
+            .app
+            .offered
+            .as_ref()
+            .ok_or_else(|| Failure::from(laravel::abort(404)))?;
+        let package = package::fetch(&self.client, &offered.registry, &offered.entry)
+            .await
+            .map_err(failure)?;
+        let installed = self.app.installed.as_ref();
+        let mut current =
+            offer::offer(&self.cloud, offered, &package, installed, &self.language).await?;
+        if let Some(reason) = &current.blocked {
+            return Err(Failure::invalid("plugin", reason.clone()));
+        }
+        let picked = chosen(&self.input, &current).filter(|_| confirms(&self.input, &current));
+        let Some(picked) = picked else {
+            return Ok(Outcome::Confirm(Arc::new(current)));
+        };
+        current.connections.extend(picked);
+        let component = package.component;
+        let mut request = app_install(offered, package.manifest, component, &current, self.actor)?;
+        request.turn_on = self.input.turn_on;
+        self.runtime
+            .flight()
+            .await
+            .map_err(component_views::runtime_failure)?
+            .install(request)
+            .await
+            .map_err(refused)?;
+        Ok(Outcome::Installed)
+    }
 }
 
 fn confirms(input: &InstallAppInput, offer: &StoreOfferView) -> bool {
@@ -283,6 +334,10 @@ fn app_install(
 
 fn refused(error: RuntimeFailure) -> Failure {
     match error {
+        RuntimeFailure::Component(ComponentError::Conflict { .. }) => Failure::invalid(
+            "plugin",
+            "The apps were changed at the same time. Try again.",
+        ),
         RuntimeFailure::Core(CoreError::Invalid { field, reason })
         | RuntimeFailure::Component(ComponentError::Core(CoreError::Invalid { field, reason })) => {
             Failure::invalid("plugin", format!("{field}: {reason}"))
