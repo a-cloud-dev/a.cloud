@@ -2,10 +2,11 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 import { useElementSize } from './useElementSize'
 
 const TITLE_MIN = 96
+const ROUNDING = 1
 
 const crowded = (row: HTMLElement) => {
   const title = row.querySelector<HTMLElement>('[data-slot="header-title"]')
-  const crushed = title !== null && title.scrollWidth > title.clientWidth && title.clientWidth < TITLE_MIN
+  const crushed = title !== null && title.scrollWidth - title.clientWidth > ROUNDING && title.clientWidth < TITLE_MIN
   return crushed || row.scrollWidth > row.clientWidth
 }
 

@@ -3115,7 +3115,7 @@ area = "plugins"
 title = "Buttons in the head of an app that do not fit go into a menu, the main button stays"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays"]
+tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::the head of an app is one row at ${width}: its views give way before its name"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "AppHeader"

@@ -14,9 +14,12 @@ type Props = {
   children?: ReactNode
 }
 
+const TABS_GIVE_WAY_FIRST = '[&>[data-slot=tabs]]:min-w-40 [&>[data-slot=tabs]]:shrink-[9999]'
+const TABS_ON_THEIR_OWN_ROW = '[&>[data-slot=tabs]]:order-last [&>[data-slot=tabs]]:w-full'
+
 export function AppHeader({ title, leading, heading: Heading = 'h1', live, sticky, gap = 'tight', actions, wrap, ref, children }: Props) {
   return (
-    <header ref={ref} data-slot="app-header" className={cn('flex h-toolbar shrink-0 items-center border-b border-border bg-background px-4 md:px-6', gap === 'tight' ? 'gap-2' : 'gap-3', sticky && 'sticky top-0 z-10', wrap && 'h-auto min-h-toolbar flex-wrap py-1')}>
+    <header ref={ref} data-slot="app-header" className={cn('flex h-toolbar shrink-0 items-center border-b border-border bg-background px-4 md:px-6', gap === 'tight' ? 'gap-2' : 'gap-3', sticky && 'sticky top-0 z-10', TABS_GIVE_WAY_FIRST, wrap && cn('h-auto min-h-toolbar flex-wrap py-1', TABS_ON_THEIR_OWN_ROW))}>
       {leading}
       <Heading data-slot="header-title" aria-live={live ? 'polite' : undefined} className="min-w-0 truncate text-base font-semibold">
         {title}

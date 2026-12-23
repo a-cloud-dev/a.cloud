@@ -13,7 +13,7 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
 
-const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/suite-plugins/projects/assets/icon.svg', import.meta.url)) }
+const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/store-icon.svg', import.meta.url)) }
 
 let data = createPluginData()
 let log: string[] = []
