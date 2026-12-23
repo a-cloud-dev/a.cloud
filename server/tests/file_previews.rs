@@ -3,6 +3,19 @@ use crate::support;
 use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
+async fn assert_has_thumbnail(
+    app: &Application,
+    owner: &app::support::Account,
+    id: i64,
+    expected: bool,
+) {
+    app.get(format!("/files/{id}"))
+        .acting_as(owner)
+        .header("accept", "application/json")
+        .await
+        .assert_json(json!({ "hasThumbnail": expected }));
+}
+
 #[laravel::test(app = support::app)]
 async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(app: Application) {
     let owner = support::member(&app, "alice", false).await;
@@ -50,11 +63,7 @@ async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(
         .header("if-none-match", &tag)
         .await
         .assert_status(404);
-    app.get(format!("/files/{id}"))
-        .acting_as(&owner)
-        .header("accept", "application/json")
-        .await
-        .assert_json(json!({"hasThumbnail": true}));
+    assert_has_thumbnail(&app, &owner, id, true).await;
 
     upload(
         &app,
@@ -65,9 +74,5 @@ async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(
     )
     .await;
     app.get(address).acting_as(&owner).await.assert_status(404);
-    app.get(format!("/files/{id}"))
-        .acting_as(&owner)
-        .header("accept", "application/json")
-        .await
-        .assert_json(json!({"hasThumbnail": false}));
+    assert_has_thumbnail(&app, &owner, id, false).await;
 }
