@@ -15,6 +15,7 @@ mod reading;
 mod scheduling;
 mod search;
 mod secrets;
+mod servers;
 mod session;
 mod shown;
 mod sql;
@@ -37,7 +38,7 @@ pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 pub use shown::alarm_value;
 
-pub const WIT: [(&str, &str); 24] = [
+pub const WIT: [(&str, &str); 25] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
     ("calls", include_str!("../wit/calls.wit")),
@@ -61,6 +62,7 @@ pub const WIT: [(&str, &str); 24] = [
     ),
     ("mail-delivery", include_str!("../wit/mail-delivery.wit")),
     ("secrets", include_str!("../wit/secrets.wit")),
+    ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
     ("collections", include_str!("../wit/collections.wit")),

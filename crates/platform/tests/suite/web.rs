@@ -13,6 +13,7 @@ use tokio_rustls::server::TlsStream;
 
 use crate::harness::HOSTS;
 
+pub const OWN: &str = "tracker.example.test";
 pub const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 pub const PRIVATE: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
 
@@ -60,7 +61,7 @@ fn only_local(address: IpAddr) -> bool {
 
 impl Web {
     pub async fn start() -> Self {
-        let names = HOSTS.iter().map(|host| (*host).to_owned());
+        let names = HOSTS.iter().chain([&OWN]).map(|host| (*host).to_owned());
         let certified = rcgen::generate_simple_self_signed(names.collect::<Vec<_>>()).unwrap();
         let root = certified.cert.der().to_vec();
         let key = PrivateKeyDer::try_from(certified.signing_key.serialize_der()).unwrap();
@@ -88,6 +89,7 @@ impl Web {
         Outbound {
             lookup: self.names.clone(),
             permits: only_local,
+            permits_inside: only_local,
             trusted_roots: vec![self.root.clone()],
             port: self.port,
             max_inline: 1000,

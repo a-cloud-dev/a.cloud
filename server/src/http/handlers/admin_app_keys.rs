@@ -25,5 +25,15 @@ pub(crate) async fn listed(
             label,
         })
         .collect();
-    Ok((secrets, manifest.capabilities.http))
+    let mut hosts = manifest.capabilities.http;
+    for server in cloud
+        .plugins
+        .component_servers(DEFAULT_COMPONENT_SCOPE, &record.id)
+        .await?
+    {
+        if !hosts.contains(&server.host) {
+            hosts.push(server.host);
+        }
+    }
+    Ok((secrets, hosts))
 }

@@ -75,6 +75,7 @@ const READING: &[(&str, &[&str])] = &[
     ),
     ("search", &["find"]),
     ("secrets", &["is-set"]),
+    ("servers", &["list"]),
     ("sql", &["query"]),
     (
         "transactions",

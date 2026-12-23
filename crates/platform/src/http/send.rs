@@ -1,7 +1,9 @@
+use std::net::IpAddr;
+
 use acloud_core::capabilities::CapabilityError;
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
-use reqwest::{Method, Response, StatusCode, Url};
+use reqwest::{Client, Method, Response, StatusCode, Url};
 use url::Host;
 
 use super::outbound::Refused;
@@ -16,6 +18,7 @@ type Outcome<T> = Result<T, CapabilityError>;
 struct Target {
     url: Url,
     host: String,
+    port: u16,
 }
 
 fn invalid(reason: &str) -> CapabilityError {
@@ -34,10 +37,33 @@ impl Gateway {
             return Err(CapabilityError::Denied);
         };
         let host = host.to_owned();
-        if url.port_or_known_default() != Some(self.outbound.port) {
+        let Some(port) = url.port_or_known_default() else {
+            return Err(CapabilityError::Denied);
+        };
+        Ok(Target { url, host, port })
+    }
+
+    async fn route(
+        &self,
+        exchange: &Exchange<'_>,
+        target: &Target,
+    ) -> Outcome<(Client, fn(IpAddr) -> bool)> {
+        let server = exchange
+            .capabilities
+            .server_at(exchange.invocation, &target.host, target.port)
+            .await?;
+        if let Some(server) = server {
+            let client = self.client_of(&server, target.port)?;
+            return Ok((client, self.outbound.permitted(server.in_network)));
+        }
+        if target.port != self.outbound.port {
             return Err(CapabilityError::Denied);
         }
-        Ok(Target { url, host })
+        exchange
+            .capabilities
+            .require_host(exchange.invocation, &target.host)
+            .await?;
+        Ok((self.client.clone(), self.outbound.permits))
     }
 
     async fn headers(
@@ -102,15 +128,11 @@ impl Gateway {
         body: &[u8],
     ) -> Outcome<Response> {
         self.admit(exchange.invocation, exchange.used)?;
-        exchange
-            .capabilities
-            .require_host(exchange.invocation, &target.host)
-            .await?;
+        let (client, permits) = self.route(exchange, target).await?;
         let headers = self
             .headers(exchange, &target.host, &request.headers)
             .await?;
-        let mut outgoing = self
-            .client
+        let mut outgoing = client
             .request(request.method.clone(), target.url.clone())
             .headers(headers);
         if !body.is_empty() {
@@ -122,7 +144,7 @@ impl Gateway {
             .map_err(|error| failed(&target.host, &error))?;
         let is_allowed = response
             .remote_addr()
-            .is_some_and(|address| (self.outbound.permits)(address.ip()));
+            .is_some_and(|address| permits(address.ip()));
         if is_allowed {
             Ok(response)
         } else {

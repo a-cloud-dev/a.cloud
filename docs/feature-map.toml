@@ -2528,6 +2528,22 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "platform.own-servers"
+area = "platform"
+title = "An administrator enters the servers an app asks for; the app reaches only those, with keys bound to them"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-servers", "DELETE /admin/plugins/{id}/component-servers", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_servers.rs::an_administrator_enters_one_server_and_removes_it_again",
+  "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
+  "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
+  "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Servers"
+
+[[feature]]
 id = "platform.read-only-calls"
 area = "platform"
 title = "A call that only reads is refused every change by the host"

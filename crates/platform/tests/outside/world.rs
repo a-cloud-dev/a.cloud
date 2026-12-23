@@ -42,18 +42,6 @@ pub struct Sent<'a> {
     pub from: &'a str,
 }
 
-#[derive(Debug, PartialEq)]
-pub enum Refusal {
-    Denied,
-    Invalid,
-}
-
-pub struct Entry<'a> {
-    pub name: &'a str,
-    pub host: &'a str,
-    pub in_my_network: bool,
-}
-
 pub struct World;
 
 impl World {
@@ -91,41 +79,5 @@ impl World {
 
     pub fn take_away(&self, _how: Gone) -> Built<()> {
         Err(NotBuilt("withdrawal"))
-    }
-
-    pub fn approve(&self, _entry: Entry<'_>) -> Built<()> {
-        Err(NotBuilt("an administrator adds a server"))
-    }
-
-    pub fn plugin_approves(&self, _entry: Entry<'_>) -> Built<Result<(), Refusal>> {
-        Err(NotBuilt("no function of a plugin adds a server"))
-    }
-
-    pub fn resolves(&self, _host: &str, _addresses: &[&str]) -> Built<()> {
-        Err(NotBuilt("names of the test network"))
-    }
-
-    pub fn servers(&self, _name: &str) -> Built<Vec<String>> {
-        Err(NotBuilt("servers::list"))
-    }
-
-    pub fn keep_secret(&self, _name: &str, _value: &str, _host: &str) -> Built<()> {
-        Err(NotBuilt("secrets::set for a server"))
-    }
-
-    pub fn fetch(&self, _url: &str, _bearer: Option<&str>) -> Built<Result<u16, Refusal>> {
-        Err(NotBuilt("fetch to an approved server"))
-    }
-
-    pub fn redirects(&self, _from: &str, _to: &str) -> Built<()> {
-        Err(NotBuilt("a server of the test network"))
-    }
-
-    pub fn requests_seen(&self) -> Built<Vec<String>> {
-        Err(NotBuilt("a server of the test network"))
-    }
-
-    pub fn sign_jwt(&self, _name: &str, _lifetime: Duration) -> Built<Result<String, Refusal>> {
-        Err(NotBuilt("secrets::sign_jwt"))
     }
 }

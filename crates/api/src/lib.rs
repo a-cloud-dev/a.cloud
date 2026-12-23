@@ -137,11 +137,11 @@ pub use sharing::{
 };
 pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
 pub use store::{
-    AdminAppVersionView, AdminAppView, AdminSecretView, AppVersionRequest, InstallAppRequest,
-    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
-    StoreOfferView, StorePageView, StorePermission, StorePermissionView, StorePictureView,
-    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription,
-    StoreSubscriptionView, StoreTurnedOff, export_store_types,
+    AdminAppVersionView, AdminAppView, AdminSecretView, AdminServerNeedView, AdminServerView,
+    AppVersionRequest, InstallAppRequest, StoreAppState, StoreAppView, StoreCardView, StoreChoice,
+    StoreChoiceView, StoreConnectionView, StoreOfferView, StorePageView, StorePermission,
+    StorePermissionView, StorePictureView, StoreRefusal, StoreRefusalKind, StoreReleaseView,
+    StoreSection, StoreSubscription, StoreSubscriptionView, StoreTurnedOff, export_store_types,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

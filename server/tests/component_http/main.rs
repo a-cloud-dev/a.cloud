@@ -27,6 +27,7 @@ mod store_keys;
 mod store_open;
 mod store_refusals;
 mod store_security;
+mod store_servers;
 mod store_switched_off;
 mod store_world;
 mod surface;

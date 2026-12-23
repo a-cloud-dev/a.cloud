@@ -15,7 +15,10 @@ const SEALED: &str = "SELECT sealed FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND host = $4";
 const DECLARED_HOST: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4
-      AND coalesce(m.manifest_json -> 'capabilities' -> 'http' ? $5, false))";
+      AND (coalesce(m.manifest_json -> 'capabilities' -> 'http' ? $5, false)
+        OR EXISTS (SELECT 1 FROM plugin_servers v
+            WHERE v.tenant = $6 AND v.plugin_id = m.plugin_id AND v.host = $5
+              AND coalesce(m.manifest_json -> 'servers' ? v.need, false))))";
 
 const MAX_NAME: usize = 64;
 const MAX_VALUE: usize = 4096;
@@ -35,7 +38,7 @@ impl fmt::Debug for Secret {
     }
 }
 
-fn checked(name: &str) -> CapabilityResult<&str> {
+pub(super) fn checked(name: &str) -> CapabilityResult<&str> {
     let is_named = !name.is_empty()
         && name.len() <= MAX_NAME
         && name.bytes().all(|byte| {
@@ -86,7 +89,7 @@ impl Capabilities {
             .map_err(|_| CapabilityError::Unavailable)
     }
 
-    fn vault(&self) -> CapabilityResult<&dyn SecretVault> {
+    pub(super) fn vault(&self) -> CapabilityResult<&dyn SecretVault> {
         self.vault.as_deref().ok_or(CapabilityError::Unavailable)
     }
 
@@ -104,11 +107,12 @@ impl Capabilities {
             .bind(&invocation.plugin)
             .bind(&invocation.digest)
             .bind(host)
+            .bind(&invocation.tenant)
             .fetch_one(&self.db)
             .await?;
         if !is_declared {
             return Err(CapabilityError::Invalid(
-                "a secret belongs to a host named in capabilities.http".into(),
+                "a secret belongs to a server of this plugin".into(),
             ));
         }
         let others: i64 = sqlx::query_scalar(COUNT_OTHERS)

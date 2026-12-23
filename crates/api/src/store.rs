@@ -250,6 +250,26 @@ pub struct AdminSecretView {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AdminServerView {
+    pub host: String,
+    pub port: u16,
+    pub in_network: bool,
+    pub has_own_authority: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminServerNeedView {
+    pub name: String,
+    pub why: String,
+    pub many: bool,
+    pub entries: Vec<AdminServerView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
     pub installed_version: String,
@@ -260,6 +280,7 @@ pub struct AdminAppView {
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,
+    pub servers: Vec<AdminServerNeedView>,
     pub opens: Vec<crate::AdminOpenerView>,
     #[ts(type = "number")]
     pub revision: i64,

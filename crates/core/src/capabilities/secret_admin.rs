@@ -12,7 +12,9 @@ const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2";
 const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'secrets' ? $2, false)
-      AND coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false))";
+      AND (coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false)
+        OR EXISTS (SELECT 1 FROM plugin_servers v
+            WHERE v.tenant = $4 AND v.plugin_id = $1 AND v.host = $3)))";
 const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
     VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
     ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
@@ -65,6 +67,7 @@ impl Capabilities {
                     .bind(plugin)
                     .bind(name)
                     .bind(host)
+                    .bind(tenant)
                     .fetch_one(&mut *tx)
                     .await?;
                 if !is_declared {

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{EventSection, JobSection, SubscriptionSection};
+use crate::manifest_sections::{EventSection, JobSection, ServerSection, SubscriptionSection};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
@@ -43,6 +43,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_secrets(&manifest.secrets),
         "secrets need a name of a-z 0-9 _ - and a label",
+    )?;
+    require(
+        are_servers(&manifest.servers),
+        "servers need a name of a-z 0-9 _ - and why in English",
     )?;
     require(
         are_notifications(&manifest.notifications),
@@ -151,6 +155,13 @@ fn are_secrets(found: &BTreeMap<String, String>) -> bool {
         && found
             .iter()
             .all(|(name, label)| is_word(name, 40, b"_-") && is_text(label))
+}
+
+fn are_servers(found: &BTreeMap<String, ServerSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(name, server)| is_word(name, 40, b"_-") && are_translations(&server.why))
 }
 
 fn gaps(text: &str) -> BTreeSet<&str> {

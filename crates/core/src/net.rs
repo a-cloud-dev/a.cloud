@@ -7,6 +7,28 @@ pub fn is_public(ip: IpAddr) -> bool {
     }
 }
 
+pub fn is_reachable_inside(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(ip) => public_v4(ip) || own_network_v4(ip),
+        IpAddr::V6(ip) => match ip.to_ipv4_mapped() {
+            Some(mapped) => is_reachable_inside(IpAddr::V4(mapped)),
+            None => public_v6(ip) || own_network_v6(ip),
+        },
+    }
+}
+
+fn own_network_v4(ip: Ipv4Addr) -> bool {
+    let [a, b, _, _] = ip.octets();
+    let is_shared = a == 100 && (64..128).contains(&b);
+    (ip.is_private() || is_shared) && ip != Ipv4Addr::new(100, 100, 100, 200)
+}
+
+fn own_network_v6(ip: Ipv6Addr) -> bool {
+    let segments = ip.segments();
+    let is_unique_local = (segments[0] & 0xfe00) == 0xfc00;
+    is_unique_local && (segments[0], segments[1]) != (0xfd00, 0x0ec2)
+}
+
 fn public_v4(ip: Ipv4Addr) -> bool {
     let [a, b, c, _] = ip.octets();
     let blocked = ip.is_unspecified()
@@ -52,7 +74,7 @@ fn public_v6(ip: Ipv6Addr) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_public;
+    use super::{is_public, is_reachable_inside};
 
     #[test]
     fn private_loopback_link_local_and_metadata_addresses_are_not_public() {
@@ -78,6 +100,32 @@ mod tests {
         }
         for address in ["1.1.1.1", "8.8.8.8", "2606:4700:4700::1111"] {
             assert!(is_public(address.parse().unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn the_own_network_is_reachable_and_this_machine_and_metadata_never() {
+        for address in [
+            "10.0.0.5",
+            "192.168.1.1",
+            "100.64.0.1",
+            "fd12::1",
+            "1.1.1.1",
+        ] {
+            assert!(is_reachable_inside(address.parse().unwrap()), "{address}");
+        }
+        for address in [
+            "127.0.0.1",
+            "::1",
+            "::ffff:127.0.0.1",
+            "169.254.169.254",
+            "100.100.100.200",
+            "fd00:ec2::254",
+            "fe80::1",
+            "0.0.0.0",
+            "224.0.0.1",
+        ] {
+            assert!(!is_reachable_inside(address.parse().unwrap()), "{address}");
         }
     }
 }

@@ -78,7 +78,7 @@ fn setting_value(value: Value) -> Result<SettingValue> {
     }
 }
 
-fn refused(error: CapabilityError) -> Failure {
+pub(crate) fn refused(error: CapabilityError) -> Failure {
     match error {
         CapabilityError::Invalid(reason) | CapabilityError::Limit(reason) => {
             Failure::invalid("value", reason)

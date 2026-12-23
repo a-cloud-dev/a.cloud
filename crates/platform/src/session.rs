@@ -13,7 +13,8 @@ use crate::{
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, mail, notifications, reading, scheduling, search, secrets, sql, unavailable, work,
+    live, mail, notifications, reading, scheduling, search, secrets, servers, sql, unavailable,
+    work,
 };
 
 struct Ready {
@@ -126,7 +127,11 @@ impl PlatformSession for Session {
                 };
                 call.run(function, args).await
             }
+            "secrets" if function == "sign-jwt" => {
+                secrets::sign(capabilities, invocation, args).await
+            }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
+            "servers" => servers::call(capabilities, invocation, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
             name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
                 let call = self.blobs.of_call();

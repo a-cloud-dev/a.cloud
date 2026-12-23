@@ -234,6 +234,17 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         ),
     ),
     declared(
+        "acloud:platform/servers",
+        (
+            "Connect to your own servers",
+            "Only the servers an administrator has entered for it",
+        ),
+        (
+            "Mit euren eigenen Servern verbinden",
+            "Nur mit den Servern, die ein Administrator dafür eingetragen hat",
+        ),
+    ),
+    declared(
         "acloud:platform/http-client",
         (
             "Send and fetch data over the internet",

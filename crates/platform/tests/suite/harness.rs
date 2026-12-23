@@ -35,7 +35,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 22] = [
+pub const INTERFACES: [&str; 23] = [
     "identity",
     "authorization",
     "sql",
@@ -54,6 +54,7 @@ pub const INTERFACES: [&str; 22] = [
     "mail-submission",
     "mail-delivery",
     "secrets",
+    "servers",
     "http-client",
     "files",
     "collections",
