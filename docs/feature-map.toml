@@ -3142,3 +3142,14 @@ tests = ["server/resources/js/remote/host/column.dom.test.tsx::folds a group of 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Section"
+
+[[feature]]
+id = "plugins.surface.loading"
+area = "plugins"
+title = "A surface that is not drawn after 300 ms says quietly that it loads, instead of standing white"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/SurfaceFrame.dom.test.tsx::a surface not drawn yet is not seen, and says after 300 ms that it loads"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"

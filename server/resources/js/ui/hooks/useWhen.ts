@@ -13,3 +13,9 @@ export function useRepeating(isRunning: boolean, ms: number, run: (done: () => v
   const act = useEffectEvent(() => run(() => setRound((count) => count + 1)))
   useEffect(() => (isRunning ? later(act, ms) : undefined), [isRunning, ms, round])
 }
+
+export function useAfter(ms: number): boolean {
+  const [passed, setPassed] = useState(false)
+  useEffect(() => later(() => setPassed(true), ms), [ms])
+  return passed
+}
