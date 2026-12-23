@@ -160,7 +160,7 @@ impl Iam {
              UNION
              SELECT r.number FROM plugin_resources r
              JOIN plugin_resource_shares s USING (tenant, plugin_id, kind, resource_id)
-             WHERE s.user_id = $1
+             WHERE s.everyone OR s.user_id = $1
                 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
              ORDER BY 1 LIMIT $2",
         )

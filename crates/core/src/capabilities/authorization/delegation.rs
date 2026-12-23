@@ -5,13 +5,14 @@ use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const CURRENT: &str = "SELECT unnest(actions) FROM plugin_resource_shares
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
-      AND user_id IS NOT DISTINCT FROM $5 AND group_id IS NOT DISTINCT FROM $6";
+      AND user_id IS NOT DISTINCT FROM $5 AND group_id IS NOT DISTINCT FROM $6
+      AND everyone = $7";
 
 const HAS_MANAGER: &str = "SELECT EXISTS (
     SELECT 1 FROM plugin_resource_shares s
     WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.kind = $3 AND s.resource_id = $4
       AND $5 = ANY(s.actions)
-      AND (EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND NOT u.is_disabled)
+      AND (s.everyone OR EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND NOT u.is_disabled)
            OR EXISTS (SELECT 1 FROM group_members m JOIN users u ON u.id = m.user_id
                       WHERE m.group_id = s.group_id AND NOT u.is_disabled)))";
 
@@ -82,7 +83,7 @@ async fn current_actions(
     resource: &Resource,
     grantee: Grantee,
 ) -> Result<Vec<String>, sqlx::Error> {
-    let (to_user, to_group) = grantee.columns();
+    let (to_user, to_group, to_everyone) = grantee.columns();
     sqlx::query_scalar(CURRENT)
         .bind(tenant)
         .bind(&resource.owner)
@@ -90,6 +91,7 @@ async fn current_actions(
         .bind(&resource.id)
         .bind(to_user)
         .bind(to_group)
+        .bind(to_everyone)
         .fetch_all(connection)
         .await
 }

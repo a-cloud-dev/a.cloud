@@ -6,6 +6,7 @@ mod bench;
 mod blobs;
 #[cfg(test)]
 mod capture;
+#[cfg(test)]
 mod collections;
 #[cfg(test)]
 mod collections_measure;
@@ -17,6 +18,8 @@ mod delegation;
 mod directory;
 #[cfg(test)]
 mod drive;
+#[cfg(test)]
+mod everyone;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
@@ -47,6 +50,8 @@ mod recovery;
 mod roles;
 #[cfg(test)]
 mod rules;
+#[cfg(test)]
+mod savepoints;
 #[cfg(test)]
 mod search;
 #[cfg(test)]

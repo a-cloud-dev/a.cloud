@@ -44,7 +44,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   )
   return (
     <>
-      <Head title={node.props.title} />
+      <Head title={node.props.tabTitle ?? node.props.title} />
       <div className="flex h-full min-h-0">
         <div className="min-h-0 min-w-0 flex-1">
           {header.length === 0 ? (
@@ -120,12 +120,13 @@ export function NavActionPart({ session, node }: Shell<'NavAction'>) {
 export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
   const { icon, label, pressed, disabled, to } = node.props
   const href = to === undefined ? null : session.link(to)
-  if (href !== null) return <IconLink href={href} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} />
+  if (href !== null) return <IconLink href={href} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} count={node.props.count} />
   return (
     <IconButton
       small
       icon={PLUGIN_ICON_GLYPHS[icon]}
       label={label}
+      count={node.props.count}
       filled={pressed}
       aria-pressed={pressed}
       disabled={disabled}

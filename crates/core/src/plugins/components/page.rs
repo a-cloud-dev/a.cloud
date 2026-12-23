@@ -5,12 +5,15 @@ use crate::error::Result;
 
 use super::super::Plugins;
 use super::super::artwork::INSTALLED_ARTWORK;
+use super::assets::{StoredAsset, store_assets};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComponentPage {
     pub manifest: Value,
     pub bundle: Vec<u8>,
     pub bundle_digest: String,
+    pub assets_digest: Option<String>,
+    pub assets: Vec<StoredAsset>,
 }
 
 pub(super) async fn store_page(
@@ -20,17 +23,19 @@ pub(super) async fn store_page(
     page: &ComponentPage,
 ) -> Result<()> {
     sqlx::query(
-        "INSERT INTO plugin_component_pages (plugin_id, digest, manifest_json, bundle, bundle_digest)
-         VALUES ($1, $2, $3, $4, $5) ON CONFLICT (plugin_id, digest) DO NOTHING",
+        "INSERT INTO plugin_component_pages
+         (plugin_id, digest, manifest_json, bundle, bundle_digest, assets_digest)
+         VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (plugin_id, digest) DO NOTHING",
     )
     .bind(plugin)
     .bind(digest)
     .bind(&page.manifest)
     .bind(&page.bundle)
     .bind(&page.bundle_digest)
-    .execute(tx)
+    .bind(&page.assets_digest)
+    .execute(&mut *tx)
     .await?;
-    Ok(())
+    store_assets(tx, plugin, digest, &page.assets).await
 }
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
@@ -38,6 +43,7 @@ pub struct ComponentPageRef {
     #[sqlx(rename = "manifest_json")]
     pub manifest: Value,
     pub bundle_digest: String,
+    pub assets_digest: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]
@@ -76,7 +82,7 @@ impl Plugins {
         digest: &str,
     ) -> Result<Option<ComponentPageRef>> {
         Ok(sqlx::query_as(
-            "SELECT manifest_json, bundle_digest FROM plugin_component_pages
+            "SELECT manifest_json, bundle_digest, assets_digest FROM plugin_component_pages
              WHERE plugin_id = $1 AND digest = $2",
         )
         .bind(plugin)

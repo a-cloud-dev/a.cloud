@@ -24,6 +24,12 @@ function open(value: DocNode, key = 'issue-1') {
 }
 
 describe('editing a rich field', () => {
+  test('the first key after opening it lands in the field', () => {
+    const view = open(doc('Old'))
+
+    expect(document.activeElement).toBe(view.editor())
+  })
+
   test('typed text survives a reload that brings the same or a newer value', async () => {
     const view = open(doc('Old'))
     paste(view.editor(), { 'text/plain': 'typed ' })

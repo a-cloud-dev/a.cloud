@@ -251,6 +251,7 @@ fn app_install(
         exports,
         migrations: component.migrations,
         page: component.page,
+        page_files: component.page_files,
         registry_id: Some(offered.registry.id.clone()),
         actor,
         capabilities: offer

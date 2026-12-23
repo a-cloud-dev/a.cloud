@@ -33,7 +33,7 @@ type Props = {
 const VARIANTS = {
   outlined: 'border-input bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25',
   filled: 'border-transparent bg-muted focus-within:border-ring focus-within:bg-background focus-within:ring-3 focus-within:ring-ring/25',
-  plain: 'border-transparent hover:bg-accent focus-within:border-ring focus-within:bg-background focus-within:ring-3 focus-within:ring-ring/25 focus-within:hover:bg-background',
+  plain: 'border-transparent hover:bg-accent focus-within:border-ring focus-within:bg-background focus-within:ring-3 focus-within:ring-ring/25 focus-within:hover:bg-background in-data-[slot=property-value]:-ml-2.75',
   title: 'border-transparent px-0 text-xl font-semibold tracking-tight',
 }
 

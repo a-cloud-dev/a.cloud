@@ -20,7 +20,7 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
+    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, Watcher,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
 pub use collections::{
@@ -34,7 +34,7 @@ pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
-pub use live::{LiveChange, LiveSubject};
+pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
 pub use notices::Notice;
 pub use secret_admin::NewSecret;

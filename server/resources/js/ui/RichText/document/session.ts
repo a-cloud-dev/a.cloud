@@ -15,6 +15,7 @@ const MAX_UNCONFIRMED = 64
 export type SessionInput = {
   value: DocNode | null
   readOnly: boolean
+  tickable?: boolean
   labels: RichTextLabels
   lang: string
   onNavigate: (href: string) => void
@@ -42,6 +43,7 @@ export class RichTextSession {
       label: labels.editor,
       lang: input.lang,
       readOnly: input.readOnly,
+      tickable: input.tickable,
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,

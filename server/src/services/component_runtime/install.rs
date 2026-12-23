@@ -13,6 +13,7 @@ use serde_json::Value;
 use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::platform::SchemaFailure;
+use crate::services::store::precompressed;
 
 pub(crate) struct AppInstall {
     pub(crate) plugin: String,
@@ -28,6 +29,7 @@ pub(crate) struct AppInstall {
     pub(crate) connections: Vec<ComponentEdge>,
     pub(crate) artwork: Option<Vec<(PluginArtwork, Bytes)>>,
     pub(crate) page: Option<ComponentPage>,
+    pub(crate) page_files: Vec<Bytes>,
     pub(crate) subscriptions: Option<Vec<ComponentSubscription>>,
     pub(crate) expected_revision: i64,
     pub(crate) turn_on: bool,
@@ -65,6 +67,7 @@ fn described(app: &AppInstall) -> Option<Vec<PluginArtwork>> {
 
 impl Engine {
     pub(super) async fn install_app(&self, app: AppInstall) -> Result<Generation, RuntimeFailure> {
+        let app = compressed(app).await?;
         let _switching = self.switching.lock().await;
         let blob_hash = app.code.hash();
         let capabilities: Vec<_> = app
@@ -157,12 +160,27 @@ impl Engine {
     async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {
         let code = app.unstored();
         let artwork = app.artwork.iter().flatten().map(|(_, bytes)| bytes);
-        for bytes in code.into_iter().chain(artwork) {
+        for bytes in code.into_iter().chain(artwork).chain(&app.page_files) {
             let chunk = Ok::<Bytes, std::io::Error>(bytes.clone());
             self.cloud.blobs.store(stream::iter([chunk]), None).await?;
         }
         Ok(())
     }
+}
+
+async fn compressed(mut app: AppInstall) -> Result<AppInstall, RuntimeFailure> {
+    let Some(page) = app.page.take() else {
+        return Ok(app);
+    };
+    let files = std::mem::take(&mut app.page_files);
+    let (page, page_files) = tokio::task::spawn_blocking(move || precompressed(page, files))
+        .await
+        .map_err(|_| RuntimeFailure::Stopped)?;
+    Ok(AppInstall {
+        page: Some(page),
+        page_files,
+        ..app
+    })
 }
 
 fn staging<'a>(app: &'a AppInstall, blob_hash: &'a str) -> ComponentStaging<'a> {

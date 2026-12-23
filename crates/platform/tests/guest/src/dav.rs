@@ -105,19 +105,15 @@ fn writing(step: &[&str]) -> Option<Result<String, String>> {
             data: (*data).to_owned(),
             etag: optional(etag),
         })),
-        ["remove", id, uid, etag] => {
-            apply(collections::Operation::Remove(collections::Removal {
-                key: key(id, uid),
-                etag: (*etag).to_owned(),
-            }))
-        }
-        ["move", id, uid, etag, target] => {
-            apply(collections::Operation::Move(collections::Move {
-                key: key(id, uid),
-                etag: (*etag).to_owned(),
-                target: (*target).to_owned(),
-            }))
-        }
+        ["remove", id, uid, etag] => apply(collections::Operation::Remove(collections::Removal {
+            key: key(id, uid),
+            etag: (*etag).to_owned(),
+        })),
+        ["move", id, uid, etag, target] => apply(collections::Operation::Move(collections::Move {
+            key: key(id, uid),
+            etag: (*etag).to_owned(),
+            target: (*target).to_owned(),
+        })),
         _ => return None,
     })
 }

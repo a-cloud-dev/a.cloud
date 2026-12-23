@@ -3,7 +3,7 @@ WITH held AS MATERIALIZED (
     WHERE r.owner_id = $1
     UNION
     SELECT s.tenant, s.plugin_id, s.kind, s.resource_id FROM plugin_resource_shares s
-    WHERE s.user_id = $1
+    WHERE s.everyone OR s.user_id = $1
        OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
     UNION
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r

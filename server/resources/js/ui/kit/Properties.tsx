@@ -13,7 +13,7 @@ export function Property({ label, children }: { label: ReactNode; children: Reac
   return (
     <>
       <dt className="flex h-control items-center truncate text-sm text-muted-foreground max-sm:h-dense max-sm:pt-2">{label}</dt>
-      <dd className="m-0 flex min-h-control min-w-0 items-center text-sm">{children}</dd>
+      <dd data-slot="property-value" className="m-0 flex min-h-control min-w-0 items-center text-sm">{children}</dd>
     </>
   )
 }

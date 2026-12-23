@@ -10,7 +10,7 @@ import { CheckIcon, ChevronDownIcon, EyeIcon, EyeOffIcon } from 'lucide-react'
 
 type AnyChange = ChangeEventHandler<HTMLInputElement | HTMLTextAreaElement>
 
-type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'placeholder' | 'size' | 'color' | 'onChange'> & {
+type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'color' | 'onChange'> & {
   onChange?: AnyChange
   label: string
   error?: string | null

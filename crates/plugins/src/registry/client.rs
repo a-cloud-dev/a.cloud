@@ -10,7 +10,7 @@ use crate::package::{require_public_key, sanitize_entry_path, verify_signature};
 
 const MAX_INDEX_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_SIGNATURE_BYTES: u64 = 1024;
-const MAX_PACKAGE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_PACKAGE_BYTES: u64 = crate::package::MAX_PACKAGE_COMPRESSED as u64;
 
 #[derive(Clone, Debug)]
 pub enum FetchIndexResult {

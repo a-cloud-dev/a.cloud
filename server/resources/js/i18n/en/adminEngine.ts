@@ -106,6 +106,7 @@ export const enAdminEngine = {
   'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
   'admin.engine.cap.platformCollections': 'Work with calendars and address books',
   'admin.engine.cap.platformScheduling': 'Answer invitations and find free times',
+  'admin.engine.cap.surface': 'Draw its own view, which a browser cannot fully keep from contacting other servers',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
   'admin.engine.unsupported': 'Not supported',
   'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',

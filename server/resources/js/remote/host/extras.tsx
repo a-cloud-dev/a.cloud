@@ -16,7 +16,7 @@ type Extra = Extract<TreeNode, { type: 'FileField' | 'Image' | 'FileLink' | 'Whe
 type Props = { session: Session; id: number; node: Extra; children: ReactNode }
 
 function RemoteHotkey({ session, id, keys, label }: { session: Session; id: number; keys: string; label: string }) {
-  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${id}`, keys, label, group: session.plugin.name, run: () => void session.emit(id, 'press', null) }])
+  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+'), run: () => void session.emit(id, 'press', null) }])
   return null
 }
 

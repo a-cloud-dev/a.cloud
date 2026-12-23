@@ -55,9 +55,7 @@ pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
         ["file-replace", id, version] => files::replace(id, &last(), version)
             .map(|entry| shown(&entry))
             .map_err(errors!(files)),
-        ["file-granted"] => files::granted(None, 50)
-            .map(grants)
-            .map_err(errors!(files)),
+        ["file-granted"] => files::granted(None, 50).map(grants).map_err(errors!(files)),
         _ => return None,
     })
 }

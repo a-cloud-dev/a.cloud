@@ -12,6 +12,7 @@ interface authorization {
     variant grantee {
         user(string),
         group(string),
+        everyone,
     }
 
     record share-entry {

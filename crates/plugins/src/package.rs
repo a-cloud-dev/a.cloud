@@ -1,20 +1,19 @@
 use std::collections::BTreeMap;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 use crate::error::{PluginError, Result};
 
-const MAX_PACKAGE_COMPRESSED: usize = 16 * 1024 * 1024;
-const MAX_PACKAGE_DECOMPRESSED: u64 = 48 * 1024 * 1024;
-const MAX_ENTRIES: usize = 256;
-
 mod component_admission;
+mod extract;
 pub use component_admission::{
-    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest,
-    verify_component_package,
+    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest, SurfaceSpec,
+    asset_media_type, verify_component_package,
 };
+pub use extract::MAX_PACKAGE_COMPRESSED;
+use extract::extract_files;
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
@@ -104,54 +103,6 @@ fn checked_sha256(bytes: &[u8], expected_sha256: Option<&str>) -> Result<String>
         ));
     }
     Ok(actual_sha256)
-}
-
-fn extract_files(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>> {
-    let decoder = zstd::Decoder::new(Cursor::new(bytes))
-        .map_err(|error| PluginError::InvalidPackage(format!("zstd decode failed: {error}")))?;
-    let mut limited = decoder.take(MAX_PACKAGE_DECOMPRESSED + 1);
-    let mut tar_bytes = Vec::new();
-    limited
-        .read_to_end(&mut tar_bytes)
-        .map_err(|error| PluginError::InvalidPackage(format!("decompression failed: {error}")))?;
-    if tar_bytes.len() as u64 > MAX_PACKAGE_DECOMPRESSED {
-        return Err(PluginError::InvalidPackage(
-            "decompressed package exceeds 32 MiB limit".to_owned(),
-        ));
-    }
-    let mut archive = tar::Archive::new(Cursor::new(tar_bytes));
-    let mut files = BTreeMap::new();
-    let entries = archive
-        .entries()
-        .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-    for (count, entry_res) in entries.enumerate() {
-        if count >= MAX_ENTRIES {
-            return Err(PluginError::InvalidPackage(
-                "package contains too many files".to_owned(),
-            ));
-        }
-        let mut entry =
-            entry_res.map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        if !entry.header().entry_type().is_file() {
-            continue;
-        }
-        let path_str = entry
-            .path()
-            .map_err(|error| PluginError::InvalidPackage(error.to_string()))?
-            .to_string_lossy()
-            .into_owned();
-        let clean = sanitize_entry_path(&path_str)?;
-        let mut content = Vec::new();
-        entry
-            .read_to_end(&mut content)
-            .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-        if files.insert(clean, content).is_some() {
-            return Err(PluginError::InvalidPackage(
-                "duplicate archive entry".to_owned(),
-            ));
-        }
-    }
-    Ok(files)
 }
 
 fn manifest_text(files: &BTreeMap<String, Vec<u8>>) -> Result<&str> {

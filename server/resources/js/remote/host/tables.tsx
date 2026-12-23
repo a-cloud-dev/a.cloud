@@ -2,7 +2,8 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
-import { Row } from '@/ui/Stack'
+import { Row, Stack } from '@/ui/Stack'
+import { Text } from '@/ui/Text'
 import { useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { ActionButton } from './actions.tsx'
 import { useDraft } from './draft.ts'
@@ -18,6 +19,7 @@ type Cell = Line['cells'][number]
 const words = (cell: Cell | undefined): string => {
   if (cell === undefined) return ''
   if (typeof cell === 'string') return cell
+  if ('below' in cell) return cell.text
   if (Array.isArray(cell)) return cell.map((mark) => words(mark)).join(' ')
   if (cell.kind === 'text') return cell.text
   return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
@@ -25,10 +27,19 @@ const words = (cell: Cell | undefined): string => {
 
 function CellView({ session, cell, links }: { session: Session; cell: Cell | undefined; links: boolean }) {
   if (cell === undefined || typeof cell === 'string') return cell ?? null
+  if ('below' in cell)
+    return (
+      <Stack gap={0}>
+        <Text truncate>{cell.text}</Text>
+        <Text size="small" tone="muted" truncate>
+          {cell.below}
+        </Text>
+      </Stack>
+    )
   if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} />
   return (
     <Row gap={1} align="start">
-      <Marks session={session} marks={cell} links={links} />
+      <Marks session={session} marks={cell} links={links} truncate />
     </Row>
   )
 }
@@ -83,6 +94,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
       columns={columns}
       rows={props.rows}
       struck={(line) => line.struck === true}
+      current={props.current}
       href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
       onPress={listens('press') ? (line) => void session.emit(id, 'press', line.id) : undefined}
       actions={

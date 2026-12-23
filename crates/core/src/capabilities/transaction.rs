@@ -10,12 +10,14 @@ use super::{Notice, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;
+const MAX_SAVEPOINTS: usize = 16;
 
 pub struct PlatformTransaction {
     capabilities: Capabilities,
     invocation: Invocation,
     sql: SqlSession,
     effects: Vec<Effect>,
+    marks: Vec<Vec<Effect>>,
     is_open_without_store: bool,
 }
 
@@ -26,6 +28,7 @@ impl PlatformTransaction {
             invocation,
             sql,
             effects: Vec::new(),
+            marks: Vec::new(),
             is_open_without_store: false,
         }
     }
@@ -49,6 +52,7 @@ impl PlatformTransaction {
             ));
         }
         self.effects.clear();
+        self.marks.clear();
         if self.sql.has_store().await? {
             self.sql.begin().await
         } else {
@@ -59,6 +63,7 @@ impl PlatformTransaction {
 
     pub async fn commit(&mut self) -> CapabilityResult<()> {
         let effects = std::mem::take(&mut self.effects);
+        self.marks.clear();
         if std::mem::take(&mut self.is_open_without_store) {
             return self.capabilities.apply(&self.invocation, &effects).await;
         }
@@ -71,14 +76,58 @@ impl PlatformTransaction {
 
     pub async fn rollback(&mut self) -> CapabilityResult<()> {
         self.effects.clear();
+        self.marks.clear();
         if std::mem::take(&mut self.is_open_without_store) {
             return Ok(());
         }
         self.sql.rollback().await
     }
 
+    pub async fn savepoint(&mut self) -> CapabilityResult<()> {
+        if !self.is_open() {
+            return Err(CapabilityError::Invalid("no transaction is open".into()));
+        }
+        if self.marks.len() >= MAX_SAVEPOINTS {
+            return Err(CapabilityError::Limit(
+                "at most 16 savepoints are open at once".into(),
+            ));
+        }
+        if !self.is_open_without_store {
+            self.sql.savepoint().await?;
+        }
+        self.marks.push(self.effects.clone());
+        Ok(())
+    }
+
+    fn marked(&mut self) -> CapabilityResult<Vec<Effect>> {
+        self.marks
+            .pop()
+            .ok_or_else(|| CapabilityError::Invalid("no savepoint is open".into()))
+    }
+
+    pub async fn release_savepoint(&mut self) -> CapabilityResult<()> {
+        let before = self.marked()?;
+        if self.is_open_without_store {
+            return Ok(());
+        }
+        let outcome = self.sql.release_savepoint().await;
+        if outcome.is_err() {
+            self.effects = before;
+        }
+        outcome
+    }
+
+    pub async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
+        self.effects = self.marked()?;
+        if self.is_open_without_store {
+            return Ok(());
+        }
+        self.sql.rollback_to_savepoint().await
+    }
+
     pub async fn close(&mut self) {
         self.effects.clear();
+        self.marks.clear();
         self.is_open_without_store = false;
         self.sql.close().await;
     }

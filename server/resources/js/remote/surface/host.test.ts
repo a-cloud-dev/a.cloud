@@ -1,0 +1,66 @@
+import { describe, expect, test, vi } from 'vitest'
+import { MESSAGES_PER_SECOND, SURFACE_HELD_MESSAGES } from '../limits.ts'
+import { createSurfaceRoutes } from '../host/surfaceRoutes.ts'
+import { createSurfaceHost, type SurfaceHandlers } from './host.ts'
+
+function opened() {
+  const channel = new MessageChannel()
+  const handlers = {
+    send: vi.fn<SurfaceHandlers['send']>(),
+    shortcut: vi.fn<SurfaceHandlers['shortcut']>(),
+    read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
+    upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
+    painted: vi.fn<SurfaceHandlers['painted']>(),
+    fail: vi.fn<SurfaceHandlers['fail']>(),
+  }
+  const replies: unknown[] = []
+  channel.port2.onmessage = ({ data }) => replies.push(data)
+  createSurfaceHost(channel.port1, handlers)
+  return { frame: channel.port2, handlers, replies }
+}
+
+describe('a surface host', () => {
+  test('passes on what a surface may send and answers its requests', async () => {
+    const { frame, handlers, replies } = opened()
+
+    frame.postMessage({ t: 'send', type: 'said', data: { words: 'hello' } })
+    frame.postMessage({ t: 'read', id: 1, name: 'document' })
+    frame.postMessage({ t: 'upload', id: 2, name: 'a.png', blob: new Blob(['x']) })
+
+    await vi.waitFor(() => expect(replies).toHaveLength(2))
+    expect(handlers.send).toHaveBeenCalledWith('said', { words: 'hello' })
+    expect(replies).toContainEqual({ t: 'reply', id: 2, value: 'u1' })
+    expect(handlers.fail).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['an unknown message', { t: 'navigate', url: '/admin' }],
+    ['more data than a message may carry', { t: 'send', type: 'a', data: 'x'.repeat(300_000) }],
+    ['a value that is not json', { t: 'send', type: 'a', data: 10n }],
+  ])('closes a surface that sends %s', async (_, message) => {
+    const { frame, handlers } = opened()
+
+    frame.postMessage(message)
+
+    await vi.waitFor(() => expect(handlers.fail).toHaveBeenCalledOnce())
+    expect(handlers.send).not.toHaveBeenCalled()
+  })
+
+  test('closes a surface that floods the page', async () => {
+    const { frame, handlers } = opened()
+
+    for (let index = 0; index <= MESSAGES_PER_SECOND; index += 1) frame.postMessage({ t: 'ready' })
+
+    await vi.waitFor(() => expect(handlers.fail).toHaveBeenCalledWith('too many messages'))
+  })
+
+  test('holds a bounded number of messages until the surface is there', () => {
+    const routes = createSurfaceRoutes()
+    for (let index = 0; index < SURFACE_HELD_MESSAGES + 5; index += 1) routes.send(1, 'step', index)
+    const deliver = vi.fn()
+
+    routes.attach(1, deliver)
+
+    expect(deliver).toHaveBeenCalledTimes(SURFACE_HELD_MESSAGES)
+  })
+})
