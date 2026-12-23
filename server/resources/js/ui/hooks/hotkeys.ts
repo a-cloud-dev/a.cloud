@@ -25,7 +25,7 @@ export function useHotkeyList(): readonly Hotkey[] {
   )
 }
 
-export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>
+export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'shiftKey'>>
 
 export function matches(keys: string, event: KeyPress): boolean {
   const parts = keys.split('+')
@@ -33,6 +33,7 @@ export function matches(keys: string, event: KeyPress): boolean {
   const wantsMod = parts.includes('mod')
   const hasMod = event.metaKey || event.ctrlKey
   if (wantsMod !== hasMod || event.altKey) return false
+  if (key === 'enter' && parts.includes('shift') !== (event.shiftKey ?? false)) return false
   return event.key.toLowerCase() === key.toLowerCase()
 }
 
@@ -42,10 +43,22 @@ function activates(event: KeyboardEvent): boolean {
   return event.key === 'Enter' && event.target instanceof Element && event.target.closest(ACTIVATED) !== null
 }
 
+const NAMED_KEYS: Partial<Record<string, { mac: string; other: string }>> = {
+  mod: { mac: '⌘', other: 'Ctrl' },
+  shift: { mac: '⇧', other: 'Shift' },
+  enter: { mac: '↵', other: 'Enter' },
+}
+
+function shownKey(part: string, mac: boolean): string {
+  const named = NAMED_KEYS[part]
+  if (named) return mac ? named.mac : named.other
+  return part.length === 1 ? part.toUpperCase() : part
+}
+
 export function display(keys: string, mac: boolean): string {
   return keys
     .split(' ')
-    .map((chord) => chord.split('+').map((part) => (part === 'mod' ? (mac ? '⌘' : 'Ctrl') : part.length === 1 ? part.toUpperCase() : part)).join(mac ? '' : '+'))
+    .map((chord) => chord.split('+').map((part) => shownKey(part, mac)).join(mac ? '' : '+'))
     .join(' then ')
 }
 
