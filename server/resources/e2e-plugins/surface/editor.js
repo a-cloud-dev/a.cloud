@@ -38,6 +38,12 @@ export default async function editor(surface) {
     worker.onmessage = ({ data }) => surface.send('engine', data)
     worker.onerror = () => surface.send('failed', 'worker')
   }
+  const font = async () => {
+    const parts = await surface.font('Carlito', 400, 'normal', 'Grüße')
+    const faces = await Promise.all(parts.map(({ bytes, unicodeRange }) => new FontFace('Shared', bytes, { unicodeRange }).load()))
+    const listed = (await surface.fontList()).filter(({ family }) => family === 'Carlito')
+    surface.send('font', `${faces.map((face) => face.status).join()} of ${listed.length}`)
+  }
   document.body.append(
     heading,
     page,
@@ -46,6 +52,7 @@ export default async function editor(surface) {
     button('Say', () => surface.send('said', page.textContent)),
     button('Read', async () => surface.send('read', new TextDecoder().decode(await surface.read('sample')))),
     button('Store', async () => surface.send('stored', await surface.upload('note.png', new Blob(['drawn'], { type: 'image/png' })))),
+    button('Font', font),
     button('Delays', () => surface.send('delays', delays.map((delay) => Math.round(delay * 10) / 10))),
   )
   surface.onMessage(({ type, data }) => (heading.textContent = `${type}: ${data.greeting}`))

@@ -1996,6 +1996,19 @@ route = "/apps/{plugin}"
 control = "Editor or canvas inside the page of an installed app"
 
 [[feature]]
+id = "plugins.surface-fonts"
+area = "plugins"
+title = "A surface of an app writes with the open fonts the cloud ships, without carrying its own"
+status = "done"
+endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
+tests = [
+  "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Text drawn inside the page of an installed app"
+
+[[feature]]
 id = "plugins.live-reload"
 area = "plugins"
 title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"
