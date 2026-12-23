@@ -48,7 +48,7 @@ test('a reader who may tick hands on the new text and not a change', async () =>
   const onChange = vi.fn<(value: DocNode | null) => void>()
   await show({ value: checklist(), readOnly: true, onCheck, onChange })
   const box = host.querySelector('[data-check]')
-  const posAt = vi.spyOn((await import('prosemirror-view')).EditorView.prototype, 'posAtCoords').mockReturnValue({ pos: 1, inside: 0 })
+  const posAt = vi.spyOn((await import('prosemirror-view')).EditorView.prototype, 'posAtCoords').mockReturnValue({ pos: 1, inside: 0, affinity: 0 })
   await act(async () => {
     box?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
   })

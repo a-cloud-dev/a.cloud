@@ -22,7 +22,7 @@ function shown(readOnly: boolean, tickable?: boolean) {
   engine.attach(host)
   const view = engine.getView()
   if (!view) throw new Error('no view')
-  view.posAtCoords = () => ({ pos: 1, inside: 0 })
+  view.posAtCoords = () => ({ pos: 1, inside: 0, affinity: 0 })
   const box = host.querySelector('[data-check]')
   if (!box) throw new Error('no checkbox')
   box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
