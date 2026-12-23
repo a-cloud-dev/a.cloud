@@ -145,17 +145,26 @@ impl Capabilities {
         Ok(chunks.concat())
     }
 
-    pub(super) async fn raw_message(
+    pub(super) async fn message_blob(
         &self,
         user: i64,
         message: &str,
-    ) -> CapabilityResult<(Vec<u8>, String)> {
+    ) -> CapabilityResult<(String, String)> {
         let (hash, _, subject): (String, i64, String) = sqlx::query_as(RAW)
             .bind(user)
             .bind(number(message)?)
             .fetch_optional(&self.db)
             .await?
             .ok_or(CapabilityError::NotFound)?;
+        Ok((hash, subject))
+    }
+
+    pub(super) async fn raw_message(
+        &self,
+        user: i64,
+        message: &str,
+    ) -> CapabilityResult<(Vec<u8>, String)> {
+        let (hash, subject) = self.message_blob(user, message).await?;
         Ok((self.whole_blob(&hash).await?, subject))
     }
 

@@ -7,6 +7,7 @@ mod drafts;
 mod list;
 mod mailboxes;
 mod organize;
+mod picture_cache;
 mod pictures;
 mod quoting;
 mod settings;

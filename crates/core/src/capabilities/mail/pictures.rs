@@ -1,7 +1,11 @@
+use std::sync::Arc;
+
 use mail_parser::MessageParser;
+use tokio::sync::OnceCell;
 
 use super::content::{attached, part_of};
 use super::display::{MailAddresses, drawn};
+use super::picture_cache::{self, Extracted};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation, MailDisplay, number};
 use crate::secret::unix_now;
 
@@ -97,13 +101,9 @@ impl Capabilities {
         if !allowed {
             return Err(CapabilityError::Denied);
         }
-        let (raw, _) = self.raw_message(user, message).await?;
-        let (_, mut remote, _) = tokio::task::spawn_blocking(move || drawn(&raw, None))
-            .await
-            .map_err(|_| CapabilityError::Unavailable)?;
-        (index < remote.len())
-            .then(|| remote.swap_remove(index))
-            .ok_or(CapabilityError::NotFound)
+        let slot = self.extracted(user, message).await?;
+        let found = slot.get().and_then(|found| found.remote.get(index));
+        found.cloned().ok_or(CapabilityError::NotFound)
     }
 
     pub async fn mail_inline_picture(
@@ -113,15 +113,38 @@ impl Capabilities {
         index: usize,
     ) -> CapabilityResult<Vec<u8>> {
         let (user, _) = self.owner(invocation).await?;
-        let (raw, _) = self.raw_message(user, message).await?;
-        let parsed = MessageParser::default()
-            .parse(&raw)
-            .ok_or(CapabilityError::NotFound)?;
-        let parts = attached(&parsed);
-        let part = parts.get(index).ok_or(CapabilityError::NotFound)?;
-        if part_of(index, part).content_id.is_none() {
-            return Err(CapabilityError::NotFound);
-        }
-        Ok(part.decoded().into_owned())
+        let slot = self.extracted(user, message).await?;
+        let found = slot.get().and_then(|found| found.inline.get(&index));
+        found.cloned().ok_or(CapabilityError::NotFound)
     }
+
+    async fn extracted(
+        &self,
+        user: i64,
+        message: &str,
+    ) -> CapabilityResult<Arc<OnceCell<Extracted>>> {
+        let (content, _) = self.message_blob(user, message).await?;
+        let slot = picture_cache::slot(&content);
+        slot.get_or_try_init(|| async {
+            let raw = self.whole_blob(&content).await?;
+            tokio::task::spawn_blocking(move || extract(&raw))
+                .await
+                .map_err(|_| CapabilityError::Unavailable)
+        })
+        .await?;
+        Ok(slot)
+    }
+}
+
+fn extract(raw: &[u8]) -> Extracted {
+    let (_, remote, _) = drawn(raw, None);
+    let parsed = MessageParser::default().parse(raw);
+    let parts = parsed.as_ref().map(attached).unwrap_or_default();
+    let inline = parts
+        .iter()
+        .enumerate()
+        .filter(|(index, part)| part_of(*index, part).content_id.is_some())
+        .map(|(index, part)| (index, part.decoded().into_owned()))
+        .collect();
+    Extracted { remote, inline }
 }

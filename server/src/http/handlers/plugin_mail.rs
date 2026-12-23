@@ -10,11 +10,12 @@ use axum::http::header;
 use axum::response::Response;
 use laravel::prelude::*;
 
-use crate::http::handlers::plugin_api::caller;
+use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{missing, opened};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::support::Account;
+use crate::support::fetch_turns::turn_of;
 
 const READS_MAIL: &str = "acloud:platform/mail@1.0.0";
 
@@ -91,6 +92,7 @@ pub(crate) async fn allow(
     Params((plugin, message)): Params<(String, String)>,
     request: Request,
 ) -> Result<Json<PluginMail>> {
+    refuse_other_sites(request.headers())?;
     let input: Consent = request.parse()?;
     let (cloud, invocation) = reader(&account, &zone, &plugin).await?;
     let capabilities = mail(&cloud);
@@ -114,6 +116,7 @@ fn picture_response(media_type: &str, data: Vec<u8>) -> Result<Response> {
         )
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::REFERRER_POLICY, "no-referrer")
+        .header("cross-origin-resource-policy", "same-origin")
         .header(header::CACHE_CONTROL, "private, max-age=3600")
         .body(Body::from(data))
         .map_err(|error| laravel::Error::msg(error.to_string()).into())
@@ -135,6 +138,7 @@ pub(crate) async fn picture(
     Params((plugin, message, index)): Params<(String, String, usize)>,
 ) -> Result<Response> {
     let (cloud, invocation) = reader(&account, &zone, &plugin).await?;
+    let _turn = turn_of(account.user.id).await;
     let address = mail(&cloud)
         .mail_remote_picture(&invocation, &message, index)
         .await

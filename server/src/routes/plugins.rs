@@ -34,14 +34,19 @@ fn mail(route: &mut Router) {
             plugin_mail::allow,
         )
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
-    route.get(
-        "/plugin-mail/{plugin}/{message}/pictures/{index}",
-        plugin_mail::picture,
-    );
-    route.get(
-        "/plugin-mail/{plugin}/{message}/parts/{index}",
-        plugin_mail::part,
-    );
+    let fetches = || Throttle::per_minute(600).bucket("mail-pictures");
+    route
+        .get(
+            "/plugin-mail/{plugin}/{message}/pictures/{index}",
+            plugin_mail::picture,
+        )
+        .middleware(fetches());
+    route
+        .get(
+            "/plugin-mail/{plugin}/{message}/parts/{index}",
+            plugin_mail::part,
+        )
+        .middleware(fetches());
 }
 
 fn pages(route: &mut Router) {

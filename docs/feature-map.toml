@@ -2282,6 +2282,7 @@ tests = [
   "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
   "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
   "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
+  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
 ]
 
 [feature.ui]
