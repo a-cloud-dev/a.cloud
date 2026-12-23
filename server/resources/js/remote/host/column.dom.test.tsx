@@ -51,4 +51,27 @@ describe('a column for the list of an app', () => {
     await click(button('Back to Rooms'))
     expect(sent).toEqual([['back', null]])
   })
+
+  const bars = () => [...(main()?.querySelectorAll('header, [data-slot="column-bar"]') ?? [])]
+  const inBar = (bar: Element | undefined) => [bar?.querySelector('button')?.getAttribute('aria-label'), bar?.querySelector('h1, span.truncate')?.textContent]
+
+  test.each([
+    ['a page', {}, [], 'Harbour'],
+    ['a page with its own header', {}, [[6, 'AppHeader', { title: 'Berth 4' }, [], []]], 'Berth 4'],
+    ['a page whose content takes the height', { fill: true }, [], 'Harbour'],
+    ['a filled page with its own header', { fill: true }, [[6, 'AppHeader', { title: 'Berth 4' }, [], []]], 'Berth 4'],
+  ] satisfies [string, Record<string, boolean>, WireNode[], string][])('has one bar over what is open on a phone, with the way back and the title: %s', async (_, props, header, title) => {
+    phone(true)
+    await draw([...rooms(true), ...header], {}, { title: 'Harbour', ...props }, [2, ...header.map(([id]) => id), 5])
+
+    expect(bars().map(inBar)).toEqual([['Back to Rooms', title]])
+  })
+
+  test('adds no way back beside the column', async () => {
+    phone(false)
+    await page(true)
+
+    expect(button('Back to Rooms')).toBeUndefined()
+    expect(bars()).toHaveLength(1)
+  })
 })

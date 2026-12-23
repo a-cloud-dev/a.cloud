@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react'
-import { ArrowLeftIcon } from 'lucide-react'
-import { IconButton } from './Button'
 import { cn } from './shadcn/utils'
 import { ResizablePane } from './ResizablePane'
 
@@ -33,11 +31,11 @@ export function ListColumn({ label, storageKey, actions, full, hidden, children 
   )
 }
 
-export function ColumnBack({ label, title, onBack }: { label: string; title: string; onBack: () => void }) {
+export function ColumnBar({ back, title }: { back: ReactNode; title: string }) {
   return (
-    <div className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border px-2">
-      <IconButton icon={ArrowLeftIcon} label={label} onClick={onBack} />
-      <span className="min-w-0 truncate text-sm font-medium">{title}</span>
+    <div data-slot="column-bar" className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border px-2">
+      {back}
+      <span className="min-w-0 truncate text-base font-semibold">{title}</span>
     </div>
   )
 }

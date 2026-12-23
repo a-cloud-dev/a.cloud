@@ -5,6 +5,7 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { AppHeader } from '@/ui/AppHeader'
+import { ColumnBar } from '@/ui/ListColumn'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
@@ -27,7 +28,7 @@ import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
-import { ColumnFrame } from './listColumn.tsx'
+import { ColumnFrame, ColumnWayBack, useColumnWayBack } from './listColumn.tsx'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -45,7 +46,10 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
-  const column = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
+  const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
+  const column = listed?.type === 'ListColumn' ? listed : undefined
+  const back = useColumnWayBack(session, column)
+  const headed = header.length === 0 ? null : <ColumnWayBack value={back}>{header}</ColumnWayBack>
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
@@ -56,7 +60,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
-        {header}
+        {headed ?? (back ? <ColumnBar back={back} title={node.props.title} /> : null)}
         <div data-slot="page-body" className="scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0">
           {rest}
         </div>
@@ -73,17 +77,17 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
       <Head title={node.props.tabTitle ?? node.props.title} />
       <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
-        <ColumnFrame session={session} node={column?.type === 'ListColumn' ? column : undefined} column={of('ListColumn')}>
+        <ColumnFrame node={column} column={of('ListColumn')}>
           {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
           <div className="min-h-0 min-w-0 flex-1">
           {fill ? filled : header.length === 0 ? (
-            <Page title={node.props.title} actions={<From name={session.plugin.name} />}>
+            <Page title={node.props.title} leading={back} actions={<From name={session.plugin.name} />}>
               {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
               {body}
             </Page>
           ) : (
             <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
-              {header}
+              {headed}
               <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">{body}</div>
             </div>
           )}
@@ -104,11 +108,13 @@ export function From({ name }: { name: string }) {
 
 export function HeaderPart({ session, node, children }: Shell<'AppHeader'>) {
   const { title, colour } = node.props
+  const back = use(ColumnWayBack)
+  const square = colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : null
   return (
     <AppHeader
       title={title}
       sticky
-      leading={colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : undefined}
+      leading={back || square ? <>{back}{square}</> : undefined}
       actions={<From name={session.plugin.name} />}
     >
       {children}
