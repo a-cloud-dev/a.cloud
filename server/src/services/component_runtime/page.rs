@@ -109,14 +109,13 @@ impl Flight {
     ) -> Result<Vec<bool>, RuntimeFailure> {
         let lease = self.lease().await?;
         let engine = self.engine();
-        let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
+        engine.open_page(&lease, plugin, caller).await?;
         let Identity::User(user) = &caller.identity else {
             return Ok(vec![false; subjects.len()]);
         };
         let watcher = Watcher {
             tenant: caller.tenant.as_str(),
             plugin,
-            digest: &digest,
             user: user.parse().unwrap_or_default(),
         };
         let mut allowed = Vec::with_capacity(subjects.len());

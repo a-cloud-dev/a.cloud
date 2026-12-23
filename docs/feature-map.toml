@@ -1998,6 +1998,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
+  "crates/platform/tests/suite/live.rs::a_change_of_a_calendar_reaches_only_who_still_has_it",
   "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
@@ -2178,6 +2179,12 @@ tests = [
   "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
   "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
   "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
+  "crates/platform/tests/suite/reminders.rs::a_reminder_arrives_in_the_bell_of_the_person_it_belongs_to_only",
+  "crates/platform/tests/suite/reminders.rs::news_about_a_calendar_reaches_whoever_can_read_it_now",
+  "crates/platform/tests/suite/reminders.rs::a_disabled_person_is_told_nothing_about_a_calendar",
+  "crates/platform/tests/suite/reminders.rs::without_the_permission_for_calendars_nobody_is_told_about_them",
+  "crates/platform/tests/suite/reminders.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
+  "crates/platform/tests/suite/reminders.rs::a_plugin_that_declares_calendars_itself_keeps_its_own_rules",
   "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
   "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
 ]
@@ -2226,6 +2233,7 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+  "crates/platform/tests/suite/reminders.rs::an_entry_about_a_calendar_is_found_by_whoever_can_read_it_and_nobody_else",
   "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]

@@ -153,7 +153,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
         .set_component_authority(&authority, true, None)
         .await
         .unwrap();
-    let manifest = manifest();
+    let manifest = manifest(plugin);
     plugins
         .stage_component_artifact(&ComponentStaging {
             artifact: ComponentArtifact {

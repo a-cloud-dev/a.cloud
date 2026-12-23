@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::harness::{HOSTS, INTERFACES};
+use crate::harness::{HOSTS, INTERFACES, OTHER};
 
 pub const SUBSCRIBED: [(&str, &str); 9] = [
     ("platform", "file.changed"),
@@ -19,11 +19,16 @@ pub const EXPORTS: [&str; 2] = [
     "acloud:platform/alarm-handler@1.0.0",
 ];
 
-pub fn manifest() -> serde_json::Value {
+pub fn manifest(plugin: &str) -> serde_json::Value {
     let scopes: Vec<String> = INTERFACES
         .iter()
         .map(|name| format!("acloud:platform/{name}"))
         .collect();
+    let mut resources = vec![json!({"kind": "page",
+        "actions": ["share", "read", "write", "delete"], "roles": {"reader": ["read"]}})];
+    if plugin == OTHER {
+        resources.push(json!({"kind": "calendar", "actions": ["share", "read"]}));
+    }
     json!({
         "capabilities": {"scopes": scopes, "http": HOSTS},
         "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
@@ -33,8 +38,7 @@ pub fn manifest() -> serde_json::Value {
         "notifications": {"shared": {"en": "{title} is shared with you",
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
-        "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]}}],
+        "resources": resources,
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

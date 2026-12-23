@@ -1,9 +1,10 @@
 use super::declared::Declared;
+use super::visible::Audience;
 use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
 use crate::capabilities::live::LiveSubject;
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::{Granted, Key, PluginRules, declared_kinds};
+use crate::iam::plugin::{Granted, Key, PluginRules};
 
 const PEOPLE: &str = "SELECT u.id AS person,
     ARRAY(SELECT group_id FROM group_members WHERE user_id = u.id) AS groups,
@@ -25,7 +26,6 @@ const REGISTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resources
 pub struct Watcher<'a> {
     pub tenant: &'a str,
     pub plugin: &'a str,
-    pub digest: &'a str,
     pub user: i64,
 }
 
@@ -111,6 +111,17 @@ impl Capabilities {
         watcher: Watcher<'_>,
         subject: &LiveSubject,
     ) -> CapabilityResult<bool> {
+        let audience = Audience {
+            tenant: watcher.tenant,
+            plugin: watcher.plugin,
+        };
+        let about = (subject.kind.as_str(), subject.id.as_str());
+        let readers = audience
+            .readers_of_collection(&self.db, about, &[watcher.user], true)
+            .await?;
+        if let Some(readers) = readers {
+            return Ok(readers.contains(&watcher.user));
+        }
         let registered: bool = sqlx::query_scalar(REGISTERED)
             .bind(watcher.tenant)
             .bind(watcher.plugin)
@@ -121,26 +132,12 @@ impl Capabilities {
         if !registered {
             return Ok(true);
         }
-        let resource = Resource {
-            owner: watcher.plugin.to_owned(),
-            kind: subject.kind.clone(),
-            id: subject.id.clone(),
-        };
-        let actions = declared_kinds(&self.db, watcher.plugin, watcher.digest)
-            .await?
-            .into_iter()
-            .find(|found| found.kind == subject.kind)
-            .map(|found| found.actions)
-            .unwrap_or_default();
         let rules = PluginRules::load(&self.db).await.map_err(unavailable)?;
-        let found = self
-            .people_on(watcher.tenant, &resource, &[watcher.user], None)
+        let subject = [(subject.kind.clone(), subject.id.clone())];
+        let seeing = audience
+            .who_sees(&self.db, &rules, &subject, &[watcher.user])
             .await?;
-        Ok(found.iter().any(|person| {
-            actions
-                .iter()
-                .any(|action| person.may(&rules, &resource, action))
-        }))
+        Ok(seeing.contains(&watcher.user))
     }
 
     async fn people_on(
