@@ -1895,6 +1895,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-charts"
+area = "plugins"
+title = "Pages of apps draw charts of lines, bars, areas and single points with a target and an average, a legend that switches series, exact values on hover and with the keyboard, and a table of the numbers for screen readers"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/chart.dom.test.tsx::draws its series and its target",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the legend switches a series off and on",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
+  "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
+  "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

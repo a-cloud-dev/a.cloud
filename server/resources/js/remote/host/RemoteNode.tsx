@@ -27,6 +27,7 @@ import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart,
 import type { Session } from './session.ts'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
+const RemoteChart = lazy(() => import('./chart.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -223,6 +224,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         <Callout tone={node.props.tone} title={node.props.title}>
           {children}
         </Callout>
+      )
+    case 'Chart':
+      return (
+        <Suspense fallback={<div className="h-60 w-full" />}>
+          <RemoteChart props={node.props} />
+        </Suspense>
       )
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
