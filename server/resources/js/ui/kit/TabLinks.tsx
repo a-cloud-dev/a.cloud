@@ -1,12 +1,14 @@
 import { Link } from '@inertiajs/react'
+import { FADES_ON, useScrollReach } from '../hooks/useScrollReach'
 import { tabClass } from '../shadcn/tabs'
 import { cn } from '../shadcn/utils'
 
 export type TabLink = { id: string; label: string; href: string }
 
 export function TabLinks({ tabs, active, label }: { tabs: readonly TabLink[]; active: string | null; label: string }) {
+  const { ref, reach } = useScrollReach<HTMLElement>(tabs.length)
   return (
-    <nav aria-label={label} className="scroll-thin -mb-px flex h-toolbar items-stretch gap-1 overflow-x-auto">
+    <nav ref={ref} aria-label={label} className={cn('scroll-thin -mb-px flex h-toolbar items-stretch gap-1 overflow-x-auto', reach.forward && FADES_ON)}>
       {tabs.map((tab) => (
         <Link
           key={tab.id}
