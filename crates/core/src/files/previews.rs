@@ -40,12 +40,7 @@ impl Files {
             .await?)
     }
 
-    pub async fn keep_preview(
-        &self,
-        node: i64,
-        version: &str,
-        previews: Previews,
-    ) -> Result<()> {
+    pub async fn keep_preview(&self, node: i64, version: &str, previews: Previews) -> Result<()> {
         let kept = sqlx::query(KEEP)
             .bind(node)
             .bind(version)
