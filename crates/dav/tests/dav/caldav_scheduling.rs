@@ -272,3 +272,35 @@ async fn forged_organisers_send_nothing_and_the_outbox_only_answers_free_busy(po
         "busy-only is no calendar over DAV"
     );
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn people_named_by_the_server_are_invited_and_phones_read_the_answer(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let (bob, secret) = harness.second_user("bob").await;
+    let organizer = acloud_core::calendar::address_of(&harness.user.username);
+    let guest = acloud_core::calendar::address_of(&bob.username);
+    let sent = invite("trip", "alice@example.org", "bob@example.org", "ACCEPTED")
+        .replace("mailto:alice@example.org", &organizer)
+        .replace("mailto:bob@example.org", &guest);
+    let path = format!("{CAL}personal/trip.ics");
+    let created = put(&harness, &path, &sent).await;
+    assert_eq!(created.status, StatusCode::CREATED);
+
+    let copy = format!("{BOB}personal/trip.ics");
+    let invited = harness.send_as("bob", &secret, "GET", &copy, &[], "").await;
+    let accepted = invited
+        .text()
+        .replace("\r\n ", "")
+        .replace("PARTSTAT=NEEDS-ACTION", "PARTSTAT=ACCEPTED");
+    let headers = [("content-type", "text/calendar")];
+    let answered = harness
+        .send_as("bob", &secret, "PUT", &copy, &headers, accepted)
+        .await;
+    assert!(answered.status.is_success(), "{}", answered.text());
+
+    let mine = harness.send("GET", &path, &[], "").await.text();
+    let mine = mine.replace("\r\n ", "");
+    let line = mine.lines().find(|line| line.ends_with(&guest)).unwrap();
+    assert!(line.contains("PARTSTAT=ACCEPTED"), "{line}");
+    assert!(mine.contains(&format!("ORGANIZER:{organizer}")), "{mine}");
+}
