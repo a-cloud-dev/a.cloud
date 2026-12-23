@@ -58,6 +58,7 @@ dependencies = [
  "rcgen",
  "reqwest",
  "rlimit",
+ "rmcp",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -236,6 +237,7 @@ name = "acloud-mcp"
 version = "0.6.0"
 dependencies = [
  "acloud-core",
+ "async-trait",
  "axum",
  "bytes",
  "futures-util",

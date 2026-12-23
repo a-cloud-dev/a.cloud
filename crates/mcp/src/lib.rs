@@ -1,3 +1,4 @@
+mod apps;
 mod args;
 mod auth;
 mod ctx;
@@ -20,6 +21,7 @@ use rmcp::transport::streamable_http_server::session::local::LocalSessionManager
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use serde_json::{Value, json};
 
+pub use apps::{AppRefusal, AppReply, AppTool, AppTools};
 use auth::Guard;
 use server::AgentServer;
 
@@ -59,9 +61,10 @@ fn metadata(app_url: &str) -> Value {
     })
 }
 
-pub fn router(cloud: Cloud, app_url: &str) -> Router {
+pub fn router(cloud: Cloud, app_url: &str, apps: Option<Arc<dyn AppTools>>) -> Router {
     let served = AgentServer {
         cloud: cloud.clone(),
+        apps,
     };
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)

@@ -57,7 +57,7 @@
 "GET /account/sessions" = { page = "account/Sessions", props = "sessions: SessionView[], apps: ConnectedAppView[]", access = "session" }
 "GET /admin/audit" = { page = "admin/Audit", props = "page: AuditPage, settings: AuditSettings; ?actor=&action=&object=&outcome=&q=&from=&to=&before=", access = "admin" }
 "GET /account/sso/confirm" = { page = "account/ConfirmSso", props = "link: SsoConfirmView", access = "session" }
-"GET /account/agents" = { page = "account/Agents", props = "tokens: AgentTokenView[], calls: AgentCallView[], folders: AgentFolderOption[], endpoint: string", access = "session" }
+"GET /account/agents" = { page = "account/Agents", props = "tokens: AgentTokenView[], calls: AgentCallView[], folders: AgentFolderOption[], apps: AgentAppOption[], endpoint: string", access = "session" }
 "GET /account/app-files" = { page = "account/AppFiles", props = "given: GivenFileView[]", access = "session" }
 "GET /account/apps" = { page = "account/Apps", props = "tokens: AppTokenView[]", access = "session" }
 "GET /admin" = { page = "admin/Home", props = "stats: SystemStats", access = "admin" }

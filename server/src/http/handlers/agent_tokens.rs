@@ -1,14 +1,30 @@
-use acloud_api::{AgentCallView, AgentFolderOption, AgentTokenView, CreatedAgentToken};
+use acloud_api::{
+    AgentAppChoice, AgentAppOption, AgentCallView, AgentFolderOption, AgentTokenView,
+    CreatedAgentToken,
+};
 use acloud_core::Cloud;
-use acloud_core::agents::{AgentCall, AgentToken, NewAgentToken, READ, WRITE};
+use acloud_core::agents::{AgentApp, AgentCall, AgentToken, NewAgentToken, READ, WRITE};
+use axum::Extension;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::http::Result;
+use crate::http::handlers::plugin_api::caller;
+use crate::http::middleware::zone::ResolvedZone;
+use crate::http::{Failure, Result};
 use crate::identity::confirm;
+use crate::services::agent_tools::offering_apps;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
 
 const CALLS_SHOWN: i64 = 50;
+
+#[laravel::input]
+#[serde(rename_all = "camelCase")]
+pub struct ChosenApp {
+    id: String,
+    #[serde(default)]
+    may_write: bool,
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -19,11 +35,25 @@ pub struct NewAgent {
     #[serde(default)]
     write: bool,
     folder_ids: Vec<i64>,
+    #[serde(default)]
+    apps: Vec<ChosenApp>,
     #[validate(min_value(1).message("min_value::min"), max_value(365).message("max_value::max"))]
     days: i64,
 }
 
-fn token_view(token: &AgentToken) -> AgentTokenView {
+fn choice_view(app: &AgentApp, offered: &[AgentAppOption]) -> AgentAppChoice {
+    let name = offered
+        .iter()
+        .find(|option| option.id == app.plugin)
+        .map_or_else(|| app.plugin.clone(), |option| option.name.clone());
+    AgentAppChoice {
+        id: app.plugin.clone(),
+        name,
+        may_write: app.may_write,
+    }
+}
+
+fn token_view(token: &AgentToken, offered: &[AgentAppOption]) -> AgentTokenView {
     let scopes = [(READ, "read"), (WRITE, "write")]
         .into_iter()
         .filter(|(bit, _)| token.scopes & bit != 0)
@@ -33,6 +63,11 @@ fn token_view(token: &AgentToken) -> AgentTokenView {
         id: token.id,
         name: token.name.clone(),
         scopes,
+        apps: token
+            .apps
+            .iter()
+            .map(|app| choice_view(app, offered))
+            .collect(),
         folders: token
             .folders
             .iter()
@@ -59,17 +94,20 @@ fn call_view(call: &AgentCall) -> AgentCallView {
     }
 }
 
-pub async fn index(
+pub(crate) async fn index(
     Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
+    runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
     let user = account.user.id;
+    let apps = offering_apps(&runtime, &caller(&account, &zone)).await;
     let tokens: Vec<AgentTokenView> = cloud
         .agents
         .list(user)
         .await?
         .iter()
-        .map(token_view)
+        .map(|token| token_view(token, &apps))
         .collect();
     let calls: Vec<AgentCallView> = cloud
         .agents
@@ -94,19 +132,35 @@ pub async fn index(
 
     Ok(inertia::render(
         "account/Agents",
-        props! { tokens, calls, folders, endpoint },
+        props! { tokens, calls, folders, apps, endpoint },
     ))
 }
 
-pub async fn store(
+pub(crate) async fn store(
     Authenticated(account): Authenticated<Account>,
     session: Session,
+    Extension(zone): Extension<ResolvedZone>,
+    runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
     Valid(input): Valid<NewAgent>,
 ) -> Result<Response> {
     confirm::require(&session)?;
     let scopes = READ | if input.write { WRITE } else { 0 };
+    let offered = offering_apps(&runtime, &caller(&account, &zone)).await;
+    let is_offered = |app: &ChosenApp| offered.iter().any(|option| option.id == app.id);
+    if !input.apps.iter().all(is_offered) {
+        return Err(Failure::invalid("apps", "this app offers no tools to you"));
+    }
+    let apps = input
+        .apps
+        .into_iter()
+        .map(|app| AgentApp {
+            plugin: app.id,
+            may_write: app.may_write,
+        })
+        .collect();
     let new = NewAgentToken {
+        apps,
         name: input.name,
         scopes,
         folder_ids: input.folder_ids,
@@ -114,7 +168,7 @@ pub async fn store(
     };
     let (token, secret) = cloud.agents.issue(account.user.id, new).await?;
     let created = CreatedAgentToken {
-        token: token_view(&token),
+        token: token_view(&token, &offered),
         secret,
     };
 

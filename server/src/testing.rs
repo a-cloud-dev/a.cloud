@@ -99,3 +99,8 @@ pub async fn stage_component(
         .then_some(())
         .ok_or_else(|| "the artifact was not admitted".to_owned())
 }
+
+pub async fn agent_router(app: &Application, url: &str) -> axum::Router {
+    let cloud = app.resolve::<Cloud>().await;
+    crate::services::agent_tools::router(app, &cloud, url)
+}

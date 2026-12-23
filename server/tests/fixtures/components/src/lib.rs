@@ -14,3 +14,5 @@ mod hang;
 mod vault;
 #[cfg(feature = "gallery")]
 mod gallery;
+#[cfg(feature = "tools")]
+mod tools;

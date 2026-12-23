@@ -23,6 +23,7 @@ pub use address::{TrustedProxies, client_address};
 pub use listener::ServeOptions;
 
 use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
+use crate::services::agent_tools;
 
 pub fn router(app: &Application, cloud: &Cloud) -> Router {
     let proxies = TrustedProxies(app.config().section::<CloudConfig>().trusted_networks());
@@ -54,7 +55,7 @@ pub fn router(app: &Application, cloud: &Cloud) -> Router {
         combined = combined.merge(acloud_dav::router(cloud.clone()));
     }
     if cluster.has_any_role(&["mcp", "ai"]) {
-        combined = combined.merge(acloud_mcp::router(cloud.clone(), &app_url));
+        combined = combined.merge(agent_tools::router(app, cloud, &app_url));
     }
     if cluster.has_any_role(&["chat", "matrix"]) {
         combined = combined.merge(acloud_matrix::router(cloud.clone(), matrix));

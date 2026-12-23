@@ -16,6 +16,7 @@ mod page;
 mod page_files;
 mod page_wire;
 mod platform;
+mod tools;
 mod wire;
 mod work;
 
@@ -28,6 +29,7 @@ pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use install::{AppInstall, Code};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
+pub(crate) use tools::ToolFailure;
 pub(crate) use wire::{HttpReply, HttpRequest};
 
 type StopResult = Result<(), Arc<str>>;

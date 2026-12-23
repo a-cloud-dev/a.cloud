@@ -45,7 +45,8 @@ pub use admin_users::{
     export_admin_user_types,
 };
 pub use agents::{
-    AgentCallView, AgentFolderOption, AgentTokenView, CreateAgentTokenRequest, CreatedAgentToken,
+    AgentAppChoice, AgentAppInput, AgentAppOption, AgentCallView, AgentFolderOption,
+    AgentTokenView, CreateAgentTokenRequest, CreatedAgentToken,
 };
 pub use ai::{
     AiActionCard, AiBlock, AiBlockAction, AiBlockActionRequest, AiBlockActionResponse,
