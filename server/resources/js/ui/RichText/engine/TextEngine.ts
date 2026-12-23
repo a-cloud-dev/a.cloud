@@ -120,6 +120,7 @@ export class TextEngine {
       },
     })
     this.view = view
+    if (view.state !== this.state) view.updateState(this.state)
     this.sheet.install(element, this.sheetText())
     return () => {
       view.destroy()

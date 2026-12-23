@@ -1,3 +1,5 @@
+import { drawnColor, drawnNumber } from './drawn'
+
 type Side = { style?: unknown; width?: unknown; color?: unknown }
 type Bag = Record<string, Side | undefined>
 
@@ -9,9 +11,9 @@ const isBag = (value: unknown): value is Bag => typeof value === 'object' && val
 function sideCss(edge: string, side: Side | undefined): string | null {
   if (!side || typeof side.style !== 'string') return null
   if (side.style === 'none' || side.style === 'nil') return `border-${edge}:0 none`
-  const width = typeof side.width === 'number' ? Math.max(0.5, side.width) : 0.5
-  const color = typeof side.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(side.color) ? side.color : '#000000'
-  return `border-${edge}:${width}pt ${LINE_STYLES[side.style] ?? 'solid'} ${color}`
+  const width = Math.max(0.5, drawnNumber(side.width) ?? 0.5)
+  const line = Object.hasOwn(LINE_STYLES, side.style) ? LINE_STYLES[side.style] : 'solid'
+  return `border-${edge}:${width}pt ${line} ${drawnColor(side.color) ?? '#000000'}`
 }
 
 export function bordersCss(value: unknown): string[] {
