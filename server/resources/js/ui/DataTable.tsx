@@ -36,6 +36,7 @@ type Props<R extends { id: string }> = {
   actions?: (row: R) => ReactNode
   selection?: Selection<R>
   paging?: Paging
+  entry?: ReactNode
 }
 
 const ROW_HEIGHT = 36
@@ -133,7 +134,7 @@ const Gap = ({ height, span }: { height: number; span: number }) =>
 
 export function DataTable<R extends { id: string }>(props: Props<R>) {
   'use no memo'
-  const { label, rows, actions, selection, paging } = props
+  const { label, rows, actions, selection, paging, entry } = props
   const scroll = useRef<HTMLDivElement>(null)
   const extra = (selection ? WIDTH.choose : 0) + (actions ? WIDTH.actions : 0)
   const width = useElementSize(scroll).width
@@ -171,6 +172,7 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
           </tbody>
         </table>
       </div>
+      {entry ? <div className="border-t border-border px-3">{entry}</div> : null}
       {paging ? <Pages {...paging} /> : null}
     </div>
   )

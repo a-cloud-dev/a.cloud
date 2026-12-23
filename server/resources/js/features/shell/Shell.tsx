@@ -71,6 +71,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         {wide && !collapsed ? (
           <ResizablePane
             storageKey="sidenav"
+            aria-label={t('shell.side')}
             side="left"
             defaultWidth={224}
             minWidth={180}

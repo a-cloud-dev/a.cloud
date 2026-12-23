@@ -49,9 +49,10 @@ export function RemoteEmpty({ props, children }: { props: PropsOf<'Empty'>; chil
   return <Empty title={props.title} body={props.body} icon={props.icon && PLUGIN_ICON_GLYPHS[props.icon]} action={children.length > 0 ? children : undefined} />
 }
 
-export function RemoteToast({ session, message }: { session: Session; message: string }) {
-  const { name, id } = session.plugin
-  useLoadOnChange(message, () => notify(`${name}: ${message}`, { id: `plugin:${id}` }))
+export function RemoteToast({ session, id, props, events }: { session: Session; id: number; props: PropsOf<'Toast'>; events: readonly string[] }) {
+  const { name, id: plugin } = session.plugin
+  const action = props.action && events.includes('action') ? { label: props.action, run: () => void session.emit(id, 'action', null) } : undefined
+  useLoadOnChange(props.message, () => notify(`${name}: ${props.message}`, { id: `plugin:${plugin}`, action }))
   return null
 }
 

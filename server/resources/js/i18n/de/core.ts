@@ -203,5 +203,6 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'field.hidePassword': 'Verbergen',
   'shell.new.more': 'Mehr anlegen',
   'shell.search.everywhere': 'Überall suchen',
+  'shell.side': 'Seitenleiste',
   'app.settingsOf': 'Einstellungen: {app}',
 }

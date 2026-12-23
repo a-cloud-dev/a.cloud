@@ -201,5 +201,6 @@ export const enCore = {
   'field.hidePassword': 'Hide',
   'shell.new.more': 'Create something else',
   'shell.search.everywhere': 'Search everywhere',
+  'shell.side': 'Side bar',
   'app.settingsOf': '{app} settings',
 } as const

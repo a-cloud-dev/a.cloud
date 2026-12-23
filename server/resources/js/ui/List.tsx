@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
+import { useEvenLeads } from './hooks/useEvenLeads'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { Menu, type MenuEntry } from './Menu'
 import { Icon, type LucideIcon } from './Icon'
@@ -11,8 +12,10 @@ import { cn } from './shadcn/utils'
 type ListProps = { children: ReactNode; label?: string; plain?: boolean; className?: string }
 
 export function List({ children, label, plain = false, className }: ListProps) {
+  const listRef = useRef<HTMLUListElement>(null)
+  useEvenLeads(listRef)
   return (
-    <ul data-slot="list" aria-label={label} className={cn('m-0 min-w-0 list-none divide-y divide-border p-0', !plain && 'overflow-hidden rounded-md border border-border bg-card', className)}>
+    <ul ref={listRef} data-slot="list" aria-label={label} className={cn('m-0 min-w-0 list-none divide-y divide-border p-0', !plain && 'overflow-hidden rounded-md border border-border bg-card', className)}>
       {children}
     </ul>
   )
@@ -43,7 +46,7 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
   return (
     <>
       {icon ? <Icon icon={icon} size={18} className="shrink-0 text-muted-foreground" /> : null}
-      {leading ? <span className="inline-flex shrink-0">{leading}</span> : null}
+      {leading ? <span data-lead className="inline-flex shrink-0">{leading}</span> : null}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <span className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
           <span className={cn('truncate text-sm text-foreground max-md:line-clamp-2 max-md:whitespace-normal', (unread || description) && 'font-medium')}>{title}</span>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { SIGNAL_BG, SIGNAL_TEXT, type Signal } from '../theme/signal'
+import { AVATAR_BG, SIGNAL_BG, SIGNAL_TEXT, type Signal } from '../theme/signal'
 import { cn } from '../shadcn/utils'
 import { CHIP } from './chip'
 
@@ -15,10 +15,11 @@ export function SignalIcon({ signal, label, children }: { signal: Signal; label?
   )
 }
 
-export function Tag({ children, signal, icon, strong }: { children: ReactNode; signal?: Signal; icon?: ReactNode; strong?: boolean }) {
+export function Tag({ children, signal, icon, strong, filled }: { children: ReactNode; signal?: Signal; icon?: ReactNode; strong?: boolean; filled?: boolean }) {
+  const plain = strong ? 'bg-accent text-foreground' : 'bg-muted text-muted-foreground'
   return (
-    <span data-slot="tag" className={cn(CHIP, 'gap-1 px-1.5 whitespace-nowrap', strong ? 'bg-accent text-foreground' : 'bg-muted text-muted-foreground', '[&_svg]:size-3')}>
-      {signal ? <Dot signal={signal} small /> : null}
+    <span data-slot="tag" className={cn(CHIP, 'gap-1 px-1.5 whitespace-nowrap', filled ? AVATAR_BG[signal ?? 'gray'] : plain, '[&_svg]:size-3')}>
+      {signal && !filled ? <Dot signal={signal} small /> : null}
       {icon}
       {children}
     </span>

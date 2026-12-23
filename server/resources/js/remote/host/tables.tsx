@@ -2,6 +2,7 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
+import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { ActionButton } from './actions.tsx'
@@ -80,7 +81,15 @@ export function RemoteTable({ session, id, props, events }: Props) {
   const listens = (name: string) => events.includes(name)
   const [selected, select] = useDraft<string[]>(session, id, props.selected ?? [], listens('select'), 'select')
 
-  if (props.rows.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
+  const entry = props.adding && listens('add') ? <QuickEntry label={props.adding} onAdd={(title) => void session.emit(id, 'add', title)} /> : undefined
+
+  if (props.rows.length === 0 && props.empty)
+    return (
+      <Stack gap={1}>
+        <Empty layout="note" title={props.empty} />
+        {entry}
+      </Stack>
+    )
 
   const columns = columnsFor({ session, id, props, events })
 
@@ -107,6 +116,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
           : undefined
       }
       paging={pagingFor({ session, id, props, events }, t)}
+      entry={entry}
     />
   )
 }

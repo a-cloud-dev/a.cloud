@@ -2475,3 +2475,20 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Dialogs and properties"
+
+[[feature]]
+id = "plugins.pages.daily"
+area = "plugins"
+title = "Apps have a time of day, an entry line below a table, a toast with an action, filled tags and even leading marks; tree names use the whole row; a side panel on a phone opens by a tap and closes with back"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/elements.dom.test.tsx::that is there when the page is opened is closed unless the address asked for it",
+  "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back closes what was opened over the page and keeps the router out of it",
+  "server/resources/js/ui/hooks/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
+  "server/resources/js/ui/tree/TreeItem.dom.test.tsx::a name uses the whole row, the buttons take room only when the row is used, and a cut name is told in full",
+  "server/resources/js/ui/fittingColumns.test.ts::give way from the end while the table has no room for them",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Elements of an app page"
