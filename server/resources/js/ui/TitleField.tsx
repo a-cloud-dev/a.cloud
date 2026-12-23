@@ -43,6 +43,10 @@ function Field({ label, value, placeholder, readOnly = false, autoFocus, onChang
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (event.metaKey || event.ctrlKey) {
+      event.currentTarget.blur()
+      return
+    }
     event.preventDefault()
     focusNextEditable(event.currentTarget)
   }

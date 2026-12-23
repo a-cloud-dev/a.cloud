@@ -190,6 +190,11 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             event.preventDefault()
             if (session.uploads.count() === 0) press('submit')?.()
           }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return
+            event.preventDefault()
+            event.currentTarget.requestSubmit()
+          }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
           {children}

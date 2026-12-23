@@ -45,11 +45,46 @@ describe('the title of a document', () => {
     expect(document.activeElement).toBe(container.querySelector('input'))
   })
 
+  test('mod+enter saves it and is left to the page', async () => {
+    const { container, sent } = await draw([one('TitleField', { label: 'Page title', value: 'Roadmap' }, ['commit'])])
+    const field = container.querySelector('textarea')
+    const reached = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+    document.addEventListener('keydown', reached)
+    await act(async () => {
+      field?.focus()
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, 'Plans')
+      field?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })))
+    document.removeEventListener('keydown', reached)
+
+    expect([sent, reached.mock.results.map((result) => result.value)]).toEqual([[['commit', 'Plans']], [false]])
+  })
+
   test('is read in the same letters', async () => {
     const { container } = await draw([one('TitleField', { label: 'Page title', value: 'Roadmap', readOnly: true })])
     const title = container.querySelector('h2')
 
     expect([title?.textContent, title?.className.includes('text-2xl')]).toEqual(['Roadmap', true])
+  })
+})
+
+describe('a form', () => {
+  const form: WireNode[] = [
+    [2, 'Form', { label: 'Request' }, ['submit'], [3]],
+    [3, 'TextField', { label: 'Notes', value: '', multiline: true }, ['change'], []],
+  ]
+
+  test('is sent with mod+enter from a text of several lines, and plain enter stays a new line', async () => {
+    const { container, sent } = await draw(form)
+    const field = container.querySelector('textarea')
+
+    await key(field, 'Enter')
+    expect(sent).toEqual([])
+    await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })))
+
+    expect(sent.at(-1)?.[0]).toBe('submit')
   })
 })
 
