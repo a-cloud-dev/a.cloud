@@ -1,5 +1,7 @@
 mod access;
+mod changes;
 mod consent;
+mod watch;
 mod write;
 
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};

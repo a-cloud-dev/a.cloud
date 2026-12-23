@@ -32,6 +32,8 @@ mod live;
 #[cfg(test)]
 mod lost;
 #[cfg(test)]
+mod manifest;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;
@@ -63,6 +65,8 @@ mod unmanaged;
 mod vault;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod watch;
 #[cfg(test)]
 mod web;
 #[cfg(test)]

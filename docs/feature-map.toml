@@ -2079,3 +2079,18 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Choose a file"
+
+[[feature]]
+id = "plugins.files.events"
+area = "plugins"
+title = "An app hears that a file it was given changed or is gone, and that a folder was withdrawn"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/watch.rs::a_chosen_file_is_heard_once_however_often_it_changed",
+  "crates/platform/tests/suite/watch.rs::a_given_folder_names_the_files_that_changed_inside_it",
+  "crates/platform/tests/suite/watch.rs::taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Files in apps"
