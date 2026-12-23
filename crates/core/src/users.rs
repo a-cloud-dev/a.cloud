@@ -3,10 +3,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use sqlx::{PgConnection, PgPool};
 
+mod address;
 mod csv;
 pub mod deletion;
 pub mod expiry;
-mod address;
 mod filter;
 pub mod import;
 pub mod invitations;

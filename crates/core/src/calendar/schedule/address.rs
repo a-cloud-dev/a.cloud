@@ -44,9 +44,9 @@ pub fn keys_of_user(user: &User) -> Vec<String> {
 }
 
 pub fn of_user(user: &User) -> Vec<String> {
-    std::iter::once(of_username(&user.username))
-        .chain(user.confirmed_email().map(|email| format!("mailto:{email}")))
-        .collect()
+    let confirmed = user.confirmed_email().map(|at| format!("mailto:{at}"));
+    let own = std::iter::once(of_username(&user.username));
+    own.chain(confirmed).collect()
 }
 
 pub fn organizer(node: &Node) -> Option<&Prop> {

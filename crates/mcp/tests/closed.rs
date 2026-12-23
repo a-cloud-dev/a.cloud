@@ -1,6 +1,7 @@
 mod support;
 
 use acloud_core::agents::READ;
+use acloud_core::testing::settings;
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -42,14 +43,11 @@ async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(poo
         is_closed(&fixture, &secret, stored).await;
     }
 
-    let renamed = sqlx::query("ALTER TABLE settings RENAME TO settings_gone");
-    assert!(renamed.execute(&pool).await.is_ok());
+    assert!(settings::hide(&pool).await.is_ok());
     is_closed(&fixture, &secret, "a failing database").await;
-    let restored = sqlx::query("ALTER TABLE settings_gone RENAME TO settings");
-    assert!(restored.execute(&pool).await.is_ok());
+    assert!(settings::show(&pool).await.is_ok());
 
-    let cleared = sqlx::query("DELETE FROM settings WHERE key = 'ai.settings'");
-    assert!(cleared.execute(&pool).await.is_ok());
+    assert!(settings::forget(&pool, "ai.settings").await.is_ok());
     let client = connect(&fixture, &secret).await;
     let listed = client.list_all_tools().await.unwrap_or_default();
     assert!(!listed.is_empty(), "nothing stored keeps the default");

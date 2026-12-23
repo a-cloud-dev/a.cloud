@@ -41,7 +41,13 @@ async fn a_claimed_address_does_not_catch_the_first_sign_in_of_its_owner(db: PgP
     })
     .await;
 
-    let found = resolve(&world, &provider, &claims("carol", Some(COLLEAGUE), true), None).await;
+    let found = resolve(
+        &world,
+        &provider,
+        &claims("carol", Some(COLLEAGUE), true),
+        None,
+    )
+    .await;
 
     let Resolution::SignedIn { user, created, .. } = found else {
         panic!("not signed in: {found:?}");
@@ -56,11 +62,21 @@ async fn a_claimed_address_brings_no_invitation_to_the_claimer(db: PgPool) {
     claimer(&world).await;
 
     let address = format!("mailto:{COLLEAGUE}");
-    let before = world.cloud.calendars.user_for_address(&address).await.unwrap();
+    let before = world
+        .cloud
+        .calendars
+        .user_for_address(&address)
+        .await
+        .unwrap();
     assert!(before.is_none());
 
     let owner = world.cloud.users.create(carol()).await.unwrap();
-    let after = world.cloud.calendars.user_for_address(&address).await.unwrap();
+    let after = world
+        .cloud
+        .calendars
+        .user_for_address(&address)
+        .await
+        .unwrap();
     assert_eq!(after.map(|user| user.id), Some(owner.id));
 }
 
@@ -79,20 +95,43 @@ async fn is_confirmed(world: &World, id: i64) -> bool {
 }
 
 #[sqlx::test]
-async fn only_an_administrator_makes_a_self_set_address_count_and_a_change_withdraws_it(db: PgPool) {
+async fn only_an_administrator_makes_a_self_set_address_count_and_a_change_withdraws_it(
+    db: PgPool,
+) {
     let world = world(db);
     let mallory = claimer(&world).await;
     assert!(!is_confirmed(&world, mallory).await);
-    assert!(world.cloud.users.list(COLLEAGUE, 10, 0).await.unwrap().is_empty());
+    assert!(
+        world
+            .cloud
+            .users
+            .list(COLLEAGUE, 10, 0)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 
     world.cloud.users.confirm_email(mallory).await.unwrap();
     assert!(is_confirmed(&world, mallory).await);
-    assert!(world.cloud.users.verify_password(COLLEAGUE, PASSWORD).await.is_ok());
+    assert!(
+        world
+            .cloud
+            .users
+            .verify_password(COLLEAGUE, PASSWORD)
+            .await
+            .is_ok()
+    );
 
     let profiles = &world.cloud.profiles;
-    profiles.set_identity(mallory, "M", Some("Carol@Example.org")).await.unwrap();
+    profiles
+        .set_identity(mallory, "M", Some("Carol@Example.org"))
+        .await
+        .unwrap();
     assert!(is_confirmed(&world, mallory).await);
-    profiles.set_identity(mallory, "M", Some("other@example.org")).await.unwrap();
+    profiles
+        .set_identity(mallory, "M", Some("other@example.org"))
+        .await
+        .unwrap();
     assert!(!is_confirmed(&world, mallory).await);
 }
 
@@ -139,18 +178,41 @@ async fn a_verified_sign_in_confirms_the_address_it_vouches_for(db: PgPool) {
     let mallory = claimer(&world).await;
     let provider = provider(&world, |_| {}).await;
 
-    resolve(&world, &provider, &claims("m", Some(COLLEAGUE), false), Some(mallory)).await;
+    resolve(
+        &world,
+        &provider,
+        &claims("m", Some(COLLEAGUE), false),
+        Some(mallory),
+    )
+    .await;
     assert!(!is_confirmed(&world, mallory).await);
 
-    resolve(&world, &provider, &claims("m", Some(COLLEAGUE), true), Some(mallory)).await;
+    resolve(
+        &world,
+        &provider,
+        &claims("m", Some(COLLEAGUE), true),
+        Some(mallory),
+    )
+    .await;
     assert!(is_confirmed(&world, mallory).await);
 }
 
 #[sqlx::test(migrations = false)]
 async fn older_addresses_count_only_where_an_administrator_or_a_sign_in_can_be_shown(db: PgPool) {
     let all = sqlx::migrate!();
-    let earlier = all.migrations.iter().filter(|one| one.version < 1112).cloned().collect();
-    Migrator { migrations: earlier, ..Migrator::DEFAULT }.run(&db).await.unwrap();
+    let earlier = all
+        .migrations
+        .iter()
+        .filter(|one| one.version < 1112)
+        .cloned()
+        .collect();
+    Migrator {
+        migrations: earlier,
+        ..Migrator::DEFAULT
+    }
+    .run(&db)
+    .await
+    .unwrap();
     sqlx::raw_sql(
         "INSERT INTO users (username, display_name, password, email, created_at) VALUES
            ('own', 'Own', 'x', 'own@example.org', 100),
