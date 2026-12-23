@@ -90,7 +90,7 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
   }
   return (
     <LabelProvider value={labels}>
-      <div className={cn(styles.root, compact && styles.compact)}>
+      <div data-typing-area={editable || undefined} className={cn(styles.root, compact && styles.compact)}>
         {editable ? (
           <div className={cn('sticky z-10 mb-3 border-b border-border bg-background py-1', compact ? 'top-0' : 'top-toolbar')}>
             <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />

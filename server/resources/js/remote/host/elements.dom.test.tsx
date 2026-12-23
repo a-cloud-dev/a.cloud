@@ -70,6 +70,12 @@ describe('each element is drawn with the components of the app', () => {
     expect(avatar?.style.color).toBe('#000000')
   })
 
+  test('Avatar keeps its frame beside text that wants the whole row', async () => {
+    const drawn = await draw([one('Avatar', { name: 'Pia Nord', size: 'large' })])
+    const frame = drawn.querySelector('[data-slot="avatar"]')?.parentElement
+    expect(frame?.style.minWidth).toBe('64px')
+  })
+
   test('Avatar without a name is a named placeholder', async () => {
     const drawn = await draw([one('Avatar', { label: 'Unassigned' })])
 

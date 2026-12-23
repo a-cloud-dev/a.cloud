@@ -46,7 +46,7 @@ export function AvatarMark({ session, name, label, colour, square, showName, fil
   const shown = name ?? label
   const spoken = showName ? undefined : shown
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex items-center gap-2" style={{ minWidth: pixels }}>
       {name === undefined ? <NoAvatar size={pixels} label={spoken} /> : <Avatar name={name} size={pixels} label={spoken} color={colour} square={square} src={src} />}
       {showName && shown !== undefined ? <Text tone={name === undefined ? 'muted' : undefined}>{shown}</Text> : null}
     </span>

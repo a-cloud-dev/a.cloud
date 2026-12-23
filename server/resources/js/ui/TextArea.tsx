@@ -62,7 +62,7 @@ export function TextArea({ label, value, onChange, formats = [], images = 0, ima
   return (
     <>
       {formats.length > 0 ? (
-        <div role="toolbar" aria-label={texts.toolbar} className="flex items-center gap-0.5 border-b border-border px-2 py-1">
+        <div role="toolbar" aria-label={texts.toolbar} data-typing-area className="flex items-center gap-0.5 border-b border-border px-2 py-1">
           {formats.map((format) => (
             <IconButton key={format} small icon={ICONS[format]} label={texts[format]} disabled={format === 'image' && images >= imageLimit} onClick={() => run[format]()} />
           ))}
