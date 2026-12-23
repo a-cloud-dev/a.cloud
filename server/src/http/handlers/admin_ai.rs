@@ -5,7 +5,8 @@ use laravel::prelude::*;
 
 use crate::ai::providers;
 use crate::ai::settings::{
-    AI_APPS, StoredAiSettings, load, save, seal_key, validate_endpoint, validate_model,
+    AI_APPS, SETTINGS_KEY, StoredAiSettings, load, save, seal_key, validate_endpoint,
+    validate_model,
 };
 use crate::http::{Failure, Result};
 use crate::support::Account;
@@ -103,6 +104,7 @@ pub async fn update(
     cloud: Inject<Cloud>,
     Valid(input): Valid<AiConfigInput>,
 ) -> Result<Json<AiSettingsView>> {
+    cloud.settings.get(SETTINGS_KEY).await?;
     let existing = load(&cloud).await;
     let next = build_stored(&existing, input)?;
     save(&cloud, &next).await?;
