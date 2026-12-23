@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Head, router } from '@inertiajs/react'
 import { PlusIcon, XIcon } from 'lucide-react'
@@ -20,6 +20,7 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
+import { NamedByFrame } from './named.ts'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -62,8 +63,9 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   )
 }
 
-function From({ name }: { name: string }) {
+export function From({ name }: { name: string }) {
   const t = useT()
+  if (use(NamedByFrame)) return null
   return <span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name })}</span>
 }
 
@@ -146,7 +148,7 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
     <>
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
-        <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
+        {narrow ? <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span> : <From name={session.plugin.name} />}
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>

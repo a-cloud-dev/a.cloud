@@ -36,10 +36,10 @@ function CellView({ session, cell, links }: { session: Session; cell: Cell | und
         </Text>
       </Stack>
     )
-  if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} />
+  if (!Array.isArray(cell)) return <MarkView session={session} mark={cell} links={links} cell />
   return (
     <Row gap={1} align="start">
-      <Marks session={session} marks={cell} links={links} truncate />
+      <Marks session={session} marks={cell} links={links} truncate cell />
     </Row>
   )
 }

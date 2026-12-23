@@ -83,7 +83,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <Section title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </Section>
       )

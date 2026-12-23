@@ -9,6 +9,7 @@ export type ListRow = {
     tabIndex?: number
     onDragStart?: (event: DragEvent<HTMLElement>) => void
     onDragEnd?: () => void
+    onDragEnter?: (event: DragEvent<HTMLElement>) => void
     onDragOver?: (event: DragEvent<HTMLElement>) => void
     onDrop?: (event: DragEvent<HTMLElement>) => void
     onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
