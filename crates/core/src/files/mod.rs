@@ -12,6 +12,8 @@ mod mounts;
 mod places;
 pub use places::Place;
 pub use read::PlaceFilter;
+mod picking;
+pub use picking::Picking;
 pub(crate) mod names;
 pub mod paging;
 pub use names::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};

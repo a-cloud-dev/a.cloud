@@ -111,6 +111,7 @@ export const deAdminEngine = {
   'admin.engine.cap.platformHttpClient': 'Daten über das Internet senden und holen',
   'admin.engine.cap.platformCollections': 'Mit Kalendern und Adressbüchern arbeiten',
   'admin.engine.cap.platformScheduling': 'Einladungen beantworten und freie Zeiten finden',
+  'admin.engine.cap.surface': 'Eine eigene Ansicht zeichnen, die ein Browser nicht vollständig von anderen Servern fernhalten kann',
   'admin.engine.cap.unknown': 'Eine Berechtigung, die diese a.cloud-Version nicht beschreibt',
   'admin.engine.unsupported': 'Nicht unterstützt',
   'admin.engine.unsupportedHint': 'Diese a.cloud-Version kann das nicht erlauben. Es hat keine Wirkung.',

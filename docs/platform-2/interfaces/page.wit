@@ -27,9 +27,14 @@ interface handler {
         download,
     }
 
+    variant file-source {
+        blob(string),
+        file(string),
+    }
+
     record shown-file {
         key: string,
-        blob: string,
+        source: file-source,
         presentation: presentation,
     }
 

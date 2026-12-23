@@ -24,6 +24,25 @@ const named = (name: string) => document.querySelector(`[aria-label="${name}"]`)
 const button = (text: string) => [...document.querySelectorAll('button')].find((each) => each.textContent === text)
 
 describe('a table of a page', () => {
+  test('the open row is marked and a cell has a quiet second line', async () => {
+    const rows = [{ id: 'a', cells: [{ text: 'Login', below: 'Open since Monday' }] }, { id: 'b', cells: ['Logout'] }]
+    const { container } = await draw([table({ rows, current: 'a' })])
+
+    const current = container.querySelectorAll('tr[aria-current="true"]')
+
+    expect(current).toHaveLength(1)
+    expect(current[0]?.textContent).toContain('LoginOpen since Monday')
+  })
+
+  test('shift chooses every row up to the one before', async () => {
+    const { sent } = await draw([table({ selectable: true }, ['select'])])
+
+    await click(named('Select Issue 0'))
+    await act(async () => void named('Select Issue 2')?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })))
+
+    expect(sent.at(-1)).toEqual(['select', ['i0', 'i1', 'i2']])
+  })
+
   test('a thousand rows draw only those in view', async () => {
     const { container } = await draw([one('Table', { label: 'Issues', columns, rows: issues(1000) })])
 

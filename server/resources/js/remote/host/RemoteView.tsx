@@ -16,6 +16,7 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
     shown.errors,
     () => session.mount(shown),
     () => session.update(shown),
+    shown.files,
   )
   if (failure !== null) return <Stopped name={plugin.name} reason={failure} retry={session.retry} />
   return tree.roots.map((id) => <RemoteNode key={id} session={session} id={id} />)

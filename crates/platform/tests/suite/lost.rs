@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use acloud_core::capabilities::now_millis;
 use acloud_core::capabilities::sql::{SqlLimits, SqlSession, SqlValue};
 use acloud_core::capabilities::{CapabilityError, PlatformTransaction};
 use acloud_core::testing::plugin_sql as stmt;
@@ -97,7 +98,8 @@ async fn a_lost_transaction_sends_none_of_its_effects() {
     let env = Env::with(small_results(), Limits::default()).await;
     env.migrate(NOTES).await;
     let invocation = acting(&env, env.ada, "main");
-    let mut changes = env.capabilities.live_changes().await.unwrap();
+    let following = env.cloud.plugin_changes.follow(now_millis()).await;
+    let mut changes = following.unwrap().changes;
     let mut transaction = PlatformTransaction::new(
         env.capabilities.clone(),
         invocation.clone(),
@@ -119,7 +121,8 @@ async fn a_lost_transaction_sends_none_of_its_effects() {
     let told = tokio::time::timeout(Duration::from_secs(10), changes.recv())
         .await
         .expect("a change in time")
-        .expect("an open channel");
+        .expect("an open channel")
+        .expect("a change, not a lost connection");
     assert_eq!(told.subject.id, "kept");
 }
 

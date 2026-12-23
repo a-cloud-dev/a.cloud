@@ -2,7 +2,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
+import { later } from '@/ui/timers'
 import { RemoteNode } from './RemoteNode.tsx'
+import { createMoves } from './moves.ts'
 import { createSession, type Session } from './session.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -22,18 +24,24 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   const sent: [string, Json][] = []
   const real = createSession(plugin)
   let visiting = false
+  let shownFiles = files
+  let acked = 0
+  let running = 0
+  const emit = (_node: number, name: string, detail: Json) => sent.push([name, detail])
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
   const session: Session = {
     ...real,
-    state: () => ({ ...real.state(), visiting }),
+    state: () => ({ ...real.state(), tree, ack: acked, visiting }),
+    moves: createMoves({ emit, subscribe, answered: () => acked, running: () => running }),
     node: (id) => tree.nodes.get(id),
     link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
-    file: (key) => files[key],
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    emit: (_node, name, detail) => sent.push([name, detail]),
+    pageFiles: () => shownFiles,
+    subscribe,
+    emit,
   }
   const container = globalThis.document.createElement('div')
   globalThis.document.body.append(container)
@@ -52,7 +60,26 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     visiting = next
     listeners.forEach((listener) => listener())
   }
-  return { container, sent, update, session: { setVisiting } }
+  const show = (next: Record<string, string>) =>
+    act(() => {
+      shownFiles = next
+      listeners.forEach((listener) => listener())
+    })
+  const answer = async (errors?: Record<string, string>) => {
+    running = 0
+    if (errors) session.moves.failed(errors)
+    for (let round = 0; round < 3; round += 1) {
+      await act(async () => {
+        acked = sent.length
+        listeners.forEach((listener) => listener())
+        await new Promise<void>((resolve) => later(resolve, 40))
+      })
+    }
+  }
+  const ask = () => {
+    running += 1
+  }
+  return { container, sent, update, show, answer, ask, session: { setVisiting } }
 }
 
 export const click = (target: Element | null | undefined) => {

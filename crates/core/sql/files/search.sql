@@ -21,6 +21,8 @@ cand AS MATERIALIZED (
       AND lower(c.name COLLATE "und-x-icu") LIKE lower($3::text COLLATE "und-x-icu")
       AND c.parent_id IS NOT NULL
       AND c.trashed_at IS NULL
+      AND ($8::boolean IS NULL OR c.is_dir = $8)
+      AND (c.is_dir OR cardinality($9::text[]) = 0 OR lower(c.mime) LIKE ANY ($9::text[]))
       AND (
           $6::text = 'any'
           OR ($6::text = 'root' AND c.parent_id = (SELECT r.id FROM nodes r WHERE r.owner_id = $1 AND r.parent_id IS NULL))

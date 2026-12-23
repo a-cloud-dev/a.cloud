@@ -70,6 +70,7 @@ export async function fetchText(url: string, signal?: AbortSignal): Promise<stri
 export const httpApi = {
   entry: (id: number) => call<FileEntry>('get', `/files/${id}`),
   suggest: (q: string, signal?: AbortSignal) => call<FileList>('get', withQuery('/files/suggest', { q }), undefined, signal),
+  pickable: (q: string, kind: 'file' | 'folder' | 'both', accept: string) => call<FileList>('get', withQuery('/files/suggest', { q, kind, accept }), undefined),
   children: (id: number) => call<FolderView>('get', `/files/folders/${id}/children`),
   versions: (id: number) => call<FileVersion[]>('get', `/files/${id}/versions`),
   shares: (id: number) => call<ShareView[]>('get', `/files/${id}/shares`),

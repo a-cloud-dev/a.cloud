@@ -1,5 +1,6 @@
 use acloud_core::identity::{NewLoginSession, TwoFactorPolicy};
 use acloud_core::{Error, address_key};
+use futures_util::future::join_all;
 use sqlx::PgPool;
 
 use crate::common::{World, user, world};
@@ -148,19 +149,20 @@ async fn current_password_checks_are_throttled_per_person(db: PgPool) {
 async fn password_spraying_from_one_address_across_names_is_throttled(db: PgPool) {
     let w = world(db);
     user(&w, "ann").await;
-    let mut refused = 0;
-    for number in 0..60 {
-        let login = format!("nobody{number}");
-        if matches!(
-            w.cloud
-                .tokens
+    let guesses = (0..60).map(|number| {
+        let tokens = &w.cloud.tokens;
+        async move {
+            let login = format!("nobody{number}");
+            tokens
                 .authenticate(&login, "guess", "2001:db8:1:2::1")
-                .await,
-            Err(Error::Throttled)
-        ) {
-            refused += 1;
+                .await
         }
-    }
+    });
+    let refused = join_all(guesses)
+        .await
+        .iter()
+        .filter(|answer| matches!(answer, Err(Error::Throttled)))
+        .count();
     assert!(refused > 0);
     assert!(matches!(
         w.cloud

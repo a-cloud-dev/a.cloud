@@ -57,6 +57,19 @@ describe('commands and keys of a plugin page', () => {
     expect(view.sent).toEqual([['press', null]])
   })
 
+  test('enter with the command key presses while typing', async () => {
+    const view = await draw([
+      [2, 'Row', {}, [], [3, 4]],
+      [3, 'Hotkey', { keys: 'mod+enter', label: 'x' }, ['press'], []],
+      [4, 'TextField', { label: 'Note', value: '' }, [], []],
+    ])
+    await listen()
+    const field = view.container.querySelector('input, textarea')
+    await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })))
+
+    expect(view.sent).toEqual([['press', null]])
+  })
+
   test('enter on a focused button activates the button and not the key', async () => {
     const view = await draw([
       [2, 'Row', {}, [], [3, 4]],

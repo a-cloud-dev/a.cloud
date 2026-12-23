@@ -1,0 +1,1 @@
+;{for(const n of['RTCPeerConnection','webkitRTCPeerConnection','mozRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','WebTransport','alert','confirm','prompt'])try{Object.defineProperty(globalThis,n,{value:undefined,writable:false,configurable:false})}catch{}};

@@ -37,11 +37,49 @@ describe('files of a plugin page', () => {
     await click(rows[1])
     await act(() => vi.advanceTimersByTimeAsync(0))
 
-    expect(asked[0]).toContain('/files/suggest?q=mani')
+    expect(asked[0]).toContain('/files/suggest?q=mani&kind=file')
     expect(asked[1]).toBe('/apps/notes/choices')
     expect(posted).toEqual([{ node: 7, write: false }])
     expect(view.sent).toEqual([['choose', { id: 7 }]])
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  test('the page narrows what can be picked, and asking for changes leaves the person to decide', async () => {
+    const asked: string[] = []
+    const posted: unknown[] = []
+    vi.spyOn(http, 'getClient').mockReturnValue({
+      request: async (config) => {
+        asked.push(config.url)
+        if (config.method === 'post') {
+          posted.push(config.data)
+          return { status: 204, headers: {}, data: '' }
+        }
+        return { status: 200, headers: {}, data: JSON.stringify({ entries: [entry(4, 'plans', true)], next: null }) }
+      },
+    })
+    vi.useFakeTimers()
+    const props = { label: 'Choose a folder', open: true, kind: 'folder', write: true, accept: ['image/*', 'text/plain'] }
+    await draw([[2, 'FilePicker', props, ['choose'], []]])
+    const box = globalThis.document.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')
+    expect(box?.checked).toBe(false)
+
+    await typeIn(globalThis.document.querySelector('[role="dialog"] input:not([type="checkbox"])'), 'pla')
+    await act(() => vi.advanceTimersByTimeAsync(300))
+    await click(box)
+    await click(globalThis.document.querySelector('[role="dialog"] li button'))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(asked[0]).toContain('kind=folder&accept=image%2F*%2Ctext%2Fplain')
+    expect(posted).toEqual([{ node: 4, write: true }])
+  })
+
+  test('a picture appears once the page names its file', async () => {
+    const view = await draw([[2, 'Image', { file: 'chosen', alt: 'Chosen' }, [], []]])
+    expect(view.container.querySelector('img')).toBeNull()
+
+    await view.show({ chosen: '/apps/notes/drive/2/inline/3' })
+
+    expect(view.container.querySelector('img')?.getAttribute('src')).toBe('/apps/notes/drive/2/inline/3')
   })
 
   test('a file node links into Files', async () => {

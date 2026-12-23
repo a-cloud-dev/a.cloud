@@ -1,0 +1,6 @@
+{
+  "name": "Easel",
+  "icon": "note",
+  "nav": [],
+  "surfaces": { "editor": { "script": "editor.js" }, "hostile": { "script": "hostile.js" } }
+}

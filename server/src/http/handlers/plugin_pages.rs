@@ -1,4 +1,5 @@
 use acloud_core::Cloud;
+use acloud_core::capabilities::now_millis;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -12,6 +13,7 @@ use serde_json::Value;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_files::{attached, links};
+use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
@@ -87,11 +89,22 @@ async fn visit(
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
     let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
+    let drawn = now_millis();
     let answer = flight
         .handle_page(plugin, caller.clone(), request)
         .await
         .map_err(runtime_failure)?;
-    respond(PluginRef::new(plugin, page, logo)?, asked, answer, &caller)
+    let watching = match &answer {
+        PageAnswer::Page(shown) => {
+            plugin_watch::address(plugin, &caller, drawn, &shown.watch).await?
+        }
+        _ => None,
+    };
+    let shown = Shown {
+        plugin: PluginRef::new(plugin, page, logo)?,
+        watching,
+    };
+    respond(shown, asked, answer, &caller)
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -144,15 +157,20 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
     })
 }
 
-fn respond(
+struct Shown {
     plugin: PluginRef,
+    watching: Option<Watching>,
+}
+
+fn respond(
+    shown: Shown,
     asked: Asked,
     answer: PageAnswer,
     caller: &acloud_runtime::Caller,
 ) -> Result<Response> {
     match answer {
-        PageAnswer::Page(page) if asked == Asked::Visit => show(plugin, page, caller),
-        PageAnswer::Redirect(path) if asked == Asked::Visit => address(&plugin.id, &path)
+        PageAnswer::Page(page) if asked == Asked::Visit => show(shown, page, caller),
+        PageAnswer::Redirect(path) if asked == Asked::Visit => address(&shown.plugin.id, &path)
             .map(|target| Redirect::to(&target).into_response())
             .ok_or_else(failed),
         PageAnswer::Data(value) if asked == Asked::Call => {
@@ -170,7 +188,8 @@ fn respond(
     }
 }
 
-fn show(plugin: PluginRef, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
+fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
+    let Shown { plugin, watching } = shown;
     let files = links(&plugin.id, caller, &page.files)?;
     let data = json(&page.props)?;
     Ok(inertia::render(
@@ -179,6 +198,7 @@ fn show(plugin: PluginRef, page: ShownPage, caller: &acloud_runtime::Caller) -> 
             plugin => inertia::always(plugin),
             view => inertia::always(page.name),
             files => inertia::always(files),
+            watching => inertia::always(watching),
             data,
         },
     )

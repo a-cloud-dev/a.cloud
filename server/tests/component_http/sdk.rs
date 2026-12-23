@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::capabilities::Capabilities;
+use acloud_core::capabilities::{Capabilities, now_millis};
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_core::secret::unix_now;
 use app::support::Account;
@@ -142,8 +142,8 @@ async fn found(world: &World, account: &Account, word: &str) -> String {
 
 async fn all_five_services(world: &World) {
     let cloud = world.app.resolve::<Cloud>().await;
-    let capabilities = Capabilities::new(cloud.db.clone());
-    let mut changes = capabilities.live_changes().await.expect("listening");
+    let listening = cloud.plugin_changes.follow(now_millis()).await;
+    let mut changes = listening.expect("listening").changes;
 
     let (status, body) = send(world, "announce/component-admin", Some("lantern")).await;
     assert_eq!(status, 200, "{body}");
@@ -152,7 +152,8 @@ async fn all_five_services(world: &World) {
     let change = tokio::time::timeout(std::time::Duration::from_secs(10), changes.recv())
         .await
         .expect("a change in time")
-        .expect("an open channel");
+        .expect("an open channel")
+        .expect("a change, not a lost connection");
     assert_eq!(change.plugin, PLUGIN);
     assert_eq!(bell(world).await, ["lantern was announced"]);
     let hits = found(world, &world.admin, "lantern").await;

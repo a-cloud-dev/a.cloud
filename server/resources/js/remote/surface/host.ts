@@ -1,0 +1,102 @@
+import type { Json } from '@a-cloud/ui/protocol'
+import * as v from 'valibot'
+import { MESSAGES_PER_SECOND, SURFACE_CALLS_AT_ONCE } from '../limits.ts'
+import type { SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
+import { frameMessage, type FrameMessage, type SurfaceStart } from './protocol.ts'
+
+export type SurfaceHandlers = {
+  send: (type: string, data: Json) => void
+  shortcut: (key: string) => void
+  read: (name: string) => Promise<ArrayBuffer>
+  upload: (name: string, blob: Blob) => Promise<string>
+  painted: () => void
+  fail: (reason: string) => void
+}
+
+type Port = Pick<MessagePort, 'postMessage' | 'close' | 'onmessage'>
+
+const WINDOW_MS = 1000
+
+export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
+  let windowStart = 0
+  let inWindow = 0
+  let pending = 0
+  let closed = false
+
+  const post = (message: object, transfer: Transferable[] = []) => {
+    if (!closed) port.postMessage(message, transfer)
+  }
+
+  const close = () => {
+    closed = true
+    port.close()
+  }
+
+  const fail = (reason: string) => {
+    close()
+    handlers.fail(reason)
+  }
+
+  const flooded = () => {
+    const now = performance.now()
+    if (now - windowStart > WINDOW_MS) {
+      windowStart = now
+      inWindow = 0
+    }
+    inWindow += 1
+    return inWindow > MESSAGES_PER_SECOND
+  }
+
+  const answer = (id: number, work: () => Promise<unknown>) => {
+    if (pending >= SURFACE_CALLS_AT_ONCE) return post({ t: 'reply', id, error: 'too many requests at once' })
+    pending += 1
+    void work()
+      .then((value) => post({ t: 'reply', id, value }, value instanceof ArrayBuffer ? [value] : []))
+      .catch((cause: unknown) => post({ t: 'reply', id, error: cause instanceof Error ? cause.message : String(cause) }))
+      .finally(() => (pending -= 1))
+  }
+
+  const receive = (message: FrameMessage) => {
+    switch (message.t) {
+      case 'send':
+        return handlers.send(message.type, message.data)
+      case 'shortcut':
+        return handlers.shortcut(message.key)
+      case 'read':
+        return answer(message.id, () => handlers.read(message.name))
+      case 'upload':
+        return answer(message.id, () => handlers.upload(message.name, message.blob))
+      case 'painted':
+        return handlers.painted()
+      case 'error':
+        return fail(message.message)
+      case 'ready':
+        return undefined
+    }
+  }
+
+  port.onmessage = ({ data }: MessageEvent) => {
+    if (closed) return
+    if (flooded()) return fail('too many messages')
+    const parsed = v.safeParse(frameMessage, data)
+    if (!parsed.success) return fail('a message the surface may not send')
+    receive(parsed.output)
+  }
+
+  return {
+    data: (data: Json) => post({ t: 'data', data }),
+    files: (files: string[]) => post({ t: 'files', files }),
+    theme: (theme: SurfaceTheme) => post({ t: 'theme', theme }),
+    message: (type: string, data: Json) => post({ t: 'message', type, data }),
+    close,
+  }
+}
+
+export type SurfaceHost = ReturnType<typeof createSurfaceHost>
+
+export function openSurface(frame: Window, start: SurfaceStart, handlers: SurfaceHandlers): SurfaceHost {
+  const channel = new MessageChannel()
+  const host = createSurfaceHost(channel.port1, handlers)
+  frame.postMessage(start, '*', [channel.port2])
+  return host
+}

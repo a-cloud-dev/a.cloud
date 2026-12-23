@@ -32,7 +32,7 @@ type ItemProps = Content & {
   name?: string
 }
 
-const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opacity-100 has-data-[state=open]:opacity-100 pointer-fine:opacity-0'
+const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opacity-100 has-data-[state=open]:opacity-100 can-hover:opacity-0'
 
 function Body({ icon, leading, title, description, meta, unread }: Extract<Content, { title: ReactNode }> & { unread?: boolean }) {
   return (

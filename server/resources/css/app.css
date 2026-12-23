@@ -8,6 +8,7 @@
 @source '../js';
 
 @custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
+@custom-variant can-hover (@media (hover: hover));
 
 @font-face {
   font-family: 'Inter Variable';

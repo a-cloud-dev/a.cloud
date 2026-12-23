@@ -269,6 +269,7 @@ async fn earlier(
         actor,
         artwork: None,
         page: None,
+        page_files: Vec::new(),
         subscriptions: None,
         expected_revision,
         turn_on: false,
