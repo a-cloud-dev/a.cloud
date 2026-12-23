@@ -1998,6 +1998,25 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-graph"
+area = "plugins"
+title = "Pages of apps edit a workflow: states and transitions with pan and zoom, by pointer and keys, placed on their own where no place is given"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/graph.dom.test.tsx::states and transitions are drawn, and listed for screen readers",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a state is dragged on a grid, and a press without a drag opens it",
+  "server/resources/js/remote/host/graph.dom.test.tsx::the keys move a state, Enter keeps the place and Escape takes it back",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is made by dragging from a state and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is removed from its arrow and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a finger moves a state only after it was picked, else it moves the view",
+  "server/resources/js/remote/host/graph.dom.test.tsx::without listening it is only read",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"
