@@ -9,6 +9,7 @@ import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { watchBack } from '@/ui/hooks/useBackCloses'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
@@ -39,6 +40,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+watchBack()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
