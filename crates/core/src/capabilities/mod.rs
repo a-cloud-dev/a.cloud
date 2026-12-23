@@ -29,7 +29,7 @@ pub use collections::{
     Written,
 };
 pub use directory::{Party, PartyRef};
-pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
+pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, PluginEntry};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
