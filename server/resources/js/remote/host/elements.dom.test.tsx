@@ -184,3 +184,17 @@ describe('a board is drawn from its data', () => {
     expect(drawn.querySelector('button a')).toBeNull()
   })
 })
+
+describe('the buttons of a form', () => {
+  test('stand together at the right, after the fields', async () => {
+    const container = await draw([
+      [2, 'Form', { label: 'Request' }, ['submit'], [3, 4, 5]],
+      [3, 'TextField', { label: 'Boat', value: '' }, ['change'], []],
+      [4, 'Button', { variant: 'text' }, ['press'], ['Cancel']],
+      [5, 'Button', { type: 'submit', variant: 'filled' }, [], ['Send']],
+    ])
+    const actions = container.querySelector('[data-slot="dialog-actions"]')
+
+    expect([actions?.textContent, actions?.className.includes('justify-end')]).toEqual(['CancelSend', true])
+  })
+})

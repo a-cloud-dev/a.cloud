@@ -148,7 +148,7 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
     <>
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
-        {narrow ? <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span> : <From name={session.plugin.name} />}
+        <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>

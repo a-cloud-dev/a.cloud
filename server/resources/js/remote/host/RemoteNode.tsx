@@ -8,6 +8,7 @@ import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
@@ -197,13 +198,13 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
-          {children}
+          {footed(session, node.children, children)}
         </form>
       )
     case 'Dialog':
       return (
         <RemoteDialog session={session} from={from} props={node.props} close={press('close')}>
-          {children}
+          {footed(session, node.children, children)}
         </RemoteDialog>
       )
     case 'FilePicker':

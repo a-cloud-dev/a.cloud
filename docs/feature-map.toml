@@ -2461,3 +2461,17 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.pages.dialog-and-properties"
+area = "plugins"
+title = "Dialogs and forms of an app have their buttons at the right and say their app in the title line, and properties stay one line each on a phone"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/elements.dom.test.tsx::stand together at the right, after the fields",
+  "server/resources/js/ui/kit/Properties.dom.test.tsx::a property keeps name and value in one line on a phone, and every value starts at the same place",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialogs and properties"
