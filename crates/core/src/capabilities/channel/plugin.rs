@@ -34,10 +34,11 @@ impl Capabilities {
         let watcher = Watcher {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
-            digest: &invocation.digest,
             user: *user,
         };
-        let rights = self.room_rights(watcher, kind, id).await?;
+        let rights = self
+            .room_rights(watcher, &invocation.digest, (kind, id))
+            .await?;
         let allowed = match need {
             Need::Read => rights.read,
             Need::Write => rights.write,

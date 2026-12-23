@@ -8,7 +8,7 @@ use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
 use self::exports::acloud::platform::{alarm_handler, event_handler, job_handler};
-use self::services::{finding, people, storing};
+use self::services::{finding, named, people, storing};
 
 struct Probe;
 
@@ -257,7 +257,7 @@ fn notify(kind: &str, page: &str, key: &str, people: &[&str]) -> Result<String, 
     let about = if page.is_empty() {
         Vec::new()
     } else {
-        vec![subject("page", page)]
+        vec![named(page)]
     };
     let sent = notifications::Notification {
         kind: kind.to_owned(),
