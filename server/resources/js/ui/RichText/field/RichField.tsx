@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LinkIcon } from 'lucide-react'
+import type { RichTextImage } from '../document/images'
 import type { DocNode } from '../model/wire'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
@@ -27,19 +28,27 @@ type Props = {
   onSave: (value: DocNode | null) => Promise<void> | void
   resetOnSave?: boolean
   media?: (src: string) => string
+  titles?: { toc: string; plainCode: string }
+  images?: readonly RichTextImage[]
 }
+
+type Drawn = Pick<Props, 'media' | 'titles' | 'images'>
 
 function isBlank(doc: DocNode): boolean {
   const text = (node: DocNode): string => (node.text ?? '') + (node.content ?? []).map(text).join('')
   return text(doc).trim() === ''
 }
 
+function drawnBy({ media, titles, images = [] }: Drawn) {
+  return { media, titles, images: () => images }
+}
+
 function Surface({ engine }: { engine: TextEngine }) {
   return <div ref={(element: HTMLElement | null) => engine.attach(element)} className={cn(surface.surface, styles.field, 'text-foreground')} />
 }
 
-function Reading({ value, labels, lang, onEdit, readOnly, media }: { value: DocNode | null; labels: RichLabels; lang: string; onEdit: () => void; readOnly: boolean; media: Props['media'] }) {
-  const engine = createCompactEngine(value, { readOnly: true, label: labels.field, lang, onChange: () => undefined, media })
+function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; onEdit: () => void; readOnly: boolean; drawn: Drawn }) {
+  const engine = createCompactEngine(value, { readOnly: true, label: labels.field, lang, onChange: () => undefined, ...drawnBy(drawn) })
   const empty = value === null || isBlank(value)
   if (empty) {
     return readOnly ? null : (
@@ -55,8 +64,8 @@ function Reading({ value, labels, lang, onEdit, readOnly, media }: { value: DocN
   )
 }
 
-function Editing({ value, labels, lang, source, onDone, onSave, media }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; media: Props['media'] }) {
-  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, media }))
+function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; drawn: Drawn }) {
+  const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, ...drawnBy(drawn) }))
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(false)
   const save = async () => {
@@ -107,7 +116,8 @@ function Editing({ value, labels, lang, source, onDone, onSave, media }: { value
   )
 }
 
-export function RichField({ value, version, labels, lang, readOnly = false, source, onSave, resetOnSave = false, media }: Props) {
+export function RichField({ value, version, labels, lang, readOnly = false, source, onSave, resetOnSave = false, media, titles, images }: Props) {
+  const drawn = { media, titles, images }
   const [state, setState] = useState({ editing: false, round: 0 })
   const { round } = state
   if (state.editing && !readOnly) {
@@ -119,12 +129,12 @@ export function RichField({ value, version, labels, lang, readOnly = false, sour
         lang={lang}
         source={source}
         onSave={onSave}
-        media={media}
+        drawn={drawn}
         onDone={() => {
           setState({ editing: false, round: round + 1 })
         }}
       />
     )
   }
-  return <Reading key={`read-${version}-${round}`} value={value} labels={labels} lang={lang} readOnly={readOnly} media={media} onEdit={() => setState({ ...state, editing: true })} />
+  return <Reading key={`read-${version}-${round}`} value={value} labels={labels} lang={lang} readOnly={readOnly} drawn={drawn} onEdit={() => setState({ ...state, editing: true })} />
 }

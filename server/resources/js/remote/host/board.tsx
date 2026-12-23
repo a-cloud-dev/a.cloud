@@ -1,6 +1,10 @@
+import * as v from 'valibot'
 import type { TreeNode } from '@a-cloud/ui/check'
+import { contract } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { Board } from '@/ui/Board'
+import { moved } from '@/ui/boardMove'
+import { useMoves } from './useMoves.ts'
 import { MarkView } from './marks.tsx'
 import type { Session } from './session.ts'
 
@@ -12,6 +16,12 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
   const t = useT()
   const { label, columns, cards, lanes, selected } = node.props
   const listens = (name: string) => node.events.includes(name)
+  const order = () => {
+    const now = session.node(node.id)
+    return JSON.stringify(now?.type === 'Board' ? now.props.cards.map((card) => [card.id, card.column, card.lane]) : [])
+  }
+  const [sent, move] = useMoves(session, node.id, `board:${node.id}`, order)
+  const moves = sent.filter((detail) => v.is(contract.Board.events.move, detail))
   const marks = (held: Marked) => held?.map((mark, index) => <MarkView key={index} session={session} mark={mark} links={false} />)
   return (
     <Board
@@ -19,7 +29,7 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
       help={t('plugin.board.help')}
       announce={(card, column, position) => t('plugin.board.target', { card, column, position })}
       columns={columns}
-      cards={cards}
+      cards={moves.reduce<readonly Card[]>((held, move) => moved(held, move), cards)}
       lanes={lanes}
       selected={selected}
       face={(card) => (
@@ -38,7 +48,7 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
       laneLead={(lane) => marks(lane.marks)}
       onOpen={listens('open') ? (card) => void session.emit(node.id, 'open', card) : undefined}
       onAdd={listens('add') ? (column) => void session.emit(node.id, 'add', column) : undefined}
-      onMove={listens('move') ? (move) => void session.emit(node.id, 'move', move) : undefined}
+      onMove={listens('move') ? move : undefined}
     />
   )
 }

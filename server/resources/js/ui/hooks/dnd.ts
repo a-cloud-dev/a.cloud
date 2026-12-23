@@ -9,9 +9,16 @@ export function draggedIds(): readonly number[] {
   return dragging
 }
 
-export function showDragLabel(event: DragEvent, label: string): void {
+export function showDragLabel(event: DragEvent, label: string, count = 1): void {
   const ghost = document.createElement('div')
   ghost.textContent = label
+  if (count > 1) {
+    const badge = document.createElement('span')
+    badge.dataset.dragCount = ''
+    badge.textContent = String(count)
+    badge.style.cssText = 'display:inline-block;min-width:18px;margin-left:8px;padding:0 5px;border-radius:var(--radius-lg);background:#fff;color:#0b57d0;text-align:center'
+    ghost.append(badge)
+  }
   ghost.style.cssText =
     'position:fixed;top:-100px;left:-100px;padding:8px 14px;border-radius:6px;background:#0b57d0;color:#fff;font:500 13px system-ui;box-shadow:0 2px 6px rgba(0,0,0,.3)'
   document.body.append(ghost)
