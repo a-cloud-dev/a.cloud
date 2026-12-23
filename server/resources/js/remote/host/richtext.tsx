@@ -6,6 +6,7 @@ import { useCreated } from '@/ui/hooks/useCreated'
 import { RichField, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
+import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
 import { useDraft } from './draft.ts'
 import { useRichWording } from './richLabels.ts'
 import { fileAddress, type Session } from './session.ts'
@@ -18,6 +19,17 @@ function storedImages(files: Record<string, string> | undefined, props: Props['p
     const url = fileAddress(files, file)
     return url ? [{ src, url }] : []
   })
+}
+
+function blocksOf(session: Session, props: Props['props']): AppBlock[] {
+  return (props.blocks ?? []).map(({ links, doc, ...block }) => ({
+    ...block,
+    doc: doc ?? null,
+    links: (links ?? []).flatMap(({ title, to, note }) => {
+      const href = session.link(to)
+      return href === null ? [] : [{ title, href, note }]
+    }),
+  }))
 }
 
 function usePageLinks(session: Session, id: number, events: readonly string[]) {
@@ -58,6 +70,7 @@ function LiveText({ session, id, props, events }: Props) {
       onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined}
       images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
       mentions={events.includes('search') ? people : undefined}
+      blocks={blocksOf(session, props)}
       onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
       onUpload={events.includes('upload') ? upload : undefined}
       passages={props.passages?.map(({ id: passage, quote, block, active }) => ({ id: passage, quote, blockId: block ?? null, active: active === true }))}
@@ -104,6 +117,7 @@ function SavedText({ session, id, props, events }: Props) {
       media={embeddedOnly}
       titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
       images={storedImages(files, props)}
+      blocks={blocksOf(session, props)}
     />
   )
 }

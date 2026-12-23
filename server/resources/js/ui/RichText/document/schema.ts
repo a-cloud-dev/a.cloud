@@ -36,6 +36,7 @@ export const NODE_FIELDS: Readonly<Record<string, Fields>> = {
   expandTitle: {},
   codeBlock: { id, language: matching(/^[\w+#. -]{0,40}$/) },
   toc: { id, items: listOf(shape({ id: text, text, level: whole(1, 6) }), MAX_LIST_ITEMS) },
+  appBlock: { id, key: matching(/^[\w:.-]{1,80}$/) },
   status: { text, color: oneOf(...STATUS_COLORS) },
   mention: { userId: whole(0, Number.MAX_SAFE_INTEGER), label: text },
   due: { date: matching(/^(\d{4}-\d{2}-\d{2})?$/) },

@@ -2492,3 +2492,17 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Elements of an app page"
+
+[[feature]]
+id = "plugins.pages.blocks"
+area = "plugins"
+title = "An app offers its own blocks in the slash menu of a text, the text keeps their key and the cloud draws links or an included text"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/plugins/appBlocks.dom.test.tsx::shows what the app says about its key, and keeps only the key",
+  "server/resources/js/ui/RichText/plugins/appBlocks.dom.test.tsx::includes a text for reading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Slash menu"

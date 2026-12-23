@@ -15,6 +15,7 @@ import { Dialogs, type OpenDialog } from './Dialogs'
 import { FormatBar } from './FormatBar'
 import { Toolbar } from './Toolbar'
 import { TriggerMenus, type MentionFeed } from './TriggerMenus'
+import type { AppBlock } from '../plugins/appBlocks'
 import type { RichSources } from './hits'
 import type { SlashActions } from './slash'
 
@@ -33,6 +34,7 @@ type Props = {
   accept?: string
   attach?: (file: File) => Promise<Attached | null>
   onComment?: (quote: string, blockId: string | null) => void
+  blocks?: readonly AppBlock[]
 }
 
 async function fitted(file: File): Promise<{ width: number; height: number }> {
@@ -41,7 +43,7 @@ async function fitted(file: File): Promise<{ width: number; height: number }> {
   return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
 }
 
-export function RichEditor({ rich, editable, labels, sources = {}, feed, compact = false, accept, attach, onComment }: Props) {
+export function RichEditor({ rich, editable, labels, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const { engine, triggers } = rich
   const openSession = useSessionGuard(engine, editable)
@@ -100,7 +102,7 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
         </div>
         {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
         {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
-        {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} /> : null}
+        {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} blocks={blocks} /> : null}
         <Dialogs open={dialog} engine={engine} link={state.link} sources={sources} onClose={closeDialog} />
       </div>
     </LabelProvider>

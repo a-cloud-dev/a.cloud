@@ -6,6 +6,7 @@ import type { RichTextLabels } from '../labels'
 import { readNode } from '../model/load'
 import { serializeNode } from '../model/serialize'
 import type { DocNode } from '../model/wire'
+import { appBlocks, type AppBlock } from '../plugins/appBlocks'
 import { headingAddresses } from '../plugins/headings'
 import { documentGuard } from './guard'
 import { embeddedOnly, imageSources, type RichTextImage } from './images'
@@ -33,6 +34,7 @@ export class RichTextSession {
   readonly rich: RichEngine | null
   problem: Problem | null = null
   private images: readonly RichTextImage[] = []
+  private blocks: readonly AppBlock[] = []
   private received: PmNode | null = null
   private unconfirmed: PmNode[] = []
   private handlers: Handlers = { change: () => undefined, refuse: () => undefined }
@@ -48,7 +50,7 @@ export class RichTextSession {
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,
-      plugins: [documentGuard((problem) => this.handlers.refuse(problem)), imageSources(() => this.images), headingAddresses],
+      plugins: [documentGuard((problem) => this.handlers.refuse(problem)), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
       onAnchor: (id) => this.handlers.passage?.(id),
       onChange: () => this.emit(),
       onNavigate: input.onNavigate,
@@ -73,6 +75,11 @@ export class RichTextSession {
 
   listen(handlers: Handlers): void {
     this.handlers = handlers
+  }
+
+  offer(blocks: readonly AppBlock[]): void {
+    this.blocks = blocks
+    this.rich?.engine.redraw()
   }
 
   show(images: readonly RichTextImage[]): void {

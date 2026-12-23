@@ -14,7 +14,9 @@ import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { loadRichText } from './rich.tsx'
 
-export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
+type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
+
+export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean }
 
