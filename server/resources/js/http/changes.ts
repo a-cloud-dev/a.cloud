@@ -1,15 +1,16 @@
 import * as v from 'valibot'
+import type { LiveRooms } from './liveRooms'
 
-export type Watching = { url: string; key: string }
+export type Watching = { url: string; key: string; watches: boolean }
 
 export type Reload = (only: readonly string[] | null) => Promise<void>
 
-const again = v.pipe(v.string(), v.parseJson(), v.object({ only: v.array(v.string()) }))
+const again = v.object({ only: v.array(v.string()) })
 type Later = (run: () => void, ms: number) => () => void
 
 const RETRY_MS = 5000
 
-export function follow(address: () => string | undefined, load: Reload, later: Later): () => void {
+export function follow(address: () => Watching | null | undefined, load: Reload, later: Later, rooms: LiveRooms): () => void {
   let source: EventSource | null = null
   let cancelRetry = () => {}
   let waiting: Set<string> | 'all' | null = null
@@ -29,26 +30,47 @@ export function follow(address: () => string | undefined, load: Reload, later: L
     waiting = waiting === 'all' || only.length === 0 ? 'all' : new Set([...(waiting ?? []), ...only])
     next()
   }
+  const hear = (data: unknown) => {
+    const parsed = v.safeParse(v.pipe(v.string(), v.parseJson()), data)
+    if (!parsed.success || rooms.receive(parsed.output)) return
+    const read = v.safeParse(again, parsed.output)
+    if (read.success) gather(read.output.only)
+  }
+  const close = () => {
+    source?.close()
+    source = null
+    cancelRetry()
+    rooms.disconnected()
+  }
   const open = () => {
-    const url = address()
-    if (isDone || url === undefined) return
-    const opened = new EventSource(url)
+    const found = address()
+    const isWanted = found !== null && found !== undefined && (found.watches || rooms.wanted())
+    if (isDone || source !== null || document.hidden || !isWanted) return
+    const opened = new EventSource(found.url)
     source = opened
-    opened.onmessage = (event: MessageEvent<unknown>) => {
-      const read = v.safeParse(again, event.data)
-      if (read.success) gather(read.output.only)
-    }
+    opened.addEventListener('hello', (event: MessageEvent<unknown>) => {
+      if (typeof event.data === 'string') rooms.connected(event.data)
+    })
+    opened.onmessage = (event: MessageEvent<unknown>) => hear(event.data)
     opened.onerror = () => {
       if (opened.readyState !== EventSource.CLOSED || isDone) return
+      close()
       cancelRetry = later(() => {
         void load(null).finally(open)
       }, RETRY_MS)
     }
   }
+  const seen = () => {
+    if (document.hidden) return close()
+    if (address()?.watches) void load(null).finally(open)
+    else open()
+  }
+  rooms.onWake(open)
+  document.addEventListener('visibilitychange', seen)
   open()
   return () => {
     isDone = true
-    source?.close()
-    cancelRetry()
+    document.removeEventListener('visibilitychange', seen)
+    close()
   }
 }

@@ -10,6 +10,7 @@ function opened() {
     shortcut: vi.fn<SurfaceHandlers['shortcut']>(),
     read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
+    live: vi.fn(async () => null),
     painted: vi.fn<SurfaceHandlers['painted']>(),
     fail: vi.fn<SurfaceHandlers['fail']>(),
   }

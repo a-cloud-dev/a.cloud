@@ -10,7 +10,7 @@ use super::model::{Kind, Resource, Rule};
 use crate::Result;
 
 pub use declared::PluginKind;
-pub(crate) use declared::declared_kinds;
+pub(crate) use declared::{active_kinds, declared_kinds};
 pub(crate) use reach::{PluginRules, Reach};
 
 const PREFIX: &str = "plugin:";

@@ -2005,7 +2005,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
 [feature.ui]
@@ -2235,6 +2235,17 @@ route = "/admin/store"
 control = "Offered inside the apps that have a search"
 
 [[feature]]
+id = "platform.my-actions"
+area = "platform"
+title = "An app learns in one question what a person may do with a thing"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/mine.rs::one_question_tells_everything_the_caller_may_do"]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that show only what a person may do"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
@@ -2423,57 +2434,30 @@ route = "/apps/{plugin}"
 control = "Saving in an editor"
 
 [[feature]]
-id = "plugins.pages.tree-current"
+id = "plugins.live-rooms"
 area = "plugins"
-title = "The page tree of an app opens the way to the open page and brings its row into view in the side column"
+title = "People work on one document of a plugin at once: ordered changes, presence, access checked live"
 status = "done"
-endpoints = []
+endpoints = [
+  "POST /apps/{plugin}/live/{kind}/{id}/join",
+  "POST /apps/{plugin}/live/{kind}/{id}/ops",
+  "POST /apps/{plugin}/live/{kind}/{id}/presence",
+  "POST /apps/{plugin}/live/{kind}/{id}/signal",
+  "POST /apps/{plugin}/live/{kind}/{id}/snapshot",
+  "POST /apps/{plugin}/live/{kind}/{id}/leave",
+]
 tests = [
-  "server/resources/js/remote/host/documents.dom.test.tsx::its way opens every time the current page changes, also after it was closed",
-  "server/resources/js/remote/host/documents.dom.test.tsx::comes into view in the side column, and leaves a page where it is",
+  "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
+  "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
+  "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
+  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
-control = "Page tree"
-
-[[feature]]
-id = "plugins.pages.not-found"
-area = "plugins"
-title = "A page that is gone or no longer allowed shows the not found page, also when it was open"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/http/failedVisit.test.ts::shows the not found page the server answered with"]
-[feature.ui]
-route = "/apps/{plugin}"
-control = "Not found"
-
-[[feature]]
-id = "plugins.pages.fields"
-area = "plugins"
-title = "An empty text of an app looks like a field, and mod+enter sends a form, a title or a text to the page"
-status = "done"
-endpoints = []
-tests = [
-  "server/resources/js/ui/RichText/RichText.dom.test.tsx::an empty field has the edge of a field",
-  "server/resources/js/ui/RichText/RichText.dom.test.tsx::mod+enter is left to the page in a compact text, and breaks no page",
-  "server/resources/js/remote/host/documents.dom.test.tsx::is sent with mod+enter from a text of several lines, and plain enter stays a new line",
-]
-[feature.ui]
-route = "/apps/{plugin}"
-control = "Description"
-
-[[feature]]
-id = "plugins.pages.passages"
-area = "plugins"
-title = "A text of an app can be commented on selected words, headings have an address, and links to pages are searched while typing and open in the same tab"
-status = "done"
-endpoints = []
-tests = [
-  "server/resources/js/remote/host/richtext.dom.test.tsx::marks the passages that were commented and tells which one is pressed",
-  "server/resources/js/remote/host/richtext.dom.test.tsx::gives every heading an address",
-  "server/resources/js/ui/RichText/field/triggers.test.ts::two square brackets ask for a page",
-  "server/resources/js/ui/hooks/followLink.dom.test.ts::to a page of this cloud opens here, and one to elsewhere in a new tab",
-]
-[feature.ui]
-route = "/apps/{plugin}"
-control = "Comment on a selection"
+control = "Page of an installed app"

@@ -65,6 +65,7 @@ pub mod plugin_api;
 pub mod plugin_choices;
 pub mod plugin_drive;
 pub mod plugin_files;
+pub mod plugin_live;
 pub mod plugin_pages;
 pub mod plugin_realm;
 pub mod plugin_surface;

@@ -45,6 +45,7 @@ mod manifest;
 mod measure;
 #[cfg(test)]
 mod migrations;
+mod mine;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]

@@ -41,6 +41,7 @@ interface authorization {
     transfer: func(kind: string, id: string, new-owner: string) -> result<_, error>;
     unregister: func(kind: string, id: string) -> result<_, error>;
     check: func(target: resource-ref, action: string) -> result<bool, error>;
+    my-actions: func(target: resource-ref) -> result<list<string>, error>;
     grant: func(kind: string, id: string, recipient: grantee, actions: list<string>) -> result<share-entry, error>;
     grants: func(kind: string, id: string) -> result<list<share-entry>, error>;
     revoke: func(share: s64) -> result<_, error>;

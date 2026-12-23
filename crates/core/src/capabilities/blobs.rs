@@ -18,7 +18,10 @@ const INSERT: &str = "INSERT INTO plugin_blobs
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
-const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint FROM plugin_blobs
+const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint
+    + (SELECT coalesce(sum(bytes), 0)::bigint FROM plugin_live_documents
+       WHERE plugin_id = $1 AND tenant = $2)
+    FROM plugin_blobs
     WHERE plugin_id = $1 AND tenant = $2 AND is_kept AND id <> $3";
 const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs WHERE id = ANY($1) AND NOT is_kept";
 const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND created_at < $1";

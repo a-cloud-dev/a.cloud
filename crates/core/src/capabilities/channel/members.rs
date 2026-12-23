@@ -1,0 +1,181 @@
+use super::{LiveRooms, MAX_MEMBERS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, Room, RoomEvent};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
+use crate::secret::{random_token, unix_now};
+use crate::{Error, Result};
+
+const GONE_AFTER_SECONDS: i64 = 30;
+
+const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1";
+const JOIN: &str = "INSERT INTO plugin_live_members
+    (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
+    SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+    WHERE (SELECT count(*) FROM plugin_live_members
+           WHERE tenant = $3 AND plugin_id = $4 AND kind = $5 AND resource_id = $6) < $10";
+const LEAVE: &str = "DELETE FROM plugin_live_members WHERE member = $1 AND person = $2
+    RETURNING tenant, plugin_id, kind, resource_id";
+const DROP_STREAM: &str = "DELETE FROM plugin_live_members WHERE stream = $1
+    RETURNING tenant, plugin_id, kind, resource_id";
+const TOUCH: &str = "UPDATE plugin_live_members SET seen_at = $2 WHERE stream = $1";
+const PRESENCE: &str = "UPDATE plugin_live_members SET state = $6, seen_at = $7
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND member = $5";
+const ROSTER: &str = "SELECT m.member, m.stream, m.person, m.digest, m.state,
+    coalesce(nullif(u.display_name, ''), u.username) AS name
+    FROM plugin_live_members m JOIN users u ON u.id = m.person
+    WHERE m.tenant = $1 AND m.plugin_id = $2 AND m.kind = $3 AND m.resource_id = $4
+    ORDER BY m.member";
+const MEMBER: &str = "SELECT person, digest, tenant, plugin_id, kind, resource_id
+    FROM plugin_live_members WHERE member = $1";
+
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct LiveMember {
+    pub member: String,
+    pub stream: String,
+    pub person: i64,
+    pub digest: String,
+    pub state: Option<String>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Membership {
+    pub person: i64,
+    pub digest: String,
+    pub room: Room,
+}
+
+type Place = (String, String, String, String);
+
+fn room_of((tenant, plugin, kind, id): Place) -> Room {
+    Room {
+        tenant,
+        plugin,
+        kind,
+        id,
+    }
+}
+
+impl LiveRooms {
+    pub async fn join(
+        &self,
+        room: &Room,
+        stream: &str,
+        person: i64,
+        digest: &str,
+    ) -> Result<String> {
+        let now = unix_now();
+        sqlx::query(EXPIRE)
+            .bind(now - GONE_AFTER_SECONDS)
+            .execute(&self.db)
+            .await?;
+        let member = random_token(16);
+        let done = sqlx::query(JOIN)
+            .bind(&member)
+            .bind(stream)
+            .bind(&room.tenant)
+            .bind(&room.plugin)
+            .bind(&room.kind)
+            .bind(&room.id)
+            .bind(person)
+            .bind(digest)
+            .bind(now)
+            .bind(MAX_MEMBERS)
+            .execute(&self.db)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Err(Error::invalid("members", "full"));
+        }
+        self.announce(room, RoomEvent::Presence).await?;
+        Ok(member)
+    }
+
+    pub async fn leave(&self, member: &str, person: i64) -> Result<()> {
+        let left: Vec<Place> = sqlx::query_as(LEAVE)
+            .bind(member)
+            .bind(person)
+            .fetch_all(&self.db)
+            .await?;
+        self.gone(left).await
+    }
+
+    pub async fn drop_stream(&self, stream: &str) -> Result<()> {
+        let left: Vec<Place> = sqlx::query_as(DROP_STREAM)
+            .bind(stream)
+            .fetch_all(&self.db)
+            .await?;
+        self.gone(left).await
+    }
+
+    async fn gone(&self, left: Vec<Place>) -> Result<()> {
+        for place in left {
+            self.announce(&room_of(place), RoomEvent::Presence).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn touch(&self, stream: &str) -> Result<()> {
+        sqlx::query(TOUCH)
+            .bind(stream)
+            .bind(unix_now())
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn presence(&self, room: &Room, member: &str, state: &str) -> Result<bool> {
+        if state.len() > MAX_PRESENCE_BYTES {
+            return Err(Error::invalid("presence", "too_large"));
+        }
+        let done = sqlx::query(PRESENCE)
+            .bind(&room.tenant)
+            .bind(&room.plugin)
+            .bind(&room.kind)
+            .bind(&room.id)
+            .bind(member)
+            .bind(state)
+            .bind(unix_now())
+            .execute(&self.db)
+            .await?;
+        if done.rows_affected() == 0 {
+            return Ok(false);
+        }
+        self.announce(room, RoomEvent::Presence).await?;
+        Ok(true)
+    }
+
+    pub async fn signal(&self, room: &Room, from: &str, data: &str) -> Result<()> {
+        if data.len() > MAX_SIGNAL_BYTES {
+            return Err(Error::invalid("signal", "too_large"));
+        }
+        let event = RoomEvent::Signal {
+            from: from.to_owned(),
+            data: STANDARD.encode(data),
+        };
+        self.announce(room, event).await
+    }
+
+    pub async fn roster(&self, room: &Room) -> Result<Vec<LiveMember>> {
+        Ok(sqlx::query_as(ROSTER)
+            .bind(&room.tenant)
+            .bind(&room.plugin)
+            .bind(&room.kind)
+            .bind(&room.id)
+            .fetch_all(&self.db)
+            .await?)
+    }
+
+    pub async fn member(&self, member: &str) -> Result<Option<Membership>> {
+        let found: Option<(i64, String, String, String, String, String)> = sqlx::query_as(MEMBER)
+            .bind(member)
+            .fetch_optional(&self.db)
+            .await?;
+        Ok(
+            found.map(|(person, digest, tenant, plugin, kind, id)| Membership {
+                person,
+                digest,
+                room: room_of((tenant, plugin, kind, id)),
+            }),
+        )
+    }
+}
