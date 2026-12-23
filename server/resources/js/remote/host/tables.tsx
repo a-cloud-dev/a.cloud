@@ -3,10 +3,13 @@ import { useT } from '@/i18n'
 import { CommitInput } from '@/ui/CommitInput'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
+import { IconButton } from '@/ui/Button'
+import { Menu } from '@/ui/Menu'
 import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
-import { ActionButton } from './actions.tsx'
+import { EllipsisVerticalIcon } from 'lucide-react'
+import { ActionButton, rowActions } from './actions.tsx'
 import { useDraft } from './draft.ts'
 import { MarkView, Marks } from './marks.tsx'
 import type { Session } from './session.ts'
@@ -84,6 +87,20 @@ function columnsFor({ session, id, props, events }: Props): DataColumn<Line>[] {
   })
 }
 
+function rowButtons({ session, id, events }: Props, t: ReturnType<typeof useT>, line: Line, narrow: boolean) {
+  const actions = line.actions ?? []
+  const press = (action: string) => void session.emit(id, 'action', { row: line.id, action })
+  const fold = rowActions({ label: t('plugin.row.actions', { title: words(line.cells[0]) }), actions, listens: events.includes('action'), send: press })
+  if (narrow && fold.folded)
+    return (
+      <>
+        {fold.kept}
+        <Menu align="end" trigger={<IconButton small tip={false} icon={EllipsisVerticalIcon} label={fold.folded.label} />} entries={fold.folded.entries} />
+      </>
+    )
+  return actions.map((action) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => press(action.id)} />)
+}
+
 function pagingFor({ session, id, props: { page }, events }: Props, t: ReturnType<typeof useT>) {
   if (!page) return undefined
   const listens = events.includes('page')
@@ -112,6 +129,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
     )
 
   const columns = columnsFor({ session, id, props, events })
+  const acting = props.rows.some((line) => line.actions?.length)
 
   return (
     <DataTable
@@ -122,14 +140,8 @@ export function RemoteTable({ session, id, props, events }: Props) {
       current={props.current}
       href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
       onPress={listens('press') ? (line) => void session.emit(id, 'press', line.id) : undefined}
-      actions={
-        props.rows.some((line) => line.actions?.length)
-          ? (line) =>
-              line.actions?.map((action) => (
-                <ActionButton key={action.id} action={action} listens={listens('action')} onClick={() => void session.emit(id, 'action', { row: line.id, action: action.id })} />
-              ))
-          : undefined
-      }
+      actions={acting ? (line, narrow) => rowButtons({ session, id, props, events }, t, line, narrow) : undefined}
+      narrowActions={1 + Math.max(0, ...props.rows.map((line) => line.actions?.filter((action) => action.pressed).length ?? 0))}
       selection={
         props.selectable
           ? { selected, onChange: select, allLabel: t('plugin.table.selectAll'), rowLabel: (line) => t('plugin.table.select', { name: words(line.cells[0]) }) }

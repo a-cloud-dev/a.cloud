@@ -78,11 +78,9 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
   )
 }
 
-type RowActions = { session: Session; id: number; label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
+type RowActions = { label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; listens: boolean; send: (action: string) => void }
 
-export function rowActions({ session, id, label, actions, events }: RowActions) {
-  const listens = events.includes('action')
-  const send = (action: string) => void session.emit(id, 'action', action)
+export function rowActions({ label, actions, listens, send }: RowActions) {
   const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
   const kept = actions.filter((action) => action.pressed)
   const revealed = actions.filter((action) => !action.pressed)

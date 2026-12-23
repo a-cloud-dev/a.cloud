@@ -46,6 +46,7 @@ export const dePermissions = {
   'admin.permissions.whenBelow': 'wenn die Rolle unter {role} liegt',
   'admin.permissions.rules.enable': 'Regel {name} ist an',
   'admin.permissions.rules.edit': '{name} bearbeiten',
+  'admin.permissions.rules.actions': 'Aktionen für {name}',
   'admin.permissions.rules.delete': '{name} löschen',
   'admin.permissions.rules.deleteTitle': '{name} löschen?',
   'admin.permissions.rules.deleteBody': 'Die Regel gilt sofort nicht mehr. Das lässt sich nicht rückgängig machen.',
