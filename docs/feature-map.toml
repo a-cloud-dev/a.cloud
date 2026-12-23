@@ -2964,3 +2964,14 @@ tests = ["server/resources/js/remote/host/asked.dom.test.tsx::a row is ticked an
 [feature.ui]
 route = "/apps/{plugin}"
 control = "ListItem"
+
+[[feature]]
+id = "documents.checklist-keyboard"
+area = "documents"
+title = "A reader who may tick a checklist does so with the keyboard"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/RichText/engine/clicks.dom.test.tsx::a reader who may tick has a real checkbox for the keyboard, which tells the new text"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
