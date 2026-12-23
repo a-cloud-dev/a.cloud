@@ -4,7 +4,10 @@ import { afterEach, expect, test, vi } from 'vitest'
 import View from './View'
 
 const poll = vi.hoisted(() => vi.fn())
-const installed = vi.hoisted(() => ({ apps: [] as { id: string; name: string }[] }))
+const installed = vi.hoisted(() => {
+  const apps: { id: string; name: string }[] = []
+  return { apps }
+})
 
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original()), usePoll: poll, Head: () => null, usePage: () => ({ props: { installedApps: installed.apps } }) }))
 
