@@ -17,8 +17,14 @@ pub struct ShownPage {
 #[derive(Debug)]
 pub struct ShownFile {
     pub key: String,
-    pub blob: String,
+    pub source: Source,
     pub presentation: Presentation,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    Blob(String),
+    File(i64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

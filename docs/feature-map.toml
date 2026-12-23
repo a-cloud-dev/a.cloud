@@ -1984,3 +1984,16 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Account, Files in apps"
+
+[[feature]]
+id = "plugins.files.shown"
+area = "plugins"
+title = "A page of an app shows a chosen Drive file, checked again on every request"
+status = "done"
+endpoints = ["GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}"]
+tests = [
+  "server/tests/component_http/store_drive.rs::a_page_shows_a_chosen_drive_file_to_viewers_who_may_read_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "A file shown by the page"
