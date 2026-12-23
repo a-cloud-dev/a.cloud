@@ -87,7 +87,7 @@ export const deStore = {
   'store.servers.never': 'Dieser Name führt zu dieser Cloud selbst oder zu einer anderen Adresse, die keine App nutzen darf. Die App kann sich nicht verbinden.',
   'store.servers.unresolvedTitle': 'Adresse nicht gefunden',
   'store.servers.unresolved': 'Zu diesem Namen wurde keine Adresse gefunden. Die App kann sich erst verbinden, wenn der Name irgendwohin führt.',
-  'store.servers.intro': 'Diese App verbindet sich mit euren eigenen Servern. Sie erreicht nur die Server, die du hier einträgst.',
+  'store.servers.intro': 'Diese App verbindet sich mit euren eigenen Servern und erreicht nur die, die du hier einträgst.',
   'store.servers.add': 'Server hinzufügen',
   'store.servers.addAnother': 'Weiteren Server hinzufügen',
   'store.servers.change': 'Anderen Server verwenden',
