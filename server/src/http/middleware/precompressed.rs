@@ -22,7 +22,7 @@ fn is_plain_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
 }
 
-fn accepted(request: &Request, coding: &str) -> bool {
+pub fn accepted(request: &Request, coding: &str) -> bool {
     request.header("accept-encoding").is_some_and(|value| {
         value.split(',').any(|part| {
             part.split(';')

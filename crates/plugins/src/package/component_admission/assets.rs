@@ -39,13 +39,13 @@ fn is_sound(path: &str) -> bool {
     path.len() <= MAX_PATH && path.split('/').all(is_segment) && asset_media_type(path).is_some()
 }
 
-pub(super) fn assets(files: &BTreeMap<String, Vec<u8>>) -> Result<BTreeMap<String, Vec<u8>>> {
+pub(super) fn assets(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<String>> {
     files
-        .iter()
-        .filter_map(|(path, bytes)| Some((path.strip_prefix(DIRECTORY)?, bytes)))
-        .map(|(path, bytes)| {
+        .keys()
+        .filter_map(|path| path.strip_prefix(DIRECTORY))
+        .map(|path| {
             if is_sound(path) {
-                Ok((path.to_owned(), bytes.clone()))
+                Ok(path.to_owned())
             } else {
                 Err(PluginError::InvalidPackage(format!(
                     "`assets/{path}` has a name or a type that cannot be served"

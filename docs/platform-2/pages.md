@@ -56,6 +56,21 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
 
+### Assets
+
+Everything a surface loads is a file of `assets/`; `surface.assets` is the address of that folder.
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
+| Compression | Brotli once at install, served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
+| WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
+| Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |
+| Limits | 32 MiB per asset, 128 MiB of assets, 48 MiB for everything else, 2048 files, 64 MiB compressed package | An office or PDF engine with its fonts fits; sizes are checked on the header of each entry while the package is unpacked |
+| End | Removed with the version; the blobs are swept | |
+
+The first load is bounded as before: an asset costs nothing until a surface asks for it.
+
 Limit: a surface cannot be sealed off from the network completely. Chromium sends `<link rel=prefetch>` and WebKit opens a connection for `preconnect` although the policy forbids the request. A hostile plugin with this right can therefore tell another server what is opened in it. It cannot read the a.cloud page, its cookies or storage, another plugin, or anything the page code does not hand to it. This is why the right is granted by an administrator and says so.
 
 Firefox refuses a navigation out of a surface without a new load, so the surface stays as it is.

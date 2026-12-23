@@ -1,5 +1,5 @@
 diff --git a/guide/pages.md b/guide/pages.md
-index 7c22e59..775aa70 100644
+index 7c22e59..09ac5b1 100644
 --- a/guide/pages.md
 +++ b/guide/pages.md
 @@ -217,6 +217,7 @@ definePlugin({ views: { Tasks } })
@@ -10,7 +10,7 @@ index 7c22e59..775aa70 100644
  | `Checkbox` | yes or no |
  | `Button` | a button; as wide as its words unless `stretch` |
  | `Form` | fields that are sent together |
-@@ -489,6 +490,39 @@ function Writing() {
+@@ -489,6 +490,43 @@ function Writing() {
  definePlugin({ views: { Writing } })
  ```
  
@@ -46,6 +46,10 @@ index 7c22e59..775aa70 100644
 +| `theme`, `onTheme(fn)` | dark or light and the language |
 +| `print()` | prints what the surface shows |
 +| `live.join(kind, id, handlers)` | a live channel of one subject |
++
++`surface.assets` is the address of your `assets/` folder: load wasm engines and fonts from it, for example
++`WebAssembly.instantiateStreaming(fetch(new URL('engine.wasm', surface.assets)))`. A worker script is fetched and
++started from a `blob:` address. One asset may be 32 MiB, all assets together 128 MiB.
 +
  ## Navigation
  

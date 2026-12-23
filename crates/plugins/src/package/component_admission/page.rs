@@ -47,7 +47,7 @@ pub struct SurfaceSpec {
 pub struct PackagePage {
     pub manifest: PageManifest,
     pub bundle: Vec<u8>,
-    pub assets: BTreeMap<String, Vec<u8>>,
+    pub assets: Vec<String>,
 }
 
 pub(super) fn page(files: &BTreeMap<String, Vec<u8>>) -> Result<Option<PackagePage>> {
@@ -99,9 +99,10 @@ pub(super) fn is_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
 
-fn require_scripts(manifest: &PageManifest, assets: &BTreeMap<String, Vec<u8>>) -> Result<()> {
+fn require_scripts(manifest: &PageManifest, assets: &[String]) -> Result<()> {
     let is_script = |script: &str| {
-        (script.ends_with(".js") || script.ends_with(".mjs")) && assets.contains_key(script)
+        (script.ends_with(".js") || script.ends_with(".mjs"))
+            && assets.iter().any(|path| path == script)
     };
     let is_surface =
         |(name, surface): (&String, &SurfaceSpec)| is_name(name) && is_script(&surface.script);

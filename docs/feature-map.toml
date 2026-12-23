@@ -1914,6 +1914,7 @@ tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+  "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

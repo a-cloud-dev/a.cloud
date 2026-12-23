@@ -89,3 +89,31 @@ async fn a_stored_generation_cannot_be_rewritten(db: PgPool) -> TestResult {
     }
     Ok(())
 }
+
+#[sqlx::test]
+async fn assets_leave_with_their_version_and_give_their_blobs_back(db: PgPool) -> TestResult {
+    let world = world(db)?;
+    let staged = world.stage(spec("spare")).await?;
+    sqlx::query(
+        "INSERT INTO plugin_component_assets
+         (plugin_id, digest, variant, path, media_type, blob_hash, size, br_blob_hash, br_size)
+         SELECT plugin_id, digest, 'sealed', 'engine.wasm', 'application/wasm', 'plain', 8, 'packed', 4
+         FROM plugin_component_artifacts WHERE plugin_id = 'spare'",
+    )
+    .execute(&world.db)
+    .await?;
+
+    world
+        .plugins
+        .set_component_desired_enabled(&staged.plugin, false, None)
+        .await?;
+    world
+        .plugins
+        .uninstall_component(&staged.plugin, None)
+        .await?;
+
+    let released = pending_blobs(&world).await?;
+    assert!(released.iter().any(|blob| blob == "plain"), "{released:?}");
+    assert!(released.iter().any(|blob| blob == "packed"), "{released:?}");
+    Ok(())
+}
