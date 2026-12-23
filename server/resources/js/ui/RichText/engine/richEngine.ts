@@ -8,6 +8,7 @@ import { commentPlugin, headingPos, refreshToc, tocPlugin, type CommentAnchor } 
 import { expandToggle, linkNavigation } from '../plugins/links'
 import { TriggerStore, triggerPlugin } from '../plugins/trigger'
 import type { MediaUrl } from '../schema/nodes'
+import type { History } from './keymap'
 import { TextEngine } from './TextEngine'
 
 export type RichOptions = {
@@ -20,6 +21,7 @@ export type RichOptions = {
   context: Omit<RichContext, 'readOnly' | 'lang' | 'children'> & { children?: RichContext['children'] }
   media?: MediaUrl
   plugins?: Plugin[]
+  history?: History
   onAnchor?: (id: number) => void
   onChange: () => void
   onNavigate: (href: string) => void
@@ -52,6 +54,7 @@ export function createRichEngine(options: RichOptions): RichEngine | null {
     label: options.label,
     lang,
     compact: options.compact,
+    history: options.history,
     onChange: () => {
       if (ready) options.onChange()
     },
