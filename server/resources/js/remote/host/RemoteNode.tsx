@@ -35,6 +35,7 @@ const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 const RemoteGraph = lazy(() => import('./graph.tsx'))
+const RemoteMailBody = lazy(() => import('./mail.tsx').then((module) => ({ default: module.RemoteMailBody })))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -257,6 +258,15 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return (
         <Suspense fallback={<div className="h-60 w-full" />}>
           <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
+      )
+    case 'DropArea':
+    case 'TimeField':
+      return <>{children}</>
+    case 'MailBody':
+      return (
+        <Suspense fallback={<div className="h-40 w-full" />}>
+          <RemoteMailBody plugin={session.plugin.id} message={node.props.message} />
         </Suspense>
       )
     case 'NameField':
