@@ -1,6 +1,9 @@
+use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::Result;
+
+const READABLE: &str = include_str!("../../sql/plugins/readable_entries.sql");
 
 pub const ISSUES_SCHEMA: &str = "CREATE TABLE issues (tenant text NOT NULL, id bigint NOT NULL,
         project text NOT NULL, title text NOT NULL, PRIMARY KEY (tenant, id));
@@ -112,6 +115,69 @@ pub async fn fill_issues(db: &PgPool, schema: &str) -> Result<()> {
     .execute(db)
     .await?;
     Ok(())
+}
+
+pub async fn fill_readable(db: &PgPool, plugin: &str, owner: i64, count: i32) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO plugin_resources (tenant, plugin_id, kind, resource_id, owner_id, created_at)
+         SELECT 'main', $1, 'page', 'many' || n, $2, 0 FROM generate_series(1, $3) AS n",
+    )
+    .bind(plugin)
+    .bind(owner)
+    .bind(count)
+    .execute(db)
+    .await?;
+    sqlx::query(
+        "INSERT INTO plugin_search_entries (tenant, plugin_id, entry_id, about)
+         SELECT 'main', $1, 'many' || n,
+             jsonb_build_array(jsonb_build_object('kind', 'page', 'id', 'many' || n))
+         FROM generate_series(1, $2) AS n",
+    )
+    .bind(plugin)
+    .bind(count)
+    .execute(db)
+    .await?;
+    analyze(db).await
+}
+
+pub async fn rows_touched_by_readable(db: &PgPool, user: i64) -> Result<(u64, usize)> {
+    let explained = format!("EXPLAIN (ANALYZE, FORMAT JSON) {READABLE}");
+    let plan: Value = sqlx::query_scalar(&explained)
+        .bind(user)
+        .bind(Vec::<String>::new())
+        .bind(Vec::<i64>::new())
+        .bind(None::<String>)
+        .bind(None::<String>)
+        .fetch_one(db)
+        .await?;
+    let found: Vec<i64> = sqlx::query_scalar(READABLE)
+        .bind(user)
+        .bind(Vec::<String>::new())
+        .bind(Vec::<i64>::new())
+        .bind(None::<String>)
+        .bind(None::<String>)
+        .fetch_all(db)
+        .await?;
+    Ok((touched(&plan[0]["Plan"]), found.len()))
+}
+
+fn touched(node: &Value) -> u64 {
+    let counted: f64 = [
+        "Actual Rows",
+        "Rows Removed by Filter",
+        "Rows Removed by Join Filter",
+    ]
+    .iter()
+    .filter_map(|name| node[*name].as_f64())
+    .sum();
+    let loops = node["Actual Loops"].as_f64().unwrap_or(1.0);
+    let below: u64 = node["Plans"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(touched)
+        .sum();
+    below + (counted * loops) as u64
 }
 
 pub async fn analyze(db: &PgPool) -> Result<()> {
