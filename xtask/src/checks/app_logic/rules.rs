@@ -25,7 +25,15 @@ pub struct Field {
 }
 
 #[derive(Debug, Default, Deserialize)]
+pub struct Migrations {
+    #[serde(default)]
+    pub frozen: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
 pub struct Rules {
+    #[serde(default)]
+    pub migrations: Migrations,
     #[serde(default)]
     pub general: BTreeMap<String, String>,
     #[serde(flatten)]

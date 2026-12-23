@@ -1,5 +1,113 @@
+[migrations]
+frozen = [
+  "0001_core.sql",
+  "0002_core_access.sql",
+  "0003_checksums.sql",
+  "0004_effective_rights.sql",
+  "0005_limits_and_throttle.sql",
+  "0006_properties.sql",
+  "0007_locks.sql",
+  "0008_modified_by.sql",
+  "0100_sso.sql",
+  "0101_second_factor.sql",
+  "0102_audit.sql",
+  "0103_hardening.sql",
+  "0300_team_folders.sql",
+  "0301_user_deletion.sql",
+  "0304_agents.sql",
+  "0310_office_drafts.sql",
+  "0400_calendars_and_contacts.sql",
+  "0401_calendar_changes.sql",
+  "0402_home.sql",
+  "0403_sharing_and_scheduling.sql",
+  "0500_mail.sql",
+  "0501_mail_queue.sql",
+  "0510_search_index.sql",
+  "0511_search_vectors.sql",
+  "0600_chat_rooms.sql",
+  "0601_chat_ephemeral.sql",
+  "0602_chat_devices_keys.sql",
+  "0603_chat_push_media.sql",
+  "0604_chat_login_tokens.sql",
+  "0605_chat_blocks.sql",
+  "0606_chat_openid_tokens.sql",
+  "0650_calls.sql",
+  "0651_call_chat.sql",
+  "0700_wiki.sql",
+  "0701_wiki_deferrable_pointers.sql",
+  "0702_wiki_attachments.sql",
+  "0750_projects.sql",
+  "0751_issues.sql",
+  "0752_projects_work.sql",
+  "0753_projects_reminders.sql",
+  "0754_search_triggers.sql",
+  "0755_search_mail_chat_triggers.sql",
+  "0756_project_rules.sql",
+  "0757_project_dashboards.sql",
+  "0758_chat_media_lookup.sql",
+  "0800_iam.sql",
+  "0820_background_scans.sql",
+  "0900_file_comments.sql",
+  "0901_file_activity.sql",
+  "0910_calendar_subscriptions.sql",
+  "0911_calendar_settings.sql",
+  "0912_calendar_reminders.sql",
+  "0920_wiki_space_watch.sql",
+  "0930_project_releases.sql",
+  "0931_issue_worklogs.sql",
+  "0940_mail_settings.sql",
+  "0941_mail_rules.sql",
+  "0950_chat_push_queue.sql",
+  "0951_chat_file_shares.sql",
+  "0960_editing.sql",
+  "0970_invitations.sql",
+  "0978_instance_and_profile.sql",
+  "0979_notification_preferences.sql",
+  "0990_user_preferences.sql",
+  "0991_suite_notifications.sql",
+  "0992_notification_preferences.sql",
+  "1010_mail_rates.sql",
+  "1011_mail_dkim_retired.sql",
+  "1012_mail_sts_policies.sql",
+  "1013_mail_destinations.sql",
+  "1014_editing_locks.sql",
+  "1015_perf_indexes.sql",
+  "1016_network_zones.sql",
+  "1017_plugins.sql",
+  "1018_official_plugin_registry.sql",
+  "1020_component_activation.sql",
+  "1021_unknown_component_grants.sql",
+  "1022_platform_capabilities.sql",
+  "1023_component_rights.sql",
+  "1040_store_artwork.sql",
+  "1041_component_pages.sql",
+  "1042_component_refusals.sql",
+  "1043_plugin_uploads.sql",
+  "1050_built_in_apps_are_gone.sql",
+  "1060_office_editing_is_gone.sql",
+  "1070_plugin_secrets.sql",
+  "1071_plugin_files.sql",
+  "1072_plugin_file_watch.sql",
+  "1073_plugin_open_with.sql",
+  "1074_node_previews.sql",
+  "1080_collections_port.sql",
+  "1081_collection_alarms.sql",
+  "1090_mail_port.sql",
+  "1091_chat_port.sql",
+  "1092_chat_calls.sql",
+  "1093_mail_queue_once.sql",
+  "1094_mail_pictures.sql",
+  "1095_drop_call_tickets.sql",
+  "1100_component_assets.sql",
+  "1101_live_documents.sql",
+  "1102_live_room_counters.sql",
+  "1103_live_room_guards.sql",
+  "1110_everyone_shares.sql",
+  "1111_agent_token_apps.sql",
+]
+
 [calls]
-lines = 2574
+lines = 2542
 paths = [
   "crates/api/src/calls.rs",
   "crates/core/migrations/*_call*.sql",
@@ -27,7 +135,7 @@ paths = [
 ]
 
 [chat]
-lines = 14170
+lines = 13647
 paths = [
   "crates/core/migrations/*_chat_*.sql",
   "crates/core/sql/port/chat_*",
@@ -41,7 +149,7 @@ paths = [
 ]
 
 [mail]
-lines = 20267
+lines = 19857
 paths = [
   "crates/api/src/mail*",
   "crates/core/migrations/*_mail*.sql",
@@ -67,7 +175,7 @@ paths = [
 ]
 
 [calendar]
-lines = 8546
+lines = 8295
 paths = [
   "crates/core/migrations/*_calendar*.sql",
   "crates/core/migrations/0403_sharing_and_scheduling.sql",

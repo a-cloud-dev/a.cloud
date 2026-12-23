@@ -1,4 +1,5 @@
 mod base;
+mod migrations;
 mod rules;
 #[cfg(test)]
 mod tests;
@@ -6,6 +7,7 @@ mod tests;
 use std::collections::BTreeMap;
 
 use self::base::Base;
+use self::migrations::Tables;
 use self::rules::{LIST, Rules};
 use crate::error::Result;
 use crate::repo::Repo;
@@ -65,13 +67,16 @@ fn count<'a>(
     findings: &mut Findings,
 ) -> Result<BTreeMap<&'a str, usize>> {
     let mut counted = BTreeMap::new();
+    let tables = migrations::tables(repo, rules)?;
     for root in ROOTS {
         for rel in repo.list(root, CODE)? {
             if !rules::is_counted(&rel) {
                 continue;
             }
             findings.scanned += 1;
-            if let Some(field) = rules.field_of(&rel) {
+            if migrations::is_migration(&rel) {
+                migration(repo, rules, &tables, &rel, findings)?;
+            } else if let Some(field) = rules.field_of(&rel) {
                 let text = repo.read_text_or_skip(&rel)?.unwrap_or_default();
                 *counted.entry(field).or_default() += rules::lines_without_tests(&rel, &text);
             } else if let Some(field) = rules::named_field(&rel)
@@ -82,6 +87,27 @@ fn count<'a>(
         }
     }
     Ok(counted)
+}
+
+fn migration(
+    repo: &Repo,
+    rules: &Rules,
+    tables: &Tables,
+    rel: &str,
+    findings: &mut Findings,
+) -> Result<()> {
+    if migrations::is_frozen(rules, rel) || rules.general.contains_key(rel) {
+        return Ok(());
+    }
+    let sql = repo.read(rel)?.unwrap_or_default();
+    if let Some(field) = migrations::growth(rules, tables, rel, &sql) {
+        let mut violation = unlisted(rel, field);
+        violation.fix = format!(
+            "{WHERE} A new migration for this field may only drop or hand over: DROP, DELETE, REVOKE, ALTER ... SET SCHEMA, ALTER ... OWNER."
+        );
+        findings.push(violation);
+    }
+    Ok(())
 }
 
 fn unlisted(rel: &str, field: &str) -> Violation {
@@ -117,9 +143,28 @@ fn allowed(rules: &Rules, counted: &BTreeMap<&str, usize>, findings: &mut Findin
     }
 }
 
+fn thawed(rules: &Rules, base: &Base) -> Option<String> {
+    let known = &base.rules.migrations.frozen;
+    if known.is_empty() {
+        return None;
+    }
+    let added = rules
+        .migrations
+        .frozen
+        .iter()
+        .find(|one| !known.contains(one))?;
+    let rev = &base.name;
+    Some(format!(
+        "`{added}` was added to the frozen migrations (compared with {rev})"
+    ))
+}
+
 fn ratchet(rules: &Rules, bases: &[Base], findings: &mut Findings) {
     let mut problems = BTreeMap::new();
     for base in bases {
+        if let Some(problem) = thawed(rules, base) {
+            problems.entry("migrations").or_insert(problem);
+        }
         for (name, before) in &base.rules.fields {
             let (from, rev) = (before.lines, &base.name);
             let problem = match rules.fields.get(name) {
@@ -132,7 +177,7 @@ fn ratchet(rules: &Rules, bases: &[Base], findings: &mut Findings) {
                 }
                 Some(_) => continue,
             };
-            problems.entry(name).or_insert(problem);
+            problems.entry(name.as_str()).or_insert(problem);
         }
     }
     for problem in problems.into_values() {

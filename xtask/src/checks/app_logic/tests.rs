@@ -10,7 +10,9 @@ const LIST: &str = "docs/app-logic.toml";
 
 fn list(mail: usize, calls: usize) -> String {
     format!(
-        "[mail]\nlines = {mail}\npaths = [\"crates/core/src/mail/\", \"crates/core/migrations/*_mail*\"]\n\n\
+        "[migrations]\nfrozen = [\"0001_core.sql\", \"0403_sharing_and_scheduling.sql\", \"0500_mail.sql\"]\n\n\
+         [calendar]\nlines = 0\npaths = [\"crates/core/migrations/0403_sharing_and_scheduling.sql\"]\n\n\
+         [mail]\nlines = {mail}\npaths = [\"crates/core/src/mail/\", \"crates/core/migrations/*_mail*\"]\n\n\
          [calls]\nlines = {calls}\npaths = [\"crates/core/src/mail/ring.rs\"]\n\n\
          [general]\n\"crates/platform/src/host_call.rs\" = \"calls between plugins\"\n"
     )
@@ -79,7 +81,7 @@ fn grow(dir: &TempDir, mail: usize) {
 #[test]
 fn a_field_within_its_number_passes() {
     let dir = fixture(&[
-        (LIST, &list(3, 0)),
+        (LIST, &list(2, 0)),
         ("crates/core/src/mail/a.rs", "a\nb\n"),
         ("crates/core/migrations/0500_mail.sql", "a\n"),
     ]);
@@ -204,4 +206,68 @@ fn a_removed_list_or_field_fails() {
         found.iter().any(|p| p.contains("mail left the list")),
         "{found:?}"
     );
+}
+
+fn migrated(name: &str, sql: &str) -> TempDir {
+    fixture(&[
+        (LIST, &list(0, 0)),
+        (
+            "crates/core/migrations/0001_core.sql",
+            "CREATE TABLE users (id bigint);\nCREATE TABLE agent_calls (id bigint);\n",
+        ),
+        (
+            "crates/core/migrations/0403_sharing_and_scheduling.sql",
+            "CREATE TABLE IF NOT EXISTS dav_inbox (id bigint);\n",
+        ),
+        (
+            "crates/core/migrations/0500_mail.sql",
+            "CREATE TABLE mail_messages (id bigint);\n",
+        ),
+        (&format!("crates/core/migrations/{name}"), sql),
+    ])
+}
+
+#[test]
+fn a_new_migration_may_drop_or_hand_over_a_field() {
+    let sql = "-- mail leaves; it is gone\nDROP TABLE mail_messages CASCADE;\nDELETE FROM users WHERE id IN (SELECT id FROM dav_inbox WHERE 'a;b' = 'c');\nREVOKE ALL ON mail_messages FROM acloud;\nALTER TABLE mail_messages SET SCHEMA mail;\nALTER TABLE mail.mail_messages OWNER TO mail;\n";
+    passes(&migrated("1200_mail_leaves.sql", sql));
+}
+
+#[test]
+fn a_new_migration_that_adds_to_a_field_fails() {
+    for (name, sql) in [
+        (
+            "1200_more_mail.sql",
+            "CREATE TABLE users_more (id bigint);\n",
+        ),
+        ("1200_more.sql", "CREATE TABLE chat_polls (id bigint);\n"),
+        (
+            "1200_more.sql",
+            "ALTER TABLE dav_inbox ADD COLUMN x text;\n",
+        ),
+        (
+            "1200_more.sql",
+            "DROP INDEX a;\nUPDATE mail_messages SET id = 1;\n",
+        ),
+        (
+            "1200_more.sql",
+            "ALTER TABLE mail_messages ADD x int, OWNER TO mail;\n",
+        ),
+    ] {
+        one_problem(&migrated(name, sql), "is not in the list");
+    }
+}
+
+#[test]
+fn a_general_table_that_shares_a_word_stays_general() {
+    let sql = "ALTER TABLE agent_calls ADD COLUMN x text;\nALTER TABLE users ADD COLUMN email_seen boolean;\n";
+    passes(&migrated("1200_agents.sql", sql));
+}
+
+#[test]
+fn the_frozen_migrations_only_stay_or_go() {
+    let dir = committed(2);
+    let grown = list(2, 0).replace("\"0500_mail.sql\"", "\"0500_mail.sql\", \"1200_mail.sql\"");
+    write(&dir, LIST, &grown);
+    one_problem(&dir, "was added to the frozen migrations");
 }
