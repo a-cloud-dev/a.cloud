@@ -119,7 +119,7 @@ impl From<acloud_core::Error> for ApiError {
             Error::NotFound => Self::not_found("Not found"),
             Error::Forbidden => Self::forbidden("You are not allowed to do that"),
             Error::Unauthorized => Self::forbidden("Invalid username or password"),
-            Error::Throttled => Self::limited(2000),
+            Error::Throttled | Error::Busy => Self::limited(2000),
             Error::Invalid {
                 field: "event",
                 reason,

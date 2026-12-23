@@ -20,6 +20,8 @@ pub enum Error {
     TeamFolderFull(String),
     #[error("too many attempts, retry later")]
     Throttled,
+    #[error("the server is busy, retry shortly")]
+    Busy,
     #[error("the resource is locked")]
     Locked,
     #[error("the file changed in the meantime")]
@@ -38,6 +40,10 @@ impl From<sqlx::Error> for Error {
     fn from(error: sqlx::Error) -> Self {
         match error {
             sqlx::Error::RowNotFound => Self::NotFound,
+            sqlx::Error::PoolTimedOut => {
+                tracing::warn!("no database connection was free in time");
+                Self::Busy
+            }
             sqlx::Error::Database(ref failure)
                 if matches!(failure.code().as_deref(), Some("55P03" | "57014")) =>
             {
