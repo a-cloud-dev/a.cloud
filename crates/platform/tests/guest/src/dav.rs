@@ -104,6 +104,15 @@ fn details(name: &str) -> collections::Details {
     }
 }
 
+fn additions(id: &str, all: &[&str]) -> Vec<collections::Operation> {
+    let put = |data: &&str| collections::Put {
+        key: key(id, line(data, "UID:").trim_start_matches("UID:")),
+        data: (*data).to_owned(),
+        etag: None,
+    };
+    all.iter().map(put).map(collections::Operation::Put).collect()
+}
+
 fn writing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["put", id, uid, data, etag] => apply(collections::Operation::Put(collections::Put {
@@ -120,6 +129,12 @@ fn writing(step: &[&str]) -> Option<Result<String, String>> {
             etag: (*etag).to_owned(),
             target: (*target).to_owned(),
         })),
+        ["add-all", id, all @ ..] => collections::apply(&additions(id, all))
+            .map(applied)
+            .map_err(errors!(collections)),
+        ["add-quietly", id, all @ ..] => collections::apply_quietly(&additions(id, all))
+            .map(applied)
+            .map_err(errors!(collections)),
         _ => return None,
     })
 }

@@ -118,11 +118,7 @@ impl Capabilities {
             tenant: &invocation.tenant,
             plugin: &invocation.plugin,
         };
-        if let Some(kind) = audience.unknown_kind(&self.db, about).await? {
-            return Err(CapabilityError::Invalid(format!(
-                "nobody can see `{kind}`: declare the resource"
-            )));
-        }
+        self.require_seen(invocation, about).await?;
         let seeing = audience.who_sees(&self.db, &rules, about, &asked).await?;
         Ok(seeing.into_iter().collect())
     }

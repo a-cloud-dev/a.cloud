@@ -118,11 +118,16 @@ async fn news_about_an_undeclared_kind_is_an_error_and_not_silence() {
     let env = Env::new().await;
 
     let told = env.told("wish/1", &[env.ada]).await;
+    let indexed = env
+        .as_user(env.ada, &["index", "e1", "wish/1", "A wish"])
+        .await;
 
-    assert!(
-        told.contains("nobody can see `wish`: declare the resource"),
-        "{told}"
-    );
+    for answer in [told, indexed] {
+        assert!(
+            answer.contains("nobody can see `wish`: declare the resource"),
+            "{answer}"
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

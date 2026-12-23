@@ -1,4 +1,5 @@
 mod access;
+mod additions;
 mod batch;
 pub mod ical;
 mod objects;
@@ -16,6 +17,7 @@ use crate::{Error, Result};
 
 pub use access::Access;
 pub(crate) use access::level_of;
+pub(crate) use additions::{Addition, add_in, are_new};
 pub use batch::{Action, Done, Op};
 pub(crate) use batch::{remove_in, write_in};
 pub use objects::{Change, Changes, Head, Object, Stored};
