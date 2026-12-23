@@ -96,7 +96,7 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
           <div ref={(element: HTMLElement | null) => engine.attach(element)} />
           {editable ? <TableControls engine={engine} /> : null}
         </div>
-        {editable || onComment ? <FormatBar engine={engine} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
+        {editable || onComment ? <FormatBar engine={engine} editable={editable} onLink={() => (editable ? setDialog('link') : undefined)} onComment={onComment ? comment : undefined} /> : null}
         {editable && attach ? <FilePicker ref={picker} accept={accept} onFiles={upload} /> : null}
         {editable ? <TriggerMenus engine={engine} store={triggers} actions={actions} sources={sources} feed={feed} /> : null}
         <Dialogs open={dialog} engine={engine} link={state.link} sources={sources} onClose={closeDialog} />

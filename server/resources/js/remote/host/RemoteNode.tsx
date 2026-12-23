@@ -26,12 +26,12 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
-import { Banner } from '@/ui/Banner'
+import { RemoteBanner } from './covers.tsx'
+import { RichTextPart } from './rich.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 
-const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 const RemoteGraph = lazy(() => import('./graph.tsx'))
@@ -190,6 +190,11 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             event.preventDefault()
             if (session.uploads.count() === 0) press('submit')?.()
           }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return
+            event.preventDefault()
+            event.currentTarget.requestSubmit()
+          }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
           {children}
@@ -215,9 +220,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':
       return (
-        <Suspense fallback={null}>
-          <RemoteRichText session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
+        <RichTextPart session={session} id={id} props={node.props} events={node.events} />
       )
     case 'Board':
       return <BoardPart session={session} node={node} />
@@ -228,7 +231,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Tree':
       return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
     case 'Banner':
-      return <Banner colour={node.props.colour} src={fileAddress(files, node.props.file)} alt={node.props.alt} />
+      return <RemoteBanner session={session} id={id} props={node.props} events={node.events} src={fileAddress(files, node.props.file)} />
     case 'Crumbs':
       return <RemoteCrumbs session={session} props={node.props} />
     case 'Diff':
@@ -269,6 +272,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'WhenVisible':
     case 'Hotkey':
     case 'Popover':
+    case 'DropArea':
       return (
         <RemoteExtra session={session} id={id} node={node}>
           {children}

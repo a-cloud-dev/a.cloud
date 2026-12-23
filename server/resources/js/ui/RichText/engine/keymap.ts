@@ -1,7 +1,7 @@
 import { baseKeymap, chainCommands, createParagraphNear, deleteSelection, joinBackward, liftEmptyBlock, selectNodeBackward, splitBlockAs } from 'prosemirror-commands'
 import { keymap } from 'prosemirror-keymap'
 import { undoInputRule } from 'prosemirror-inputrules'
-import type { Command, Plugin } from 'prosemirror-state'
+import { Plugin, type Command } from 'prosemirror-state'
 import { goToNextCell } from 'prosemirror-tables'
 import { history, redo, undo } from 'prosemirror-history'
 import { changeListLevel } from '../commands/lists'
@@ -50,16 +50,25 @@ const hardBreak: Command = (state, dispatch) => {
 
 export const enterCommand: Command = chainCommands(leaveEmptyListItem, createParagraphNear, liftEmptyBlock, splitAs)
 
+const sendKey = new Plugin({
+  props: {
+    handleDOMEvents: {
+      keydown: (view, event) => event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !view.state.selection.$from.parent.type.spec.code,
+    },
+  },
+})
+
 export type History = { plugins: Plugin[]; undo: Command; redo: Command }
 
 export const ownHistory = (): History => ({ plugins: [history()], undo, redo })
 
-export function editingKeymaps({ undo, redo }: History): Plugin[] {
+export function editingKeymaps({ undo, redo }: History, compact?: boolean): Plugin[] {
   return [
+    ...(compact ? [sendKey] : []),
     keymap({
       Enter: enterCommand,
       'Shift-Enter': hardBreak,
-      'Mod-Enter': insertPageBreak(),
+      ...(compact ? {} : { 'Mod-Enter': insertPageBreak() }),
       'Mod-b': toggle('bold'),
       'Mod-i': toggle('italic'),
       'Mod-z': chainCommands(undoInputRule, undo),

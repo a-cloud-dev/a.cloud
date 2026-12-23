@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { SuggestMenu } from '../../SuggestMenu'
 import type { Rect } from '../../Popover'
 import { useLoadOnChange } from '../../hooks/useLoadOnChange'
+import { insertMention, insertPageLink } from '../blocks/blocks'
 import { insertText } from '../commands/insert'
 import { toggleList } from '../commands/lists'
 import { toggle } from '../commands/marks'
@@ -9,13 +10,14 @@ import { HEADING_1, HEADING_2, setStyle } from '../commands/styles'
 import type { TextEngine } from '../engine/TextEngine'
 import { triggerKey, triggerOf } from './triggers'
 
-type Pick = { id: string; label: string; text: string }
+type Pick = { id: string; label: string; text: string; userId?: number; href?: string }
 
 export type Source = {
   commandLabels: Record<'h1' | 'h2' | 'bullets' | 'numbers' | 'checks' | 'bold' | 'mention' | 'issue', string>
   list: string
   people: (query: string) => Promise<readonly Pick[]>
   issues: (query: string) => Promise<readonly Pick[]>
+  pages?: (query: string) => Promise<readonly Pick[]>
 }
 
 type Command = { id: keyof Source['commandLabels']; run: (engine: TextEngine) => void }
@@ -46,8 +48,8 @@ export function Suggestions({ engine, source, children }: { engine: TextEngine; 
   useLoadOnChange(key, () => {
     const current = triggerOf(engine.getState())
     if (!current || current.char === '/') return
-    const load = current.char === '@' ? source.people : source.issues
-    void load(current.query).then((items) => setBox((state) => ({ ...state, loaded: { key, items } })))
+    const load = current.char === '@' ? source.people : current.char === '#' ? source.issues : source.pages
+    void load?.(current.query).then((items) => setBox((state) => ({ ...state, loaded: { key, items } })))
   })
   const commands: readonly Pick[] = COMMANDS.filter((c) => source.commandLabels[c.id].toLowerCase().includes((trigger?.query ?? '').toLowerCase())).map((c) => ({ id: c.id, label: source.commandLabels[c.id], text: '' }))
   const items: readonly Pick[] = !trigger ? [] : trigger.char === '/' ? commands : loaded.key === key ? loaded.items : []
@@ -56,13 +58,17 @@ export function Suggestions({ engine, source, children }: { engine: TextEngine; 
     const item = items[index]
     if (!item || !trigger) return
     const end = engine.getState().selection.from
-    const start = end - trigger.query.length - 1
+    const start = end - trigger.query.length - trigger.char.length
     engine.exec((state, dispatch) => {
       dispatch?.(state.tr.delete(start, end))
       return true
     })
     const command = COMMANDS.find((c) => c.id === item.id)
     if (trigger.char === '/' && command) command.run(engine)
+    else if (item.userId !== undefined) {
+      engine.exec(insertMention(item.userId, item.text || item.label, { from: start, to: start }))
+      engine.exec(insertText(' '))
+    } else if (item.href !== undefined) engine.exec(insertPageLink(item.href, item.label, { from: start, to: start }))
     else engine.exec(insertText(`${item.text} `))
   }
   return (

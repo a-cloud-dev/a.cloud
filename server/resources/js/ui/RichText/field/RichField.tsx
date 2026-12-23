@@ -55,13 +55,13 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
   const empty = value === null || isBlank(value)
   if (empty) {
     return readOnly ? null : (
-      <RowButton onClick={onEdit} className="cursor-text px-3 py-2 text-sm text-muted-foreground">
+      <RowButton onClick={onEdit} className="min-h-16 cursor-text items-start rounded-md border border-input bg-background px-3 py-2 text-base text-subtle hover:bg-background">
         {labels.placeholder}
       </RowButton>
     )
   }
   return (
-    <div onClick={readOnly ? undefined : onEdit} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
+    <div onClick={readOnly ? undefined : (event) => (event.target instanceof Element && event.target.closest('a') ? undefined : onEdit())} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
       <Surface engine={engine} />
     </div>
   )
@@ -102,7 +102,10 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
       className="relative bg-background"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onDone()
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save()
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault()
+          void save()
+        }
       }}
     >
       <CompactToolbar engine={engine} labels={labels} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />

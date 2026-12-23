@@ -1,7 +1,8 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { showDragLabel } from './hooks/dnd'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
-import { dropMove, rowsOf, stepMove, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
+import { holdStill, useTouchCarry } from './hooks/useTouchCarry'
+import { dropMove, rowsOf, stepMove, zoneAt, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
 import { TreeItem, type SortableTreeLabels } from './tree/TreeItem'
 
 export type { SortableTreeLabels, TreeMove, TreeNode }
@@ -82,8 +83,23 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
     move(dropMove(nodes, drag.key, node, zone))
     setDrag(null)
   }
+  const carried = useTouchCarry({
+    lift: (key) => setDrag({ key, over: null }),
+    over: (spot) => {
+      const node = spot && rows.find((row) => row.node.key === spot.key)?.node
+      if (!drag || !node) return
+      const zone = zoneAt(spot.offset, spot.height)
+      setDrag({ key: drag.key, over: dropMove(nodes, drag.key, node, zone) ? { key: node.key, zone } : null })
+    },
+    drop: () => {
+      const node = rows.find((row) => row.node.key === drag?.over?.key)?.node
+      if (drag?.over && node) move(dropMove(nodes, drag.key, node, drag.over.zone))
+      setDrag(null)
+    },
+    cancel: () => setDrag(null),
+  })
   return (
-    <div role="tree" aria-label={labels.tree} aria-description={onMove ? labels.moveKeys : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
+    <div ref={holdStill} data-carrying={drag ? '' : undefined} role="tree" aria-label={labels.tree} aria-description={onMove ? labels.moveKeys : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
       {rows.map((row) => (
         <TreeItem
           key={row.node.key}
@@ -101,7 +117,9 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
           onLoad={onLoad}
           onAdd={onAdd}
           menu={menu?.(row.node, row.node.key === reachable)}
-          onDragStart={start}
+          lifted={drag?.key === row.node.key}
+          touch={onMove ? carried.touch(row.node.key) : undefined}
+          onDragStart={(event, node) => (carried.isCarrying() ? event.preventDefault() : start(event, node))}
           onDragOver={hover}
           onDragLeave={() => setDrag(drag && { key: drag.key, over: null })}
           onDrop={drop}
