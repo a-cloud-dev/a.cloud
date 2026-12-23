@@ -43,6 +43,7 @@ export const enCore = {
   'plugin.upload.refused': 'Not a file that belongs here',
   'plugin.table.selectAll': 'Select all rows',
   'plugin.table.select': 'Select {name}',
+  'plugin.table.actions': 'Actions',
   'plugin.table.range': '{from}–{to} of {total}',
   'plugin.table.previous': 'Previous page',
   'plugin.table.next': 'Next page',

@@ -88,6 +88,11 @@ fn smaller(media_type: &str, bytes: &[u8]) -> Option<Vec<u8>> {
     if is_compressed_already || bytes.len() < WORTH_COMPRESSING {
         return None;
     }
+    let compressed = brotli_of(bytes).ok()?;
+    (compressed.len() < bytes.len() / 10 * 9).then_some(compressed)
+}
+
+pub(crate) fn brotli_of(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
     let settings = brotli::enc::BrotliEncoderParams {
         quality: BROTLI_QUALITY,
         lgwin: BROTLI_WINDOW,
@@ -96,8 +101,8 @@ fn smaller(media_type: &str, bytes: &[u8]) -> Option<Vec<u8>> {
     };
     let mut compressed = Vec::new();
     let mut input = bytes;
-    brotli::BrotliCompress(&mut input, &mut compressed, &settings).ok()?;
-    (compressed.len() < bytes.len() / 10 * 9).then_some(compressed)
+    brotli::BrotliCompress(&mut input, &mut compressed, &settings)?;
+    Ok(compressed)
 }
 
 fn served(media_type: &str, bytes: &[u8]) -> Bytes {

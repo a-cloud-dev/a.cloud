@@ -1889,6 +1889,9 @@ title = "Pages of apps show tables with sorting, choosing, paging and a thousand
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
+  "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
+  "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
   "server/resources/js/remote/host/header.dom.test.tsx::actions stand at the right edge, behind everything the shell says itself",
   "server/resources/js/remote/host/tables.dom.test.tsx::on a narrow screen the actions of a row are one button with a menu, a set one stays beside it",
   "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
