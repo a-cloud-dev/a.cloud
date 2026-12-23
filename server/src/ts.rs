@@ -1,16 +1,17 @@
 use std::path::Path;
 
 use acloud_api::{
-    AdminUser, AgentCallView, AgentFolderOption, AgentTokenView, ApiError, AppTokenView,
-    ChangePasswordRequest, CreateAgentTokenRequest, CreateAppTokenRequest, CreateFolderRequest,
-    CreateGroupRequest, CreateShareRequest, CreateTeamFolderRequest, CreateUserRequest,
-    CreatedAgentToken, CreatedAppToken, Crumb, DeleteUserRequest, DeletedAccountView, DeletionMode,
-    DeletionPlanView, EntryPage, FileActivity, FileComment, FileEntry, FileList, FileVersion,
-    FilesHome, FolderView, GroupView, LoginFlowView, LoginRequest, Me, NewFileComment,
-    NewShareGrantee, PasswordUpdate, Person, PublicPasswordRequest, PublicShare, RelocateRequest,
-    ResetPasswordRequest, Role, SetMembersRequest, SetTeamGroupRequest, SetupRequest, SetupState,
-    ShareGrantee, ShareTargets, ShareView, StarRequest, SystemStats, TeamFolderView, TeamGroupView,
-    TeamRole, UpdateShareRequest, UpdateTeamFolderRequest, UpdateUserRequest, Usage,
+    AdminUser, AgentAppChoice, AgentAppInput, AgentAppOption, AgentCallView, AgentFolderOption,
+    AgentTokenView, ApiError, AppTokenView, ChangePasswordRequest, CreateAgentTokenRequest,
+    CreateAppTokenRequest, CreateFolderRequest, CreateGroupRequest, CreateShareRequest,
+    CreateTeamFolderRequest, CreateUserRequest, CreatedAgentToken, CreatedAppToken, Crumb,
+    DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, EntryPage, FileActivity,
+    FileComment, FileEntry, FileList, FileVersion, FilesHome, FolderView, GroupView, LoginFlowView,
+    LoginRequest, Me, NewFileComment, NewShareGrantee, PasswordUpdate, Person,
+    PublicPasswordRequest, PublicShare, RelocateRequest, ResetPasswordRequest, Role,
+    SetMembersRequest, SetTeamGroupRequest, SetupRequest, SetupState, ShareGrantee, ShareTargets,
+    ShareView, StarRequest, SystemStats, TeamFolderView, TeamGroupView, TeamRole,
+    UpdateShareRequest, UpdateTeamFolderRequest, UpdateUserRequest, Usage,
 };
 use ts_rs::{Config, ExportError, TS};
 
@@ -60,11 +61,6 @@ pub fn export_api_types(directory: &Path) -> Result<(), ExportError> {
     CreatedAppToken::export_all(&config)?;
     LoginFlowView::export_all(&config)?;
     SystemStats::export_all(&config)?;
-    AgentFolderOption::export_all(&config)?;
-    AgentTokenView::export_all(&config)?;
-    AgentCallView::export_all(&config)?;
-    CreateAgentTokenRequest::export_all(&config)?;
-    CreatedAgentToken::export_all(&config)?;
     DeletionPlanView::export_all(&config)?;
     DeletionMode::export_all(&config)?;
     DeleteUserRequest::export_all(&config)?;
@@ -76,7 +72,21 @@ pub fn export_api_types(directory: &Path) -> Result<(), ExportError> {
     UpdateTeamFolderRequest::export_all(&config)?;
     SetTeamGroupRequest::export_all(&config)?;
     ApiError::export_all(&config)?;
+    export_agent_types(&config)?;
     export_service_types(&config)
+}
+
+fn export_agent_types(config: &Config) -> Result<(), ExportError> {
+    AgentAppChoice::export_all(config)?;
+    AgentAppInput::export_all(config)?;
+    AgentAppOption::export_all(config)?;
+    AgentFolderOption::export_all(config)?;
+    AgentTokenView::export_all(config)?;
+    AgentCallView::export_all(config)?;
+    CreateAgentTokenRequest::export_all(config)?;
+    CreatedAgentToken::export_all(config)?;
+
+    Ok(())
 }
 
 fn export_service_types(config: &Config) -> Result<(), ExportError> {

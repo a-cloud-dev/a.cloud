@@ -2480,6 +2480,40 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "platform.read-only-calls"
+area = "platform"
+title = "A call that only reads is refused every change by the host"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_sees_everything_the_caller_sees",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_changes_nothing_in_the_store",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_has_no_effect_elsewhere",
+  "crates/platform/tests/suite/outbound.rs::a_call_that_only_reads_may_still_fetch",
+  "crates/platform/src/reading/tests.rs::every_platform_function_is_named_as_reading_or_changing",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission: Offer tools to assistants"
+
+[[feature]]
+id = "agents.app-tools"
+area = "agents"
+title = "An agent token uses the tools of the apps its owner chose, app by app"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
+  "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",
+  "server/tests/component_http/tools.rs::withdrawing_the_permission_or_the_app_works_at_the_next_call",
+  "server/tests/component_http/tools.rs::the_agents_page_offers_each_app_and_keeps_the_choice",
+  "crates/core/tests/it/agents.rs::apps_are_chosen_one_by_one_and_none_is_chosen_at_first",
+]
+[feature.ui]
+route = "/account/agents"
+control = "Apps it may use: May read, May also change"
+
+[[feature]]
 id = "plugins.files.autosave"
 area = "plugins"
 title = "Autosaves of an app replace one running version of the person, so versions stay readable"
