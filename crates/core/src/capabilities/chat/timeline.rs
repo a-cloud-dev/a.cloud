@@ -7,6 +7,7 @@ const AFTER: &str = include_str!("../../../sql/port/chat_timeline_after.sql");
 const THREAD_BEFORE: &str = include_str!("../../../sql/port/chat_thread_before.sql");
 const THREAD_AFTER: &str = include_str!("../../../sql/port/chat_thread_after.sql");
 const SEARCH: &str = include_str!("../../../sql/port/chat_search.sql");
+const SEARCH_RECENT: &str = include_str!("../../../sql/port/chat_search_recent.sql");
 const MOST_EVENTS: u32 = 100;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -166,14 +167,12 @@ impl Capabilities {
             .replace('%', "\\%")
             .replace('_', "\\_");
         let limit = i64::from(limit.clamp(1, MOST_EVENTS));
-        let mut ids: Vec<String> = sqlx::query_scalar(SEARCH)
-            .bind(user)
-            .bind(format!("%{pattern}%"))
-            .bind(room)
-            .bind(after.map(cursor).transpose()?.unwrap_or(i64::MAX))
-            .bind(limit + 1)
-            .fetch_all(&self.db)
-            .await?;
+        let before = after.map(cursor).transpose()?.unwrap_or(i64::MAX);
+        let wanted = (format!("%{pattern}%"), room, before, limit + 1);
+        let mut ids = self.matching(SEARCH_RECENT, user, &wanted).await?;
+        if ids.len() <= usize::try_from(limit).unwrap_or(0) {
+            ids = self.matching(SEARCH, user, &wanted).await?;
+        }
         let has_more = ids.len() > usize::try_from(limit).unwrap_or(0);
         ids.truncate(usize::try_from(limit).unwrap_or(0));
         let events = self.assembled(chat, user, &ids).await?;
@@ -185,5 +184,22 @@ impl Capabilities {
             previous: None,
             next,
         })
+    }
+
+    async fn matching(
+        &self,
+        query: &'static str,
+        user: i64,
+        (pattern, room, before, limit): &(String, Option<&str>, i64, i64),
+    ) -> CapabilityResult<Vec<String>> {
+        let found = sqlx::query_scalar(query)
+            .bind(user)
+            .bind(pattern)
+            .bind(room)
+            .bind(before)
+            .bind(limit)
+            .fetch_all(&self.db)
+            .await?;
+        Ok(found)
     }
 }

@@ -79,9 +79,11 @@ pub async fn store(
         return Err(laravel::abort(403).into());
     }
     let address = matrix
-        .address(user.username.clone())
+        .addresses(vec![user.username.clone()])
         .await
-        .map_err(|error| laravel::Error::new(500, error))?;
+        .map_err(|error| laravel::Error::new(500, error))?
+        .pop()
+        .ok_or_else(|| laravel::abort(404))?;
     let device = format!(
         "{CALL_DEVICE}{}",
         random_token(DEVICE_SUFFIX).to_uppercase()

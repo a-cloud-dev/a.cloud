@@ -42,9 +42,10 @@ impl Submission {
         if !owns.map_err(|_| "failed")? {
             return Err("not-your-address");
         }
-        if !self
-            .within_limits(message.user_id, message.recipients.len())
-            .await
+        if message.attempts == 1
+            && !self
+                .within_limits(message.user_id, message.recipients.len())
+                .await
         {
             return Err("throttled");
         }
@@ -53,6 +54,7 @@ impl Submission {
             from: &message.envelope_from,
             message_id: &message.message_id,
             recipients: &recipients,
+            outbox: Some(message.id),
         };
         let routed = self
             .route(message.user_id, &envelope, &message.delivered)
@@ -70,9 +72,10 @@ impl Submission {
             let sent = self.mailbox(message.user_id, Role::Sent).await.ok();
             if let Some(sent) = sent {
                 let raw = Bytes::from(message.stored.clone());
+                let key = format!("outbox:{}", message.id);
                 self.cloud
                     .mail
-                    .append(message.user_id, sent, raw, options(Flags::seen()))
+                    .append_once(message.user_id, sent, raw, (options(Flags::seen()), &key))
                     .await?;
             }
             if let Some(draft) = message.draft_message {

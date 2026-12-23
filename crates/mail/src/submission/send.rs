@@ -99,6 +99,7 @@ impl Submission {
             from: &outgoing.from.address,
             message_id: &outgoing.message_id,
             recipients: &addresses,
+            outbox: None,
         };
         let routed = self.route(user_id, &envelope, &delivered).await?;
         let failed = routed.refused;

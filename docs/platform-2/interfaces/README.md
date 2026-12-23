@@ -73,7 +73,7 @@ Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. T
 - All three act only for the signed in person. A call without a person is `denied`.
 - `message.html` is the untrusted source of the sender. No component draws HTML, so a plugin shows `text`, which the core derives from the HTML when a message has no text version. It must never put `html` into anything that interprets it. Showing formatted mail needs a component of the core that sanitizes and draws it in a sealed frame; it does not exist yet, and with it remote pictures with consent.
 - Bodies are at most 200 KiB each and 600 KiB per call, `is-truncated` says so. Attachments and the whole message are read as blobs.
-- `send` stores a draft and waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year). `cancel` leaves the draft. The core sends within two seconds after the time, files the message as sent and removes the draft. The same `key` answers with the first submission.
+- `send` stores a draft and waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year). `cancel` leaves the draft. The core sends within two seconds after the time, files the message as sent and removes the draft. The same `key` answers with the first submission. A send that is cut off and repeated finds its queue entry, its local delivery and its sent copy again.
 - `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
 - `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
 - Labels are IMAP keywords: lower case, without spaces.
@@ -86,7 +86,7 @@ Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`
 - A plugin has no keys. Encrypted events have `is-encrypted` and no `content`, and `send` and `edit` in an encrypted room are a `conflict`. A room a plugin creates is not encrypted unless the server requires it.
 - `read` without a `thread` is the main timeline: messages and room changes, without thread answers, edits and reactions. Those are folded into their event (`content` is the newest edit, `replies`, `reactions`).
 - `content` is the Matrix event content as JSON. `formatted_body` in it is untrusted HTML: show `body`.
-- `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
+- `find` looks at the newest 20000 events first and searches everything only when that does not fill the page. `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
 - Files: a message with `file` content takes a blob of at most 20 MiB, `open-media` returns a blob for the `mxc` address of an event the person can see.
 - The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
 - Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.

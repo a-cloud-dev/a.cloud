@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use serde_json::{Map, Value, json};
 
 use super::{ChatAction, ChatPort};
@@ -87,15 +89,31 @@ impl Capabilities {
         chat: &ChatPort,
         person: &str,
     ) -> CapabilityResult<(i64, String)> {
-        let id: i64 = person.parse().map_err(|_| CapabilityError::NotFound)?;
-        let username = chat
-            .store
-            .usernames(&[id])
+        self.addresses_of(chat, &[person.to_owned()])
             .await?
             .pop()
-            .ok_or(CapabilityError::NotFound)?
-            .1;
-        Ok((id, chat.server()?.address(username).await?))
+            .ok_or(CapabilityError::NotFound)
+    }
+
+    pub(super) async fn addresses_of(
+        &self,
+        chat: &ChatPort,
+        people: &[String],
+    ) -> CapabilityResult<Vec<(i64, String)>> {
+        let ids = people
+            .iter()
+            .map(|person| person.parse::<i64>())
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| CapabilityError::NotFound)?;
+        let usernames: HashMap<i64, String> =
+            chat.store.usernames(&ids).await?.into_iter().collect();
+        let wanted = ids
+            .iter()
+            .map(|id| usernames.get(id).cloned())
+            .collect::<Option<Vec<_>>>()
+            .ok_or(CapabilityError::NotFound)?;
+        let addresses = chat.server()?.addresses(wanted).await?;
+        Ok(ids.into_iter().zip(addresses).collect())
     }
 
     async fn body_of(
@@ -145,10 +163,8 @@ impl Capabilities {
         if people.len() > MOST_MENTIONS {
             return Err(CapabilityError::Limit("at most 50 mentions".into()));
         }
-        let mut addresses = Vec::new();
-        for person in people {
-            addresses.push(self.address_of(chat, person).await?.1);
-        }
+        let found = self.addresses_of(chat, people).await?;
+        let addresses: Vec<String> = found.into_iter().map(|(_, address)| address).collect();
         Ok(json!({ "user_ids": addresses }))
     }
 

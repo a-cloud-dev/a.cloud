@@ -1936,6 +1936,7 @@ title = "A plugin works with the mail of the signed in person: threads, drafts, 
 status = "done"
 endpoints = []
 tests = [
+  "crates/mail/tests/outbox.rs::a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy",
   "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
   "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
   "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
@@ -1954,6 +1955,8 @@ title = "A plugin works with the Matrix rooms of the signed in person: list, rea
 status = "done"
 endpoints = []
 tests = [
+  "crates/matrix/tests/matrix_it/port.rs::a_room_reservation_left_by_a_crash_is_taken_over_after_a_minute",
+  "crates/matrix/tests/matrix_it/port.rs::mentions_and_invitations_name_each_person_and_refuse_a_stranger",
   "crates/platform/tests/suite/chat.rs::a_room_is_listed_opened_read_searched_marked_and_reported_as_changed",
   "crates/platform/tests/suite/chat.rs::a_room_of_others_stays_closed_and_writing_needs_the_chat_server",
   "crates/matrix/tests/matrix_it/port.rs::messages_are_sent_once_edited_answered_reacted_to_and_redacted",

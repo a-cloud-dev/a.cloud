@@ -4,6 +4,7 @@ use acloud_core::capabilities::{
     BlobUpload, CallBlobs, Capabilities, CapabilityError, ChatContent, ChatMembershipChange,
     ChatMessage, ChatNotify, ChatPosition, ChatSettings, Invocation, Principal,
 };
+use acloud_core::testing::reserve_room_key;
 use acloud_matrix::Matrix;
 use sqlx::PgPool;
 
@@ -233,4 +234,48 @@ async fn a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text(db: PgP
         .chat_send(&ann, &[words(&encrypted, "hi", "x")], &call)
         .await;
     assert!(matches!(refused, Err(CapabilityError::Conflict(_))));
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_room_reservation_left_by_a_crash_is_taken_over_after_a_minute(db: PgPool) {
+    let port = port(db).await;
+    let chat = &port.capabilities;
+    let db = &port.harness.cloud.db;
+    reserve_room_key(db, port.ann, "chat:lost", 120)
+        .await
+        .unwrap();
+    reserve_room_key(db, port.ann, "chat:busy", 5)
+        .await
+        .unwrap();
+    let ann = of(port.ann);
+
+    let taken = chat.chat_create(&ann, "Team", &[], false, "lost").await;
+    let busy = chat.chat_create(&ann, "Team", &[], false, "busy").await;
+
+    assert!(taken.is_ok(), "{taken:?}");
+    assert!(matches!(busy, Err(CapabilityError::Conflict(_))));
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn mentions_and_invitations_name_each_person_and_refuse_a_stranger(db: PgPool) {
+    let port = port(db).await;
+    let room = port.team().await;
+    let chat = &port.capabilities;
+    let (ben, cleo) = (port.ben.to_string(), port.cleo.to_string());
+    let mut hello = words(&room, "Hello both", "m");
+    hello.mentions = vec![cleo.clone(), ben.clone()];
+    let sent = port.say(port.ann, hello).await;
+
+    let shown = chat.chat_events(&of(port.ben), &[sent]).await.unwrap();
+    let content: serde_json::Value =
+        serde_json::from_str(shown[0].content.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        content["m.mentions"]["user_ids"],
+        serde_json::json!(["@cleo:chat.example", "@ben:chat.example"])
+    );
+    let strangers = [cleo, "999999".to_owned()];
+    let refused = chat
+        .chat_create(&of(port.ann), "Three", &strangers, false, "three")
+        .await;
+    assert_eq!(refused, Err(CapabilityError::NotFound));
 }

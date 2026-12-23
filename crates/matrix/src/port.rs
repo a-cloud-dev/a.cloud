@@ -173,10 +173,13 @@ impl ChatServer for Matrix {
         Box::pin(async move { self.performed(user_id, action).await.map_err(refused) })
     }
 
-    fn address(&self, username: String) -> Addressed<'_> {
+    fn addresses(&self, usernames: Vec<String>) -> Addressed<'_> {
         Box::pin(async move {
             let server = self.server_name().await.map_err(refused)?;
-            Ok(ids::mxid(&ids::localpart_of(&username), &server))
+            Ok(usernames
+                .iter()
+                .map(|username| ids::mxid(&ids::localpart_of(username), &server))
+                .collect())
         })
     }
 

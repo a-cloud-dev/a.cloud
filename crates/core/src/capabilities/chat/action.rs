@@ -69,12 +69,12 @@ pub struct ChatDone(pub String);
 
 pub type Performed<'a> = Pin<Box<dyn Future<Output = CapabilityResult<ChatDone>> + Send + 'a>>;
 
-pub type Addressed<'a> = Pin<Box<dyn Future<Output = CapabilityResult<String>> + Send + 'a>>;
+pub type Addressed<'a> = Pin<Box<dyn Future<Output = CapabilityResult<Vec<String>>> + Send + 'a>>;
 
 pub trait ChatServer: Send + Sync {
     fn perform(&self, user_id: i64, action: ChatAction) -> Performed<'_>;
 
-    fn address(&self, username: String) -> Addressed<'_>;
+    fn addresses(&self, usernames: Vec<String>) -> Addressed<'_>;
 
     fn typing_in(&self, room: &str) -> Vec<String>;
 }

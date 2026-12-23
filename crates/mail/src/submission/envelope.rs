@@ -8,6 +8,7 @@ pub(super) struct Envelope<'a> {
     pub from: &'a str,
     pub message_id: &'a str,
     pub recipients: &'a [&'a str],
+    pub outbox: Option<i64>,
 }
 
 #[derive(Default)]
@@ -102,13 +103,16 @@ impl Submission {
         };
         self.cloud
             .mail
-            .enqueue(NewQueued {
-                user_id: Some(user_id),
-                envelope_from: envelope.from.to_owned(),
-                recipients: remotes,
-                raw: Bytes::from(signed),
-                dsn_needed: true,
-            })
+            .enqueue_once(
+                envelope.outbox,
+                NewQueued {
+                    user_id: Some(user_id),
+                    envelope_from: envelope.from.to_owned(),
+                    recipients: remotes,
+                    raw: Bytes::from(signed),
+                    dsn_needed: true,
+                },
+            )
             .await
             .map_err(|_| SendError::Failed)
     }

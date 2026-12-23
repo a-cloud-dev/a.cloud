@@ -6,7 +6,9 @@ use acloud_core::capabilities::{
     CallBlobs, Capabilities, Invocation, MailAddressee, MailDraft, Principal, SendRequest,
 };
 use acloud_core::mail::{AddressKind, Query};
-use acloud_core::testing::create_database;
+use acloud_core::testing::{
+    TestDatabase, create_database, refuse_outbox_finish, restart_after_refused_finish,
+};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
 use acloud_mail::submission::Submission;
@@ -31,6 +33,17 @@ async fn person(cloud: &Cloud, domain: i64, name: &str) -> i64 {
         .await
         .unwrap();
     id
+}
+
+fn invocation(user: i64) -> Invocation {
+    Invocation {
+        scope: "main".into(),
+        generation: 1,
+        tenant: "main".into(),
+        plugin: "mail".into(),
+        digest: "test".into(),
+        principal: Principal::User(user),
+    }
 }
 
 async fn count(cloud: &Cloud, user: i64, mailbox: &str) -> usize {
@@ -62,19 +75,24 @@ fn to_ben_in_blind_copy() -> SendRequest {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts() {
+async fn open(dir: &std::path::Path) -> (TestDatabase, Cloud) {
     let database = create_database(&std::env::var("DATABASE_URL").unwrap())
         .await
         .unwrap();
-    let dir = tempfile::tempdir().unwrap();
     let cloud = Cloud::open(&CloudConfig {
         database_url: database.url.clone(),
-        data: dir.path().to_path_buf(),
+        data: dir.to_path_buf(),
         max_connections: 5,
     })
     .await
     .unwrap();
+    (database, cloud)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_database, cloud) = open(dir.path()).await;
     let domain = cloud.mail.add_domain("example.test").await.unwrap().id;
     let (ann, ben) = (
         person(&cloud, domain, "ann").await,
@@ -83,14 +101,7 @@ async fn a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts() {
     let capabilities = Capabilities::new(cloud.db.clone())
         .with_blobs(cloud.blobs.clone())
         .with_mail(cloud.mail.clone());
-    let invocation = Invocation {
-        scope: "main".into(),
-        generation: 1,
-        tenant: "main".into(),
-        plugin: "mail".into(),
-        digest: "test".into(),
-        principal: Principal::User(ann),
-    };
+    let invocation = invocation(ann);
     let request = to_ben_in_blind_copy();
     capabilities
         .send_mail(&invocation, &request, &CallBlobs::default())
@@ -112,4 +123,42 @@ async fn a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts() {
         .unwrap();
     assert_eq!(sent[0].state, "sent");
     assert_eq!(sent[0].statuses, ["delivered"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy() {
+    let dir = tempfile::tempdir().unwrap();
+    let (_database, cloud) = open(dir.path()).await;
+    let domain = cloud.mail.add_domain("example.test").await.unwrap().id;
+    let (ann, ben) = (
+        person(&cloud, domain, "ann").await,
+        person(&cloud, domain, "ben").await,
+    );
+    let capabilities = Capabilities::new(cloud.db.clone())
+        .with_blobs(cloud.blobs.clone())
+        .with_mail(cloud.mail.clone());
+    let mut request = to_ben_in_blind_copy();
+    request.draft.to = vec![MailAddressee {
+        name: String::new(),
+        address: "cleo@elsewhere.test".into(),
+    }];
+    capabilities
+        .send_mail(&invocation(ann), &request, &CallBlobs::default())
+        .await
+        .unwrap();
+    let submission = Submission::new(cloud.clone(), "example.test", Arc::new(|_| None), 10, 10);
+
+    refuse_outbox_finish(&cloud.db).await.unwrap();
+    assert!(submission.send_due().await.is_err());
+    restart_after_refused_finish(&cloud.db).await.unwrap();
+    assert_eq!(submission.send_due().await.unwrap(), 1);
+
+    assert_eq!(cloud.mail.claim_due(10).await.unwrap().len(), 1);
+    assert_eq!(count(&cloud, ben, "INBOX").await, 1);
+    assert_eq!(count(&cloud, ann, "Sent").await, 1);
+    let sent = capabilities
+        .mail_submissions(&invocation(ann), &[])
+        .await
+        .unwrap();
+    assert_eq!(sent[0].state, "sent");
 }

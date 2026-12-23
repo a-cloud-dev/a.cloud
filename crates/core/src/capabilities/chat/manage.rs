@@ -6,7 +6,9 @@ use crate::secret::unix_now;
 
 const DIRECT: &str = include_str!("../../../sql/port/chat_direct.sql");
 const RESERVE: &str = "INSERT INTO chat_port_keys (user_id, key, created_at) VALUES ($1, $2, $3)
-    ON CONFLICT (user_id, key) DO NOTHING";
+    ON CONFLICT (user_id, key) DO UPDATE SET created_at = excluded.created_at
+    WHERE chat_port_keys.room_id IS NULL
+        AND chat_port_keys.created_at < excluded.created_at - 60";
 const RESERVED: &str = "SELECT room_id FROM chat_port_keys WHERE user_id = $1 AND key = $2";
 const FILL: &str = "UPDATE chat_port_keys SET room_id = $3 WHERE user_id = $1 AND key = $2";
 const RELEASE: &str = "DELETE FROM chat_port_keys WHERE user_id = $1 AND key = $2";
@@ -55,14 +57,8 @@ impl Capabilities {
         if people.len() > MOST_PEOPLE {
             return Err(CapabilityError::Limit("at most 50 people at once".into()));
         }
-        let mut found = Vec::new();
-        for person in people {
-            let (id, address) = self.address_of(chat, person).await?;
-            if id != user {
-                found.push((id, address));
-            }
-        }
-        Ok(found)
+        let found = self.addresses_of(chat, people).await?;
+        Ok(found.into_iter().filter(|(id, _)| *id != user).collect())
     }
 
     async fn create_once(
