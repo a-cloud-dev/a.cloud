@@ -1,10 +1,19 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashSet,
+    net::IpAddr,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use acloud_runtime::*;
 use async_trait::async_trait;
 use tokio::{
     io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader},
     net::TcpStream,
+    sync::Semaphore,
 };
 use tokio_rustls::{
     TlsConnector,
@@ -18,12 +27,23 @@ use crate::world::World;
 
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
-pub struct TestSteps;
+pub struct TestHost {
+    pub gone: Mutex<HashSet<i64>>,
+    pub is_closed_house: AtomicBool,
+    pub sign_ins: Semaphore,
+}
 
 #[async_trait]
-impl StepRunner for TestSteps {
-    async fn step(&self, name: &str, input: Vec<u8>) -> std::result::Result<Vec<u8>, String> {
+impl ServiceHost for TestHost {
+    async fn step(
+        &self,
+        name: &str,
+        input: Vec<u8>,
+        by: Option<&Guest>,
+    ) -> std::result::Result<Vec<u8>, String> {
+        let person = by.and_then(|guest| guest.person.as_ref());
         match name {
+            "who" => Ok(person.map_or("nobody", |found| &found.id).into()),
             "upper" => Ok(input.to_ascii_uppercase()),
             "slow" => {
                 tokio::time::sleep(Duration::from_millis(300)).await;
@@ -31,6 +51,31 @@ impl StepRunner for TestSteps {
             }
             _ => Err(format!("no step is called {name}")),
         }
+    }
+
+    async fn sign_in(&self, name: &str, password: &str, _: IpAddr) -> Option<Person> {
+        let _turn = self.sign_ins.acquire().await;
+        (password == "right").then(|| Person {
+            id: name.into(),
+            proof: name.len() as i64,
+        })
+    }
+
+    async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String> {
+        let is_closed = self.is_closed_house.load(Ordering::SeqCst);
+        let gone = self.gone.lock().unwrap();
+        let is_gone = |guest: &&Guest| {
+            is_closed
+                || guest
+                    .person
+                    .as_ref()
+                    .is_some_and(|p| gone.contains(&p.proof))
+        };
+        Ok(guests
+            .iter()
+            .filter(is_gone)
+            .map(|g| g.connection)
+            .collect())
     }
 }
 
@@ -77,6 +122,7 @@ pub struct House {
     pub world: Arc<World>,
     pub service: Service,
     pub certificate: Arc<TestCertificate>,
+    pub host: Arc<TestHost>,
 }
 
 fn port(name: &str, is_secure: bool) -> ServicePort {
@@ -96,10 +142,15 @@ impl House {
         let world = World::default().await;
         world.prepare("one", &[("shop", part)], &[]).await.unwrap();
         let certificate = Arc::new(TestCertificate::new());
+        let host = Arc::new(TestHost {
+            gone: Mutex::default(),
+            is_closed_house: AtomicBool::new(false),
+            sign_ins: Semaphore::new(100),
+        });
         let spec = ServiceSpec {
             ports: vec![port("plain", false), port("closed", true)],
             limits,
-            steps: Arc::new(TestSteps),
+            host: host.clone(),
             certificates: certificate.clone(),
         };
         let service = world
@@ -111,6 +162,7 @@ impl House {
             world,
             service,
             certificate,
+            host,
         }
     }
 
@@ -119,7 +171,7 @@ impl House {
         self.world.prepare("two", plugins, &[]).await.unwrap();
         let next = Replacement {
             limits: ServiceLimits::default(),
-            steps: Arc::new(TestSteps),
+            host: self.host.clone(),
             grace,
         };
         let (generation, plugin) = (GenerationId::new("two"), PluginId::new("shop"));
@@ -156,7 +208,18 @@ impl House {
         client
     }
 
-    pub async fn encrypt(&self, plain: TcpStream) -> Client<impl AsyncRead + AsyncWrite + Unpin> {
+    pub async fn enter_encrypted(&self) -> Client<impl AsyncRead + AsyncWrite + Unpin + use<>> {
+        self.until(|state| *state == ServiceState::Running).await;
+        let plain = TcpStream::connect(self.service.addresses()[1]);
+        let mut client = self.encrypt(plain.await.unwrap()).await;
+        assert_eq!(client.hear().await, "hello 127.0.0.1 on closed");
+        client
+    }
+
+    pub async fn encrypt(
+        &self,
+        plain: TcpStream,
+    ) -> Client<impl AsyncRead + AsyncWrite + Unpin + use<>> {
         let connector = TlsConnector::from(self.certificate.client.clone());
         let shaking = connector.connect("localhost".try_into().unwrap(), plain);
         let secured = tokio::time::timeout(PATIENCE, shaking).await.unwrap();

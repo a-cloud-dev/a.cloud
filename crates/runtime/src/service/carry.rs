@@ -51,10 +51,13 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
         has_heard: false,
     };
     let work = async {
+        if !room.is_welcome(line).await {
+            return Err(io::Error::other("not allowed from here"));
+        }
         if port.is_secure {
             carrier.encrypt().await?;
         }
-        room.arrived(line, &port.name, peer?.ip());
+        room.arrived(line, &port.name, peer?.ip(), port.is_secure);
         loop {
             let order = carrier.next_order(&mut orders).await?;
             if !carrier.follow(order).await? {

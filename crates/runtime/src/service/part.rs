@@ -7,7 +7,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    StepRunner,
+    ServiceHost,
     limits::ServiceLimits,
     room::Room,
     supervise::{ServiceState, Supervisor},
@@ -31,7 +31,7 @@ impl Part {
     pub(super) fn start(
         core: Arc<Core>,
         loaded: Arc<Loaded>,
-        steps: Arc<dyn StepRunner>,
+        host: Arc<dyn ServiceHost>,
         limits: ServiceLimits,
     ) -> Arc<Self> {
         let (state, seen) = watch::channel(ServiceState::Starting);
@@ -40,7 +40,7 @@ impl Part {
         let supervisor = Supervisor {
             core,
             loaded,
-            steps,
+            host,
             limits,
             state,
             room,

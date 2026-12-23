@@ -6,7 +6,7 @@ use wasmtime::{
 
 use crate::{
     error::Result,
-    service::PART,
+    service::{PART, STEPS},
     shape::{self, ComponentShape, InterfaceKind, InterfaceShape, Rules, incompatible},
 };
 
@@ -167,7 +167,9 @@ fn export(
         ComponentItem::ComponentInstance(_) if kind == InterfaceKind::Wasi => {
             Ok(Some(opaque(name, kind)))
         }
-        ComponentItem::ComponentInstance(_) if kind == InterfaceKind::Service && name != PART => {
+        ComponentItem::ComponentInstance(_)
+            if kind == InterfaceKind::Service && ![PART, STEPS].contains(&name) =>
+        {
             Err(incompatible(format!(
                 "{name}: this interface belongs to the server"
             )))

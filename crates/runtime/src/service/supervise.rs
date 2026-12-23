@@ -7,7 +7,7 @@ use tokio::{sync::watch, time::Instant};
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    StepRunner,
+    ServiceHost,
     limits::ServiceLimits,
     link::{PART, RUN},
     room::Room,
@@ -33,7 +33,7 @@ pub enum ServiceState {
 pub(super) struct Supervisor {
     pub(super) core: Arc<Core>,
     pub(super) loaded: Arc<Loaded>,
-    pub(super) steps: Arc<dyn StepRunner>,
+    pub(super) host: Arc<dyn ServiceHost>,
     pub(super) limits: ServiceLimits,
     pub(super) state: watch::Sender<ServiceState>,
     pub(super) room: watch::Sender<Option<Arc<Room>>>,
@@ -79,7 +79,7 @@ impl Supervisor {
     }
 
     async fn once(&self) -> String {
-        let room = Room::new(self.limits.clone(), self.steps.clone());
+        let room = Room::new(self.limits.clone(), self.host.clone());
         let ended = tokio::select! {
             ended = self.core.permanent(&self.loaded, &room) => ended,
             never = self.open_when_ready(&room) => match never {},

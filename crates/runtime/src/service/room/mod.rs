@@ -1,5 +1,7 @@
 mod news;
 mod outgoing;
+mod people;
+mod steps;
 
 use std::{
     collections::{BTreeSet, HashMap, VecDeque},
@@ -18,8 +20,8 @@ pub(crate) use outgoing::Order;
 pub(crate) use outgoing::cost;
 
 use super::{
-    ServiceLoad, StepRunner,
-    event::{Arrival, Chunk, Ending, Event, Outcome},
+    Person, ServiceHost, ServiceLoad,
+    event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
 };
 
@@ -30,8 +32,11 @@ const SHORTEST_WAIT: Duration = Duration::from_millis(10);
 struct Line {
     orders: mpsc::Sender<Order>,
     cut: CancellationToken,
-    peer: IpAddr,
+    address: IpAddr,
+    person: Option<Person>,
     is_identified: bool,
+    is_secure: bool,
+    is_signing_in: bool,
     has_arrived: bool,
     is_switching: bool,
     waiting_out: usize,
@@ -71,7 +76,8 @@ pub(crate) struct Room {
     ready: watch::Sender<bool>,
     pub(super) in_bytes: Arc<Semaphore>,
     running_steps: Arc<Semaphore>,
-    steps: Arc<dyn StepRunner>,
+    running_sign_ins: Arc<Semaphore>,
+    host: Arc<dyn ServiceHost>,
 }
 
 fn network(address: IpAddr) -> IpAddr {
@@ -86,7 +92,7 @@ fn network(address: IpAddr) -> IpAddr {
 }
 
 impl Room {
-    pub(super) fn new(limits: ServiceLimits, steps: Arc<dyn StepRunner>) -> Arc<Self> {
+    pub(super) fn new(limits: ServiceLimits, host: Arc<dyn ServiceHost>) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
                 busy_since: Some(Instant::now()),
@@ -96,7 +102,8 @@ impl Room {
             ready: watch::Sender::new(false),
             in_bytes: Arc::new(Semaphore::new(limits.part_in_bytes())),
             running_steps: Arc::new(Semaphore::new(limits.max_steps_running)),
-            steps,
+            running_sign_ins: Arc::new(Semaphore::new(limits.max_sign_ins_running)),
+            host,
             limits,
         })
     }
@@ -105,14 +112,14 @@ impl Room {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn seat(&self, peer: IpAddr) -> Option<Seat> {
-        let peer = network(peer);
+    pub(super) fn seat(&self, address: IpAddr) -> Option<Seat> {
+        let peer = network(address);
         let mut state = self.state();
         let strangers = || {
             state
                 .lines
                 .values()
-                .filter(|line| !line.is_identified && line.peer == peer)
+                .filter(|line| !line.is_identified && network(line.address) == peer)
                 .count()
         };
         if state.is_closed
@@ -131,8 +138,11 @@ impl Room {
             Line {
                 orders: sender,
                 cut: cut.clone(),
-                peer,
+                address: address.to_canonical(),
+                person: None,
                 is_identified: false,
+                is_secure: false,
+                is_signing_in: false,
                 has_arrived: false,
                 is_switching: false,
                 waiting_out: 0,
@@ -144,9 +154,10 @@ impl Room {
         Some(Seat { line, orders, cut })
     }
 
-    pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr) {
+    pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.has_arrived = true;
+            found.is_secure = is_secure;
         }
         self.push(Event::Arrived(Arrival {
             connection: line,
@@ -178,6 +189,7 @@ impl Room {
     pub(super) fn secured(&self, line: u64) {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.is_switching = false;
+            found.is_secure = true;
         }
         self.push(Event::Secured(line));
     }
@@ -272,30 +284,6 @@ impl Room {
         }
     }
 
-    pub(crate) fn step(self: &Arc<Self>, name: String, input: Vec<u8>) -> u64 {
-        let bytes = input.len();
-        let (step, refusal) = self.state().begin_step(bytes, &self.limits);
-        if let Some(refusal) = refusal {
-            let answer = Err(refusal.to_owned());
-            self.push(Event::Answered(Outcome { step, answer }));
-            return step;
-        }
-        let room = self.clone();
-        tokio::spawn(async move {
-            let turn = room.running_steps.clone().acquire_owned().await.ok();
-            let answer = room.steps.step(&name, input).await;
-            let mut state = room.state();
-            state.held_bytes = state.held_bytes.saturating_sub(bytes);
-            state.events.push_back(Queued {
-                event: Event::Answered(Outcome { step, answer }),
-                _permit: turn,
-            });
-            drop(state);
-            room.wake.notify_one();
-        });
-        step
-    }
-
     pub(super) fn drain(&self) -> Vec<u64> {
         let mut state = self.state();
         state.is_draining = true;
@@ -338,22 +326,6 @@ impl State {
             found.is_switching = true;
         }
         self.events.retain(|queued| !queued.event.is_data_of(line));
-    }
-
-    fn begin_step(&mut self, bytes: usize, limits: &ServiceLimits) -> (u64, Option<&'static str>) {
-        let held = self.held_bytes.saturating_add(bytes);
-        let is_full = self.steps >= limits.max_steps_waiting || held > limits.max_part_held_bytes;
-        let refusal = if self.is_draining {
-            Some("this part is ending")
-        } else if is_full {
-            Some("too many steps are waiting")
-        } else {
-            self.held_bytes = held;
-            None
-        };
-        self.last += 1;
-        self.steps += 1;
-        (self.last, refusal)
     }
 
     fn delivered(&mut self, event: &Event) {

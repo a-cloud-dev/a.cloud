@@ -11,6 +11,7 @@ use crate::state::Core;
 
 pub(crate) const CONNECTIONS: &str = "acloud:service/connections@1.0.0";
 pub(crate) const PART: &str = "acloud:service/part@1.0.0";
+pub const STEPS: &str = "acloud:service/steps@1.0.0";
 pub(crate) const RUN: &str = "run";
 
 type Store<'a> = StoreContextMut<'a, SharedCtx>;
@@ -93,10 +94,19 @@ pub(crate) fn link(
     )?;
     let weak = core.clone();
     linker.func_wrap(
+        "sign-in",
+        move |mut store: Store<'_>, (line, name, password): (u64, String, String)| {
+            let bytes = name.len().saturating_add(password.len());
+            paid(&weak, &mut store, bytes)?.sign_in(line, name, password);
+            Ok(())
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
         "step",
-        move |mut store: Store<'_>, (name, input): (String, Vec<u8>)| {
+        move |mut store: Store<'_>, (name, input, by): (String, Vec<u8>, Option<u64>)| {
             let room = paid(&weak, &mut store, name.len().saturating_add(input.len()))?;
-            Ok((room.step(name, input),))
+            Ok((room.step(name, input, by),))
         },
     )
 }

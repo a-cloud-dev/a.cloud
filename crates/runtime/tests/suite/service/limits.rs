@@ -190,3 +190,24 @@ async fn until_connections(house: &House, wanted: usize) {
     });
     assert!(settled.await.is_ok(), "{:?}", house.service.load());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_client_that_does_not_read_leaves_room_for_the_others() {
+    let house = House::open(ServiceLimits {
+        max_part_held_bytes: 128 * KIB,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut stuck = house.enter().await;
+    stuck.say("give 50000000").await;
+    let mut greedy = house.enter().await;
+    greedy.say("push 50000000").await;
+    until_connections(&house, 1).await;
+
+    let mut reader = house.enter().await;
+    reader.say("give 2000000").await;
+
+    assert_eq!(reader.take(2_000_000).await.len(), 2_000_000);
+    let waiting = house.service.load().waiting_out;
+    assert!(waiting > 0 && waiting <= 64 * KIB, "{waiting}");
+}

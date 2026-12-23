@@ -8,7 +8,7 @@ mod room;
 mod supervise;
 
 use std::{
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -25,14 +25,37 @@ use crate::{
 };
 
 pub use limits::ServiceLimits;
+pub use link::STEPS;
 pub(crate) use link::{CONNECTIONS, PART, link};
 use part::{Part, Rooms};
 pub(crate) use room::Room;
 pub use supervise::ServiceState;
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Person {
+    pub id: Arc<str>,
+    pub proof: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Guest {
+    pub connection: u64,
+    pub address: IpAddr,
+    pub person: Option<Person>,
+}
+
 #[async_trait]
-pub trait StepRunner: Send + Sync + 'static {
-    async fn step(&self, name: &str, input: Vec<u8>) -> std::result::Result<Vec<u8>, String>;
+pub trait ServiceHost: Send + Sync + 'static {
+    async fn step(
+        &self,
+        name: &str,
+        input: Vec<u8>,
+        by: Option<&Guest>,
+    ) -> std::result::Result<Vec<u8>, String>;
+
+    async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person>;
+
+    async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String>;
 }
 
 pub trait Certificates: Send + Sync + 'static {
@@ -56,13 +79,13 @@ pub struct ServiceLoad {
 pub struct ServiceSpec {
     pub ports: Vec<ServicePort>,
     pub limits: ServiceLimits,
-    pub steps: Arc<dyn StepRunner>,
+    pub host: Arc<dyn ServiceHost>,
     pub certificates: Arc<dyn Certificates>,
 }
 
 pub struct Replacement {
     pub limits: ServiceLimits,
-    pub steps: Arc<dyn StepRunner>,
+    pub host: Arc<dyn ServiceHost>,
     pub grace: Duration,
 }
 
@@ -92,7 +115,7 @@ impl Service {
             };
             listeners.push((listener, Arc::new(carried)));
         }
-        let part = Part::start(core.clone(), loaded, spec.steps, spec.limits);
+        let part = Part::start(core.clone(), loaded, spec.host, spec.limits);
         let doors = watch::Sender::new(part.rooms.clone());
         let stop = CancellationToken::new();
         for (listener, port) in listeners {
@@ -146,8 +169,15 @@ impl Service {
         }
     }
 
+    pub async fn review(&self) -> std::result::Result<(), String> {
+        for room in self.rooms() {
+            room.review().await?;
+        }
+        Ok(())
+    }
+
     pub(crate) async fn replace(&self, loaded: Arc<Loaded>, next: Replacement) -> Result<()> {
-        let part = Part::start(self.core.clone(), loaded, next.steps, next.limits);
+        let part = Part::start(self.core.clone(), loaded, next.host, next.limits);
         part.becomes_ready().await?;
         self.doors.send_replace(part.rooms.clone());
         let old: Vec<Arc<Part>> = self.parts().iter().cloned().collect();

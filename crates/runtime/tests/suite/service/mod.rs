@@ -5,6 +5,7 @@ mod guest;
 mod house;
 mod limits;
 mod news;
+mod people;
 mod update;
 
 use acloud_runtime::ServiceLimits;

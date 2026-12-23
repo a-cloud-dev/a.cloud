@@ -38,6 +38,13 @@ pub(crate) struct Outcome {
 }
 
 #[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
+#[component(record)]
+pub(crate) struct Entry {
+    pub(crate) connection: u64,
+    pub(crate) person: Option<String>,
+}
+
+#[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
 #[component(variant)]
 pub(crate) enum Event {
     #[component(name = "arrived")]
@@ -56,6 +63,8 @@ pub(crate) enum Event {
     Missed(u64),
     #[component(name = "answered")]
     Answered(Outcome),
+    #[component(name = "signed-in")]
+    SignedIn(Entry),
     #[component(name = "stopping")]
     Stopping,
 }

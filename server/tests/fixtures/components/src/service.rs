@@ -81,6 +81,10 @@ fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64,
                 say(connection, &answer);
             }
         }
+        Event::SignedIn(entry) => {
+            let person = entry.person.unwrap_or_else(|| "nobody".to_owned());
+            say(entry.connection, &format!("you are {person}"));
+        }
         Event::Stopping => {}
     }
 }
@@ -135,7 +139,16 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
         }
         "step" => {
             let (name, input) = rest.split_once(' ').unwrap_or((rest, ""));
-            steps.insert(server::step(name, input.as_bytes()), connection);
+            steps.insert(server::step(name, input.as_bytes(), None), connection);
+        }
+        "mine" => {
+            let (name, input) = rest.split_once(' ').unwrap_or((rest, ""));
+            let step = server::step(name, input.as_bytes(), Some(connection));
+            steps.insert(step, connection);
+        }
+        "login" => {
+            let (name, password) = rest.split_once(' ').unwrap_or((rest, ""));
+            server::sign_in(connection, name, password);
         }
         "give" => {
             talk.owed = number();

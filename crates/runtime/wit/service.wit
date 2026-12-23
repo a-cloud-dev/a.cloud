@@ -28,6 +28,11 @@ interface connections {
         answer: result<list<u8>, string>,
     }
 
+    record entry {
+        connection: u64,
+        person: option<string>,
+    }
+
     variant event {
         arrived(arrival),
         received(chunk),
@@ -37,6 +42,7 @@ interface connections {
         told(news),
         missed(u64),
         answered(outcome),
+        signed-in(entry),
         stopping,
     }
 
@@ -47,7 +53,12 @@ interface connections {
     close: func(connection: u64);
     listen: func(connection: u64, name: string) -> bool;
     identified: func(connection: u64);
-    step: func(name: string, input: list<u8>) -> u64;
+    sign-in: func(connection: u64, name: string, password: string);
+    step: func(name: string, input: list<u8>, by: option<u64>) -> u64;
+}
+
+interface steps {
+    run: func(name: string, input: list<u8>) -> result<list<u8>, string>;
 }
 
 interface part {

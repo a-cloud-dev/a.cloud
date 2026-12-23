@@ -39,8 +39,8 @@ pub use platform::{
 };
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use service::{
-    Certificates, Replacement, Service, ServiceLimits, ServiceLoad, ServicePort, ServiceSpec,
-    ServiceState, StepRunner,
+    Certificates, Guest, Person, Replacement, STEPS, Service, ServiceHost, ServiceLimits,
+    ServiceLoad, ServicePort, ServiceSpec, ServiceState,
 };
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};
 pub use types::{Caller, Digest, GenerationId, Identity, PluginId, Scope, TenantId, Zone};
