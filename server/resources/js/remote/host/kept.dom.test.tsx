@@ -13,7 +13,9 @@ import { forget, heldNow } from './kept.ts'
 
 type Arrive = (event: { detail: { page: { props: object } } }) => void
 
-const inertia = vi.hoisted(() => ({ navigate: new Set<Arrive>(), visit: vi.fn() }))
+type Check = { onSuccess: (page: { props: object }) => void; onFinish: () => void; onHttpException: () => unknown; onNetworkError: () => unknown }
+
+const inertia = vi.hoisted(() => ({ navigate: new Set<Arrive>(), visit: vi.fn(), reload: vi.fn<(options: Check) => void>() }))
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()),
@@ -28,7 +30,7 @@ vi.mock('@inertiajs/react', async (original) => ({
       inertia.visit(url, options)
       options?.onFinish?.()
     },
-    reload: () => undefined,
+    reload: (options: Check) => inertia.reload(options),
   },
 }))
 
@@ -71,6 +73,8 @@ afterEach(() => {
   sessionFor(plugin).close()
   document.body.replaceChildren()
   inertia.visit.mockClear()
+  inertia.reload.mockReset()
+  vi.useRealTimers()
 })
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)))
@@ -149,9 +153,15 @@ test('it ends when the app is gone for this person or somebody else signs in', a
   const arrive = (props: object) => act(async () => inertia.navigate.forEach((run) => run({ detail: { page: { props } } })))
   await arrive({ me: { id: 1 }, installedApps: [{ id: 'eggs' }] })
   expect(pill()).not.toBeNull()
-  await arrive({ me: { id: 1 }, installedApps: [] })
+  await arrive({ me: { id: 1 }, installedApps: [{ id: 'notes' }] })
   expect(pill()).toBeNull()
   expect(shownWindow()).toBeNull()
+})
+
+test('it ends on sign-out', async () => {
+  await running()
+  await act(async () => inertia.navigate.forEach((run) => run({ detail: { page: { props: { me: null, installedApps: [] } } } })))
+  expect(pill()).toBeNull()
 })
 
 test('a kept window cannot take the person to another page', async () => {
@@ -159,4 +169,67 @@ test('a kept window cannot take the person to another page', async () => {
   await press('Done')
   expect(inertia.visit).not.toHaveBeenCalled()
   expect(shownWindow()?.textContent).toContain('answer away')
+})
+
+const HALF_MINUTE = 30_000
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+const answers = (props: object | null) =>
+  inertia.reload.mockImplementation((options) => {
+    if (props) options.onSuccess({ props })
+    options.onFinish()
+  })
+
+test.each([
+  ['fail', null],
+  ['say that there is no app at all', { me: { id: 1 }, installedApps: [] }],
+])('checks that %s end it only after a minute without an answer', async (_, props) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  answers(props)
+  await running()
+  await pass(HALF_MINUTE)
+  await pass(HALF_MINUTE)
+  expect(inertia.reload).toHaveBeenCalledTimes(2)
+  expect(pill()).not.toBeNull()
+
+  answers({ me: { id: 1 }, installedApps: [{ id: 'eggs' }] })
+  await pass(HALF_MINUTE)
+  answers(props)
+  await pass(HALF_MINUTE)
+  await pass(HALF_MINUTE)
+  expect(pill()).not.toBeNull()
+  await pass(HALF_MINUTE)
+  expect(pill()).toBeNull()
+  expect(shownWindow()).toBeNull()
+})
+
+test('a failed check says nothing to the person', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await running()
+  await pass(HALF_MINUTE)
+  const options = inertia.reload.mock.calls[0]?.[0]
+  expect(options?.onHttpException()).toBe(false)
+  expect(options?.onNetworkError()).toBe(false)
+})
+
+const unloading = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+
+test('loading the whole page again asks first while a kept window is open', async () => {
+  const view = await app()
+  expect(unloading()).toBe(false)
+  await press('Boil an egg')
+  expect(unloading()).toBe(true)
+  await view.show(false)
+  expect(unloading()).toBe(true)
+  await press('End Egg timer')
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)))
+  expect(unloading()).toBe(false)
+})
+
+test('the pill shows which app it is', async () => {
+  await running()
+  expect(pill()?.querySelector('[data-slot="app-mark"]')).not.toBeNull()
 })

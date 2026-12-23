@@ -1,19 +1,18 @@
 import { useState, useSyncExternalStore } from 'react'
 import { router } from '@inertiajs/react'
 import { useT } from '@/i18n'
-import type { InstalledApp } from '@/types/api'
+import { AppMark } from '@/ui/AppMark'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Dock } from '@/ui/Dock'
-import { useArrivals } from '@/ui/hooks/useLeaveGuard'
+import { useArrivals, useAskBeforeUnload } from '@/ui/hooks/useLeaveGuard'
 import { useRepeating, useWhen } from '@/ui/hooks/useWhen'
+import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
 import { Away } from './dock.tsx'
-import { drop, forget, heldNow, keptWindow, subscribeKept, unsavedIn, windowIds, type Held, type KeptWindow } from './kept.ts'
+import { answered, asked, drop, forget, heard, heldNow, keptWindow, subscribeKept, unsavedIn, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
-
-type Arrived = { me?: { id?: number } | null; installedApps?: readonly InstalledApp[] }
 
 const CHECK_MS = 30_000
 const CLOSING_MS = 500
@@ -21,11 +20,17 @@ const NONE: readonly Held[] = []
 
 const signsOut = (url: URL): boolean => url.pathname === '/logout'
 
-function arrived({ me, installedApps }: Arrived) {
-  forget(({ owner, session }) => {
-    const person = me?.id
-    if (person !== undefined && owner !== undefined && person !== owner) return true
-    return installedApps !== undefined && !installedApps.some((app) => app.id === session.plugin.id)
+function check(done: () => void) {
+  asked()
+  router.reload({
+    only: ['installedApps'],
+    onSuccess: (page) => heard(page.props),
+    onHttpException: () => false,
+    onNetworkError: () => false,
+    onFinish: () => {
+      answered()
+      done()
+    },
   })
 }
 
@@ -41,6 +46,7 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
   return (
     <>
       <RunningPill
+        mark={<AppMark src={session.plugin.logo} glyph={PLUGIN_ICON_GLYPHS[session.plugin.icon]} />}
         title={kept.title}
         note={t('plugin.from', { name: session.plugin.name })}
         texts={{ open: t('plugin.dock.back', { title: kept.title }), end: t('plugin.dock.end', { title: kept.title }) }}
@@ -58,6 +64,7 @@ function HeldWindows({ held }: { held: Held }) {
   const kept = keptWindow(tree)
   const isOver = !isHere && !kept && !unsavedIn(tree)
   useWhen(isOver, () => drop(session))
+  useAskBeforeUnload(kept !== undefined)
   if (!isHere && !kept) return null
   return (
     <Away value={!isHere}>
@@ -72,8 +79,8 @@ function HeldWindows({ held }: { held: Held }) {
 export function WindowHost() {
   const held = useSyncExternalStore(subscribeKept, heldNow, () => NONE)
   const away = held.filter((entry) => !entry.isHere)
-  useArrivals(arrived)
-  useRepeating(away.length > 0, CHECK_MS, (done) => router.reload({ only: ['installedApps'], onSuccess: (page) => arrived(page.props), onFinish: done }))
+  useArrivals(heard)
+  useRepeating(away.length > 0, CHECK_MS, check)
   return (
     <>
       {away.some(({ session }) => unsavedIn(session.state().tree)) ? <LeaveGuard asks={signsOut} onDiscard={() => forget()} /> : null}

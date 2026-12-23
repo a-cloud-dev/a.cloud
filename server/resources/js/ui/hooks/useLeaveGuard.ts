@@ -11,6 +11,16 @@ export function useWhileShown(source: object, shown: () => void, left: () => voi
   }, [source])
 }
 
+export function useAskBeforeUnload(isAsked: boolean): void {
+  useEffect(() => (isAsked ? askBeforeUnload() : undefined), [isAsked])
+}
+
+function askBeforeUnload(): () => void {
+  const unload = (event: BeforeUnloadEvent) => event.preventDefault()
+  window.addEventListener('beforeunload', unload)
+  return () => window.removeEventListener('beforeunload', unload)
+}
+
 export function useArrivals(arrived: (props: PageProps) => void): void {
   const run = useEffectEvent(arrived)
   useEffect(
@@ -28,8 +38,7 @@ export function useLeaveGuard(asks: (url: URL) => boolean): { asked: boolean; st
   const wanted = useEffectEvent(asks)
 
   useEffect(() => {
-    const unload = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', unload)
+    const release = askBeforeUnload()
     const stop = router.on('before', (event) => {
       const next = event.detail.visit
       if (allowedRef.current || next.prefetch || !wanted(next.url)) return
@@ -37,7 +46,7 @@ export function useLeaveGuard(asks: (url: URL) => boolean): { asked: boolean; st
       ask(next)
     })
     return () => {
-      window.removeEventListener('beforeunload', unload)
+      release()
       stop()
     }
   }, [])

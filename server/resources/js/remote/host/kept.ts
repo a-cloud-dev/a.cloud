@@ -5,12 +5,15 @@ export type Held = { session: Session; owner: number | undefined; isHere: boolea
 export type KeptWindow = { title: string; to: string; unsaved: boolean; closes: number | undefined }
 
 const AWAY_WINDOWS = 3
+const SILENCE_MS = 60_000
 
 let held: readonly Held[] = []
 const listeners = new Set<() => void>()
+let silentSince: number | null = null
 
 const set = (next: readonly Held[]): void => {
   held = next
+  if (held.every(({ isHere }) => isHere)) silentSince = null
   held.forEach(({ session, isHere }) => session.stay(!isHere))
   listeners.forEach((listener) => listener())
 }
@@ -60,4 +63,23 @@ export function leave(session: Session): void {
 
 export function forget(of: (entry: Held) => boolean = () => true): void {
   held.filter(of).forEach((entry) => drop(entry.session))
+}
+
+export type Standing = { me?: { id?: number } | null; installedApps?: readonly { id: string }[] }
+
+export function heard({ me, installedApps }: Standing): void {
+  if (me === null) return forget()
+  const person = me?.id
+  forget(({ owner }) => person !== undefined && owner !== undefined && person !== owner)
+  if (!installedApps?.length) return
+  silentSince = null
+  forget(({ session }) => !installedApps.some((app) => app.id === session.plugin.id))
+}
+
+export function asked(): void {
+  silentSince ??= Date.now()
+}
+
+export function answered(): void {
+  if (silentSince !== null && Date.now() - silentSince >= SILENCE_MS) forget(({ isHere }) => !isHere)
 }
