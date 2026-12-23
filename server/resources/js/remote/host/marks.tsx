@@ -11,6 +11,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { Row } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import type { Session } from './session.ts'
+import { DateMark } from './dates.tsx'
 
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
@@ -90,6 +91,8 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
           <ProgressBar value={mark.value} label={mark.label} />
         </span>
       )
+    case 'date':
+      return <DateMark value={mark.value} show={mark.show} tone={mark.tone} struck={mark.struck} size={cell ? 'normal' : 'small'} />
     case 'dots':
       return (
         <Tooltip label={mark.label}>

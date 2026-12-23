@@ -24,6 +24,7 @@ import { RemoteExtra } from './extras.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
+import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
@@ -111,7 +112,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           trailing={
             marks || actions.kept ? (
               <>
-                {marks}
+                {marks ? <span data-ends className="contents">{marks}</span> : null}
                 {actions.kept}
               </>
             ) : undefined
@@ -143,6 +144,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </Text>
       )
+    case 'DateText':
+      return <DateMark {...node.props} />
     case 'Icon':
       return <IconMark {...node.props} />
     case 'Avatar':

@@ -49,8 +49,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let listed = Arc::new(opening::AppList::new());
-        let language =
-            plugin_page::language(request.header("cookie"), request.header("accept-language"));
+        let language = language_of(request);
         let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
         let apps_cloud = cloud.clone();
         let installed_apps = inertia::lazy(async move || {
@@ -98,14 +97,17 @@ fn openers_prop(
     person: Option<i64>,
     listed: &Arc<opening::AppList>,
 ) -> Option<inertia::Prop> {
-    let language =
-        plugin_page::language(request.header("cookie"), request.header("accept-language"));
+    let language = language_of(request);
     shows_files(request.path()).then(|| {
         let (cloud, listed) = (cloud.clone(), Arc::clone(listed));
         inertia::lazy(async move || {
             opening::shared(&cloud, caller.clone(), person, &listed, language).await
         })
     })
+}
+
+fn language_of(request: &Request) -> &'static str {
+    plugin_page::language(request.header("cookie"), request.header("accept-language"))
 }
 
 fn shows_files(path: &str) -> bool {

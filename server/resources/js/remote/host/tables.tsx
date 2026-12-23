@@ -20,6 +20,7 @@ const words = (cell: Cell | undefined): string => {
   if ('below' in cell) return cell.text
   if (Array.isArray(cell)) return cell.map((mark) => words(mark)).join(' ')
   if (cell.kind === 'text') return cell.text
+  if (cell.kind === 'date') return String(cell.value)
   return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
 }
 

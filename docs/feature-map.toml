@@ -2587,3 +2587,70 @@ tests = ["server/tests/component_http/store_open.rs::a_new_file_comes_from_the_t
 [feature.ui]
 route = "/files"
 control = "New menu"
+
+[[feature]]
+id = "plugins.pages.fill"
+area = "plugins"
+title = "A page that is its content fills the screen, without title bar or padding, while the header keeps the name of the app"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fill.dom.test.tsx::has no title bar, no lead and no line saying who it is from",
+  "server/resources/js/remote/host/fill.dom.test.tsx::tells the frame, which keeps the name of the app in view",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.pages.moments"
+area = "plugins"
+title = "Days, times and timestamps of a page are written in the language of the person, in tables, lists and properties"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/i18n/moment.test.ts::is written as the language writes it, the same day everywhere",
+  "server/resources/js/remote/host/dates.dom.test.tsx::is written in the language of the person, in a table as anywhere",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table cell"
+
+[[feature]]
+id = "plugins.pages.columns"
+area = "plugins"
+title = "The marks at the end of the rows of a list may stand in columns"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/aligned.dom.test.tsx::stand in columns as wide as the widest of each",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List"
+
+[[feature]]
+id = "forms.field-errors"
+area = "web"
+title = "A form says below each field what is wrong in the language of the person and goes to the first one, without the bubble of the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/fieldCheck.dom.test.tsx::a form says below each field what is wrong, in the words of the app, and goes to the first",
+]
+[feature.ui]
+route = "/login"
+control = "Form fields"
+
+[[feature]]
+id = "store.install-refused"
+area = "plugins"
+title = "A refused install says why in plain words, with the words of the server behind Show details"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/store/refusal.test.ts::is said in plain words for what was refused, with the words of the server as details",
+]
+[feature.ui]
+route = "/store"
+control = "Install dialog"
