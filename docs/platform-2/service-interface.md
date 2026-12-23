@@ -82,7 +82,16 @@ Every point in time in an interface is a `moment`: microseconds since 1970 in UT
 
 ## Cost
 
-Not measured yet. Before the native step is built, a small call and a list of 100 messages are compared: host call as today, sandboxed plugin, socket pair. If the small call over the socket pair costs more than about 100 µs, the native step waits for a new decision.
+Measured on 2026-12-23 on an Apple M4 with 10 cores and macOS, release build, one call at a time, load average about 7 of 10. Two rounds of 500 requests with 20 calls each; the worse round is shown. Time in µs for one call from a sandboxed app, median and 95th percentile.
+
+| Answer | Host call, first | Host call, repeated | Sandboxed provider, first | Sandboxed provider, repeated | Socket pair, first | Socket pair, repeated |
+| --- | --- | --- | --- | --- | --- | --- |
+| One number | 2.8 / 3.7 | 0.6 / 0.9 | 11.1 / 12.8 | 2.0 / 2.3 | 25.6 / 31.2 | 21.1 / 25.6 |
+| 100 messages | 40.5 / 45.7 | 36.8 / 37.5 | 64.6 / 71.5 | 53.6 / 57.8 | 109.5 / 123.0 | 105.1 / 117.8 |
+
+"First" is the first call of a request, "repeated" every later one. The limit for the small call was 100 µs.
+
+Not covered: the rights check against the database, for which the program used a fixed answer; the database behind the provider; answers larger than 100 short messages, where `postcard` and copying grow with the size; many calls at once and a busy machine; Linux, where the server runs. The socket path was measured behind a platform interface with a simple child process, because the native step does not exist yet.
 
 Two consequences for apps: calls to mail count against 256 calls to plugins per request, no longer against 10,000 to the platform, and they are refused while a transaction is open. Apps read in batches and call after `save()`.
 
