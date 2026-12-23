@@ -80,6 +80,7 @@ export const deStore = {
   'store.keys.noAddress': 'Diese App nennt keine Adresse, deshalb gibt es kein Ziel für einen Schlüssel.',
   'store.servers': 'Server',
   'store.servers.address': 'Adresse: {addresses}',
+  'store.servers.neverTitle': 'Adresse nicht erlaubt',
   'store.servers.privateTitle': 'Private Adresse',
   'store.servers.privateInside': 'Dieser Name führt zu einem Rechner in eurem eigenen Netz. Die App kann ihn dort erreichen.',
   'store.servers.privateRefused': 'Dieser Name führt in euer eigenes Netz, der Eintrag sagt das aber nicht. Die App kann sich nicht verbinden. Entferne den Server und trage ihn mit eingeschaltetem Schalter neu ein.',

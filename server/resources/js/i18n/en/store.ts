@@ -80,6 +80,7 @@ export const enStore = {
   'store.keys.noAddress': 'This app names no address, so there is nothing to send a key to.',
   'store.servers': 'Servers',
   'store.servers.address': 'Address: {addresses}',
+  'store.servers.neverTitle': 'Address not allowed',
   'store.servers.privateTitle': 'Private address',
   'store.servers.privateInside': 'This name leads to a machine inside your own network. The app can talk to it there.',
   'store.servers.privateRefused': 'This name leads into your own network, but the entry does not say so. The app cannot connect. Remove the server and add it again with the switch on.',

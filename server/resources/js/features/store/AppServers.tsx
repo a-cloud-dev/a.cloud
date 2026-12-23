@@ -16,7 +16,7 @@ function addressOf(id: string): string {
 
 function warningFor(server: AdminServerView) {
   if (server.reach === 'internet') return null
-  if (server.reach === 'never') return { title: 'store.servers.privateTitle', body: 'store.servers.never' } as const
+  if (server.reach === 'never') return { title: 'store.servers.neverTitle', body: 'store.servers.never' } as const
   if (server.reach === 'unresolved') return { title: 'store.servers.unresolvedTitle', body: 'store.servers.unresolved' } as const
   return { title: 'store.servers.privateTitle', body: server.inNetwork ? 'store.servers.privateInside' : 'store.servers.privateRefused' } as const
 }
@@ -36,13 +36,20 @@ function Address({ server }: { server: AdminServerView }) {
   )
 }
 
+function Where({ server }: { server: AdminServerView }) {
+  const t = useT()
+  if (server.inNetwork) return <StatusChip label={t('store.servers.inside')} tone="warning" />
+  if (server.reach === 'internet') return <StatusChip label={t('store.servers.internet')} tone="neutral" />
+  return null
+}
+
 function Entry({ id, why, server }: { id: string; why: string; server: AdminServerView }) {
   const t = useT()
   const [asking, setAsking] = useState(false)
   const address = server.port === 443 ? server.host : `${server.host}:${server.port}`
   const remove = () => router.delete(addressOf(id), { data: { host: server.host, port: server.port }, preserveScroll: true, onFinish: () => setAsking(false) })
   return (
-    <Section framed title={address} actions={<StatusChip label={t(server.inNetwork ? 'store.servers.inside' : 'store.servers.internet')} tone={server.inNetwork ? 'warning' : 'neutral'} />}>
+    <Section framed title={address} actions={<Where server={server} />}>
       <p className="text-sm">{why}</p>
       <Address server={server} />
       {server.hasOwnAuthority ? <p className="text-sm text-muted-foreground">{t('store.servers.ownAuthority')}</p> : null}
