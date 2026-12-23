@@ -15,10 +15,10 @@ const GIVE: &str = "INSERT INTO plugin_file_grants
     (tenant, plugin_id, node_id, person_id, can_write, given_at, by_opening)
     VALUES ($1, $2, $3, $4, $5, $6, $7)
     ON CONFLICT (tenant, plugin_id, person_id, node_id) DO UPDATE SET
-        can_write = excluded.can_write
-            OR (excluded.by_opening AND plugin_file_grants.can_write),
+        can_write = excluded.can_write OR plugin_file_grants.can_write,
         given_at = excluded.given_at,
-        by_opening = excluded.by_opening AND plugin_file_grants.by_opening";
+        by_opening = excluded.by_opening AND plugin_file_grants.by_opening
+    RETURNING can_write";
 const TAKE_BACK: &str = "DELETE FROM plugin_file_grants
     WHERE tenant = $1 AND plugin_id = $2 AND node_id = $3 AND person_id = $4";
 const MINE: &str =
@@ -113,7 +113,7 @@ impl Capabilities {
             can_write: wanted.can_write && can_change,
         };
         let mut tx = self.db.begin().await?;
-        sqlx::query(GIVE)
+        let can_write: bool = sqlx::query_scalar(GIVE)
             .bind(by.tenant)
             .bind(by.plugin)
             .bind(given.node)
@@ -121,8 +121,9 @@ impl Capabilities {
             .bind(given.can_write)
             .bind(unix_now())
             .bind(by_opening)
-            .execute(&mut *tx)
+            .fetch_one(&mut *tx)
             .await?;
+        let given = FileGrant { can_write, ..given };
         let what = details(given.node, given.can_write);
         let action = "component.file.give";
         audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;

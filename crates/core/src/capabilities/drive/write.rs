@@ -2,7 +2,7 @@ use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, 
 use super::{PluginEntry, node_of, refused};
 use crate::Error;
 use crate::blobs::StoredBlob;
-use crate::capabilities::CallBlobs;
+use crate::capabilities::{CallBlobs, Uploader};
 use crate::files::{Condition, Permissions, Put, Session};
 
 const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
@@ -22,6 +22,14 @@ impl Keep {
                 window_seconds: AUTOSAVE_WINDOW_SECONDS,
             }),
         }
+    }
+}
+
+fn taken_by(invocation: &Invocation, user: i64) -> Uploader<'_> {
+    Uploader {
+        tenant: &invocation.tenant,
+        plugin: &invocation.plugin,
+        user,
     }
 }
 
@@ -63,6 +71,7 @@ impl Capabilities {
                 Error::Changed => CapabilityError::Conflict("the name is taken".into()),
                 other => refused(other),
             })?;
+        self.used_up(taken_by(invocation, person), content).await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 
@@ -85,6 +94,7 @@ impl Capabilities {
             .save_node(person, node, blob, expected, keep.session())
             .await
             .map_err(refused)?;
+        self.used_up(taken_by(invocation, person), content).await;
         Ok(PluginEntry::shown(&written.entry, true))
     }
 }
