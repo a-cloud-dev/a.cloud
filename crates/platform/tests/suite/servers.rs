@@ -6,7 +6,8 @@ use acloud_core::net::{is_public, is_reachable_inside};
 use acloud_platform::Outbound;
 use serde_json::json;
 
-use crate::harness::{Env, NOTES, SCOPE};
+use crate::drive::MAIN;
+use crate::harness::{Env, NOTES};
 use crate::web::{LOCAL, OWN, PRIVATE, Web};
 
 const VALUE: &str = "hunter2-very-secret";
@@ -43,7 +44,7 @@ fn entry(web: &Web, host: &str, in_network: bool) -> ApprovedServer {
 
 async fn approve(env: &Env, server: &ApprovedServer) {
     env.capabilities
-        .approve_server((SCOPE, NOTES), server, env.ada)
+        .approve_server((MAIN, NOTES), server, env.ada)
         .await
         .unwrap();
 }
@@ -130,7 +131,7 @@ async fn a_secret_stays_with_its_server_and_goes_with_it() {
 
     let elsewhere = get(&env, &web.url(DECLARED, "/"), &["x-key=secret:key"]).await;
     env.capabilities
-        .remove_server((SCOPE, NOTES), (OWN, i32::from(web.port)), env.ada)
+        .remove_server((MAIN, NOTES), (OWN, i32::from(web.port)), env.ada)
         .await
         .unwrap();
     let gone = get(&env, &web.url(OWN, "/"), &[]).await;
@@ -147,7 +148,7 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
 
     let by_bob = env
         .capabilities
-        .approve_server((SCOPE, NOTES), &entry(&web, OWN, true), env.bob)
+        .approve_server((MAIN, NOTES), &entry(&web, OWN, true), env.bob)
         .await;
     let unasked = ApprovedServer {
         need: "other".into(),
@@ -155,12 +156,12 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
     };
     let undeclared = env
         .capabilities
-        .approve_server((SCOPE, NOTES), &unasked, env.ada)
+        .approve_server((MAIN, NOTES), &unasked, env.ada)
         .await;
     for host in ["127.0.0.1", "[::1]", "localhost:1", "a b.test", ""] {
         let refused = env
             .capabilities
-            .approve_server((SCOPE, NOTES), &entry(&web, host, false), env.ada)
+            .approve_server((MAIN, NOTES), &entry(&web, host, false), env.ada)
             .await;
         assert!(refused.is_err(), "{host}");
     }
