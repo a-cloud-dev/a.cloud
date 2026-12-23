@@ -20,6 +20,7 @@ mod sdk;
 mod store;
 mod store_drive;
 mod store_events;
+mod store_file_actions;
 mod store_front;
 mod store_gallery;
 mod store_keys;
