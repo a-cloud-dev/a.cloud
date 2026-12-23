@@ -1,15 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Dialog } from '@/ui/Dialog'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { SearchField, RowButton } from '@/ui/kit'
 import { useDebounced } from '@/ui/hooks/useDebounced'
 import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 
-export type PickableFile = { id: number; name: string; mime: string }
+export type PickableFile = { id: number; name: string; mime: string; isDir?: boolean }
 
-type Props = { title: string; description?: string; placeholder: string; emptyText: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; onClose: () => void }
+type Props = { title: string; description?: string; placeholder: string; emptyText: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; footer?: ReactNode; onClose: () => void }
 
-export function FileNodePicker({ title, description, placeholder, emptyText, search, onPick, onClose }: Props) {
+export function FileNodePicker({ title, description, placeholder, emptyText, search, onPick, footer, onClose }: Props) {
   const [text, setText] = useState('')
   const [entries, setEntries] = useState<PickableFile[]>([])
   const query = useDebounced(text.trim(), 200)
@@ -27,13 +27,14 @@ export function FileNodePicker({ title, description, placeholder, emptyText, sea
         {shown.map((entry) => (
           <li key={entry.id}>
             <RowButton className="h-9 px-2" onClick={() => onPick(entry)}>
-              <FileTypeIcon mime={entry.mime} name={entry.name} isDir={false} size={20} />
+              <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir ?? false} size={20} />
               <span className="truncate">{entry.name}</span>
             </RowButton>
           </li>
         ))}
         {query !== '' && shown.length === 0 ? <li className="p-4 text-sm text-muted-foreground">{emptyText}</li> : null}
       </ul>
+      {footer}
     </Dialog>
   )
 }

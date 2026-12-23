@@ -1,13 +1,17 @@
 mod audit;
 mod authorization;
 mod blobs;
+mod collections;
 mod directory;
+mod drive;
 mod grant;
+mod hosts;
 mod identity;
 mod indexing;
 mod live;
 mod log;
 mod notices;
+mod secrets;
 mod settings;
 pub mod sql;
 mod transaction;
@@ -18,7 +22,13 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use collections::{
+    Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
+    Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
+    Written,
+};
 pub use directory::{Party, PartyRef};
+pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
@@ -26,10 +36,11 @@ pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{LiveChange, LiveSubject};
 pub use log::{Level, LogLine};
 pub use notices::Notice;
+pub use secrets::Secret;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Claim, Delivery, NewJob, Work};
+pub use work::{Alarm, Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 
@@ -78,10 +89,20 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
+    vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
+    files: Option<crate::files::Files>,
+    dav: collections::Dav,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        Self { db, blobs: None }
+        let dav = collections::Dav::new(&db);
+        Self {
+            db,
+            blobs: None,
+            vault: None,
+            files: None,
+            dav,
+        }
     }
 }

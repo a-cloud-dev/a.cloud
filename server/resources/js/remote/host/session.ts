@@ -225,10 +225,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     link: own,
     uploads: createUploads(),
     follow: (href: string) => router.visit(href),
-    file: (key: string): string | undefined => {
-      const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined
-      return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
-    },
+    pageFiles: () => shown?.files,
     sequence: () => sequence,
     mount: (next: Shown) => {
       shown = next
@@ -240,8 +237,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     update: (next: Shown) => {
       if (shown === null || (shown.data === next.data && shown.errors === next.errors && shown.files === next.files)) return
+      const before = targets(shown)
       shown = next
       post({ t: 'update', i: instance, data: next.data, errors: next.errors })
+      if (targets(next) !== before) set({})
     },
     emit,
     moves,
@@ -253,6 +252,18 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     destroy: stop,
   }
+}
+
+function targets(shown: Shown | null): string {
+  return Object.entries(shown?.files ?? {})
+    .map(([key, url]) => `${key} ${url.split('?')[0]}`)
+    .sort()
+    .join('\n')
+}
+
+export function fileAddress(files: Shown['files'], key: string | undefined): string | undefined {
+  const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
+  return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
 }
 
 export type Session = ReturnType<typeof createSession>

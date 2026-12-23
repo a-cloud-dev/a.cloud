@@ -17,7 +17,7 @@ pub(crate) struct Blobs {
     call: CallBlobs,
 }
 
-fn shown(found: PluginBlob) -> Val {
+pub(crate) fn shown(found: PluginBlob) -> Val {
     record(vec![
         ("id", string(found.id)),
         ("name", string(found.name)),
@@ -36,6 +36,10 @@ impl Blobs {
             call: CallBlobs::given(files),
             ..Self::default()
         }
+    }
+
+    pub(crate) fn of_call(&mut self) -> &mut CallBlobs {
+        &mut self.call
     }
 
     fn create(&mut self, name: &str, media_type: &str) -> Result<Val, Fault> {

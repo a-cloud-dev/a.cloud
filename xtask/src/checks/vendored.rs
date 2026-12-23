@@ -90,13 +90,15 @@ mod tests {
 
     fn repository(contents: &[&str]) -> (tempfile::TempDir, Findings) {
         let dir = fixture(&[(PACKAGE, "")]);
-        assert!(Command::new("git")
-            .arg("-C")
-            .arg(dir.path())
-            .args(["init", "-q"])
-            .status()
-            .unwrap()
-            .success());
+        assert!(
+            Command::new("git")
+                .arg("-C")
+                .arg(dir.path())
+                .args(["init", "-q"])
+                .status()
+                .unwrap()
+                .success()
+        );
         for content in contents {
             commit(dir.path(), content);
         }

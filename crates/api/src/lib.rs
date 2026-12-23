@@ -102,7 +102,8 @@ pub use notifications::{
     export_notification_types,
 };
 pub use plugins::{
-    CreateRegistryRequest, PluginRegistryView, PluginStoreView, export_plugin_types,
+    ChooseFileRequest, CreateRegistryRequest, GivenFileView, PluginRegistryView, PluginStoreView,
+    export_plugin_types,
 };
 pub use preferences::{Preferences, ThemeRequest, export_preference_types};
 pub use search::{

@@ -1,6 +1,6 @@
 # General services for plugins
 
-Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live` and `directory` are built. `files`, the `http` client, `secrets` and the second version of `http` ingress are not. The exact interfaces are in [interfaces](interfaces/README.md). Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
+Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live`, `directory`, `secrets`, `http-client` and `files` are built. The second version of `http` ingress is not. The exact interfaces are in [interfaces](interfaces/README.md). Order and rules for the interfaces that follow `identity`, `authorization`, `sql`, `config` and `log`.
 
 | Interface | Serves | Decisions |
 | --- | --- | --- |

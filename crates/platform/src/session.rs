@@ -1,10 +1,17 @@
+use std::sync::Arc;
+
 use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
-use acloud_runtime::{Fault, PlatformRequest, PlatformSession, Val};
+use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
 use crate::{
-    access, blobs::Blobs, convert::malformed, directory, live, notifications, search, sql,
-    unavailable, work,
+    access,
+    blobs::Blobs,
+    collections,
+    convert::malformed,
+    directory, files,
+    http::{Exchange, Gateway},
+    live, notifications, scheduling, search, secrets, sql, unavailable, work,
 };
 
 struct Ready {
@@ -16,6 +23,8 @@ pub(crate) struct Session {
     capabilities: Capabilities,
     ready: Result<Ready, Fault>,
     blobs: Blobs,
+    gateway: Arc<Gateway>,
+    requests: u32,
 }
 
 impl Session {
@@ -24,6 +33,7 @@ impl Session {
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
         files: Vec<String>,
+        gateway: Arc<Gateway>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
             transaction: PlatformTransaction::new(
@@ -37,6 +47,8 @@ impl Session {
             capabilities,
             ready,
             blobs: Blobs::given(files),
+            gateway,
+            requests: 0,
         }
     }
 }
@@ -65,7 +77,31 @@ impl PlatformSession for Session {
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "directory" => directory::call(capabilities, invocation, function, args).await,
+            "collections" => collections::call(capabilities, invocation, function, args).await,
+            "scheduling" => scheduling::call(capabilities, invocation, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
+            "http-client" => {
+                if ready.transaction.is_open() {
+                    return Err(Fault::new(FaultKind::Invalid, "not inside a transaction"));
+                }
+                let exchange = Exchange {
+                    capabilities,
+                    invocation,
+                    blobs: self.blobs.of_call(),
+                    used: &mut self.requests,
+                };
+                self.gateway.call(exchange, function, args).await
+            }
+            "files" => {
+                let call = files::Call {
+                    capabilities,
+                    invocation,
+                    in_transaction: ready.transaction.is_open(),
+                    blobs: self.blobs.of_call(),
+                };
+                call.run(function, args).await
+            }
+            "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
             "blobs" => {
                 let transaction = &mut ready.transaction;
