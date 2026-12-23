@@ -10,6 +10,7 @@ pub struct Me {
     pub username: String,
     pub display_name: String,
     pub email: Option<String>,
+    pub email_confirmed: bool,
     pub is_admin: bool,
     pub usage: Usage,
     pub start_page: String,

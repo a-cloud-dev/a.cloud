@@ -21,6 +21,12 @@ pub const RULES: &[Rule] = &[
         "admin.user.session_end",
         "user",
     ),
+    rule(
+        "POST",
+        "/admin/users/{id}/email-confirmation",
+        "admin.user.email_confirm",
+        "user",
+    ),
     rule("POST", "/admin/users/import", "admin.user.import", "user"),
     rule(
         "POST",

@@ -137,6 +137,8 @@ export const enAudit = {
   'audit.sentence.admin.user.purge': '{actor} deleted the account “{object}” permanently',
   'audit.action.admin.user.password_reset': 'Reset a password',
   'audit.sentence.admin.user.password_reset': '{actor} reset the password of “{object}”',
+  'audit.action.admin.user.email_confirm': 'Confirmed an address',
+  'audit.sentence.admin.user.email_confirm': '{actor} confirmed the address of “{object}”',
   'audit.action.admin.user.second_factor_reset': 'Reset a second factor',
   'audit.sentence.admin.user.second_factor_reset': '{actor} reset the second factor of “{object}”',
   'audit.action.admin.group.create': 'Created a group',

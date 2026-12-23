@@ -177,7 +177,7 @@ impl Links {
             return Ok(None);
         };
         Ok(
-            sqlx::query_as("SELECT * FROM users WHERE lower(email) = lower($1)")
+            sqlx::query_as("SELECT * FROM users WHERE email_confirmed AND lower(email) = lower($1)")
                 .bind(email)
                 .fetch_optional(&self.db)
                 .await?,

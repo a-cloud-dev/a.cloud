@@ -18,7 +18,7 @@ pub(crate) struct Setup {
 }
 
 pub(crate) async fn email(world: &World, id: i64, address: &str) {
-    sqlx::query("UPDATE users SET email = $2 WHERE id = $1")
+    sqlx::query("UPDATE users SET email = $2, email_confirmed = TRUE WHERE id = $1")
         .bind(id)
         .bind(address)
         .execute(&world.db)

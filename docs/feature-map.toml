@@ -285,6 +285,17 @@ route = "/admin/users/{id}"
 control = "Person page: Profile, Groups, Sign-in security, Sessions, Recent activity"
 
 [[feature]]
+id = "accounts.confirmed-address"
+area = "admin"
+title = "An address counts only once an administrator entered or confirmed it or a sign-in service vouched for it; one a person sets for themself is kept, marked not confirmed, and nothing is found, delivered or signed in by it"
+status = "done"
+endpoints = ["POST /admin/users/{id}/email-confirmation"]
+tests = ["crates/core/tests/it/confirmed_address.rs::a_claimed_address_does_not_catch_the_first_sign_in_of_its_owner", "crates/core/tests/it/confirmed_address.rs::a_claimed_address_brings_no_invitation_to_the_claimer", "server/tests/admin_users.rs::an_administrator_confirms_an_address_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::only an unconfirmed address is marked and offers to confirm it"]
+[feature.ui]
+route = "/admin/users"
+control = "Confirm address button under an unconfirmed address"
+
+[[feature]]
 id = "admin.users.import"
 area = "admin"
 title = "Import people from a CSV file: every line is checked and explained before anything is created, generated passwords are shown once, and a single bad line can stop the whole import"

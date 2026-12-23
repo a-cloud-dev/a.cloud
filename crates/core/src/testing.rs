@@ -114,7 +114,7 @@ pub async fn expire_all_locks(db: &sqlx::PgPool) -> Result<()> {
 }
 
 pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result<()> {
-    sqlx::query("UPDATE users SET email = $2 WHERE id = $1")
+    sqlx::query("UPDATE users SET email = $2, email_confirmed = TRUE WHERE id = $1")
         .bind(user_id)
         .bind(address)
         .execute(db)

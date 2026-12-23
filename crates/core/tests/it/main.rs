@@ -18,6 +18,7 @@ mod collections_changes;
 mod collections_migration;
 mod collections_queries;
 mod common;
+mod confirmed_address;
 mod credentials;
 mod drafts;
 mod files_tree;

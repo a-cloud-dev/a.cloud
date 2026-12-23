@@ -54,6 +54,7 @@ impl ShareRow {
                 username: username.clone(),
                 display_name: display_name.clone(),
                 email: self.u_email.clone(),
+                email_confirmed: self.u_email.is_some(),
                 is_admin: self.u_is_admin.unwrap_or(false),
                 is_disabled: self.u_is_disabled.unwrap_or(false),
                 quota_bytes: self.u_quota_bytes,

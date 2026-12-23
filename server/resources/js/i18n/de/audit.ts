@@ -137,6 +137,8 @@ export const deAudit = {
   'audit.sentence.admin.user.purge': '{actor} hat das Konto „{object}“ endgültig gelöscht',
   'audit.action.admin.user.password_reset': 'Passwort zurückgesetzt',
   'audit.sentence.admin.user.password_reset': '{actor} hat das Passwort von „{object}“ zurückgesetzt',
+  'audit.action.admin.user.email_confirm': 'Adresse bestätigt',
+  'audit.sentence.admin.user.email_confirm': '{actor} hat die Adresse von „{object}“ bestätigt',
   'audit.action.admin.user.second_factor_reset': 'Zweiten Faktor zurückgesetzt',
   'audit.sentence.admin.user.second_factor_reset': '{actor} hat den zweiten Faktor von „{object}“ zurückgesetzt',
   'audit.action.admin.group.create': 'Gruppe erstellt',

@@ -44,7 +44,7 @@ pub async fn show(
                 "source": "users",
                 "status": "",
                 "subline": "",
-                "shareWithDisplayNameUnique": user.email.clone().unwrap_or_else(|| user.username.clone()),
+                "shareWithDisplayNameUnique": user.confirmed_email().unwrap_or(&user.username).to_owned(),
             }));
         }
     }

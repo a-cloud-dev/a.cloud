@@ -18,7 +18,7 @@ export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: 
 
 export type AdminSessionView = { id: number, device: string, ip: string, method: string, createdAt: number, lastSeenAt: number, isSso: boolean, };
 
-export type AdminUser = { id: number, username: string, displayName: string, email: string | null, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
+export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
 
 export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
@@ -334,7 +334,7 @@ export type MailRelayTestView = { ok: boolean, message: string, queued: boolean,
 
 export type MailRelayView = { host: string, port: number, username: string, hasPassword: boolean, };
 
-export type Me = { id: number, username: string, displayName: string, email: string | null, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
+export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
 export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, roles: Array<string>, blobBackend: string, eventBus: string, };
 

@@ -301,7 +301,7 @@ impl Tokens {
         Ok(sqlx::query_as(
             "UPDATE app_tokens SET last_used_at = $3, last_ip = $4 FROM users
              WHERE token_hash = $1 AND users.id = user_id AND NOT is_disabled
-               AND (lower(username) = lower($2) OR lower(email) = lower($2))
+               AND (lower(username) = lower($2) OR (email_confirmed AND lower(email) = lower($2)))
              RETURNING users.*",
         )
         .bind(digest(secret).as_slice())

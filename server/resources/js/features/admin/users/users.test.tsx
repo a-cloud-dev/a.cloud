@@ -11,7 +11,7 @@ import { isActive } from './usersQuery'
 import { problemText, readyCount, resultCsv } from './importModel'
 import { translatorFor } from '@/i18n'
 
-const ANN: AdminUser = { id: 3, username: 'ann', displayName: 'Ann Weber', email: 'ann@example.org', isAdmin: false, isDisabled: false, usage: { used: 1_000_000, trashed: 2_000, quota: 5_000_000 }, createdAt: 1_700_000_000 }
+const ANN: AdminUser = { id: 3, username: 'ann', displayName: 'Ann Weber', email: 'ann@example.org', emailConfirmed: true, isAdmin: false, isDisabled: false, usage: { used: 1_000_000, trashed: 2_000, quota: 5_000_000 }, createdAt: 1_700_000_000 }
 const STAFF: GroupView = { id: 1, name: 'Staff', memberCount: 2 }
 const OPS: GroupView = { id: 2, name: 'Operations', memberCount: 1 }
 const SESSION: AdminSessionView = { id: 9, device: 'Firefox on Linux', ip: '10.0.0.7', method: 'password', createdAt: 1_700_000_000, lastSeenAt: 1_700_100_000, isSso: false }
@@ -21,6 +21,13 @@ const INVITE: InvitationView = { id: 4, email: 'eve@example.org', displayName: '
 test('the users table opens a person and offers the row actions', () => {
   const html = renderToStaticMarkup(<UsersTable users={[ANN]} onAct={() => undefined} />)
   for (const text of ['Ann Weber', 'ann@example.org', 'Member', 'Active', 'Actions for Ann Weber']) expect(html).toContain(text)
+})
+
+test('only an unconfirmed address is marked and offers to confirm it', () => {
+  const confirmed = renderToStaticMarkup(<UsersTable users={[ANN]} onAct={() => undefined} />)
+  expect(confirmed).not.toContain('Confirm address')
+  const claimed = renderToStaticMarkup(<UsersTable users={[{ ...ANN, emailConfirmed: false }]} onAct={() => undefined} />)
+  for (const text of ['Address not confirmed', 'Confirm address']) expect(claimed).toContain(text)
 })
 
 test('the filters show their choices and a way to clear them once one is set', () => {

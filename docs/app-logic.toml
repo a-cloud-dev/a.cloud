@@ -175,7 +175,7 @@ paths = [
 ]
 
 [calendar]
-lines = 8295
+lines = 8294
 paths = [
   "crates/core/migrations/*_calendar*.sql",
   "crates/core/migrations/0403_sharing_and_scheduling.sql",

@@ -38,6 +38,7 @@ pub struct AdminUser {
     pub username: String,
     pub display_name: String,
     pub email: Option<String>,
+    pub email_confirmed: bool,
     pub is_admin: bool,
     pub is_disabled: bool,
     pub usage: Usage,

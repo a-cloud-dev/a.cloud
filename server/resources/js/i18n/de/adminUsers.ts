@@ -1,4 +1,6 @@
 export const deAdminUsers = {
+  'admin.users.emailUnconfirmed': 'Adresse nicht bestätigt',
+  'admin.users.confirmEmail': 'Adresse bestätigen',
   'admin.users.tab.people': 'Personen',
   'admin.users.tab.invitations': 'Einladungen',
   'admin.users.filter.role': 'Rolle',

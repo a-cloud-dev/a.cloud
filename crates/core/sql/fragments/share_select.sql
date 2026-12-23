@@ -5,7 +5,7 @@ SELECT
     u.id AS u_id,
     u.username AS u_username,
     u.display_name AS u_display_name,
-    u.email AS u_email,
+    CASE WHEN u.email_confirmed THEN u.email END AS u_email,
     u.is_admin AS u_is_admin,
     u.is_disabled AS u_is_disabled,
     u.quota_bytes AS u_quota_bytes,

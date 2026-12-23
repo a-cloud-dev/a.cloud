@@ -205,6 +205,7 @@ export const enAccount = {
   'account.identity.body': 'Your picture, name and email address. Your time zone decides what "today" means on your start page.',
   'account.identity.managed': 'Your name and email address come from your sign-in provider and cannot be changed here. You can still set a picture and your time zone.',
   'account.identity.name': 'Full name',
+  'account.identity.emailUnconfirmed': 'This address is not confirmed yet. Until an administrator confirms it, nothing is found or delivered by it, and you cannot sign in with it.',
   'account.identity.email': 'Email address',
   'account.identity.timeZone': 'Time zone',
   'account.identity.zoneAuto': 'Use the time zone of this browser',

@@ -73,7 +73,7 @@ pub async fn set_displayname(
             user.id,
             &UserUpdate {
                 display_name: name,
-                email: user.email,
+                email: user.confirmed_email().map(str::to_owned),
                 is_admin: user.is_admin,
                 is_disabled: user.is_disabled,
                 quota_bytes: user.quota_bytes,

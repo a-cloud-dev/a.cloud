@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react'
 import type { AdminUser } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
-import { IconButton } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, RotateCcwKeyIcon, Trash2Icon } from 'lucide-react'
 
 export type RowAction = 'edit' | 'reset' | 'delete'
+
+const confirmAddress = (user: AdminUser) => router.post(`/admin/users/${user.id}/email-confirmation`, {}, { preserveScroll: true })
 
 const open = (user: AdminUser) => router.visit(`/admin/users/${user.id}`)
 
@@ -27,6 +29,14 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
           <div className="min-w-0">
             <p className="truncate text-base">{user.displayName}</p>
             <p className="truncate text-sm text-muted-foreground">{user.email ?? user.username}</p>
+            {user.email && !user.emailConfirmed ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <StatusChip label={t('admin.users.emailUnconfirmed')} tone="warning" />
+                <Button variant="quiet" onClick={() => confirmAddress(user)}>
+                  {t('admin.users.confirmEmail')}
+                </Button>
+              </span>
+            ) : null}
             {user.isDisabled ? (
               <span className="md:hidden">
                 <StatusChip label={t('admin.users.suspended')} signal="red" />

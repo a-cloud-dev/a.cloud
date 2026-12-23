@@ -278,7 +278,7 @@ fn grantee_fields(grantee: &Grantee) -> Value {
             "share_type": USER_SHARE,
             "share_with": user.username,
             "share_with_displayname": user.display_name,
-            "share_with_displayname_unique": user.email.clone().unwrap_or_else(|| user.username.clone()),
+            "share_with_displayname_unique": user.confirmed_email().unwrap_or(&user.username).to_owned(),
         }),
         Grantee::Group(group) => json!({
             "share_type": GROUP_SHARE,

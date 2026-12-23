@@ -20,6 +20,13 @@ pub(super) async fn attributes(
             |name| name.chars().take(120).collect(),
         );
     let quota = claims.quota_bytes.or(user.quota_bytes);
+    let user = match claims.email.as_deref().filter(|_| claims.email_verified) {
+        Some(email) if users.confirm_verified_email(user.id, email).await? => User {
+            email_confirmed: true,
+            ..user
+        },
+        _ => user,
+    };
     if display_name != user.display_name || quota != user.quota_bytes {
         sqlx::query("UPDATE users SET display_name = $2, quota_bytes = $3 WHERE id = $1")
             .bind(user.id)
