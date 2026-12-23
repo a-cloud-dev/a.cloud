@@ -2435,3 +2435,14 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page tree"
+
+[[feature]]
+id = "plugins.pages.not-found"
+area = "plugins"
+title = "A page that is gone or no longer allowed shows the not found page, also when it was open"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/http/failedVisit.test.ts::shows the not found page the server answered with"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Not found"

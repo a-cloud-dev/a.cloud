@@ -8,6 +8,7 @@ import { FieldLabels } from '@/ui/fieldLabels'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { notifyError } from '@/ui/hooks/snackbar'
+import { failedVisit } from '@/http/failedVisit'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
@@ -22,9 +23,11 @@ router.on('navigate', (event) => {
 })
 
 router.on('httpException', (event) => {
+  const failed = failedVisit(event.detail.response.status, event.detail.response.headers)
+  if (failed === 'page') return
   event.preventDefault()
   if (current === 'Error') return
-  notifyError(tNow(event.detail.response.status === 403 ? 'error.forbidden' : 'error.generic'))
+  notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
 })
 
 router.on('before', (event) => {
