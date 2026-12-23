@@ -1,4 +1,4 @@
-import { PlusIcon } from 'lucide-react'
+import { ChevronDownIcon, PlusIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { useAppBar, type AppPrimary } from '@/ui/hooks/appBar'
@@ -29,9 +29,22 @@ export function CreateMenu({ compact = false }: { compact?: boolean }) {
   return <Menu align="end" entries={all} trigger={trigger} />
 }
 
-export function SideCreate() {
+function StripCreate({ primary, entries }: Creating) {
+  const t = useT()
+  const plus = <Button variant="filled" square icon={PlusIcon} aria-label={primary?.label ?? t('shell.new')} title={primary?.label} disabled={primary?.disabled} onClick={primary?.run} />
+  if (!primary) return entries.length === 0 ? null : <div className="flex justify-center"><Menu entries={entries} trigger={plus} /></div>
+  return (
+    <div className="flex flex-col items-center gap-1">
+      {plus}
+      {entries.length === 0 ? null : <Menu entries={entries} trigger={<IconButton small icon={ChevronDownIcon} label={t('shell.new.more')} />} />}
+    </div>
+  )
+}
+
+export function SideCreate({ strip = false }: { strip?: boolean }) {
   const t = useT()
   const { primary, entries } = useCreating()
+  if (strip) return <StripCreate primary={primary} entries={entries} />
   if (!primary) {
     if (entries.length === 0) return null
     return (

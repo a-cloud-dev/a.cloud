@@ -6,7 +6,7 @@ use crate::component_http::world::{FRONT, MIDDLE, MIDDLE_INTERFACE, TAIL, TAIL_I
 
 const CHAIN: &str = "front>middle>tail:lamp";
 
-async fn restrict(world: &World, plugin: &str) {
+pub(crate) async fn restrict(world: &World, plugin: &str) {
     let cloud = world.app.resolve::<Cloud>().await;
     let snapshot = cloud.access.snapshot().await.expect("snapshot");
     let mut policies: Vec<_> = snapshot.policies.values().cloned().collect();

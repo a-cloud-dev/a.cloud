@@ -8,6 +8,7 @@ use acloud_core::plugins::ArtifactRef;
 use acloud_platform::Platform;
 
 use crate::identity::vault;
+use crate::services::ChildPainter;
 
 struct AppKeyVault;
 
@@ -54,7 +55,8 @@ impl Services {
             .with_chat(cloud.chat.clone(), Some(chat))
             .with_calls(laravel::config().section::<CallsConfig>().enabled())
             .with_vault(Arc::new(AppKeyVault))
-            .with_files(cloud.files.clone());
+            .with_files(cloud.files.clone())
+            .with_preview_painter(Arc::new(ChildPainter::default()));
         let sql = SqlHost::new(
             cloud.db.clone(),
             Arc::new(AppKeyVault),

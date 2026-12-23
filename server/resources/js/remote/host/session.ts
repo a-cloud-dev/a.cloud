@@ -1,43 +1,24 @@
 import type { PageManifest } from '@a-cloud/ui/manifest'
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protocol'
-import { getBytes } from '@/http/bytes'
 import { callPlugin } from '@/http/pluginCall'
 import { readRemembered, writeRemembered } from '@/http/pluginState'
-import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
+import type { Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createUploads } from './uploads.ts'
 import { createMoves } from './moves.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
-import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
+import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
-import { loadRichText } from './rich.tsx'
+import { inSandbox, type Load } from './load.ts'
+import { unsavedIn } from './kept.ts'
 
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
 export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean }
-
-async function verified(plugin: PluginRef): Promise<Uint8Array> {
-  const bytes = await getBytes(plugin.bundle)
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))
-  const hex = [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  if (hex !== plugin.digest) throw new Error('the bundle is not the installed one')
-  return bytes
-}
-
-export type Load = (plugin: PluginRef) => Promise<(listener: Listener) => Realm>
-
-async function preload(bytes: Uint8Array): Promise<void> {
-  if (new TextDecoder().decode(bytes).includes('RichText')) await loadRichText()
-}
-
-const inSandbox: Load = (plugin) => verified(plugin).then(async (bytes) => {
-  await preload(bytes)
-  return (listener) => startRealm(bytes, listener)
-})
 
 export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
@@ -204,14 +185,16 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
-    } else if (message.t === 'visit' && message.i === instance) {
+    } else if (message.t === 'visit' && (message.i === instance || message.kept)) {
       visit(message)
-    } else if (message.t === 'call' && message.i === instance) {
+    } else if (message.t === 'call' && (message.i === instance || message.kept)) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
       remember(message.key, message.value)
     } else if (message.t === 'surface' && message.i === instance) {
       surfaces.send(message.node, message.type, message.data)
+    } else if (message.t === 'surfaceFocus' && message.i === instance) {
+      surfaces.focus(message.node)
     }
   }
 
@@ -247,7 +230,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       instance += 1
       moves.drop()
       surfaces.clear()
-      set({ tree: emptyTree, failure: null })
+      set({ tree: keptTree(state.tree), failure: null })
       if (ready) mountRealm()
       else boot()
     },
@@ -267,6 +250,13 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       set({ tree: emptyTree, failure: null })
       boot()
     },
+    close: () => {
+      if (keptTree(state.tree) === emptyTree) return
+      stop()
+      instance += 1
+      surfaces.clear()
+      set({ tree: emptyTree, failure: null })
+    },
     destroy: stop,
   }
 }
@@ -285,11 +275,13 @@ export function fileAddress(files: Shown['files'], key: string | undefined): str
 
 export type Session = ReturnType<typeof createSession>
 
+export type { Load }
+
 const sessions = new Map<string, Session>()
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
-  if (existing && existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) return existing
+  if (existing && ((existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) || unsavedIn(existing.state().tree))) return existing
   existing?.destroy()
   const created = createSession(plugin, load)
   sessions.set(plugin.id, created)

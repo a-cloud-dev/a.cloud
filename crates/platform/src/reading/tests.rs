@@ -64,7 +64,7 @@ const CHANGING: &[(&str, &[&str])] = &[
         ],
     ),
     ("events", &["publish"]),
-    ("files", &["create", "replace"]),
+    ("files", &["create", "replace", "set-preview"]),
     ("jobs", &["cancel", "enqueue"]),
     ("live", &["changed", "clear", "guard", "revert", "seed"]),
     (

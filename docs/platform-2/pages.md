@@ -56,6 +56,17 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
 
+### Reach of a surface
+
+| What | How | Refused when |
+| --- | --- | --- |
+| The keyboard goes into it | `autoFocus`, or `focus()` of `useSurface`; the script hears `onFocus` and focuses its own field | A dialog is open that does not hold it, the person is in a field outside its page, or entered a field after their last click, Enter or shortcut |
+| Height | `height="fill"`: as the only element of a page without `AppHeader` it takes the page, without header, padding or scroll bar; in a filled page it takes the height left; elsewhere the usual height | |
+| `surface.open(address)` | The shell opens `https:`, `mailto:` or `tel:` with `noopener noreferrer`, at most 2000 characters | No click or key press in the surface |
+| `surface.download(name)` | The shell saves one of the `files` the element names | No click or key press in the surface, or a name the element does not give |
+
+The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
+
 ### Assets
 
 Everything a surface loads is a file of `assets/`; `surface.assets` is the address of that folder.
@@ -172,6 +183,8 @@ Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50
 ## Files
 
 Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a blob that belongs to the person and the plugin, 40 files and 256 MiB waiting at most. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
+
+A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
 
 ## Still to build on the server
 

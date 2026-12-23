@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use acloud_render::{Kind, RenderError, pdf_from_text, render_with};
 use flate2::Compression;
 use flate2::write::ZlibEncoder;
+use image::ImageEncoder;
 
 const RENDERER: &str = env!("CARGO_BIN_EXE_acloud-render");
 const GENEROUS: Duration = Duration::from_secs(30);
@@ -173,4 +174,41 @@ async fn broken_and_hostile_pdfs_fail_cleanly_without_hurting_the_caller() {
         after.is_ok(),
         "the renderer still works after the hostile files"
     );
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = Vec::new();
+    let pixels = vec![200_u8; (width * height * 4) as usize];
+    image::codecs::png::PngEncoder::new(&mut out)
+        .write_image(&pixels, width, height, image::ExtendedColorType::Rgba8)
+        .expect("a png");
+    out
+}
+
+#[tokio::test]
+async fn a_picture_is_drawn_anew_and_fitted() {
+    let path = sample("page.png", &png(600, 300));
+
+    let (outcome, _) = render(Kind::Picture, &path).await;
+
+    let drawn = image::load_from_memory(&outcome.expect("drawn")).expect("an image");
+    assert_eq!((drawn.width(), drawn.height()), (256, 128));
+}
+
+#[tokio::test]
+async fn only_modest_png_and_jpeg_pictures_are_taken() {
+    let wide = png(5000, 1);
+    let mut heavy = png(10, 10);
+    heavy.resize(2 * 1024 * 1024, 0);
+    let refused: [(&str, &[u8]); 4] = [
+        ("drawing.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>"),
+        ("old.gif", b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"),
+        ("wide.png", &wide),
+        ("heavy.png", &heavy),
+    ];
+    for (name, bytes) in refused {
+        let (outcome, _) = render(Kind::Picture, &sample(name, bytes)).await;
+
+        assert!(outcome.is_err(), "{name} was drawn");
+    }
 }

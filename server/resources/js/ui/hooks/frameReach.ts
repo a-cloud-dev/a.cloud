@@ -1,0 +1,61 @@
+import { isOutside } from '../OutsideLink'
+import { later } from '../timers'
+
+const TYPED = 'input, textarea, select, [contenteditable="true"]'
+const SCOPE = '[role="dialog"], [data-slot="page"]'
+const SETTLING_MS = 250
+const TRIES = 3
+
+let acted = 0
+let moved = 0
+let order = 0
+
+const isTyped = (target: EventTarget | null): boolean => target instanceof Element && target.matches(TYPED)
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (event) => void (isTyped(event.target) && (moved = ++order)), true)
+  document.addEventListener('click', (event) => void (!isTyped(event.target) && (acted = ++order)), true)
+  document.addEventListener(
+    'keydown',
+    (event) => void ((event.key === 'Enter' || event.key === 'Escape' || event.metaKey || event.ctrlKey) && (acted = ++order)),
+    true,
+  )
+}
+
+export function isInFront(frame: Element): boolean {
+  if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"]')) return false
+  return [...document.querySelectorAll('[role="dialog"]')].every((dialog) => dialog.contains(frame))
+}
+
+function takeFocus(frame: HTMLIFrameElement): boolean {
+  const active = document.activeElement
+  if (!isInFront(frame)) return false
+  if (isTyped(active) && (moved > acted || !frame.closest(SCOPE)?.contains(active))) return false
+  frame.focus()
+  return true
+}
+
+export function focusFrame(frame: HTMLIFrameElement, focused: () => void, tries = TRIES): void {
+  if (takeFocus(frame)) focused()
+  else if (tries > 0) later(() => focusFrame(frame, focused, tries - 1), SETTLING_MS)
+}
+
+export const wasClickedIn = (frame: Element): boolean =>
+  navigator.userActivation?.isActive === true && document.activeElement === frame && isInFront(frame)
+
+function follow(href: string, set: (link: HTMLAnchorElement) => void): void {
+  const link = document.createElement('a')
+  link.href = href
+  link.rel = 'noopener noreferrer'
+  set(link)
+  link.click()
+}
+
+export function openOutside(address: string): void {
+  if (!isOutside(address)) throw new Error('only https, mailto and tel addresses are opened')
+  follow(address, (link) => {
+    if (address.toLowerCase().startsWith('https:')) link.target = '_blank'
+  })
+}
+
+export const saveToDevice = (url: string): void => follow(url, (link) => (link.download = ''))

@@ -63,7 +63,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `DateField` | `plain`, `placeholder`, `compact`, `locale`, `label`, `value`, `onChange`, `openLabel`, `min`, `error` |
 | Layout | `Page` | `title`, `lead`, `actions`. Always the full width of the content area, so every page reaches the right edge |
 | | `AppHeader` | `title`, `leading`, `heading` (`h1` or `h2`), `live`, `sticky`, `gap`, `actions`, `children`. The toolbar-height header of the canvas apps; `children` sit after the title, `actions` at the end |
-| | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `trailing` |
+| | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `strong`, `trailing`; inside `InStrip` it draws itself as an icon with a word below |
 | | `NavSection` (new) | `title`, `action`, `children` |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
@@ -74,9 +74,9 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `Icon` | `icon` (a Lucide icon), `size`, `filled`, `className` |
 | Messages | `Feed` (new) | `label`, `items` (each a `key` with a `divider` text or `content`), `stickToBottom`, `start` (`text`, `busy`), `onReachStart`, `onSeen(key)`, `scrollTo` (`key`, `turn`), `unreadFrom` (`key`, `divider`, `jump`), `onUnreadMissing`. Draws only what is in view, follows new items at the end and keeps its place when older ones load |
 | | `MessageInput` (new) | `label`, `placeholder`, `value`, `disabled`, `onSubmit(text)` (resolves to `false` when it failed, then the text stays), `onTyping` (at most every 4 seconds), `onCancel`, `onFiles`, `context`, `triggers` (each a `char`, `label`, `emptyText` and `items`), `attachments`, `progress`, `toolbar` (`files`, `emoji`), `texts`. Text, caret, Enter against Shift+Enter, input methods and suggestion lists live inside |
-| | `ChipInput` (new) | `label`, `value`, `onChange`, `suggestions` (each an `id`, `label`, `detail` and the text to `insert`), `suggestionsLabel`, `onQuery(query)` (after 200 ms and from 2 characters, an empty text clears), `action`. A line of names separated by commas |
+| | `PeopleField` | `label`, `value` (entries of `id`, `title`, `description`, `typed`, `invalid`), `onChange`, `found` (`query`, `people`), `onSearch(query)` (after 200 ms), `picture(entry)`, `suggestedOnly`, `texts`. One chip each, suggestions under the field, several addresses pasted at once |
 | | `TextArea` (new) | `label`, `value`, `onChange(value, image)`, `formats` (any of `bold`, `italic`, `link`, `list`, `quote`, `image`), `images`, `imageLimit`, `minHeight`, `autoFocus`, `texts`. The formats act on the selection and write Markdown; a picked picture comes with the text that names it |
-| | `DockWindow` (new) | `label`, `title`, `minimized`, `large`, `busy`, `onClose` (also Escape), `onMinimize`, `onEnlarge`, `onKeys` (a callback per key such as `mod+Enter`), `texts`, `footer`, `children`. Sits at the lower right edge, fills the screen on a phone |
+| | `Dock`, `DockWindow` | `title`, `size` (`small`, `normal`, `large`), `onSize`, `onClose`, `note`, `takesFocus`, `texts`, `footer`, `children`. Windows stand side by side at the lower edge; on a phone an open one fills the screen. Small keeps the content, Escape makes it smaller and never closes |
 | | `RichDocument` (new) | `blocks`, `images` (`count`, `shown`, `proxy`), `onShowRemote`, `texts`. Draws a document of an unknown sender from data: never HTML, links only outward and without referrer, pictures only from this site, at most 20 nested tables, 100,000 pieces and 2 MB of text, colours that stay readable, light when printed |
 | Signals | `Dot` | `signal`, `small` |
 | | `SignalIcon` | `signal`, `label`, `children` |

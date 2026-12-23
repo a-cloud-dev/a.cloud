@@ -66,6 +66,7 @@ pub mod plugin_api;
 pub mod plugin_calls;
 pub mod plugin_choices;
 pub mod plugin_drive;
+pub mod plugin_file_actions;
 pub mod plugin_files;
 pub mod plugin_live;
 pub mod plugin_mail;

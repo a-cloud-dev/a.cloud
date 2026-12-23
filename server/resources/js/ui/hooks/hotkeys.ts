@@ -35,14 +35,32 @@ export function runGlobalKey(key: string): void {
 
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'shiftKey'>>
 
+const SIGN = /^[^a-z0-9]$/i
+const LETTER = /^[a-z]$/i
+const CAPITAL = /^[A-Z]$/
+
+const typesSign = (sign: string, event: KeyPress) => event.key === sign && !event.metaKey && (!event.ctrlKey || event.altKey)
+
+function typesLetter(letter: string, event: KeyPress): boolean {
+  if (event.metaKey || event.ctrlKey || event.altKey) return false
+  if (CAPITAL.test(letter)) return event.key === letter && event.shiftKey === true
+  return event.key.toLowerCase() === letter && event.shiftKey !== true
+}
+
 export function matches(keys: string, event: KeyPress): boolean {
   const parts = keys.split('+')
   const key = parts.at(-1) ?? ''
   const wantsMod = parts.includes('mod')
+  if (!wantsMod && SIGN.test(key)) return typesSign(key, event)
+  if (!wantsMod && LETTER.test(key)) return typesLetter(key, event)
   const hasMod = event.metaKey || event.ctrlKey
   if (wantsMod !== hasMod || event.altKey) return false
   if (key === 'enter' && parts.includes('shift') !== (event.shiftKey ?? false)) return false
   return event.key.toLowerCase() === key.toLowerCase()
+}
+
+export function isPageKey(event: KeyPress): boolean {
+  return registry.some((hotkey) => hotkey.global && matches(hotkey.keys, event))
 }
 
 const ACTIVATED = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"]'
@@ -60,6 +78,7 @@ const NAMED_KEYS: Partial<Record<string, { mac: string; other: string }>> = {
 function shownKey(part: string, mac: boolean): string {
   const named = NAMED_KEYS[part]
   if (named) return mac ? named.mac : named.other
+  if (CAPITAL.test(part)) return mac ? `⇧${part}` : `Shift+${part}`
   return part.length === 1 ? part.toUpperCase() : part
 }
 

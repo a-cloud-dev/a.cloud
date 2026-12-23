@@ -2,8 +2,9 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    file_opening, plugin_api, plugin_calls, plugin_choices, plugin_drive, plugin_files,
-    plugin_live, plugin_mail, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
+    file_opening, plugin_api, plugin_calls, plugin_choices, plugin_drive, plugin_file_actions,
+    plugin_files, plugin_live, plugin_mail, plugin_pages, plugin_realm, plugin_surface,
+    plugin_watch,
 };
 use crate::http::middleware::ensure_calls;
 
@@ -74,11 +75,7 @@ fn pages(route: &mut Router) {
     route.post("/files/{id}/open", file_opening::open);
     route.post("/files/{id}/new", file_opening::create);
     route.put("/account/openers", file_opening::choose_default);
-    route.get("/account/app-files", plugin_choices::index);
-    route.delete(
-        "/account/app-files/{plugin}/{node}",
-        plugin_choices::destroy,
-    );
+    given_files(route);
     route
         .post("/apps/{plugin}/choices", plugin_choices::store)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
@@ -118,6 +115,31 @@ fn pages(route: &mut Router) {
     route
         .any("/apps/{plugin}/{*path}", plugin_pages::path)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+}
+
+fn given_files(route: &mut Router) {
+    let throttle = || Throttle::per_minute(600).bucket("plugin-page");
+    route.get("/account/app-files", plugin_choices::index);
+    route.delete(
+        "/account/app-files/{plugin}/{node}",
+        plugin_choices::destroy,
+    );
+    route.get(
+        "/account/app-files/{plugin}/{node}",
+        plugin_file_actions::show,
+    );
+    route
+        .post(
+            "/account/app-files/{plugin}/{node}/name",
+            plugin_file_actions::rename,
+        )
+        .middleware(throttle());
+    route
+        .post(
+            "/account/app-files/{plugin}/{node}/versions/{version}",
+            plugin_file_actions::restore,
+        )
+        .middleware(throttle());
 }
 
 fn rooms(route: &mut Router) {

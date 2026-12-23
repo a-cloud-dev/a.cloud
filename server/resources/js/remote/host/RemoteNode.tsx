@@ -7,6 +7,7 @@ import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { RemoteDockWindow } from './dock.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
@@ -14,6 +15,7 @@ import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteList } from './lists.tsx'
 import { RemoteNameField } from './names.tsx'
+import { RemotePeopleField } from './people.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteButton } from './buttons.tsx'
@@ -38,6 +40,7 @@ import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
+import { RemoteFileActions } from './fileActions.tsx'
 import { RemoteMailBody } from './lazyParts.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -61,7 +64,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
 
   switch (node.type) {
     case 'FileActions':
-      return null
+      return <RemoteFileActions session={session} props={node.props} />
     case 'Page':
       return (
         <PageFrame
@@ -93,6 +96,14 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         <SidePanelPart session={session} node={node}>
           {children}
         </SidePanelPart>
+      )
+    case 'Windows':
+      return null
+    case 'DockWindow':
+      return (
+        <RemoteDockWindow session={session} node={node}>
+          {children}
+        </RemoteDockWindow>
       )
     case 'IconButton':
       return <IconButtonPart session={session} node={node} />
@@ -250,6 +261,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       )
     case 'CallRoom':
       return <RemoteCall session={session} id={id} props={node.props} listens={listens} />
+    case 'PeopleField':
+      return <RemotePeopleField session={session} id={id} props={node.props} events={node.events} />
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'Surface':

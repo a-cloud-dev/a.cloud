@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { focusFrame, isInFront, openOutside, wasClickedIn } from './frameReach'
+
+afterEach(() => {
+  document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+const page = (inside: string) => {
+  document.body.innerHTML = `<input id="search"><div data-slot="page">${inside}<input id="formula"><iframe></iframe></div>`
+  const frame = document.querySelector('iframe')
+  if (!frame) throw new Error('no frame')
+  return frame
+}
+
+const field = (id: string) => {
+  const found = document.getElementById(id)
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no field ${id}`)
+  return found
+}
+
+const enter = (id: string) => field(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+
+describe('focus from the page into a surface', () => {
+  test('leaves a field of the page but not the search of the shell', () => {
+    vi.useFakeTimers()
+    const frame = page('')
+    const focused = vi.fn()
+
+    field('search').focus()
+    focusFrame(frame, focused)
+    vi.runAllTimers()
+    expect(focused).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(field('search'))
+
+    field('formula').focus()
+    focusFrame(frame, focused)
+    vi.runAllTimers()
+    expect(focused).not.toHaveBeenCalled()
+
+    enter('formula')
+    focusFrame(frame, focused)
+    expect(focused).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(frame)
+  })
+
+  test('is refused to a surface behind a dialog', () => {
+    const frame = page('')
+    expect(isInFront(frame)).toBe(true)
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog"><button>ok</button></div>')
+    expect(isInFront(frame)).toBe(false)
+  })
+
+  test('is refused to a surface that is inert', () => {
+    const frame = page('')
+    frame.parentElement?.setAttribute('inert', '')
+    expect(isInFront(frame)).toBe(false)
+  })
+})
+
+describe('leaving the cloud from a surface', () => {
+  test('takes a click that went into the surface', () => {
+    const frame = page('')
+    vi.stubGlobal('navigator', { userActivation: { isActive: true } })
+    expect(wasClickedIn(frame)).toBe(false)
+    frame.focus()
+    expect(wasClickedIn(frame)).toBe(true)
+    vi.stubGlobal('navigator', { userActivation: { isActive: false } })
+    expect(wasClickedIn(frame)).toBe(false)
+  })
+
+  test('opens the three kinds of address without telling where from', () => {
+    const clicked: HTMLAnchorElement[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(this)
+    })
+
+    openOutside('https://example.org/a')
+    openOutside('mailto:ada@example.org')
+    expect(clicked.map((link) => [link.href, link.target, link.rel])).toEqual([
+      ['https://example.org/a', '_blank', 'noopener noreferrer'],
+      ['mailto:ada@example.org', '', 'noopener noreferrer'],
+    ])
+    for (const address of ['http://example.org', 'javascript:alert(1)', '/files', 'data:text/html,x']) expect(() => openOutside(address)).toThrow()
+    expect(clicked).toHaveLength(2)
+  })
+})

@@ -8,7 +8,11 @@ import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { useNavigating } from '@/ui/hooks/useNavigating'
 import { useIsPhone, useIsTablet } from '@/ui/hooks/useMediaQuery'
 import { Drawer } from '@/ui/Drawer'
-import { ResizablePane } from '@/ui/ResizablePane'
+import { NavSection } from '@/ui/kit/NavSection'
+import { NavItem } from '@/ui/NavItem'
+import type { NavTab } from '@/ui/hooks/appBar'
+import { SideColumn } from './SideColumn'
+import { useSideBar } from './useSideBar'
 import { Brand } from './Brand'
 import { InstanceMark } from './InstanceMark'
 import { AppSwitcher, type SwitcherApp } from './AppSwitcher'
@@ -31,9 +35,10 @@ type Props = {
   bottomItems?: readonly BottomItem[]
   children: ReactNode
   canCreate?: boolean
+  planned?: readonly NavTab[]
 }
 
-export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, children }: Props) {
+export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, planned, children }: Props) {
   const t = useT()
   const { url, props } = usePage()
   const wide = !useIsTablet()
@@ -45,6 +50,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const navigating = useNavigating()
   const { settings, filled } = useAppBar()
   const me = props.me
+  const bar = useSideBar({ app: app.id, planned, suite: bottomItems, wide, phone, collapsed })
   const sidebar = (
     <>
       {me && canCreate ? <SideCreate /> : null}
@@ -55,36 +61,30 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
     <div data-app={app.id} className="flex h-dvh flex-col bg-background text-foreground">
       <SkipLink />
       <TopBar busy={navigating}>
-        <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (wide ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={wide ? !collapsed : drawerOpen} tipAlign="start" />
+        <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />
         <InstanceMark />
         {phone && !filled && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
         {phone && !filled ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
         {me ? <BarSearch>{search}</BarSearch> : null}
         <BarEnd>
-          {me ? <BarActions create={canCreate && (!wide || collapsed)} /> : null}
+          {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
           {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
           {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
           {me ? <UserMenu me={me} /> : null}
         </BarEnd>
       </TopBar>
       <div className="group/body flex min-h-0 flex-1">
-        {wide && !collapsed ? (
-          <ResizablePane
-            storageKey="sidenav"
-            aria-label={t('shell.side')}
-            side="left"
-            defaultWidth={224}
-            minWidth={180}
-            maxWidth={380}
-            data-tw
-            className="border-r border-border bg-sidebar group-has-data-full-page-editor/body:hidden"
-          >
-            <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 pb-4">{sidebar}</div>
-          </ResizablePane>
-        ) : null}
-        {wide ? null : (
+        {bar.column && !collapsed ? <SideColumn strip={bar.strip} create={Boolean(me) && canCreate} nav={nav} /> : null}
+        {bar.column ? null : (
           <Drawer open={drawerOpen} onOpenChange={(open) => setOpenAt(open ? url : null)} title={app.label}>
             {sidebar}
+            {bar.moved.length > 0 ? (
+              <NavSection>
+                {bar.moved.map((item) => (
+                  <NavItem key={item.href} {...item} />
+                ))}
+              </NavSection>
+            ) : null}
           </Drawer>
         )}
         <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background outline-none">
@@ -92,7 +92,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         </main>
         {me ? <Assistant /> : null}
       </div>
-      {phone && bottomItems ? <BottomNav items={bottomItems} label={t('app.bottomNav')} /> : null}
+      {phone && bar.bottom ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}
       {me ? <Overlays /> : null}
       {contribute}
     </div>

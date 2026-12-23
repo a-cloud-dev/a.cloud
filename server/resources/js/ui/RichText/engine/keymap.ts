@@ -4,6 +4,7 @@ import { undoInputRule } from 'prosemirror-inputrules'
 import { Plugin, type Command } from 'prosemirror-state'
 import { goToNextCell } from 'prosemirror-tables'
 import { history, redo, undo } from 'prosemirror-history'
+import { isPageKey } from '../../hooks/hotkeys'
 import { changeListLevel } from '../commands/lists'
 import { toggle } from '../commands/marks'
 import { changeIndent, eachTextBlock } from '../commands/paragraph'
@@ -50,13 +51,15 @@ const hardBreak: Command = (state, dispatch) => {
 
 export const enterCommand: Command = chainCommands(leaveEmptyListItem, createParagraphNear, liftEmptyBlock, splitAs)
 
-const sendKey = new Plugin({
-  props: {
-    handleDOMEvents: {
-      keydown: (view, event) => event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !view.state.selection.$from.parent.type.spec.code,
+const leftToPage = (compact: boolean | undefined) =>
+  new Plugin({
+    props: {
+      handleDOMEvents: {
+        keydown: (view, event) =>
+          event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !view.state.selection.$from.parent.type.spec.code && (compact === true || isPageKey(event)),
+      },
     },
-  },
-})
+  })
 
 export type History = { plugins: Plugin[]; undo: Command; redo: Command }
 
@@ -64,7 +67,7 @@ export const ownHistory = (): History => ({ plugins: [history()], undo, redo })
 
 export function editingKeymaps({ undo, redo }: History, compact?: boolean): Plugin[] {
   return [
-    ...(compact ? [sendKey] : []),
+    leftToPage(compact),
     keymap({
       Enter: enterCommand,
       'Shift-Enter': hardBreak,

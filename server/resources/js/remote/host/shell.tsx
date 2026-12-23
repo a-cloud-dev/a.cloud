@@ -8,7 +8,7 @@ import { AppHeader } from '@/ui/AppHeader'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { useAppFilled, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
@@ -23,6 +23,8 @@ import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
 import { Filled, NamedByFrame } from './named.ts'
+import { useNavTold } from './navTold.ts'
+import { InStrip } from '@/ui/navStrip'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -30,6 +32,7 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker'])
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
@@ -39,8 +42,11 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
-  const fill = node.props.fill === true
+  const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
+  const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
+  const fill = node.props.fill === true || (sole?.type === 'Surface' && sole.props.height === 'fill')
   useAppFilled(fill)
+  useAppNav(useNavTold(session, node.id))
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
@@ -113,14 +119,17 @@ export function TabsPart({ session, node }: Shell<'Tabs'>) {
 
 export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {
   const target = useSlot(NAV_SLOT)
+  const { strip } = useAppBar()
   const { title, action } = node.props
   const add = action !== undefined && node.events.includes('action') ? <IconButton small icon={PlusIcon} label={action} onClick={() => void session.emit(node.id, 'action', null)} /> : undefined
   return target === null
     ? null
     : createPortal(
-        <NavSection title={title} action={add}>
-          {children}
-        </NavSection>,
+        <InStrip value={strip}>
+          <NavSection title={title} action={add}>
+            {children}
+          </NavSection>
+        </InStrip>,
         target,
       )
 }
@@ -130,7 +139,7 @@ export function NavItemPart({ session, node }: Shell<'NavItem'>) {
   const href = session.link(to)
   if (href === null) return null
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE.nav} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
-  return <NavItem href={href} label={label} icon={leading} active={active ?? false} prefetch={false} />
+  return <NavItem href={href} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 
 export function NavActionPart({ session, node }: Shell<'NavAction'>) {

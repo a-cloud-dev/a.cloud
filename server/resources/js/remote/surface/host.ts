@@ -16,6 +16,8 @@ export type SurfaceHandlers = {
   upload: (name: string, blob: Blob) => Promise<string>
   fontList: () => Promise<FontEntry[]>
   font: (wanted: FontWanted) => Promise<FontPart[] | null>
+  open: (address: string) => Promise<void>
+  download: (name: string) => Promise<void>
   painted: () => void
   live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
@@ -83,6 +85,10 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return answer(message.id, () => handlers.font(message))
       case 'upload':
         return answer(message.id, () => handlers.upload(message.name, message.blob))
+      case 'open':
+        return answer(message.id, () => handlers.open(message.address))
+      case 'download':
+        return answer(message.id, () => handlers.download(message.name))
       case 'live':
         return answer(message.id, () =>
           handlers.live(message.op, message.kind, message.room, message.data, (heard) => post({ t: 'live', kind: message.kind, room: message.room, message: heard })),
@@ -109,6 +115,7 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
     files: (files: string[]) => post({ t: 'files', files }),
     theme: (theme: SurfaceTheme) => post({ t: 'theme', theme }),
     message: (type: string, data: Json) => post({ t: 'message', type, data }),
+    focus: () => post({ t: 'focus' }),
     close,
   }
 }

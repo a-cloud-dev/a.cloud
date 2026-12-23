@@ -15,6 +15,7 @@ pub mod events;
 pub mod files;
 pub mod groups;
 pub mod health;
+pub mod hidden;
 pub mod home;
 pub mod iam;
 pub mod identity;

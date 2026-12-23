@@ -24,6 +24,14 @@ personal = true
 title = { en = "Look into the vault", de = "In den Tresor schauen" }
 text = { en = "Sees the pages people keep there", de = "Sieht die Seiten, die Personen dort ablegen" }
 "#;
+const PROVIDES_KEEPER: &str = r#"
+[[provides]]
+interface = "vendor:jot/keeper"
+reads = ["titles"]
+changes = ["jot"]
+title = { en = "Read and write jottings", de = "Einträge lesen und schreiben" }
+text = { en = "Sees the titles kept there and adds new ones", de = "Sieht die Titel dort und fügt neue hinzu" }
+"#;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Fixture {
@@ -39,6 +47,8 @@ pub(crate) enum Fixture {
     Vault,
     Gallery,
     Tools,
+    Keeper,
+    Relay,
 }
 
 impl Fixture {
@@ -56,6 +66,8 @@ impl Fixture {
             Self::Vault => ("vault", "vault"),
             Self::Gallery => ("gallery", "gallery"),
             Self::Tools => ("tools", "tools"),
+            Self::Keeper => ("keeper", "keeper"),
+            Self::Relay => ("relay", "relay"),
         }
     }
 
@@ -64,6 +76,7 @@ impl Fixture {
             Self::Middle => PROVIDES_MIDDLE,
             Self::Tail | Self::UpgradedTail | Self::WrongShapeTail => PROVIDES_TAIL,
             Self::Vault => PROVIDES_VAULT,
+            Self::Keeper => PROVIDES_KEEPER,
             _ => "",
         }
     }

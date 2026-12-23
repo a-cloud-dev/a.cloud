@@ -9,10 +9,10 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
 
-const PLUGIN: &str = "gallery";
+pub const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 
-fn gallery() -> Release {
+pub fn gallery() -> Release {
     let mut release = release(PLUGIN, "1.0.0", Fixture::Gallery);
     release.scopes = r#""acloud:platform/files""#;
     release.assets.push(("page/page.js", b"export {}".to_vec()));
@@ -20,7 +20,7 @@ fn gallery() -> Release {
     release
 }
 
-async fn save(world: &World, account: &Account, name: &str, content: &'static str) -> i64 {
+pub async fn save(world: &World, account: &Account, name: &str, content: &'static str) -> i64 {
     let cloud = world.app.resolve::<Cloud>().await;
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
         Bytes::from(content),
@@ -32,7 +32,7 @@ async fn save(world: &World, account: &Account, name: &str, content: &'static st
     written.expect("file").entry.node.id
 }
 
-async fn choose(world: &World, account: &Account, node: i64) {
+pub async fn choose(world: &World, account: &Account, node: i64) {
     let response = world
         .app
         .post(format!("/apps/{PLUGIN}/choices"))

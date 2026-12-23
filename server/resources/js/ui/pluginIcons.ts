@@ -1,5 +1,5 @@
 import {
-  ArrowUpRightIcon, BellIcon, BookmarkIcon, BugIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, ChevronUpIcon, ChevronsDownIcon, ChevronsUpIcon, CircleCheckBigIcon, CircleCheckIcon, ClockIcon, CopyIcon, CornerDownRightIcon, DownloadIcon, EllipsisVerticalIcon, EyeIcon, FileIcon, MessageSquareIcon, FlagIcon, FolderIcon, FunnelIcon, InboxIcon, LayoutDashboardIcon, ListChecksIcon, ListIcon, LockIcon, MinusIcon, PackageIcon, PaperclipIcon, PencilIcon, LinkIcon, PlusIcon, PuzzleIcon, RocketIcon, SearchIcon, SettingsIcon,  StarIcon, StickyNoteIcon, TagIcon, Trash2Icon, UploadIcon, UserIcon, UsersIcon, XIcon, ZapIcon,
+  ArrowUpRightIcon, BellIcon, BookmarkIcon, BugIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, ChevronUpIcon, ChevronsDownIcon, ChevronsUpIcon, CircleCheckBigIcon, CircleCheckIcon, ClockIcon, CopyIcon, CornerDownRightIcon, DownloadIcon, EllipsisVerticalIcon, EyeIcon, FileIcon, MessageSquareIcon, FlagIcon, FolderIcon, FunnelIcon, InboxIcon, LayoutDashboardIcon, ListChecksIcon, ListIcon, LockIcon, MinusIcon, PackageIcon, PhoneIcon, PaperclipIcon, PencilIcon, LinkIcon, PlusIcon, PuzzleIcon, RocketIcon, SearchIcon, SettingsIcon,  StarIcon, StickyNoteIcon, TagIcon, Trash2Icon, UploadIcon, UserIcon, UsersIcon, XIcon, ZapIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from './Icon'
@@ -52,4 +52,5 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   link: LinkIcon,
   file: FileIcon,
   comment: MessageSquareIcon,
+  phone: PhoneIcon,
 }

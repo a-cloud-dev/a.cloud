@@ -20,7 +20,7 @@ fn main() -> ExitCode {
     }
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let [kind, size] = arguments.as_slice() else {
-        return fail("usage: acloud-render <pdf|text> <size> < input");
+        return fail("usage: acloud-render <pdf|text|picture> <size> < input");
     };
     let (Some(kind), Ok(size)) = (Kind::from_argument(kind), size.parse::<u32>()) else {
         return fail("unknown kind or size");

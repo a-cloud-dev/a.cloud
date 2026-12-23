@@ -18,3 +18,7 @@ mod vault;
 mod gallery;
 #[cfg(feature = "tools")]
 mod tools;
+#[cfg(feature = "keeper")]
+mod keeper;
+#[cfg(feature = "relay")]
+mod relay;

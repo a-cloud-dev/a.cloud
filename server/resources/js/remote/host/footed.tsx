@@ -12,8 +12,10 @@ function isAction(session: Session, child: Child): boolean {
   return node?.type === 'Button'
 }
 
+export const footFrom = (session: Session, ids: readonly Child[]): number => ids.findLastIndex((id) => !isAction(session, id)) + 1
+
 export function footed(session: Session, ids: readonly Child[], drawn: ReactNode[]): ReactNode[] {
-  const from = ids.findLastIndex((id) => !isAction(session, id)) + 1
+  const from = footFrom(session, ids)
   if (from === ids.length) return drawn
   return [
     ...drawn.slice(0, from),

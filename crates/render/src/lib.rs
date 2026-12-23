@@ -1,10 +1,12 @@
 mod pdf;
+mod picture;
 mod sandbox;
 mod text;
 
 use std::io::Read;
 
 pub use pdf::render_pdf;
+pub use picture::{MAX_PICTURE_BYTES, render_picture};
 pub use sandbox::{available, child_program, render_in_child, render_with};
 pub use text::pdf_from_text;
 
@@ -15,6 +17,7 @@ pub const CHILD_BINARY: &str = "acloud-render";
 pub enum Kind {
     Pdf,
     Text,
+    Picture,
 }
 
 impl Kind {
@@ -22,6 +25,7 @@ impl Kind {
         match self {
             Self::Pdf => "pdf",
             Self::Text => "text",
+            Self::Picture => "picture",
         }
     }
 
@@ -29,6 +33,7 @@ impl Kind {
         match argument {
             "pdf" => Some(Self::Pdf),
             "text" => Some(Self::Text),
+            "picture" => Some(Self::Picture),
             _ => None,
         }
     }
@@ -68,6 +73,11 @@ pub fn render_stream(kind: Kind, input: impl Read, size: u32) -> Result<Vec<u8>,
             let mut head = Vec::new();
             input.take(text::HEAD_BYTES).read_to_end(&mut head)?;
             render_pdf(pdf_from_text(&head), size)
+        }
+        Kind::Picture => {
+            let mut bytes = Vec::new();
+            input.take(MAX_PICTURE_BYTES + 1).read_to_end(&mut bytes)?;
+            render_picture(&bytes, size)
         }
     }
 }

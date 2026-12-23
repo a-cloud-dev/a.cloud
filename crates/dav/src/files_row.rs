@@ -280,6 +280,7 @@ mod tests {
             is_mount: false,
             is_starred: true,
             is_shared: false,
+            has_preview: false,
             team_id: None,
         }
     }

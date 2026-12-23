@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::agents::{AgentApp, NewAgentToken, READ, WRITE};
+use axum::http::{HeaderName, HeaderValue};
 use laravel::testing::prelude::*;
 use rmcp::ServiceExt;
 use rmcp::model::{CallToolRequestParams, ClientConfig, ContentBlock};
@@ -41,15 +42,15 @@ input = "tools/none.json"
 const TITLE: &str = r#"{"type": "object", "properties": {"title": {"type": "string"}},
     "required": ["title"], "additionalProperties": false}"#;
 
-type Client = RunningService<RoleClient, ClientConfig>;
+pub(crate) type Client = RunningService<RoleClient, ClientConfig>;
 
-struct Served {
-    world: World,
-    digest: String,
-    base: String,
+pub(crate) struct Served {
+    pub(crate) world: World,
+    pub(crate) digest: String,
+    pub(crate) base: String,
 }
 
-async fn grant(world: &World, digest: &str, interface: &str, granted: bool) {
+pub(crate) async fn grant(world: &World, digest: &str, interface: &str, granted: bool) {
     let body = json!({
         "plugin": APP, "digest": digest,
         "capability": format!("acloud:platform/{interface}"), "granted": granted,
@@ -60,7 +61,7 @@ async fn grant(world: &World, digest: &str, interface: &str, granted: bool) {
     assert_eq!(status, 302, "{body}");
 }
 
-async fn served() -> Served {
+pub(crate) async fn served() -> Served {
     let world = World::new().await;
     let files: [(&str, &[u8]); 3] = [
         ("migrations/0001_step.sql", SCHEMA.as_bytes()),
@@ -86,19 +87,42 @@ async fn served() -> Served {
     assert_eq!(status, 302, "{body}");
     grant(&world, &digest, "sql", true).await;
     grant(&world, &digest, "assistant-tools", true).await;
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
-    let base = format!("http://{}", listener.local_addr().expect("address"));
-    let router = app::testing::agent_router(&world.app, &base).await;
-    tokio::spawn(async move { axum::serve(listener, router).await });
-    Served {
-        world,
-        digest,
-        base,
-    }
+    Served::listening(world, digest).await
 }
 
 impl Served {
-    async fn client(&self, scopes: i32, may_write: Option<bool>) -> Client {
+    pub(crate) async fn listening(world: World, digest: String) -> Served {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let base = format!("http://{}", listener.local_addr().expect("address"));
+        let router = app::testing::agent_router(&world.app, &base).await;
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        Served {
+            world,
+            digest,
+            base,
+        }
+    }
+
+    pub(crate) async fn client(&self, scopes: i32, may_write: Option<bool>) -> Client {
+        self.client_of(APP, scopes, may_write).await
+    }
+
+    pub(crate) async fn client_of(
+        &self,
+        app: &str,
+        scopes: i32,
+        may_write: Option<bool>,
+    ) -> Client {
+        self.client_in(None, app, scopes, may_write).await
+    }
+
+    pub(crate) async fn client_in(
+        &self,
+        zone: Option<&'static str>,
+        app: &str,
+        scopes: i32,
+        may_write: Option<bool>,
+    ) -> Client {
         let cloud = self.world.app.resolve::<Cloud>().await;
         let user = self.world.member.user.id;
         let root = cloud.files.root(user).await.expect("root").node.id;
@@ -106,7 +130,7 @@ impl Served {
         let folder = cloud.files.create_dir(user, root, &name).await;
         let apps = may_write
             .map(|may_write| AgentApp {
-                plugin: APP.to_owned(),
+                plugin: app.to_owned(),
                 may_write,
             })
             .into_iter()
@@ -119,8 +143,15 @@ impl Served {
             days: 1,
         };
         let (_, secret) = cloud.agents.issue(user, wanted).await.expect("token");
-        let config = StreamableHttpClientTransportConfig::with_uri(format!("{}/mcp", self.base))
-            .auth_header(secret);
+        let mut config =
+            StreamableHttpClientTransportConfig::with_uri(format!("{}/mcp", self.base))
+                .auth_header(secret);
+        if let Some(zone) = zone {
+            let name = HeaderName::from_static("x-acloud-zone");
+            config
+                .custom_headers
+                .insert(name, HeaderValue::from_static(zone));
+        }
         ClientConfig::default()
             .serve(StreamableHttpClientTransport::from_config(config))
             .await
@@ -128,20 +159,20 @@ impl Served {
     }
 }
 
-async fn offered(client: &Client) -> Vec<String> {
+pub(crate) async fn offered(client: &Client) -> Vec<String> {
     let mut names: Vec<String> = client
         .list_all_tools()
         .await
         .expect("tools")
         .into_iter()
         .map(|tool| tool.name.to_string())
-        .filter(|name| name.starts_with("tools_"))
+        .filter(|name| name.starts_with("tools_") || name.starts_with("relay_"))
         .collect();
     names.sort();
     names
 }
 
-async fn call(client: &Client, tool: &str, input: Value) -> (bool, String) {
+pub(crate) async fn call(client: &Client, tool: &str, input: Value) -> (bool, String) {
     let request = CallToolRequestParams::new(tool.to_owned())
         .with_arguments(input.as_object().cloned().unwrap_or_default());
     let result = client.call_tool(request).await.expect("an answer");

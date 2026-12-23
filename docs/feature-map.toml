@@ -1989,6 +1989,9 @@ tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+  "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
+  "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
+  "server/resources/js/ui/hooks/frameReach.dom.test.tsx::leaves a field of the page but not the search of the shell",
   "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
@@ -2007,6 +2010,21 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Text drawn inside the page of an installed app"
+
+[[feature]]
+id = "plugins.file-previews"
+area = "plugins"
+title = "A file that an app can draw gets a preview picture from it, shown to whoever may see the file until the file changes"
+status = "done"
+endpoints = ["GET /files/{id}/thumbnail"]
+tests = [
+  "server/tests/file_previews.rs::a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes",
+  "crates/platform/tests/suite/previews.rs::only_an_app_that_may_change_the_file_gives_it_a_picture",
+  "crates/render/tests/render.rs::only_modest_png_and_jpeg_pictures_are_taken",
+]
+[feature.ui]
+route = "/files"
+control = "The picture on the tile of a file"
 
 [[feature]]
 id = "plugins.live-reload"
@@ -2300,6 +2318,12 @@ title = "An app declares the tools it offers to assistants, and unsound ones are
 status = "done"
 endpoints = []
 tests = [
+  "crates/plugins/tests/tool_sections.rs::descriptions_inside_a_schema_are_capped_and_hold_no_control_characters",
+  "crates/plugins/tests/tool_sections.rs::a_tool_with_text_nobody_can_see_is_refused",
+  "crates/plugins/tests/tool_sections.rs::text_nobody_can_see_leaves_a_description_and_other_writing_stays",
+  "crates/core/tests/it/hidden_text.rs::text_of_people_keeps_its_joiners_and_selectors",
+  "crates/core/tests/it/hidden_text.rs::joiners_and_selectors_in_runs_or_beside_nothing_are_hidden",
+  "crates/core/tests/it/hidden_text.rs::controls_marks_fillers_and_tags_are_hidden",
   "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
   "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
   "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
@@ -2536,6 +2560,8 @@ title = "An agent token uses the tools of the apps its owner chose, app by app"
 status = "done"
 endpoints = []
 tests = [
+  "server/tests/component_http/tools_reach.rs::a_reading_tool_cannot_have_another_app_write",
+  "server/tests/component_http/tools_reach.rs::a_person_who_lost_the_app_neither_sees_nor_calls_its_tools",
   "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
   "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",
   "server/tests/component_http/tools.rs::withdrawing_the_permission_or_the_app_works_at_the_next_call",
@@ -2832,3 +2858,85 @@ tests = ["server/resources/js/remote/host/boundary.dom.test.tsx::says so in its 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Load again"
+
+[[feature]]
+id = "plugins.pages.send-key"
+area = "plugins"
+title = "The command key with enter in a text does what the page of the app says, and breaks the page only without that"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/RichText/engine/pageKeys.dom.test.tsx::without a key of the page it breaks the page as before"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.pages.people"
+area = "plugins"
+title = "A field for people in a page of an app: one chip each, suggestions, several pasted at once, all by keyboard"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/people.dom.test.tsx::the suggestions are a list of the combobox, walked with the arrows and taken with enter",
+  "server/resources/js/remote/host/people.dom.test.tsx::several pasted addresses become one entry each",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PeopleField"
+
+[[feature]]
+id = "plugins.pages.dock"
+area = "plugins"
+title = "Windows for writing at the lower edge of a page of an app: several side by side, small, large and closed, without losing what is in them"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/windows.dom.test.tsx::a window keeps its text and cursor while another view is shown, and loses no message",
+  "server/resources/js/remote/host/windows.dom.test.tsx::leaving the app asks first when a window holds something unsaved",
+  "server/resources/js/remote/host/windows.dom.test.tsx::after the browser went back to another app, what was written is there on return",
+  "server/resources/js/remote/host/windows.dom.test.tsx::what one person wrote is never offered to another",
+  "server/resources/js/remote/host/dock.dom.test.tsx::made small it keeps what was typed, and the page hears the size",
+  "server/resources/js/remote/host/dock.dom.test.tsx::several stand side by side, each with its own size",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DockWindow"
+
+[[feature]]
+id = "plugins.pages.signs"
+area = "plugins"
+title = "Signs and capital letters as keys of a page of an app, on every keyboard layout and never while typing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not while typing and not the shell"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Hotkey"
+
+[[feature]]
+id = "plugins.pages.nav"
+area = "plugins"
+title = "An app chooses a narrow side bar or none; on a phone its entries stand in the bottom bar"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
+  "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
+  "server/resources/js/layouts/nav.dom.test.tsx::between phone and 1024 nothing changes",
+  "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
+  "server/resources/js/layouts/nav.dom.test.tsx::none has no side column, and neither has a filling page without navigation",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page nav"
+
+[[feature]]
+id = "plugins.pages.file-actions"
+area = "plugins"
+title = "A file an app was given can be shared, renamed, downloaded and taken back to an earlier version from the app, by what the person may do, without the app learning of it"
+status = "done"
+endpoints = ["GET /account/app-files/{plugin}/{node}", "POST /account/app-files/{plugin}/{node}/name", "POST /account/app-files/{plugin}/{node}/versions/{version}"]
+tests = ["server/tests/component_http/store_file_actions.rs::a_person_renames_and_restores_a_file_an_app_was_given", "server/tests/component_http/store_file_actions.rs::a_file_the_app_was_never_given_has_no_actions", "server/tests/component_http/store_file_actions.rs::a_file_a_person_may_only_read_is_neither_shared_nor_renamed", "server/tests/component_http/store_file_actions.rs::a_file_taken_away_meanwhile_is_not_acted_on", "server/resources/js/remote/host/fileActions.dom.test.tsx::do nothing with a file taken away while the menu is open"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "File actions"

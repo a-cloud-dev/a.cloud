@@ -1,0 +1,171 @@
+import { act } from 'react'
+import { afterEach, describe, expect, test } from 'vitest'
+import { later } from '@/ui/timers'
+import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
+
+Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } })
+
+afterEach(cleanup)
+
+const anna = { id: 'c-1', title: 'Anna Berg', description: 'anna@example.com' }
+const andre = { id: 'c-2', title: 'André Sommer', description: 'andre@example.com' }
+const ole = { id: 'c-3', title: 'Ole', description: 'ole@example.com' }
+const EVENTS = ['change', 'search']
+
+const field = async (props: object = {}) => {
+  const view = await draw([[2, 'PeopleField', { label: 'Guests', value: [], ...props }, EVENTS, []]])
+  const input = () => view.container.querySelector<HTMLInputElement>('input[role="combobox"]')
+  const key = async (name: string, more: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more })
+    await act(async () => void document.activeElement?.dispatchEvent(event))
+    return event
+  }
+  const write = (text: string) => typeIn(input(), text)
+  const changes = () => view.sent.filter(([name]) => name === 'change').map(([, detail]) => detail)
+  const chips = () => [...view.container.querySelectorAll<HTMLElement>('[data-chip]')]
+  const options = () => [...document.querySelectorAll('[role="option"]')]
+  return { ...view, input, key, write, changes, chips, options }
+}
+
+const suggested = { found: { query: 'an', people: [anna, andre] } }
+
+describe('a field for people', () => {
+  test('what is typed is searched for after a moment', async () => {
+    const view = await field()
+    await view.write('a')
+    await view.write('an')
+    expect(view.sent).toEqual([])
+    await act(() => new Promise<void>((resolve) => later(resolve, 260)))
+    expect(view.sent).toEqual([['search', 'an']])
+  })
+
+  test('the suggestions are a list of the combobox, walked with the arrows and taken with enter', async () => {
+    const view = await field(suggested)
+    await view.write('an')
+    expect(view.input()?.getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById(view.input()?.getAttribute('aria-controls') ?? '')?.getAttribute('role')).toBe('listbox')
+    await view.key('ArrowDown')
+    expect(document.getElementById(view.input()?.getAttribute('aria-activedescendant') ?? '')?.textContent).toContain('André')
+    await view.key('Enter')
+
+    expect(view.changes()).toEqual([[andre]])
+    expect(view.input()?.value).toBe('')
+    expect(view.chips().map((chip) => chip.textContent)).toEqual(['André Sommer'])
+  })
+
+  test('tab takes the first suggestion and stays, and moves on from an empty field', async () => {
+    const view = await field(suggested)
+    await view.write('an')
+    expect((await view.key('Tab')).defaultPrevented).toBe(true)
+    expect(view.changes()).toEqual([[anna]])
+    expect((await view.key('Tab')).defaultPrevented).toBe(false)
+  })
+
+  test('a press on a suggestion takes it', async () => {
+    const view = await field(suggested)
+    await view.write('an')
+    await click(view.options()[1])
+    expect(view.changes()).toEqual([[andre]])
+  })
+
+  test('escape closes the suggestions and goes no further, an arrow brings them back', async () => {
+    const view = await field(suggested)
+    await view.write('an')
+    expect((await view.key('Escape')).defaultPrevented).toBe(true)
+    expect(view.options()).toEqual([])
+    await view.key('ArrowDown')
+    expect(view.options()).toHaveLength(2)
+    expect((await view.key('Escape')).defaultPrevented).toBe(true)
+    expect((await view.key('Escape')).defaultPrevented).toBe(false)
+  })
+
+  test('a comma takes what was typed, or the suggestion that is exactly it', async () => {
+    const view = await field({ found: { query: 'ann@example.com', people: [anna] } })
+    await view.write('ann@example.com,')
+    expect(view.changes()).toEqual([[{ id: 'ann@example.com', title: 'ann@example.com', typed: true }]])
+    await view.write('anna@example.com;')
+    expect(view.changes().at(-1)).toEqual([expect.anything(), { id: 'anna@example.com', title: 'anna@example.com', typed: true }])
+  })
+
+  test('enter takes what was typed when nothing is suggested, and so does leaving the field', async () => {
+    const view = await field()
+    await view.write('pia')
+    await view.key('Enter')
+    await view.write('ole')
+    await act(async () => view.input()?.blur())
+    expect(view.changes().at(-1)).toEqual([{ id: 'pia', title: 'pia', typed: true }, { id: 'ole', title: 'ole', typed: true }])
+  })
+
+  test('the command key with enter takes what was typed and is left to the page', async () => {
+    const view = await field()
+    await view.write('pia')
+    const event = await view.key('Enter', { ctrlKey: true })
+    expect(view.changes()).toEqual([[{ id: 'pia', title: 'pia', typed: true }]])
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  test('several pasted addresses become one entry each', async () => {
+    const view = await field()
+    await act(async () => view.input()?.focus())
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => '"Berg, Anna" <anna@example.com>\r\nole@example.com' } })
+    await act(async () => void view.input()?.dispatchEvent(paste))
+    expect(view.chips().map((chip) => chip.textContent)).toEqual(['"Berg, Anna" <anna@example.com>', 'ole@example.com'])
+    expect(paste.defaultPrevented).toBe(true)
+  })
+
+  test('an entry that is not valid stays and says so', async () => {
+    const view = await field({ suggestedOnly: true })
+    await view.write('nobody,')
+    expect(view.chips()[0].getAttribute('aria-label')).toBe('nobody, not valid')
+    expect(view.input()?.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  test('backspace in the empty field takes back the last one', async () => {
+    const view = await field({ value: [anna, ole] })
+    await act(async () => view.input()?.focus())
+    await view.key('Backspace')
+    expect(view.changes()).toEqual([[anna]])
+  })
+
+  test('the entries are reached with the arrows, removed with delete and edited with enter', async () => {
+    const view = await field({ value: [anna, andre, ole] })
+    await act(async () => view.input()?.focus())
+    await view.key('ArrowLeft')
+    expect(document.activeElement).toBe(view.chips()[2])
+    await view.key('ArrowLeft')
+    await view.key('Delete')
+    expect(view.changes().at(-1)).toEqual([anna, ole])
+    expect(document.activeElement).toBe(view.chips()[1])
+    await view.key('ArrowLeft')
+    await view.key('Enter')
+    expect(view.changes().at(-1)).toEqual([ole])
+    expect(view.input()?.value).toBe('anna@example.com')
+    expect(document.activeElement).toBe(view.input())
+  })
+
+  test('every entry has a button that removes it', async () => {
+    const view = await field({ value: [anna] })
+    await click(view.container.querySelector('[aria-label="Remove Anna Berg"]'))
+    expect(view.changes()).toEqual([[]])
+  })
+
+  test('a field that is off takes nothing away', async () => {
+    const view = await field({ value: [anna], disabled: true })
+    expect(view.input()?.disabled).toBe(true)
+    expect(view.container.querySelector('[aria-label="Remove Anna Berg"]')).toBeNull()
+  })
+
+  test('escape with suggestions open keeps the dialog around the field', async () => {
+    const view = await draw([
+      [2, 'Dialog', { title: 'New event', open: true }, ['close'], [3]],
+      [3, 'PeopleField', { label: 'Guests', value: [], found: { query: 'an', people: [anna] } }, EVENTS, []],
+    ])
+    const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')
+    await typeIn(input, 'an')
+    await act(async () => void input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+
+    expect(document.querySelector('[role="listbox"]')).toBeNull()
+    expect(view.sent.map(([name]) => name)).not.toContain('close')
+  })
+})
