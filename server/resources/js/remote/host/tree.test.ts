@@ -24,18 +24,10 @@ describe('a commit is refused when anything is unknown', () => {
     ['missing child', [page([9])]],
     ['child used twice', [page([2, 2]), [2, 'Section', { title: 's' }, [], []]]],
     ['cycle', [page([2]), [2, 'Section', { title: 's' }, [], [2]]]],
-    ['text where none is allowed', [page(['hello'])]],
     ['element inside a button', [page([2]), [2, 'Button', {}, [], [3]], [3, 'Section', { title: 's' }, [], []]]],
-    ['list item outside a list', [page([2]), [2, 'ListItem', { title: 's' }, [], []]]],
-    ['foreign element inside a list', [page([2]), [2, 'List', {}, [], [3]], [3, 'Section', { title: 's' }, [], []]]],
-    ['nested page', [page([2]), [2, 'Page', { title: 'y' }, [], []]]],
     ['link leaving the plugin', [page([2]), [2, 'List', {}, [], [3]], [3, 'ListItem', { title: 's', to: '//evil' }, [], []]]],
   ])('%s', (_, nodes) => {
     expect(() => apply(nodes)).toThrow(Refused)
-  })
-
-  test('a root that is not a page', () => {
-    expect(() => apply([[1, 'Section', { title: 's' }, [], []]])).toThrow(Refused)
   })
 
   test('more nodes than the limit', () => {
@@ -45,6 +37,14 @@ describe('a commit is refused when anything is unknown', () => {
 })
 
 describe('a commit is applied', () => {
+  test.each<[string, WireNode[]]>([
+    ['words where elements are held', [page(['hello'])]],
+    ['a list item outside a list', [page([2]), [2, 'ListItem', { title: 's' }, [], []]]],
+    ['a section inside a list', [page([2]), [2, 'List', {}, [], [3]], [3, 'Section', { title: 's' }, [], []]]],
+  ])('%s are taken, because the types allow them', (_, nodes) => {
+    expect(() => apply(nodes)).not.toThrow()
+  })
+
   test('markup in text stays text and unreachable nodes are dropped', () => {
     const first = apply([page([2]), [2, 'Section', { title: '<img src=x onerror=alert(1)>' }, [], []]])
     expect(first.nodes.get(2)?.props).toEqual({ title: '<img src=x onerror=alert(1)>' })

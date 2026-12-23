@@ -1871,6 +1871,37 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-elements"
+area = "plugins"
+title = "Pages of apps show tables with sorting, choosing, paging and a thousand rows at once, callouts, names typed in place and list rows that download a file, large document titles, page trees and a readable width"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/tables.dom.test.tsx::a thousand rows draw only those in view",
+  "server/resources/js/remote/host/tables.dom.test.tsx::rows are chosen one by one or all at once",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a name is typed in place and saved with Enter",
+  "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
+  "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
+  "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
+  "server/resources/js/remote/host/lists.dom.test.tsx::offers the other lists in the menu of a row, for a phone",
+  "server/resources/js/remote/host/lists.dom.test.tsx::takes a new row on Enter and stays for the next one",
+  "server/resources/js/remote/host/documents.dom.test.tsx::sends what was chosen for which entry",
+  "server/resources/js/remote/host/reading.dom.test.tsx::draws every part, with the listeners %j",
+  "server/resources/js/remote/host/reading.dom.test.tsx::shows pictures in panels and tables, with the listeners %j",
+  "server/resources/js/remote/host/fixes.dom.test.tsx::keeps room for its wide column and the first one in view",
+  "server/resources/js/remote/host/fixes.dom.test.tsx::is not sent until the file has arrived",
+  "server/resources/js/remote/host/fixes.dom.test.tsx::something else than a row in a list is drawn as one",
+  "server/resources/js/remote/host/failure.dom.test.tsx::tells an administrator why",
+  "server/resources/js/remote/host/documents.dom.test.tsx::is typed in large letters without a box and saved on leaving",
+  "server/resources/js/remote/host/documents.dom.test.tsx::shows one mark per entry and opens branches, which it keeps",
+  "server/resources/js/remote/host/documents.dom.test.tsx::a readable page holds a column in the middle",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.surfaces"
 area = "plugins"
 title = "A page of an app draws an editor or a canvas itself in an area that reaches neither the cloud nor the network"
@@ -1954,6 +1985,43 @@ route = "/store/apps/{id}"
 control = "Row of pictures under the name of the app"
 
 [[feature]]
+id = "platform.collections"
+area = "platform"
+title = "Plugins work with the calendars and address books of the signed-in person through the core: read, write without silent overwrite, share, answer invitations and hear about changes by sync clients"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
+  "crates/platform/tests/suite/collections.rs::a_shared_calendar_hides_and_masks_and_revoking_ends_it_at_once",
+  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
+  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
+  "crates/platform/tests/suite/collections.rs::an_invitation_is_answered_and_the_organiser_sees_it",
+  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
+  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
+  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.collection-alarms"
+area = "platform"
+title = "A plugin that the administrator allowed reminds people of due calendar alarms, only those who may change the calendar"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/alarms.rs::a_due_alarm_reaches_the_handler_once",
+  "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
+  "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
+  "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
+  "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
@@ -1963,3 +2031,59 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "plugins.secrets"
+area = "plugins"
+title = "An app keeps passwords and access keys encrypted, can use them only for the address they belong to and can never read them; an administrator allows this first"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/secrets.rs::a_secret_is_set_seen_and_removed_but_belongs_to_one_plugin_and_tenant",
+  "crates/platform/tests/suite/secrets.rs::the_value_is_stored_sealed_and_is_given_only_for_its_host",
+  "crates/platform/tests/suite/secrets.rs::hosts_the_plugin_does_not_declare_and_bad_input_are_refused",
+  "crates/platform/tests/suite/secrets.rs::a_secret_follows_the_transaction_of_the_plugin",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Keep passwords and access keys"
+
+[[feature]]
+id = "plugins.http-client"
+area = "plugins"
+title = "An app reaches only the internet addresses an administrator allowed, never private networks, within limits"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/outbound.rs::an_approved_host_is_reached_and_gets_its_secret_which_the_plugin_never_sees",
+  "crates/platform/tests/suite/outbound.rs::only_https_to_declared_and_approved_names_on_the_port_is_sent",
+  "crates/platform/tests/suite/outbound.rs::a_name_that_leads_to_a_private_address_is_refused_each_time_it_is_resolved",
+  "crates/platform/tests/suite/outbound.rs::the_default_rules_refuse_a_name_that_leads_to_this_machine",
+  "crates/platform/tests/suite/outbound.rs::every_redirect_is_checked_again",
+  "crates/platform/tests/suite/outbound.rs::a_secret_goes_to_no_other_host_also_not_over_a_redirect",
+  "crates/platform/tests/suite/outbound.rs::bodies_go_out_from_blobs_and_large_answers_come_back_as_blobs",
+  "crates/platform/tests/suite/outbound.rs::size_time_and_number_of_requests_are_limited",
+  "crates/platform/tests/suite/outbound.rs::a_plugin_has_a_budget_per_minute_and_sends_nothing_inside_a_transaction",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Connect to the named address"
+
+[[feature]]
+id = "plugins.files"
+area = "plugins"
+title = "An app works only with files a person chose for it, with that person's live rights, and the choice can be taken back"
+status = "done"
+endpoints = ["POST /apps/{plugin}/choices", "GET /account/app-files", "DELETE /account/app-files/{plugin}/{node}"]
+tests = [
+  "crates/platform/tests/suite/drive.rs::a_number_nobody_chose_is_refused_whoever_owns_the_file",
+  "crates/platform/tests/suite/drive.rs::an_opened_file_is_read_in_this_call_and_cannot_be_kept",
+  "crates/platform/tests/suite/drive.rs::a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call",
+  "crates/platform/tests/suite/drive.rs::one_persons_choice_widens_nobody_elses_rights",
+  "crates/platform/tests/suite/drive.rs::writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock",
+  "crates/platform/tests/suite/drive.rs::without_a_person_only_given_folders_are_read",
+  "crates/platform/tests/suite/drive.rs::a_given_folder_is_listed_in_pages_and_never_the_whole_home",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps"

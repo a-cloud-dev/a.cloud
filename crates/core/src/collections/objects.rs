@@ -1,9 +1,7 @@
 use sqlx::PgPool;
 
-use super::{
-    Collection, Collections, Kind, MAX_OBJECT_BYTES, MAX_OBJECTS, MAX_QUERY_ROWS, ical,
-    validate_uri, vcard,
-};
+use super::prepared::prepare;
+use super::{Collection, Collections, Kind, MAX_OBJECTS, MAX_QUERY_ROWS, validate_uri};
 use crate::files::Condition;
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
@@ -71,48 +69,6 @@ pub struct Changes {
     pub changed: Vec<Change>,
 }
 
-pub(super) struct Prepared {
-    pub(super) uid: String,
-    pub(super) component: String,
-    pub(super) first_start: Option<i64>,
-    pub(super) last_end: Option<i64>,
-    pub(super) is_recurring: bool,
-    pub(super) class: String,
-    pub(super) search_text: String,
-}
-
-pub(super) fn prepare(kind: Kind, data: &str) -> Result<Prepared> {
-    if data.len() > MAX_OBJECT_BYTES {
-        return Err(Error::invalid("data", "the object is too large"));
-    }
-    match kind {
-        Kind::Calendar => {
-            let found = ical::extract(data)?;
-            Ok(Prepared {
-                uid: found.uid,
-                component: found.component,
-                first_start: found.first_start,
-                last_end: found.last_end,
-                is_recurring: found.is_recurring,
-                class: found.class,
-                search_text: found.search_text,
-            })
-        }
-        Kind::AddressBook => {
-            let found = vcard::extract(data)?;
-            Ok(Prepared {
-                uid: found.uid,
-                component: "VCARD".to_owned(),
-                first_start: None,
-                last_end: None,
-                is_recurring: false,
-                class: "PUBLIC".to_owned(),
-                search_text: found.search_text,
-            })
-        }
-    }
-}
-
 fn check_condition(condition: &Condition, existing: Option<&Object>) -> Result<()> {
     match (condition, existing) {
         (Condition::None, _) | (Condition::MustNotExist, None) => Ok(()),
@@ -141,6 +97,7 @@ pub(super) async fn record(
     tx: &mut sqlx::PgConnection,
     collection_id: i64,
     uri: &str,
+    uid: &str,
     is_deleted: bool,
 ) -> Result<()> {
     let seq: i64 = sqlx::query_scalar(BUMP)
@@ -153,6 +110,7 @@ pub(super) async fn record(
         .bind(uri)
         .bind(is_deleted)
         .bind(unix_now())
+        .bind(uid)
         .execute(tx)
         .await?;
     Ok(())
@@ -250,9 +208,11 @@ impl Collections {
             .bind(&prepared.search_text)
             .bind(unix_now())
             .bind(&prepared.class)
+            .bind(&prepared.title)
+            .bind(&prepared.categories)
             .fetch_one(&mut *tx)
             .await?;
-        record(&mut tx, collection.id, object_uri, false).await?;
+        record(&mut tx, collection.id, object_uri, &prepared.uid, false).await?;
         tx.commit().await?;
         Ok(Stored {
             object,
@@ -284,7 +244,7 @@ impl Collections {
             .bind(object_uri)
             .execute(&mut *tx)
             .await?;
-        record(&mut tx, collection.id, object_uri, true).await?;
+        record(&mut tx, collection.id, object_uri, &existing.uid, true).await?;
         tx.commit().await?;
         Ok(())
     }

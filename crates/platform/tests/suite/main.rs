@@ -1,11 +1,23 @@
 #[cfg(test)]
+mod alarms;
+#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;
 #[cfg(test)]
+mod capture;
+#[cfg(test)]
+mod collections;
+#[cfg(test)]
+mod collections_measure;
+#[cfg(test)]
+mod collections_review;
+#[cfg(test)]
 mod delegation;
 #[cfg(test)]
 mod directory;
+#[cfg(test)]
+mod drive;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
@@ -27,11 +39,17 @@ mod migrations;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
+mod outbound;
+#[cfg(test)]
 mod recovery;
+#[cfg(test)]
+mod roles;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
 mod search;
+#[cfg(test)]
+mod secrets;
 #[cfg(test)]
 mod services;
 #[cfg(test)]
@@ -43,6 +61,10 @@ mod store;
 #[cfg(test)]
 mod unmanaged;
 #[cfg(test)]
+mod vault;
+#[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod web;
 #[cfg(test)]
 mod work;

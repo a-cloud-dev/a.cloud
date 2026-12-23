@@ -1,3 +1,5 @@
+import { richNodes } from '../blocks/nodes'
+import { imageSources, type RichTextImage } from '../document/images'
 import type { DocDefaults, DocNode, DocumentModel } from '../model/wire'
 import { DEFAULT_PAGE, loadDocument } from '../model/load'
 import type { MediaUrl } from '../schema/nodes'
@@ -5,7 +7,17 @@ import { TextEngine } from './TextEngine'
 
 const COMPACT_DEFAULTS: DocDefaults = { fontFamily: 'Roboto', fontSize: 10.5, paragraph: { spacing: { before: 0, after: 4, line: 1.45, lineRule: 'auto' } } }
 
-type CompactOptions = { readOnly: boolean; label: string; lang: string; onChange: () => void; media?: MediaUrl }
+type CompactOptions = {
+  readOnly: boolean
+  label: string
+  lang: string
+  onChange: () => void
+  media?: MediaUrl
+  titles?: { toc: string; plainCode: string }
+  images?: () => readonly RichTextImage[]
+}
+
+const NO_TITLES = { toc: '', plainCode: '' }
 
 export function compactModel(doc: DocNode | null): DocumentModel {
   return {
@@ -21,7 +33,9 @@ export function compactModel(doc: DocNode | null): DocumentModel {
 }
 
 export function createCompactEngine(doc: DocNode | null, options: CompactOptions): TextEngine {
-  const loaded = loadDocument(compactModel(doc), options.media ?? ((src) => src))
+  const { readOnly, lang, titles = NO_TITLES, images } = options
+  const nodes = richNodes({ lang, readOnly, tocTitle: titles.toc, childrenTitle: '', plainCode: titles.plainCode, children: () => [] })
+  const loaded = loadDocument(compactModel(doc), options.media ?? ((src) => src), nodes)
   if (!loaded.ok) return createCompactEngine(null, options)
-  return new TextEngine({ loaded: loaded.loaded, readOnly: options.readOnly, label: options.label, lang: options.lang, compact: true, onChange: options.onChange })
+  return new TextEngine({ loaded: loaded.loaded, readOnly, label: options.label, lang, compact: true, onChange: options.onChange, plugins: images ? [imageSources(images)] : [] })
 }

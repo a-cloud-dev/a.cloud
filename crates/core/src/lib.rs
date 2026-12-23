@@ -22,6 +22,7 @@ pub mod instance;
 pub mod jobs;
 pub mod locks;
 pub mod mail;
+pub mod net;
 pub mod notifications;
 mod passwords;
 mod pipeline;

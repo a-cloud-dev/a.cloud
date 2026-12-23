@@ -2,6 +2,7 @@
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
+"POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app" }
 "GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
 "POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app" }
 "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}" = { returns = "a file a page of this app shows to this viewer, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
@@ -55,6 +56,7 @@
 "GET /admin/audit" = { page = "admin/Audit", props = "page: AuditPage, settings: AuditSettings; ?actor=&action=&object=&outcome=&q=&from=&to=&before=", access = "admin" }
 "GET /account/sso/confirm" = { page = "account/ConfirmSso", props = "link: SsoConfirmView", access = "session" }
 "GET /account/agents" = { page = "account/Agents", props = "tokens: AgentTokenView[], calls: AgentCallView[], folders: AgentFolderOption[], endpoint: string", access = "session" }
+"GET /account/app-files" = { page = "account/AppFiles", props = "given: GivenFileView[]", access = "session" }
 "GET /account/apps" = { page = "account/Apps", props = "tokens: AppTokenView[]", access = "session" }
 "GET /admin" = { page = "admin/Home", props = "stats: SystemStats", access = "admin" }
 "GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no", access = "admin" }
@@ -99,6 +101,7 @@ instance = "InstanceInfo"
 "POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session" }
 "PUT /account/password" = { input = "ChangePasswordRequest", access = "session" }
 "DELETE /account/agents/{id}" = { access = "session" }
+"DELETE /account/app-files/{plugin}/{node}" = { access = "session" }
 "DELETE /account/apps/{id}" = { access = "session" }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
 "GET /auth/sso/{slug}/callback" = { access = "public", caller = "identity provider" }

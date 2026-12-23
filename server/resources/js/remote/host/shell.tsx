@@ -5,6 +5,7 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { AppHeader } from '@/ui/AppHeader'
+import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
@@ -36,7 +37,11 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
-  const body = <div className="flex min-w-0 flex-col gap-4">{rest}</div>
+  const body = (
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+      {rest}
+    </div>
+  )
   return (
     <>
       <Head title={node.props.title} />

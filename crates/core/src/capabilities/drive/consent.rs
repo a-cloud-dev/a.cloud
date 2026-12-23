@@ -1,0 +1,136 @@
+use serde_json::{Value, json};
+
+use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
+use super::refused;
+use crate::files::Permissions;
+use crate::secret::unix_now;
+
+const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
+    JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
+    WHERE m.scope = $1 AND m.plugin_id = $2 AND g.capability = 'acloud:platform/files'
+      AND g.resource = ''
+      AND coalesce(m.manifest_json -> 'capabilities' -> 'scopes' ? 'acloud:platform/files', false))";
+const GIVE: &str = "INSERT INTO plugin_file_grants
+    (tenant, plugin_id, node_id, person_id, can_write, given_at)
+    VALUES ($1, $2, $3, $4, $5, $6)
+    ON CONFLICT (tenant, plugin_id, person_id, node_id)
+    DO UPDATE SET can_write = excluded.can_write, given_at = excluded.given_at";
+const TAKE_BACK: &str = "DELETE FROM plugin_file_grants
+    WHERE tenant = $1 AND plugin_id = $2 AND node_id = $3 AND person_id = $4";
+const MINE: &str =
+    "SELECT g.plugin_id, g.node_id, NULL::text AS name, n.is_dir, g.can_write, g.given_at
+    FROM plugin_file_grants g JOIN nodes n ON n.id = g.node_id
+    WHERE g.tenant = $1 AND g.person_id = $2 ORDER BY g.given_at DESC, g.node_id LIMIT 500";
+
+fn details(node: i64, is_write: bool) -> Value {
+    json!({ "node": node, "write": is_write })
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Giving<'a> {
+    pub scope: &'a str,
+    pub tenant: &'a str,
+    pub plugin: &'a str,
+    pub person: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileGrant {
+    pub node: i64,
+    pub can_write: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub struct GivenFile {
+    pub plugin_id: String,
+    pub node_id: i64,
+    pub name: Option<String>,
+    pub is_dir: bool,
+    pub can_write: bool,
+    pub given_at: i64,
+}
+
+impl Capabilities {
+    pub async fn give_file(
+        &self,
+        by: Giving<'_>,
+        wanted: FileGrant,
+    ) -> CapabilityResult<Option<FileGrant>> {
+        let holds_files: bool = sqlx::query_scalar(HOLDS_FILES)
+            .bind(by.scope)
+            .bind(by.plugin)
+            .fetch_one(&self.db)
+            .await?;
+        if !holds_files {
+            return Ok(None);
+        }
+        let entry = self
+            .files()?
+            .find(by.person, wanted.node)
+            .await
+            .map_err(refused)?;
+        if entry.node.parent_id.is_none() || entry.node.trashed_at.is_some() {
+            return Err(CapabilityError::Denied);
+        }
+        let can_change = entry.permissions.allows(Permissions::UPDATE)
+            || (entry.node.is_dir && entry.permissions.allows(Permissions::CREATE));
+        let given = FileGrant {
+            node: wanted.node,
+            can_write: wanted.can_write && can_change,
+        };
+        let mut tx = self.db.begin().await?;
+        sqlx::query(GIVE)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(given.node)
+            .bind(by.person)
+            .bind(given.can_write)
+            .bind(unix_now())
+            .execute(&mut *tx)
+            .await?;
+        let what = details(given.node, given.can_write);
+        let action = "component.file.give";
+        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        tx.commit().await?;
+        Ok(Some(given))
+    }
+
+    pub async fn take_back_file(&self, by: Giving<'_>, node: i64) -> CapabilityResult<()> {
+        let mut tx = self.db.begin().await?;
+        let removed = sqlx::query(TAKE_BACK)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(node)
+            .bind(by.person)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if removed == 0 {
+            return Err(CapabilityError::NotFound);
+        }
+        let what = details(node, false);
+        let action = "component.file.take_back";
+        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn files_given_by(
+        &self,
+        tenant: &str,
+        person: i64,
+    ) -> CapabilityResult<Vec<GivenFile>> {
+        let mut given: Vec<GivenFile> = sqlx::query_as(MINE)
+            .bind(tenant)
+            .bind(person)
+            .fetch_all(&self.db)
+            .await?;
+        for one in &mut given {
+            one.name = self
+                .seen(person, one.node_id)
+                .await?
+                .map(|entry| entry.name);
+        }
+        Ok(given)
+    }
+}

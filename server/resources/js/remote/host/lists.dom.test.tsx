@@ -1,0 +1,80 @@
+import { act } from 'react'
+import { afterEach, describe, expect, test } from 'vitest'
+import type { WireNode } from '@a-cloud/ui/protocol'
+import { cleanup, click, draw } from './testing.dom.tsx'
+
+afterEach(() => cleanup())
+
+const list = (id: number, key: string, label: string, rows: number[]): WireNode => [id, 'List', { id: key, group: 'backlog', label, selectable: true }, ['move', 'select', 'add'], rows]
+const item = (id: number, key: string): WireNode => [id, 'ListItem', { id: key, title: `Issue ${key}` }, [], []]
+
+const page: WireNode[] = [[2, 'Stack', {}, [], [3, 4]], list(3, 'sprint', 'Sprint', [5, 6]), list(4, 'later', 'Later', []), item(5, 'a'), item(6, 'b')]
+
+const row = (container: HTMLElement, key: string) => container.querySelector<HTMLElement>(`[data-item="${key}"]`)
+
+const drag = (element: Element | null | undefined, type: string) =>
+  act(async () => {
+    const event = new Event(type, { bubbles: true, cancelable: true })
+    Object.assign(event, { dataTransfer: { setData: () => undefined, types: [] }, clientY: 0 })
+    element?.dispatchEvent(event)
+  })
+
+const checks = (container: HTMLElement) => [...container.querySelectorAll('[role="checkbox"]')]
+
+describe('lists whose rows are moved', () => {
+  test('takes a dragged row into an empty list', async () => {
+    const { container, sent } = await draw(page)
+    const empty = container.querySelector('[data-list="later"]')
+
+    await drag(row(container, 'a'), 'dragstart')
+    await drag(empty, 'dragover')
+    await drag(empty, 'drop')
+
+    expect(sent).toEqual([['move', { items: ['a'], list: 'later', before: null }]])
+  })
+
+  test('takes every checked row along', async () => {
+    const { container, sent } = await draw(page)
+    const empty = container.querySelector('[data-list="later"]')
+    for (const check of checks(container)) await click(check)
+
+    await drag(row(container, 'b'), 'dragstart')
+    await drag(empty, 'dragover')
+    await drag(empty, 'drop')
+
+    expect(sent.at(-1)).toEqual(['move', { items: ['a', 'b'], list: 'later', before: null }])
+  })
+
+  test('is moved with shift and the arrows', async () => {
+    const { container, sent } = await draw(page)
+
+    await act(async () => void row(container, 'a')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true })))
+
+    expect(sent).toEqual([['move', { items: ['a'], list: 'sprint', before: null }]])
+  })
+
+  test('offers the other lists in the menu of a row, for a phone', async () => {
+    const { container, sent } = await draw(page)
+    const trigger = container.querySelector('[data-item-menu="a"]')
+
+    await act(async () => void trigger?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((entry) => entry.textContent === 'Move to Later'))
+
+    expect(sent).toEqual([['move', { items: ['a'], list: 'later', before: null }]])
+  })
+
+  test('takes a new row on Enter and stays for the next one', async () => {
+    const { container, sent } = await draw(page)
+    const input = container.querySelector<HTMLInputElement>('[data-list="sprint"] input[aria-label]:not([type="checkbox"])')
+    const form = input?.closest('form')
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, ' Write the guide ')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => void form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+
+    expect(sent).toEqual([['add', 'Write the guide']])
+    expect(input?.value).toBe('')
+  })
+})

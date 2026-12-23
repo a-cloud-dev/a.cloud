@@ -7,12 +7,14 @@ import { readRemembered, writeRemembered } from '@/http/pluginState'
 import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
+import { createUploads } from './uploads.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
+import { UI_LEVEL } from '@a-cloud/ui/contract'
 
 export type PluginRef = PageManifest & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
-export type State = { tree: Tree; ack: number; failure: string | null }
+export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean }
 
 async function verified(plugin: PluginRef): Promise<Uint8Array> {
   const bytes = await getBytes(plugin.bundle)
@@ -28,7 +30,7 @@ const inSandbox: Load = (plugin) => verified(plugin).then((bytes) => (listener) 
 
 export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
-  let state: State = { tree: emptyTree, ack: 0, failure: null }
+  let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false }
   let realm: Realm | null = null
   let ready = false
   let booting = false
@@ -56,6 +58,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     ready = false
     booting = false
     busy = false
+    state = { ...state, visiting: false }
   }
 
   const fail = (reason: string) => {
@@ -109,8 +112,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (message.background) return void navigate(url, message).then(answer)
     if (busy) return answer({ visit: 'busy' })
     busy = true
+    set({ visiting: true })
     void navigate(url, message).then((errors) => {
       busy = false
+      set({ visiting: false })
       answer(errors)
     })
   }
@@ -140,7 +145,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!shown) return
     remembered = readRemembered(stored())
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL })
   }
 
   const receive = (message: GuestMessage) => {
@@ -186,6 +191,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     state: () => state,
     node: (id: number) => state.tree.nodes.get(id),
     link: own,
+    uploads: createUploads(),
+    follow: (href: string) => router.visit(href),
     surface: surfaces.attach,
     file: (key: string): string | undefined => {
       const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined

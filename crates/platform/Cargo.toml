@@ -10,11 +10,14 @@ publish.workspace = true
 acloud-core.workspace = true
 acloud-runtime = { path = "../runtime" }
 async-trait = "0.1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+thiserror.workspace = true
+tokio = { workspace = true }
 tracing.workspace = true
+url = "2"
 
 [dev-dependencies]
 acloud-core = { workspace = true, features = ["testing"] }
-async-trait = "0.1"
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
@@ -23,6 +26,10 @@ sqlx.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "process", "rt-multi-thread"] }
 tokio-util.workspace = true
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
+tracing-subscriber = "0.3"
 wit-component = "=0.254.2"
 
 [lints]

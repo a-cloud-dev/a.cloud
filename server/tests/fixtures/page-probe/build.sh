@@ -13,5 +13,5 @@ CARGO_TARGET_DIR="$out/cli" cargo build --locked --manifest-path "$sdk/Cargo.tom
 cd "$plugin"
 pnpm install --prefer-offline --ignore-workspace
 HOME="$out/home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" \
-    CARGO_TARGET_DIR="$out/plugin" "$out/cli/debug/acloud" package
+    CARGO_TARGET_DIR="$out/plugin" "$out/cli/debug/acloud-plugin" package
 echo "ACLOUD_PAGE_PACKAGE=$plugin/target/acloud/page-probe-0.1.0.acpkg"

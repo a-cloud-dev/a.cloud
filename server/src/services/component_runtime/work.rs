@@ -12,6 +12,7 @@ use super::flight::Flight;
 use super::generations::Lease;
 
 const EVENT_HANDLER: &str = "acloud:platform/event-handler@1.0.0";
+const ALARM_HANDLER: &str = "acloud:platform/alarm-handler@1.0.0";
 const JOB_HANDLER: &str = "acloud:platform/job-handler@1.0.0";
 const SEARCH_SOURCE: &str = "acloud:platform/search-source@1.0.0";
 const SOURCE_PAGE: u32 = 100;
@@ -55,6 +56,7 @@ fn argument(delivery: &Delivery) -> (&'static str, &'static str, Vec<Val>) {
             ]);
             (EVENT_HANDLER, event)
         }
+        Work::Alarm(alarm) => (ALARM_HANDLER, acloud_platform::alarm_value(alarm)),
         Work::Job { input } => {
             let run = record([
                 ("name", text(&delivery.name)),
