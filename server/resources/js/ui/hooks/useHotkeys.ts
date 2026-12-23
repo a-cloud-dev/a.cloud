@@ -4,7 +4,7 @@ export type HotkeyEvent = KeyboardEvent
 
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+  return target.isContentEditable || target.role === 'textbox' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
 }
 
 export function useHotkeys(handler: (event: HotkeyEvent) => void, enabled = true): void {

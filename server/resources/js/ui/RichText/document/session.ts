@@ -1,5 +1,6 @@
 import type { Node as PmNode } from 'prosemirror-model'
 import { compactModel } from '../engine/compact'
+import type { SharedEditing } from '../collab/shared'
 import type { TextEngine } from '../engine/TextEngine'
 import { createRichEngine, type RichEngine } from '../engine/richEngine'
 import type { RichTextLabels } from '../labels'
@@ -20,6 +21,7 @@ export type SessionInput = {
   labels: RichTextLabels
   lang: string
   onNavigate: (href: string) => void
+  shared?: SharedEditing
 }
 
 type Handlers = { passage?: (id: number) => void; change: (value: DocNode | null) => void; refuse: (problem: Problem) => void }
@@ -48,7 +50,8 @@ export class RichTextSession {
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,
-      plugins: [documentGuard((problem) => this.handlers.refuse(problem)), imageSources(() => this.images), headingAddresses],
+      plugins: [...(input.shared?.plugins ?? []), documentGuard((problem) => this.handlers.refuse(problem), input.shared?.isFromOthers), imageSources(() => this.images), headingAddresses],
+      history: input.shared?.history,
       onAnchor: (id) => this.handlers.passage?.(id),
       onChange: () => this.emit(),
       onNavigate: input.onNavigate,
@@ -68,7 +71,12 @@ export class RichTextSession {
     const doc = this.rich?.engine.getState().doc
     if (!doc) return
     this.unconfirmed = [...this.unconfirmed.slice(1 - MAX_UNCONFIRMED), doc]
-    this.handlers.change(isEmptyDocument(doc) ? null : serializeNode(doc))
+    this.handlers.change(this.value())
+  }
+
+  value(): DocNode | null {
+    const doc = this.rich?.engine.getState().doc
+    return !doc || isEmptyDocument(doc) ? null : serializeNode(doc)
   }
 
   listen(handlers: Handlers): void {

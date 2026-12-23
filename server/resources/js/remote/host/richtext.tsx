@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/hooks/documentLanguage'
@@ -10,6 +10,8 @@ import { useDraft } from './draft.ts'
 import { useRichWording } from './richLabels.ts'
 import { fileAddress, type Session } from './session.ts'
 import { createPageSearch, createSearch } from './suggestions.ts'
+
+const SharedText = lazy(() => import('./collab.tsx'))
 
 type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
 
@@ -48,24 +50,26 @@ function LiveText({ session, id, props, events }: Props) {
     return { src, name: file.name }
   }
   const mention = async (query: string) => setPeople((await search('mention', query)).map((hit) => ({ id: hit.id, name: hit.label })))
-  return (
-    <RichText
-      labels={full}
-      value={value}
-      onChange={change}
-      readOnly={!writes}
-      autoFocus={props.autoFocus}
-      onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined}
-      images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
-      mentions={events.includes('search') ? people : undefined}
-      onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
-      onUpload={events.includes('upload') ? upload : undefined}
-      passages={props.passages?.map(({ id: passage, quote, block, active }) => ({ id: passage, quote, blockId: block ?? null, active: active === true }))}
-      onComment={events.includes('comment') ? (quote, block) => void session.emit(id, 'comment', { quote, block }) : undefined}
-      onPassage={events.includes('passage') ? (passage) => void session.emit(id, 'passage', passage) : undefined}
-      searchPages={pages ? async (query) => (await pages(query)).map(({ href, title }) => ({ id: href, href, title, emoji: '', detail: '' })) : undefined}
-    />
-  )
+  const shared = {
+    labels: full,
+    autoFocus: props.autoFocus,
+    images: [...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored],
+    mentions: events.includes('search') ? people : undefined,
+    onSearchMentions: events.includes('search') ? (query: string) => void mention(query) : undefined,
+    onUpload: events.includes('upload') ? upload : undefined,
+    passages: props.passages?.map(({ id: passage, quote, block, active }) => ({ id: passage, quote, blockId: block ?? null, active: active === true })),
+    onComment: events.includes('comment') ? (quote: string, block: string | null) => void session.emit(id, 'comment', { quote, block }) : undefined,
+    onPassage: events.includes('passage') ? (passage: number) => void session.emit(id, 'passage', passage) : undefined,
+    searchPages: pages ? async (query: string) => (await pages(query)).map(({ href, title }) => ({ id: href, href, title, emoji: '', detail: '' })) : undefined,
+  }
+  if (props.session) {
+    return (
+      <Suspense fallback={<RichText {...shared} value={props.value} readOnly />}>
+        <SharedText {...shared} session={session} id={id} node={props} events={events} readOnly={props.readOnly} />
+      </Suspense>
+    )
+  }
+  return <RichText {...shared} value={value} onChange={change} readOnly={!writes} onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined} />
 }
 
 function SavedText({ session, id, props, events }: Props) {
@@ -110,5 +114,5 @@ function SavedText({ session, id, props, events }: Props) {
 
 export default function RemoteRichText(props: Props) {
   const writable = !props.props.readOnly
-  return writable && !props.events.includes('change') && props.events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
+  return writable && !props.props.session && !props.events.includes('change') && props.events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
 }

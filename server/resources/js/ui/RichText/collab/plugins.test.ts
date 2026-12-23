@@ -1,5 +1,5 @@
 import '../testing/dom'
-import { EditorState } from 'prosemirror-state'
+import { EditorState, TextSelection } from 'prosemirror-state'
 import { Schema } from 'prosemirror-model'
 import { EditorView } from 'prosemirror-view'
 import { describe, expect, test, vi } from 'vitest'
@@ -16,7 +16,7 @@ const content = schema.node('doc', null, [schema.node('paragraph', null, [schema
 function editor(doc: Y.Doc) {
   const collab = collabPlugins(doc, new Presence(doc, () => undefined))
   const view = new EditorView(document.body.appendChild(document.createElement('div')), {
-    state: EditorState.create({ schema, plugins: [...collab.shared, ...collab.history.plugins] }),
+    state: EditorState.create({ schema, plugins: [...collab.plugins, ...collab.history.plugins] }),
   })
   const type = (at: number, words: string) => view.dispatch(view.state.tr.insertText(words, at))
   const text = () => view.state.doc.textContent
@@ -52,5 +52,21 @@ describe('two editors on one text', () => {
     first.undo()
 
     await vi.waitFor(() => expect([first.text(), second.text()]).toEqual(['hello theirs', 'hello theirs']))
+  })
+
+  test('two who type at the same place keep their words whole', async () => {
+    const [first, second] = pair()
+    await vi.waitFor(() => expect(second.text()).toBe('hello'))
+    for (const one of [first, second]) one.view.dispatch(one.view.state.tr.setSelection(TextSelection.atEnd(one.view.state.doc)))
+    const press = (one: typeof first, letter: string) => one.view.dispatch(one.view.state.tr.insertText(letter))
+
+    for (const [mine, theirs] of [['a', 'x'], ['b', 'y'], ['c', 'z']] as const) {
+      press(first, mine)
+      press(second, theirs)
+    }
+
+    await vi.waitFor(() => expect(first.text()).toBe(second.text()))
+    expect(first.text()).toContain('abc')
+    expect(first.text()).toContain('xyz')
   })
 })

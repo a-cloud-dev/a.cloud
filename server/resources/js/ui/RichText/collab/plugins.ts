@@ -1,18 +1,17 @@
 import type { Node as PmNode } from 'prosemirror-model'
-import type { Plugin } from 'prosemirror-state'
-import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, yUndoPlugin } from 'y-prosemirror'
+import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror'
 import * as Y from 'yjs'
-import type { History } from '../engine/keymap'
+import { keepOwnPlace } from './ownPlace'
 import type { Presence } from './presence'
+import type { SharedEditing } from './shared'
 
 const BODY = 'body'
 
-export type CollabPlugins = { shared: Plugin[]; history: History }
-
-export function collabPlugins(doc: Y.Doc, presence: Presence): CollabPlugins {
+export function collabPlugins(doc: Y.Doc, presence: Presence): SharedEditing {
   return {
-    shared: [ySyncPlugin(doc.getXmlFragment(BODY)), yCursorPlugin(presence.awareness)],
+    plugins: [ySyncPlugin(doc.getXmlFragment(BODY)), yCursorPlugin(presence.awareness), keepOwnPlace()],
     history: { plugins: [yUndoPlugin()], undo: undoCommand, redo: redoCommand },
+    isFromOthers: (tr) => Boolean(tr.getMeta(ySyncPluginKey)),
   }
 }
 

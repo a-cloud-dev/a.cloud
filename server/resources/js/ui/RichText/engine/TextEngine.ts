@@ -53,8 +53,12 @@ export class TextEngine {
   private readonly known = new KnownReferences()
   private readonly history: History
 
+  private readOnly: boolean
+  private withdrawn = false
+
   constructor(private readonly options: EngineOptions) {
     const { loaded } = options
+    this.readOnly = options.readOnly
     this.history = options.history ?? ownHistory()
     this.state = EditorState.create({ doc: loaded.doc, plugins: this.plugins() })
     this.known.remember(this.state.doc)
@@ -84,7 +88,15 @@ export class TextEngine {
   getTableLayout = (): TableLayout | null => this.tableLayout
   getView = (): EditorView | null => this.view
   getState = (): EditorState => this.state
-  isReadOnly = (): boolean => this.options.readOnly
+  isReadOnly = (): boolean => this.readOnly
+
+  setReadOnly(readOnly: boolean): void {
+    if (this.readOnly === readOnly) return
+    this.readOnly = readOnly
+    this.withdrawn = readOnly
+    if (readOnly) this.getView()?.dom.setAttribute('tabindex', '0')
+    this.redraw()
+  }
   mayTick = (): boolean => !this.options.readOnly || this.options.tickable === true
 
   private notifyAll(): void {
@@ -99,10 +111,10 @@ export class TextEngine {
     if (!element) return undefined
     const view = new EditorView(element, {
       state: this.state,
-      editable: () => !this.options.readOnly,
+      editable: () => !this.readOnly,
       transformPastedHTML: (html) => sanitizePastedHtml(html, this.known),
       dispatchTransaction: (tr) => this.apply(tr),
-      attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': this.options.label, lang: this.options.lang, spellcheck: 'true' },
+      attributes: () => ({ role: 'textbox', 'aria-multiline': 'true', 'aria-label': this.options.label, lang: this.options.lang, spellcheck: 'true', ...(this.withdrawn ? { tabindex: '0', 'aria-readonly': 'true' } : {}) }),
       handleDOMEvents: {
         mousedown: (editorView, event) => editorClick(this, editorView, event),
       },

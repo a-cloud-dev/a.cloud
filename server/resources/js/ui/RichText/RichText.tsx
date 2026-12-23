@@ -36,10 +36,17 @@ export type RichTextProps = {
 const NO_IMAGES: readonly RichTextImage[] = []
 const NO_PASSAGES: readonly CommentAnchor[] = []
 
-function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, labels }: RichTextProps) {
-  const session = useCreated(() => new RichTextSession({ value, readOnly, tickable: onCheck !== undefined, labels, lang: documentLanguage(), onNavigate: followLink }))
-  const [problem, setProblem] = useState<Problem | null>(session.problem)
-  useWhenChanged(value, (next) => setProblem(session.receive(next)))
+type Props = RichTextProps & { session: RichTextSession; shared?: boolean }
+
+export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, labels }: Props) {
+  const [received, setReceived] = useState<{ problem: Problem | null } | null>(null)
+  const problem = received ? received.problem : session.problem
+  useWhenChanged(value, (next) => {
+    if (shared) return
+    const found = session.receive(next)
+    if (found !== problem) setReceived({ problem: found })
+  })
+  useWhenChanged(readOnly, (next) => session.rich?.engine.setReadOnly(next))
   useWhenChanged(images, (next) => session.show(next))
   useWhenChanged(passages, (next) => session.rich?.setAnchors(next))
   useWhenChanged({ onChange, onCheck, onPassage, readOnly, labels }, (latest) => session.listen({ passage: (id) => latest.onPassage?.(id), change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
@@ -57,6 +64,12 @@ function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, on
   }
   const feed = mentions || onSearchMentions ? { hits: mentions ?? [], onSearch: onSearchMentions } : undefined
   return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
+}
+
+function OpenRichText(props: RichTextProps) {
+  const { value, readOnly = false, onCheck, labels } = props
+  const session = useCreated(() => new RichTextSession({ value, readOnly, tickable: onCheck !== undefined, labels, lang: documentLanguage(), onNavigate: followLink }))
+  return <SessionText {...props} session={session} />
 }
 
 export function RichText(props: RichTextProps) {

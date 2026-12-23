@@ -1,6 +1,6 @@
 use acloud::prelude::*;
 
-#[acloud::resource("view")]
+#[acloud::resource("view", "edit", "share", live(read = "view", write = "edit"))]
 #[derive(Table)]
 pub struct Note {
     pub id: Id,
@@ -25,6 +25,7 @@ mod screens {
     use acloud::live;
     use acloud::pages::{Answer, Presentation, files, invalid, redirect, show};
     use acloud::prelude::*;
+    use acloud::sharing::Grantee;
 
     use super::{NewNote, Note, Notes, One};
 
@@ -60,6 +61,20 @@ mod screens {
             Some(blob) => page.file("picture", &blob, Presentation::Inline),
             None => page,
         })
+    }
+
+    #[post("/{id}/readers/{person}")]
+    fn let_write(id: Id, person: String) -> Result<Answer> {
+        Note::item(id).require("share")?;
+        Note::item(id).share(&Grantee::User(person), &["view", "edit"])?;
+        Ok(redirect(format!("/{id}")))
+    }
+
+    #[post("/{id}/readers/{person}/only")]
+    fn only_read(id: Id, person: String) -> Result<Answer> {
+        Note::item(id).require("share")?;
+        Note::item(id).share(&Grantee::User(person), &["view"])?;
+        Ok(redirect(format!("/{id}")))
     }
 
     #[post("/{id}/picture")]
