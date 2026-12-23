@@ -5,7 +5,9 @@ pub fn guest() -> &'static [u8] {
     static GUEST: OnceLock<Vec<u8>> = OnceLock::new();
     GUEST.get_or_init(|| {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/guest");
-        let target = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("probe");
+        let checkout = blake3::hash(env!("CARGO_MANIFEST_DIR").as_bytes()).to_hex();
+        let target =
+            PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("probe-{}", &checkout[..8]));
         let built = std::process::Command::new(env!("CARGO"))
             .args(["build", "--release", "--locked", "--target"])
             .arg("wasm32-unknown-unknown")

@@ -3,6 +3,10 @@ use acloud_ical::{Node, Prop};
 
 const PRINCIPAL_MARKERS: [&str; 2] = ["/principals/users/", "principal:principals/users/"];
 
+pub fn of_username(username: &str) -> String {
+    format!("principal:principals/users/{username}")
+}
+
 pub fn key_of(value: &str) -> Option<String> {
     let text = value.trim();
     let lower = text.to_lowercase();
@@ -37,6 +41,13 @@ pub fn keys_of_user(user: &User) -> Vec<String> {
         keys.push(format!("mailto:{}", email.to_lowercase()));
     }
     keys
+}
+
+pub fn of_user(user: &User) -> Vec<String> {
+    let email = user.email.as_deref().filter(|email| !email.is_empty());
+    std::iter::once(of_username(&user.username))
+        .chain(email.map(|email| format!("mailto:{email}")))
+        .collect()
 }
 
 pub fn organizer(node: &Node) -> Option<&Prop> {

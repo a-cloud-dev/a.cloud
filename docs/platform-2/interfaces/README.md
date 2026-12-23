@@ -114,6 +114,7 @@ Built: `collections` and `scheduling` in `crates/platform/wit`, both in `acloud:
 - Both act for the signed-in person only. A job or an event handler gets `denied`.
 - A write names the `etag` it saw. A `put` without one means the object must not exist. Whoever wrote in between, a phone or another page, causes `conflict`; nothing is overwritten. One `apply` is one transaction of at most 200 operations. It does not belong to a `sql` transaction of the plugin.
 - Invitations are sent by the core, the same way as for a sync client. `respond` answers the whole series.
+- `addresses` gives the form in which `ORGANIZER` and `ATTENDEE` name people of the directory, `my-addresses` every form that stands for the caller. The user name is in it, so it is asked here and not part of the directory.
 - Private events of others are missing and confidential or busy-only ones say `Busy`, everywhere. Lists by name, text and label hold only public objects of others.
 - `entries` is sorted by name and filtered by text or label; load the rows shown with `get`. A page holds at most 512 KiB of data; an object above 900 KiB comes with empty `data`.
 - `collection.changed` of source `platform` tells a subscriber that a collection or its shares changed, whoever wrote. It carries the subject `calendar` or `address-book` with its id and is coalesced while it waits. The handler calls `live.changed` so that open pages load again.
