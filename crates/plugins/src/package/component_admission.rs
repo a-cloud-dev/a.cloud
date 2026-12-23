@@ -3,10 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, ResourceSection};
 
+mod assets;
 mod component_sections;
 mod page;
 
-pub use page::{NavEntry, PackagePage, PageManifest};
+pub use assets::asset_media_type;
+pub use page::{NavEntry, PackagePage, PageManifest, SurfaceSpec};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};
 
@@ -88,6 +90,7 @@ pub fn verify_component_package(
     require_sound_resources(&manifest.resources)?;
     component_sections::require_sound(&manifest)?;
     let page = page::page(&files)?;
+    require_surface_scope(&manifest, page.as_ref())?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
@@ -96,6 +99,23 @@ pub fn verify_component_package(
         migrations,
         page,
     })
+}
+
+const SURFACE: &str = "acloud:surface";
+
+fn require_surface_scope(manifest: &PluginManifest, page: Option<&PackagePage>) -> Result<()> {
+    let draws = page.is_some_and(|page| !page.manifest.surfaces.is_empty());
+    let is_listed = manifest
+        .capabilities
+        .scopes
+        .iter()
+        .any(|scope| scope == SURFACE);
+    if draws && !is_listed {
+        return Err(PluginError::InvalidManifest(
+            "a page with surfaces lists acloud:surface in capabilities.scopes".to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 fn misnamed(path: &str) -> PluginError {

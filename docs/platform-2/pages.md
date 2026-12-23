@@ -18,18 +18,49 @@ An author writes React with the components of a.cloud. The code runs in a worker
 | Forms and paths | Errors of a form come from the reply to its visit. Paths such as `/` are relative to the plugin |
 | Dialogs | The person can always close one, also when the plugin keeps it open. It may appear again with the next update of the plugin |
 | Long lists | The core draws only what is in view. Items keep their position and the size of the list for screen readers |
-| Own CSS, HTML, or libraries that touch the document | Not possible. A missing component goes into `ui` |
-| Free drawing area | Not in version 1. It comes with the first app that needs it and its own security test |
+| Own CSS, HTML, or libraries that touch the document | Only inside a surface. A missing component still goes into `ui` |
+| Free drawing area | A surface, see below |
 | Panels in other apps | The owner declares the place, the administrator approves each contribution |
 | Pages without sign-in | Same model, anonymous caller, stricter limits, approved per route |
 | Worker per plugin or per instance | Per plugin and tab. Contributions in different apps receive only an opaque reference |
-| Editors | Not part of the first contract. The shell of the editor, input and accessibility stay in the core, the engine runs in the plugin's worker. Needs its own test |
+| Editors | A surface draws the document and takes the input; menus, dialogs and navigation around it are components |
 | Versions | One version of the component contract. Within a major version it only grows, checked by `xtask` |
 | Where do the components come from? | The package `@a-cloud/ui` of the SDK repository is the only source. The core depends on it as `server/vendor/a-cloud-ui-<version>.tgz`, made with `pnpm pack` there and pinned by the lockfile, until the package is published |
 
 ## No fallback in the frame
 
-Code of a plugin never runs in the document of the isolated frame. Tested there, WebRTC sent UDP to an outside server and preconnect or prefetch opened TCP connections in Chromium and WebKit; Firefox showed nothing, which does not prove it is safe. If a browser family does not start a worker inside the frame, plugin pages are limited to component trees made on the server. Loading plugin code into the shell is not a fallback either.
+Page code of a plugin never runs in the document of the isolated frame. Tested there, WebRTC sent UDP to an outside server and preconnect or prefetch opened TCP connections in Chromium and WebKit; Firefox showed nothing, which does not prove it is safe. If a browser family does not start a worker inside the frame, plugin pages are limited to component trees made on the server. Loading plugin code into the shell is not a fallback either.
+
+## Live reload
+
+A page names the things it shows with `show(view).watch(subject, props)`. When `live::changed(subject)` commits, the open page loads only those props again, without a reload of the page; no props named means all of its data.
+
+- The server sends the names of props, never a value. The reload is an ordinary visit, so the handler answers with the rights of the person.
+- Before each message the person must still be allowed to open the plugin. A subject that is a registered resource also needs a right of the person on it. A subject that is not registered, such as a list, only needs the plugin.
+- The address of the stream is signed for one person and names exactly what the handler watched. It ends after an hour; the stream after five minutes, and the browser connects again and loads the watched props once, so nothing is missed.
+- Changes within 200 ms are one message, and changes that arrive during a reload are one further reload.
+- Server sent events over PostgreSQL `NOTIFY`, so it works with several servers. At most 20 subjects a page.
+
+## Surfaces
+
+A surface is the part of a page a plugin draws itself: an editor, a canvas, a viewer, a map. `Surface` names one of the `surfaces` of `page.json`; its script and everything it loads are files of `assets/`.
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Where does it run? | A frame with `sandbox="allow-scripts allow-modals"`, so an opaque origin, with a DOM of its own | Selection, input methods, clipboard and screen readers work without being rebuilt |
+| Policy | Set by the server on the document: `default-src 'none'`, scripts, styles, fonts, images and requests only from the asset path of this plugin version, workers only from `blob:`, no frames, forms or base | One version of one plugin, nothing else |
+| `strict-dynamic` | Not used | WebKit fetched an external dynamic import before refusing it |
+| WebRTC, WebTransport, `alert`, `confirm`, `prompt` | Removed by one line the server puts before the document script and every script asset | CSP cannot block WebRTC in all engines, and a child frame can load asset scripts without the start script |
+| Right to have one | `acloud:surface`, granted by an administrator | See the limit below |
+| Messages | Over a `MessagePort`: the `data` property and theme in, `send`/`onMessage` with the page code, `read` of the files the element names, `upload`. At most 200 per second and 256 000 characters each, a message of another shape closes the surface | Drawing and typing need no message at all |
+| Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
+| Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
+
+Limit: a surface cannot be sealed off from the network completely. Chromium sends `<link rel=prefetch>` and WebKit opens a connection for `preconnect` although the policy forbids the request. A hostile plugin with this right can therefore tell another server what is opened in it. It cannot read the a.cloud page, its cookies or storage, another plugin, or anything the page code does not hand to it. This is why the right is granted by an administrator and says so.
+
+Firefox refuses a navigation out of a surface without a new load, so the surface stays as it is.
+
+Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Firefox / WebKit: first picture of a surface 70 / 476 / 68 ms after the frame was made, key press to drawn frame (two animation frames) median 21 / 10 / 24 ms, worst 63 / 25 / 45 ms.
 
 ## Limits
 
@@ -43,7 +74,7 @@ Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a 
 
 ## Still to build on the server
 
-`watch`: nothing updates live yet.
+`watch`: see [Live reload](#live-reload).
 
 ## Accepted when
 

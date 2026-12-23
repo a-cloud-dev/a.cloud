@@ -177,7 +177,7 @@ pub(super) fn links(
         .collect()
 }
 
-fn path_of(url: &str) -> Result<String> {
+pub(super) fn path_of(url: &str) -> Result<String> {
     let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
     let start = after_scheme
         .find('/')

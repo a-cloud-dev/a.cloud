@@ -1,10 +1,11 @@
 use acloud_core::capabilities::sql::Migration;
 use acloud_core::plugins::{ComponentImport, ComponentPage, PluginRegistry};
 use acloud_plugins::artwork::{self, Artwork};
-use acloud_plugins::package::{PackagePage, verify_component_package};
+use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
 use bytes::Bytes;
 
+use super::page::stored_page;
 use crate::services::component_packages::{StagingError, interfaces, migrations};
 
 pub(crate) type Interfaces = Result<(Vec<ComponentImport>, Vec<String>), String>;
@@ -17,6 +18,7 @@ pub(crate) struct Component {
     pub(crate) migrations: Vec<Migration>,
     pub(crate) artwork: Vec<(Artwork, Bytes)>,
     pub(crate) page: Option<ComponentPage>,
+    pub(crate) page_files: Vec<Bytes>,
 }
 
 pub(crate) struct Package {
@@ -58,7 +60,10 @@ pub(crate) async fn admit(
     let interfaces = interfaces(admitted.component(), &manifest)
         .await
         .map_err(|error| error.to_string());
-    let page = admitted.page().map(stored_page).transpose()?;
+    let (page, page_files) = match admitted.page().map(stored_page).transpose()? {
+        Some(stored) => (Some(stored.page), stored.files),
+        None => (None, Vec::new()),
+    };
     Ok(Package {
         component: Component {
             code: Bytes::copy_from_slice(admitted.component()),
@@ -68,18 +73,9 @@ pub(crate) async fn admit(
             migrations,
             artwork,
             page,
+            page_files,
         },
         manifest,
-    })
-}
-
-fn stored_page(page: &PackagePage) -> Result<ComponentPage, PluginError> {
-    let manifest = serde_json::to_value(&page.manifest)
-        .map_err(|error| PluginError::InvalidPackage(error.to_string()))?;
-    Ok(ComponentPage {
-        manifest,
-        bundle_digest: acloud_plugins::sha256_hex(&page.bundle),
-        bundle: page.bundle.clone(),
     })
 }
 

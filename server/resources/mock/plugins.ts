@@ -6,11 +6,12 @@ import * as v from 'valibot'
 import { pageManifest, type PageManifest } from '@a-cloud/ui/manifest'
 import { realmDocument } from '../js/remote/realm/document.ts'
 import type { PageResult, Session } from './pages.ts'
+import { pluginSurface, SURFACE_ASSETS } from './surfaces.ts'
 import { createPluginData, pluginAction, pluginData, pluginTotal } from './pluginData.ts'
 
 const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', import.meta.url))
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
-const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', trap: 'trouble', noise: 'trouble' }
+const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
 
 const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/suite-plugins/projects/assets/icon.svg', import.meta.url)) }
 
@@ -85,7 +86,7 @@ export function pluginAsset(request: IncomingMessage, response: ServerResponse, 
     return true
   }
   log.push(`${request.method} ${request.url}`)
-  if (serveLogo(response, path) || serveFiles(request, response, path)) return true
+  if (serveLogo(response, path) || serveFiles(request, response, path) || pluginSurface(request, response, path)) return true
   if (path === '/plugin-realm') {
     const realm = realmDocument()
     response.writeHead(200, realm.headers).end(realm.body)
@@ -114,11 +115,12 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const page = pluginData(data, id, match[2] ?? '/', url.searchParams, only, named)
   if (!page) return { status: 404, message: 'Not found' }
   const digest = digestOf(bundle)
-  const files = Object.fromEntries(data.received.map((file) => [named(file), `/apps/${id}/files/${file}`]))
+  const received = data.received.map((file) => [named(file), `/apps/${id}/files/${file}`])
+  const files = Object.fromEntries(id === 'easel' ? [['sample', `/apps/${id}/files/sample`]] : received)
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
   const installedApps = logo ? [{ id, name: manifest.name, logo }] : []
-  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo }, installedApps, files, ...page } }
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, installedApps, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

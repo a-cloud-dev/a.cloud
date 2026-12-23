@@ -1,6 +1,7 @@
 mod activation;
 mod approvals;
 mod artifacts;
+mod assets;
 mod audit;
 mod capabilities;
 mod error;
@@ -21,6 +22,7 @@ mod switches;
 
 pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
+pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
