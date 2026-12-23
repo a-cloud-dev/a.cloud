@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { BoardColumn as Cell } from './BoardColumn'
-import { cellOf, moved, steer, type BoardCard, type BoardColumn, type BoardLane, type BoardMove } from './boardMove'
+import { cellOf, steer, type BoardCard, type BoardColumn, type BoardLane, type BoardMove } from './boardMove'
 import { IconButton } from './Button'
 import { useCardDrag } from './hooks/cardDrag'
 import { Dot } from './kit/Dot'
@@ -22,8 +22,7 @@ type Props<C extends BoardCard, L extends BoardLane> = {
   onMove?: (move: BoardMove) => void
 }
 
-type State<C> = {
-  local: { base: readonly C[]; cards: readonly C[] } | null
+type State = {
   held: BoardMove | null
   active: Readonly<Record<string, number>>
   focus: string | null
@@ -56,23 +55,21 @@ function ColumnHead({ column, count, onAdd }: { column: BoardColumn; count: numb
 }
 
 export function Board<C extends BoardCard, L extends BoardLane>({ label, help, announce, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onMove }: Props<C, L>) {
-  const [{ local, held, active, focus }, setState] = useState<State<C>>({ local: null, held: null, active: {}, focus: null })
+  const [{ held, active, focus }, setState] = useState<State>({ held: null, active: {}, focus: null })
   const drag = useCardDrag<string>()
   const helpId = useId()
-  const shown = local?.base === cards ? local.cards : cards
   const laned = lanes !== undefined && lanes.length > 0
   const laneOf = (card: C) => (laned ? card.lane : undefined)
-  const cells = grouped(shown, (card) => cellOf(card.column, laneOf(card)))
-  const columnCounts = grouped(shown, (card) => card.column)
+  const cells = grouped(cards, (card) => cellOf(card.column, laneOf(card)))
+  const columnCounts = grouped(cards, (card) => card.column)
 
-  const patch = (change: Partial<State<C>>) => setState((before) => ({ ...before, ...change }))
+  const patch = (change: Partial<State>) => setState((before) => ({ ...before, ...change }))
   const activate = (cell: string, index: number) => setState((before) => (before.active[cell] === index ? before : { ...before, active: { ...before.active, [cell]: index } }))
 
   const move = (next: BoardMove, follow: boolean) => {
     if (!onMove) return
     setState((before) => ({
       held: null,
-      local: { base: cards, cards: moved(shown, next) },
       active: follow ? { ...before.active, [cellOf(next.column, next.lane)]: next.index } : before.active,
       focus: follow ? next.card : null,
     }))
@@ -91,13 +88,13 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
       else if (step === 0) return
     } else if (picking) move(held, true)
     else if (event.key === 'Escape') patch({ held: null })
-    else if (event.key.startsWith('Arrow')) patch({ held: steer(columns, shown, held, event.key, lanes) })
+    else if (event.key.startsWith('Arrow')) patch({ held: steer(columns, cards, held, event.key, lanes) })
     else return
     event.preventDefault()
   }
 
   const place = (column: BoardColumn, lane: BoardLane | undefined) => (lane ? `${column.title}, ${lane.title}` : column.title)
-  const holding = held ? shown.find((card) => card.id === held.card) : undefined
+  const holding = held ? cards.find((card) => card.id === held.card) : undefined
   const target = held ? columns.find((column) => column.id === held.column) : undefined
   const targetLane = held ? lanes?.find((lane) => lane.id === held.lane) : undefined
 
@@ -160,7 +157,7 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
                 <div className="sticky left-0 flex h-control w-max items-center gap-2">
                   {laneLead?.(lane)}
                   <h3 className="text-sm font-semibold">{lane.title}</h3>
-                  <span className="text-sm text-subtle tabular-nums">{shown.filter((card) => card.lane === lane.id).length}</span>
+                  <span className="text-sm text-subtle tabular-nums">{cards.filter((card) => card.lane === lane.id).length}</span>
                 </div>
                 {row(lane)}
               </div>

@@ -14,6 +14,7 @@ import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteList } from './lists.tsx'
 import { RemoteNameField } from './names.tsx'
+import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -27,6 +28,8 @@ import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart,
 import { fileAddress, type Session } from './session.ts'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
+const RemoteChart = lazy(() => import('./chart.tsx'))
+const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -75,15 +78,13 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint}>
+        <Section title={node.props.title} hint={node.props.hint} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </Section>
       )
     case 'List':
       return (
-        <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children}>
-          {children}
-        </RemoteList>
+        <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
     case 'ListItem': {
       const source = fileAddress(files, node.props.file)
@@ -225,6 +226,20 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         <Callout tone={node.props.tone} title={node.props.title}>
           {children}
         </Callout>
+      )
+    case 'Chart':
+      return (
+        <Suspense fallback={<div className="h-60 w-full" />}>
+          <RemoteChart props={node.props} onPress={listens('press') ? (chosen) => void session.emit(id, 'press', chosen) : undefined} />
+        </Suspense>
+      )
+    case 'ColourField':
+      return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Timeline':
+      return (
+        <Suspense fallback={<div className="h-60 w-full" />}>
+          <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
       )
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />

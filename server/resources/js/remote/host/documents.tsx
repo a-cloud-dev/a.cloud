@@ -1,7 +1,9 @@
+import * as v from 'valibot'
 import { MoreHorizontalIcon } from 'lucide-react'
 import { IconButton } from '@/ui/Button'
 import { Menu, type MenuEntry } from '@/ui/Menu'
-import type { PropsOf } from '@a-cloud/ui/contract'
+import { contract, type PropsOf } from '@a-cloud/ui/contract'
+import { useMoves } from './useMoves.ts'
 import { useT } from '@/i18n'
 import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { Empty } from '@/ui/Empty'
@@ -40,13 +42,32 @@ function useOpenBranches(key: string): [readonly string[], (branch: string, open
   return [open, toggle]
 }
 
+type Branch = PropsOf<'Tree'>['nodes'][number]
+type Move = { key: string; parent: string | null; before: string | null }
+
+export function movedBranches(nodes: Branch[], move: Move): Branch[] {
+  const node = nodes.find((each) => each.key === move.key)
+  if (!node) return nodes
+  const rest = nodes.filter((each) => each !== node)
+  const at = move.before === null ? -1 : rest.findIndex((each) => each.key === move.before)
+  const placed = { ...node, parent: move.parent ?? undefined }
+  return at < 0 ? [...rest, placed] : [...rest.slice(0, at), placed, ...rest.slice(at)]
+}
+
 export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
   const t = useT()
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
   const listens = (name: string) => events.includes(name)
+  const order = () => {
+    const now = session.node(id)
+    return JSON.stringify(now?.type === 'Tree' ? now.props.nodes.map((node) => [node.key, node.parent]) : [])
+  }
+  const [sent, move] = useMoves(session, id, `tree:${id}`, order)
+  const moves = sent.filter((detail) => v.is(contract.Tree.events.move, detail))
   if (props.nodes.length === 0 && props.empty) return <Empty layout="note" title={props.empty} />
-  const parents = new Set(props.nodes.map((node) => node.parent))
-  const nodes = props.nodes.map((node) => ({
+  const held = moves.reduce(movedBranches, props.nodes)
+  const parents = new Set(held.map((node) => node.parent))
+  const nodes = held.map((node) => ({
     key: node.key,
     parentKey: node.parent ?? null,
     title: node.title,
@@ -69,7 +90,7 @@ export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
       }}
       onToggle={toggle}
       onLoad={listens('load') ? (key) => void session.emit(id, 'load', key) : undefined}
-      onMove={listens('move') ? (move) => void session.emit(id, 'move', { key: move.key, parent: move.parentKey, before: move.beforeKey }) : undefined}
+      onMove={listens('move') ? (next) => move({ key: next.key, parent: next.parentKey, before: next.beforeKey }) : undefined}
       onAdd={listens('add') ? (key) => void session.emit(id, 'add', key) : undefined}
       menu={(node, isReachable) => {
         const actions = props.nodes.find((entry) => entry.key === node.key)?.actions

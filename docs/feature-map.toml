@@ -1883,6 +1883,10 @@ tests = [
   "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
   "server/resources/js/remote/host/tables.dom.test.tsx::a name is typed in place and saved with Enter",
   "server/resources/js/remote/host/tables.dom.test.tsx::a list row with a file downloads it",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at its new place at once, also in another list",
+  "server/resources/js/remote/host/moves.dom.test.tsx::goes back and says why when the answer keeps the old order",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere in a tree too",
+  "server/resources/js/remote/host/moves.dom.test.tsx::is at once elsewhere on a board too",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a dragged row into an empty list",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
   "server/resources/js/remote/host/lists.dom.test.tsx::offers the other lists in the menu of a row, for a phone",
@@ -1897,6 +1901,57 @@ tests = [
   "server/resources/js/remote/host/documents.dom.test.tsx::is typed in large letters without a box and saved on leaving",
   "server/resources/js/remote/host/documents.dom.test.tsx::shows one mark per entry and opens branches, which it keeps",
   "server/resources/js/remote/host/documents.dom.test.tsx::a readable page holds a column in the middle",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-charts"
+area = "plugins"
+title = "Pages of apps draw charts of lines, bars, areas and single points with a target and an average, a legend that switches series, exact values on hover and with the keyboard, bars and points that open something, and a table of the numbers for screen readers"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/chart.dom.test.tsx::draws its series and its target",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the legend switches a series off and on",
+  "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
+  "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
+  "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
+  "server/resources/js/remote/host/chart.dom.test.tsx::a point opens by pointer and by keys, and the keys change the series",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-planning"
+area = "plugins"
+title = "Pages of apps choose one of the named colours and have buttons in the head line of a section"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/planning.dom.test.tsx::a colour is chosen by its name",
+  "server/resources/js/remote/host/planning.dom.test.tsx::a section has its buttons in the head line",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-timeline"
+area = "plugins"
+title = "Pages of apps plan on a timeline: folding rows, bars moved and resized by pointer and keys, dependencies and releases"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a thousand rows draw only those in view",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows fold and unfold",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a bar is dragged by whole days, and its ends change the length",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a bar and its ends, Enter keeps it and Escape takes it back",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

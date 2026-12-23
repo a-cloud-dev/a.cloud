@@ -98,12 +98,12 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
         <a href={node.href} tabIndex={-1} draggable={false} onClick={follow} className={faceClass}>{face}</a>
       )}
       {menu ? (
-        <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
+        <span onKeyDown={ownKeys} className="shrink-0 can-hover:opacity-0 can-hover:group-focus-within/row:opacity-100 can-hover:group-hover/row:opacity-100">
           {menu}
         </span>
       ) : null}
       {onAdd ? (
-        <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
+        <span onKeyDown={ownKeys} className="shrink-0 can-hover:opacity-0 can-hover:group-focus-within/row:opacity-100 can-hover:group-hover/row:opacity-100">
           <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />
         </span>
       ) : null}
