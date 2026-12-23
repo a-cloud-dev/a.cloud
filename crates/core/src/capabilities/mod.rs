@@ -4,6 +4,7 @@ mod blobs;
 mod collections;
 mod directory;
 mod drive;
+mod finding;
 mod grant;
 mod hosts;
 mod identity;
@@ -30,6 +31,7 @@ pub use collections::{
 };
 pub use directory::{Party, PartyRef};
 pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
+pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;

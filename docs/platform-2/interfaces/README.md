@@ -64,7 +64,7 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - `authorization`: a resource can name a parent. Who may share the parent manages its children. `everyone` can be granted a right.
 - `transactions`: `begin`, `commit` and `rollback` move out of `sql` into an interface of their own that needs no grant, because events, jobs and notifications belong to the transaction too.
 - `identity`: the kind of actor `anonymous`.
-- `sql`: full-text search of PostgreSQL is allowed in queries and migrations. The SDK offers statements with bound parameters besides its simple queries.
+- `search`: `find` searches the plugin's own entries for the person in the call, by word and by the start of a title, and returns only what that person may see. There is no full-text search of PostgreSQL in `sql`.
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types` and `transactions` need no grant and are not listed for approval.

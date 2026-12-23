@@ -2206,6 +2206,20 @@ route = "/admin/store"
 control = "Offered inside the apps that share with everyone"
 
 [[feature]]
+id = "platform.search-own-entries"
+area = "platform"
+title = "An app searches its own content and shows each person only what they may see"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
+  "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that have a search"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"

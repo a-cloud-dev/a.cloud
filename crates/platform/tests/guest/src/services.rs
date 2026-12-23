@@ -59,6 +59,8 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["changed", page] => live::changed(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
+        ["seek", query, limit] => find(query, None, limit),
+        ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),
         ["unindex", id] => search::remove(&[(*id).to_owned()])
             .map(done)
             .map_err(errors!(search)),
@@ -128,4 +130,11 @@ pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
         ["release", id] => blobs::release(id).map(done).map_err(errors!(blobs)),
         _ => return None,
     })
+}
+
+fn find(query: &str, about: Option<types::Subject>, limit: &str) -> Result<String, String> {
+    let shown = |hit: search::Hit| format!("{} {} [{}] {}", hit.id, hit.title, hit.snippet, hit.path);
+    search::find(query, about.as_ref(), limit.parse().unwrap_or_default())
+        .map(|hits| hits.into_iter().map(shown).collect::<Vec<_>>().join(";"))
+        .map_err(errors!(search))
 }

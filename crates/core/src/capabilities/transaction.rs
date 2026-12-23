@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+use super::FoundEntry;
 use super::blobs::CallBlobs;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
@@ -248,6 +249,17 @@ impl PlatformTransaction {
             self.emit(effect).await?;
         }
         Ok(())
+    }
+
+    pub async fn find(
+        &self,
+        query: &str,
+        about: Option<(String, String)>,
+        limit: usize,
+    ) -> CapabilityResult<Vec<FoundEntry>> {
+        self.capabilities
+            .find_entries(&self.invocation, query, about, limit)
+            .await
     }
 
     pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {
