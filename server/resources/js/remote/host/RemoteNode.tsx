@@ -26,6 +26,9 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
+import { Banner } from '@/ui/Banner'
+import { RemoteCrumbs } from './crumbs.tsx'
+import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
@@ -223,6 +226,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteTitleField session={session} id={id} props={node.props} events={node.events} />
     case 'Tree':
       return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
+    case 'Banner':
+      return <Banner colour={node.props.colour} src={fileAddress(files, node.props.file)} alt={node.props.alt} />
+    case 'Crumbs':
+      return <RemoteCrumbs session={session} props={node.props} />
+    case 'Diff':
+      return <RemoteDiff props={node.props} />
     case 'Callout':
       return (
         <Callout tone={node.props.tone} title={node.props.title}>

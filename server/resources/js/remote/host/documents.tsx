@@ -4,6 +4,7 @@ import { IconButton } from '@/ui/Button'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useMoves } from './useMoves.ts'
+import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
 import { useT } from '@/i18n'
 import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredValue'
 import { Empty } from '@/ui/Empty'
@@ -16,6 +17,7 @@ import type { Session } from './session.ts'
 type Bound<K extends 'TitleField' | 'Tree'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 
 export function RemoteTitleField({ session, id, props, events }: Bound<'TitleField'>) {
+  const t = useT()
   const changes = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, changes)
   return (
@@ -24,6 +26,9 @@ export function RemoteTitleField({ session, id, props, events }: Bound<'TitleFie
       value={value}
       placeholder={props.placeholder}
       readOnly={props.readOnly || (!changes && !events.includes('commit'))}
+      mark={props.mark}
+      markLabel={t('plugin.title.mark')}
+      onMark={events.includes('mark') ? () => void session.emit(id, 'mark', null) : undefined}
       autoFocus={props.autoFocus}
       onChange={changes ? change : undefined}
       onCommit={events.includes('commit') ? (next) => void session.emit(id, 'commit', next) : undefined}
@@ -43,6 +48,17 @@ function useOpenBranches(key: string): [readonly string[], (branch: string, open
 }
 
 type Branch = PropsOf<'Tree'>['nodes'][number]
+
+function wayTo(nodes: Branch[], key: string | undefined): string[] {
+  const parents = new Map(nodes.map((node) => [node.key, node.parent]))
+  const way = new Set<string>()
+  let at = key === undefined ? undefined : parents.get(key)
+  while (at !== undefined && !way.has(at)) {
+    way.add(at)
+    at = parents.get(at)
+  }
+  return [...way]
+}
 type Move = { key: string; parent: string | null; before: string | null }
 
 export function movedBranches(nodes: Branch[], move: Move): Branch[] {
@@ -57,6 +73,9 @@ export function movedBranches(nodes: Branch[], move: Move): Branch[] {
 export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
   const t = useT()
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
+  useWhenChanged(wayTo(props.nodes, props.current).join('\n'), (way) => {
+    for (const branch of branches(way)) toggle(branch, true)
+  })
   const listens = (name: string) => events.includes(name)
   const order = () => {
     const now = session.node(id)
