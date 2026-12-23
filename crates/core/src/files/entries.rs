@@ -79,6 +79,9 @@ impl Files {
         limit: i64,
         place: PlaceFilter,
     ) -> Result<Vec<Entry>> {
+        if query.trim().is_empty() {
+            return Ok(Vec::new());
+        }
         let any = Picking::default();
         let conn = &mut *self.db.acquire().await?;
         let found = search(conn, user_id, query, limit, place, &any).await?;

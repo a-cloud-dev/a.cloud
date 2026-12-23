@@ -3153,3 +3153,17 @@ tests = ["server/resources/js/ui/SurfaceFrame.dom.test.tsx::a surface not drawn 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Surface"
+
+[[feature]]
+id = "plugins.pages.file-picker-untyped"
+area = "plugins"
+title = "The file picker of an app shows the last used files or folders before anything is typed, and says in words when there is none"
+status = "done"
+endpoints = ["GET /files/suggest"]
+tests = [
+  "server/resources/js/remote/host/files.dom.test.tsx::a picker nobody typed in shows the last used ones",
+  "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"

@@ -12,6 +12,8 @@ export const enCore = {
   'plugin.file.readOnly': 'Only read',
   'plugin.file.none': 'No matching files',
   'plugin.file.noFolders': 'No matching folders',
+  'plugin.file.noFoldersYet': 'You have no folder yet',
+  'plugin.file.noneYet': 'You have no file to choose yet',
   'plugin.link.copied': 'Link copied',
   'plugin.link.failed': 'The link could not be copied',
   'plugin.command.none': 'No matching command',

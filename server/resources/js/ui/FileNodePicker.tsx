@@ -7,17 +7,14 @@ import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 
 export type PickableFile = { id: number; name: string; mime: string; isDir?: boolean }
 
-type Props = { title: string; description?: string; placeholder: string; emptyText: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; footer?: ReactNode; onClose: () => void }
+type Props = { title: string; description?: string; placeholder: string; emptyText: string; nothingYet: string; search: (query: string) => Promise<PickableFile[]>; onPick: (entry: PickableFile) => void; footer?: ReactNode; onClose: () => void }
 
-export function FileNodePicker({ title, description, placeholder, emptyText, search, onPick, footer, onClose }: Props) {
+export function FileNodePicker({ title, description, placeholder, emptyText, nothingYet, search, onPick, footer, onClose }: Props) {
   const [text, setText] = useState('')
-  const [entries, setEntries] = useState<PickableFile[]>([])
+  const [found, setFound] = useState<{ query: string; entries: PickableFile[] } | null>(null)
   const query = useDebounced(text.trim(), 200)
-  useLoadOnChange(query, () => {
-    if (query === '') return
-    void search(query).then(setEntries)
-  })
-  const shown = query === '' ? [] : entries
+  useLoadOnChange(query, () => void search(query).then((entries) => setFound({ query, entries })))
+  const shown = found?.entries ?? []
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : onClose())} title={title} description={description} width={480}>
       <div className="mb-2">
@@ -32,7 +29,7 @@ export function FileNodePicker({ title, description, placeholder, emptyText, sea
             </RowButton>
           </li>
         ))}
-        {query !== '' && shown.length === 0 ? <li className="p-4 text-sm text-muted-foreground">{emptyText}</li> : null}
+        {found && found.entries.length === 0 ? <li className="p-4 text-sm text-muted-foreground">{found.query === '' ? nothingYet : emptyText}</li> : null}
       </ul>
       {footer}
     </Dialog>

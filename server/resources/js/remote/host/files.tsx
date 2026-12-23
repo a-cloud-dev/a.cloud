@@ -59,6 +59,7 @@ export function RemoteFilePicker({ session, id, from, props, events }: Props) {
       description={from}
       placeholder={t(kind === 'folder' ? 'plugin.file.searchFolders' : 'plugin.file.search')}
       emptyText={t(kind === 'folder' ? 'plugin.file.noFolders' : 'plugin.file.none')}
+      nothingYet={t(kind === 'folder' ? 'plugin.file.noFoldersYet' : 'plugin.file.noneYet')}
       search={search}
       onPick={(entry) => (props.write === 'needed' ? setNeeding(entry) : void choose(entry, write && props.write === true))}
       footer={

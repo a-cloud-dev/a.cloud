@@ -276,9 +276,6 @@ pub(crate) async fn search(
     place: PlaceFilter,
     picking: &Picking,
 ) -> Result<Vec<Entry>> {
-    if query.trim().is_empty() {
-        return Ok(Vec::new());
-    }
     let rows = sqlx::query_as(sql::SEARCH.as_str())
         .bind(user_id)
         .bind(unix_now())

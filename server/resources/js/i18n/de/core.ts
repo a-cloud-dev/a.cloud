@@ -14,6 +14,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.file.readOnly': 'Nur lesen',
   'plugin.file.none': 'Keine passenden Dateien',
   'plugin.file.noFolders': 'Keine passenden Ordner',
+  'plugin.file.noFoldersYet': 'Du hast noch keinen Ordner',
+  'plugin.file.noneYet': 'Du hast noch keine passende Datei',
   'plugin.link.copied': 'Link kopiert',
   'plugin.link.failed': 'Der Link konnte nicht kopiert werden',
   'plugin.command.none': 'Kein passender Befehl',

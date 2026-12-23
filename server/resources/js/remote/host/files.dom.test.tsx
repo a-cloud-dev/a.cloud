@@ -12,6 +12,34 @@ afterEach(() => {
 const entry = (id: number, name: string, isDir: boolean) => ({ id, name, isDir, mime: 'application/pdf' })
 
 describe('files of a plugin page', () => {
+  test.each([
+    ['folder', 'You have no folder yet'],
+    ['file', 'You have no file to choose yet'],
+  ])('a picker nobody typed in shows the last used ones, or says that there is no %s', async (kind, nothing) => {
+    const answers = [[entry(4, 'plans', kind === 'folder')], []]
+    const asked: string[] = []
+    vi.spyOn(http, 'getClient').mockReturnValue({
+      request: async (config) => {
+        asked.push(config.url)
+        return { status: 200, headers: {}, data: JSON.stringify({ entries: answers.shift() ?? [], next: null }) }
+      },
+    })
+    vi.useFakeTimers()
+    const dialog = () => globalThis.document.querySelector('[role="dialog"]')
+    const open = async () => {
+      await draw([[2, 'FilePicker', { label: 'Choose', open: true, kind }, ['choose'], []]])
+      await act(() => vi.advanceTimersByTimeAsync(0))
+    }
+
+    await open()
+    expect(asked[0]).toContain(`/files/suggest?kind=${kind}`)
+    expect([...(dialog()?.querySelectorAll('li button') ?? [])].map((row) => row.textContent)).toEqual(['plans'])
+    cleanup()
+    await open()
+
+    expect(dialog()?.textContent).toContain(nothing)
+  })
+
   test('the person picks one file and the plugin hears only its number', async () => {
     const asked: string[] = []
     const posted: unknown[] = []
@@ -37,8 +65,8 @@ describe('files of a plugin page', () => {
     await click(rows[1])
     await act(() => vi.advanceTimersByTimeAsync(0))
 
-    expect(asked[0]).toContain('/files/suggest?q=mani&kind=file')
-    expect(asked[1]).toBe('/apps/notes/choices')
+    expect(asked.at(-2)).toContain('/files/suggest?q=mani&kind=file')
+    expect(asked.at(-1)).toBe('/apps/notes/choices')
     expect(posted).toEqual([{ node: 7, write: false }])
     expect(view.sent).toEqual([['choose', { id: 7 }]])
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
@@ -69,7 +97,7 @@ describe('files of a plugin page', () => {
     await click(globalThis.document.querySelector('[role="dialog"] li button'))
     await act(() => vi.advanceTimersByTimeAsync(0))
 
-    expect(asked[0]).toContain('kind=folder&accept=image%2F*%2Ctext%2Fplain')
+    expect(asked.at(-2)).toContain('q=pla&kind=folder&accept=image%2F*%2Ctext%2Fplain')
     expect(posted).toEqual([{ node: 4, write: true }])
   })
 

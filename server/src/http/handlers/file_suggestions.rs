@@ -25,7 +25,7 @@ pub async fn index(
 ) -> Result<Json<FileList>> {
     let query = suggest.q.trim();
     let picking = Picking::parse(&suggest.kind, &suggest.accept)?;
-    let entries = if query.is_empty() {
+    let entries = if query.is_empty() && suggest.kind.is_empty() {
         Vec::new()
     } else {
         let found = cloud.files.suggest(account.user.id, query, LIMIT, &picking);
