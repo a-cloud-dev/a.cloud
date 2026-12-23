@@ -92,6 +92,16 @@ describe('a table of a page', () => {
     ])
   })
 
+  test('the actions of the open row are marked to stay in sight', async () => {
+    const actions = [{ id: 'star', icon: 'star', label: 'Star' }]
+    const rows = [{ id: 'a', cells: ['Login'], actions }, { id: 'b', cells: ['Logout'], actions }]
+    const { container } = await draw([table({ rows, current: 'b' }, ['action'])])
+
+    const groups = [...container.querySelectorAll('[data-slot="row-actions"]')]
+
+    expect(groups.map((group) => group.hasAttribute('data-current'))).toEqual([false, true])
+  })
+
   test('paging says which rows are shown', async () => {
     const { container, sent } = await draw([table({ page: { from: 1, to: 3, total: 40 } }, ['page'])])
 

@@ -43,6 +43,7 @@ type Props<R extends { id: string }> = {
 
 const ROW_HEIGHT = 36
 const FIRST_VIEW = { width: 800, height: 600 }
+const REVEAL = 'flex justify-end gap-1 [&>*]:transition-opacity can-hover:[&>:not([aria-pressed=true],[data-state=open])]:opacity-0 group-hover:[&>*]:opacity-100! group-focus-within:[&>*]:opacity-100! data-current:[&>*]:opacity-100!'
 const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
@@ -110,7 +111,9 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
       ))}
       {actions ? (
         <TableCell>
-          <span className="flex justify-end gap-1">{actions(row)}</span>
+          <span data-slot="row-actions" data-current={open || checked || undefined} className={REVEAL}>
+            {actions(row)}
+          </span>
         </TableCell>
       ) : null}
     </TableRow>

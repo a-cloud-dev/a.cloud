@@ -1878,6 +1878,8 @@ title = "Pages of apps show tables with sorting, choosing, paging and a thousand
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
+  "server/resources/js/remote/host/lists.dom.test.tsx::the actions of the chosen row are marked to stay in sight, a set one stands apart",
   "server/resources/js/remote/host/tables.dom.test.tsx::a thousand rows draw only those in view",
   "server/resources/js/remote/host/tables.dom.test.tsx::rows are chosen one by one or all at once",
   "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
