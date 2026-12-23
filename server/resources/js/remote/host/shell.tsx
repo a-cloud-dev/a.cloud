@@ -1,4 +1,4 @@
-import { use, type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Head, router } from '@inertiajs/react'
 import { PlusIcon, XIcon } from 'lucide-react'
@@ -9,6 +9,8 @@ import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useBackCloses } from '@/ui/hooks/useBackCloses'
+import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
 import { TABLET_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { NavItem } from '@/ui/NavItem'
@@ -25,6 +27,7 @@ import { NamedByFrame } from './named.ts'
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
 
+const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
 
@@ -34,6 +37,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
+  const openedWith = useAtFirstDraw(node.children)
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
   const body = (
     <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
@@ -43,6 +47,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   return (
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
+      <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
         <div className="min-h-0 min-w-0 flex-1">
           {header.length === 0 ? (
@@ -59,6 +64,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
         </div>
         {panels}
       </div>
+      </OpenedWith>
     </>
   )
 }
@@ -144,11 +150,15 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
   const narrow = useMediaQuery(TABLET_QUERY)
   const { label } = node.props
   const close = node.events.includes('close') ? () => void session.emit(node.id, 'close', null) : undefined
+  const openedWith = use(OpenedWith)
+  const unasked = useUnasked(narrow && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
+  useBackCloses(narrow && !unasked && close !== undefined, () => close?.())
+  if (unasked) return null
   const content = (
     <>
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
-        {narrow ? <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span> : <From name={session.plugin.name} />}
+        <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>

@@ -7,12 +7,14 @@ import { DateField } from '@/ui/kit/DateField'
 import { Dot } from '@/ui/kit/Dot'
 import { MultiSelectField } from '@/ui/kit/MultiSelectField'
 import { Select } from '@/ui/kit/Select'
+import { formatTimeText, parseTimeText } from '@/ui/kit/dateText'
+import { TimeField } from '@/ui/kit/TimeField'
 import { useDraft } from './draft.ts'
 import { MarkView } from './marks.tsx'
 import { InProperty } from './property.ts'
 import type { Session } from './session.ts'
 
-type Bound<K extends 'Select' | 'MultiSelectField' | 'DateField'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
+type Bound<K extends 'Select' | 'MultiSelectField' | 'DateField' | 'TimeField'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 type Option = PropsOf<'Select'>['options'][number]
 
 const SEARCH_WIDTH = 240
@@ -85,6 +87,23 @@ export function RemoteDateField({ session, id, props, events }: Bound<'DateField
       onChange={(iso) => change(iso ?? '')}
       openLabel={t('plugin.date.open')}
       min={props.min === '' ? undefined : props.min}
+      error={props.error}
+      disabled={props.disabled || !listens}
+    />
+  )
+}
+
+export function RemoteTimeField({ session, id, props, events }: Bound<'TimeField'>) {
+  const inProperty = use(InProperty)
+  const listens = events.includes('change')
+  const [value, change] = useDraft(session, id, props.value, listens)
+  return (
+    <TimeField
+      label={props.label}
+      hideLabel={inProperty}
+      value={value === '' ? null : parseTimeText(value)}
+      onChange={(minutes) => change(formatTimeText(minutes))}
+      onClear={() => change('')}
       error={props.error}
       disabled={props.disabled || !listens}
     />

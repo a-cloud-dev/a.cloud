@@ -1,6 +1,7 @@
 import { richNodes } from '../blocks/nodes'
 import { followLink } from '../../hooks/followLink'
 import { linkNavigation } from '../plugins/links'
+import { appBlocks, type AppBlock } from '../plugins/appBlocks'
 import { imageSources, type RichTextImage } from '../document/images'
 import type { DocDefaults, DocNode, DocumentModel } from '../model/wire'
 import { DEFAULT_PAGE, loadDocument } from '../model/load'
@@ -17,6 +18,7 @@ type CompactOptions = {
   media?: MediaUrl
   titles?: { toc: string; plainCode: string }
   images?: () => readonly RichTextImage[]
+  blocks?: () => readonly AppBlock[]
 }
 
 const NO_TITLES = { toc: '', plainCode: '' }
@@ -35,9 +37,9 @@ export function compactModel(doc: DocNode | null): DocumentModel {
 }
 
 export function createCompactEngine(doc: DocNode | null, options: CompactOptions): TextEngine {
-  const { readOnly, lang, titles = NO_TITLES, images } = options
+  const { readOnly, lang, titles = NO_TITLES, images, blocks = () => [] } = options
   const nodes = richNodes({ lang, readOnly, tocTitle: titles.toc, childrenTitle: '', plainCode: titles.plainCode, children: () => [] })
   const loaded = loadDocument(compactModel(doc), options.media ?? ((src) => src), nodes)
   if (!loaded.ok) return createCompactEngine(null, options)
-  return new TextEngine({ loaded: loaded.loaded, readOnly, label: options.label, lang, compact: true, onChange: options.onChange, plugins: [...(readOnly ? [linkNavigation(followLink)] : []), ...(images ? [imageSources(images)] : [])] })
+  return new TextEngine({ loaded: loaded.loaded, readOnly, label: options.label, lang, compact: true, onChange: options.onChange, plugins: [...(readOnly ? [linkNavigation(followLink)] : []), ...(images ? [imageSources(images)] : []), appBlocks(blocks)] })
 }

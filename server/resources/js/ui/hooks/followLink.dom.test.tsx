@@ -10,6 +10,7 @@ describe('a link in a text', () => {
     const { followLink } = await import('./followLink')
 
     followLink('/apps/wiki/pages/3#who')
+    followLink(`${location.pathname}#here`)
     followLink('https://example.org/')
     followLink('//example.org/')
 

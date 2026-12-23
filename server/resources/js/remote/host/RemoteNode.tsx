@@ -8,6 +8,7 @@ import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
@@ -21,7 +22,7 @@ import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteFilePicker } from './files.tsx'
-import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
+import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
@@ -157,6 +158,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteSelect session={session} id={id} props={node.props} events={node.events} />
     case 'MultiSelectField':
       return <RemoteMultiSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'TimeField':
+      return <RemoteTimeField session={session} id={id} props={node.props} events={node.events} />
     case 'DateField':
       return <RemoteDateField session={session} id={id} props={node.props} events={node.events} />
     case 'Properties':
@@ -197,13 +200,13 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
-          {children}
+          {footed(session, node.children, children)}
         </form>
       )
     case 'Dialog':
       return (
         <RemoteDialog session={session} from={from} props={node.props} close={press('close')}>
-          {children}
+          {footed(session, node.children, children)}
         </RemoteDialog>
       )
     case 'FilePicker':
@@ -215,7 +218,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Empty':
       return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
     case 'Toast':
-      return <RemoteToast session={session} message={node.props.message} />
+      return <RemoteToast session={session} id={id} props={node.props} events={node.events} />
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':

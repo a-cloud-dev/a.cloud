@@ -3,6 +3,8 @@ import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { IconButton } from './Button'
+import { fittingColumns, leastWidth } from './fittingColumns'
+import { useElementSize } from './hooks/useElementSize'
 import { withRange } from './listMove'
 import { RowCheck } from './RowCheck'
 import { SortButton } from './StateButtons'
@@ -34,11 +36,12 @@ type Props<R extends { id: string }> = {
   actions?: (row: R) => ReactNode
   selection?: Selection<R>
   paging?: Paging
+  entry?: ReactNode
 }
 
 const ROW_HEIGHT = 36
 const FIRST_VIEW = { width: 800, height: 600 }
-const WIDTH = { fixed: 144, grow: 192, choose: 40, actions: 112 }
+const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
@@ -131,8 +134,11 @@ const Gap = ({ height, span }: { height: number; span: number }) =>
 
 export function DataTable<R extends { id: string }>(props: Props<R>) {
   'use no memo'
-  const { label, columns, rows, actions, selection, paging } = props
+  const { label, rows, actions, selection, paging, entry } = props
   const scroll = useRef<HTMLDivElement>(null)
+  const extra = (selection ? WIDTH.choose : 0) + (actions ? WIDTH.actions : 0)
+  const width = useElementSize(scroll).width
+  const columns = fittingColumns(props.columns, width === 0 ? 0 : width - extra)
   const anchor = useRef<string | null>(null)
   const choose: Choose = (id, checked, ranged) => {
     if (!selection) return
@@ -149,24 +155,24 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
     initialRect: FIRST_VIEW,
   })
   const shown = virtualizer.getVirtualItems()
-  const fixed = columns.reduce((sum, column) => sum + (column.grow ? WIDTH.grow : WIDTH.fixed), 0)
-  const minWidth = fixed + (selection ? WIDTH.choose : 0) + (actions ? WIDTH.actions : 0)
+  const minWidth = leastWidth(columns) + extra
   const span = columns.length + (actions ? 1 : 0) + (selection ? 1 : 0)
   return (
     <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
       <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
         <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
-          <Head {...props} />
+          <Head {...props} columns={columns} />
           <tbody>
             <Gap height={shown[0]?.start ?? 0} span={span} />
             {shown.map((item) => {
               const row = rows[item.index]
-              return row ? <Line key={row.id} {...props} row={row} at={item.index} choose={choose} /> : null
+              return row ? <Line key={row.id} {...props} columns={columns} row={row} at={item.index} choose={choose} /> : null
             })}
             <Gap height={virtualizer.getTotalSize() - (shown.at(-1)?.end ?? 0)} span={span} />
           </tbody>
         </table>
       </div>
+      {entry ? <div className="border-t border-border px-3">{entry}</div> : null}
       {paging ? <Pages {...paging} /> : null}
     </div>
   )

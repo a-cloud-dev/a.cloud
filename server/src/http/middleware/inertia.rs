@@ -46,8 +46,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let apps_cloud = cloud.clone();
-        let installed_apps =
-            inertia::lazy(async move || installed_apps(&apps_cloud, caller.clone()).await);
+        let language =
+            plugin_page::language(request.header("cookie"), request.header("accept-language"));
+        let installed_apps = inertia::lazy(async move || {
+            installed_apps(&apps_cloud, caller.clone(), language).await
+        });
         let me_cloud = cloud.clone();
         let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
             let Some(account) = account else {
@@ -93,6 +96,7 @@ async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<Reso
 async fn installed_apps(
     cloud: &Cloud,
     caller: Option<Caller>,
+    language: &'static str,
 ) -> laravel::Result<Vec<acloud_api::InstalledApp>> {
     let Some(caller) = caller else {
         return Ok(Vec::new());
@@ -116,7 +120,7 @@ async fn installed_apps(
     let mut apps = Vec::new();
     for page in pages {
         if flight.may_open(&caller, &page).await {
-            apps.extend(plugin_page::app(page));
+            apps.extend(plugin_page::app(page, language));
         }
     }
     Ok(apps)

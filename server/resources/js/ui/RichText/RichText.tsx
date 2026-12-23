@@ -15,6 +15,7 @@ import type { PageHit, PersonHit } from './editor/hits'
 import type { RichTextLabels } from './labels'
 import type { DocNode } from './model/wire'
 import type { CommentAnchor } from './plugins/anchors'
+import type { AppBlock } from './plugins/appBlocks'
 
 export type RichTextProps = {
   value: DocNode | null
@@ -30,15 +31,17 @@ export type RichTextProps = {
   onComment?: (quote: string, blockId: string | null) => void
   onPassage?: (id: number) => void
   searchPages?: (query: string) => Promise<readonly PageHit[]>
+  blocks?: readonly AppBlock[]
   labels: RichTextLabels
 }
 
 const NO_IMAGES: readonly RichTextImage[] = []
 const NO_PASSAGES: readonly CommentAnchor[] = []
+const NO_BLOCKS: readonly AppBlock[] = []
 
 type Props = RichTextProps & { session: RichTextSession; shared?: boolean }
 
-export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, labels }: Props) {
+export function SessionText({ session, shared = false, value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, passages = NO_PASSAGES, onComment, onPassage, searchPages, blocks = NO_BLOCKS, labels }: Props) {
   const [received, setReceived] = useState<{ problem: Problem | null } | null>(null)
   const problem = received ? received.problem : session.problem
   useWhenChanged(value, (next) => {
@@ -48,6 +51,7 @@ export function SessionText({ session, shared = false, value, onChange, readOnly
   })
   useWhenChanged(readOnly, (next) => session.rich?.engine.setReadOnly(next))
   useWhenChanged(images, (next) => session.show(next))
+  useWhenChanged(blocks, (next) => session.offer(next))
   useWhenChanged(passages, (next) => session.rich?.setAnchors(next))
   useWhenChanged({ onChange, onCheck, onPassage, readOnly, labels }, (latest) => session.listen({ passage: (id) => latest.onPassage?.(id), change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
   const keyboard = useCreated(() => ({ focus: () => (autoFocus ? session.rich?.engine.focus() : undefined) }))
@@ -63,7 +67,7 @@ export function SessionText({ session, shared = false, value, onChange, readOnly
     )
   }
   const feed = mentions || onSearchMentions ? { hits: mentions ?? [], onSearch: onSearchMentions } : undefined
-  return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
+  return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} blocks={blocks} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
 }
 
 function OpenRichText(props: RichTextProps) {

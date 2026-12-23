@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LinkIcon } from 'lucide-react'
 import type { RichTextImage } from '../document/images'
+import type { AppBlock } from '../plugins/appBlocks'
 import type { DocNode } from '../model/wire'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
@@ -33,17 +34,18 @@ type Props = {
   media?: (src: string) => string
   titles?: { toc: string; plainCode: string }
   images?: readonly RichTextImage[]
+  blocks?: readonly AppBlock[]
 }
 
-type Drawn = Pick<Props, 'media' | 'titles' | 'images'>
+type Drawn = Pick<Props, 'media' | 'titles' | 'images' | 'blocks'>
 
 function isBlank(doc: DocNode): boolean {
   const text = (node: DocNode): string => (node.text ?? '') + (node.content ?? []).map(text).join('')
   return text(doc).trim() === ''
 }
 
-function drawnBy({ media, titles, images = [] }: Drawn) {
-  return { media, titles, images: () => images }
+function drawnBy({ media, titles, images = [], blocks = [] }: Drawn) {
+  return { media, titles, images: () => images, blocks: () => blocks }
 }
 
 function Surface({ engine }: { engine: TextEngine }) {
@@ -123,8 +125,8 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
   )
 }
 
-export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images }: Props) {
-  const drawn = { media, titles, images }
+export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images, blocks }: Props) {
+  const drawn = { media, titles, images, blocks }
   const [state, setState] = useState({ editing: false, round: 0 })
   useWhenChanged(autoFocus, (on) => {
     if (on) setState((before) => (before.editing ? before : { ...before, editing: true }))

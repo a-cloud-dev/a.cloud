@@ -53,12 +53,20 @@ describe('a table on a narrow screen', () => {
   test('keeps room for its wide column and the first one in view', async () => {
     const { container } = await draw([table])
 
-    expect(Number.parseInt(container.querySelector('table')?.style.minWidth ?? '0', 10)).toBeGreaterThanOrEqual(192 + 2 * 144)
+    expect(Number.parseInt(container.querySelector('table')?.style.minWidth ?? '0', 10)).toBeGreaterThanOrEqual(256 + 2 * 144)
     expect(container.querySelector('tbody td')?.className).toContain('sticky')
   })
 
   test('leaves out the columns that may be left out', async () => {
-    narrow = true
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private told: (entries: { contentRect: { width: number; height: number } }[]) => void) {}
+        observe = () => this.told([{ contentRect: { width: 420, height: 600 } }])
+        unobserve = () => undefined
+        disconnect = () => undefined
+      },
+    )
 
     await draw([table])
 

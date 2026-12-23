@@ -52,6 +52,7 @@ export function ResizablePane({
       {disabled ? null : (
         <div
           role="separator"
+          aria-label={ariaLabel}
           aria-orientation="vertical"
           aria-valuenow={width}
           aria-valuemin={minWidth}

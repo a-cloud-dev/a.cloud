@@ -40,7 +40,7 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
             aria-labelledby={`${labelId} ${labelId}-value`}
             aria-haspopup="listbox"
             aria-expanded={open}
-            className={cn('flex min-h-control w-full cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50', plain ? 'border-transparent hover:bg-accent disabled:hover:bg-transparent' : 'border-input bg-background')}
+            className={cn('flex min-h-control w-full cursor-pointer items-center gap-2 rounded-md border px-2 py-1 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50', plain ? 'border-transparent hover:bg-accent disabled:hover:bg-transparent in-data-[slot=property-value]:-ml-[9px]' : 'border-input bg-background')}
           >
             <span id={`${labelId}-value`} className="flex min-w-0 flex-1 flex-wrap gap-1">
               {selected.map((option) => (

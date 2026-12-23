@@ -79,7 +79,7 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
       return linked(
         session,
         mark.to,
-        <Tag signal={mark.signal} strong={mark.strong} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
+        <Tag signal={mark.signal} strong={mark.strong} filled={mark.filled} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
           {mark.label}
         </Tag>,
         links,
