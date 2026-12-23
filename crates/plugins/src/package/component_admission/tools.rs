@@ -4,6 +4,7 @@ use jsonschema::{PatternOptions, Validator};
 use serde_json::Value;
 
 use crate::error::{PluginError, Result};
+use crate::hidden::has_hidden;
 use crate::manifest::PluginManifest;
 use crate::manifest_sections::ToolSection;
 
@@ -40,7 +41,7 @@ fn is_about(about: &BTreeMap<String, String>) -> bool {
             language.len() == 2
                 && !text.trim().is_empty()
                 && text.chars().count() <= MAX_ABOUT
-                && !text.chars().any(char::is_control)
+                && !has_hidden(text)
         })
 }
 
@@ -78,6 +79,9 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
     }
     reach::require_bounded(&schema).map_err(wrong)?;
     prose::tidy(&mut schema, MAX_ABOUT);
+    if prose::holds_hidden(&schema) {
+        return Err(wrong("holds invisible characters in a name or a value"));
+    }
     validator(&schema).map_err(|error| wrong(&format!("is no schema: {error}")))?;
     Ok(schema)
 }

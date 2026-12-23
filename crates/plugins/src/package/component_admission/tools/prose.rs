@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use crate::hidden::{has_hidden, without_hidden};
+
 const DATA: &[&str] = &["const", "enum", "default", "examples"];
 const NAMED_SCHEMAS: &[&str] = &[
     "properties",
@@ -11,7 +13,8 @@ const NAMED_SCHEMAS: &[&str] = &[
 const PROSE: &[&str] = &["description", "title", "$comment"];
 
 fn tidied(text: &str, limit: usize) -> String {
-    text.chars()
+    let spaced: String = text
+        .chars()
         .map(|c| {
             if c.is_control() && c.is_whitespace() {
                 ' '
@@ -19,9 +22,24 @@ fn tidied(text: &str, limit: usize) -> String {
                 c
             }
         })
-        .filter(|c| !c.is_control())
-        .take(limit)
-        .collect()
+        .collect();
+    let capped: String = without_hidden(&spaced).chars().take(limit).collect();
+    without_hidden(&capped)
+}
+
+fn is_clean(text: &str) -> bool {
+    !has_hidden(&text.replace(['\n', '\r', '\t'], "."))
+}
+
+pub(super) fn holds_hidden(value: &Value) -> bool {
+    match value {
+        Value::String(text) => !is_clean(text),
+        Value::Array(items) => items.iter().any(holds_hidden),
+        Value::Object(fields) => fields
+            .iter()
+            .any(|(key, value)| !is_clean(key) || holds_hidden(value)),
+        _ => false,
+    }
 }
 
 fn keyword(key: &str, value: &mut Value, limit: usize) {

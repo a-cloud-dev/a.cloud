@@ -2268,6 +2268,11 @@ status = "done"
 endpoints = []
 tests = [
   "crates/plugins/tests/tool_sections.rs::descriptions_inside_a_schema_are_capped_and_hold_no_control_characters",
+  "crates/plugins/tests/tool_sections.rs::a_tool_with_text_nobody_can_see_is_refused",
+  "crates/plugins/tests/tool_sections.rs::text_nobody_can_see_leaves_a_description_and_other_writing_stays",
+  "crates/core/tests/it/hidden_text.rs::text_of_people_keeps_its_joiners_and_selectors",
+  "crates/core/tests/it/hidden_text.rs::joiners_and_selectors_in_runs_or_beside_nothing_are_hidden",
+  "crates/core/tests/it/hidden_text.rs::controls_marks_fillers_and_tags_are_hidden",
   "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
   "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
   "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
