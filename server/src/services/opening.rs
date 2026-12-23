@@ -6,6 +6,7 @@ use acloud_core::capabilities::{Capabilities, CapabilityError, LiveOpener, OpenD
 use acloud_plugins::{CreatesSection, OpensSection};
 use acloud_runtime::Caller;
 use serde::de::DeserializeOwned;
+use tokio::sync::OnceCell;
 
 use crate::http::middleware::inertia::installed_apps;
 
@@ -53,7 +54,24 @@ fn opening(app: InstalledApp, live: LiveOpener) -> laravel::Result<Opening> {
     })
 }
 
-pub(crate) async fn openings(cloud: &Cloud, caller: Caller) -> laravel::Result<Vec<Opening>> {
+pub(crate) type AppList = OnceCell<Vec<InstalledApp>>;
+
+pub(crate) async fn app_list(
+    cloud: &Cloud,
+    caller: Option<Caller>,
+    listed: &AppList,
+) -> laravel::Result<Vec<InstalledApp>> {
+    let apps = listed
+        .get_or_try_init(|| installed_apps(cloud, caller))
+        .await?;
+    Ok(apps.clone())
+}
+
+pub(crate) async fn openings(
+    cloud: &Cloud,
+    caller: Caller,
+    listed: &AppList,
+) -> laravel::Result<Vec<Opening>> {
     let live = Capabilities::new(cloud.db.clone())
         .file_openers(caller.scope.as_str())
         .await
@@ -61,7 +79,7 @@ pub(crate) async fn openings(cloud: &Cloud, caller: Caller) -> laravel::Result<V
     if live.is_empty() {
         return Ok(Vec::new());
     }
-    let mut apps = installed_apps(cloud, Some(caller)).await?;
+    let mut apps = app_list(cloud, Some(caller), listed).await?;
     let mut found = Vec::new();
     for one in live {
         if let Some(index) = apps.iter().position(|app| app.id == one.plugin_id) {
@@ -113,6 +131,7 @@ pub(crate) async fn shared(
     cloud: &Cloud,
     caller: Option<Caller>,
     person: Option<i64>,
+    listed: &AppList,
 ) -> laravel::Result<Openers> {
     let (Some(caller), Some(person)) = (caller, person) else {
         return Ok(Openers {
@@ -121,7 +140,7 @@ pub(crate) async fn shared(
         });
     };
     let tenant = caller.tenant.as_str().to_owned();
-    let found = openings(cloud, caller).await?;
+    let found = openings(cloud, caller, listed).await?;
     let chosen = if found.is_empty() {
         Vec::new()
     } else {

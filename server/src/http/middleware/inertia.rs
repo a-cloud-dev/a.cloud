@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acloud_core::Cloud;
 use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use acloud_runtime::Caller;
@@ -46,14 +48,12 @@ impl inertia::Middleware for HandleInertiaRequests {
         let zone = resolved_zone(request, &cloud).await?;
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
-        let openers_cloud = cloud.clone();
-        let openers_caller = caller.clone();
-        let openers = inertia::lazy(async move || {
-            opening::shared(&openers_cloud, openers_caller, signed_in).await
-        });
+        let listed = Arc::new(opening::AppList::new());
+        let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
         let apps_cloud = cloud.clone();
-        let installed_apps =
-            inertia::lazy(async move || installed_apps(&apps_cloud, caller.clone()).await);
+        let installed_apps = inertia::lazy(async move || {
+            opening::app_list(&apps_cloud, caller.clone(), &listed).await
+        });
         let me_cloud = cloud.clone();
         let me = inertia::lazy(async move || -> laravel::Result<Option<acloud_api::Me>> {
             let Some(account) = account else {
@@ -73,9 +73,11 @@ impl inertia::Middleware for HandleInertiaRequests {
         let instance = inertia::lazy(async move || instance_info(&cloud).await);
         let password_min_length = acloud_core::users::minimum_password_length();
 
-        Ok(
-            props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, openers => openers, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences },
-        )
+        let mut shared = props! { product, aiEnabled => ai_enabled, access => access, installedApps => installed_apps, instance => instance, passwordMinLength => password_min_length, me => me, notifications => notifications, preferences => preferences };
+        if let Some(openers) = openers {
+            shared = shared.with("openers", openers);
+        }
+        Ok(shared)
     }
 
     fn error_page(&self) -> Option<&str> {
@@ -85,6 +87,23 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn configure(&self, config: inertia::Config) -> inertia::Config {
         config.encrypt_history(true)
     }
+}
+
+fn openers_prop(
+    request: &Request,
+    cloud: &Cloud,
+    caller: Option<Caller>,
+    person: Option<i64>,
+    listed: &Arc<opening::AppList>,
+) -> Option<inertia::Prop> {
+    shows_files(request.path()).then(|| {
+        let (cloud, listed) = (cloud.clone(), Arc::clone(listed));
+        inertia::lazy(async move || opening::shared(&cloud, caller.clone(), person, &listed).await)
+    })
+}
+
+fn shows_files(path: &str) -> bool {
+    path == "/files" || path.starts_with("/files/") || path == "/account/app-files"
 }
 
 async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<ResolvedZone> {

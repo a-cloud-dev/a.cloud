@@ -12,7 +12,7 @@ use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::handlers::plugin_choices::{capabilities, refused};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::opening::{Opening, extension_of, openings};
+use crate::services::opening::{AppList, Opening, extension_of, openings};
 use crate::support::Account;
 use crate::support::plugin_page::address;
 
@@ -58,7 +58,7 @@ struct Person<'a> {
 
 impl Person<'_> {
     async fn opening(&self, cloud: &Cloud, app: &str) -> Result<Opening> {
-        openings(cloud, self.caller.clone())
+        openings(cloud, self.caller.clone(), &AppList::new())
             .await?
             .into_iter()
             .find(|one| one.app.id == app)
