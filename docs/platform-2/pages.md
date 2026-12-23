@@ -128,7 +128,9 @@ Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 mem
 | Connection lost | Typing goes on; what was typed is sent when the stream is back |
 | Undo | Only one's own changes |
 
-Nothing of this is loaded without `session`.
+Nothing of this is loaded without `session`: with it, one more chunk of 43 kB compressed (Yjs, y-prosemirror and y-protocols, all MIT).
+
+Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50 pages), one Mac under a load of 40, debug server: own keystroke to own screen median 10 ms, p95 22 ms; to another screen median 182 ms, p95 711 ms; opening the page 1.1 s. `server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing; it needs two instances (`ACLOUD_SECOND_URL`) and a registry with the probe plugin (`ACLOUD_LIVE_REGISTRY`, `ACLOUD_LIVE_REGISTRY_KEY`).
 
 ## Limits
 
