@@ -2544,6 +2544,21 @@ route = "/admin/apps/{id}"
 control = "Servers"
 
 [[feature]]
+id = "platform.webhooks"
+area = "platform"
+title = "An outside service reports to one installed app at a secret address; the platform checks size, rate, signature and repeats before the app runs"
+status = "done"
+endpoints = ["POST /hooks/{plugin}/{key}"]
+tests = [
+  "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
+  "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
+  "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permissions, Be told by other services"
+
+[[feature]]
 id = "platform.read-only-calls"
 area = "platform"
 title = "A call that only reads is refused every change by the host"

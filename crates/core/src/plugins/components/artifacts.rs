@@ -114,6 +114,7 @@ pub(super) async fn stage_on(
 ) -> std::result::Result<bool, ComponentError> {
     check_interfaces(staging)?;
     check_alarms(staging)?;
+    check_webhooks(staging)?;
     let artifact = staging.artifact;
     sqlx::query(LOCK_BLOB)
         .bind(artifact.blob_hash)
@@ -223,6 +224,22 @@ fn check_alarms(staging: &ComponentStaging<'_>) -> Result<()> {
         } else {
             "the export acloud:platform/alarm-handler@1.0.0 needs a subscription to platform/collection.alarm"
         },
+    ))
+}
+
+const WEBHOOK_HANDLER: &str = "acloud:platform/webhook-handler@1.0.0";
+
+fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {
+    let is_named = staging.manifest["webhooks"]
+        .as_object()
+        .is_some_and(|all| !all.is_empty());
+    let is_exported = staging.exports.iter().any(|one| one == WEBHOOK_HANDLER);
+    if is_named == is_exported {
+        return Ok(());
+    }
+    Err(crate::Error::invalid(
+        "webhooks",
+        "[webhooks] and the export acloud:platform/webhook-handler@1.0.0 need each other",
     ))
 }
 

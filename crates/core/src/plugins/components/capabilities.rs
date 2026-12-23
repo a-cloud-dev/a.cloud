@@ -234,6 +234,17 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         ),
     ),
     declared(
+        "acloud:platform/webhooks",
+        (
+            "Be told by other services",
+            "Gives out secret addresses on which other services report to it",
+        ),
+        (
+            "Von anderen Diensten benachrichtigt werden",
+            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden",
+        ),
+    ),
+    declared(
         "acloud:platform/servers",
         (
             "Connect to your own servers",

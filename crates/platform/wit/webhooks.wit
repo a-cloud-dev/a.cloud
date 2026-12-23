@@ -1,0 +1,25 @@
+package acloud:platform@1.0.0;
+
+interface webhooks {
+    use types.{error};
+
+    record hook {
+        url: string,
+        secret: string,
+    }
+
+    open: func(name: string, about: string) -> result<hook, error>;
+    set-secret: func(name: string, about: string, secret: string) -> result<_, error>;
+    close: func(name: string, about: string) -> result<_, error>;
+}
+
+interface webhook-handler {
+    record delivery {
+        name: string,
+        about: string,
+        body: list<u8>,
+        attempt: u32,
+    }
+
+    handle: func(delivery: delivery) -> result<_, string>;
+}

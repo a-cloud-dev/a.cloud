@@ -6,7 +6,7 @@ use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
     CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ServerSection,
-    SubscriptionSection, ToolSection,
+    SubscriptionSection, ToolSection, WebhookSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,6 +150,8 @@ pub struct PluginManifest {
     pub secrets: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub servers: BTreeMap<String, ServerSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub webhooks: BTreeMap<String, WebhookSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolSection>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -223,7 +225,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 33] = [
+const KEYS: [&str; 34] = [
     "author",
     "capabilities",
     "category",
@@ -257,6 +259,7 @@ const KEYS: [&str; 33] = [
     "tools",
     "version",
     "video",
+    "webhooks",
 ];
 
 fn require_known_keys(table: &toml::Table) -> Result<()> {

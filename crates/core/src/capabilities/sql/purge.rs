@@ -18,7 +18,7 @@ async fn login_roles(
         .await
 }
 
-const SERVICE_DATA: [&str; 9] = [
+const SERVICE_DATA: [&str; 10] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
     "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
@@ -29,6 +29,7 @@ const SERVICE_DATA: [&str; 9] = [
     "DELETE FROM plugin_file_grants WHERE plugin_id = $1",
     "DELETE FROM plugin_secrets WHERE plugin_id = $1",
     "DELETE FROM plugin_servers WHERE plugin_id = $1",
+    "DELETE FROM plugin_webhooks WHERE plugin_id = $1",
 ];
 
 async fn forget_services(tx: &mut PgConnection, plugin: &str) -> Result<(), sqlx::Error> {

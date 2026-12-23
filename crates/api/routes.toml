@@ -184,6 +184,7 @@ instance = "InstanceInfo"
 
 
 [http]
+"POST /hooks/{plugin}/{key}" = { caller = "outside services an app gave the address to", behaviour = "no sign-in: an outside service reports to one plugin. 404 unless the key names a live webhook, 413 over 1 MiB, 408 for a body slower than 10 s, 429 over the limits, 401 for a missing or wrong signature, else 202 and the handler runs as background work" }
 "GET /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "POST /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "PUT /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }

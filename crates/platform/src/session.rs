@@ -14,7 +14,7 @@ use crate::{
     directory, files,
     http::{Exchange, Gateway},
     live, mail, notifications, reading, scheduling, search, secrets, servers, sql, unavailable,
-    work,
+    webhooks, work,
 };
 
 struct Ready {
@@ -132,6 +132,7 @@ impl PlatformSession for Session {
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "servers" => servers::call(capabilities, invocation, function, args).await,
+            "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
             name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
                 let call = self.blobs.of_call();

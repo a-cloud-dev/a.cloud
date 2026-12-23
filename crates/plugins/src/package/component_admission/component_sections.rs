@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{EventSection, JobSection, ServerSection, SubscriptionSection};
+use crate::manifest_sections::{
+    EventSection, JobSection, ServerSection, SubscriptionSection, WebhookSection,
+};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
@@ -47,6 +49,10 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_servers(&manifest.servers),
         "servers need a name of a-z 0-9 _ - and why in English",
+    )?;
+    require(
+        are_webhooks(&manifest.webhooks),
+        "webhooks need a title in English and a signature in a header",
     )?;
     require(
         are_notifications(&manifest.notifications),
@@ -162,6 +168,14 @@ fn are_servers(found: &BTreeMap<String, ServerSection>) -> bool {
         && found
             .iter()
             .all(|(name, server)| is_word(name, 40, b"_-") && are_translations(&server.why))
+}
+
+fn are_webhooks(found: &BTreeMap<String, WebhookSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found.iter().all(|(name, hook)| {
+            let header = hook.signature.header.to_ascii_lowercase();
+            is_word(name, 40, b"_-") && are_translations(&hook.title) && is_word(&header, 64, b"-")
+        })
 }
 
 fn gaps(text: &str) -> BTreeSet<&str> {

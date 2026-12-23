@@ -57,6 +57,7 @@ pub mod global_search;
 pub mod group_members;
 pub mod groups;
 pub mod home;
+pub mod hooks;
 pub mod iam;
 pub mod login_flows;
 pub mod mail_discovery;

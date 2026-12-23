@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -51,6 +53,10 @@ pub enum Work {
     Alarm(Alarm),
     Job {
         input: String,
+    },
+    Webhook {
+        about: String,
+        body: Vec<u8>,
     },
     Source {
         after: Option<String>,
@@ -127,6 +133,11 @@ fn delivery(scope: &str, row: Claimed) -> Delivery {
             subject_kind: text(&payload["subject"]["kind"]),
             subject_id: text(&payload["subject"]["id"]),
             at: payload["at"].as_i64().unwrap_or_default(),
+        }
+    } else if row.kind == "webhook" {
+        Work::Webhook {
+            about: text(&payload["about"]),
+            body: STANDARD.decode(text(&payload["body"])).unwrap_or_default(),
         }
     } else if row.kind == "source" {
         Work::Source {

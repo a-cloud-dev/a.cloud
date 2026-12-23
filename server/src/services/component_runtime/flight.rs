@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::{ApprovedServer, CapabilityError, NewSecret, SettingValue};
+use acloud_core::capabilities::{
+    ApprovedServer, Capabilities, CapabilityError, NewSecret, SettingValue,
+};
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
@@ -128,6 +130,10 @@ impl Flight {
             .capabilities
             .remove_server((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
             .await
+    }
+
+    pub(crate) fn capabilities(&self) -> &Capabilities {
+        &self.engine.services.capabilities
     }
 
     pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {

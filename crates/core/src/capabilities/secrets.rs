@@ -53,7 +53,7 @@ pub(super) fn checked(name: &str) -> CapabilityResult<&str> {
     }
 }
 
-fn one_line(value: &str) -> CapabilityResult<&str> {
+pub(super) fn checked_value(value: &str) -> CapabilityResult<&str> {
     let is_one_line =
         !value.is_empty() && value.len() <= MAX_VALUE && !value.chars().any(char::is_control);
     if is_one_line {
@@ -85,7 +85,7 @@ impl Capabilities {
 
     pub(super) fn seal_secret(&self, value: &str) -> CapabilityResult<String> {
         self.vault()?
-            .seal(one_line(value)?)
+            .seal(checked_value(value)?)
             .map_err(|_| CapabilityError::Unavailable)
     }
 
@@ -100,7 +100,7 @@ impl Capabilities {
         pending: usize,
     ) -> CapabilityResult<Effect> {
         let name = checked(name)?;
-        let value = one_line(value)?;
+        let value = checked_value(value)?;
         let is_declared: bool = sqlx::query_scalar(DECLARED_HOST)
             .bind(&invocation.scope)
             .bind(invocation.generation)
@@ -161,4 +161,8 @@ impl Capabilities {
             .map(Secret)
             .map_err(|_| CapabilityError::Unavailable)
     }
+}
+
+pub(super) fn unsealed(vault: &dyn SecretVault, sealed: &str) -> CapabilityResult<String> {
+    vault.open(sealed).map_err(|_| CapabilityError::Unavailable)
 }

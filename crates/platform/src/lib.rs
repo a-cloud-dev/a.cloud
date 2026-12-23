@@ -20,6 +20,7 @@ mod session;
 mod shown;
 mod sql;
 mod wanted;
+mod webhooks;
 mod work;
 
 use std::sync::Arc;
@@ -38,10 +39,11 @@ pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 pub use shown::alarm_value;
 
-pub const WIT: [(&str, &str); 25] = [
+pub const WIT: [(&str, &str); 26] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
     ("calls", include_str!("../wit/calls.wit")),
+    ("webhooks", include_str!("../wit/webhooks.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
     ("authorization", include_str!("../wit/authorization.wit")),
