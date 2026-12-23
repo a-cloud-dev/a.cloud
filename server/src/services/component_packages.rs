@@ -72,7 +72,16 @@ fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
-const SEARCH_SOURCE: &str = "acloud:platform/search-source@";
+const CHECKED_HANDLERS: [&str; 2] = [
+    "acloud:platform/search-source@",
+    "acloud:platform/alarm-handler@",
+];
+
+fn is_checked(export: &str) -> bool {
+    CHECKED_HANDLERS
+        .iter()
+        .any(|handler| export.starts_with(handler))
+}
 
 fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
     let peer = interface
@@ -99,9 +108,7 @@ fn declared(
     let exports = shape
         .exports
         .iter()
-        .filter(|export| {
-            export.kind == InterfaceKind::Business || export.name.starts_with(SEARCH_SOURCE)
-        })
+        .filter(|export| export.kind == InterfaceKind::Business || is_checked(&export.name))
         .map(|export| export.name.clone())
         .collect();
     (imports, exports)

@@ -9,6 +9,10 @@ world idle {
     export acloud:platform/job-handler@1.0.0;
 }
 
+world reminder {
+    export acloud:platform/alarm-handler@1.0.0;
+}
+
 world caller {
     import vault;
     export acloud:platform/job-handler@1.0.0;
