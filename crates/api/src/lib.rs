@@ -13,6 +13,7 @@ mod home;
 mod iam;
 mod identity;
 mod instance;
+mod live;
 mod mail;
 mod mail_admin;
 mod notifications;
@@ -91,6 +92,11 @@ pub use instance::{
     DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
     NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
     export_instance_types,
+};
+pub use live::{
+    LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,
+    LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
+    LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest, export_live_types,
 };
 pub use mail::{
     CreateMailDomainRequest, MailDnsCheckView, MailDnsRecordView, MailDomainSetup, MailDomainView,

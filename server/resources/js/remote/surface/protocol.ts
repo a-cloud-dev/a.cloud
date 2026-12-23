@@ -18,6 +18,7 @@ export const frameMessage = v.variant('t', [
   v.strictObject({ t: v.literal('shortcut'), key: name, meta: v.boolean(), ctrl: v.boolean() }),
   v.strictObject({ t: v.literal('read'), id, name }),
   v.strictObject({ t: v.literal('upload'), id, name, blob: v.instance(Blob) }),
+  v.strictObject({ t: v.literal('live'), id, op: v.picklist(['join', 'send', 'presence', 'signal', 'snapshot', 'leave']), kind: name, room: name, data: v.unknown() }),
 ])
 
 export type FrameMessage = v.InferOutput<typeof frameMessage>

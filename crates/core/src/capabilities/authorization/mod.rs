@@ -5,6 +5,7 @@ mod members;
 mod others;
 mod ownership;
 mod recovery;
+mod rooms;
 mod standing;
 mod visible;
 
@@ -19,6 +20,7 @@ use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
+pub use rooms::RoomRights;
 pub(super) use visible::Audience;
 
 pub const SHARE_ACTION: &str = "share";

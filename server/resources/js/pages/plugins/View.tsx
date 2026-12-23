@@ -8,6 +8,7 @@ import type { PluginRef } from '@/remote/host/session'
 import { useFollowing } from '@/ui/hooks/useFollowing'
 import { later } from '@/ui/timers'
 import { follow, type Watching } from '@/http/changes'
+import { liveRooms } from '@/http/liveRooms'
 
 type Props = { plugin: PluginRef; view: string; data: Json; files?: Record<string, string>; watching?: Watching | null }
 
@@ -17,7 +18,7 @@ const loadAgain = (only: readonly string[] | null) =>
   })
 
 export default function View({ plugin, view, data, files, watching }: Props) {
-  useFollowing(watching?.key, watching?.url, (address) => follow(address, loadAgain, later))
+  useFollowing(watching?.key, watching, (address) => follow(address, loadAgain, later, liveRooms))
   const { errors } = usePage().props
   const locale = useLocale()
   return <RemoteView key={`${plugin.id}:${view}`} plugin={plugin} shown={{ view, data, errors, locale, files }} />

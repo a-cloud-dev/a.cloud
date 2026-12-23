@@ -12,6 +12,13 @@ pub struct PluginKind {
     pub kind: String,
     pub actions: Vec<String>,
     pub roles: BTreeMap<String, Vec<String>>,
+    pub live: Option<LiveActions>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct LiveActions {
+    pub read: String,
+    pub write: String,
 }
 
 #[derive(Deserialize)]
@@ -20,6 +27,8 @@ struct Declaration {
     actions: Vec<String>,
     #[serde(default)]
     roles: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    live: Option<LiveActions>,
 }
 
 const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'
@@ -49,6 +58,7 @@ fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
             kind: found.kind,
             actions: found.actions,
             roles: found.roles,
+            live: found.live,
         })
         .collect()
 }

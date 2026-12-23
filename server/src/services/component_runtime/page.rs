@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{LiveSubject, Watcher};
+use acloud_core::capabilities::{LiveSubject, RoomRights, Watcher};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
@@ -129,6 +129,35 @@ impl Flight {
             allowed.push(may.map_err(|_| RuntimeFailure::Stopped)?);
         }
         Ok(allowed)
+    }
+
+    pub(crate) async fn room_access(
+        &self,
+        plugin: &str,
+        caller: &Caller,
+        (kind, id): (&str, &str),
+    ) -> Result<(String, RoomRights), RuntimeFailure> {
+        let lease = self.lease().await?;
+        let engine = self.engine();
+        let (digest, page) = engine.open_page(&lease, plugin, caller).await?;
+        let assets = page.assets_digest.unwrap_or_default();
+        let version = format!("{}.{assets}", page.bundle_digest);
+        let Identity::User(user) = &caller.identity else {
+            return Ok((version, RoomRights::default()));
+        };
+        let watcher = Watcher {
+            tenant: caller.tenant.as_str(),
+            plugin,
+            digest: &digest,
+            user: user.parse().unwrap_or_default(),
+        };
+        let rights = engine
+            .services
+            .capabilities
+            .room_rights(watcher, kind, id)
+            .await
+            .map_err(|_| RuntimeFailure::Stopped)?;
+        Ok((version, rights))
     }
 
     pub(crate) async fn handle_page(

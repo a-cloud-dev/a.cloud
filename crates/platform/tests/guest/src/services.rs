@@ -59,6 +59,22 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["changed", page] => live::changed(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
+        ["read-live", page] => live::read(&subject("page", page))
+            .map(|found| {
+                let text = found.snapshot.unwrap_or_default();
+                let by = found.snapshot_by.unwrap_or_default();
+                format!("{}:{}:{text}:{by}", found.version, found.snapshot_version)
+            })
+            .map_err(errors!(live)),
+        ["seed", page, text] => live::seed(&subject("page", page), text)
+            .map(|done| done.to_string())
+            .map_err(errors!(live)),
+        ["revert", page] => live::revert(&subject("page", page))
+            .map(|done| done.to_string())
+            .map_err(errors!(live)),
+        ["clear", page] => live::clear(&subject("page", page))
+            .map(done)
+            .map_err(errors!(live)),
         ["unindex", id] => search::remove(&[(*id).to_owned()])
             .map(done)
             .map_err(errors!(search)),

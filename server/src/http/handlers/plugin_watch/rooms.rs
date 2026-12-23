@@ -1,0 +1,289 @@
+use std::sync::Arc;
+
+use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef, LiveSnapshot};
+use acloud_core::Cloud;
+use acloud_core::capabilities::{LiveOp, LiveRooms, Room, RoomEvent, RoomNotice, RoomRights};
+use acloud_runtime::{Caller, Identity};
+use laravel::http::sse::{Event, Sender};
+use laravel::prelude::*;
+use tokio::sync::broadcast;
+use tokio::sync::broadcast::error::RecvError;
+
+use crate::services::component_runtime::ComponentRuntime;
+
+const TOUCH_EVERY_SWEEPS: u32 = 10;
+
+pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
+
+struct Held {
+    room: Room,
+    member: String,
+    digest: String,
+    seen: i64,
+}
+
+pub(super) struct Rooms {
+    pub(super) stream: String,
+    held: Vec<Held>,
+    sweeps: u32,
+}
+
+pub(super) struct Line<'a> {
+    pub(super) plugin: &'a str,
+    pub(super) caller: &'a Caller,
+    pub(super) rooms: &'a LiveRooms,
+    pub(super) runtime: &'a ComponentRuntime,
+    pub(super) sender: &'a Sender,
+}
+
+pub(super) fn reference(room: &Room) -> LiveRoomRef {
+    LiveRoomRef {
+        kind: room.kind.clone(),
+        id: room.id.clone(),
+    }
+}
+
+fn views(ops: Vec<LiveOp>) -> Vec<LiveOpView> {
+    ops.into_iter()
+        .map(|op| LiveOpView {
+            seq: op.seq,
+            by: op.person.to_string(),
+            data: op.data,
+        })
+        .collect()
+}
+
+impl Line<'_> {
+    fn person(&self) -> i64 {
+        match &self.caller.identity {
+            Identity::User(id) => id.parse().unwrap_or_default(),
+            Identity::Service(_) => 0,
+        }
+    }
+
+    async fn send(&self, message: LiveMessage) -> bool {
+        self.sender
+            .send(Event::message(Json(message)))
+            .await
+            .is_ok()
+    }
+
+    async fn access(&self, room: &Room) -> Option<(String, RoomRights)> {
+        let flight = self.runtime.flight().await.ok()?;
+        flight
+            .room_access(self.plugin, self.caller, (&room.kind, &room.id))
+            .await
+            .ok()
+            .filter(|(_, rights)| rights.read)
+    }
+
+    async fn presence(&self, room: &Room) -> bool {
+        let Ok(roster) = self.rooms.roster(room).await else {
+            return false;
+        };
+        let members = roster
+            .into_iter()
+            .map(|one| LiveMemberView {
+                member: one.member,
+                person: one.person.to_string(),
+                name: one.name,
+                state: one.state,
+            })
+            .collect();
+        let room = reference(room);
+        self.send(LiveMessage::Presence { room, members }).await
+    }
+
+    async fn newer(&self, held: &mut Held) -> bool {
+        let Ok(ops) = self.rooms.ops_after(&held.room, held.seen).await else {
+            return false;
+        };
+        let Some(last) = ops.last() else {
+            return true;
+        };
+        held.seen = last.seq;
+        let room = reference(&held.room);
+        self.send(LiveMessage::Ops {
+            room,
+            ops: views(ops),
+        })
+        .await
+    }
+
+    async fn lost(&self, held: &Held) -> Option<LiveClosed> {
+        match self.access(&held.room).await {
+            None => Some(LiveClosed::Revoked),
+            Some((digest, _)) if digest != held.digest => Some(LiveClosed::Updated),
+            Some(_) => None,
+        }
+    }
+
+    async fn dismiss(&self, mut held: Held, reason: LiveClosed) -> bool {
+        if reason == LiveClosed::Updated && !self.newer(&mut held).await {
+            return false;
+        }
+        self.close(&held, reason).await
+    }
+
+    async fn close(&self, held: &Held, reason: LiveClosed) -> bool {
+        if let Err(error) = self.rooms.leave(&held.member, self.person()).await {
+            tracing::warn!(%error, "a member could not leave");
+        }
+        let room = reference(&held.room);
+        self.send(LiveMessage::Closed { room, reason }).await
+    }
+}
+
+impl Rooms {
+    pub(super) fn new(stream: String) -> Self {
+        Self {
+            stream,
+            held: Vec::new(),
+            sweeps: 0,
+        }
+    }
+
+    pub(super) async fn receive(
+        &mut self,
+        line: &Line<'_>,
+        notice: std::result::Result<Option<Arc<RoomNotice>>, RecvError>,
+    ) -> bool {
+        match notice {
+            Ok(Some(notice)) => self.heard(line, &notice).await,
+            Ok(None) | Err(RecvError::Lagged(_)) => self.resync(line).await,
+            Err(RecvError::Closed) => false,
+        }
+    }
+
+    async fn heard(&mut self, line: &Line<'_>, notice: &RoomNotice) -> bool {
+        if notice.room.tenant != line.caller.tenant.as_str() || notice.room.plugin != line.plugin {
+            return true;
+        }
+        if let RoomEvent::Joined {
+            member,
+            stream,
+            after,
+        } = &notice.event
+        {
+            return *stream != self.stream || self.admit(line, &notice.room, member, *after).await;
+        }
+        let Some(index) = self.held.iter().position(|held| held.room == notice.room) else {
+            return true;
+        };
+        match &notice.event {
+            RoomEvent::Ops { .. } => line.newer(&mut self.held[index]).await,
+            RoomEvent::Presence => line.presence(&notice.room).await,
+            RoomEvent::Signal { from, data } if *from != self.held[index].member => {
+                let room = reference(&notice.room);
+                let from = from.clone();
+                match decoded(data) {
+                    Some(data) => line.send(LiveMessage::Signal { room, from, data }).await,
+                    None => true,
+                }
+            }
+            RoomEvent::Reverted => {
+                let held = self.held.remove(index);
+                line.close(&held, LiveClosed::Reverted).await
+            }
+            RoomEvent::Signal { .. } | RoomEvent::Joined { .. } => true,
+        }
+    }
+
+    async fn admit(
+        &mut self,
+        line: &Line<'_>,
+        room: &Room,
+        member: &str,
+        after: Option<i64>,
+    ) -> bool {
+        let Ok(Some(held)) = line.rooms.member(member).await else {
+            return true;
+        };
+        if held.person != line.person() || held.room != *room {
+            return true;
+        }
+        let Some((_, rights)) = line.access(room).await else {
+            return true;
+        };
+        let Ok(backlog) = line.rooms.backlog(room, after).await else {
+            return false;
+        };
+        let start = backlog
+            .snapshot
+            .as_ref()
+            .map_or_else(|| after.unwrap_or_default(), |(version, _)| *version);
+        let seen = backlog.ops.last().map_or(start, |op| op.seq);
+        self.held.retain(|other| other.room != *room);
+        self.held.push(Held {
+            room: room.clone(),
+            member: member.to_owned(),
+            digest: held.digest,
+            seen,
+        });
+        let joined = LiveMessage::Joined {
+            room: reference(room),
+            member: member.to_owned(),
+            version: backlog.version,
+            write: rights.write,
+            snapshot: backlog
+                .snapshot
+                .map(|(version, data)| LiveSnapshot { version, data }),
+            ops: views(backlog.ops),
+        };
+        line.send(joined).await && line.presence(room).await
+    }
+
+    async fn resync(&mut self, line: &Line<'_>) -> bool {
+        for held in &mut self.held {
+            if !line.newer(held).await || !line.presence(&held.room).await {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub(super) async fn sweep(&mut self, line: &Line<'_>) -> bool {
+        self.sweeps = self.sweeps.wrapping_add(1);
+        if self.held.is_empty() {
+            return true;
+        }
+        if self.sweeps.is_multiple_of(TOUCH_EVERY_SWEEPS) {
+            self.touch(line).await;
+        }
+        let mut index = 0;
+        while index < self.held.len() {
+            let Some(reason) = line.lost(&self.held[index]).await else {
+                index += 1;
+                continue;
+            };
+            let held = self.held.remove(index);
+            if !line.dismiss(held, reason).await {
+                return false;
+            }
+        }
+        true
+    }
+
+    async fn touch(&self, line: &Line<'_>) {
+        if let Err(error) = line.rooms.touch(&self.stream).await {
+            tracing::warn!(%error, "members could not be kept");
+        }
+    }
+
+    pub(super) async fn end(&self, cloud: &Cloud) {
+        if self.held.is_empty() {
+            return;
+        }
+        if let Err(error) = cloud.live_rooms.drop_stream(&self.stream).await {
+            tracing::warn!(%error, "the members of a closed stream stay until they expire");
+        }
+    }
+}
+
+fn decoded(data: &str) -> Option<String> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .ok()?;
+    String::from_utf8(bytes).ok()
+}

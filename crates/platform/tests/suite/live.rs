@@ -70,3 +70,29 @@ async fn a_change_reaches_only_who_still_holds_a_right_on_the_thing() {
     env.notes(&[&["grant", "page", "mine", &bob, "read"]]).await;
     assert!(may(env.bob, "mine").await);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plugin_reaches_a_live_document_with_the_rights_of_the_person() {
+    let env = Env::new().await;
+    env.notes(&[&["register", "page", "mine"]]).await;
+
+    let lines = env
+        .notes(&[
+            &["seed", "mine", "first"],
+            &["seed", "mine", "second"],
+            &["read-live", "mine"],
+            &["revert", "mine"],
+            &["seed", "stranger", "text"],
+            &["clear", "mine"],
+            &["read-live", "mine"],
+        ])
+        .await;
+
+    let ada = env.ada;
+    assert_eq!(lines[0], "ok:true");
+    assert_eq!(lines[1], "ok:false");
+    assert_eq!(lines[2], format!("ok:0:0:first:{ada}"));
+    assert_eq!(lines[3], "ok:false");
+    assert!(lines[4].starts_with("err:denied"), "{}", lines[4]);
+    assert_eq!(lines[6], "ok:0:0::");
+}

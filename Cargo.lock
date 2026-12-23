@@ -49,6 +49,7 @@ dependencies = [
  "ipnet",
  "jsonwebtoken",
  "laravel-rust",
+ "laravel-rust-http",
  "mimalloc",
  "p256",
  "percent-encoding",

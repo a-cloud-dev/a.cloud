@@ -163,7 +163,8 @@ fn manifest() -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]}}],
+            "roles": {"reader": ["read"]},
+            "live": {"read": "read", "write": "write"}}],
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

@@ -34,7 +34,39 @@
       for (const [name, value] of Object.entries(theme.tokens)) root.style.setProperty(`--${name}`, value)
     }
 
+    const rooms = new Map()
+    const roomOf = (kind, id) => `${kind}/${id}`
+    const told = {
+      joined: (handlers, message) => {
+        handlers.onSnapshot?.({ version: message.version, write: message.write, snapshot: message.snapshot })
+        if (message.ops.length > 0) handlers.onOps?.(message.ops)
+      },
+      ops: (handlers, message) => handlers.onOps?.(message.ops),
+      presence: (handlers, message) => handlers.onPresence?.(message.members),
+      signal: (handlers, message) => handlers.onSignal?.(message.from, JSON.parse(message.data)),
+      closed: (handlers, message) => handlers.onClosed?.(message.reason),
+    }
+    const join = async (kind, id, handlers) => {
+      rooms.set(roomOf(kind, id), handlers)
+      const act = (op, data = null) => ask({ t: 'live', op, kind, room: id, data })
+      await act('join')
+      return Object.freeze({
+        send: (ops, { after }) => act('send', { after, ops }),
+        presence: (state) => act('presence', state),
+        signal: (data) => act('signal', data),
+        snapshot: (version, data) => act('snapshot', { version, data }),
+        leave: () => {
+          rooms.delete(roomOf(kind, id))
+          return act('leave')
+        },
+      })
+    }
+
     const receive = {
+      live: ({ kind, room, message }) => {
+        const handlers = rooms.get(roomOf(kind, room))
+        if (handlers) told[message.t]?.(handlers, message)
+      },
       data: ({ data }) => tell('data', (state.data = data)),
       files: ({ files }) => tell('files', (state.files = files)),
       theme: ({ theme }) => {
@@ -84,6 +116,7 @@
       read: (name) => ask({ t: 'read', name }),
       upload: (name, blob) => ask({ t: 'upload', name, blob }),
       print: () => print(),
+      live: Object.freeze({ join }),
     })
 
     try {
