@@ -7,6 +7,8 @@ use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 use crate::manifest_sections::ToolSection;
 
+mod reach;
+
 pub const TOOLS_SCOPE: &str = "acloud:platform/assistant-tools";
 
 const MAX_TOOLS: usize = 32;
@@ -50,18 +52,6 @@ fn is_shallow(value: &Value, left: usize) -> bool {
     }
 }
 
-fn refers_outside(value: &Value) -> bool {
-    match value {
-        Value::Array(items) => items.iter().any(refers_outside),
-        Value::Object(fields) => fields.iter().any(|(key, inner)| {
-            let is_reference = key == "$ref" || key == "$dynamicRef";
-            let leaves = inner.as_str().is_some_and(|to| !to.starts_with('#'));
-            (is_reference && leaves) || refers_outside(inner)
-        }),
-        _ => false,
-    }
-}
-
 fn validator(schema: &Value) -> std::result::Result<Validator, String> {
     jsonschema::options()
         .with_pattern_options(PatternOptions::regex().size_limit(MAX_PATTERN))
@@ -85,9 +75,7 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
     if !is_shallow(&schema, MAX_DEPTH) {
         return Err(wrong("is nested too deeply"));
     }
-    if refers_outside(&schema) {
-        return Err(wrong("refers to a schema outside itself"));
-    }
+    reach::require_bounded(&schema).map_err(wrong)?;
     validator(&schema).map_err(|error| wrong(&format!("is no schema: {error}")))?;
     Ok(schema)
 }
@@ -148,6 +136,10 @@ pub fn check_tool_input(schema: &Value, input: &str) -> std::result::Result<(), 
     let given: Value = serde_json::from_str(input).map_err(|_| "the input is not JSON")?;
     if !is_shallow(&given, MAX_DEPTH) {
         return Err("the input is nested too deeply".into());
+    }
+    reach::require_bounded(schema)?;
+    if !reach::is_cheap_to_check(schema, &given) {
+        return Err("the input takes too long to check".into());
     }
     validator(schema)?
         .validate(&given)

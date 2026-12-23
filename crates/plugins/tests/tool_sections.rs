@@ -143,16 +143,3 @@ fn input_that_does_not_fit_the_schema_is_refused() -> Result<(), Box<dyn Error>>
     }
     Ok(())
 }
-
-#[test]
-fn a_schema_that_refers_to_itself_ends() -> Result<(), Box<dyn Error>> {
-    let tree = json!({"type": "object", "properties": {"child": {"$ref": "#"}}});
-    let knot = json!({"type": "object", "$ref": "#"});
-
-    assert_eq!(
-        check_tool_input(&tree, r#"{"child": {"child": {}}}"#),
-        Ok(())
-    );
-    let _ = check_tool_input(&knot, "{}");
-    Ok(())
-}

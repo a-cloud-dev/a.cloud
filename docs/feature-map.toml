@@ -2241,6 +2241,9 @@ tests = [
   "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
   "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
   "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::a_schema_that_refers_to_itself_for_the_same_value_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::a_schema_whose_check_grows_without_end_is_refused",
+  "crates/plugins/tests/tool_recursion.rs::input_that_takes_too_much_work_to_check_is_refused",
   "crates/plugins/tests/tool_sections.rs::input_that_does_not_fit_the_schema_is_refused",
 ]
 [feature.ui]
