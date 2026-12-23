@@ -1938,6 +1938,25 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-timeline"
+area = "plugins"
+title = "Pages of apps plan on a timeline: folding rows, bars moved and resized by pointer and keys, dependencies and releases"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a thousand rows draw only those in view",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows fold and unfold",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a bar is dragged by whole days, and its ends change the length",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a bar and its ends, Enter keeps it and Escape takes it back",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

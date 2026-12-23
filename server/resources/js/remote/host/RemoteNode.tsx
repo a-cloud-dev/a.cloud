@@ -29,6 +29,7 @@ import type { Session } from './session.ts'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
+const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -234,7 +235,11 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
     case 'Timeline':
-      return null
+      return (
+        <Suspense fallback={<div className="h-60 w-full" />}>
+          <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
+      )
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'FileField':

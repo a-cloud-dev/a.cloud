@@ -10,8 +10,8 @@ type Props = { label: string; value: Signal | ''; options: readonly { value: Sig
 export function SignalPicker({ label, value, options, disabled, onChange }: Props) {
   const name = useId()
   return (
-    <fieldset disabled={disabled} className="min-w-0 disabled:opacity-50">
-      <legend className="mb-1 text-sm text-muted-foreground">{label}</legend>
+    <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0 disabled:opacity-50">
+      <legend className="mb-1 p-0 text-sm text-muted-foreground">{label}</legend>
       <div className="flex flex-wrap gap-1">
         {options.map((option) => (
           <Tooltip key={option.value} label={option.label}>
