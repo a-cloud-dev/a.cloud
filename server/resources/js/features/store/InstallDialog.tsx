@@ -8,6 +8,8 @@ import { Item, List } from '@/ui/List'
 import { RadioList } from '@/ui/RadioList'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { install, isReady, type Picks } from './install'
+import { RefusedInstall } from './RefusedInstall'
+import { refusalOf, type Refusal } from './refusal'
 import { PermissionList } from './PermissionList'
 import { StaysOff } from './TurnedOff'
 
@@ -34,6 +36,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
   const t = useT()
   const [changed, setChanged] = useState(false)
   const [picks, setPicks] = useState<Picks>({})
+  const [refusal, setRefusal] = useState<Refusal | null>(null)
   return (
     <Dialog
       open
@@ -49,12 +52,13 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
           <Button variant="outlined" onClick={onClose}>
             {t('store.cancel')}
           </Button>
-          <Button variant="filled" disabled={!isReady(offer, picks)} onClick={() => install(id, offer, picks, () => setChanged(true))}>
+          <Button variant="filled" disabled={!isReady(offer, picks)} onClick={() => install(id, offer, picks, () => setChanged(true), (errors) => setRefusal(refusalOf(errors)))}>
             {t(actionKey(offer, isUpdate))}
           </Button>
         </>
       }
     >
+      {refusal ? <RefusedInstall name={name} refusal={refusal} /> : null}
       {offer.blocked !== null ? (
         <Callout tone="danger">{t('store.blocked', { reason: offer.blocked })}</Callout>
       ) : (

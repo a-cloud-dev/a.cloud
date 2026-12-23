@@ -14,7 +14,7 @@ export function isReady(offer: StoreOfferView, picks: Picks): boolean {
   return offer.blocked === null && offer.choices.every((choice) => !choice.required || Boolean(picks[choice.interface]))
 }
 
-export function install(id: string, offer: StoreOfferView, picks: Picks, onConflict: () => void) {
+export function install(id: string, offer: StoreOfferView, picks: Picks, onConflict: () => void, onRefused: (errors: Record<string, string>) => void) {
   router.post(
     `/store/apps/${encodeURIComponent(id)}/install`,
     {
@@ -28,6 +28,10 @@ export function install(id: string, offer: StoreOfferView, picks: Picks, onConfl
       turnOn: offer.turnsOn,
     },
     {
+      preserveState: true,
+      preserveScroll: true,
+      onStart: () => onRefused({}),
+      onError: onRefused,
       onHttpException: (response) => {
         if (response.status !== 409) return true
         onConflict()

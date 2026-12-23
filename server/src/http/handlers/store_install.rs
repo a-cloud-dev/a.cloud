@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StoreSubscriptionView};
 use acloud_core::Cloud;
-use acloud_core::plugins::ComponentEdge;
+use acloud_core::Error as CoreError;
+use acloud_core::plugins::{ComponentEdge, ComponentError};
 use acloud_plugins::{PluginError, RegistryClient};
 use axum::http::{HeaderMap, StatusCode};
 use laravel::http::{IntoResponse, Response};
@@ -10,10 +11,9 @@ use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_component_views as component_views;
-use crate::http::handlers::admin_component_views::component_failure;
 use crate::http::{Failure, Result};
 use crate::services::component_packages::StagingError;
-use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
+use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime, RuntimeFailure};
 use crate::services::store::catalog::{self, Offered};
 use crate::services::store::package::{self, Component};
 use crate::services::store::{events, offer, sync};
@@ -142,7 +142,7 @@ pub(crate) async fn install(
         .map_err(component_views::runtime_failure)?
         .install(request)
         .await
-        .map_err(component_views::runtime_failure)?;
+        .map_err(refused)?;
     Ok(Redirect::back().into_response())
 }
 
@@ -281,10 +281,23 @@ fn app_install(
     })
 }
 
+fn refused(error: RuntimeFailure) -> Failure {
+    match error {
+        RuntimeFailure::Core(CoreError::Invalid { field, reason })
+        | RuntimeFailure::Component(ComponentError::Core(CoreError::Invalid { field, reason })) => {
+            Failure::invalid("plugin", format!("{field}: {reason}"))
+        }
+        RuntimeFailure::Component(
+            foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused),
+        ) => Failure::invalid("plugin", foreign.to_string()),
+        other => component_views::runtime_failure(other),
+    }
+}
+
 fn failure(error: StagingError) -> Failure {
     match error {
         StagingError::Package(error) => package_failure(error),
-        StagingError::Component(error) => component_failure(error),
+        StagingError::Component(error) => refused(RuntimeFailure::Component(error)),
         StagingError::Refused(reason) => Failure::invalid("plugin", reason),
     }
 }
@@ -295,7 +308,7 @@ fn package_failure(error: PluginError) -> Failure {
         | PluginError::InvalidPackage(msg)
         | PluginError::InvalidSignature(msg)
         | PluginError::Runtime(msg) => Failure::invalid("plugin", msg),
-        PluginError::CapabilityDenied(msg) => Failure::from(laravel::abort_with(403, msg)),
+        PluginError::CapabilityDenied(msg) => Failure::invalid("capability", msg),
         PluginError::NotFound(_) => Failure::from(laravel::abort(404)),
         PluginError::Core(err) => Failure::from(err),
     }
