@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type KeyboardEvent } from 'react'
+import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { showDragLabel } from './hooks/dnd'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
 import { dropMove, rowsOf, stepMove, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
@@ -16,13 +16,14 @@ export type SortableTreeProps = {
   onLoad?: (key: string) => void
   onMove?: (move: TreeMove) => void
   onAdd?: (parentKey: string) => void
+  menu?: (node: TreeNode, isReachable: boolean) => ReactNode
 }
 
 type Drag = { key: string; over: { key: string; zone: TreeZone } | null }
 
 const STEPS: Partial<Record<string, TreeStep>> = { ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'in', ArrowLeft: 'out' }
 
-export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpen, onToggle, onLoad, onMove, onAdd }: SortableTreeProps) {
+export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpen, onToggle, onLoad, onMove, onAdd, menu }: SortableTreeProps) {
   const [focused, setFocused] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const items = useFocusRegistry()
@@ -99,6 +100,7 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
           onToggle={onToggle}
           onLoad={onLoad}
           onAdd={onAdd}
+          menu={menu?.(row.node, row.node.key === reachable)}
           onDragStart={start}
           onDragOver={hover}
           onDragLeave={() => setDrag(drag && { key: drag.key, over: null })}

@@ -20,6 +20,7 @@ mod server_routes;
 mod size;
 mod test_programs;
 mod tests_ref;
+mod vendored;
 
 use crate::error::Result;
 use crate::repo::Repo;
@@ -78,6 +79,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "test-programs",
         run: test_programs::run,
+    },
+    Check {
+        name: "vendored",
+        run: vendored::run,
     },
     Check {
         name: "hygiene",

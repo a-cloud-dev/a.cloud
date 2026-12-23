@@ -53,6 +53,10 @@ impl Repo {
         }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn dir_exists(&self, rel: &str) -> bool {
         self.root.join(rel).is_dir()
     }

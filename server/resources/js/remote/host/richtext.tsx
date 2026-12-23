@@ -13,6 +13,13 @@ import { createSearch } from './suggestions.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
 
+function storedImages(session: Session, props: Props['props']): RichTextImage[] {
+  return (props.images ?? []).flatMap(({ src, file }) => {
+    const url = session.file(file)
+    return url ? [{ src, url }] : []
+  })
+}
+
 function LiveText({ session, id, props, events }: Props) {
   const { full } = useRichWording()
   const writes = events.includes('change') && !props.readOnly
@@ -20,10 +27,7 @@ function LiveText({ session, id, props, events }: Props) {
   const [added, setAdded] = useState<readonly RichTextImage[]>([])
   const [people, setPeople] = useState<readonly PersonHit[]>([])
   const search = useCreated(() => createSearch(session, id))
-  const stored = (props.images ?? []).flatMap(({ src, file }) => {
-    const url = session.file(file)
-    return url ? [{ src, url }] : []
-  })
+  const stored = storedImages(session, props)
   const upload = async (file: File) => {
     const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
     const src = `upload:${staged}`
@@ -74,6 +78,8 @@ function SavedText({ session, id, props, events }: Props) {
       source={source}
       onSave={save}
       media={embeddedOnly}
+      titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
+      images={storedImages(session, props)}
     />
   )
 }
