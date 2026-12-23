@@ -2028,6 +2028,7 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+  "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]
 route = "/admin/store"

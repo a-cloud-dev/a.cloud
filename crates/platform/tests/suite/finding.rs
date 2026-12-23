@@ -1,3 +1,5 @@
+use acloud_core::testing::plugin_fill;
+
 use crate::harness::{Env, NOTES, OTHER};
 use crate::search::index;
 
@@ -79,4 +81,19 @@ async fn a_search_of_a_plugin_shows_only_what_the_person_may_see() {
         ["e2"]
     );
     assert!(ids(&find(&env, env.bob, &["seek", "zeppelin", "10"]).await).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn working_out_what_a_person_can_read_touches_a_few_rows_per_entry() {
+    let env = Env::new().await;
+    plugin_fill::fill_readable(&env.cloud.db, NOTES, env.ada, 3000)
+        .await
+        .unwrap();
+
+    let (rows, readable) = plugin_fill::rows_touched_by_readable(&env.cloud.db, env.ada)
+        .await
+        .unwrap();
+
+    assert_eq!(readable, 3000);
+    assert!(rows <= 30 * 3000, "{rows} rows touched");
 }

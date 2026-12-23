@@ -1,4 +1,4 @@
-WITH held AS MATERIALIZED (
+WITH held AS (
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.owner_id = $1
     UNION
@@ -11,15 +11,21 @@ WITH held AS MATERIALIZED (
     UNION
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.number = ANY($3)
+), wanted AS (
+    SELECT e.id, e.tenant, e.plugin_id, one ->> 'kind' AS kind, one ->> 'id' AS resource_id
+    FROM plugin_search_entries e
+    CROSS JOIN LATERAL jsonb_array_elements(e.about) AS one
+    WHERE e.plugin_id IN (SELECT m.plugin_id FROM plugin_component_live_members m
+          JOIN plugin_component_scopes c
+              ON c.scope = m.scope AND c.active_generation = m.generation)
+      AND ($4::text IS NULL OR (e.tenant = $4 AND e.plugin_id = $5))
+), marked AS (
+    SELECT id,
+        bool_or(id IS NULL) OVER (PARTITION BY tenant, plugin_id, kind, resource_id) AS is_held
+    FROM (
+        SELECT NULL::bigint AS id, tenant, plugin_id, kind, resource_id FROM held
+        UNION ALL
+        SELECT id, tenant, plugin_id, kind, resource_id FROM wanted
+    ) AS both_sides
 )
-SELECT e.id FROM plugin_search_entries e
-CROSS JOIN LATERAL jsonb_array_elements(e.about) AS wanted
-LEFT JOIN held h
-    ON h.tenant = e.tenant AND h.plugin_id = e.plugin_id
-    AND h.kind = wanted ->> 'kind' AND h.resource_id = wanted ->> 'id'
-WHERE e.plugin_id IN (SELECT m.plugin_id FROM plugin_component_live_members m
-      JOIN plugin_component_scopes c
-          ON c.scope = m.scope AND c.active_generation = m.generation)
-  AND ($4::text IS NULL OR (e.tenant = $4 AND e.plugin_id = $5))
-GROUP BY e.id
-HAVING bool_and(h.resource_id IS NOT NULL)
+SELECT id FROM marked WHERE id IS NOT NULL GROUP BY id HAVING bool_and(is_held)
