@@ -44,6 +44,7 @@ export function RemoteListItem({ session, id, node, files }: Props) {
       actions={actions.revealed}
       folded={actions.folded}
       selected={node.props.selected}
+      unread={node.props.strong}
       href={href}
       download={source !== undefined}
       onClick={onPress}

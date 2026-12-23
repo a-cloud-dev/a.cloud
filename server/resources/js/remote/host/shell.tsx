@@ -27,6 +27,7 @@ import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
+import { ColumnFrame } from './listColumn.tsx'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -34,8 +35,8 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
-const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon'])
-const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'Ribbon']
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon'])
+const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon']
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
@@ -44,6 +45,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
+  const column = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
@@ -71,7 +73,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
       <Head title={node.props.tabTitle ?? node.props.title} />
       <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ColumnFrame session={session} node={column?.type === 'ListColumn' ? column : undefined} column={of('ListColumn')}>
           {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
           <div className="min-h-0 min-w-0 flex-1">
           {fill ? filled : header.length === 0 ? (
@@ -86,7 +88,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
             </div>
           )}
           </div>
-        </div>
+        </ColumnFrame>
         {panels}
       </div>
       </OpenedWith>

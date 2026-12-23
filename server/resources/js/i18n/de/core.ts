@@ -16,6 +16,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.link.failed': 'Der Link konnte nicht kopiert werden',
   'plugin.command.none': 'Kein passender Befehl',
   'plugin.rich.placeholder': 'Schreib etwas',
+  'plugin.column.back': 'Zurück zu {name}',
   'plugin.from': 'Von {name}',
   'plugin.mail.hidden': 'Bilder aus dem Netz sind ausgeblendet',
   'plugin.mail.show': 'Bilder anzeigen',

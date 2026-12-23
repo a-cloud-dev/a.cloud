@@ -3018,3 +3018,25 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Ribbon"
+
+[[feature]]
+id = "plugins.pages.list-column"
+area = "plugins"
+title = "A column for the list of an app between the side bar and the content, one of the two at a time on a phone"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/column.dom.test.tsx::gives way on a phone to what is open, which leads back"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListColumn"
+
+[[feature]]
+id = "plugins.pages.narrow"
+area = "plugins"
+title = "The page of an app knows whether the window is as narrow as a phone"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/narrow.dom.test.ts::a page is told whether the window is as narrow as a phone, and when that changes"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"

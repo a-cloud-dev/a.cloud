@@ -34,6 +34,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let remembered: Record<string, Json> = {}
   let busy = false
   let running = 0
+  let narrow = false
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
     answered: () => state.ack,
@@ -172,7 +173,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!shown) return
     remembered = readRemembered(stored())
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL, narrow })
   }
 
   const receive = (message: GuestMessage) => {
@@ -225,6 +226,11 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
     sequence: () => sequence,
+    narrowed: (next: boolean) => {
+      if (next === narrow) return
+      narrow = next
+      post({ t: 'narrow', narrow })
+    },
     mount: (next: Shown) => {
       shown = next
       instance += 1

@@ -14,6 +14,7 @@ export const enCore = {
   'plugin.link.failed': 'The link could not be copied',
   'plugin.command.none': 'No matching command',
   'plugin.rich.placeholder': 'Write something',
+  'plugin.column.back': 'Back to {name}',
   'plugin.from': 'From {name}',
   'plugin.mail.hidden': 'Pictures from the web are hidden',
   'plugin.mail.show': 'Show pictures',

@@ -50,9 +50,9 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
       {icon ? <Icon icon={icon} size={18} className="shrink-0 text-muted-foreground" /> : null}
       {leading ? <span data-lead className="inline-flex shrink-0">{leading}</span> : null}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-        <span className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
-          <span className={cn('truncate text-sm text-foreground max-md:line-clamp-2 max-md:whitespace-normal', (unread || description) && 'font-medium')}>{title}</span>
-          {description ? <span className="truncate text-xs text-muted-foreground">{description}</span> : null}
+        <span data-slot="item-text" className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
+          <span className={cn('truncate text-sm text-foreground max-md:line-clamp-2 max-md:whitespace-normal', (unread || description) && 'font-medium', unread && 'font-bold')}>{title}</span>
+          {description ? <span className={cn('truncate text-xs', unread ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{description}</span> : null}
         </span>
         {meta ? <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{meta}</span> : null}
       </span>

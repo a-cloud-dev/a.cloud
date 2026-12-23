@@ -25,6 +25,7 @@ import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { linkOf } from './linkOf.ts'
 import { CopyButton } from './copy.tsx'
+import { ListColumnPart } from './listColumn.tsx'
 import { RemoteListItem } from './listItem.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
@@ -93,6 +94,12 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <NavItemPart session={session} node={node} />
     case 'NavAction':
       return <NavActionPart session={session} node={node} />
+    case 'ListColumn':
+      return (
+        <ListColumnPart session={session} node={node}>
+          {children}
+        </ListColumnPart>
+      )
     case 'SidePanel':
       return (
         <SidePanelPart session={session} node={node}>
