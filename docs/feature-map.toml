@@ -1908,7 +1908,7 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-charts"
 area = "plugins"
-title = "Pages of apps draw charts of lines, bars, areas and single points with a target and an average, a legend that switches series, exact values on hover and with the keyboard, and a table of the numbers for screen readers"
+title = "Pages of apps draw charts of lines, bars, areas and single points with a target and an average, a legend that switches series, exact values on hover and with the keyboard, bars and points that open something, and a table of the numbers for screen readers"
 status = "done"
 endpoints = []
 tests = [
@@ -1917,6 +1917,21 @@ tests = [
   "server/resources/js/remote/host/chart.dom.test.tsx::the keyboard walks along and hears the exact values",
   "server/resources/js/remote/host/chart.dom.test.tsx::has a table with the numbers",
   "server/resources/js/ui/chart/scale.test.ts::stacked values stand on each other and gaps count as nothing",
+  "server/resources/js/remote/host/chart.dom.test.tsx::a point opens by pointer and by keys, and the keys change the series",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-planning"
+area = "plugins"
+title = "Pages of apps choose one of the named colours and have buttons in the head line of a section"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/planning.dom.test.tsx::a colour is chosen by its name",
+  "server/resources/js/remote/host/planning.dom.test.tsx::a section has its buttons in the head line",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

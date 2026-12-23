@@ -47,7 +47,7 @@ function Bars({ series, frame, stacked }: Pick<Props, 'series' | 'frame' | 'stac
         const lifted = stacked && from !== 0 && Math.abs(frame.y(from) - frame.y(to)) > BAR_GAP
         const base = frame.y(from) - (lifted ? Math.sign(value) * BAR_GAP : 0)
         const left = middle - group / 2 + (stacked ? 0 : index * (width + gap))
-        return <path key={at} d={barPath(left, width, base, frame.y(to), !stacked || top(at) === index ? 3 : 0)} />
+        return <path key={at} data-at={at} d={barPath(left, width, base, frame.y(to), !stacked || top(at) === index ? 3 : 0)} />
       })}
     </g>
   ))
@@ -58,7 +58,7 @@ function Points({ series, frame }: Pick<Props, 'series' | 'frame'>) {
     <g key={id} data-series={id} fill={look.color} className="stroke-background" strokeWidth={1.5}>
       {frame.xs.map((x, at) => {
         const value = values[at] ?? null
-        return value === null ? null : <path key={at} data-point d={markerPath(look.shape, x, frame.y(value), 4)} />
+        return value === null ? null : <path key={at} data-point data-at={at} d={markerPath(look.shape, x, frame.y(value), 4)} />
       })}
     </g>
   ))

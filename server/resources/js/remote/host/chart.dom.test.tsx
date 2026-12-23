@@ -33,8 +33,8 @@ const burndown = {
   target: { label: 'Ideal', values: [21, 10.5, 0] },
 }
 
-const chart = async (extra: object = {}) => {
-  const wire: WireNode = [2, 'Chart', { ...burndown, ...extra }, [], []]
+const chart = async (extra: object = {}, events: string[] = []) => {
+  const wire: WireNode = [2, 'Chart', { ...burndown, ...extra }, events, []]
   const drawn = await draw([wire])
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
   return drawn
@@ -111,5 +111,28 @@ describe('a chart of a page', () => {
 
     expect(container.textContent).toContain('The sprint has not started')
     expect(plot()).toBeNull()
+  })
+
+  test('a point opens by pointer and by keys, and the keys change the series', async () => {
+    const { sent } = await chart({}, ['press'])
+
+    await press(plot(), 'Home')
+    await press(plot(), 'Enter')
+    await press(plot(), 'ArrowDown')
+    expect(said()).toBe('Mon, Mar 2, 2026: Done 0')
+    await press(plot(), 'Enter')
+
+    expect(sent).toEqual([
+      ['press', { series: 'left', at: 0 }],
+      ['press', { series: 'done', at: 0 }],
+    ])
+  })
+
+  test('a bar opens when it is clicked', async () => {
+    const { sent } = await chart({ kind: 'bar', target: undefined }, ['press'])
+
+    await click(series('done')?.querySelector('[data-at="1"]'))
+
+    expect(sent).toEqual([['press', { series: 'done', at: 1 }]])
   })
 })

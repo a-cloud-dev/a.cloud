@@ -1,4 +1,4 @@
-import type { PointerEvent } from 'react'
+import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { Axes, gutterFor } from './Axes'
 import { Cursor } from './Cursor'
 import { Guides } from './Guides'
@@ -12,11 +12,11 @@ export const PLOT_HEIGHT = 240
 const TOP = 10
 const RIGHT = 8
 const BOTTOM = 28
-const INSET = 18
+const INSET = 24
 
 type Props = ChartProps & { width: number; shown: readonly DrawnSeries[] }
 
-export function Plot({ width, shown, label, kind, stacked = false, x, target, average, format }: Props) {
+export function Plot({ width, shown, label, kind, stacked = false, x, target, average, format, onPress }: Props) {
   const banded = kind === 'bar'
   const stack = stacked && (banded || kind === 'area')
   const values = shown.map((each) => each.values)
@@ -32,6 +32,30 @@ export function Plot({ width, shown, label, kind, stacked = false, x, target, av
     y: (value) => height - ((value - low) / (high - low)) * height,
   }
   const { cursor, point, key } = useCursor(x.labels.length)
+  const [picked, pick] = useState<string>()
+  const held = cursor === null ? [] : shown.filter((each) => (each.values[cursor] ?? null) !== null)
+  const chosen = held.find((each) => each.id === picked)
+
+  const keys = (event: KeyboardEvent) => {
+    const turn = { ArrowUp: -1, ArrowDown: 1 }[event.key]
+    const current = chosen ?? held[0]
+    if (turn !== undefined && current) {
+      pick(held[(held.indexOf(current) + turn + held.length) % held.length]?.id)
+    } else if ((event.key === 'Enter' || event.key === ' ') && onPress && current && cursor !== null) {
+      onPress({ series: current.id, at: cursor })
+    } else return key(event)
+    event.preventDefault()
+  }
+
+  const press = (event: MouseEvent<SVGSVGElement>) => {
+    const mark = event.target instanceof Element ? event.target.closest('[data-at]') : null
+    const series = mark?.closest('[data-series]')?.getAttribute('data-series')
+    if (series) return onPress?.({ series, at: Number(mark?.getAttribute('data-at')) })
+    if (cursor === null || (kind !== 'line' && kind !== 'area')) return
+    const down = event.clientY - event.currentTarget.getBoundingClientRect().top - TOP
+    const [near] = held.map((each) => ({ id: each.id, far: Math.abs(frame.y(each.values[cursor] ?? 0) - down) })).sort((a, b) => a.far - b.far)
+    if (near) onPress?.({ series: near.id, at: cursor })
+  }
 
   const hover = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -44,7 +68,7 @@ export function Plot({ width, shown, label, kind, stacked = false, x, target, av
 
   const said = () => {
     if (cursor === null) return ''
-    const rows = [...shown, ...(target ? [{ ...target, id: 'target' }] : [])].flatMap((each) => {
+    const rows = (chosen ? [chosen] : [...shown, ...(target ? [{ ...target, id: 'target' }] : [])]).flatMap((each) => {
       const value = each.values[cursor] ?? null
       return value === null ? [] : [`${each.label} ${format(value)}`]
     })
@@ -60,14 +84,16 @@ export function Plot({ width, shown, label, kind, stacked = false, x, target, av
         tabIndex={0}
         width={width}
         height={PLOT_HEIGHT}
-        className="block touch-pan-y rounded-md outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="block touch-pan-y rounded-md outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/60 data-pressable:cursor-pointer"
+        data-pressable={onPress ? true : undefined}
         onPointerMove={hover}
         onPointerDown={hover}
         onPointerLeave={(event) => {
           if (event.pointerType === 'mouse') point(null)
         }}
         onBlur={() => point(null)}
-        onKeyDown={key}
+        onKeyDown={keys}
+        onClick={onPress ? press : undefined}
       >
         <g transform={`translate(${gutter},${TOP})`}>
           <Axes frame={frame} x={x} ticks={ticks} banded={banded} format={format} />
@@ -79,7 +105,7 @@ export function Plot({ width, shown, label, kind, stacked = false, x, target, av
         </g>
       </svg>
       {cursor !== null ? (
-        <Tip at={cursor} left={gutter + (frame.xs[cursor] ?? 0)} flipped={(frame.xs[cursor] ?? 0) > inner / 2} x={x} kind={kind} series={shown} target={target} format={format} />
+        <Tip at={cursor} left={gutter + (frame.xs[cursor] ?? 0)} flipped={(frame.xs[cursor] ?? 0) > inner / 2} x={x} kind={kind} series={shown} target={target} format={format} chosen={chosen?.id} />
       ) : null}
       <span aria-live="polite" className="sr-only">
         {said()}

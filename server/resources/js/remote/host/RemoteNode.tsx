@@ -14,6 +14,7 @@ import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteList } from './lists.tsx'
 import { RemoteNameField } from './names.tsx'
+import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
@@ -75,7 +76,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint}>
+        <Section title={node.props.title} hint={node.props.hint} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </Section>
       )
@@ -227,9 +228,13 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Chart':
       return (
         <Suspense fallback={<div className="h-60 w-full" />}>
-          <RemoteChart props={node.props} />
+          <RemoteChart props={node.props} onPress={listens('press') ? (chosen) => void session.emit(id, 'press', chosen) : undefined} />
         </Suspense>
       )
+    case 'ColourField':
+      return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Timeline':
+      return null
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'FileField':

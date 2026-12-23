@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { domainOf, labelStep, stacked, ticksFor, xPositions } from './scale'
+import { dayTicks, domainOf, labelStep, stacked, ticksFor, xPositions } from './scale'
 
 describe('the scale of a chart', () => {
   test('ticks are round numbers that cover the values', () => {
@@ -34,5 +34,11 @@ describe('the scale of a chart', () => {
   test('labels are left out until they fit', () => {
     expect(labelStep(14, 700, 40)).toBe(1)
     expect(labelStep(366, 300, 60)).toBe(74)
+  })
+
+  test('days are named at even steps', () => {
+    expect(dayTicks(0, 39, 1000, 58)).toEqual([0, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39])
+    expect(dayTicks(0, 39, 300, 58)).toEqual([0, 14, 28])
+    expect(dayTicks(10, 10, 300, 58)).toEqual([10])
   })
 })

@@ -6,7 +6,7 @@ export type ChartKind = 'line' | 'bar' | 'area' | 'points'
 
 export type ChartSeries = { id: string; label: string; signal?: Signal; values: Values }
 
-export type ChartAxis = { title: string; labels: readonly string[]; ticks?: readonly string[]; days?: readonly number[]; notes?: readonly string[] }
+export type ChartAxis = { title: string; labels: readonly string[]; ticks?: readonly string[]; days?: readonly number[]; dayName?: (day: number) => string; notes?: readonly string[] }
 
 export type ChartTarget = { label: string; values: Values }
 
@@ -22,6 +22,7 @@ export type ChartProps = {
   average?: ChartLevel
   empty?: string
   format: (value: number) => string
+  onPress?: (press: { series: string; at: number }) => void
 }
 
 export type DrawnSeries = ChartSeries & { look: Look }

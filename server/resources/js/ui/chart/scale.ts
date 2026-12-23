@@ -60,3 +60,11 @@ export function nearest(positions: readonly number[], at: number): number {
   })
   return best
 }
+
+const DAY_STEPS = [1, 2, 3, 5, 7, 14, 28, 56, 91, 182, 364]
+
+export function dayTicks(first: number, last: number, width: number, labelWidth: number): number[] {
+  const room = width / Math.max(last - first, 1)
+  const step = DAY_STEPS.find((each) => each * room >= labelWidth) ?? Math.ceil(labelWidth / room / 364) * 364
+  return Array.from({ length: Math.floor((last - first) / step) + 1 }, (_, at) => first + at * step)
+}

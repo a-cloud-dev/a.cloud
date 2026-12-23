@@ -1,9 +1,9 @@
 import { Key } from './Key'
 import { titleOf, type ChartAxis, type ChartKind, type ChartTarget, type DrawnSeries } from './types'
 
-type Props = { at: number; left: number; flipped: boolean; x: ChartAxis; kind: ChartKind; series: readonly DrawnSeries[]; target?: ChartTarget; format: (value: number) => string }
+type Props = { at: number; left: number; flipped: boolean; x: ChartAxis; kind: ChartKind; series: readonly DrawnSeries[]; target?: ChartTarget; format: (value: number) => string; chosen?: string }
 
-export function Tip({ at, left, flipped, x, kind, series, target, format }: Props) {
+export function Tip({ at, left, flipped, x, kind, series, target, format, chosen }: Props) {
   const goal = target?.values[at] ?? null
   return (
     <div
@@ -16,7 +16,7 @@ export function Tip({ at, left, flipped, x, kind, series, target, format }: Prop
       {series.map(({ id, label, values, look }) => {
         const value = values[at] ?? null
         return value === null ? null : (
-          <span key={id} className="flex items-center gap-1.5">
+          <span key={id} data-chosen={id === chosen ? true : undefined} className="flex items-center gap-1.5 rounded-sm data-chosen:bg-accent">
             <Key kind={kind} look={look} />
             <span className="min-w-0 truncate text-muted-foreground">{label}</span>
             <span className="ml-auto pl-3 font-medium tabular-nums">{format(value)}</span>
