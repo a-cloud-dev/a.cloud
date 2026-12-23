@@ -10,9 +10,7 @@ pub(crate) fn secrets_step(step: &[&str]) -> Option<Result<String, String>> {
         ["secret-is-set", name] => secrets::is_set(name)
             .map(|found| found.to_string())
             .map_err(errors!(secrets)),
-        ["secret-remove", name] => secrets::remove(name)
-            .map(done)
-            .map_err(errors!(secrets)),
+        ["secret-remove", name] => secrets::remove(name).map(done).map_err(errors!(secrets)),
         _ => return None,
     })
 }
@@ -61,7 +59,10 @@ pub(crate) fn http_step(step: &[&str]) -> Option<Result<String, String>> {
         return None;
     };
     let mut wanted = request(method, url, body, timeout);
-    wanted.headers = headers.iter().filter_map(|written| header(written)).collect();
+    wanted.headers = headers
+        .iter()
+        .filter_map(|written| header(written))
+        .collect();
     Some(
         http_client::send(&wanted)
             .map(shown)

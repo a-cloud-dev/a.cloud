@@ -31,9 +31,9 @@ macro_rules! errors {
     };
 }
 
+mod dav;
 mod drive;
 mod remote;
-mod dav;
 mod services;
 
 fn answered(outcome: Result<String, String>) -> String {
