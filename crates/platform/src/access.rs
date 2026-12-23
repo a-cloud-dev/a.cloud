@@ -104,6 +104,14 @@ pub(crate) async fn authorization(
     }
 }
 
+fn resource(target: &Val) -> Result<Resource, Fault> {
+    Ok(Resource {
+        owner: text(field(target, "owner")?)?.to_owned(),
+        kind: text(field(target, "kind")?)?.to_owned(),
+        id: text(field(target, "id")?)?.to_owned(),
+    })
+}
+
 async fn ownership(
     capabilities: &Capabilities,
     invocation: &Invocation,
@@ -149,12 +157,13 @@ async fn sharing(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     match (function, args) {
+        ("my-actions", [target]) => capabilities
+            .my_actions(invocation, &resource(target)?)
+            .await
+            .map(|held| Some(strings(&held)))
+            .map_err(fault),
         ("check", [target, action]) => {
-            let resource = Resource {
-                owner: text(field(target, "owner")?)?.to_owned(),
-                kind: text(field(target, "kind")?)?.to_owned(),
-                id: text(field(target, "id")?)?.to_owned(),
-            };
+            let resource = resource(target)?;
             let holds = capabilities
                 .check(invocation, &resource, text(action)?)
                 .await
