@@ -20,6 +20,7 @@ mod store_events;
 mod store_front;
 mod store_gallery;
 mod store_keys;
+mod store_open;
 mod store_refusals;
 mod store_security;
 mod store_switched_off;

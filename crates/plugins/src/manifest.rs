@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    EventSection, JobSection, PeersSection, SubscriptionSection, ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, SubscriptionSection,
+    ToolSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +146,10 @@ pub struct PluginManifest {
     pub tools: Vec<ToolSection>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub notifications: BTreeMap<String, BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub opens: Vec<OpensSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub creates: Vec<CreatesSection>,
 }
 
 fn default_min_acloud() -> String {
@@ -210,13 +215,14 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 30] = [
+const KEYS: [&str; 32] = [
     "author",
     "capabilities",
     "category",
     "changelog",
     "config",
     "contributes",
+    "creates",
     "database",
     "description",
     "descriptions",
@@ -230,6 +236,7 @@ const KEYS: [&str; 30] = [
     "names",
     "network",
     "notifications",
+    "opens",
     "peers",
     "readme",
     "resources",

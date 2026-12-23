@@ -18,6 +18,7 @@ mod live;
 mod mail;
 mod mail_admin;
 mod notifications;
+mod opening;
 mod plugins;
 mod preferences;
 mod search;
@@ -108,6 +109,10 @@ pub use mail_admin::*;
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
+};
+pub use opening::{
+    AdminOpenerRequest, AdminOpenerView, NewFileRequest, OpenFileRequest, OpenerApp, OpenerCreate,
+    OpenerDefaultRequest, Openers, export_opening_types,
 };
 pub use plugins::{
     ChooseFileRequest, CreateRegistryRequest, GivenFileView, PluginRegistryView, PluginStoreView,

@@ -10,7 +10,8 @@ pub mod sdk;
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, valid_plugin_id};
 pub use manifest_sections::{
-    EventSection, JobSection, PeersSection, SubscriptionSection, ToolAccess, ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, SubscriptionSection,
+    ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,

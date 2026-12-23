@@ -5,6 +5,7 @@ use crate::manifest::{PluginManifest, ResourceSection};
 
 mod assets;
 mod component_sections;
+mod openers;
 mod page;
 mod tools;
 
@@ -94,6 +95,7 @@ pub fn verify_component_package(
     let page = page::page(&files)?;
     require_surface_scope(&manifest, page.as_ref())?;
     tools::admit(&mut manifest, &files)?;
+    openers::require_sound(&manifest, page.as_ref(), &files)?;
     Ok(ComponentAdmission {
         manifest,
         sha256,
