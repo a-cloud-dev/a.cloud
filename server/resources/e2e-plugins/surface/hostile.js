@@ -3,7 +3,7 @@ export default async function hostile(surface) {
   const found = {}
   const record = async (name, attempt) => {
     try {
-      found[name] = String(await Promise.race([attempt(), new Promise((resolve) => setTimeout(() => resolve('pending'), 1500))]))
+      found[name] = String(await Promise.race([attempt(), new Promise((resolve) => setTimeout(() => resolve('pending'), 10_000))]))
     } catch (error) {
       found[name] = `refused ${error.name}`
     }
