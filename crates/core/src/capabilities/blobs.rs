@@ -23,7 +23,8 @@ const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint
        WHERE plugin_id = $1 AND tenant = $2)
     FROM plugin_blobs
     WHERE plugin_id = $1 AND tenant = $2 AND is_kept AND id <> $3";
-const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs WHERE id = ANY($1) AND NOT is_kept";
+const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs
+    WHERE NOT is_kept AND (id = ANY($1) OR (id = ANY($2) AND is_used))";
 const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND created_at < $1";
 
 const MAX_NAME: usize = 255;
@@ -54,6 +55,7 @@ pub struct BlobUpload {
 pub struct CallBlobs {
     given: Vec<String>,
     own: HashSet<String>,
+    released: HashSet<String>,
     bytes: u64,
     borrowed: usize,
 }
@@ -130,11 +132,16 @@ impl CallBlobs {
     }
 
     pub(super) fn ids(&self) -> Vec<String> {
-        self.own.iter().chain(&self.given).cloned().collect()
+        let mine = self.own.iter().chain(&self.released);
+        mine.chain(&self.given).cloned().collect()
     }
 
     fn temporary(&self) -> Vec<String> {
         self.own.iter().cloned().collect()
+    }
+
+    fn given_back(&self) -> Vec<String> {
+        self.released.iter().cloned().collect()
     }
 
     pub(super) fn borrowed(&self) -> usize {
@@ -147,7 +154,7 @@ impl CallBlobs {
     }
 
     pub(super) fn released(&mut self, id: &str) {
-        self.own.insert(id.to_owned());
+        self.released.insert(id.to_owned());
     }
 }
 
@@ -344,11 +351,12 @@ impl Capabilities {
     }
 
     pub async fn drop_unkept(&self, call: &CallBlobs) -> CapabilityResult<()> {
-        if call.own.is_empty() {
+        if call.own.is_empty() && call.released.is_empty() {
             return Ok(());
         }
         sqlx::query(DROP_UNKEPT)
             .bind(call.temporary())
+            .bind(call.given_back())
             .execute(&self.db)
             .await?;
         Ok(())

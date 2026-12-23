@@ -99,29 +99,31 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
     engine.focus()
   }
   return (
-    <Frame
-      tone="selected"
-      className="relative bg-background"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) onDone()
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-          event.preventDefault()
-          void save()
-        }
-      }}
-    >
-      <CompactToolbar engine={engine} labels={labels} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
-      {linking ? (
-        <div className="flex border-b border-border px-2 py-1">
-          <NameField icon={LinkIcon} label={labels.linkPrompt} initial="https://" selectTo={0} saveLabel={labels.save} cancelLabel={labels.cancel} onSave={link} onCancel={leaveLink} />
+    <div data-typing-area className="contents">
+      <Frame
+        tone="selected"
+        className="relative bg-background"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !event.defaultPrevented) onDone()
+          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+            event.preventDefault()
+            void save()
+          }
+        }}
+      >
+        <CompactToolbar engine={engine} labels={labels} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
+        {linking ? (
+          <div className="flex border-b border-border px-2 py-1">
+            <NameField icon={LinkIcon} label={labels.linkPrompt} initial="https://" selectTo={0} saveLabel={labels.save} cancelLabel={labels.cancel} onSave={link} onCancel={leaveLink} />
+          </div>
+        ) : null}
+        {source ? <Suggestions engine={engine} source={source}>{body}</Suggestions> : body}
+        <div className="flex items-center gap-2 px-2 pb-2">
+          <Button variant="filled" compact onClick={() => void save()} disabled={busy}>{labels.save}</Button>
+          <Button variant="text" compact onClick={onDone}>{labels.cancel}</Button>
         </div>
-      ) : null}
-      {source ? <Suggestions engine={engine} source={source}>{body}</Suggestions> : body}
-      <div className="flex items-center gap-2 px-2 pb-2">
-        <Button variant="filled" compact onClick={() => void save()} disabled={busy}>{labels.save}</Button>
-        <Button variant="text" compact onClick={onDone}>{labels.cancel}</Button>
-      </div>
-    </Frame>
+      </Frame>
+    </div>
   )
 }
 

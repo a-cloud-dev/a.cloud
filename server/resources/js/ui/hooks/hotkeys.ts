@@ -97,22 +97,23 @@ export function useRegisterHotkeys(keys: readonly Hotkey[]): void {
   }, [keys])
 }
 
+function answering(event: KeyboardEvent, pending: string | null, typing: boolean): Hotkey | undefined {
+  const heard = typing ? registry.filter((hotkey) => hotkey.global) : registry
+  const finished = heard.find((hotkey) => {
+    const [first, second] = hotkey.keys.split(' ')
+    return second !== undefined && pending === first && matches(second, event)
+  })
+  return finished ?? heard.find((hotkey) => !hotkey.keys.includes(' ') && matches(hotkey.keys, event))
+}
+
 export function useHotkeyDispatcher(): void {
   const dispatch = useEffectEvent((event: KeyboardEvent, pending: string | null): string | null => {
     const typing = isTypingTarget(event.target)
-    for (const hotkey of registry) {
-      if (typing && !hotkey.global) continue
-      const [first, second] = hotkey.keys.split(' ')
-      if (second === undefined && matches(hotkey.keys, event)) {
-        event.preventDefault()
-        hotkey.run()
-        return null
-      }
-      if (second !== undefined && pending === first && matches(second, event)) {
-        event.preventDefault()
-        hotkey.run()
-        return null
-      }
+    const found = answering(event, pending, typing)
+    if (found) {
+      event.preventDefault()
+      found.run()
+      return null
     }
     if (typing || event.metaKey || event.ctrlKey) return null
     const starts = registry.some((hotkey) => hotkey.keys.split(' ')[0] === event.key && hotkey.keys.includes(' '))

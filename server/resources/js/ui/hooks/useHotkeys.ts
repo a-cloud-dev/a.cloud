@@ -2,9 +2,11 @@ import { useEffect, useEffectEvent } from 'react'
 
 export type HotkeyEvent = KeyboardEvent
 
+const HOLDS_LETTERS = '[data-typing-area], [role="combobox"], [role="listbox"], [role="menu"]'
+
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.role === 'textbox' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
+  return target.isContentEditable || target.role === 'textbox' || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.closest(HOLDS_LETTERS) !== null
 }
 
 export function useHotkeys(handler: (event: HotkeyEvent) => void, enabled = true): void {

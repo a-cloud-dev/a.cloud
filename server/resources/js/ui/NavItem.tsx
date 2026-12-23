@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react'
 import { isValidElement, use, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import { Icon, type LucideIcon } from './Icon'
 import { cn } from './shadcn/utils'
+import { listCount } from './NavBadge'
 import { InStrip } from './navStrip'
 import { StripItem, useNavName } from './StripItem'
 
@@ -58,7 +59,7 @@ export function NavItem({ href, icon, label, active, filledWhenActive = false, d
       >
         {isValidElement(icon) ? icon : <Icon icon={icon} filled={active && filledWhenActive} size={16} />}
         <span className={cn('flex-1 truncate', strong && 'font-semibold text-foreground')}>{label}</span>
-        {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{count}</span> : null}
+        {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{listCount(count)}</span> : null}
         {!count && strong ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : null}
       </Link>
       {trailing ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-hover/nav:opacity-100 md:group-focus-within/nav:opacity-100">{trailing}</div> : null}

@@ -148,6 +148,10 @@ pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
             .with_borrow(|last| blobs::keep(last))
             .map(done)
             .map_err(errors!(blobs)),
+        ["remember", id] => {
+            remember(id);
+            Ok(String::new())
+        }
         ["keep", id] => blobs::keep(id).map(done).map_err(errors!(blobs)),
         ["release", id] => blobs::release(id).map(done).map_err(errors!(blobs)),
         _ => return None,

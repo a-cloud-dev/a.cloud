@@ -1,6 +1,6 @@
-use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::{node_of, refused};
-use crate::capabilities::CallBlobs;
+use crate::capabilities::{CallBlobs, Uploader};
 use crate::files::Permissions;
 
 const MAX_PICTURE: i64 = 1 << 20;
@@ -10,7 +10,7 @@ impl Capabilities {
         &self,
         invocation: &Invocation,
         id: &str,
-        (picture, version): (&str, &str),
+        (source_id, version): (&str, &str),
         call: &CallBlobs,
     ) -> CapabilityResult<()> {
         let access = self.file_access(invocation, node_of(id)?).await?;
@@ -25,7 +25,7 @@ impl Capabilities {
         if access.entry.node.etag != version {
             return Err(CapabilityError::Conflict("the version changed".into()));
         }
-        let picture = self.stored(invocation, picture, call).await?;
+        let picture = self.stored(invocation, source_id, call).await?;
         if picture.size > MAX_PICTURE {
             return Err(CapabilityError::Limit(
                 "a preview picture has at most 1 MiB".into(),
@@ -42,7 +42,16 @@ impl Capabilities {
         self.files()?
             .keep_preview(access.entry.node.id, version, painted)
             .await
-            .map_err(refused)
+            .map_err(refused)?;
+        if let Principal::User(user) = invocation.principal {
+            let by = Uploader {
+                tenant: &invocation.tenant,
+                plugin: &invocation.plugin,
+                user,
+            };
+            self.used_up(by, source_id).await;
+        }
+        Ok(())
     }
 
     pub fn with_preview_painter(

@@ -1,0 +1,135 @@
+use std::time::Duration;
+
+use acloud_core::capabilities::{BlobUpload, CapabilityError, CapabilityResult, Uploader};
+
+use crate::drive::{MAIN, by, give, own_file};
+use crate::harness::{Env, NOTES};
+
+fn uploader(env: &Env) -> Uploader<'static> {
+    Uploader {
+        tenant: MAIN,
+        plugin: NOTES,
+        user: env.ada,
+    }
+}
+
+async fn surface_upload(env: &Env, text: &str) -> CapabilityResult<String> {
+    let mut upload = BlobUpload::start("page.pdf", "application/pdf")?;
+    upload.write(text.as_bytes()).await?;
+    let stored = env
+        .capabilities
+        .accept_upload(uploader(env), upload)
+        .await?;
+    Ok(stored.id)
+}
+
+async fn request(env: &Env, id: &str, steps: &[&[&str]]) -> Vec<String> {
+    let remember: &[&str] = &["remember", id];
+    let steps: Vec<&[&str]> = std::iter::once(remember)
+        .chain(steps.iter().copied())
+        .collect();
+    let mut call = env.invocation(NOTES, env.ada, MAIN, &steps);
+    call.files = vec![id.to_owned()];
+    let mut lines = env.call(call, Duration::from_secs(20)).await.unwrap();
+    lines.split_off(1)
+}
+
+async fn waits(env: &Env, id: &str) -> bool {
+    let ids = [id.to_owned()];
+    let found = env.capabilities.unclaimed_uploads(uploader(env), &ids);
+    found.await.is_ok()
+}
+
+async fn writable_file(env: &Env) -> (i64, String) {
+    let node = own_file(env, env.ada, "a.pdf").await;
+    give(env, env.ada, node, true).await.unwrap();
+    (node, node.to_string())
+}
+
+async fn version(env: &Env, node: i64) -> String {
+    let found = env.cloud.files.find(env.ada, node).await.unwrap();
+    found.node.etag
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_goes_on_past_the_number_of_uploads_that_may_wait() {
+    let env = Env::new().await;
+    let (node, id) = writable_file(&env).await;
+
+    for number in 0..60 {
+        let upload = surface_upload(&env, &format!("page {number}")).await;
+        let upload = upload.unwrap_or_else(|error| panic!("save {number}: {error}"));
+        let current = version(&env, node).await;
+        let lines = request(&env, &upload, &[&["file-autosave", &id, &current]]).await;
+        assert!(lines[0].starts_with("ok:file:"), "{}", lines[0]);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_nobody_uses_stay_limited() {
+    let env = Env::new().await;
+    for number in 0..40 {
+        surface_upload(&env, &format!("page {number}"))
+            .await
+            .unwrap();
+    }
+
+    let one_more = surface_upload(&env, "one more").await;
+
+    assert!(matches!(one_more, Err(CapabilityError::Limit(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_save_and_a_rolled_back_release_leave_the_upload() {
+    let env = Env::new().await;
+    let (node, id) = writable_file(&env).await;
+    let upload = surface_upload(&env, "typed").await.unwrap();
+
+    let refused = request(&env, &upload, &[&["file-replace", &id, "stale"]]).await;
+    assert!(refused[0].starts_with("err:"), "{}", refused[0]);
+    let release: &[&str] = &["release", &upload];
+    request(&env, &upload, &[&["begin"], release, &["rollback"]]).await;
+
+    assert!(waits(&env, &upload).await);
+    let current = version(&env, node).await;
+    let saved = request(&env, &upload, &[&["file-replace", &id, &current]]).await;
+    assert!(saved[0].starts_with("ok:file:"), "{}", saved[0]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_released_upload_is_gone_and_a_kept_one_stays() {
+    let env = Env::new().await;
+    let (node, id) = writable_file(&env).await;
+
+    let released = surface_upload(&env, "not wanted").await.unwrap();
+    request(&env, &released, &[&["release", &released]]).await;
+    assert!(!waits(&env, &released).await);
+
+    let kept = surface_upload(&env, "wanted").await.unwrap();
+    let current = version(&env, node).await;
+    let save: &[&str] = &["file-replace", &id, &current];
+    let lines = request(&env, &kept, &[save, &["keep-last"]]).await;
+    assert_eq!(lines[1], "ok:");
+    assert_eq!(
+        env.notes(&[&["read", &kept, "0", "6"]]).await,
+        ["ok:wanted"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn choosing_a_file_again_never_takes_writing_away_and_taking_back_does() {
+    let env = Env::new().await;
+    let node = own_file(&env, env.ada, "a.txt").await;
+    give(&env, env.ada, node, true).await.unwrap();
+
+    let again = give(&env, env.ada, node, false).await.unwrap();
+
+    assert!(again.can_write);
+    env.capabilities
+        .take_back_file(by(env.ada), node)
+        .await
+        .unwrap();
+    let id = node.to_string();
+    let after = env.notes(&[&["file-get", &id]]).await;
+    assert_eq!(after, ["err:not-found:"]);
+}
