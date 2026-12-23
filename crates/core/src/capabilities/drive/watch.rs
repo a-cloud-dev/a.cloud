@@ -2,11 +2,13 @@ use std::sync::LazyLock;
 
 use sqlx::PgConnection;
 
-use super::changes::{Change, Watch, publish};
+use super::changes::{Change, Seen, Watch, first_walk, follow, publish};
 use crate::capabilities::{Capabilities, CapabilityResult};
 
 const LISTENING: &str = include_str!("../../../sql/plugins/file_watch_listening.sql");
 const DUE: &str = include_str!("../../../sql/plugins/file_watch_due.sql");
+pub(super) const CHOOSE: &str = include_str!("../../../sql/plugins/file_watch_choose.sql");
+const POSTPONE: &str = include_str!("../../../sql/plugins/file_watch_postpone.sql");
 static DUE_ROOTS: LazyLock<String> = LazyLock::new(|| DUE.replace("{{listening}}", LISTENING));
 static HEARD: LazyLock<String> = LazyLock::new(|| {
     format!(
@@ -15,7 +17,8 @@ static HEARD: LazyLock<String> = LazyLock::new(|| {
     )
 });
 const LOCK: &str = "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))";
-const STATE: &str = "SELECT is_gone, is_dir FROM plugin_file_seen
+const STATE: &str = "SELECT is_gone, is_dir, CASE WHEN NOT is_walked THEN etag END
+    FROM plugin_file_seen
     WHERE (scope, tenant, plugin_id, root_id, node_id) = ($1, $2, $3, $4, $4)";
 const GIVERS: &str = "SELECT g.person_id FROM plugin_file_grants g
     JOIN users u ON u.id = g.person_id AND NOT u.is_disabled
@@ -32,6 +35,7 @@ const CHECKED: &str = "UPDATE plugin_file_seen SET checked_at = $5
 
 const MICROS: i64 = 1_000_000;
 const RECHECK: i64 = 60 * MICROS;
+const AFTER_A_FAILURE: i64 = 10 * 60 * MICROS;
 
 #[derive(Clone, Copy)]
 enum Holding {
@@ -42,28 +46,52 @@ enum Holding {
 }
 
 impl Capabilities {
-    pub(crate) async fn watch_files(&self, scope: &str, now: i64) -> CapabilityResult<()> {
+    pub(crate) async fn watch_files(&self, scope: &str, now: i64) {
         if self.files.is_none() {
-            return Ok(());
+            return;
         }
-        let due: Vec<(String, String, i64)> = sqlx::query_as(DUE_ROOTS.as_str())
-            .bind(scope)
-            .bind(now - RECHECK)
-            .fetch_all(&self.db)
-            .await?;
-        for (tenant, plugin, root) in due {
+        for (tenant, plugin, root) in self.due_roots(scope, now).await {
             let watch = Watch {
                 scope,
                 tenant: &tenant,
                 plugin: &plugin,
                 root,
             };
-            self.watch_root(watch, now).await?;
+            if let Err(error) = self.watch_root(watch, now).await {
+                tracing::warn!(%error, %plugin, root, "a given folder could not be read");
+                self.postpone(watch, now + AFTER_A_FAILURE).await;
+            }
         }
-        Ok(())
     }
 
-    pub(super) async fn watch_root(&self, watch: Watch<'_>, now: i64) -> CapabilityResult<()> {
+    async fn due_roots(&self, scope: &str, now: i64) -> Vec<(String, String, i64)> {
+        sqlx::query_as(DUE_ROOTS.as_str())
+            .bind(scope)
+            .bind(now - RECHECK)
+            .bind(now)
+            .fetch_all(&self.db)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "the given folders could not be listed");
+                Vec::new()
+            })
+    }
+
+    async fn postpone(&self, watch: Watch<'_>, until: i64) {
+        let postponed = sqlx::query(POSTPONE)
+            .bind(watch.scope)
+            .bind(watch.tenant)
+            .bind(watch.plugin)
+            .bind(watch.root)
+            .bind(until)
+            .execute(&self.db)
+            .await;
+        if let Err(error) = postponed {
+            tracing::warn!(%error, plugin = watch.plugin, root = watch.root, "a given folder could not be put off");
+        }
+    }
+
+    async fn watch_root(&self, watch: Watch<'_>, now: i64) -> CapabilityResult<()> {
         let holding = self.holding(watch).await?;
         let mut tx = self.db.begin().await?;
         let name = format!(
@@ -77,7 +105,7 @@ impl Capabilities {
         if !is_mine {
             return Ok(());
         }
-        let state: Option<(bool, bool)> = watch.bound(STATE).fetch_optional_as(&mut tx).await?;
+        let state = watch.bound(STATE).fetch_state(&mut tx).await?;
         settle(&mut tx, watch, (holding, state), now).await?;
         tx.commit().await?;
         Ok(())
@@ -121,33 +149,48 @@ impl Capabilities {
 async fn settle(
     tx: &mut PgConnection,
     watch: Watch<'_>,
-    (holding, state): (Holding, Option<(bool, bool)>),
+    (holding, state): (Holding, Option<Seen>),
     now: i64,
 ) -> CapabilityResult<()> {
-    let is_told = state.is_some_and(|(is_gone, _)| !is_gone);
-    let was_dir = state.is_some_and(|(_, is_dir)| is_dir);
+    let told = state.as_ref().filter(|seen| !seen.is_gone);
+    let gone = told.map(|seen| Change::Gone(watch.root, seen.is_dir));
     match holding {
         Holding::Nothing | Holding::Unheard => {
-            if matches!(holding, Holding::Nothing) && is_told {
-                publish(tx, watch, Change::Gone(watch.root, was_dir), now).await?;
+            if let (Holding::Nothing, Some(gone)) = (holding, gone) {
+                publish(tx, watch, gone, now).await?;
             }
             watch.bound(FORGET).execute(tx).await?;
         }
         Holding::Lost => {
-            if is_told {
-                publish(tx, watch, Change::Gone(watch.root, was_dir), now).await?;
+            if let Some(gone) = gone {
+                publish(tx, watch, gone, now).await?;
             }
             watch.bound(LEAVE).then(now).execute(tx).await?;
         }
         Holding::Reachable { is_dir } => {
-            let is_back = state.is_some_and(|(is_gone, _)| is_gone);
-            let notify = state.is_some() && !is_back;
-            super::changes::follow(tx, watch, notify, now).await?;
-            if is_back {
-                publish(tx, watch, Change::Written(watch.root, is_dir), now).await?;
-            }
+            reachable(tx, watch, (is_dir, state), now).await?;
             watch.bound(CHECKED).then(now).execute(tx).await?;
         }
+    }
+    Ok(())
+}
+
+async fn reachable(
+    tx: &mut PgConnection,
+    watch: Watch<'_>,
+    (is_dir, state): (bool, Option<Seen>),
+    now: i64,
+) -> CapabilityResult<()> {
+    if let Some(chosen) = state
+        .as_ref()
+        .and_then(|seen| seen.unwalked_etag.as_deref())
+    {
+        return first_walk(tx, watch, chosen, now).await;
+    }
+    let is_back = state.as_ref().is_some_and(|seen| seen.is_gone);
+    follow(tx, watch, state.is_some() && !is_back, now).await?;
+    if is_back {
+        publish(tx, watch, Change::Written(watch.root, is_dir), now).await?;
     }
     Ok(())
 }
