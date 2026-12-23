@@ -42,7 +42,7 @@ type ItemProps = Content & {
   name?: string
 }
 
-const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opacity-100 has-data-[state=open]:opacity-100 can-hover:opacity-0'
+const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opacity-100 has-data-[state=open]:opacity-100 can-hover:opacity-0 group-focus-within/item:opacity-100 data-current:opacity-100'
 
 function Body({ icon, leading, title, description, meta, unread }: Extract<Content, { title: ReactNode }> & { unread?: boolean }) {
   return (
@@ -94,8 +94,8 @@ export function Item(props: ItemProps) {
       {main}
       <span className="ml-auto flex max-w-full min-w-0 items-center empty:hidden">
         {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}
-        {actions && !fold ? <span className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
-        {row?.menu ? <span className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu(fold?.entries ?? [])}</span> : null}
+        {actions && !fold ? <span data-slot="row-actions" data-current={selected || undefined} className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
+        {row?.menu ? <span data-current={selected || undefined} className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu(fold?.entries ?? [])}</span> : null}
         {fold && !row?.menu ? (
           <span className="flex shrink-0 items-center pr-2">
             <Menu align="end" trigger={<IconButton small tip={false} icon={MoreVerticalIcon} label={fold.label} />} entries={[...fold.entries]} />

@@ -178,6 +178,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL, narrow })
   }
 
+  const speaks = ({ i, node }: { i: number; node: number }) => i === instance || keptTree(state.tree).nodes.has(node)
+
   const receive = (message: GuestMessage) => {
     if (message.t === 'ready') {
       ready = true
@@ -194,9 +196,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
       remember(message.key, message.value)
-    } else if (message.t === 'surface' && message.i === instance) {
+    } else if (message.t === 'surface' && speaks(message)) {
       surfaces.send(message.node, message.type, message.data)
-    } else if (message.t === 'surfaceFocus' && message.i === instance) {
+    } else if (message.t === 'surfaceFocus' && speaks(message)) {
       surfaces.focus(message.node)
     }
   }
@@ -240,8 +242,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       shown = next
       instance += 1
       moves.drop()
-      surfaces.clear()
-      set({ tree: keptTree(state.tree), failure: null })
+      const tree = keptTree(state.tree)
+      surfaces.clear((node) => tree.nodes.has(node))
+      set({ tree, failure: null })
       if (ready) mountRealm()
       else boot()
     },

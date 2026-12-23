@@ -106,18 +106,22 @@ export function From({ name }: { name: string }) {
   return <span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name })}</span>
 }
 
-export function HeaderPart({ session, node, children }: Shell<'AppHeader'>) {
+export function HeaderPart({ session, node, children }: Shell<'AppHeader'> & { children: ReactNode[] }) {
   const { title, colour } = node.props
   const back = use(ColumnWayBack)
   const square = colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : null
+  const at = node.children.findIndex((child) => typeof child === 'number' && session.node(child)?.type === 'Spacer')
+  const from = <From name={session.plugin.name} />
   return (
     <AppHeader
       title={title}
       sticky
       leading={back || square ? <>{back}{square}</> : undefined}
-      actions={<From name={session.plugin.name} />}
+      wrap={at >= 0}
+      actions={at >= 0 ? children.slice(at + 1) : from}
     >
-      {children}
+      {at >= 0 ? from : null}
+      {at >= 0 ? children.slice(0, at) : children}
     </AppHeader>
   )
 }

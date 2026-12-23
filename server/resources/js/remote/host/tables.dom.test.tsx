@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
 
@@ -90,6 +90,27 @@ describe('a table of a page', () => {
       ['press', 'i0'],
       ['action', { row: 'i0', action: 'remove' }],
     ])
+  })
+
+  test('the actions of the open row are marked to stay in sight', async () => {
+    const actions = [{ id: 'star', icon: 'star', label: 'Star' }]
+    const rows = [{ id: 'a', cells: ['Login'], actions }, { id: 'b', cells: ['Logout'], actions }]
+    const { container } = await draw([table({ rows, current: 'b' }, ['action'])])
+
+    const groups = [...container.querySelectorAll('[data-slot="row-actions"]')]
+
+    expect(groups.map((group) => group.hasAttribute('data-current'))).toEqual([false, true])
+  })
+
+  test('on a narrow screen the actions of a row are one button with a menu, a set one stays beside it', async () => {
+    const stub = vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width: 599px'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    const actions = [{ id: 'star', icon: 'star', label: 'Star', pressed: true }, { id: 'archive', icon: 'archive', label: 'Archive' }, { id: 'remove', icon: 'trash', label: 'Remove' }]
+    await draw([table({ rows: [{ id: 'i0', cells: ['Issue 0'], actions }] }, ['action'])])
+    const group = document.querySelector('[data-slot="row-actions"]')
+
+    expect([...(group?.querySelectorAll('button') ?? [])].map((each) => each.getAttribute('aria-label'))).toEqual(['Star', 'Actions of Issue 0'])
+    expect(group?.closest('td')?.hasAttribute('data-pinned')).toBe(true)
+    stub.unstubAllGlobals()
   })
 
   test('paging says which rows are shown', async () => {

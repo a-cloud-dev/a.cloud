@@ -21,7 +21,8 @@ export function RemoteListItem({ session, id, node, files }: Props) {
   const onPress = node.events.includes('press') ? () => void session.emit(id, 'press', null) : undefined
   const pressable = href !== undefined || onPress !== undefined
   const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-  const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
+  const send = (action: string) => void session.emit(id, 'action', action)
+  const actions = rowActions({ label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], listens: node.events.includes('action'), send })
   const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
   return (
     <Item

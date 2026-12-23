@@ -1,5 +1,17 @@
 import {
   ArrowUpRightIcon, BellIcon, BookmarkIcon, BugIcon, CalendarDaysIcon, ChartColumnIcon, ChevronDownIcon, ChevronUpIcon, ChevronsDownIcon, ChevronsUpIcon, CircleCheckBigIcon, CircleCheckIcon, ClockIcon, CopyIcon, CornerDownRightIcon, DownloadIcon, EllipsisVerticalIcon, EyeIcon, FileIcon, MessageSquareIcon, FlagIcon, FolderIcon, FunnelIcon, InboxIcon, LayoutDashboardIcon, ListChecksIcon, ListIcon, LockIcon, MinusIcon, PackageIcon, PhoneIcon, PaperclipIcon, PencilIcon, LinkIcon, PlusIcon, PuzzleIcon, RocketIcon, SearchIcon, SettingsIcon, StarIcon, StickyNoteIcon, TagIcon, Trash2Icon, UploadIcon, UserIcon, UsersIcon, XIcon, ZapIcon, AArrowDownIcon, AArrowUpIcon, AccessibilityIcon, AlignVerticalJustifyCenterIcon, AlignVerticalJustifyEndIcon, AlignVerticalJustifyStartIcon, ArrowDownAZIcon, ArrowRightLeftIcon, BaselineIcon, BoldIcon, BookOpenIcon, CaseSensitiveIcon, ChartLineIcon, ChartPieIcon, ChartSplineIcon, ClipboardPasteIcon, Columns2Icon, DatabaseIcon, DecimalsArrowLeftIcon, DecimalsArrowRightIcon, EuroIcon, FilePenIcon, FilmIcon, FrameIcon, GaugeIcon, GitCompareIcon, Grid3x3Icon, HashIcon, HighlighterIcon, ImageIcon, ItalicIcon, LanguagesIcon, LayoutTemplateIcon, ListIndentDecreaseIcon, ListIndentIncreaseIcon, ListOrderedIcon, ListTreeIcon, MousePointer2Icon, NavigationIcon, OmegaIcon, PaintBucketIcon, PaintbrushIcon, PaletteIcon, PanelTopIcon, PercentIcon, PilcrowIcon, PlayIcon, PresentationIcon, PrinterIcon, QuoteIcon, RectangleVerticalIcon, RemoveFormattingIcon, ReplaceIcon, RotateCcwIcon, RulerIcon, ScissorsIcon, SeparatorHorizontalIcon, ShapesIcon, SigmaIcon, SnowflakeIcon, SparklesIcon, SpellCheckIcon, SquareDashedIcon, SquareFunctionIcon, SquareSplitHorizontalIcon, StrikethroughIcon, SubscriptIcon, SuperscriptIcon, TableCellsMergeIcon, TableIcon, TableOfContentsIcon, TextAlignCenterIcon, TextAlignEndIcon, TextAlignJustifyIcon, TextAlignStartIcon, TextCursorInputIcon, TextSearchIcon, TimerIcon, TypeIcon, UnderlineIcon, UnfoldVerticalIcon, WandIcon, WrapTextIcon, ZoomInIcon, ZoomOutIcon, CheckIcon,
+  ArchiveIcon,
+  ReplyIcon,
+  ReplyAllIcon,
+  ForwardIcon,
+  SendIcon,
+  OctagonAlertIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  RefreshCwIcon,
+  PinIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from './Icon'
@@ -147,4 +159,16 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   theme: PaletteIcon,
   sparkline: ChartSplineIcon,
   database: DatabaseIcon,
+  archive: ArchiveIcon,
+  reply: ReplyIcon,
+  'reply-all': ReplyAllIcon,
+  forward: ForwardIcon,
+  send: SendIcon,
+  spam: OctagonAlertIcon,
+  'arrow-left': ArrowLeftIcon,
+  'arrow-right': ArrowRightIcon,
+  'arrow-up': ArrowUpIcon,
+  'arrow-down': ArrowDownIcon,
+  refresh: RefreshCwIcon,
+  pin: PinIcon,
 }
