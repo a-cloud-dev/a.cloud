@@ -21,6 +21,8 @@ import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
+import { linkOf } from './linkOf.ts'
+import { CopyButton } from './copy.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
@@ -97,7 +99,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'ListItem': {
       const source = fileAddress(files, node.props.file)
-      const href = source ?? (node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined))
+      const href = source ?? linkOf(session, node.props.to) ?? undefined
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
@@ -111,9 +113,10 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           meta={node.props.meta}
           leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
           trailing={
-            marks || actions.kept ? (
+            marks || actions.kept || node.props.copy ? (
               <>
                 {marks ? <span data-ends className="contents">{marks}</span> : null}
+                {node.props.copy ? <CopyButton text={node.props.copy} /> : null}
                 {actions.kept}
               </>
             ) : undefined
@@ -150,7 +153,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Icon':
       return <IconMark {...node.props} />
     case 'Avatar':
-      return <AvatarMark {...node.props} />
+      return <AvatarMark session={session} {...node.props} />
     case 'StatusChip':
       return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
     case 'Tag':
@@ -171,7 +174,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <Properties label={node.props.label}>{children}</Properties>
     case 'Property':
       return (
-        <Property label={node.props.label}>
+        <Property label={node.props.label} href={linkOf(session, node.props.to)} after={node.props.copy ? <CopyButton text={node.props.copy} /> : undefined}>
           <InProperty value>{children}</InProperty>
         </Property>
       )
