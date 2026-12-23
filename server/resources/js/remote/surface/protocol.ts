@@ -10,6 +10,7 @@ const bounded = v.pipe(json, v.check((value) => JSON.stringify(value).length <= 
 const name = v.pipe(v.string(), v.minLength(1), v.maxLength(200))
 const id = v.pipe(v.number(), v.safeInteger())
 const fontWeight = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue(1000))
+const ADDRESS_CHARS = 2000
 
 export const frameMessage = v.variant('t', [
   v.strictObject({ t: v.literal('ready') }),
@@ -20,6 +21,8 @@ export const frameMessage = v.variant('t', [
   v.strictObject({ t: v.literal('read'), id, name }),
   v.strictObject({ t: v.literal('fontList'), id }),
   v.strictObject({ t: v.literal('font'), id, family: name, weight: fontWeight, style: v.picklist(['normal', 'italic']), text: v.nullable(v.pipe(v.string(), v.maxLength(10_000))) }),
+  v.strictObject({ t: v.literal('open'), id, address: v.pipe(v.string(), v.maxLength(ADDRESS_CHARS)) }),
+  v.strictObject({ t: v.literal('download'), id, name }),
   v.strictObject({ t: v.literal('upload'), id, name, blob: v.instance(Blob) }),
   v.strictObject({ t: v.literal('live'), id, op: v.picklist(['join', 'send', 'presence', 'signal', 'snapshot', 'leave']), kind: name, room: name, data: v.unknown() }),
 ])

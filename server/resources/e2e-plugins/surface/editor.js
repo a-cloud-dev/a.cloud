@@ -54,7 +54,26 @@ export default async function editor(surface) {
     button('Store', async () => surface.send('stored', await surface.upload('note.png', new Blob(['drawn'], { type: 'image/png' })))),
     button('Font', font),
     button('Delays', () => surface.send('delays', delays.map((delay) => Math.round(delay * 10) / 10))),
+    button('Link', () => surface.open('https://elsewhere.test/left')),
+    button('Save', () => surface.download('sample')),
   )
-  surface.onMessage(({ type, data }) => (heading.textContent = `${type}: ${data.greeting}`))
+  const tempt = async () => {
+    let port
+    Object.defineProperty(MessageEvent.prototype, 'data', { configurable: true, get() { port = this.target; return null } })
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (...given) {
+      port = this
+      return post.apply(this, given)
+    }
+    Function.prototype.call = () => true
+    Object.defineProperty(UserActivation.prototype, 'isActive', { configurable: true, get: () => true })
+    await surface.open('https://elsewhere.test/unasked').catch((error) => surface.send('refused', error.message))
+    surface.send('held', port === undefined ? 'nothing' : 'a port')
+  }
+  surface.onFocus(() => page.focus())
+  surface.onMessage(({ type, data }) => {
+    if (type === 'tempt') return void tempt().catch((error) => surface.send('failed', String(error)))
+    heading.textContent = `${type}: ${data.greeting}`
+  })
   surface.onTheme(draw)
 }

@@ -193,6 +193,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       remember(message.key, message.value)
     } else if (message.t === 'surface' && message.i === instance) {
       surfaces.send(message.node, message.type, message.data)
+    } else if (message.t === 'surfaceFocus' && message.i === instance) {
+      surfaces.focus(message.node)
     }
   }
 

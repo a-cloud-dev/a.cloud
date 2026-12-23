@@ -12,6 +12,8 @@ function opened() {
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
     fontList: vi.fn<SurfaceHandlers['fontList']>(async () => []),
     font: vi.fn<SurfaceHandlers['font']>(async () => [{ unicodeRange: 'U+0000-00FF', bytes: new ArrayBuffer(3) }]),
+    open: vi.fn<SurfaceHandlers['open']>(async () => undefined),
+    download: vi.fn<SurfaceHandlers['download']>(async () => undefined),
     live: vi.fn(async () => null),
     painted: vi.fn<SurfaceHandlers['painted']>(),
     fail: vi.fn<SurfaceHandlers['fail']>(),
@@ -77,5 +79,22 @@ describe('a surface host', () => {
     routes.attach(1, deliver)
 
     expect(deliver).toHaveBeenCalledTimes(SURFACE_HELD_MESSAGES)
+  })
+})
+
+describe('focus of a surface', () => {
+  test('waits for the surface and is dropped with the view', () => {
+    const routes = createSurfaceRoutes()
+    const focus = vi.fn()
+
+    routes.focus(7)
+    routes.attach(7, vi.fn(), focus)
+    expect(focus).toHaveBeenCalledTimes(1)
+    routes.focus(7)
+    expect(focus).toHaveBeenCalledTimes(2)
+    routes.focus(8)
+    routes.clear()
+    routes.attach(8, vi.fn(), focus)
+    expect(focus).toHaveBeenCalledTimes(2)
   })
 })

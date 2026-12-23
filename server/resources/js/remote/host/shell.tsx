@@ -32,6 +32,7 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker'])
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
@@ -41,7 +42,9 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
-  const fill = node.props.fill === true
+  const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
+  const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
+  const fill = node.props.fill === true || (sole?.type === 'Surface' && sole.props.height === 'fill')
   useAppFilled(fill)
   useAppNav(useNavTold(session, node.id))
   const filled = (

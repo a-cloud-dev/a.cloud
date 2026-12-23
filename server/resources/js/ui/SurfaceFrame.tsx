@@ -1,7 +1,7 @@
 import { useRef, type CSSProperties } from 'react'
 import { cn } from './cn'
 
-type Props = { src: string; title: string; height?: CSSProperties['height']; onOpen: (frame: Window) => void; onLeave: () => void; fill?: boolean }
+type Props = { src: string; title: string; height?: CSSProperties['height']; onOpen: (frame: Window, element: HTMLIFrameElement) => void; onLeave: () => void; fill?: boolean }
 
 export function SurfaceFrame({ src, title, height = 'calc(100dvh - 12rem)', onOpen, onLeave, fill }: Props) {
   const opened = useRef(false)
@@ -19,7 +19,7 @@ export function SurfaceFrame({ src, title, height = 'calc(100dvh - 12rem)', onOp
         const frame = event.currentTarget.contentWindow
         if (opened.current || !frame) return onLeave()
         opened.current = true
-        onOpen(frame)
+        onOpen(frame, event.currentTarget)
       }}
     />
   )
