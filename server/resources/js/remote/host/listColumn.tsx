@@ -1,4 +1,4 @@
-import { createContext, type ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { ArrowLeftIcon } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -6,11 +6,20 @@ import { IconButton } from '@/ui/Button'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { ListColumn } from '@/ui/ListColumn'
+import { Section } from '@/ui/Section'
 import { cn } from '@/ui/cn'
 import { sectionButtons } from './planning.tsx'
 import type { Session } from './session.ts'
 
 type Column = Extract<TreeNode, { type: 'ListColumn' }>
+
+export const Reader = createContext(0)
+const Folds = createContext<string | null>(null)
+
+export function ColumnSection(props: Parameters<typeof Section>[0]) {
+  const folds = use(Folds)
+  return <Section {...props} remember={folds === null ? undefined : `${folds}:${props.title}`} />
+}
 
 export const ColumnWayBack = createContext<ReactNode>(null)
 
@@ -37,9 +46,10 @@ export function ColumnFrame({ node, column, children }: { node: Column | undefin
 
 export function ListColumnPart({ session, node, children }: { session: Session; node: Column; children: ReactNode }) {
   const phone = useIsPhone()
+  const reader = use(Reader)
   return (
     <ListColumn label={node.props.label} storageKey={`plugin-column:${session.plugin.id}`} actions={sectionButtons(session, node.id, node.props.actions, node.events)} full={phone} hidden={phone && node.props.open === true}>
-      {children}
+      <Folds value={`acloud.fold.${reader}.${session.plugin.id}`}>{children}</Folds>
     </ListColumn>
   )
 }

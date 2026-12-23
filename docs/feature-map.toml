@@ -3131,3 +3131,14 @@ tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"
+
+[[feature]]
+id = "plugins.pages.column-groups"
+area = "plugins"
+title = "Groups of the list column of an app fold, and stay folded for the person on this device"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/column.dom.test.tsx::folds a group of the column, and finds it folded again"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Section"

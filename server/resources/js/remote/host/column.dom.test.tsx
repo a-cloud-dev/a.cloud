@@ -74,4 +74,34 @@ describe('a column for the list of an app', () => {
     expect(button('Back to Rooms')).toBeUndefined()
     expect(bars()).toHaveLength(1)
   })
+
+  const grouped: WireNode[] = [
+    [2, 'ListColumn', { label: 'Rooms' }, [], [3]],
+    [3, 'Section', { title: 'Favourites' }, [], [4]],
+    [4, 'List', {}, [], [5]],
+    [5, 'ListItem', { title: 'Harbour' }, ['press'], []],
+  ]
+  const fold = () => document.querySelector<HTMLButtonElement>('[data-slot="section"] button[aria-expanded]')
+
+  test('folds a group of the column, and finds it folded again', async () => {
+    phone(false)
+    await draw(grouped, {}, { title: 'Chat' }, [2])
+
+    await click(fold())
+    expect([fold()?.getAttribute('aria-expanded'), column()?.textContent?.includes('Harbour')]).toEqual(['false', false])
+    cleanup()
+    await draw(grouped, {}, { title: 'Chat' }, [2])
+
+    expect([fold()?.getAttribute('aria-expanded'), column()?.textContent?.includes('Harbour')]).toEqual(['false', false])
+    await click(fold())
+    expect(column()?.textContent).toContain('Harbour')
+    localStorage.clear()
+  })
+
+  test('leaves a section of the page as it was', async () => {
+    phone(false)
+    await draw([[2, 'Section', { title: 'Favourites' }, [], []]], {}, { title: 'Chat' }, [2])
+
+    expect(fold()).toBeNull()
+  })
 })

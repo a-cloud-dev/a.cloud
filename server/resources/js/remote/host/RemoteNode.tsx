@@ -3,7 +3,6 @@ import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
@@ -33,6 +32,7 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart } from './header.tsx'
+import { ColumnSection } from './listColumn.tsx'
 import { IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
@@ -123,9 +123,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <ColumnSection title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
-        </Section>
+        </ColumnSection>
       )
     case 'List':
       return (

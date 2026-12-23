@@ -10,6 +10,7 @@ import { PluginWindows } from '@/remote/host/windows'
 import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
 import { currentEntry, entryApp, pluginApp, useInstalledApps } from '@/apps/installed'
+import { Reader } from '@/remote/host/listColumn'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
@@ -48,7 +49,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         search={Search && path !== '/files/home' ? <Search /> : undefined}
         bottomItems={suiteBottom(path, t)}
       >
-        {children}
+        <Reader value={props.me?.id ?? 0}>{children}</Reader>
         {Extras ? <Extras /> : null}
         {page ? <PluginWindows key={page.id} plugin={page} /> : null}
       </Shell>
