@@ -1,4 +1,4 @@
-const TOASTER = '[data-sonner-toaster]'
+const TOASTER = '[data-sonner-toaster], [data-slot="notices"]'
 
 type Outside = { target: EventTarget | null; preventDefault: () => void }
 

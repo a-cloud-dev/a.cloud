@@ -2920,3 +2920,14 @@ tests = ["server/tests/component_http/store_file_actions.rs::a_person_renames_an
 [feature.ui]
 route = "/apps/{plugin}"
 control = "File actions"
+
+[[feature]]
+id = "plugins.pages.notice"
+area = "plugins"
+title = "A card above the page of an app for what asks for an answer, read out and moving nothing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice"
