@@ -80,9 +80,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'List':
       return (
-        <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children}>
-          {children}
-        </RemoteList>
+        <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
     case 'ListItem': {
       const source = node.props.file === undefined ? undefined : session.file(node.props.file)

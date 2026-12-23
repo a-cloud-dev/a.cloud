@@ -110,9 +110,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
         draggable: onMove !== undefined,
         tabIndex: onMove && !pressable ? 0 : undefined,
         onDragStart: (event) => {
-          event.dataTransfer.effectAllowed = 'move'
-          event.dataTransfer.setData('text/plain', title)
-          startListDrag(group, item)
+          startListDrag(event, group, item, title)
         },
         onDragEnd: () => {
           endListDrag()

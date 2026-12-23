@@ -17,6 +17,7 @@ export const enCore = {
   'plugin.table.range': '{from}–{to} of {total}',
   'plugin.table.previous': 'Previous page',
   'plugin.table.next': 'Next page',
+  'plugin.move.refused': 'That could not be moved.',
   'plugin.list.add': 'New entry',
   'plugin.list.empty': 'Drop rows here',
   'plugin.list.more': 'More for {title}',
