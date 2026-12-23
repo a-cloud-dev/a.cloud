@@ -6,6 +6,7 @@ import { useLauncher } from '@/apps/launcher'
 import { Shell } from '@/features/shell'
 import { useT } from '@/i18n'
 import type { PluginRef } from '@/remote/host/session'
+import { PluginWindows } from '@/remote/host/windows'
 import { PluginNav } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
 import { pluginApp } from '@/apps/installed'
@@ -45,6 +46,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
       >
         {children}
         {Extras ? <Extras /> : null}
+        {page ? <PluginWindows key={page.id} plugin={page} /> : null}
       </Shell>
     </>
   )

@@ -2835,3 +2835,57 @@ tests = ["server/resources/js/remote/host/boundary.dom.test.tsx::says so in its 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Load again"
+
+[[feature]]
+id = "plugins.pages.send-key"
+area = "plugins"
+title = "The command key with enter in a text does what the page of the app says, and breaks the page only without that"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/RichText/engine/pageKeys.dom.test.tsx::without a key of the page it breaks the page as before"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.pages.people"
+area = "plugins"
+title = "A field for people in a page of an app: one chip each, suggestions, several pasted at once, all by keyboard"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/people.dom.test.tsx::the suggestions are a list of the combobox, walked with the arrows and taken with enter",
+  "server/resources/js/remote/host/people.dom.test.tsx::several pasted addresses become one entry each",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PeopleField"
+
+[[feature]]
+id = "plugins.pages.dock"
+area = "plugins"
+title = "Windows for writing at the lower edge of a page of an app: several side by side, small, large and closed, without losing what is in them"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/windows.dom.test.tsx::a window keeps its text and cursor while another view is shown, and loses no message",
+  "server/resources/js/remote/host/windows.dom.test.tsx::leaving the app asks first when a window holds something unsaved",
+  "server/resources/js/remote/host/windows.dom.test.tsx::after the browser went back to another app, what was written is there on return",
+  "server/resources/js/remote/host/windows.dom.test.tsx::what one person wrote is never offered to another",
+  "server/resources/js/remote/host/dock.dom.test.tsx::made small it keeps what was typed, and the page hears the size",
+  "server/resources/js/remote/host/dock.dom.test.tsx::several stand side by side, each with its own size",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DockWindow"
+
+[[feature]]
+id = "plugins.pages.signs"
+area = "plugins"
+title = "Signs and capital letters as keys of a page of an app, on every keyboard layout and never while typing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not while typing and not the shell"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Hotkey"

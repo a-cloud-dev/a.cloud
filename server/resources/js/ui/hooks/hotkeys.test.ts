@@ -29,3 +29,22 @@ test('shortcuts read as symbols on a Mac and as words elsewhere', () => {
   expect(display('mod+k', false)).toBe('Ctrl+K')
   expect(display('g f', false)).toBe('G then F')
 })
+
+test('a capital letter and the small one are two keys', () => {
+  expect(matches('A', press('A', { shiftKey: true }))).toBe(true)
+  expect(matches('A', press('a'))).toBe(false)
+  expect(matches('a', press('A', { shiftKey: true }))).toBe(false)
+  expect(matches('a', press('A'))).toBe(true)
+  expect(display('A', false)).toBe('Shift+A')
+  expect(display('A', true)).toBe('⇧A')
+  expect(display('a', false)).toBe('A')
+})
+
+test.each(['#', '!', '*', '[', ']', '_'])('the sign %s is matched by what the layout types, however it is reached', (sign) => {
+  expect(matches(sign, press(sign))).toBe(true)
+  expect(matches(sign, press(sign, { shiftKey: true }))).toBe(true)
+  expect(matches(sign, press(sign, { altKey: true }))).toBe(true)
+  expect(matches(sign, press(sign, { altKey: true, ctrlKey: true }))).toBe(true)
+  expect(matches(sign, press(sign, { ctrlKey: true }))).toBe(false)
+  expect(matches(sign, press(sign, { metaKey: true }))).toBe(false)
+})
