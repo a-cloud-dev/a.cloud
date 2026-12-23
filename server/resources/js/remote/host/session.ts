@@ -13,6 +13,7 @@ import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { unsavedIn } from './kept.ts'
+import { fileAddress, targets } from './pageFiles.ts'
 
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
@@ -275,17 +276,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 }
 
-function targets(shown: Shown | null): string {
-  return Object.entries(shown?.files ?? {})
-    .map(([key, url]) => `${key} ${url.split('?')[0]}`)
-    .sort()
-    .join('\n')
-}
-
-export function fileAddress(files: Shown['files'], key: string | undefined): string | undefined {
-  const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
-  return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
-}
+export { fileAddress }
 
 export type Session = ReturnType<typeof createSession>
 
