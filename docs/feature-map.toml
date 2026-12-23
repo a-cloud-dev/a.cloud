@@ -1940,7 +1940,7 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-timeline"
 area = "plugins"
-title = "Pages of apps plan on a timeline: folding rows, bars moved and resized by pointer and keys, dependencies and releases"
+title = "Pages of apps plan on a timeline: folding and reorderable rows, bars moved and resized by pointer and keys, dependencies made and removed, releases and a scale switch"
 status = "done"
 endpoints = []
 tests = [
@@ -1951,6 +1951,11 @@ tests = [
   "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
   "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
   "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a press on a line picks it, and Delete removes it",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a row among its neighbours, into another and out",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row is dragged by its name to another place",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the scale is chosen where the page listens",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::releases stand in a line of their own under the dates",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
