@@ -67,6 +67,8 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 
 The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
 
+The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it.
+
 ### Assets
 
 Everything a surface loads is a file of `assets/`; `surface.assets` is the address of that folder.
