@@ -2705,3 +2705,36 @@ tests = ["server/resources/js/remote/host/cells.dom.test.tsx::shows the face, is
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Filter chip"
+
+[[feature]]
+id = "plugins.pages.outside"
+area = "plugins"
+title = "Mail addresses, phone numbers and web addresses in a page of an app open through the shell"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::is drawn on a property and on a cell of a table"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Link"
+
+[[feature]]
+id = "plugins.pages.copy"
+area = "plugins"
+title = "A value in a page of an app is copied with one press"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::on %s is put on the clipboard as it is"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Copy"
+
+[[feature]]
+id = "plugins.pages.picture"
+area = "plugins"
+title = "A face in a page of an app shows a picture, in three sizes"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows the picture the page named"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Avatar"

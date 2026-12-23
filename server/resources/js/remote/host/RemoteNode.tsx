@@ -2,14 +2,13 @@ import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
-import { Item } from '@/ui/List'
 import { ProgressBar } from '@/ui/ProgressBar'
 import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { footed } from './footed.tsx'
-import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
+import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
@@ -21,6 +20,9 @@ import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
+import { linkOf } from './linkOf.ts'
+import { CopyButton } from './copy.tsx'
+import { RemoteListItem } from './listItem.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
@@ -95,38 +97,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return (
         <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
-    case 'ListItem': {
-      const source = fileAddress(files, node.props.file)
-      const href = source ?? (node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined))
-      const onPress = press('press')
-      const pressable = href !== undefined || onPress !== undefined
-      const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-      const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
-      return (
-        <Item
-          itemKey={node.props.id}
-          name={node.props.title}
-          title={node.props.struck ? <Text struck>{node.props.title}</Text> : node.props.title}
-          description={node.props.description}
-          meta={node.props.meta}
-          leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
-          trailing={
-            marks || actions.kept ? (
-              <>
-                {marks ? <span data-ends className="contents">{marks}</span> : null}
-                {actions.kept}
-              </>
-            ) : undefined
-          }
-          actions={actions.revealed}
-          folded={actions.folded}
-          selected={node.props.selected}
-          href={href}
-          download={source !== undefined}
-          onClick={onPress}
-        />
-      )
-    }
+    case 'ListItem':
+      return <RemoteListItem session={session} id={id} node={node} files={files} />
     case 'Stack':
       return (
         <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
@@ -150,7 +122,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Icon':
       return <IconMark {...node.props} />
     case 'Avatar':
-      return <AvatarMark {...node.props} />
+      return <AvatarMark session={session} {...node.props} />
     case 'StatusChip':
       return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
     case 'Tag':
@@ -171,7 +143,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <Properties label={node.props.label}>{children}</Properties>
     case 'Property':
       return (
-        <Property label={node.props.label}>
+        <Property label={node.props.label} href={linkOf(session, node.props.to)} after={node.props.copy ? <CopyButton text={node.props.copy} /> : undefined}>
           <InProperty value>{children}</InProperty>
         </Property>
       )
