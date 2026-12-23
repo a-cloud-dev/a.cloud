@@ -30,6 +30,7 @@ mod guest;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
+mod invitations;
 mod lifetime;
 #[cfg(test)]
 mod lists;
