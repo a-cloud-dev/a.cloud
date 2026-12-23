@@ -1,4 +1,5 @@
 mod apitypes;
+mod app_logic;
 mod boundaries;
 mod comments;
 pub mod compat;
@@ -64,6 +65,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "radius",
         run: radius::run,
+    },
+    Check {
+        name: "app-logic",
+        run: app_logic::run,
     },
     Check {
         name: "feature-map",
