@@ -11,7 +11,7 @@ mod rules;
 mod store;
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
@@ -31,6 +31,7 @@ const CACHE_TTL: Duration = Duration::from_secs(2);
 
 struct Cache {
     loaded: Option<Instant>,
+    generation: u64,
     rules: Arc<Vec<Rule>>,
 }
 
@@ -65,6 +66,7 @@ impl Iam {
             audit,
             cache: Arc::new(Mutex::new(Cache {
                 loaded: None,
+                generation: 0,
                 rules: Arc::new(Vec::new()),
             })),
             counters: Arc::default(),
@@ -90,15 +92,23 @@ impl Iam {
             return Ok(rules);
         }
         self.counters.lookup();
+        let generation = self.kept().generation;
         let rules = Arc::new(self.load_rules().await?);
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
-        cache.rules = Arc::clone(&rules);
-        cache.loaded = Some(Instant::now());
+        let mut cache = self.kept();
+        if cache.generation == generation {
+            cache.rules = Arc::clone(&rules);
+            cache.loaded = Some(Instant::now());
+        }
+        drop(cache);
         Ok(rules)
     }
 
+    fn kept(&self) -> MutexGuard<'_, Cache> {
+        self.cache.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn fresh(&self) -> Option<Arc<Vec<Rule>>> {
-        let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        let cache = self.kept();
         cache
             .loaded
             .filter(|at| at.elapsed() < CACHE_TTL)
@@ -106,8 +116,9 @@ impl Iam {
     }
 
     pub(crate) fn invalidate(&self) {
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut cache = self.kept();
         cache.loaded = None;
+        cache.generation += 1;
     }
 
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {

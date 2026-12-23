@@ -2,7 +2,6 @@ pub mod access;
 pub mod agents;
 mod attempts;
 pub use attempts::address_key;
-mod auth_events;
 pub mod backup;
 mod batches;
 mod blobs;
@@ -24,6 +23,7 @@ pub mod jobs;
 pub mod locks;
 pub mod mail;
 pub mod net;
+mod node_events;
 pub mod notifications;
 mod passwords;
 mod pipeline;
@@ -175,7 +175,13 @@ impl Cloud {
         let iam = Iam::new(db.clone(), Audit::new(db.clone(), settings.clone()));
         let files = Files::new(db.clone(), Arc::clone(&blobs), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
-        auth_events::listen(db.clone(), users.clone());
+        node_events::listen(
+            db.clone(),
+            node_events::Kept {
+                users: users.clone(),
+                iam: iam.clone(),
+            },
+        );
         let identity = Identity::new(db.clone(), settings.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(

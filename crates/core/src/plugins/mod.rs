@@ -20,6 +20,7 @@ pub use components::{
     platform_event_sentence, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
+pub(crate) use rights::CHANNEL_RIGHTS;
 pub use rights::{Actor, PROVIDER_OFF, Rights, Settlement, Verdict, Who};
 
 #[derive(Clone)]

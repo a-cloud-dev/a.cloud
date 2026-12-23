@@ -3,16 +3,15 @@ use std::time::{Instant, SystemTime};
 
 use arc_swap::ArcSwapOption;
 use sqlx::PgPool;
-use sqlx::postgres::PgListener;
 use tokio::sync::oneshot;
 
 use crate::error::Result;
+use crate::events::NodeListener;
 use crate::transactions::begin;
 
 use super::snapshot::{Accounts, Snapshot};
-use super::{HEARTBEAT, LEASE, LEAVE, TRUSTED};
+use super::{CHANNEL_RIGHTS, HEARTBEAT, LEASE, LEAVE, TRUSTED};
 
-const CHANNEL: &str = "acloud_plugin_rights";
 const ANNOUNCE: &str = "WITH current AS (
         SELECT revision FROM plugin_rights_revision FOR SHARE
     ), announced AS (
@@ -79,8 +78,7 @@ impl Keeper {
     }
 
     async fn follow(&self) -> Result<()> {
-        let mut listener = PgListener::connect_with(&self.db).await?;
-        listener.listen(CHANNEL).await?;
+        let mut listener = NodeListener::connect(&self.db, &[CHANNEL_RIGHTS]).await?;
         loop {
             let changed = listener.try_recv();
             tokio::pin!(changed);

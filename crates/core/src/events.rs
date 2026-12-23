@@ -12,6 +12,9 @@ use crate::secret::random_token;
 use hub::Hub;
 
 mod hub;
+mod node_listener;
+
+pub(crate) use node_listener::NodeListener;
 
 pub const CHANNEL_PLUGINS_CHANGED: &str = "acloud_plugins_changed";
 pub const CHANNEL_ACCESS_CHANGED: &str = "acloud_access_changed";

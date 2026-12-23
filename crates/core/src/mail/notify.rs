@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use sqlx::postgres::PgListener;
 use sqlx::{PgConnection, PgPool};
 
 use super::NOTIFY_CHANNEL;
 use crate::Result;
+use crate::events::NodeListener;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MailChange {
@@ -40,13 +40,12 @@ pub(crate) async fn notify(
 }
 
 pub struct MailListener {
-    inner: PgListener,
+    inner: NodeListener,
 }
 
 impl MailListener {
     pub async fn connect(db: &PgPool) -> Result<Self> {
-        let mut inner = PgListener::connect_with(db).await?;
-        inner.listen(NOTIFY_CHANNEL).await?;
+        let inner = NodeListener::connect(db, &[NOTIFY_CHANNEL]).await?;
         Ok(Self { inner })
     }
 

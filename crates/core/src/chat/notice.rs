@@ -1,8 +1,8 @@
 use sqlx::PgConnection;
-use sqlx::postgres::PgListener;
 
 use super::Chat;
 use crate::Result;
+use crate::events::NodeListener;
 
 pub(crate) const CHANNEL: &str = "chat";
 
@@ -80,7 +80,7 @@ pub enum Wake {
 }
 
 pub struct Listener {
-    inner: PgListener,
+    inner: NodeListener,
 }
 
 impl Listener {
@@ -100,8 +100,7 @@ impl Listener {
 
 impl Chat {
     pub async fn listen(&self) -> Result<Listener> {
-        let mut inner = PgListener::connect_with(&self.db).await?;
-        inner.listen(CHANNEL).await?;
+        let inner = NodeListener::connect(&self.db, &[CHANNEL]).await?;
         Ok(Listener { inner })
     }
 }

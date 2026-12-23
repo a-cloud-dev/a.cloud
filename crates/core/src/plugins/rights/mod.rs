@@ -22,6 +22,7 @@ use lease::{Held, Keeper};
 pub use settle::Settlement;
 use snapshot::{Accounts, Snapshot};
 
+pub(crate) const CHANNEL_RIGHTS: &str = "acloud_plugin_rights";
 const LEASE: Duration = Duration::from_secs(4);
 const TRUSTED: Duration = Duration::from_secs(3);
 const HEARTBEAT: Duration = Duration::from_millis(500);

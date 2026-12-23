@@ -135,7 +135,7 @@ paths = [
 ]
 
 [chat]
-lines = 13647
+lines = 13646
 paths = [
   "crates/core/migrations/*_chat_*.sql",
   "crates/core/sql/port/chat_*",
@@ -149,7 +149,7 @@ paths = [
 ]
 
 [mail]
-lines = 19857
+lines = 19856
 paths = [
   "crates/api/src/mail*",
   "crates/core/migrations/*_mail*.sql",

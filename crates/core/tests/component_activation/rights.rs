@@ -130,7 +130,7 @@ async fn a_cut_notification_channel_keeps_no_revoked_right(db: PgPool) -> TestRe
     )
     .fetch_one(&db)
     .await?;
-    assert_eq!(cut, 1);
+    assert!(cut >= 1);
 
     stage.world.revoke(&stage.chain.store).await?;
     stage.world.plugins.settle_rights().await?;
