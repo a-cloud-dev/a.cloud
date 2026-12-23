@@ -57,7 +57,7 @@ const GRANTED: &str = "SELECT r.number, coalesce(r.owner_id = $5, false) AS is_o
     ARRAY(SELECT DISTINCT unnest(s.actions) FROM plugin_resource_shares s
           WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
             AND s.resource_id = r.resource_id
-            AND (s.user_id = $5
+            AND (s.everyone OR s.user_id = $5
                  OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $5))
     ) AS actions
 FROM plugin_resources r

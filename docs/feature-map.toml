@@ -2150,6 +2150,38 @@ route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
+id = "platform.savepoints"
+area = "platform"
+title = "A part of a plugin's transaction that failed can be undone while the rest of the request goes on"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/savepoints.rs::a_part_that_failed_is_undone_and_the_rest_is_kept",
+  "crates/platform/tests/suite/savepoints.rs::releasing_keeps_a_good_part_and_undoes_a_failed_one",
+  "crates/platform/tests/suite/savepoints.rs::savepoints_need_a_transaction_and_stop_at_sixteen",
+  "crates/platform/tests/suite/savepoints.rs::a_plugin_without_a_store_drops_what_it_did_after_the_savepoint",
+]
+[feature.ui]
+route = "/admin/store"
+control = "No control: part of every plugin transaction"
+
+[[feature]]
+id = "platform.share-with-everyone"
+area = "platform"
+title = "A thing can be shared with everyone, and search and notifications reach them"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/everyone.rs::a_resource_shared_with_everyone_is_held_by_every_enabled_person",
+  "crates/platform/tests/suite/everyone.rs::search_and_notices_reach_everyone_the_resource_is_shared_with",
+  "crates/platform/tests/suite/everyone.rs::only_who_may_share_gives_to_everyone_and_everyone_can_manage",
+  "crates/platform/tests/suite/everyone.rs::a_notice_to_everyone_stops_at_five_thousand_people",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that share with everyone"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"

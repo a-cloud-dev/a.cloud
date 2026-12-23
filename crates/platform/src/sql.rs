@@ -153,6 +153,9 @@ pub(crate) async fn transaction(
         ("begin", []) => session.begin().await,
         ("commit", []) => session.commit().await,
         ("rollback", []) => session.rollback().await,
+        ("savepoint", []) => session.savepoint().await,
+        ("release-savepoint", []) => session.release_savepoint().await,
+        ("rollback-to-savepoint", []) => session.rollback_to_savepoint().await,
         _ => return Err(malformed()),
     };
     outcome.map(|()| None).map_err(fault)

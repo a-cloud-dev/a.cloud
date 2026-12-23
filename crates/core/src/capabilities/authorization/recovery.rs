@@ -15,7 +15,7 @@ const IS_HELD: &str = "SELECT EXISTS (
     SELECT 1 FROM plugin_resource_shares s
     WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.kind = $3 AND s.resource_id = $4
       AND $5 = ANY(s.actions)
-      AND (EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.deleted_at IS NULL)
+      AND (s.everyone OR EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.deleted_at IS NULL)
            OR EXISTS (SELECT 1 FROM group_members m JOIN users u ON u.id = m.user_id
                       WHERE m.group_id = s.group_id AND u.deleted_at IS NULL)))";
 
@@ -59,7 +59,7 @@ async fn require_somebody_else(
     actor: i64,
     grantee: Grantee,
 ) -> Result<()> {
-    let (user, group) = grantee.columns();
+    let (user, group, _) = grantee.columns();
     let is_self: bool = sqlx::query_scalar(IS_SELF)
         .bind(actor)
         .bind(user)
@@ -90,7 +90,7 @@ async fn appoint(
     if !has_manager(&mut tx, &found.tenant, &found.resource).await? {
         return Err(refused("name an active account or a group with one"));
     }
-    let (user, group) = share.grantee.columns();
+    let (user, group, _) = share.grantee.columns();
     let details = json!({"tenant": found.tenant, "kind": found.resource.kind,
         "id": found.resource.id, "user": user, "group": group});
     record(

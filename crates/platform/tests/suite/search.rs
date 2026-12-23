@@ -13,14 +13,14 @@ fn now_micros() -> i64 {
     i64::try_from(now.as_micros()).unwrap()
 }
 
-async fn index(env: &Env) {
+pub(crate) async fn index(env: &Env) {
     env.capabilities
         .prepare_work(SCOPE, now_micros())
         .await
         .unwrap();
 }
 
-async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
+pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
     let request = Request {
         user,
         query: query.to_owned(),

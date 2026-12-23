@@ -19,6 +19,8 @@ mod directory;
 #[cfg(test)]
 mod drive;
 #[cfg(test)]
+mod everyone;
+#[cfg(test)]
 mod free;
 #[cfg(test)]
 mod guest;
@@ -48,6 +50,8 @@ mod recovery;
 mod roles;
 #[cfg(test)]
 mod rules;
+#[cfg(test)]
+mod savepoints;
 #[cfg(test)]
 mod search;
 #[cfg(test)]
