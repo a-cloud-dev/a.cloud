@@ -1,9 +1,8 @@
-import { use, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { DockWindow, type DockSize } from '@/ui/DockWindow'
 import { footFrom } from './footed.tsx'
-import { OpenedWith } from './shell.tsx'
 import type { Session } from './session.ts'
 
 type Props = { session: Session; node: Extract<TreeNode, { type: 'DockWindow' }>; children: ReactNode[] }
@@ -17,7 +16,6 @@ function useSize(asked: DockSize | undefined): [DockSize, (size: DockSize) => vo
 export function RemoteDockWindow({ session, node, children }: Props) {
   const t = useT()
   const [size, setSize] = useSize(node.props.size)
-  const openedWith = use(OpenedWith)
   const from = footFrom(session, node.children)
   const listens = (name: string) => node.events.includes(name)
   return (
@@ -30,7 +28,7 @@ export function RemoteDockWindow({ session, node, children }: Props) {
         if (listens('size')) void session.emit(node.id, 'size', next)
       }}
       onClose={listens('close') ? () => void session.emit(node.id, 'close', null) : undefined}
-      takesFocus={!openedWith.includes(node.id)}
+      takesFocus={session.sequence() > 0}
       footer={from < children.length ? children.slice(from) : undefined}
       texts={{ small: t('plugin.dock.small'), restore: t('plugin.dock.restore'), large: t('plugin.dock.large'), smaller: t('plugin.dock.smaller'), close: t('common.close') }}
     >

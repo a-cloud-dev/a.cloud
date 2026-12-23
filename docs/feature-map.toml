@@ -2780,6 +2780,8 @@ title = "Windows for writing at the lower edge of a page of an app: several side
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/js/remote/host/windows.dom.test.tsx::a window keeps its text and cursor while another view is shown, and loses no message",
+  "server/resources/js/remote/host/windows.dom.test.tsx::leaving the app asks first when a window holds something unsaved",
   "server/resources/js/remote/host/dock.dom.test.tsx::made small it keeps what was typed, and the page hears the size",
   "server/resources/js/remote/host/dock.dom.test.tsx::several stand side by side, each with its own size",
 ]

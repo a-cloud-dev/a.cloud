@@ -13,6 +13,7 @@ afterEach(() => {
 
 const page = (children: number[]): WireNode => [1, 'Page', { title: 'x', fill: true }, [], children]
 const opener: WireNode = [2, 'Button', {}, ['press'], ['Compose']]
+const windowed = (...children: number[]): WireNode => [900, 'Windows', {}, [], children]
 const dock = (id: number, title: string, children: number[], size?: string): WireNode => [id, 'DockWindow', { title, ...(size && { size }) }, ['close', 'size'], children]
 const subject: WireNode = [10, 'TextField', { label: 'Subject', value: '' }, [], []]
 const send: WireNode = [11, 'Button', {}, ['press'], ['Send']]
@@ -23,12 +24,13 @@ const field = () => document.querySelector<HTMLInputElement>('[data-slot="dock-w
 const body = () => field()?.closest<HTMLElement>('[data-slot="dock-body"]')
 const escape = (on: Element | null) => act(async () => void on?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
 
-const open = () => draw([page([2, 3]), opener, dock(3, 'New message', [10, 11]), subject, send], {}, {})
+const open = () => draw([page([2]), opener, windowed(3), dock(3, 'New message', [10, 11]), subject, send], {}, {})
 
 async function opened() {
-  const view = await draw([page([2]), opener], {}, {})
+  const view = await draw([page([2]), opener, windowed()], {}, {})
   view.container.querySelector('button')?.focus()
-  await view.update(page([2, 3]), dock(3, 'New message', [10, 11]), subject, send)
+  await click(view.container.querySelector('button'))
+  await view.update(windowed(3), dock(3, 'New message', [10, 11]), subject, send)
   await act(() => new Promise<void>((resolve) => later(resolve, 20)))
   return view
 }
@@ -89,7 +91,7 @@ describe('a docked window of a page', () => {
   })
 
   test('several stand side by side, each with its own size', async () => {
-    await draw([page([3, 4]), dock(3, 'First', []), dock(4, 'Second', [], 'small')], {}, {})
+    await draw([page([]), windowed(3, 4), dock(3, 'First', []), dock(4, 'Second', [], 'small')], {}, {})
 
     expect(document.querySelectorAll('[data-slot="dock"]')).toHaveLength(1)
     expect(windows().map((window) => [window.getAttribute('aria-label'), window.dataset.size])).toEqual([
@@ -101,7 +103,7 @@ describe('a docked window of a page', () => {
   test('one that is opened takes the focus to its first field and gives it back when it goes', async () => {
     const view = await opened()
     expect(document.activeElement).toBe(field())
-    await view.update(page([2]))
+    await view.update(windowed())
 
     expect(document.activeElement?.textContent).toBe('Compose')
   })

@@ -6,6 +6,7 @@ import { later } from '@/ui/timers'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createMoves } from './moves.ts'
 import { createSession, type Session } from './session.ts'
+import { DockedWindows } from './windows.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -19,7 +20,8 @@ export const cleanup = () => {
 }
 
 export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object) {
-  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], [2]], ...wires], roots: [1] }, () => true)
+  const roots = [1, ...wires.filter(([, type]) => type === 'Windows').map(([id]) => id)]
+  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], [2]], ...wires], roots }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
   const real = createSession(plugin)
@@ -45,14 +47,21 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   const container = globalThis.document.createElement('div')
   globalThis.document.body.append(container)
   const root = createRoot(container)
-  await act(async () => root.render(<RemoteNode session={session} id={page ? 1 : 2} />))
+  await act(async () =>
+    root.render(
+      <>
+        <RemoteNode session={session} id={page ? 1 : 2} />
+        <DockedWindows session={session} />
+      </>,
+    ),
+  )
   unmount = () => {
     act(() => root.unmount())
     container.remove()
   }
   const update = (...wires: WireNode[]) =>
     act(() => {
-      tree = applyCommit(tree, { nodes: wires, roots: [1] }, () => true)
+      tree = applyCommit(tree, { nodes: wires, roots }, () => true)
       listeners.forEach((listener) => listener())
     })
   const setVisiting = (next: boolean) => {

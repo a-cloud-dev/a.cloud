@@ -84,6 +84,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           {children}
         </SidePanelPart>
       )
+    case 'Windows':
+      return null
     case 'DockWindow':
       return (
         <RemoteDockWindow session={session} node={node}>
