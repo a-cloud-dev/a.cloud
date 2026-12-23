@@ -12,14 +12,14 @@ WITH held AS MATERIALIZED (
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.number = ANY($3)
 )
-SELECT e.id FROM held h
-JOIN plugin_search_entries e
-    ON e.tenant = h.tenant AND e.plugin_id = h.plugin_id
-    AND e.about -> 0 ->> 'kind' = h.kind AND e.about -> 0 ->> 'id' = h.resource_id
+SELECT e.id FROM plugin_search_entries e
+CROSS JOIN LATERAL jsonb_array_elements(e.about) AS wanted
+LEFT JOIN held h
+    ON h.tenant = e.tenant AND h.plugin_id = e.plugin_id
+    AND h.kind = wanted ->> 'kind' AND h.resource_id = wanted ->> 'id'
 WHERE e.plugin_id IN (SELECT m.plugin_id FROM plugin_component_live_members m
       JOIN plugin_component_scopes c
           ON c.scope = m.scope AND c.active_generation = m.generation)
-  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(e.about) AS wanted
-      WHERE NOT EXISTS (SELECT 1 FROM held x
-          WHERE x.tenant = e.tenant AND x.plugin_id = e.plugin_id
-            AND x.kind = wanted ->> 'kind' AND x.resource_id = wanted ->> 'id'))
+  AND ($4::text IS NULL OR (e.tenant = $4 AND e.plugin_id = $5))
+GROUP BY e.id
+HAVING bool_and(h.resource_id IS NOT NULL)

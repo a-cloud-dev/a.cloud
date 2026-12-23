@@ -20,6 +20,7 @@ mod directory;
 mod drive;
 #[cfg(test)]
 mod everyone;
+mod finding;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
