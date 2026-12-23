@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LinkIcon } from 'lucide-react'
 import type { RichTextImage } from '../document/images'
+import type { AppBlock } from '../plugins/appBlocks'
 import type { DocNode } from '../model/wire'
 import { Frame } from '../../Box'
 import { Button } from '../../Button'
@@ -33,17 +34,18 @@ type Props = {
   media?: (src: string) => string
   titles?: { toc: string; plainCode: string }
   images?: readonly RichTextImage[]
+  blocks?: readonly AppBlock[]
 }
 
-type Drawn = Pick<Props, 'media' | 'titles' | 'images'>
+type Drawn = Pick<Props, 'media' | 'titles' | 'images' | 'blocks'>
 
 function isBlank(doc: DocNode): boolean {
   const text = (node: DocNode): string => (node.text ?? '') + (node.content ?? []).map(text).join('')
   return text(doc).trim() === ''
 }
 
-function drawnBy({ media, titles, images = [] }: Drawn) {
-  return { media, titles, images: () => images }
+function drawnBy({ media, titles, images = [], blocks = [] }: Drawn) {
+  return { media, titles, images: () => images, blocks: () => blocks }
 }
 
 function Surface({ engine }: { engine: TextEngine }) {
@@ -55,13 +57,13 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
   const empty = value === null || isBlank(value)
   if (empty) {
     return readOnly ? null : (
-      <RowButton onClick={onEdit} className="cursor-text px-3 py-2 text-sm text-muted-foreground">
+      <RowButton onClick={onEdit} className="min-h-16 cursor-text items-start rounded-md border border-input bg-background px-3 py-2 text-base text-subtle hover:bg-background">
         {labels.placeholder}
       </RowButton>
     )
   }
   return (
-    <div onClick={readOnly ? undefined : onEdit} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
+    <div onClick={readOnly ? undefined : (event) => (event.target instanceof Element && event.target.closest('a') ? undefined : onEdit())} className={cn('-mx-3 rounded-md px-3 py-1', readOnly ? 'cursor-default' : 'cursor-text hover:bg-accent')}>
       <Surface engine={engine} />
     </div>
   )
@@ -102,7 +104,10 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
       className="relative bg-background"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) onDone()
-        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void save()
+        if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault()
+          void save()
+        }
       }}
     >
       <CompactToolbar engine={engine} labels={labels} onLink={() => (engine.getToolbar().link === null ? setLinking(true) : link(null))} />
@@ -120,8 +125,8 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
   )
 }
 
-export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images }: Props) {
-  const drawn = { media, titles, images }
+export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images, blocks }: Props) {
+  const drawn = { media, titles, images, blocks }
   const [state, setState] = useState({ editing: false, round: 0 })
   useWhenChanged(autoFocus, (on) => {
     if (on) setState((before) => (before.editing ? before : { ...before, editing: true }))

@@ -11,7 +11,7 @@ import { Node } from './Node'
 import { HEIGHT, snap, WIDTH, type Draft, type GraphProps, type Linking, type Picked, type Place, type View } from './types'
 import { useGraphGestures } from './useGraphGestures'
 import { pickedFrom, useGraphKeys } from './useGraphKeys'
-import { fitted, inGraph, revealed, zoomed } from './view'
+import { fitted, tallness, inGraph, revealed, zoomed } from './view'
 
 const NARROW = 600
 const FACTOR = 1.25
@@ -70,7 +70,8 @@ export function Graph({ label, nodes, edges, empty, texts, onMove, onConnect, on
         role="group"
         aria-label={label}
         tabIndex={0}
-        className="relative h-[60vh] max-h-[640px] min-h-80 cursor-grab touch-none overflow-hidden rounded-md border border-border bg-background outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        className="relative cursor-grab touch-none overflow-hidden rounded-md border border-border bg-background outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        style={{ height: tallness(places.values()) }}
         onPointerDown={(event) => gestures.down(event, null, 'pan')}
         onPointerMove={gestures.move}
         onPointerUp={gestures.up}

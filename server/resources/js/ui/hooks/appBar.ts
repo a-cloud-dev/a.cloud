@@ -3,9 +3,9 @@ import type { LucideIcon } from '../Icon'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean }
 
-const EMPTY: Bar = { primary: null, settings: null }
+const EMPTY: Bar = { primary: null, settings: null, filled: false }
 let bar: Bar = EMPTY
 const listeners = new Set<() => void>()
 
@@ -51,6 +51,14 @@ export function useAppSettings(settings: (() => void) | null): void {
     publish({ settings: () => ref.current?.() })
     return () => publish({ settings: null })
   }, [active])
+}
+
+export function useAppFilled(filled: boolean): void {
+  useEffect(() => {
+    if (!filled) return
+    publish({ filled: true })
+    return () => publish({ filled: false })
+  }, [filled])
 }
 
 export function useAppBar(): Bar {

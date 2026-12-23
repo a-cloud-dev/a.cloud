@@ -1,9 +1,13 @@
+mod feed;
+mod rooms;
+
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Following, LiveChange, LiveSubject, now_millis};
+use acloud_core::secret::random_token;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
 use axum::http::HeaderMap;
@@ -14,7 +18,10 @@ use laravel::prelude::*;
 use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
-use tokio::time::{Instant, sleep, timeout_at};
+use tokio::time::{Instant, interval, sleep, sleep_until};
+
+use self::feed::Feed;
+use self::rooms::{Line, Rooms};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::caller;
@@ -28,11 +35,15 @@ use crate::support::plugin_page::Watched;
 const LINK_MINUTES: i32 = 60;
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
 const GATHERING: Duration = Duration::from_millis(200);
+const SWEEP: Duration = Duration::from_secs(1);
+const SETTLING: Duration = Duration::from_millis(100);
+const STREAM_NAME: usize = 24;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Watching {
     url: String,
     key: String,
+    watches: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -55,9 +66,6 @@ pub(super) async fn address(
     let Identity::User(viewer) = &caller.identity else {
         return Ok(None);
     };
-    if watched.is_empty() {
-        return Ok(None);
-    }
     laravel::resolve::<Cloud>()
         .await?
         .plugin_changes
@@ -73,11 +81,23 @@ pub(super) async fn address(
     Ok(Some(Watching {
         url: path_of(&signed)?,
         key: blake3::hash(&encode(&about.watched)?).to_hex().to_string(),
+        watches: !about.watched.is_empty(),
     }))
 }
 
 fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
     serde_json::to_vec(value).map_err(|error| Failure::from(laravel::Error::new(500, error)))
+}
+
+async fn until(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => sleep_until(deadline).await,
+        None => std::future::pending().await,
+    }
+}
+
+fn gathering(found: &BTreeSet<usize>) -> Option<Instant> {
+    (!found.is_empty()).then(|| Instant::now() + GATHERING)
 }
 
 struct Watch {
@@ -118,17 +138,33 @@ pub(crate) async fn stream(
         plugin,
         caller,
     };
+    let notices = cloud.live_rooms.follow().await?;
+    let rights = cloud.live_rooms.follow_rights().await?;
     let runtime = ComponentRuntime::clone(&runtime);
+    let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
-        watch.run(&runtime, &sender).await;
+        let mut rooms = Rooms::new(random_token(STREAM_NAME));
+        watch
+            .run(
+                (&cloud, &runtime),
+                (&mut rooms, Feed { notices, rights }),
+                &sender,
+            )
+            .await;
+        rooms.end(&cloud).await;
         Ok(())
     })
     .without_end_event())
 }
 
 impl Watch {
-    async fn run(mut self, runtime: &ComponentRuntime, sender: &Sender) {
-        let hello = Event::new("hello", "").id(now_millis().to_string());
+    async fn run(
+        mut self,
+        (cloud, runtime): (&Cloud, &ComponentRuntime),
+        (rooms, mut feed): (&mut Rooms, Feed),
+        sender: &Sender,
+    ) {
+        let hello = Event::new("hello", rooms.stream.clone()).id(now_millis().to_string());
         if sender.send(hello).await.is_err() {
             return;
         }
@@ -137,19 +173,45 @@ impl Watch {
         } else {
             self.matching(&self.following.missed)
         };
-        let ends = Instant::now() + STREAM_LIFETIME;
-        let mut changed = first;
+        if !first.is_empty() && !self.report(runtime, &first, sender).await {
+            return;
+        }
+        let line = Line {
+            plugin: &self.plugin.clone(),
+            caller: &self.caller.clone(),
+            rooms: &cloud.live_rooms,
+            runtime,
+            sender,
+        };
+        self.follow(&line, rooms, &mut feed).await;
+    }
+
+    async fn follow(&mut self, line: &Line<'_>, rooms: &mut Rooms, feed: &mut Feed) {
+        let ends = sleep(STREAM_LIFETIME);
+        tokio::pin!(ends);
+        let mut sweeps = interval(SWEEP);
+        let mut found = BTreeSet::new();
+        let mut gathered: Option<Instant> = None;
         loop {
-            if !changed.is_empty() && !self.report(runtime, &changed, sender).await {
-                return;
-            }
-            let next = tokio::select! {
-                () = sender.closed() => return,
-                next = timeout_at(ends, self.changed()) => next,
+            let goes_on = tokio::select! {
+                () = line.sender.closed() => false,
+                () = &mut ends => false,
+                change = self.following.changes.recv() => {
+                    let is_open = self.take(change, &mut found);
+                    gathered = gathered.or_else(|| gathering(&found));
+                    is_open
+                }
+                () = until(gathered) => {
+                    self.gather(&mut found);
+                    gathered = None;
+                    let changed = std::mem::take(&mut found);
+                    self.report(line.runtime, &changed, line.sender).await
+                }
+                heard = feed.next(rooms.asked()) => rooms.take_in(line, heard).await,
+                _ = sweeps.tick() => rooms.sweep(line).await,
             };
-            match next {
-                Ok(Some(found)) => changed = found,
-                Ok(None) | Err(_) => return,
+            if !goes_on {
+                return;
             }
         }
     }
@@ -158,18 +220,17 @@ impl Watch {
         (0..self.watched.len()).collect()
     }
 
-    async fn changed(&mut self) -> Option<BTreeSet<usize>> {
-        let mut found = BTreeSet::new();
-        while found.is_empty() {
-            found = match self.following.changes.recv().await {
-                Ok(Some(change)) => self.matching(&[change]),
-                Ok(None) | Err(RecvError::Lagged(_)) => self.every(),
-                Err(RecvError::Closed) => return None,
-            };
+    fn take(
+        &self,
+        change: std::result::Result<Option<Arc<LiveChange>>, RecvError>,
+        found: &mut BTreeSet<usize>,
+    ) -> bool {
+        match change {
+            Ok(Some(change)) => found.extend(self.matching(&[change])),
+            Ok(None) | Err(RecvError::Lagged(_)) => found.extend(self.every()),
+            Err(RecvError::Closed) => return false,
         }
-        sleep(GATHERING).await;
-        self.gather(&mut found);
-        Some(found)
+        true
     }
 
     fn gather(&mut self, found: &mut BTreeSet<usize>) {

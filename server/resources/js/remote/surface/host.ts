@@ -2,7 +2,10 @@ import type { Json } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import { MESSAGES_PER_SECOND, SURFACE_CALLS_AT_ONCE } from '../limits.ts'
 import type { SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
+import type { RoomMessage } from '@/http/liveRooms'
 import { frameMessage, type FrameMessage, type SurfaceStart } from './protocol.ts'
+
+export type LiveOp = Extract<FrameMessage, { t: 'live' }>['op']
 
 export type SurfaceHandlers = {
   send: (type: string, data: Json) => void
@@ -10,6 +13,7 @@ export type SurfaceHandlers = {
   read: (name: string) => Promise<ArrayBuffer>
   upload: (name: string, blob: Blob) => Promise<string>
   painted: () => void
+  live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
 }
 
@@ -66,6 +70,10 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return answer(message.id, () => handlers.read(message.name))
       case 'upload':
         return answer(message.id, () => handlers.upload(message.name, message.blob))
+      case 'live':
+        return answer(message.id, () =>
+          handlers.live(message.op, message.kind, message.room, message.data, (heard) => post({ t: 'live', kind: message.kind, room: message.room, message: heard })),
+        )
       case 'painted':
         return handlers.painted()
       case 'error':

@@ -13,6 +13,10 @@ describe('the line of a dependency', () => {
     expect(pathOf(route([100, 18], [200, 54], []))).toBe('M100,18H109V54H200')
   })
 
+  test('steps down once between two bars that stand close', () => {
+    expect(pathOf(route([100, 18], [112, 54], []))).toBe('M100,18H106V54H112')
+  })
+
   test('goes past a bar between the two rows', () => {
     const points = route([100, 18], [300, 90], [{ row: 1, from: 90, to: 200 }])
 

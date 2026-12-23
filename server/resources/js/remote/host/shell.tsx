@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Head, router } from '@inertiajs/react'
 import { PlusIcon, XIcon } from 'lucide-react'
@@ -9,8 +9,10 @@ import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useBackCloses } from '@/ui/hooks/useBackCloses'
+import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
-import { useMediaQuery } from '@/ui/hooks/useMediaQuery'
+import { TABLET_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
@@ -20,35 +22,37 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
+import { NamedByFrame } from './named.ts'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
 
-const NARROW_QUERY = '(max-width: 767px)'
-const PANEL = { default: 480, min: 320, max: 720 }
+const OpenedWith = createContext<ReadonlyArray<number | string>>([])
+const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
-  const t = useT()
-  const from = t('plugin.from', { name: session.plugin.name })
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
   useAppSettings(settings === null ? null : () => router.visit(settings))
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
   const header = of('AppHeader')
   const panels = of('SidePanel')
+  const openedWith = useAtFirstDraw(node.children)
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
   const body = (
-    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
       {rest}
     </div>
   )
   return (
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
+      <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
         <div className="min-h-0 min-w-0 flex-1">
           {header.length === 0 ? (
-            <Page title={node.props.title} lead={node.props.lead ? `${from}. ${node.props.lead}` : from}>
+            <Page title={node.props.title} actions={<From name={session.plugin.name} />}>
+              {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
               {body}
             </Page>
           ) : (
@@ -60,19 +64,25 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
         </div>
         {panels}
       </div>
+      </OpenedWith>
     </>
   )
 }
 
-export function HeaderPart({ session, node, children }: Shell<'AppHeader'>) {
+export function From({ name }: { name: string }) {
   const t = useT()
+  if (use(NamedByFrame)) return null
+  return <span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name })}</span>
+}
+
+export function HeaderPart({ session, node, children }: Shell<'AppHeader'>) {
   const { title, colour } = node.props
   return (
     <AppHeader
       title={title}
       sticky
       leading={colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : undefined}
-      actions={<span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name: session.plugin.name })}</span>}
+      actions={<From name={session.plugin.name} />}
     >
       {children}
     </AppHeader>
@@ -137,22 +147,27 @@ export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
 
 export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
   const t = useT()
-  const narrow = useMediaQuery(NARROW_QUERY)
+  const narrow = useMediaQuery(TABLET_QUERY)
   const { label } = node.props
   const close = node.events.includes('close') ? () => void session.emit(node.id, 'close', null) : undefined
+  const openedWith = use(OpenedWith)
+  const unasked = useUnasked(narrow && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
+  useBackCloses(narrow && !unasked && close !== undefined, () => close?.())
+  if (unasked) return null
   const content = (
-    <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">
-      <p className="mb-1 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</p>
-      <div className="flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
-        {close ? <IconButton small icon={XIcon} label={t('common.close')} onClick={close} /> : null}
-      </div>
-    </div>
+    <>
+      <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
+        <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
+        <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
+        {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
+      </header>
+      <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>
+    </>
   )
   if (narrow) {
     return (
       <Sheet open onOpenChange={(open) => (open ? undefined : close?.())}>
-        <SheetContent side="right" aria-describedby={undefined} className="w-full max-w-full bg-background">
+        <SheetContent side="right" aria-describedby={undefined} className="w-full max-w-full bg-background sm:w-md">
           <SheetTitle className="sr-only">{label}</SheetTitle>
           {content}
         </SheetContent>

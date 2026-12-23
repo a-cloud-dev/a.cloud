@@ -1,8 +1,8 @@
 import type { EditorState } from 'prosemirror-state'
 
-export type Trigger = { char: '/' | '@' | '#'; query: string }
+export type Trigger = { char: '/' | '@' | '#' | '[['; query: string }
 
-const PATTERN = /(?:^|\s)([/@#])([\p{L}\p{N}._-]{0,30})$/u
+const PATTERN = /(?:^|\s)(\[\[|[/@#])([\p{L}\p{N}._-]{0,30})$/u
 
 export function triggerOf(state: EditorState): Trigger | null {
   const { $from, empty } = state.selection
@@ -11,7 +11,7 @@ export function triggerOf(state: EditorState): Trigger | null {
   const match = PATTERN.exec(before)
   if (!match) return null
   const char = match[1]
-  if (char !== '/' && char !== '@' && char !== '#') return null
+  if (char !== '/' && char !== '@' && char !== '#' && char !== '[[') return null
   return { char, query: match[2] ?? '' }
 }
 

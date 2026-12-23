@@ -8,10 +8,12 @@ import { FieldLabels } from '@/ui/fieldLabels'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { notifyError } from '@/ui/hooks/snackbar'
+import { failedVisit } from '@/http/failedVisit'
+import { watchBack } from '@/ui/hooks/useBackCloses'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
-  return <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword') }}>{children}</FieldLabels>
+  return <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword'), check: (reason, limit) => t(`field.invalid.${reason}`, { limit: limit ?? '' }) }}>{children}</FieldLabels>
 }
 
 let current = ''
@@ -22,9 +24,11 @@ router.on('navigate', (event) => {
 })
 
 router.on('httpException', (event) => {
+  const failed = failedVisit(event.detail.response.status, event.detail.response.headers)
+  if (failed === 'page') return
   event.preventDefault()
   if (current === 'Error') return
-  notifyError(tNow(event.detail.response.status === 403 ? 'error.forbidden' : 'error.generic'))
+  notifyError(tNow(failed === 'forbidden' ? 'error.forbidden' : 'error.generic'))
 })
 
 router.on('before', (event) => {
@@ -36,6 +40,7 @@ router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
+watchBack()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,

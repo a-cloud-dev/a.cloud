@@ -1,4 +1,4 @@
-use crate::acloud::platform::files;
+use crate::acloud::platform::files::{self, Keep};
 use crate::failed;
 use crate::services::{last, remember, shown_blob};
 
@@ -52,7 +52,10 @@ pub(crate) fn drive(step: &[&str]) -> Option<Result<String, String>> {
         ["file-create", folder, name] => files::create(folder, name, &last())
             .map(|entry| shown(&entry))
             .map_err(errors!(files)),
-        ["file-replace", id, version] => files::replace(id, &last(), version)
+        ["file-replace", id, version] => files::replace(id, &last(), version, Keep::Version)
+            .map(|entry| shown(&entry))
+            .map_err(errors!(files)),
+        ["file-autosave", id, version] => files::replace(id, &last(), version, Keep::Running)
             .map(|entry| shown(&entry))
             .map_err(errors!(files)),
         ["file-granted"] => files::granted(None, 50).map(grants).map_err(errors!(files)),

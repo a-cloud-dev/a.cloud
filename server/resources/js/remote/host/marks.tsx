@@ -58,13 +58,13 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   )
 }
 
-export function MarkView({ session, mark, links, truncate = false }: { session: Session; mark: Mark; links: boolean; truncate?: boolean }): ReactNode {
+export function MarkView({ session, mark, links, truncate = false, cell = false }: { session: Session; mark: Mark; links: boolean; truncate?: boolean; cell?: boolean }): ReactNode {
   switch (mark.kind) {
     case 'text':
       return linked(
         session,
         mark.to,
-        <Text size="small" tone={mark.tone} struck={mark.struck} truncate={truncate}>
+        <Text size={cell ? 'normal' : 'small'} tone={mark.tone} struck={mark.struck} truncate={truncate}>
           {mark.text}
         </Text>,
         links,
@@ -79,7 +79,7 @@ export function MarkView({ session, mark, links, truncate = false }: { session: 
       return linked(
         session,
         mark.to,
-        <Tag signal={mark.signal} strong={mark.strong} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
+        <Tag signal={mark.signal} strong={mark.strong} filled={mark.filled} icon={mark.icon ? <Icon icon={PLUGIN_ICON_GLYPHS[mark.icon]} size={12} /> : undefined}>
           {mark.label}
         </Tag>,
         links,
@@ -103,11 +103,11 @@ export function MarkView({ session, mark, links, truncate = false }: { session: 
   }
 }
 
-export function Marks({ session, marks, links, truncate }: { session: Session; marks: readonly Mark[]; links: boolean; truncate?: boolean }) {
+export function Marks({ session, marks, links, truncate, cell }: { session: Session; marks: readonly Mark[]; links: boolean; truncate?: boolean; cell?: boolean }) {
   return (
     <Row gap={2}>
       {marks.map((mark, index) => (
-        <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} />
+        <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} />
       ))}
     </Row>
   )

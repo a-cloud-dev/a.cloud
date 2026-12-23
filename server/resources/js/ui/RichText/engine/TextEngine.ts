@@ -62,7 +62,7 @@ export class TextEngine {
 
   private plugins(): Plugin[] {
     const own = this.options.plugins ?? []
-    return [...own, history(), typingRules(), ...editingKeymaps(), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
+    return [...own, history(), typingRules(), ...editingKeymaps(this.options.compact), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
   }
 
   get resolver(): StyleResolver {

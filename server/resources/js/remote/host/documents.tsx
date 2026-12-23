@@ -73,8 +73,8 @@ export function movedBranches(nodes: Branch[], move: Move): Branch[] {
 export function RemoteTree({ session, id, props, events }: Bound<'Tree'>) {
   const t = useT()
   const [open, toggle] = useOpenBranches(`plugin:${session.plugin.id}:tree:${props.label}`)
-  useWhenChanged(wayTo(props.nodes, props.current).join('\n'), (way) => {
-    for (const branch of branches(way)) toggle(branch, true)
+  useWhenChanged([props.current ?? '', ...wayTo(props.nodes, props.current)].join('\n'), (shown) => {
+    for (const branch of branches(shown).filter((entry) => entry !== props.current)) toggle(branch, true)
   })
   const listens = (name: string) => events.includes(name)
   const order = () => {

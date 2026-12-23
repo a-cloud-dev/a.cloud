@@ -45,11 +45,46 @@ describe('the title of a document', () => {
     expect(document.activeElement).toBe(container.querySelector('input'))
   })
 
+  test('mod+enter saves it and is left to the page', async () => {
+    const { container, sent } = await draw([one('TitleField', { label: 'Page title', value: 'Roadmap' }, ['commit'])])
+    const field = container.querySelector('textarea')
+    const reached = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+    document.addEventListener('keydown', reached)
+    await act(async () => {
+      field?.focus()
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, 'Plans')
+      field?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true })))
+    document.removeEventListener('keydown', reached)
+
+    expect([sent, reached.mock.results.map((result) => result.value)]).toEqual([[['commit', 'Plans']], [false]])
+  })
+
   test('is read in the same letters', async () => {
     const { container } = await draw([one('TitleField', { label: 'Page title', value: 'Roadmap', readOnly: true })])
     const title = container.querySelector('h2')
 
     expect([title?.textContent, title?.className.includes('text-2xl')]).toEqual(['Roadmap', true])
+  })
+})
+
+describe('a form', () => {
+  const form: WireNode[] = [
+    [2, 'Form', { label: 'Request' }, ['submit'], [3]],
+    [3, 'TextField', { label: 'Notes', value: '', multiline: true }, ['change'], []],
+  ]
+
+  test('is sent with mod+enter from a text of several lines, and plain enter stays a new line', async () => {
+    const { container, sent } = await draw(form)
+    const field = container.querySelector('textarea')
+
+    await key(field, 'Enter')
+    expect(sent).toEqual([])
+    await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })))
+
+    expect(sent.at(-1)?.[0]).toBe('submit')
   })
 })
 
@@ -76,6 +111,35 @@ describe('a tree of pages', () => {
       ['open', 'notes'],
       ['move', { key: 'notes', parent: null, before: 'home' }],
     ])
+  })
+})
+
+describe('the page that is open', () => {
+  const at = (current: string): WireNode => [2, 'Tree', { label: 'Pages', nodes: [...pages, { key: 'log', parent: 'home', title: 'Log' }], current }, [], []]
+
+  test('its way opens every time the current page changes, also after it was closed', async () => {
+    const { update } = await draw([at('plan')])
+    await click(item('Home')?.querySelector('button[aria-label="Collapse"]'))
+    expect(item('Log')).toBeNull()
+
+    await update(at('log'))
+
+    expect(item('Log')?.getAttribute('aria-current')).toBe('page')
+  })
+
+  test('comes into view in the side column, and leaves a page where it is', async () => {
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const column = document.createElement('aside')
+    document.body.append(column)
+    const { container, update } = await draw([at('notes')])
+    expect(seen).not.toHaveBeenCalled()
+    column.append(container)
+
+    await update(at('plan'))
+
+    expect(seen.mock.contexts).toEqual([item('Plan')])
+    seen.mockRestore()
+    column.remove()
   })
 })
 

@@ -26,7 +26,7 @@ async function tick(container: HTMLElement) {
 
 describe('a board of a plugin page', () => {
   test('with a listener for entries a line under the column sends the title', async () => {
-    const view = await draw([[2, 'Board', { label: 'Work', columns, cards: [] }, ['add', 'quickAdd'], []]])
+    const view = await draw([[2, 'Board', { label: 'Work', columns, cards: [] }, ['add', 'quickadd'], []]])
     const line = view.container.querySelector<HTMLInputElement>('input[aria-label="Add to To Do"]')
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
     await act(async () => {
@@ -35,7 +35,7 @@ describe('a board of a plugin page', () => {
     })
     await act(async () => line?.form?.requestSubmit())
 
-    expect(view.sent).toEqual([['quickAdd', { column: 'todo', title: 'Login' }]])
+    expect(view.sent).toEqual([['quickadd', { column: 'todo', title: 'Login' }]])
   })
 
   test('without it there is the button only', async () => {

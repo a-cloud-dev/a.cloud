@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react'
-import { MoreVerticalIcon } from 'lucide-react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
 import { copyLink } from '@/ui/hooks/clipboard'
-import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { Menu, type MenuEntry } from '@/ui/Menu'
@@ -51,9 +49,10 @@ export function RemoteEmpty({ props, children }: { props: PropsOf<'Empty'>; chil
   return <Empty title={props.title} body={props.body} icon={props.icon && PLUGIN_ICON_GLYPHS[props.icon]} action={children.length > 0 ? children : undefined} />
 }
 
-export function RemoteToast({ session, message }: { session: Session; message: string }) {
-  const { name, id } = session.plugin
-  useLoadOnChange(message, () => notify(`${name}: ${message}`, { id: `plugin:${id}` }))
+export function RemoteToast({ session, id, props, events }: { session: Session; id: number; props: PropsOf<'Toast'>; events: readonly string[] }) {
+  const { name, id: plugin } = session.plugin
+  const action = props.action && events.includes('action') ? { label: props.action, run: () => void session.emit(id, 'action', null) } : undefined
+  useLoadOnChange(props.message, () => notify(`${name}: ${props.message}`, { id: `plugin:${plugin}`, action }))
   return null
 }
 
@@ -74,26 +73,18 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
   )
 }
 
-type RowActions = { session: Session; id: number; title: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
+type RowActions = { session: Session; id: number; label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
 
-function FoldedActions({ title, actions, listens, onSelect, children }: { title: string; actions: PluginAction[]; listens: boolean; onSelect: (id: string) => void; children: ReactNode }) {
-  const t = useT()
-  if (!useIsPhone()) return children
-  const entries = actions.map<MenuEntry>((action) => ({ id: action.id, label: action.label, icon: PLUGIN_ICON_GLYPHS[action.icon], danger: action.danger, disabled: action.disabled || !listens, onSelect: () => onSelect(action.id) }))
-  return <Menu align="end" trigger={<IconButton small tip={false} icon={MoreVerticalIcon} label={t('plugin.row.actions', { title })} />} entries={entries} />
-}
-
-export function rowActions({ session, id, title, actions, events }: RowActions) {
-  const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => void session.emit(id, 'action', action.id)} />
+export function rowActions({ session, id, label, actions, events }: RowActions) {
+  const listens = events.includes('action')
+  const send = (action: string) => void session.emit(id, 'action', action)
+  const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
   const kept = actions.filter((action) => action.pressed)
   const revealed = actions.filter((action) => !action.pressed)
-  const folded =
-    revealed.length > 1 ? (
-      <FoldedActions title={title} actions={revealed} listens={events.includes('action')} onSelect={(action) => void session.emit(id, 'action', action)}>
-        {revealed.map(button)}
-      </FoldedActions>
-    ) : (
-      revealed.map(button)
-    )
-  return { kept: kept.length > 0 ? kept.map(button) : undefined, revealed: revealed.length > 0 ? folded : undefined }
+  const entries = revealed.map<MenuEntry>((action) => ({ id: action.id, label: action.label, icon: PLUGIN_ICON_GLYPHS[action.icon], danger: action.danger, disabled: action.disabled || !listens, onSelect: () => send(action.id) }))
+  return {
+    kept: kept.length > 0 ? kept.map(button) : undefined,
+    revealed: revealed.length > 0 ? revealed.map(button) : undefined,
+    folded: revealed.length > 1 ? { label, entries } : undefined,
+  }
 }

@@ -49,6 +49,7 @@ dependencies = [
  "ipnet",
  "jsonwebtoken",
  "laravel-rust",
+ "laravel-rust-http",
  "mimalloc",
  "p256",
  "percent-encoding",
@@ -108,6 +109,7 @@ dependencies = [
  "ipnet",
  "mail-builder 2.0.1",
  "mail-parser 1.0.6",
+ "mailcraft-html",
  "mime_guess",
  "rand 0.9.5",
  "rustix",
@@ -5152,6 +5154,29 @@ dependencies = [
  "tokio",
  "tokio-rustls",
 ]
+
+[[package]]
+name = "mailcraft-html"
+version = "0.18.0"
+source = "git+https://github.com/UCSLabs/mailcraft?rev=b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761#b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761"
+dependencies = [
+ "mailcraft-link",
+ "mailcraft-names",
+ "serde",
+]
+
+[[package]]
+name = "mailcraft-link"
+version = "0.18.0"
+source = "git+https://github.com/UCSLabs/mailcraft?rev=b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761#b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761"
+dependencies = [
+ "mailcraft-names",
+]
+
+[[package]]
+name = "mailcraft-names"
+version = "0.18.0"
+source = "git+https://github.com/UCSLabs/mailcraft?rev=b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761#b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761"
 
 [[package]]
 name = "matchers"

@@ -1891,6 +1891,20 @@ tests = [
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
   "server/resources/js/remote/host/lists.dom.test.tsx::offers the other lists in the menu of a row, for a phone",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a new row on Enter and stays for the next one",
+  "server/resources/js/ui/DropArea.dom.test.tsx::say what dropping does while they hover",
+  "server/resources/js/ui/DropArea.dom.test.tsx::are uploaded and handed on together",
+  "server/resources/js/ui/DropArea.dom.test.tsx::that fail or are not taken stay listed with the reason",
+  "server/resources/js/ui/Banner.dom.test.tsx::the picture is moved with the arrow keys and kept on saving",
+  "server/resources/js/ui/Banner.dom.test.tsx::cancelling leaves the picture where it was",
+  "server/resources/js/ui/SortableTree.dom.test.tsx::a row held by a finger moves to where the finger lets go",
+  "server/resources/js/ui/SortableTree.dom.test.tsx::a finger that moves on at once scrolls and takes nothing along",
+  "server/resources/js/remote/host/lists.dom.test.tsx::draws its line on the row the pointer has just entered",
+  "server/resources/js/remote/host/lists.dom.test.tsx::lands where it is dropped, not where the pointer was before",
+  "server/resources/js/remote/host/lists.dom.test.tsx::dims what is being dragged until it is let go",
+  "server/resources/js/remote/host/rows.dom.test.tsx::a row that can be moved has one menu with its actions and its moves",
+  "server/resources/js/remote/host/facts.dom.test.tsx::stand in one line with its buttons",
+  "server/resources/js/remote/host/named.dom.test.tsx::is left to the top bar on the plugin its own page",
+  "server/resources/js/remote/host/commands.dom.test.tsx::the window opens with its search field ready and narrows the commands",
   "server/resources/js/remote/host/documents.dom.test.tsx::sends what was chosen for which entry",
   "server/resources/js/remote/host/reading.dom.test.tsx::draws every part, with the listeners %j",
   "server/resources/js/remote/host/reading.dom.test.tsx::shows pictures in panels and tables, with the listeners %j",
@@ -1991,7 +2005,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
 [feature.ui]
@@ -2148,6 +2162,10 @@ tests = [
   "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
   "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
   "crates/platform/tests/suite/collections.rs::an_invitation_is_answered_and_the_organiser_sees_it",
+  "crates/platform/tests/suite/invitations.rs::a_guest_chosen_by_id_is_invited_and_the_organizer_sees_the_answer",
+  "crates/platform/tests/suite/invitations.rs::addresses_name_only_people_who_can_be_invited",
+  "crates/platform/tests/suite/invitations.rs::my_addresses_are_the_user_name_and_the_mail_address",
+  "crates/dav/tests/dav/caldav_scheduling.rs::people_named_by_the_server_are_invited_and_phones_read_the_answer",
   "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
   "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
   "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
@@ -2168,6 +2186,7 @@ tests = [
   "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
   "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
   "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+  "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -2260,6 +2279,81 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "platform.mail"
+area = "platform"
+title = "A plugin works with the mail of the signed in person: threads, drafts, sending, rules"
+status = "done"
+endpoints = []
+tests = [
+  "crates/mail/tests/outbox.rs::a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy",
+  "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
+  "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
+  "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
+  "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
+  "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.mail-html"
+area = "platform"
+title = "Formatted mail is shown safely, pictures from the web only when allowed, and replies quote the original"
+status = "done"
+endpoints = ["GET /plugin-mail/{plugin}/{message}", "POST /plugin-mail/{plugin}/{message}/pictures", "GET /plugin-mail/{plugin}/{message}/pictures/{index}", "GET /plugin-mail/{plugin}/{message}/parts/{index}"]
+tests = [
+  "crates/core/src/capabilities/mail/display_tests.rs::scripts_handlers_and_script_addresses_leave_only_their_words",
+  "crates/core/src/capabilities/mail/display_tests.rs::tables_nested_a_thousand_deep_and_ten_megabytes_stay_bounded",
+  "crates/core/src/capabilities/mail/written_tests.rs::a_reply_quotes_the_original_without_its_scripts",
+  "crates/core/tests/mail/mail_pictures.rs::pictures_from_the_web_stay_off_until_the_person_allows_them",
+  "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
+  "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
+  "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
+  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.chat"
+area = "platform"
+title = "A plugin works with the Matrix rooms of the signed in person: list, read, search, send, react, manage, files"
+status = "done"
+endpoints = []
+tests = [
+  "crates/matrix/tests/matrix_it/port.rs::a_room_reservation_left_by_a_crash_is_taken_over_after_a_minute",
+  "crates/matrix/tests/matrix_it/port.rs::mentions_and_invitations_name_each_person_and_refuse_a_stranger",
+  "crates/platform/tests/suite/chat.rs::a_room_is_listed_opened_read_searched_marked_and_reported_as_changed",
+  "crates/platform/tests/suite/chat.rs::a_room_of_others_stays_closed_and_writing_needs_the_chat_server",
+  "crates/matrix/tests/matrix_it/port.rs::messages_are_sent_once_edited_answered_reacted_to_and_redacted",
+  "crates/matrix/tests/matrix_it/port.rs::rooms_are_made_once_managed_and_closed_to_others",
+  "crates/matrix/tests/matrix_it/port.rs::a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.calls"
+area = "platform"
+title = "A plugin sees who is in a call of the person's rooms and hands out a one time ticket to join"
+status = "done"
+endpoints = ["POST /calls"]
+tests = [
+  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join",
+  "server/tests/matrix_rtc.rs::a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
 
 [[feature]]
 id = "plugins.secrets"
@@ -2384,6 +2478,7 @@ tests = [
   "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_changes_nothing_in_the_store",
   "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_has_no_effect_elsewhere",
   "crates/platform/tests/suite/outbound.rs::a_call_that_only_reads_may_still_fetch",
+  "crates/platform/src/reading/tests.rs::every_platform_function_is_named_as_reading_or_changing",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -2405,3 +2500,124 @@ tests = [
 [feature.ui]
 route = "/account/agents"
 control = "Apps it may use: May read, May also change"
+
+[[feature]]
+id = "plugins.files.autosave"
+area = "plugins"
+title = "Autosaves of an app replace one running version of the person, so versions stay readable"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_version_and_a_kept_version_stays"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.live-rooms"
+area = "plugins"
+title = "People work on one document of a plugin at once: ordered changes, presence, access checked live"
+status = "done"
+endpoints = [
+  "POST /apps/{plugin}/live/{kind}/{id}/join",
+  "POST /apps/{plugin}/live/{kind}/{id}/ops",
+  "POST /apps/{plugin}/live/{kind}/{id}/presence",
+  "POST /apps/{plugin}/live/{kind}/{id}/signal",
+  "POST /apps/{plugin}/live/{kind}/{id}/snapshot",
+  "POST /apps/{plugin}/live/{kind}/{id}/leave",
+]
+tests = [
+  "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
+  "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
+  "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
+  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.pages.dialog-and-properties"
+area = "plugins"
+title = "Dialogs and forms of an app have their buttons at the right and say their app in the title line, and properties stay one line each on a phone"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/elements.dom.test.tsx::stand together at the right, after the fields",
+  "server/resources/js/ui/kit/Properties.dom.test.tsx::a property keeps name and value in one line on a phone, and every value starts at the same place",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialogs and properties"
+
+[[feature]]
+id = "plugins.pages.daily"
+area = "plugins"
+title = "Apps have a time of day, an entry line below a table, a toast with an action, filled tags and even leading marks; tree names use the whole row; a side panel on a phone opens by a tap and closes with back"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/elements.dom.test.tsx::that is there when the page is opened is closed unless the address asked for it",
+  "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back closes what was opened over the page and keeps the router out of it",
+  "server/resources/js/ui/hooks/useEvenLeads.dom.test.tsx::the leading marks of one list take the width of the widest, so titles start on one line",
+  "server/resources/js/ui/tree/TreeItem.dom.test.tsx::a name uses the whole row, the buttons take room only when the row is used, and a cut name is told in full",
+  "server/resources/js/ui/fittingColumns.test.ts::give way from the end while the table has no room for them",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Elements of an app page"
+
+[[feature]]
+id = "plugins.pages.blocks"
+area = "plugins"
+title = "An app offers its own blocks in the slash menu of a text, the text keeps their key and the cloud draws links or an included text"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/plugins/appBlocks.dom.test.tsx::shows what the app says about its key, and keeps only the key",
+  "server/resources/js/ui/RichText/plugins/appBlocks.dom.test.tsx::includes a text for reading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Slash menu"
+
+[[feature]]
+id = "plugins.pages.languages"
+area = "plugins"
+title = "The name of an app and its side bar entries may be told in English and German, and a person sees theirs"
+status = "done"
+endpoints = []
+tests = [
+  "crates/plugins/src/package/component_admission/page.rs::names_may_be_told_in_two_languages_with_english_required",
+  "server/src/support/plugin_page.rs::the_language_is_the_chosen_one_and_else_the_one_of_the_browser",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Side bar"
+
+[[feature]]
+id = "files.open-with"
+area = "files"
+title = "Open a file in an app, choosing among several, with a default per person and for everyone; the app gets that one file"
+status = "done"
+endpoints = ["POST /files/{id}/open", "PUT /account/openers", "PUT /admin/apps/{id}/opens"]
+tests = ["server/tests/component_http/store_open.rs::opening_gives_the_app_that_one_file_and_only_to_who_may_see_it", "server/tests/component_http/store_open.rs::the_default_is_the_persons_then_the_administrators_and_a_switched_off_app_is_gone", "crates/platform/tests/suite/watch.rs::a_file_given_by_opening_is_dropped_after_90_days_and_a_chosen_one_stays"]
+[feature.ui]
+route = "/files"
+control = "Double click and Open with in the file menu"
+
+[[feature]]
+id = "files.new-from-app"
+area = "files"
+title = "New menu makes a file from an app's template in the open folder and opens it"
+status = "done"
+endpoints = ["POST /files/{id}/new"]
+tests = ["server/tests/component_http/store_open.rs::a_new_file_comes_from_the_template_and_only_into_a_folder_of_ones_own"]
+[feature.ui]
+route = "/files"
+control = "New menu"

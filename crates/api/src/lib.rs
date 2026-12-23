@@ -4,6 +4,7 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
+mod calls;
 mod components;
 mod deletion;
 mod error;
@@ -13,9 +14,12 @@ mod home;
 mod iam;
 mod identity;
 mod instance;
+mod live;
 mod mail;
 mod mail_admin;
+mod mail_view;
 mod notifications;
+mod opening;
 mod plugins;
 mod preferences;
 mod search;
@@ -55,6 +59,7 @@ pub use ai::{
     AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
     AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
+pub use calls::{CallJoin, CallTicket, export_call_types};
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
@@ -93,14 +98,24 @@ pub use instance::{
     NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
     export_instance_types,
 };
+pub use live::{
+    LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,
+    LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
+    LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest, export_live_types,
+};
 pub use mail::{
     CreateMailDomainRequest, MailDnsCheckView, MailDnsRecordView, MailDomainSetup, MailDomainView,
     MailRecordState, UpdateMailDomainRequest, export_mail_types,
 };
 pub use mail_admin::*;
+pub use mail_view::{MailPictureConsent, PluginMail, export_mail_view_types};
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
+};
+pub use opening::{
+    AdminOpenerRequest, AdminOpenerView, NewFileRequest, OpenFileRequest, OpenerApp, OpenerCreate,
+    OpenerDefaultRequest, Openers, export_opening_types,
 };
 pub use plugins::{
     ChooseFileRequest, CreateRegistryRequest, GivenFileView, PluginRegistryView, PluginStoreView,

@@ -7,6 +7,8 @@ mod blobs;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod chat;
+#[cfg(test)]
 mod collections;
 #[cfg(test)]
 mod collections_measure;
@@ -20,6 +22,7 @@ mod directory;
 mod drive;
 #[cfg(test)]
 mod everyone;
+#[cfg(test)]
 mod finding;
 #[cfg(test)]
 mod free;
@@ -27,6 +30,8 @@ mod free;
 mod guest;
 #[cfg(test)]
 mod harness;
+#[cfg(test)]
+mod invitations;
 #[cfg(test)]
 mod lifetime;
 #[cfg(test)]
@@ -36,16 +41,20 @@ mod live;
 #[cfg(test)]
 mod lost;
 #[cfg(test)]
+mod mail;
+#[cfg(test)]
 mod manifest;
 #[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;
+#[cfg(test)]
 mod mine;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
 mod outbound;
+mod pictures;
 #[cfg(test)]
 mod reading;
 mod recovery;

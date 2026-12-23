@@ -2,12 +2,13 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages, plugin_realm,
-    plugin_surface, plugin_watch,
+    file_opening, plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_live, plugin_mail,
+    plugin_pages, plugin_realm, plugin_surface, plugin_watch,
 };
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_UPLOAD_MEGABYTES: usize = 64;
+const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
 pub fn stateless(route: &mut Router) {
     route.get(
@@ -24,10 +25,37 @@ pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);
 }
 
+fn mail(route: &mut Router) {
+    let throttle = || Throttle::per_minute(600).bucket("plugin-page");
+    route.get("/plugin-mail/{plugin}/{message}", plugin_mail::show);
+    route
+        .post(
+            "/plugin-mail/{plugin}/{message}/pictures",
+            plugin_mail::allow,
+        )
+        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+    let fetches = || Throttle::per_minute(600).bucket("mail-pictures");
+    route
+        .get(
+            "/plugin-mail/{plugin}/{message}/pictures/{index}",
+            plugin_mail::picture,
+        )
+        .middleware(fetches());
+    route
+        .get(
+            "/plugin-mail/{plugin}/{message}/parts/{index}",
+            plugin_mail::part,
+        )
+        .middleware(fetches());
+}
+
 fn pages(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/apps/{plugin}/bundle/{file}", plugin_realm::bundle);
     route.get("/apps/{plugin}/logo/{sha256}", plugin_pages::logo);
+    route.post("/files/{id}/open", file_opening::open);
+    route.post("/files/{id}/new", file_opening::create);
+    route.put("/account/openers", file_opening::choose_default);
     route.get("/account/app-files", plugin_choices::index);
     route.delete(
         "/account/app-files/{plugin}/{node}",
@@ -65,6 +93,7 @@ fn pages(route: &mut Router) {
             Timeout::none(),
             Throttle::per_minute(120).bucket("plugin-watch"),
         ));
+    rooms(route);
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
@@ -73,8 +102,45 @@ fn pages(route: &mut Router) {
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
 }
 
+fn rooms(route: &mut Router) {
+    let limits = || {
+        (
+            LimitBody::megabytes(MAX_SNAPSHOT_MEGABYTES),
+            Throttle::per_minute(1800).bucket("plugin-live"),
+        )
+    };
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/join", plugin_live::join)
+        .middleware(limits());
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/ops", plugin_live::ops)
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/presence",
+            plugin_live::presence,
+        )
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/signal",
+            plugin_live::signal,
+        )
+        .middleware(limits());
+    route
+        .post(
+            "/apps/{plugin}/live/{kind}/{id}/snapshot",
+            plugin_live::snapshot,
+        )
+        .middleware(limits());
+    route
+        .post("/apps/{plugin}/live/{kind}/{id}/leave", plugin_live::leave)
+        .middleware(limits());
+}
+
 pub fn authenticated(route: &mut Router) {
     pages(route);
+    mail(route);
 
     let throttle = || Throttle::per_minute(600).bucket("plugin-api");
     route

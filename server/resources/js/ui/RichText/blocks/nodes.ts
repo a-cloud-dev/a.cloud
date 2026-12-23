@@ -63,6 +63,14 @@ export function richNodes(context: RichContext): Record<string, NodeSpec> {
       attrs: { id: { default: null }, items: { default: [] } },
       toDOM: (node) => tocDom(context.tocTitle, readItems(node.attrs.items)),
     },
+    appBlock: {
+      group: 'block',
+      atom: true,
+      selectable: true,
+      attrs: { id: { default: null }, key: { default: '' } },
+      parseDOM: [{ tag: 'div[data-app-block]', getAttrs: (dom) => ({ key: dom.getAttribute('data-app-block') ?? '' }) }],
+      toDOM: (node) => ['div', { class: styles.childList, contenteditable: 'false', 'data-app-block': String(node.attrs.key) }],
+    },
     childList: {
       group: 'block',
       atom: true,

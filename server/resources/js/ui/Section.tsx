@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { ExpandButton } from './StateButtons'
 import { cn } from './shadcn/utils'
 
-type Props = { title: string; hint?: string; actions?: ReactNode; children: ReactNode; framed?: boolean; collapsible?: boolean; divided?: boolean; className?: string }
+type Props = { title: string; hint?: string; facts?: ReactNode; actions?: ReactNode; children: ReactNode; framed?: boolean; collapsible?: boolean; divided?: boolean; className?: string }
 
-export function Section({ title, hint, actions, children, framed = false, collapsible = false, divided = false, className }: Props) {
+export function Section({ title, hint, facts, actions, children, framed = false, collapsible = false, divided = false, className }: Props) {
   const [open, setOpen] = useState(true)
   return (
     <section data-slot="section" aria-label={title} className={cn('grid min-w-0 content-start gap-2', framed && 'gap-3 rounded-md border border-border bg-card p-4', divided && 'gap-1 not-last:mb-6', className)}>
@@ -14,7 +14,12 @@ export function Section({ title, hint, actions, children, framed = false, collap
           <h2 className={cn('truncate text-sm', divided ? 'font-medium text-muted-foreground' : 'font-semibold')}>{title}</h2>
           {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
         </div>
-        {actions && open ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+        {(facts || actions) && open ? (
+          <div data-slot="section-beside" className="flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {facts}
+            {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+          </div>
+        ) : null}
       </header>
       {open ? children : null}
     </section>

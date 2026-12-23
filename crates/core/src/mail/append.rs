@@ -128,6 +128,30 @@ impl Mail {
         raw: Bytes,
         options: AppendOptions,
     ) -> Result<Appended> {
+        self.place(user_id, mailbox_id, raw, (options, None))
+            .await?
+            .ok_or(Error::Changed)
+    }
+
+    pub async fn append_once(
+        &self,
+        user_id: i64,
+        mailbox_id: i64,
+        raw: Bytes,
+        (options, key): (AppendOptions, &str),
+    ) -> Result<()> {
+        self.place(user_id, mailbox_id, raw, (options, Some(key)))
+            .await?;
+        Ok(())
+    }
+
+    async fn place(
+        &self,
+        user_id: i64,
+        mailbox_id: i64,
+        raw: Bytes,
+        (options, delivery_key): (AppendOptions, Option<&str>),
+    ) -> Result<Option<Appended>> {
         let flags = options.flags.normalized()?;
         let prepared = self.prepare(&raw).await?;
         let usage = self.files_usage(user_id).await?;
@@ -141,12 +165,12 @@ impl Mail {
             mailbox,
             flags: &flags,
             internal_date,
-            delivery_key: None,
+            delivery_key,
         };
-        let appended = insert_and_place(&mut tx, &placement, &prepared)
-            .await?
-            .ok_or(Error::Changed)?;
-        tx.commit().await?;
+        let appended = insert_and_place(&mut tx, &placement, &prepared).await?;
+        if appended.is_some() {
+            tx.commit().await?;
+        }
         Ok(appended)
     }
 }

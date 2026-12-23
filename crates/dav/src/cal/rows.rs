@@ -98,7 +98,7 @@ impl CollectionRow<'_> {
                     display_name,
                     ..
                 } => (
-                    format!("principal:principals/users/{username}"),
+                    acloud_core::calendar::address_of(username),
                     display_name.clone(),
                 ),
                 Grantee::Group { name, .. } => {

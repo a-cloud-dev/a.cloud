@@ -5,7 +5,7 @@ mod inbox;
 mod notify;
 mod prepare;
 
-pub use address::{key_of, keys_of_user};
+pub use address::{key_of, keys_of_user, of_user, of_username};
 pub use inbox::Message;
 
 #[derive(Clone, Debug)]

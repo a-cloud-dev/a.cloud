@@ -54,3 +54,22 @@ pub struct PeersSection {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub listens: Vec<String>,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpensSection {
+    pub extensions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub types: Vec<String>,
+    pub path: String,
+    #[serde(default)]
+    pub write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CreatesSection {
+    pub extension: String,
+    pub template: String,
+    pub names: BTreeMap<String, String>,
+}

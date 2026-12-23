@@ -9,6 +9,7 @@ type Props = {
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  note?: string
   closeLabel?: string
   children?: ReactNode
   actions?: ReactNode
@@ -18,7 +19,7 @@ type Props = {
   focusFirstField?: boolean
 }
 
-export function Dialog({ open, onOpenChange, title, description, closeLabel, children, actions, secondary, width, fullOnPhone, focusFirstField = true }: Props) {
+export function Dialog({ open, onOpenChange, title, description, note, closeLabel, children, actions, secondary, width, fullOnPhone, focusFirstField = true }: Props) {
   const full = useIsPhone() && fullOnPhone === true
   const focus = useReturnFocus()
   return (
@@ -33,7 +34,10 @@ export function Dialog({ open, onOpenChange, title, description, closeLabel, chi
         }}
         onCloseAutoFocus={focus.restore} {...(description ? {} : { 'aria-describedby': undefined })}>
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <div className="flex items-baseline gap-3">
+            <DialogTitle className="min-w-0 flex-1">{title}</DialogTitle>
+            {note ? <span className="shrink-0 text-xs text-subtle">{note}</span> : null}
+          </div>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
         </DialogHeader>
         {children ? <div className="min-w-0">{children}</div> : null}

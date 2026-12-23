@@ -80,6 +80,14 @@ function insertAtom(name: 'toc' | 'childList'): Command {
   }
 }
 
+export function insertAppBlock(key: string): Command {
+  return (state, dispatch, view) => {
+    const type = node(state.schema, 'appBlock')
+    if (!type) return false
+    return insertTop([type.create({ key })], 'after')(state, dispatch, view)
+  }
+}
+
 export const insertToc = (): Command => insertAtom('toc')
 export const insertChildList = (): Command => insertAtom('childList')
 

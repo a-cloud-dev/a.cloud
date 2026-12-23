@@ -2,6 +2,7 @@ mod account_data;
 mod append;
 mod backup_keys;
 mod bell;
+mod calls;
 mod cross_signing;
 mod device_lists;
 mod devices;
@@ -36,12 +37,14 @@ pub use append::{
     check_event_size,
 };
 pub use backup_keys::{BackupKey, BackupStatus, BackupVersion};
+pub use calls::CallSeat;
 pub use cross_signing::KeySignature;
 pub use devices::{Device, DeviceAuth, NewDevice};
 pub use event::{Membership, StoredEvent};
 pub use keys::{ClaimedKey, DeviceKeys, FallbackKey, OneTimeKey};
 pub use media::Media;
 pub use notice::{Listener, Notice, Wake};
+pub(crate) use people::localpart;
 pub use push::{NewPusher, PushRule, Pusher};
 pub use push_queue::PushJob;
 pub use read::{ChangedRoom, Direction, RoomListItem, Timeline, View};

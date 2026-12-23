@@ -1,17 +1,19 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
+use acloud_core::capabilities::{
+    CallBlobs, Capabilities, Invocation, PlatformTransaction, sql::SqlHost,
+};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
 use crate::{
     access,
     blobs::Blobs,
-    collections,
+    calls, chat, collections,
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, notifications, reading, scheduling, search, secrets, sql, unavailable, work,
+    live, mail, notifications, reading, scheduling, search, secrets, sql, unavailable, work,
 };
 
 struct Ready {
@@ -55,9 +57,26 @@ impl Session {
     }
 }
 
-fn name_of(interface: &str) -> &str {
+pub(crate) fn name_of(interface: &str) -> &str {
     let bare = interface.split('@').next().unwrap_or(interface);
     bare.rsplit('/').next().unwrap_or(bare)
+}
+
+async fn messaging(
+    name: &str,
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    call: &mut CallBlobs,
+    (function, args): (&str, &[Val]),
+) -> Result<Option<Val>, Fault> {
+    match name {
+        "calls" => calls::call(capabilities, invocation, function, args).await,
+        "chat" => chat::call(capabilities, invocation, call, function, args).await,
+        "mail" => mail::call(capabilities, invocation, call, function, args).await,
+        "mail-submission" => mail::submission(capabilities, invocation, call, function, args).await,
+        "mail-delivery" => mail::delivery(capabilities, invocation, function, args).await,
+        _ => Err(malformed()),
+    }
 }
 
 #[async_trait]
@@ -109,6 +128,10 @@ impl PlatformSession for Session {
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
+            name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
+                let call = self.blobs.of_call();
+                messaging(name, capabilities, invocation, call, (function, args)).await
+            }
             "blobs" => {
                 let transaction = &mut ready.transaction;
                 self.blobs

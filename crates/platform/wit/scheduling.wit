@@ -32,5 +32,7 @@ interface scheduling {
 
     respond: func(key: object-key, response: response) -> result<applied, error>;
     invitations: func(limit: u32) -> result<list<invitation>, error>;
+    addresses: func(people: list<string>) -> result<list<string>, error>;
+    my-addresses: func() -> result<list<string>, error>;
     free-busy: func(people: list<string>, start: s64, end: s64) -> result<list<person-busy>, error>;
 }

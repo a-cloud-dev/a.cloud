@@ -75,9 +75,15 @@ pub fn logo_address(plugin: &str, sha256: &str) -> String {
 }
 
 impl PluginRef {
-    pub fn new(id: &str, page: ComponentPageRef, logo: Option<String>) -> Result<Self> {
-        let manifest = serde_json::from_value(page.manifest)
-            .map_err(|error| Failure::from(laravel::Error::new(500, error)))?;
+    pub fn new(
+        id: &str,
+        page: ComponentPageRef,
+        logo: Option<String>,
+        language: &str,
+    ) -> Result<Self> {
+        let manifest = serde_json::from_value::<PageManifest>(page.manifest)
+            .map_err(|error| Failure::from(laravel::Error::new(500, error)))?
+            .in_language(language);
         Ok(Self {
             id: id.to_owned(),
             manifest,
@@ -89,14 +95,33 @@ impl PluginRef {
     }
 }
 
-pub fn app(page: LivePage) -> Option<InstalledApp> {
-    let manifest: PageManifest = serde_json::from_value(page.manifest).ok()?;
+pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
+    let chosen = cookies
+        .into_iter()
+        .flat_map(|all| all.split(';'))
+        .find_map(|one| {
+            one.trim()
+                .strip_prefix("acloud.locale=")
+                .filter(|value| matches!(*value, "en" | "de"))
+        });
+    let preferred = chosen.or(accepted).unwrap_or_default();
+    if preferred.to_ascii_lowercase().starts_with("de") {
+        "de"
+    } else {
+        "en"
+    }
+}
+
+pub fn app(page: LivePage, language: &str) -> Option<InstalledApp> {
+    let manifest = serde_json::from_value::<PageManifest>(page.manifest)
+        .ok()?
+        .in_language(language);
     let logo = page
         .logo_digest
         .map(|digest| logo_address(&page.plugin, &digest));
     Some(InstalledApp {
         id: page.plugin,
-        name: manifest.name,
+        name: manifest.name.into(),
         logo,
     })
 }
@@ -122,6 +147,18 @@ pub fn address(plugin: &str, path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_language_is_the_chosen_one_and_else_the_one_of_the_browser() {
+        for (cookies, accepted, expected) in [
+            (Some("a=1; acloud.locale=de"), Some("en-US"), "de"),
+            (Some("acloud.locale=en"), Some("de-DE"), "en"),
+            (Some("acloud.locale=fr"), Some("de-CH,de;q=0.9"), "de"),
+            (None, None, "en"),
+        ] {
+            assert_eq!(language(cookies, accepted), expected);
+        }
+    }
 
     #[test]
     fn a_redirect_stays_inside_the_plugin() {

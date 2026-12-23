@@ -18,7 +18,10 @@ const INSERT: &str = "INSERT INTO plugin_blobs
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
-const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint FROM plugin_blobs
+const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint
+    + (SELECT coalesce(sum(bytes), 0)::bigint FROM plugin_live_documents
+       WHERE plugin_id = $1 AND tenant = $2)
+    FROM plugin_blobs
     WHERE plugin_id = $1 AND tenant = $2 AND is_kept AND id <> $3";
 const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs WHERE id = ANY($1) AND NOT is_kept";
 const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND created_at < $1";
@@ -156,7 +159,40 @@ impl Capabilities {
         }
     }
 
-    fn blobs(&self) -> CapabilityResult<&Blobs> {
+    pub(super) async fn blob_bytes(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+    ) -> CapabilityResult<Vec<u8>> {
+        let found = self.find_blob(invocation, id, call).await?;
+        let stream = self
+            .blobs()?
+            .read(&found.blob, 0, u64::MAX)
+            .await
+            .map_err(broken)?;
+        let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;
+        Ok(chunks.concat())
+    }
+
+    pub(super) async fn blob_file(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+        most: i64,
+    ) -> CapabilityResult<(String, String, Vec<u8>)> {
+        let found = self.find_blob(invocation, id, call).await?;
+        if found.size > most {
+            return Err(CapabilityError::Limit(format!(
+                "a file has at most {most} bytes here"
+            )));
+        }
+        let bytes = self.blob_bytes(invocation, id, call).await?;
+        Ok((found.name, found.media_type, bytes))
+    }
+
+    pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
         self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
     }
 

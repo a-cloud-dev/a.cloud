@@ -16,7 +16,8 @@ export function RemoteDialog({ session, from, props, close, children }: Props) {
         setDismissed(session.sequence())
       }}
       title={props.title}
-      description={props.description ? `${from}. ${props.description}` : from}
+      description={props.description}
+      note={from}
     >
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </Dialog>

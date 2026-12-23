@@ -51,6 +51,35 @@ describe('lists whose rows are moved', () => {
     expect(dragged).toEqual(['2'])
   })
 
+  test('draws its line on the row the pointer has just entered', async () => {
+    const { container } = await draw(page)
+
+    await drag(row(container, 'b'), 'dragstart')
+    await drag(row(container, 'a'), 'dragenter')
+
+    expect(row(container, 'a')?.className).toContain('shadow-')
+  })
+
+  test('lands where it is dropped, not where the pointer was before', async () => {
+    const { container, sent } = await draw(page)
+
+    await drag(row(container, 'b'), 'dragstart')
+    await drag(container.querySelector('[data-list="later"]'), 'dragover')
+    await drag(row(container, 'a'), 'drop')
+
+    expect(sent).toEqual([['move', { items: ['b'], list: 'sprint', before: 'a' }]])
+  })
+
+  test('dims what is being dragged until it is let go', async () => {
+    const { container } = await draw(page)
+
+    await drag(row(container, 'a'), 'dragstart')
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+    expect(row(container, 'a')?.className).toContain('opacity-40')
+    await drag(row(container, 'a'), 'dragend')
+    expect(row(container, 'a')?.className).not.toContain('opacity-40')
+  })
+
   test('is moved with shift and the arrows', async () => {
     const { container, sent } = await draw(page)
 

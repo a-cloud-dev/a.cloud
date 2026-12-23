@@ -1,10 +1,11 @@
-import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import type { DragEvent, HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { PlusIcon } from 'lucide-react'
 import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
 import { Icon } from '../Icon'
 import { cn } from '../cn'
 import { useLoadOnChange } from '../hooks/useLoadOnChange'
+import { useRevealBeside } from '../hooks/useRevealBeside'
 import { navItemClass } from '../NavItem'
 import { zoneAt, type TreeNode, type TreeRow, type TreeZone } from './model'
 
@@ -25,6 +26,8 @@ type Props = {
   onLoad?: (key: string) => void
   onAdd?: (parentKey: string) => void
   menu?: ReactNode
+  lifted?: boolean
+  touch?: Pick<HTMLAttributes<HTMLElement>, 'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel'>
   onDragStart: (event: DragEvent<HTMLElement>, node: TreeNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
   onDragLeave: () => void
@@ -42,13 +45,19 @@ function zoneOf(event: DragEvent<HTMLElement>): TreeZone {
   return zoneAt(event.clientY - box.top, box.height)
 }
 
+function nameWhenCut(element: HTMLElement, name: string): void {
+  if (element.scrollWidth > element.clientWidth) element.setAttribute('title', name)
+  else element.removeAttribute('title')
+}
+
 function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }
 
-export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, lifted, touch, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
+  const besideRef = useRevealBeside<HTMLDivElement>(isCurrent)
   useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
     if (row.isWaiting) onLoad?.(node.key)
   })
@@ -60,14 +69,19 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   const face = (
     <>
       <span aria-hidden className="inline-flex w-4 shrink-0 justify-center text-base leading-none">{node.icon ? <Icon icon={node.icon} size={14} className="text-muted-foreground" /> : (node.emoji ?? '')}</span>
-      <span className={cn('flex-1 truncate', node.muted && 'text-subtle italic')}>{title}</span>
+      <span data-slot="tree-name" onMouseEnter={(event) => nameWhenCut(event.currentTarget, title)} className={cn('flex-1 truncate', node.muted && 'text-subtle italic')}>{title}</span>
     </>
   )
   const faceClass = 'flex h-full min-w-0 flex-1 items-center gap-1 text-inherit no-underline outline-none'
   return (
     <div
-      ref={(element) => register(node.key, element)}
+      ref={(element) => {
+        besideRef.current = element
+        return register(node.key, element)
+      }}
       role="treeitem"
+      data-tree-key={node.key}
+      {...touch}
       aria-label={title}
       aria-level={depth + 1}
       aria-posinset={row.position}
@@ -84,10 +98,10 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
       onDragOver={(event) => onDragOver(event, node, zoneOf(event))}
       onDragLeave={onDragLeave}
       onDrop={(event) => onDrop(event, node, zoneOf(event))}
-      className={cn(navItemClass, 'group/row relative cursor-pointer gap-1', over && ZONE_CLASS[over])}
+      className={cn(navItemClass, 'group/row relative cursor-pointer gap-1', lifted && 'bg-selected opacity-60', sortable && 'select-none [-webkit-touch-callout:none]', over && ZONE_CLASS[over])}
       style={{ paddingLeft: 4 + depth * 12 }}
     >
-      <span className="inline-flex size-5 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
+      <span className="inline-flex h-5 w-4 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
         {node.hasChildren ? (
           <ExpandButton dense open={open} tip={false} tabIndex={-1} label={open ? labels.collapse : labels.expand} onClick={() => onToggle(node.key, !open)} />
         ) : null}
@@ -98,12 +112,12 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
         <a href={node.href} tabIndex={-1} draggable={false} onClick={follow} className={faceClass}>{face}</a>
       )}
       {menu ? (
-        <span onKeyDown={ownKeys} className="shrink-0 can-hover:opacity-0 can-hover:group-focus-within/row:opacity-100 can-hover:group-hover/row:opacity-100">
+        <span onKeyDown={ownKeys} className="shrink-0 can-hover:w-0 can-hover:overflow-hidden can-hover:group-focus-within/row:w-auto can-hover:group-hover/row:w-auto has-data-[state=open]:w-auto">
           {menu}
         </span>
       ) : null}
       {onAdd ? (
-        <span onKeyDown={ownKeys} className="shrink-0 can-hover:opacity-0 can-hover:group-focus-within/row:opacity-100 can-hover:group-hover/row:opacity-100">
+        <span onKeyDown={ownKeys} className="shrink-0 can-hover:w-0 can-hover:overflow-hidden can-hover:group-focus-within/row:w-auto can-hover:group-hover/row:w-auto has-data-[state=open]:w-auto">
           <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />
         </span>
       ) : null}

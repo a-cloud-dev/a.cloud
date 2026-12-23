@@ -2,8 +2,13 @@
 
 use crate::support;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use acloud_core::Cloud;
+use acloud_core::capabilities::{Capabilities, Invocation, Principal};
+use acloud_core::identity::AuditFilter;
+use acloud_matrix::Matrix;
+use app::support::Account;
 use axum::Router;
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
@@ -257,5 +262,101 @@ async fn openid_tokens_are_only_for_oneself_and_the_focus_answers_cross_origin_r
         response
             .headers()
             .contains_key("access-control-allow-origin")
+    );
+}
+
+async fn port_of(app: &Application) -> Capabilities {
+    let cloud = app.resolve::<Cloud>().await;
+    let matrix = app.resolve::<Matrix>().await;
+    Capabilities::new(cloud.db.clone())
+        .with_chat(cloud.chat.clone(), Some(Arc::new((*matrix).clone())))
+        .with_calls(true)
+}
+
+async fn caller_and_room(app: &Application) -> (Account, Account, String) {
+    support::member(app, "root", true).await;
+    let alice = support::member(app, "alice", false).await;
+    let bob = support::member(app, "bob", false).await;
+    let router = router(app).await;
+    let token = sign_in(&router, "alice").await;
+    let create = "/_matrix/client/v3/createRoom";
+    let (_, made) = call(&router, "POST", create, Some(&token), Some(json!({}))).await;
+    let room = made["room_id"].as_str().expect("room").to_owned();
+
+    (alice, bob, room)
+}
+
+fn invocation_of(account: &Account) -> Invocation {
+    Invocation {
+        scope: "main".into(),
+        generation: 1,
+        tenant: "main".into(),
+        plugin: "chat".into(),
+        digest: "test".into(),
+        principal: Principal::User(account.user.id),
+    }
+}
+
+async fn expect_one_token(app: &Application, alice: &Account, bob: &Account, ticket: &str) {
+    let body = json!({ "ticket": ticket });
+    app.post("/calls")
+        .acting_as(bob)
+        .json(&body)
+        .await
+        .assert_status(404);
+    let joined = app.post("/calls").acting_as(alice).json(&body).await;
+    joined.assert_status(200);
+    app.post("/calls")
+        .acting_as(alice)
+        .json(&body)
+        .await
+        .assert_status(404);
+}
+
+async fn audited_actions(app: &Application) -> Vec<String> {
+    let cloud = app.resolve::<Cloud>().await;
+    let events = cloud
+        .identity
+        .audit
+        .search(&AuditFilter::default(), 50)
+        .await;
+
+    events
+        .expect("audit")
+        .into_iter()
+        .map(|event| event.action)
+        .collect()
+}
+
+#[laravel::test(app = calls_on)]
+async fn a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it(app: Application) {
+    let (alice, bob, room) = caller_and_room(&app).await;
+    let port = port_of(&app).await;
+    let invocation = invocation_of(&alice);
+    let ticket = port
+        .calls_join(&invocation, &room)
+        .await
+        .expect("ticket")
+        .id;
+
+    expect_one_token(&app, &alice, &bob, &ticket).await;
+
+    let rooms = [room.clone()];
+    let running = port
+        .calls_active(&invocation, &rooms)
+        .await
+        .expect("active");
+    assert_eq!(running[0].participants[0].person, alice.user.id.to_string());
+    assert!(running[0].participants[0].device.starts_with("CALL"));
+    port.calls_leave(&invocation, &room).await.expect("leave");
+    let ended = port
+        .calls_active(&invocation, &rooms)
+        .await
+        .expect("active");
+    assert!(ended.is_empty());
+    assert!(
+        audited_actions(&app)
+            .await
+            .contains(&"chat.call.token".to_owned())
     );
 }

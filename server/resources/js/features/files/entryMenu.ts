@@ -1,10 +1,12 @@
 import type { Translator } from '@/i18n'
 import type { MenuEntry } from '@/ui/Menu'
 import type { ActionId } from './entryActions'
-import { ArchiveRestoreIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, FolderInputIcon, InfoIcon, PenLineIcon, StarIcon, Trash2Icon, TrashIcon, UserPlusIcon } from 'lucide-react'
+import { AppWindowIcon, ArchiveRestoreIcon, EyeIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, FolderInputIcon, InfoIcon, PenLineIcon, StarIcon, Trash2Icon, TrashIcon, UserPlusIcon } from 'lucide-react'
 
 const LABELS: Record<ActionId, Parameters<Translator>[0]> = {
   open: 'files.action.open',
+  openWith: 'files.action.openWith',
+  preview: 'files.action.preview',
   download: 'files.action.download',
   share: 'files.action.share',
   star: 'files.action.star',
@@ -20,6 +22,8 @@ const LABELS: Record<ActionId, Parameters<Translator>[0]> = {
 
 const ICONS = {
   open: ExternalLinkIcon,
+  openWith: AppWindowIcon,
+  preview: EyeIcon,
   download: DownloadIcon,
   share: UserPlusIcon,
   star: StarIcon,
@@ -36,7 +40,7 @@ const ICONS = {
 const SHORTCUTS: Partial<Record<ActionId, string>> = { rename: 'F2', trash: 'Del', details: 'I' }
 
 const GROUPS: readonly (readonly ActionId[])[] = [
-  ['open', 'download', 'share'],
+  ['open', 'openWith', 'preview', 'download', 'share'],
   ['star', 'unstar', 'rename', 'move', 'copy'],
   ['details'],
   ['trash', 'restore', 'purge'],

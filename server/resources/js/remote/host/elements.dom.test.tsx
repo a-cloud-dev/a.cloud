@@ -1,12 +1,14 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { useAppBar } from '@/ui/hooks/appBar'
 import { NAV_SLOT, slotTarget } from '@/ui/hooks/slot'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createSession, type Session } from './session.ts'
+
+vi.mock('@inertiajs/react', async (importOriginal) => ({ ...(await importOriginal<object>()), Head: () => null }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -16,9 +18,10 @@ let cleanup = () => {}
 
 afterEach(() => cleanup())
 
-async function draw(wires: WireNode[]): Promise<HTMLElement> {
-  const tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
-  const session: Session = { ...createSession(plugin), node: (id) => tree.nodes.get(id), link: (path) => `/apps/notes${path}` }
+async function draw(wires: WireNode[], emit?: Session['emit']): Promise<HTMLElement> {
+  const paged = wires[0]?.[1] === 'Page' ? { nodes: wires, roots: [2] } : { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires] satisfies WireNode[], roots: [1] }
+  const tree = applyCommit(emptyTree, paged, () => true)
+  const session: Session = { ...createSession(plugin), node: (id) => tree.nodes.get(id), link: (path) => `/apps/notes${path}`, ...(emit ? { emit } : {}) }
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -139,6 +142,7 @@ describe('each element is drawn with the components of the app', () => {
 
     expect(drawn.querySelector('aside[aria-label="HAR-4"]')).not.toBeNull()
     expect(drawn.querySelector('button[aria-label="Close"]')).not.toBeNull()
+    expect(drawn.querySelector('h2')?.textContent).toBe('HAR-4')
     expect(drawn.textContent).toContain('From Notes')
   })
 
@@ -181,5 +185,36 @@ describe('a board is drawn from its data', () => {
     expect(drawn.querySelector('button[aria-current="true"]')?.textContent).toContain('ports')
     expect(drawn.querySelector('button[aria-label="Add to To Do"]')).not.toBeNull()
     expect(drawn.querySelector('button a')).toBeNull()
+  })
+})
+
+describe('the buttons of a form', () => {
+  test('stand together at the right, after the fields', async () => {
+    const container = await draw([
+      [2, 'Form', { label: 'Request' }, ['submit'], [3, 4, 5]],
+      [3, 'TextField', { label: 'Boat', value: '' }, ['change'], []],
+      [4, 'Button', { variant: 'text' }, ['press'], ['Cancel']],
+      [5, 'Button', { type: 'submit', variant: 'filled' }, [], ['Send']],
+    ])
+    const actions = container.querySelector('[data-slot="dialog-actions"]')
+
+    expect([actions?.textContent, actions?.className.includes('justify-end')]).toEqual(['CancelSend', true])
+  })
+})
+
+describe('a side panel on a phone', () => {
+  test('that is there when the page is opened is closed unless the address asked for it', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }))
+    const sent: string[] = []
+    const emit: Session['emit'] = (_, name) => sent.push(name)
+    const panel = (linked: boolean): WireNode[] => [
+      [2, 'Page', { title: 'x' }, [], [3]],
+      [3, 'SidePanel', { label: 'Issue', linked }, ['close'], []],
+    ]
+
+    for (const linked of [false, true]) await draw(panel(linked), emit)
+
+    expect([sent, document.querySelector('[role="dialog"]')?.textContent?.includes('Issue')]).toEqual([['close'], true])
+    vi.unstubAllGlobals()
   })
 })

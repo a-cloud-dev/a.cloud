@@ -8,6 +8,7 @@ import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
+import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast, rowActions } from './actions.tsx'
 import { BoardPart } from './board.tsx'
 import { RemoteCommandPicker } from './commands.tsx'
@@ -21,20 +22,21 @@ import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { RemoteFilePicker } from './files.tsx'
-import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
+import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
-import { Banner } from '@/ui/Banner'
+import { RemoteBanner } from './covers.tsx'
+import { RichTextPart } from './rich.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 
-const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 const RemoteGraph = lazy(() => import('./graph.tsx'))
+const RemoteMailBody = lazy(() => import('./mail.tsx').then((module) => ({ default: module.RemoteMailBody })))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -83,7 +85,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <Section title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </Section>
       )
@@ -97,7 +99,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-      const actions = rowActions({ session, id, title: node.props.title, actions: node.props.actions ?? [], events: node.events })
+      const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
           itemKey={node.props.id}
@@ -115,6 +117,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             ) : undefined
           }
           actions={actions.revealed}
+          folded={actions.folded}
           selected={node.props.selected}
           href={href}
           download={source !== undefined}
@@ -156,6 +159,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteSelect session={session} id={id} props={node.props} events={node.events} />
     case 'MultiSelectField':
       return <RemoteMultiSelect session={session} id={id} props={node.props} events={node.events} />
+    case 'TimeField':
+      return <RemoteTimeField session={session} id={id} props={node.props} events={node.events} />
     case 'DateField':
       return <RemoteDateField session={session} id={id} props={node.props} events={node.events} />
     case 'Properties':
@@ -189,15 +194,20 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             event.preventDefault()
             if (session.uploads.count() === 0) press('submit')?.()
           }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return
+            event.preventDefault()
+            event.currentTarget.requestSubmit()
+          }}
         >
           {node.props.error ? <Callout tone="danger">{node.props.error}</Callout> : null}
-          {children}
+          {footed(session, node.children, children)}
         </form>
       )
     case 'Dialog':
       return (
         <RemoteDialog session={session} from={from} props={node.props} close={press('close')}>
-          {children}
+          {footed(session, node.children, children)}
         </RemoteDialog>
       )
     case 'FilePicker':
@@ -209,14 +219,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Empty':
       return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
     case 'Toast':
-      return <RemoteToast session={session} message={node.props.message} />
+      return <RemoteToast session={session} id={id} props={node.props} events={node.events} />
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':
       return (
-        <Suspense fallback={null}>
-          <RemoteRichText session={session} id={id} props={node.props} events={node.events} />
-        </Suspense>
+        <RichTextPart session={session} id={id} props={node.props} events={node.events} />
       )
     case 'Board':
       return <BoardPart session={session} node={node} />
@@ -227,7 +235,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Tree':
       return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
     case 'Banner':
-      return <Banner colour={node.props.colour} src={fileAddress(files, node.props.file)} alt={node.props.alt} />
+      return <RemoteBanner session={session} id={id} props={node.props} events={node.events} src={fileAddress(files, node.props.file)} />
     case 'Crumbs':
       return <RemoteCrumbs session={session} props={node.props} />
     case 'Diff':
@@ -258,6 +266,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
           <RemoteTimeline session={session} id={id} props={node.props} events={node.events} />
         </Suspense>
       )
+    case 'MailBody':
+      return (
+        <Suspense fallback={<div className="h-40 w-full" />}>
+          <RemoteMailBody plugin={session.plugin.id} message={node.props.message} />
+        </Suspense>
+      )
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'Surface':
@@ -268,6 +282,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'WhenVisible':
     case 'Hotkey':
     case 'Popover':
+    case 'DropArea':
       return (
         <RemoteExtra session={session} id={id} node={node}>
           {children}

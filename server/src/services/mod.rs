@@ -5,6 +5,7 @@ mod cloud;
 pub(crate) mod component_packages;
 pub(crate) mod component_runtime;
 pub mod extract;
+pub mod opening;
 pub mod s3;
 pub(crate) mod store;
 pub mod thumbnails;

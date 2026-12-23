@@ -1,5 +1,10 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
+import { MoreVerticalIcon } from 'lucide-react'
+import { IconButton } from './Button'
+import { useEvenLeads } from './hooks/useEvenLeads'
+import { useIsPhone } from './hooks/useMediaQuery'
+import { Menu, type MenuEntry } from './Menu'
 import { Icon, type LucideIcon } from './Icon'
 import { useListRow } from './listRows'
 import { cn } from './shadcn/utils'
@@ -7,8 +12,10 @@ import { cn } from './shadcn/utils'
 type ListProps = { children: ReactNode; label?: string; plain?: boolean; className?: string }
 
 export function List({ children, label, plain = false, className }: ListProps) {
+  const listRef = useRef<HTMLUListElement>(null)
+  useEvenLeads(listRef)
   return (
-    <ul data-slot="list" aria-label={label} className={cn('m-0 min-w-0 list-none divide-y divide-border p-0', !plain && 'overflow-hidden rounded-md border border-border bg-card', className)}>
+    <ul ref={listRef} data-slot="list" aria-label={label} className={cn('m-0 min-w-0 list-none divide-y divide-border p-0', !plain && 'overflow-hidden rounded-md border border-border bg-card', className)}>
       {children}
     </ul>
   )
@@ -24,6 +31,7 @@ type ItemProps = Content & {
   onClick?: () => void
   trailing?: ReactNode
   actions?: ReactNode
+  folded?: { label: string; entries: readonly MenuEntry[] }
   below?: ReactNode
   unread?: boolean
   selected?: boolean
@@ -38,10 +46,10 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
   return (
     <>
       {icon ? <Icon icon={icon} size={18} className="shrink-0 text-muted-foreground" /> : null}
-      {leading ? <span className="inline-flex shrink-0">{leading}</span> : null}
+      {leading ? <span data-lead className="inline-flex shrink-0">{leading}</span> : null}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <span className={cn('grid min-w-0 grow basis-48', description ? 'gap-0.5 py-2' : undefined)}>
-          <span className={cn('truncate text-sm text-foreground', (unread || description) && 'font-medium')}>{title}</span>
+          <span className={cn('truncate text-sm text-foreground max-md:line-clamp-2 max-md:whitespace-normal', (unread || description) && 'font-medium')}>{title}</span>
           {description ? <span className="truncate text-xs text-muted-foreground">{description}</span> : null}
         </span>
         {meta ? <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{meta}</span> : null}
@@ -54,6 +62,8 @@ export function Item(props: ItemProps) {
   const { href, download, onClick, trailing, actions, below, unread, selected, className, itemKey, name = '' } = props
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} />
   const pressable = href !== undefined || onClick !== undefined
+  const phone = useIsPhone()
+  const fold = phone ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
   const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
@@ -75,9 +85,16 @@ export function Item(props: ItemProps) {
     <li data-slot="item" {...row?.props} className={cn('group/item flex min-w-0 flex-wrap items-center outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
       {row?.check}
       {main}
-      {trailing ? <span className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}
-      {actions ? <span className={cn('ml-auto flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
-      {row?.menu ? <span className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu}</span> : null}
+      <span className="ml-auto flex max-w-full min-w-0 items-center empty:hidden">
+        {trailing ? <span className="flex min-w-0 flex-wrap items-center justify-end gap-1 pr-3">{trailing}</span> : null}
+        {actions && !fold ? <span className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
+        {row?.menu ? <span className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu(fold?.entries ?? [])}</span> : null}
+        {fold && !row?.menu ? (
+          <span className="flex shrink-0 items-center pr-2">
+            <Menu align="end" trigger={<IconButton small tip={false} icon={MoreVerticalIcon} label={fold.label} />} entries={[...fold.entries]} />
+          </span>
+        ) : null}
+      </span>
       {below ? <div className="w-full border-t border-border">{below}</div> : null}
     </li>
   )

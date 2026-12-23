@@ -2,12 +2,14 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES};
 
-pub const SUBSCRIBED: [(&str, &str); 7] = [
+pub const SUBSCRIBED: [(&str, &str); 9] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
     ("notes", "page.saved"),
     ("platform", "person.removed"),
+    ("platform", "mail.changed"),
+    ("platform", "chat.changed"),
     ("platform", "collection.changed"),
     ("platform", "collection.alarm"),
 ];
@@ -32,7 +34,8 @@ pub fn manifest() -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]}}],
+            "roles": {"reader": ["read"]},
+            "live": {"read": "read", "write": "write"}}],
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

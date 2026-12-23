@@ -194,3 +194,26 @@ pub async fn hide_secrets<'e>(db: impl PgExecutor<'e>) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn break_file_walks(db: &mut PgConnection, root: i64) -> Result<()> {
+    sqlx::query(
+        "CREATE FUNCTION refuse_file_walk() RETURNS trigger LANGUAGE plpgsql AS
+         $$ BEGIN RAISE EXCEPTION 'this folder cannot be read'; END $$",
+    )
+    .execute(&mut *db)
+    .await?;
+    let trigger = format!(
+        "CREATE TRIGGER refuse_file_walk BEFORE INSERT ON plugin_file_seen FOR EACH ROW
+         WHEN (NEW.root_id = {root} AND NEW.node_id <> NEW.root_id)
+         EXECUTE FUNCTION refuse_file_walk()"
+    );
+    sqlx::query(&trigger).execute(&mut *db).await?;
+    Ok(())
+}
+
+pub async fn mend_file_walks(db: &mut PgConnection) -> Result<()> {
+    sqlx::query("DROP TRIGGER refuse_file_walk ON plugin_file_seen")
+        .execute(db)
+        .await?;
+    Ok(())
+}

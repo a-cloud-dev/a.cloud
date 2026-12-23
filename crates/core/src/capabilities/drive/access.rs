@@ -12,7 +12,7 @@ struct Covering {
     given_at: i64,
 }
 
-pub(super) struct Access {
+pub(in crate::capabilities) struct Access {
     pub(super) grantor: i64,
     pub(super) since: i64,
     pub(super) entry: Entry,
@@ -31,7 +31,7 @@ impl Access {
         self.acting.is_some() && self.is_write_given && entry.permissions.allows(needed)
     }
 
-    pub(super) fn is_writable(&self) -> bool {
+    pub(in crate::capabilities) fn is_writable(&self) -> bool {
         self.writes(&self.entry)
     }
 }
@@ -59,7 +59,7 @@ impl Capabilities {
         self.access_of(holder, acting, node).await
     }
 
-    pub(super) async fn access_of(
+    pub(in crate::capabilities) async fn access_of(
         &self,
         (tenant, plugin): (&str, &str),
         acting: Option<i64>,

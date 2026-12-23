@@ -13,6 +13,7 @@ mod mailbox_status;
 mod mailboxes;
 mod messages;
 mod notify;
+mod outbox;
 mod queue;
 mod queue_stats;
 mod queue_work;
@@ -49,6 +50,7 @@ pub use mailbox_status::MailboxStatus;
 pub use mailboxes::{Mailbox, Role};
 pub use messages::MailboxMessage;
 pub use notify::{MailChange, MailListener};
+pub use outbox::{Due, Posted};
 pub use queue::{
     DSN_RETENTION_SECONDS, MAX_QUEUE_RECIPIENTS, NewQueued, QUEUE_LIFETIME_SECONDS, QueueItem,
     QueueRecipient, RecipientState,

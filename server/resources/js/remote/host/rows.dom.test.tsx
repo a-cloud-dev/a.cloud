@@ -22,6 +22,17 @@ const press = (target: Element) =>
   act(async () => void target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
 
 describe('a row of a list on a phone', () => {
+  test('a row that can be moved has one menu with its actions and its moves', async () => {
+    phone(true)
+    await draw([
+      [2, 'List', { id: 'sprint', label: 'Sprint' }, ['move'], [3]],
+      [3, 'ListItem', { id: 'a', title: 'Print the plans', actions }, ['action'], []],
+    ])
+    const menus = globalThis.document.querySelectorAll('[data-slot="item"] button[aria-haspopup="menu"]')
+
+    expect(menus).toHaveLength(1)
+  })
+
   test('puts several actions into one menu, which sends the chosen one', async () => {
     phone(true)
     const { sent } = await draw([row()])

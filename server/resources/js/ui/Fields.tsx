@@ -1,6 +1,7 @@
 import { Children, isValidElement, use, useId, useState, type ChangeEventHandler, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { IconButton } from './Button'
 import { FieldLabels } from './fieldLabels'
+import { useFieldCheck } from './hooks/useFieldCheck'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import { Input as PlainInput, Textarea as PlainTextarea, inputClass } from './shadcn/input'
@@ -31,20 +32,24 @@ export function TextField({ label, error, helper, trailing, filled, className, i
   const reveal = use(FieldLabels)
   const type = wanted === 'password' && shown ? 'text' : wanted
   const eye = wanted === 'password' ? <IconButton small icon={shown ? EyeOffIcon : EyeIcon} label={shown ? reveal.hide : reveal.show} onClick={() => setShown(!shown)} /> : null
-  const message = error ?? helper
+  const check = useFieldCheck()
+  const wrong = error ?? check.fault
+  const message = wrong ?? helper
   return (
     <div data-slot="field" className={cn('flex w-full flex-col gap-1', className)}>
       <label htmlFor={inputId} className={filled ? 'sr-only' : labelClass}>
         {label}
       </label>
-      <div className={cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', error && 'border-destructive')}>
+      <div className={cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', wrong && 'border-destructive')}>
         <input
           id={inputId}
           type={type}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={wrong ? true : undefined}
           aria-describedby={message ? note : undefined}
           className="h-full min-w-0 flex-1 bg-transparent px-3 outline-none placeholder:text-subtle"
           {...rest}
+          onInvalid={check.onInvalid}
+          onInput={check.onInput}
         />
         {trailing || eye ? (
           <span className="flex shrink-0 items-center gap-1 pr-1 text-muted-foreground">
@@ -54,7 +59,7 @@ export function TextField({ label, error, helper, trailing, filled, className, i
         ) : null}
       </div>
       {message ? (
-        <p id={note} role={error ? 'alert' : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
+        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
           {message}
         </p>
       ) : null}
@@ -165,7 +170,9 @@ export function TextareaField({ label, error, helper, className, id, ...rest }: 
   const generated = useId()
   const areaId = id ?? generated
   const note = `${areaId}-note`
-  const message = error ?? helper
+  const check = useFieldCheck()
+  const wrong = error ?? check.fault
+  const message = wrong ?? helper
   return (
     <div data-slot="field" className={cn('flex w-full flex-col gap-1', className)}>
       <label htmlFor={areaId} className={labelClass}>
@@ -173,13 +180,15 @@ export function TextareaField({ label, error, helper, className, id, ...rest }: 
       </label>
       <PlainTextarea
         id={areaId}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={wrong ? true : undefined}
         aria-describedby={message ? note : undefined}
-        className={cn(error && 'border-destructive')}
+        className={cn(wrong && 'border-destructive')}
         {...rest}
+        onInvalid={check.onInvalid}
+        onInput={check.onInput}
       />
       {message ? (
-        <p id={note} role={error ? 'alert' : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
+        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
           {message}
         </p>
       ) : null}

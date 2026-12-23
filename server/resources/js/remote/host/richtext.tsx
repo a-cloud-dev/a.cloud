@@ -6,10 +6,11 @@ import { useCreated } from '@/ui/hooks/useCreated'
 import { RichField, RichText, type PersonHit, type RichTextImage } from '@/ui/RichText'
 import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
+import type { AppBlock } from '@/ui/RichText/plugins/appBlocks'
 import { useDraft } from './draft.ts'
 import { useRichWording } from './richLabels.ts'
 import { fileAddress, type Session } from './session.ts'
-import { createSearch } from './suggestions.ts'
+import { createPageSearch, createSearch } from './suggestions.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
 
@@ -20,6 +21,27 @@ function storedImages(files: Record<string, string> | undefined, props: Props['p
   })
 }
 
+function blocksOf(session: Session, props: Props['props']): AppBlock[] {
+  return (props.blocks ?? []).map(({ links, doc, ...block }) => ({
+    ...block,
+    doc: doc ?? null,
+    links: (links ?? []).flatMap(({ title, to, note }) => {
+      const href = session.link(to)
+      return href === null ? [] : [{ title, href, note }]
+    }),
+  }))
+}
+
+function usePageLinks(session: Session, id: number, events: readonly string[]) {
+  const ask = useCreated(() => createPageSearch(session, id))
+  if (!events.includes('pagesearch')) return undefined
+  return async (query: string) =>
+    (await ask(query)).flatMap(({ title, to }) => {
+      const href = session.link(to)
+      return href === null ? [] : [{ href, title }]
+    })
+}
+
 function LiveText({ session, id, props, events }: Props) {
   const { full } = useRichWording()
   const writes = events.includes('change') && !props.readOnly
@@ -27,6 +49,7 @@ function LiveText({ session, id, props, events }: Props) {
   const [added, setAdded] = useState<readonly RichTextImage[]>([])
   const [people, setPeople] = useState<readonly PersonHit[]>([])
   const search = useCreated(() => createSearch(session, id))
+  const pages = usePageLinks(session, id, events)
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   const stored = storedImages(files, props)
   const upload = async (file: File) => {
@@ -47,8 +70,13 @@ function LiveText({ session, id, props, events }: Props) {
       onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined}
       images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
       mentions={events.includes('search') ? people : undefined}
+      blocks={blocksOf(session, props)}
       onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
       onUpload={events.includes('upload') ? upload : undefined}
+      passages={props.passages?.map(({ id: passage, quote, block, active }) => ({ id: passage, quote, blockId: block ?? null, active: active === true }))}
+      onComment={events.includes('comment') ? (quote, block) => void session.emit(id, 'comment', { quote, block }) : undefined}
+      onPassage={events.includes('passage') ? (passage) => void session.emit(id, 'passage', passage) : undefined}
+      searchPages={pages ? async (query) => (await pages(query)).map(({ href, title }) => ({ id: href, href, title, emoji: '', detail: '' })) : undefined}
     />
   )
 }
@@ -58,6 +86,7 @@ function SavedText({ session, id, props, events }: Props) {
   const wording = useRichWording()
   const [value, save] = useDraft(session, id, props.value, true, 'save')
   const search = useCreated(() => createSearch(session, id))
+  const pages = usePageLinks(session, id, events)
   if (value !== null && !validateDocument(value).ok) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">
@@ -65,14 +94,17 @@ function SavedText({ session, id, props, events }: Props) {
       </p>
     )
   }
-  const source = events.includes('search')
-    ? {
-        list: wording.list,
-        commandLabels: wording.commands,
-        people: async (query: string) => (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text })),
-        issues: async (query: string) => (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })),
-      }
-    : undefined
+  const people = events.includes('search')
+  const source =
+    people || pages
+      ? {
+          list: wording.list,
+          commandLabels: wording.commands,
+          people: async (query: string) => (people ? (await search('mention', query)).map((hit) => ({ id: `u${hit.id}`, label: hit.label, text: hit.text, userId: hit.id })) : []),
+          issues: async (query: string) => (people ? (await search('issue', query)).map((hit) => ({ id: `i${hit.id}`, label: hit.label, text: hit.text })) : []),
+          pages: pages ? async (query: string) => (await pages(query)).map(({ href, title }) => ({ id: href, label: title, text: '', href })) : undefined,
+        }
+      : undefined
   return (
     <RichField
       value={value}
@@ -85,6 +117,7 @@ function SavedText({ session, id, props, events }: Props) {
       media={embeddedOnly}
       titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
       images={storedImages(files, props)}
+      blocks={blocksOf(session, props)}
     />
   )
 }

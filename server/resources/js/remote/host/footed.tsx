@@ -1,0 +1,24 @@
+import type { ReactNode } from 'react'
+import type { Session } from './session.ts'
+
+type Child = number | string
+
+const isButton = (session: Session, child: Child): boolean => typeof child !== 'string' && session.node(child)?.type === 'Button'
+
+function isAction(session: Session, child: Child): boolean {
+  if (typeof child === 'string') return false
+  const node = session.node(child)
+  if (node?.type === 'Row') return node.props.align === undefined && node.children.length > 0 && node.children.every((inner) => isButton(session, inner))
+  return node?.type === 'Button'
+}
+
+export function footed(session: Session, ids: readonly Child[], drawn: ReactNode[]): ReactNode[] {
+  const from = ids.findLastIndex((id) => !isAction(session, id)) + 1
+  if (from === ids.length) return drawn
+  return [
+    ...drawn.slice(0, from),
+    <div key="actions" data-slot="dialog-actions" className="flex w-full flex-wrap justify-end gap-2">
+      {drawn.slice(from)}
+    </div>,
+  ]
+}

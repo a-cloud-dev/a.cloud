@@ -191,7 +191,14 @@ fn client() -> Router<Matrix> {
 }
 
 pub fn router(cloud: Cloud, config: MatrixConfig) -> Router {
-    let state = Matrix::new(cloud, config);
+    serving(Matrix::new(cloud, config))
+}
+
+pub fn router_beside(other: &Matrix, config: MatrixConfig) -> Router {
+    serving(Matrix::beside(other, config))
+}
+
+fn serving(state: Matrix) -> Router {
     state.start_push_gateway();
     Router::new()
         .route("/_matrix/client/versions", get(discovery::versions))

@@ -27,6 +27,10 @@ impl ApiError {
         self.status
     }
 
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     pub const fn errcode(&self) -> &'static str {
         self.errcode
     }

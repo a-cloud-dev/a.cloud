@@ -1,9 +1,20 @@
 [pages]
+"GET /plugin-mail/{plugin}/{message}" = { output = "PluginMail (one message as display blocks)", access = "session", caller = "the mail body element of the shell, on a plugin page" }
+"POST /plugin-mail/{plugin}/{message}/pictures" = { input = "MailPictureConsent", returns = "PluginMail", access = "session", caller = "the mail body element of the shell, when the person allows pictures" }
+"GET /plugin-mail/{plugin}/{message}/pictures/{index}" = { output = "the bytes of one allowed picture from the web", access = "session", caller = "the mail body element of the shell" }
+"GET /plugin-mail/{plugin}/{message}/parts/{index}" = { output = "the bytes of one picture of the message", access = "session", caller = "the mail body element of the shell" }
+"POST /calls" = { input = "CallTicket", returns = "CallJoin (LiveKit address and token for the call of one room)", access = "session", caller = "the call component of the shell, for a ticket a plugin got from the calls port" }
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
 "POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app" }
 "GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
+"POST /apps/{plugin}/live/{kind}/{id}/join" = { input = "LiveJoinRequest", output = "{member}; the joined message follows on the page stream", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/ops" = { input = "LiveOpsRequest", output = "{outcome: stored|behind|full, version}", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/presence" = { input = "LivePresenceRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/signal" = { input = "LiveSignalRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/snapshot" = { input = "LiveSnapshotRequest", output = "204, or 409 when the version is not newer", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/leave" = { input = "LiveLeaveRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
 "POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app" }
 "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}" = { returns = "a file a page of this app shows to this viewer, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}" = { returns = "a Drive file a page of this app shows to this viewer: chosen for the app, readable by the viewer, newest content, Range supported, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
@@ -79,9 +90,14 @@
 product = "string"
 calls = "boolean"
 me = "Me | null"
+openers = "Openers"
 instance = "InstanceInfo"
 
 [visits]
+"POST /files/{id}/open" = { input = "OpenFileRequest", returns = "redirect to the page of the app, which was given this one file, writable only if the app writes and the person may", access = "session" }
+"POST /files/{id}/new" = { input = "NewFileRequest", returns = "redirect to the page of the app with the file just made from its template in this folder", access = "session" }
+"PUT /account/openers" = { input = "OpenerDefaultRequest", returns = "redirect back after choosing or clearing the app that opens this kind of file for the signed-in person", access = "session" }
+"PUT /admin/apps/{id}/opens" = { input = "AdminOpenerRequest", returns = "redirect back after making this app the default for a kind of file, or no longer", access = "admin" }
 "POST /store/apps/{id}/install" = { input = "InstallAppRequest", returns = "redirect back; 409 with the current StoreOfferView when the confirmation differs", access = "admin" }
 "PUT /admin/apps/{id}/enabled" = { input = "{enabled: boolean}", returns = "redirect back", access = "admin" }
 "DELETE /admin/apps/{id}" = { returns = "redirect back after removing a switched off app; 409 while something needs it", access = "admin" }
