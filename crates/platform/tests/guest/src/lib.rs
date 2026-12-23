@@ -7,7 +7,7 @@ wit_bindgen::generate!({
 use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
-use self::exports::acloud::platform::{event_handler, job_handler};
+use self::exports::acloud::platform::{alarm_handler, event_handler, job_handler};
 use self::services::{finding, people, storing};
 
 struct Probe;
@@ -270,6 +270,21 @@ impl event_handler::Guest for Probe {
             "fail" => Err("asked to fail".to_owned()),
             _ => Ok(()),
         }
+    }
+}
+
+impl alarm_handler::Guest for Probe {
+    fn handle(alarm: alarm_handler::Alarm) -> Result<(), String> {
+        Err(format!(
+            "{} {}/{} {} {} {} {}",
+            alarm.person,
+            alarm.key.collection,
+            alarm.key.uid,
+            alarm.title,
+            alarm.start,
+            alarm.about.kind,
+            alarm.about.id
+        ))
     }
 }
 

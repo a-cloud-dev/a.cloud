@@ -25,6 +25,7 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use search::entry_page;
+pub use shown::alarm_value;
 
 pub const WIT: [(&str, &str); 16] = [
     ("types", include_str!("../wit/types.wit")),

@@ -35,7 +35,7 @@ pub use notices::Notice;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Claim, Delivery, NewJob, Work};
+pub use work::{Alarm, Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 

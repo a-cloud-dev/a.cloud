@@ -1939,6 +1939,23 @@ route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
+id = "platform.collection-alarms"
+area = "platform"
+title = "A plugin that the administrator allowed reminds people of due calendar alarms, only those who may change the calendar"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/alarms.rs::a_due_alarm_reaches_the_handler_once",
+  "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
+  "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
+  "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
+  "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"

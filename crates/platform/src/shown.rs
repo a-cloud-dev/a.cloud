@@ -1,5 +1,5 @@
 use acloud_core::capabilities::{
-    Applied, CollectionChanges, CollectionShare, CollectionView, EntryPage, Fetched, Key,
+    Alarm, Applied, CollectionChanges, CollectionShare, CollectionView, EntryPage, Fetched, Key,
     Occurring, Page, ShareGrantee, Span, StoredObject, Written,
 };
 use acloud_core::collections::Kind;
@@ -148,5 +148,24 @@ pub(crate) fn invitation(found: acloud_core::capabilities::Waiting) -> Val {
         ("title", string(found.title)),
         ("start", Val::S64(found.start)),
         ("organizer", string(found.organizer)),
+    ])
+}
+
+pub fn alarm_value(alarm: &Alarm) -> Val {
+    let key = record(vec![
+        ("collection", string(&alarm.collection)),
+        ("uid", string(&alarm.uid)),
+    ]);
+    let about = record(vec![
+        ("kind", string("calendar")),
+        ("id", string(&alarm.collection)),
+    ]);
+    record(vec![
+        ("id", string(&alarm.id)),
+        ("person", string(&alarm.person)),
+        ("key", key),
+        ("title", string(&alarm.title)),
+        ("start", Val::S64(alarm.start)),
+        ("about", about),
     ])
 }

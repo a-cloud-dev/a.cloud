@@ -47,10 +47,16 @@ pub const INTERFACES: [&str; 14] = [
     "scheduling",
 ];
 
-const SUBSCRIBED: [(&str, &str); 3] = [
+const SUBSCRIBED: [(&str, &str); 4] = [
     ("notes", "page.saved"),
     ("platform", "person.removed"),
     ("platform", "collection.changed"),
+    ("platform", "collection.alarm"),
+];
+
+const EXPORTS: [&str; 2] = [
+    "acloud:platform/search-source@1.0.0",
+    "acloud:platform/alarm-handler@1.0.0",
 ];
 
 pub fn database_url() -> String {
@@ -211,7 +217,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             },
             manifest: &manifest,
             imports: &[],
-            exports: &["acloud:platform/search-source@1.0.0".to_owned()],
+            exports: &EXPORTS.map(str::to_owned),
             migrations: &[],
             registry_id: None,
             actor: None,

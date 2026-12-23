@@ -166,3 +166,19 @@ interface collections {
     revoke: func(collection: string, share: string) -> result<_, error>;
     leave: func(collection: string) -> result<_, error>;
 }
+
+interface alarm-handler {
+    use types.{subject};
+    use collections.{object-key};
+
+    record alarm {
+        id: string,
+        person: string,
+        key: object-key,
+        title: string,
+        start: s64,
+        about: subject,
+    }
+
+    handle: func(alarm: alarm) -> result<_, string>;
+}

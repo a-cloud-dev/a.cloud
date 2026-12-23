@@ -83,3 +83,14 @@ Limits of this version:
 
 - A calendar subscribed to a feed lives in the tables of the Calendar plugin. It is shown beside the calendars and does not sync to phones.
 - There is no undo in the port. A plugin writes the earlier data again with the new `etag`.
+
+### Reminders
+
+A plugin that exports `acloud:platform/alarm-handler` and subscribes to `platform/collection.alarm` is told when an alarm of a calendar event is due. One without the other is refused when it is installed. The administrator approves it as "Receives the reminders of all people".
+
+- Told are the owner of the calendar and the people who may change it; an event marked private only the owner. Each is told once per occurrence and alarm, also with two servers and after a restart.
+- The right is checked again when the alarm is handed over. A person who is disabled or lost the share gets nothing, also when the alarm was already waiting.
+- An alarm missed while the server stood still is delivered up to one hour late, later it is dropped.
+- The core keeps the next alarm of each event and looks only at those that are due, every 30 seconds.
+- Read are alarms relative to the start or end, up to 28 days, as the first event of a series has them. Alarms with a fixed date and alarms of changed single occurrences are not. All-day events count from midnight UTC.
+
