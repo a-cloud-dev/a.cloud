@@ -1,8 +1,12 @@
 import type { Signal } from '../theme/signal'
+import type { Reorder } from './reorder'
 import type { Edge, Scale, Span } from './time'
 
 export const ROW = 36
 export const HEAD = 56
+export const MARKER_LINE = 24
+
+export const headOf = (markers: readonly unknown[]): number => (markers.length > 0 ? HEAD + MARKER_LINE : HEAD)
 
 export type TimelineRow = { id: string; parent?: string; title: string; start?: number; end?: number; signal?: Signal; progress?: number; folded?: boolean }
 
@@ -18,6 +22,12 @@ export type TimelineTexts = {
   draw: (title: string) => string
   show: (title: string) => string
   linking: (from: string, to: string) => string
+  unlink: (from: string, to: string) => string
+  moved: (title: string) => string
+  scale: string
+  week: string
+  month: string
+  quarter: string
 }
 
 export type TimelineFormat = {
@@ -45,6 +55,9 @@ export type TimelineProps = {
   onMove?: (id: string, span: Span) => void
   onOpen?: (id: string) => void
   onLink?: (from: string, to: string) => void
+  onUnlink?: (from: string, to: string) => void
+  onReorder?: (move: Reorder) => void
+  onScale?: (scale: Scale) => void
 }
 
 export type Drag = Edge | 'link' | 'draw'

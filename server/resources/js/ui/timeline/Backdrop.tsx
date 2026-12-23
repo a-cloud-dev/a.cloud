@@ -22,15 +22,32 @@ export function Backdrop({ scale, from, first, last, dayWidth, today, markers }:
   )
 }
 
+const WIDEST = 160
+const CLOSEST = 48
+
+function grouped(markers: readonly TimelineMarker[], dayWidth: number) {
+  return markers
+    .toSorted((a, b) => a.day - b.day)
+    .reduce<readonly { day: number; labels: readonly string[] }[]>((groups, { day, label }) => {
+      const open = groups.at(-1)
+      return open && (day - open.day) * dayWidth < CLOSEST ? [...groups.slice(0, -1), { day: open.day, labels: [...open.labels, label] }] : [...groups, { day, labels: [label] }]
+    }, [])
+}
+
 export function Releases({ from, dayWidth, markers }: Pick<Props, 'from' | 'dayWidth' | 'markers'>) {
-  return markers.map((marker) => (
-    <span
-      key={`${marker.day}:${marker.label}`}
-      data-marker
-      className="absolute top-1 z-10 max-w-32 -translate-x-1/2 truncate rounded-sm border border-signal-violet/40 bg-background px-1.5 text-xs leading-5 text-signal-violet"
-      style={{ left: (marker.day + 1 - from) * dayWidth }}
-    >
-      {marker.label}
-    </span>
-  ))
+  const groups = grouped(markers, dayWidth)
+  return groups.map(({ day, labels }, at) => {
+    const room = ((groups[at + 1]?.day ?? Infinity) - day) * dayWidth - 4
+    return (
+      <span
+        key={day}
+        data-marker
+        title={labels.join(', ')}
+        className="absolute top-0.5 truncate rounded-r-sm border border-signal-violet/40 bg-background px-1.5 text-xs leading-4 text-signal-violet"
+        style={{ left: (day + 1 - from) * dayWidth, maxWidth: Math.min(WIDEST, room) }}
+      >
+        {labels.join(', ')}
+      </span>
+    )
+  })
 }
