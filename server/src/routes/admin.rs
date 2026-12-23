@@ -1,5 +1,5 @@
 use laravel::auth::Authenticate;
-use laravel::http::middleware::LimitBody;
+use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::admin as dashboard;
@@ -47,7 +47,9 @@ fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
     route.delete("/apps/{id}", admin_apps::remove);
-    route.post("/apps/{id}/version", admin_apps::set_version);
+    route
+        .post("/apps/{id}/version", admin_apps::set_version)
+        .middleware(Timeout::after(10.minutes()));
     route.post("/apps/{id}/allow", admin_allow::allow);
 }
 
@@ -57,7 +59,8 @@ fn store_routes(route: &mut Router) {
     route.get("/store/artwork/{sha256}", store::artwork);
     route
         .post("/store/apps/{id}/install", store_install::install)
-        .middleware(LimitBody::bytes(64 * 1024));
+        .middleware(LimitBody::bytes(64 * 1024))
+        .middleware(Timeout::after(10.minutes()));
 }
 
 fn administration(route: &mut Router) {
