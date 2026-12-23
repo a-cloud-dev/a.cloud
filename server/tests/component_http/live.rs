@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 use acloud_core::BlobStream;
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
-use acloud_core::files::Put;
+use acloud_core::files::{Permissions, Put};
+use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
 use app::support::Account;
 use axum::body::{Body, BodyDataStream};
@@ -65,13 +66,22 @@ async fn save(world: &World, account: &Account) -> i64 {
     written.expect("file").entry.node.id
 }
 
-pub(super) async fn editing() -> Editing {
+async fn installed() -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[gallery()]);
     world.subscribe(&shelf).await;
     world.take_offer(PLUGIN).await;
+    (world, shelf)
+}
+
+pub(super) async fn editing() -> Editing {
+    let (world, shelf) = installed().await;
     let node = save(&world, &world.member).await;
+    editing_file(world, shelf, node).await
+}
+
+async fn editing_file(world: World, shelf: Shelf, node: i64) -> Editing {
     world
         .app
         .post(format!("/apps/{PLUGIN}/choices"))
@@ -302,24 +312,37 @@ async fn a_disabled_person_stops_receiving_at_once() {
     assert_ne!(editing.post("ops", body).await.0, 200);
 }
 
+fn terms(permissions: Permissions) -> ShareTerms {
+    ShareTerms {
+        permissions,
+        expires_at: None,
+        password: PasswordChange::Keep,
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn withdrawing_only_writing_turns_the_room_read_only_and_back() {
-    let editing = editing().await;
+async fn a_share_turned_to_viewing_makes_the_room_read_only_and_back() {
+    let (world, shelf) = installed().await;
+    let owner = world.admin.user.id;
+    let node = save(&world, &world.admin).await;
+    let cloud = world.app.resolve::<Cloud>().await;
+    let with = NewGrantee::User(world.member.user.id);
+    let share = cloud
+        .shares
+        .create(owner, node, with, terms(Permissions::EDITOR))
+        .await
+        .expect("a share");
+    let editing = editing_file(world, shelf, node).await;
     let other = editing.world.database.process().await.into_router();
     let mut page = editing.open(&other).await;
     editing.join(&mut page).await;
 
-    for write in [false, true] {
-        editing
-            .world
-            .app
-            .post(format!("/apps/{PLUGIN}/choices"))
-            .acting_as(&editing.world.member)
-            .header("x-acloud-zone", "admin")
-            .header("content-type", "application/json")
-            .json(json!({ "node": editing.node, "write": write }))
-            .await
-            .assert_status(204);
+    for (permissions, write) in [(Permissions::VIEWER, false), (Permissions::EDITOR, true)] {
+        let changed = cloud
+            .shares
+            .update(owner, share.id, terms(permissions))
+            .await;
+        changed.expect("a changed share");
         let since = Instant::now();
         assert_eq!(page.message("rights").await["write"], write);
         assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
