@@ -11,17 +11,17 @@ const QUOTE = ['', 'border-l-2 border-border pl-3', 'border-l-2 border-border pl
 
 function Line({ block, env }: { block: RichBlock; env: BlockEnv }) {
   const spans = <Spans spans={block.spans ?? []} env={env} />
-  if (block.kind === 'heading') return <h3 className={cn('font-semibold', (block.level ?? 1) <= 2 ? 'text-lg' : 'text-base')}>{spans}</h3>
+  if (block.kind === 'heading') return <h3 className={cn('font-semibold whitespace-pre-line', (block.level ?? 1) <= 2 ? 'text-lg' : 'text-base')}>{spans}</h3>
   if (block.kind === 'preformatted') return <pre className="font-mono text-sm whitespace-pre-wrap">{spans}</pre>
   if (block.kind === 'item') {
     return (
       <div className={cn('flex gap-2', INDENT[Math.min(block.level ?? 0, INDENT.length - 1)])}>
         <span className="w-4 shrink-0 text-right text-muted-foreground">{block.marker}</span>
-        <span className="min-w-0 flex-1 break-words">{spans}</span>
+        <span className="min-w-0 flex-1 break-words whitespace-pre-line">{spans}</span>
       </div>
     )
   }
-  return <p className="break-words">{spans}</p>
+  return <p className="break-words whitespace-pre-line">{spans}</p>
 }
 
 function One({ block, env }: { block: RichBlock; env: BlockEnv }) {

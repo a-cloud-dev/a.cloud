@@ -1297,7 +1297,7 @@ area = "shell"
 title = "Hotkey registry with go-to chords and a ? dialog listing every shortcut"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere"]
+tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::shortcuts read as symbols on a Mac and as words elsewhere", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a waiting sequence wins over a single key with its last letter", "server/resources/js/ui/hooks/hotkeys.dom.test.tsx::a one-letter key does nothing in %s"]
 [feature.ui]
 route = "/home"
 control = "Press ? or choose Keyboard shortcuts in the avatar menu"
@@ -2823,7 +2823,7 @@ area = "plugins"
 title = "A face in a page of an app shows a picture, in three sizes"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows the picture the page named"]
+tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows the picture the page named", "server/resources/js/remote/host/elements.dom.test.tsx::Avatar keeps its frame beside text that wants the whole row"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Avatar"
@@ -2899,7 +2899,7 @@ area = "plugins"
 title = "Signs and capital letters as keys of a page of an app, on every keyboard layout and never while typing"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not while typing and not the shell"]
+tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not while typing and not the shell", "server/resources/js/remote/host/keys.dom.test.tsx::%s keeps them from its tool bar"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Hotkey"
@@ -2917,6 +2917,8 @@ tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
   "server/resources/js/layouts/nav.dom.test.tsx::none has no side column, and neither has a filling page without navigation",
   "server/resources/js/layouts/nav.dom.test.tsx::the shell has the width of the side bar before the page has drawn, from the package",
+  "server/resources/js/remote/host/counts.dom.test.tsx::%i reads as %s and keeps its full number for a screen reader",
+  "server/resources/js/remote/host/counts.dom.test.tsx::a count that cannot be shown is left out and the page stands",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2932,3 +2934,14 @@ tests = ["server/tests/component_http/store_file_actions.rs::a_person_renames_an
 [feature.ui]
 route = "/apps/{plugin}"
 control = "File actions"
+
+[[feature]]
+id = "plugins.pages.mail-lines"
+area = "plugins"
+title = "A message in a page of an app keeps the line breaks it was written with"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message stay breaks in paragraphs, headings and list entries"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "MailBody"
