@@ -2523,6 +2523,8 @@ endpoints = []
 tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+  "server/resources/js/ui/RichText/collab/foreign.dom.test.tsx::is drawn without their styles and script links",
+  "server/resources/js/ui/RichText/collab/foreign.dom.test.tsx::is saved with every word and nothing invalid",
 ]
 
 [feature.ui]

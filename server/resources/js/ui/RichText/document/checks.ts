@@ -26,6 +26,7 @@ export function shape(fields: Readonly<Record<string, Check>>): Check {
 
 export const identifier = optional(matching(/^[\w:.-]{0,80}$/))
 export const color = matching(/^#[0-9a-f]{6}$/i)
+export const fontName = matching(/^[^\p{Cc}\\'"<>{};]{0,100}$/u)
 export const href: Check = (value) => typeof value === 'string' && !CONTROL.test(value) && isActiveHref(value)
 
 export function isImageReference(value: unknown): boolean {
