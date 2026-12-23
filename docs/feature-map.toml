@@ -2905,6 +2905,7 @@ tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::between phone and 1024 nothing changes",
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
   "server/resources/js/layouts/nav.dom.test.tsx::none has no side column, and neither has a filling page without navigation",
+  "server/resources/js/layouts/nav.dom.test.tsx::the shell has the width of the side bar before the page has drawn, from the package",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
