@@ -8,7 +8,7 @@ import { useScheduleText } from './context'
 import { gutterColumns } from './geometry'
 import { chipClass, SignalBar } from './chip'
 
-export const LANE_HEIGHT = 22
+export const LANE_HEIGHT = 24
 const COLLAPSED_LANES = 3
 
 type Props = {
@@ -49,14 +49,14 @@ export const AllDayRow = memo(function AllDayRow({ second, days, bars, selectedI
                     ref={(element) => register(key, element)}
                     role="button"
                     tabIndex={tabbableId === key ? 0 : -1}
-                    className={cn(chipClass(entry, selectedId === key), 'h-5 truncate pr-1.5 pl-2.5 text-xs leading-5 font-medium whitespace-nowrap', bar.continuesBefore && 'rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
+                    className={cn(chipClass(entry, selectedId === key), 'h-5 overflow-visible pr-1.5 pl-2.5 text-xs leading-5 font-medium after:absolute after:inset-x-0 after:-inset-y-0.5', bar.continuesBefore && 'rounded-l-none *:rounded-l-none', bar.continuesAfter && 'rounded-r-none')}
                     style={{ top: 4 + bar.lane * LANE_HEIGHT, left: `calc(${((bar.startDay - first) / count) * 100}% + 2px)`, width: `calc(${((bar.endDay - bar.startDay) / count) * 100}% - 4px)` }}
                     data-occ={key}
                     aria-label={`${title}, ${labels.allDay}`}
                     title={title}
                   >
                     <SignalBar signal={entry.color} />
-                    {title}
+                    <span className="block truncate">{title}</span>
                   </div>
                 )
               })}

@@ -8,6 +8,7 @@ import { ColumnBar } from '@/ui/ListColumn'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
+import { linkOf, targetOf } from './linkOf.ts'
 import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
@@ -147,8 +148,8 @@ export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
     if (copy !== undefined) void copyGiven(copy)
     if (listens) session.emit(node.id, 'press', null)
   }
-  const href = to === undefined ? null : session.link(to)
-  if (href !== null) return <IconLink href={href} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} count={node.props.count} />
+  const href = linkOf(session, to)
+  if (href !== null) return <IconLink href={href} target={targetOf(href)} icon={PLUGIN_ICON_GLYPHS[icon]} label={label} count={node.props.count} />
   return (
     <IconButton
       small

@@ -20,7 +20,7 @@ export function RemoteListItem({ session, id, node, files }: Props) {
   const href = source ?? linkOf(session, node.props.to) ?? undefined
   const onPress = node.events.includes('press') ? () => void session.emit(id, 'press', null) : undefined
   const pressable = href !== undefined || onPress !== undefined
-  const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
+  const marks = node.props.trailing?.length ? <Marks session={session} marks={node.props.trailing} links /> : undefined
   const send = (action: string) => void session.emit(id, 'action', action)
   const actions = rowActions({ label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], listens: node.events.includes('action'), send })
   const marked = (text: string) => (node.props.marked ? <Marked text={text} words={node.props.marked} /> : text)
@@ -32,10 +32,11 @@ export function RemoteListItem({ session, id, node, files }: Props) {
       description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
       leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
+      ends={marks ? <span data-ends className="contents">{marks}</span> : null}
+      oneLine={node.props.oneLine}
       trailing={
-        marks || actions.kept || node.props.copy ? (
+        actions.kept || node.props.copy ? (
           <>
-            {marks ? <span data-ends className="contents">{marks}</span> : null}
             {node.props.copy ? <CopyButton text={node.props.copy} /> : null}
             {actions.kept}
           </>

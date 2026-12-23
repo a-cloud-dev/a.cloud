@@ -139,6 +139,30 @@ async fn serves_the_file_to_its_viewer_only(world: &World, other: &Account, note
     assert_eq!(status(world, &world.member, &forged).await, 403);
 }
 
+async fn serves_the_bundle_compressed(world: &World, bundle: &str) {
+    for (accepts, coding) in [
+        (Some("gzip, deflate, br"), Some("br")),
+        (Some("gzip"), Some("gzip")),
+        (None, None),
+    ] {
+        let request = world
+            .app
+            .get(bundle)
+            .acting_as(&world.member)
+            .header("x-acloud-zone", "admin");
+        let response = match accepts {
+            Some(accepts) => request.header("accept-encoding", accepts).await,
+            None => request.await,
+        };
+        response
+            .assert_ok()
+            .assert_header("content-type", "application/octet-stream")
+            .assert_header("vary", "accept-encoding")
+            .assert_header("cache-control", "private, max-age=31536000, immutable");
+        assert_eq!(response.header("content-encoding"), coding);
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a package built with fixtures/page-probe/build.sh"]
 async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() {
@@ -185,7 +209,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     assert!(!unsigned.is_success(), "{unsigned}");
 
     let bundle = plugin["bundle"].as_str().expect("the bundle");
-    assert_eq!(status(&world, &world.member, bundle).await, 200);
+    serves_the_bundle_compressed(&world, bundle).await;
     let forged = format!("{HOME}/bundle/{}.js", "0".repeat(64));
     assert_eq!(status(&world, &world.member, &forged).await, 404);
     assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);

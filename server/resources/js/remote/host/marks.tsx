@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
-import type { Mark } from '@a-cloud/ui/marks'
+import type { Mark, RowMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
 import { isOutside, OutsideLink } from '@/ui/OutsideLink'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
@@ -111,12 +111,21 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
   }
 }
 
-export function Marks({ session, marks, links, truncate, cell }: { session: Session; marks: readonly Mark[]; links: boolean; truncate?: boolean; cell?: boolean }) {
+type MarksProps = { session: Session; marks: readonly (Mark | RowMark)[]; links: boolean; truncate?: boolean; cell?: boolean; wrap?: boolean }
+
+export function Marks({ session, marks, links, truncate, cell, wrap }: MarksProps) {
   return (
-    <Row gap={2}>
-      {marks.map((mark, index) => (
-        <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} />
-      ))}
+    <Row gap={2} wrap={wrap}>
+      {marks.map((mark, index) => {
+        const shown = <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} />
+        return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
+          <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
+            {shown}
+          </span>
+        ) : (
+          shown
+        )
+      })}
     </Row>
   )
 }

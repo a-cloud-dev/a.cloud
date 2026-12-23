@@ -45,6 +45,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.upload.refused': 'Diese Datei passt hier nicht',
   'plugin.table.selectAll': 'Alle Zeilen auswählen',
   'plugin.table.select': '{name} auswählen',
+  'plugin.table.actions': 'Aktionen',
   'plugin.table.range': '{from}–{to} von {total}',
   'plugin.table.previous': 'Vorherige Seite',
   'plugin.table.next': 'Nächste Seite',
