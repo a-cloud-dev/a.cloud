@@ -1,6 +1,6 @@
 # Providers: a new field without a change to the core
 
-Status: agreed design, nothing here is built unless marked **exists**. Mail is the case.
+Status: agreed design. Built parts are marked **exists**. Mail is the case.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by its provider. A provider is an extension from the store that exports it. It is a sandboxed plugin (**exists**) or, where connections stay open, a native program. Both use the same package, generation, connections, approval and audit. There is no second mechanism.
 
@@ -24,12 +24,11 @@ After the broker has checked caller, connection, digest and budget, it runs the 
 
 Values travel as `postcard`, already in our lock file. The server encodes and decodes along the types of the component, so a wrong answer is an error and never a wrong type. The program uses Rust types from the same WIT generator as the SDK.
 
-## What the core learns from the manifest
+## What the core learns from the manifest (**exists**)
 
 ```toml
 [[provides]]
 interface = "acloud:mail/mailbox"
-icon = "assets/mail.svg"
 reads = ["threads", "messages", "open-part"]
 changes = ["mark", "move-to", "remove"]
 personal = true
@@ -43,18 +42,20 @@ subject = "person"
 text = { en = "Learn when mail changes", de = "..." }
 ```
 
-- Admission compares the lists with the component. A function in neither list is refused. `limits` can only be stricter than those of the engine.
-- The consent for a consumer shows these texts with the name of the provider. `personal` feeds the warning about personal data together with internet access.
-- An approval holds for both digests (**exists**). An update that turns a reading function into a changing one, or adds one, is asked again.
-- `capabilities.rs`, `PLATFORM_EVENTS`, two SQL files, `engine.ts`, `adminEngine.ts` and `permissions.ts` lose their mail, chat, calls and collection entries.
+- Admission compares the lists with the component. An exported field interface without `[[provides]]` is refused, and so is a function in neither list or in a list without being exported. Interfaces of the engine (`wasi:`, `acloud:platform/`, `acloud:broker/`, `acloud:http/`, `acloud:page/`) need no entry, `plugin:<id>/…` may have one.
+- The text of an event is a table of languages, also for events without an interface. English is required.
+- The consent for a consumer shows these texts with the name of the provider, and "Only reads" when `changes` is empty. It describes the whole interface, not only the functions the consumer imports. `personal` feeds the warning about personal data together with internet access.
+- An approval holds for both digests. An update that turns a reading function into a changing one, adds one or starts to show personal data is asked again. The audit entry of an approval names the functions, `personal` and the provider that was replaced.
+- `capabilities.rs`, `PLATFORM_EVENTS`, two SQL files, `engine.ts`, `adminEngine.ts` and `permissions.ts` lose their mail, chat, calls and collection entries together with each field (not built).
 
 ## Versions and several providers
 
 - A consumer imports `acloud:mail/mailbox@1.2.0`. This accepts every 1.x from 1.2 on; below 1.0 the minor version must match (**exists**). That is the version range, there is no second syntax. A provider may export two major versions at once.
-- The administrator chooses one provider per interface as the default. It can differ per app. Choosing replaces the earlier approval, so the resolver's "ambiguous" does not reach a person. Changing the provider does not move data.
-- Events name the interface, not the provider. The subscription follows the chosen connection.
-- `[[needs]]` in an app may name a provider; the store offers to install it in the same step.
-- An optional import without a provider leaves the app running. Today a failed call to another plugin ends the whole request. New: if the function returns the platform's `error` type, the app gets `unavailable` when the provider is missing, starting or down, and `denied` when refused.
+- Choosing a provider for an app replaces the earlier approval (**exists**), so the resolver's "ambiguous" does not reach a person. Until the next generation is active the app gets `unavailable`. A page to choose one default provider per interface is not built. Changing the provider does not move data.
+- A subscription names the interface as its `source`, not the provider: `source = "acloud:mail/mailbox"`. The app must import the interface. The event follows the chosen connection and stops when it is revoked; the app sees the interface as the source (**exists**).
+- `peers.optional` takes an extension or an interface (**exists**).
+- `[[needs]]` in an app may name a provider; the store offers to install it in the same step (not built).
+- An optional import without a provider leaves the app running. If the function returns the platform's `error` type, the app gets `unavailable` when the provider is missing, starting, off or failed, and `denied` when refused (**exists**). A function without this type still ends the request, and so do a spent budget, a deadline, a cancelled request, an open transaction and a call that enters the caller again.
 
 ## What a native provider may reach
 
@@ -74,6 +75,10 @@ No transaction spans core and provider. Quota and "is this person active" are as
 What remains open to a bad provider: it can use everything in its own field and every app password sent to it. A signature says who built it, not that it is harmless.
 
 Nothing in this way is tied to mail: a later need, such as another listener or a device, would be one more declared and granted entry of the same kind.
+
+## Time
+
+Every point in time in an interface is a `moment`: microseconds since 1970 in UTC as `s64`, one named type in the shared types. The general interfaces change to it, and each field uses it from its first version. `xtask` refuses a bare integer field whose name says a time (`at`, `*-at`, `since`, `start`, `end`). Not built.
 
 ## Cost
 

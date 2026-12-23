@@ -7,10 +7,12 @@ mod assets;
 mod component_sections;
 mod openers;
 mod page;
+mod provided_sections;
 mod tools;
 
 pub use assets::asset_media_type;
 pub use page::{NavEntry, PackagePage, PageManifest, SurfaceSpec};
+pub use provided_sections::is_field_interface;
 pub use tools::{TOOLS_SCOPE, check_tool_input};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};

@@ -33,6 +33,7 @@ pub use grants::{
 pub use install::{ComponentInstall, RequestedCapability};
 pub use inventory::{ComponentGrantRecord, InstalledComponent, component_interface_offers};
 pub use live::ComponentHop;
+pub(crate) use live::Unbound;
 pub use page::{ComponentPage, ComponentPageRef, LivePage};
 pub use refusals::{ComponentRefusal, ComponentRefusals};
 pub use resolve::{

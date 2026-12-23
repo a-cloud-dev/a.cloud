@@ -74,7 +74,12 @@ impl AuditSink for AuditQueue {
     fn record(&self, hop: HopRecord) {
         let request = &hop.request;
         if let Err(error) = &hop.outcome {
-            let target = format!("{}#{}", request.interface, request.function);
+            let provider = hop
+                .provider
+                .as_ref()
+                .map(|found| format!(" of {}", found.plugin))
+                .unwrap_or_default();
+            let target = format!("{}#{}{provider}", request.interface, request.function);
             self.failed(&request.caller, request.consumer.as_str(), &target, error);
         }
     }

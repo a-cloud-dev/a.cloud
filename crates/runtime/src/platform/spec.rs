@@ -1,12 +1,21 @@
 use std::{collections::BTreeMap, path::Path};
 
-use wasmtime::component::types::Type;
+use wasmtime::component::types::{ComponentFunc, Type};
 use wit_parser::{Handle, InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
     error::Result,
     shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature, incompatible},
 };
+
+const FAULT_CASES: [(&str, bool); 6] = [
+    ("denied", false),
+    ("not-found", false),
+    ("invalid", true),
+    ("conflict", true),
+    ("limit", true),
+    ("unavailable", false),
+];
 
 #[derive(Debug, thiserror::Error)]
 #[error("invalid platform WIT: {0}")]
@@ -154,15 +163,24 @@ fn is_fault(error: &Spec) -> bool {
         .iter()
         .map(|(name, payload)| (name.as_str(), payload == &Some(Spec::String)))
         .collect();
-    names
-        == [
-            ("denied", false),
-            ("not-found", false),
-            ("invalid", true),
-            ("conflict", true),
-            ("limit", true),
-            ("unavailable", false),
-        ]
+    names == FAULT_CASES
+}
+
+pub(crate) fn answers_fault(func: &ComponentFunc) -> bool {
+    let mut results = func.results();
+    let (Some(Type::Result(result)), None) = (results.next(), results.next()) else {
+        return false;
+    };
+    let Some(Type::Variant(error)) = result.err() else {
+        return false;
+    };
+    error.cases().len() == FAULT_CASES.len()
+        && error
+            .cases()
+            .zip(FAULT_CASES)
+            .all(|(case, (name, carries_message))| {
+                case.name == name && case.ty == carries_message.then_some(Type::String)
+            })
 }
 
 fn spec(resolve: &Resolve, ty: Wit) -> std::result::Result<Spec, WitError> {

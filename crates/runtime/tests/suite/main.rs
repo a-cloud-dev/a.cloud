@@ -33,4 +33,6 @@ mod reuse;
 #[cfg(test)]
 mod shapes;
 #[cfg(test)]
+mod typed_failures;
+#[cfg(test)]
 mod world;

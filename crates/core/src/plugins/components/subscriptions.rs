@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use serde_json::json;
 use sqlx::PgConnection;
+use sqlx::types::Json;
 
 use super::super::Plugins;
 use super::audit::record;
@@ -92,7 +95,9 @@ pub struct ComponentSubscription {
     pub name: String,
     pub approved: bool,
     #[sqlx(default)]
-    pub text: Option<String>,
+    pub text: Option<Json<BTreeMap<String, String>>>,
+    #[sqlx(default)]
+    pub sender: Option<String>,
     #[sqlx(default)]
     pub undeclared: bool,
 }

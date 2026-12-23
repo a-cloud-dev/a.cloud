@@ -16,6 +16,8 @@ import { Page } from '@/ui/Page'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { TabLinks } from '@/ui/kit/TabLinks'
 
+const used = (app: AdminAppView) => app.versions.find((version) => version.isCurrent)?.connections.filter((view) => view.edge.consumer === app.card.id)
+
 type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
 
 function DefaultFor({ app }: { app: AdminAppView }) {
@@ -37,7 +39,7 @@ function DefaultFor({ app }: { app: AdminAppView }) {
 
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
+    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} /> },
     { id: 'keys', label: 'store.keys', shown: app.secrets.length > 0, body: () => <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} /> },
     { id: 'opens', label: 'store.opens', shown: app.opens.length > 0, body: () => <DefaultFor app={app} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },

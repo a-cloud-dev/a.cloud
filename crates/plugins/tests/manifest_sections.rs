@@ -127,9 +127,9 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[peers]\noptional = [\"projects\"]\n",
         "[peers]\nlistens = [\"projects\"]\n",
         "[[subscriptions]]\nsource = \"contacts\"\nname = \"b\"\n",
-        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \" \"\n",
-        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \"A.\"\n\
-         [[events]]\nname = \"a\"\nsubject = \"item\"\ntext = \"B.\"\n",
+        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = { en = \" \" }\n",
+        "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = { en = \"A.\" }\n\
+         [[events]]\nname = \"a\"\nsubject = \"item\"\ntext = { en = \"B.\" }\n",
         "[secrets]\ntoken = \" \"\n",
         "[notifications.done]\nde = \"Fertig\"\n",
         "[notifications.done]\nen = \"{title} is done\"\nde = \"Fertig\"\n",
@@ -139,6 +139,79 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
             "{extra}"
         );
     }
+    Ok(())
+}
+
+const FIELD: &str = r#"
+[[provides]]
+interface = "acme:stock/goods"
+reads = ["list", "find"]
+changes = ["take"]
+personal = true
+title = { en = "Read and change the stock", de = "Den Bestand lesen und ändern" }
+text = { en = "Sees all goods and can take some out", de = "Sieht alle Waren und kann welche entnehmen" }
+[[events]]
+interface = "acme:stock/goods"
+name = "goods.taken"
+subject = "good"
+text = { en = "Learn when goods are taken", de = "Erfahren, wenn Waren entnommen werden" }
+[[subscriptions]]
+source = "acme:orders/book"
+name = "order.placed"
+[peers]
+optional = ["acme:orders/book"]
+"#;
+
+#[test]
+fn a_field_of_its_own_is_declared_in_the_manifest() -> Result<(), Box<dyn Error>> {
+    let admitted = admit(&with(FIELD))??;
+    let manifest = admitted.manifest();
+
+    let goods = manifest.provided("acme:stock/goods@1.2.0");
+    let goods = goods.ok_or("the interface is not listed")?;
+    assert_eq!(goods.reads, ["list", "find"]);
+    assert_eq!(goods.changes, ["take"]);
+    assert!(goods.personal);
+    assert_eq!(goods.title["de"], "Den Bestand lesen und ändern");
+    assert_eq!(
+        manifest.events[0].interface.as_deref(),
+        Some("acme:stock/goods")
+    );
+    assert_eq!(manifest.subscriptions[0].source, "acme:orders/book");
+    Ok(())
+}
+
+#[test]
+fn an_unsound_field_is_refused() -> Result<(), Box<dyn Error>> {
+    let sound = with(FIELD);
+    admit(&sound)??;
+    for (part, instead) in [
+        ("acme:stock/goods", "acme:stock/goods@1.0.0"),
+        ("acme:stock/goods", "acloud:platform/mail"),
+        ("acme:stock/goods", "stock"),
+        ("changes = [\"take\"]", "changes = [\"list\"]"),
+        ("changes = [\"take\"]", "changes = [\"Take It\"]"),
+        ("changes = [\"take\"]", "writes = [\"take\"]"),
+        ("title = { en =", "title = { fr ="),
+        ("\nsubject = \"good\"", "\nsubject = \"\""),
+        ("source = \"acme:orders/book\"", "source = \"acme:orders\""),
+    ] {
+        let changed = sound.replace(part, instead);
+        assert_ne!(changed, sound);
+        assert!(
+            matches!(admit(&changed)?, Err(PluginError::InvalidManifest(_))),
+            "{instead}"
+        );
+    }
+    let foreign = sound.replacen(
+        "interface = \"acme:stock/goods\"",
+        "interface = \"acme:stock/other\"",
+        1,
+    );
+    assert!(matches!(
+        admit(&foreign)?,
+        Err(PluginError::InvalidManifest(_))
+    ));
     Ok(())
 }
 
@@ -161,7 +234,7 @@ fn what_the_sdk_builds_is_admitted() -> Result<(), Box<dyn Error>> {
     let event = &publisher.manifest().events[0];
     assert_eq!(event.name, "item-changed");
     assert_eq!(event.subject, "item");
-    assert_eq!(event.text, "A work item was created or changed.");
+    assert_eq!(event.text["en"], "A work item was created or changed.");
     assert_eq!(listener.manifest().peers.listens, ["projects"]);
     assert_eq!(listener.manifest().subscriptions.len(), 3);
     Ok(())

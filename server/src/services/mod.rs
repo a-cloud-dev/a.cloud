@@ -2,6 +2,7 @@ mod accounts;
 mod avatars;
 mod cloud;
 pub(crate) mod component_packages;
+mod component_provides;
 pub(crate) mod component_runtime;
 pub mod extract;
 pub mod opening;

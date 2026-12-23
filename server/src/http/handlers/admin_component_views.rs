@@ -29,7 +29,7 @@ fn subscription(found: ComponentSubscription) -> ComponentSubscriptionView {
         source: found.source,
         name: found.name,
         approved: found.approved,
-        text: found.text,
+        text: found.text.map(|text| localized(&text, "en", "").to_owned()),
         undeclared: found.undeclared,
     }
 }
@@ -105,6 +105,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
 }
 
 pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
+    use acloud_plugins::listing::localized;
     use acloud_runtime::Error as Engine;
 
     let status = match error {

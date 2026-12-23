@@ -20,7 +20,7 @@ function actionKey(offer: StoreOfferView, isUpdate: boolean) {
 
 function Choice({ choice, value, onChange }: { choice: StoreChoiceView; value: string; onChange: (provider: string) => void }) {
   const t = useT()
-  const candidates = choice.candidates.map((view) => ({ id: view.edge.provider, label: view.name }))
+  const candidates = choice.candidates.map((view) => ({ id: view.edge.provider, label: view.name, hint: view.title }))
   const options = choice.required ? candidates : [{ id: '', label: t('store.chooseNone') }, ...candidates]
   return (
     <fieldset className="m-0 border-0 p-0">
@@ -36,6 +36,7 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
   const t = useT()
   const [{ changed, refusal }, setAnswer] = useState<{ changed: boolean; refusal: Refusal | null }>({ changed: false, refusal: null })
   const [picks, setPicks] = useState<Picks>({})
+  const users = offer.connections.filter((view) => view.edge.consumer !== id && !view.isTurnedOff)
   return (
     <Dialog
       open
@@ -63,12 +64,13 @@ export function InstallDialog({ id, name, offer, isUpdate, onClose }: Props) {
       ) : (
         <div className="flex max-h-96 min-w-0 flex-col gap-3 overflow-y-auto">
           {changed ? <Callout tone="warning">{t('store.changed')}</Callout> : null}
-          <PermissionList entries={offer.permissions} events={offer.subscriptions} />
+          {offer.isSendingPersonalData ? <Callout tone="warning">{t('store.sendsPersonalData')}</Callout> : null}
+          <PermissionList entries={offer.permissions} connections={offer.connections.filter((view) => view.edge.consumer === id)} events={offer.subscriptions} />
           <StaysOff app={name} offer={offer} />
-          {offer.connections.every((view) => view.isTurnedOff) ? null : (
+          {users.length === 0 ? null : (
             <List label={t('store.connects')}>
-              {offer.connections.filter((view) => !view.isTurnedOff).map((view) => (
-                <Item key={`${view.edge.consumer} ${view.edge.interface} ${view.edge.provider}`} title={view.name} description={t('store.connects')} trailing={view.isNew ? <StatusChip label={t('store.new')} tone="warning" /> : undefined} />
+              {users.map((view) => (
+                <Item key={`${view.edge.consumer} ${view.edge.interface}`} title={view.title} description={view.hint} trailing={view.isNew ? <StatusChip label={t('store.new')} tone="warning" /> : undefined} />
               ))}
             </List>
           )}

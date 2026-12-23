@@ -18,6 +18,7 @@ mod sdk;
 mod store;
 mod store_drive;
 mod store_events;
+mod store_fields;
 mod store_front;
 mod store_gallery;
 mod store_keys;

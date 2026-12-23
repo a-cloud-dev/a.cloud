@@ -344,7 +344,8 @@ pub fn package(
 ) -> Vec<u8> {
     let component = fixtures::build(fixture).expect("build the guest component");
     let manifest = format!(
-        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}"
+        "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{sections}{}",
+        fixture.provides()
     );
     let mut all = vec![("component.wasm", component.as_slice())];
     all.extend_from_slice(files);

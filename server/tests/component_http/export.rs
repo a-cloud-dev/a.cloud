@@ -20,7 +20,8 @@ impl Registry {
     fn package(&self, id: &str, version: &str, fixture: Fixture, asks: &str) -> Value {
         let component = fixtures::build(fixture).expect("build the guest component");
         let manifest = format!(
-            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{asks}"
+            "id = \"{id}\"\nname = \"{id}\"\nversion = \"{version}\"\nruntime = \"component\"\nentry = \"component.wasm\"\n{asks}{}",
+            fixture.provides()
         );
         let package = build_acpkg(&manifest, &[("component.wasm", &component)]).expect("package");
         let file = format!("{id}-{version}.acpkg");

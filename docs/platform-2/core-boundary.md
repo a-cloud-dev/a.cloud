@@ -48,7 +48,7 @@ An earlier version of this page gave the data to the plugins. That would have pu
 
 - A service is a program of its own with its own code, tables and database role. It sees no tables of the core, and the core sees none of the service. The rule "SQL only in `crates/core`" becomes "SQL only in the store module of the core or of a service".
 - It answers a port such as `acloud:mail`. A plugin cannot tell who answers. Another program, for example a different mail server, can take its place through an adapter.
-- It asks the core for sign-in, rights, blobs, events and search through one narrow internal interface with a credential of its own. It never gets the rights of the core.
+- It is a provider: an extension with an interface of its own, described in its manifest. It reaches the core only through the platform interfaces granted to it. See [service interface](service-interface.md).
 - The broker checks grant and person before a call reaches the service. The service checks the person's right to its own data once more.
 - The mail service takes input from strangers. It runs without access to files, secrets and tables of the rest, so that a fault there does not reach them.
 - Without the service its port answers `unavailable`, and everything else works.

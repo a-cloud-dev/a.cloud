@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, SubscriptionSection,
-    ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ProvidesSection,
+    SubscriptionSection, ToolSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,6 +137,8 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<EventSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub provides: Vec<ProvidesSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<JobSection>,
     #[serde(default)]
     pub peers: PeersSection,
@@ -179,6 +181,11 @@ impl PluginManifest {
         Ok(manifest)
     }
 
+    pub fn provided(&self, interface: &str) -> Option<&ProvidesSection> {
+        let name = unversioned(interface);
+        self.provides.iter().find(|found| found.interface == name)
+    }
+
     pub fn component_action_path(&self, action: &str) -> Option<String> {
         let actions = &self.contributes.component_actions;
         (self.runtime == "component"
@@ -215,7 +222,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 32] = [
+const KEYS: [&str; 33] = [
     "author",
     "capabilities",
     "category",
@@ -238,6 +245,7 @@ const KEYS: [&str; 32] = [
     "notifications",
     "opens",
     "peers",
+    "provides",
     "readme",
     "resources",
     "runtime",
@@ -267,6 +275,12 @@ pub fn require_component_runtime(runtime: Option<&str>) -> Result<()> {
         "this package uses the old plugin format (runtime `{}`), which a.cloud no longer runs; it needs a component version",
         runtime.unwrap_or("wasm")
     )))
+}
+
+pub fn unversioned(interface: &str) -> &str {
+    interface
+        .split_once('@')
+        .map_or(interface, |(name, _)| name)
 }
 
 pub fn valid_plugin_id(id: &str) -> bool {

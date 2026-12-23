@@ -1,6 +1,7 @@
 mod activation;
 mod backup;
 mod concurrency;
+mod connections;
 mod grants;
 mod install;
 mod publisher;

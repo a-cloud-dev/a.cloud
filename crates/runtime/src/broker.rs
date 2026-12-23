@@ -140,6 +140,7 @@ impl HostPlugin for BrokerPlugin {
                 let import = Arc::new(Import {
                     interface: name.into(),
                     function: function.into(),
+                    tells_failures: platform::answers_fault(&func),
                 });
                 bind(&mut linker, &self.core, kind, import, &func)?;
             }

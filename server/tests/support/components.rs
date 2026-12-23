@@ -2,6 +2,29 @@ use std::{path::Path, process::Command};
 
 use anyhow::{Context, Result, ensure};
 
+const PROVIDES_MIDDLE: &str = r#"
+[[provides]]
+interface = "vendor:chain/middle"
+reads = ["label"]
+title = { en = "Read labels", de = "Beschriftungen lesen" }
+text = { en = "Sees how things are labelled", de = "Sieht, wie Dinge beschriftet sind" }
+"#;
+const PROVIDES_TAIL: &str = r#"
+[[provides]]
+interface = "vendor:chain/tail"
+reads = ["note"]
+title = { en = "Read notes", de = "Notizen lesen" }
+text = { en = "Sees the notes of the tail", de = "Sieht die Notizen am Ende" }
+"#;
+const PROVIDES_VAULT: &str = r#"
+[[provides]]
+interface = "vendor:worker/vault"
+reads = ["look"]
+personal = true
+title = { en = "Look into the vault", de = "In den Tresor schauen" }
+text = { en = "Sees the pages people keep there", de = "Sieht die Seiten, die Personen dort ablegen" }
+"#;
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Fixture {
     Front,
@@ -31,6 +54,15 @@ impl Fixture {
             Self::Caller => ("caller", "caller"),
             Self::Vault => ("vault", "vault"),
             Self::Gallery => ("gallery", "gallery"),
+        }
+    }
+
+    pub(crate) fn provides(self) -> &'static str {
+        match self {
+            Self::Middle => PROVIDES_MIDDLE,
+            Self::Tail | Self::UpgradedTail | Self::WrongShapeTail => PROVIDES_TAIL,
+            Self::Vault => PROVIDES_VAULT,
+            _ => "",
         }
     }
 }

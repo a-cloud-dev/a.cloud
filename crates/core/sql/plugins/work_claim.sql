@@ -13,7 +13,12 @@ WITH due AS (
       AND (w.kind <> 'event' OR EXISTS (
           SELECT 1 FROM plugin_component_subscriptions a
           WHERE (a.scope, a.consumer, a.consumer_digest, a.source, a.name)
-              = (w.scope, w.plugin_id, m.digest, w.payload ->> 'source', w.name)))
+              = (w.scope, w.plugin_id, m.digest, w.payload ->> 'source', w.name)
+            AND (strpos(a.source, ':') = 0 OR EXISTS (
+                SELECT 1 FROM plugin_component_live_connections c
+                WHERE (c.scope, c.generation, c.consumer, c.provider)
+                    = (m.scope, m.generation, m.plugin_id, w.payload ->> 'sender')
+                  AND split_part(c.interface_id, '@', 1) = a.source))))
 ),
 chosen AS (
     SELECT id FROM plugin_work

@@ -488,9 +488,9 @@ export type StoreChoice = { interface: string, provider: string, };
 
 export type StoreChoiceView = { interface: string, required: boolean, candidates: Array<StoreConnectionView>, };
 
-export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
+export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
-export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
+export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
 
 export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
 

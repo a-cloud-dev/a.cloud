@@ -10,7 +10,7 @@ mod component_admission;
 mod extract;
 pub use component_admission::{
     ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest, SurfaceSpec,
-    TOOLS_SCOPE, asset_media_type, check_tool_input, verify_component_package,
+    TOOLS_SCOPE, asset_media_type, check_tool_input, is_field_interface, verify_component_package,
 };
 pub use extract::MAX_PACKAGE_COMPRESSED;
 use extract::extract_files;

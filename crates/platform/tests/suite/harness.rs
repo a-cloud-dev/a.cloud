@@ -187,6 +187,7 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
         name: name.to_owned(),
         approved: true,
         text: None,
+        sender: None,
         undeclared: false,
     }
 }

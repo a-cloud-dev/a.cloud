@@ -70,6 +70,9 @@ impl Release {
         ));
         manifest.push_str(&format!("[capabilities]\nscopes = [{scopes}]\n"));
         manifest.push_str(self.sections);
+        if !self.sections.contains("[[provides]]") {
+            manifest.push_str(self.fixture.provides());
+        }
         for (path, _) in &self.assets {
             if path.ends_with(".png") {
                 manifest.push_str(&format!(

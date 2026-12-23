@@ -82,6 +82,10 @@ pub struct StorePermission {
 #[serde(rename_all = "camelCase")]
 pub struct StoreConnectionView {
     pub name: String,
+    pub title: String,
+    pub hint: String,
+    pub is_changing: bool,
+    pub is_personal: bool,
     pub edge: ComponentEdgeView,
     pub is_new: bool,
     pub is_turned_off: bool,
@@ -150,6 +154,7 @@ pub struct StoreOfferView {
     pub choices: Vec<StoreChoiceView>,
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub is_asking_for_more: bool,
+    pub is_sending_personal_data: bool,
     pub turns_on: bool,
     pub blocked: Option<String>,
 }

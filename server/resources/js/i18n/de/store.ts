@@ -24,6 +24,8 @@ export const deStore = {
   'store.cancel': 'Abbrechen',
   'store.allows': 'Das darf die App',
   'store.connects': 'Arbeitet zusammen mit',
+  'store.onlyReads': 'Liest nur',
+  'store.sendsPersonalData': 'Diese App sieht persönliche Daten und verbindet sich mit Adressen außerhalb deines Servers. Installiere sie nur, wenn du dem Anbieter vertraust.',
   'store.choose': 'Welche App soll das übernehmen?',
   'store.chooseNone': 'Keine',
   'store.new': 'Neu',

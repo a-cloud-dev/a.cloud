@@ -2121,6 +2121,26 @@ route = "/store"
 control = "Events in the permission list of the install dialog and of the app page"
 
 [[feature]]
+id = "plugins.provided-fields"
+area = "plugins"
+title = "An app can bring a new field of use with an interface and events of its own, without a change to the server: its manifest describes them, the install dialog shows these sentences to whoever connects to it, tells reading from changing, warns when personal data could leave the server, and asks again when an update wants more"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_fields.rs::a_connection_is_shown_with_the_words_of_its_provider",
+  "server/tests/component_http/store_fields.rs::a_function_the_manifest_does_not_list_is_refused",
+  "server/tests/component_http/store_fields.rs::a_provider_that_starts_to_change_things_is_asked_about_again",
+  "server/tests/component_http/store_fields.rs::an_app_that_sees_personal_data_and_reaches_out_is_warned_about",
+  "server/tests/component_http/store_fields.rs::an_event_of_a_field_is_offered_from_the_connected_app",
+  "crates/core/tests/component_activation/connections.rs::choosing_another_provider_replaces_the_earlier_one",
+  "crates/core/tests/component_activation/connections.rs::an_event_of_a_field_comes_only_from_the_connected_provider",
+  "crates/core/tests/component_activation/connections.rs::a_missing_provider_is_unavailable_and_a_revoked_one_refused",
+]
+[feature.ui]
+route = "/store"
+control = "Connections in the permission list of the install dialog"
+
+[[feature]]
 id = "plugins.store-turned-off"
 area = "plugins"
 title = "What an administrator turned off for an app (a permission, a connection, an event) stays off through updates, is shown on its page and can be allowed again"

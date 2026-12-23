@@ -8,15 +8,15 @@ pub mod registry;
 pub mod sdk;
 
 pub use error::{PluginError, Result};
-pub use manifest::{PluginManifest, valid_plugin_id};
+pub use manifest::{PluginManifest, unversioned, valid_plugin_id};
 pub use manifest_sections::{
-    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, SubscriptionSection,
-    ToolAccess, ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ProvidesSection,
+    SubscriptionSection, ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,
-    require_public_key, sanitize_entry_path, sha256_hex, sign_bytes, verify_component_package,
-    verify_signature,
+    is_field_interface, require_public_key, sanitize_entry_path, sha256_hex, sign_bytes,
+    verify_component_package, verify_signature,
 };
 #[cfg(feature = "runtime")]
 pub use registry::{FetchIndexResult, RegistryClient};

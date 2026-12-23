@@ -2,8 +2,10 @@ use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::capabilities::sql::{Migration, check_migrations};
 use acloud_core::plugins::{ComponentError, ComponentImport};
 use acloud_plugins::package::ComponentAdmission;
-use acloud_plugins::{PluginError, PluginManifest};
+use acloud_plugins::{PluginError, PluginManifest, unversioned};
 use acloud_runtime::{ComponentShape, InterfaceKind, Limits};
+
+use super::component_provides::require_described;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StagingError {
@@ -34,6 +36,7 @@ pub(crate) async fn interfaces(
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
+    require_described(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
 
@@ -85,7 +88,7 @@ fn require_tools_export(
     ))
 }
 
-fn refused(interface: &str, reason: &str) -> StagingError {
+pub(super) fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
@@ -102,11 +105,16 @@ fn is_checked(export: &str) -> bool {
 }
 
 fn is_optional(manifest: &PluginManifest, interface: &str) -> bool {
-    let peer = interface
+    let name = unversioned(interface);
+    let peer = name
         .strip_prefix("plugin:")
         .and_then(|rest| rest.split_once('/'))
         .map(|(plugin, _)| plugin);
-    peer.is_some_and(|peer| manifest.peers.optional.iter().any(|found| found == peer))
+    manifest
+        .peers
+        .optional
+        .iter()
+        .any(|found| found == name || Some(found.as_str()) == peer)
 }
 
 fn declared(

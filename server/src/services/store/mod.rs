@@ -1,6 +1,8 @@
 pub(crate) mod catalog;
+pub(crate) mod connections;
 pub(crate) mod events;
 pub(crate) mod language;
+mod meaning;
 pub(crate) mod offer;
 pub(crate) mod package;
 mod page;

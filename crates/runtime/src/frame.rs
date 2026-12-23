@@ -1,5 +1,5 @@
 use std::sync::{
-    Arc, OnceLock,
+    Arc, Mutex, MutexGuard, PoisonError,
     atomic::{AtomicU32, Ordering},
 };
 
@@ -22,7 +22,7 @@ pub(crate) struct Chain {
     hops: AtomicU32,
     platform_calls: AtomicU32,
     pub(crate) warm: Warm,
-    failure: OnceLock<Error>,
+    failure: Mutex<Option<Error>>,
 }
 
 impl Chain {
@@ -35,7 +35,7 @@ impl Chain {
             hops: AtomicU32::new(0),
             platform_calls: AtomicU32::new(0),
             warm: Warm::default(),
-            failure: OnceLock::new(),
+            failure: Mutex::default(),
         }
     }
 
@@ -44,11 +44,19 @@ impl Chain {
     }
 
     pub(crate) fn fail(&self, error: Error) {
-        let _first = self.failure.set(error);
+        self.held_failure().get_or_insert(error);
     }
 
     pub(crate) fn failure(&self) -> Option<Error> {
-        self.failure.get().cloned()
+        self.held_failure().clone()
+    }
+
+    pub(crate) fn forget_failure(&self) {
+        *self.held_failure() = None;
+    }
+
+    fn held_failure(&self) -> MutexGuard<'_, Option<Error>> {
+        self.failure.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn take_hop(&self, max: u32) -> Result<()> {

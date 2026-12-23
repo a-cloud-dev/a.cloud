@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{EventSection, JobSection, SubscriptionSection};
+use crate::manifest_sections::{JobSection, SubscriptionSection};
+
+use super::provided_sections::{are_events, are_provided, is_field_interface};
 
 const PLATFORM: &str = "platform";
 const MAX_ENTRIES: usize = 64;
@@ -21,8 +23,12 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
         "subscriptions need a unique source and name",
     )?;
     require(
-        are_events(&manifest.events),
-        "events need a unique name, a subject kind and one sentence",
+        are_provided(&manifest.provides),
+        "provides needs a unique interface such as acme:stock/goods, its functions in reads or changes, and a title and text in English",
+    )?;
+    require(
+        are_events(&manifest.events, &manifest.provides),
+        "events need a unique name, a subject kind, one sentence in English and, if they name an interface, one listed in provides",
     )?;
     require(
         are_jobs(&manifest.jobs),
@@ -30,7 +36,7 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     )?;
     require(
         are_peers(&manifest.id, &manifest.peers.optional),
-        "peers.optional lists other plugins",
+        "peers.optional lists other plugins or interfaces",
     )?;
     require(
         are_peers(&manifest.id, &manifest.peers.listens),
@@ -58,7 +64,7 @@ fn require(is_sound: bool, reason: &str) -> Result<()> {
     }
 }
 
-fn is_word(text: &str, limit: usize, marks: &[u8]) -> bool {
+pub(super) fn is_word(text: &str, limit: usize, marks: &[u8]) -> bool {
     (1..=limit).contains(&text.len())
         && text
             .bytes()
@@ -69,7 +75,7 @@ fn is_host(host: &str) -> bool {
     host.len() <= 253 && host.contains('.') && host.split('.').all(|part| is_word(part, 63, b"-"))
 }
 
-fn are_distinct<T: Ord>(found: impl ExactSizeIterator<Item = T>) -> bool {
+pub(super) fn are_distinct<T: Ord>(found: impl ExactSizeIterator<Item = T>) -> bool {
     let count = found.len();
     count <= MAX_ENTRIES && found.collect::<BTreeSet<T>>().len() == count
 }
@@ -78,16 +84,11 @@ fn are_subscriptions(found: &[SubscriptionSection]) -> bool {
     are_distinct(found.iter().map(|one| (&one.source, &one.name)))
         && found
             .iter()
-            .all(|one| valid_plugin_id(&one.source) && is_word(&one.name, 64, b"._-"))
+            .all(|one| is_party(&one.source) && is_word(&one.name, 64, b"._-"))
 }
 
-fn are_events(found: &[EventSection]) -> bool {
-    are_distinct(found.iter().map(|one| &one.name))
-        && found.iter().all(|one| {
-            is_word(&one.name, 64, b"._-")
-                && is_word(&one.subject, 64, b"._-")
-                && is_text(&one.text)
-        })
+fn is_party(name: &str) -> bool {
+    valid_plugin_id(name) || is_field_interface(name)
 }
 
 fn is_interval(text: &str) -> bool {
@@ -125,10 +126,7 @@ fn are_jobs(found: &[JobSection]) -> bool {
 }
 
 fn are_peers(own: &str, found: &[String]) -> bool {
-    are_distinct(found.iter())
-        && found
-            .iter()
-            .all(|peer| valid_plugin_id(peer) && peer != own)
+    are_distinct(found.iter()) && found.iter().all(|peer| is_party(peer) && peer != own)
 }
 
 fn are_heard(manifest: &PluginManifest) -> bool {
@@ -136,6 +134,7 @@ fn are_heard(manifest: &PluginManifest) -> bool {
     manifest.subscriptions.iter().all(|one| {
         let source = &one.source;
         source == PLATFORM
+            || is_field_interface(source)
             || source == &manifest.id
             || peers.listens.contains(source)
             || peers.optional.contains(source)
@@ -160,7 +159,7 @@ fn gaps(text: &str) -> BTreeSet<&str> {
         .collect()
 }
 
-fn are_translations(texts: &BTreeMap<String, String>) -> bool {
+pub(super) fn are_translations(texts: &BTreeMap<String, String>) -> bool {
     texts.get("en").is_some_and(|english| {
         texts
             .values()

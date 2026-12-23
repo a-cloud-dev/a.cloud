@@ -1,4 +1,4 @@
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use super::super::Plugins;
@@ -18,6 +18,16 @@ const INSERT: &str = include_str!("../../../sql/plugins/insert_component_approva
 const DELETE: &str = "DELETE FROM plugin_component_approvals
     WHERE (scope, consumer, consumer_digest, interface_id, provider, provider_digest)
         = ($1, $2, $3, $4, $5, $6)";
+
+const REPLACED: &str = "DELETE FROM plugin_component_approvals
+    WHERE (scope, consumer, consumer_digest, interface_id) = ($1, $2, $3, $4) AND provider <> $5
+    RETURNING provider";
+
+const PROVIDED: &str = "SELECT provided
+    FROM plugin_component_artifacts a
+    CROSS JOIN LATERAL jsonb_array_elements(a.manifest_json -> 'provides') AS provided
+    WHERE (a.plugin_id, a.digest) = ($1, $2)
+      AND provided ->> 'interface' = split_part($3, '@', 1)";
 
 impl Plugins {
     pub async fn set_component_approval(
@@ -47,19 +57,13 @@ impl Plugins {
             return Ok(());
         }
         bump_revision(&mut tx, scope).await?;
-        let action = if approved {
-            "component.approve"
+        if approved {
+            record_approval(&mut tx, scope, edge, actor).await?;
         } else {
-            "component.revoke_approval"
-        };
-        let details = json!({
-            "scope": scope,
-            "interface": edge.interface,
-            "consumer_digest": edge.consumer_digest,
-            "provider": edge.provider,
-            "provider_digest": edge.provider_digest,
-        });
-        record(&mut tx, actor, action, &edge.consumer, details).await?;
+            let details = details(&mut tx, scope, edge).await?;
+            let action = "component.revoke_approval";
+            record(&mut tx, actor, action, &edge.consumer, details).await?;
+        }
         tx.commit().await?;
         Ok(())
     }
@@ -108,13 +112,59 @@ pub(super) async fn approve_on(
             Err(ComponentError::NotDeclared)
         };
     }
-    let details = json!({
+    record_approval(tx, scope, edge, actor).await
+}
+
+async fn record_approval(
+    tx: &mut PgConnection,
+    scope: &str,
+    edge: &ComponentEdge,
+    actor: Option<i64>,
+) -> Result<(), ComponentError> {
+    let replaced: Vec<String> = sqlx::query_scalar(REPLACED)
+        .bind(scope)
+        .bind(&edge.consumer)
+        .bind(&edge.consumer_digest)
+        .bind(&edge.interface)
+        .bind(&edge.provider)
+        .fetch_all(&mut *tx)
+        .await?;
+    let mut details = details(tx, scope, edge).await?;
+    if !replaced.is_empty() {
+        details["replaces"] = json!(replaced.join(", "));
+    }
+    record(tx, actor, "component.approve", &edge.consumer, details).await?;
+    Ok(())
+}
+
+async fn details(tx: &mut PgConnection, scope: &str, edge: &ComponentEdge) -> crate::Result<Value> {
+    let provided: Option<Value> = sqlx::query_scalar(PROVIDED)
+        .bind(&edge.provider)
+        .bind(&edge.provider_digest)
+        .bind(&edge.interface)
+        .fetch_optional(tx)
+        .await?;
+    let mut details = json!({
         "scope": scope,
         "interface": edge.interface,
         "consumer_digest": edge.consumer_digest,
         "provider": edge.provider,
         "provider_digest": edge.provider_digest,
     });
-    record(tx, actor, "component.approve", &edge.consumer, details).await?;
-    Ok(())
+    if let Some(provided) = provided {
+        details["reads"] = named(&provided["reads"]);
+        details["changes"] = named(&provided["changes"]);
+        details["personal"] = json!((provided["personal"] == true).to_string());
+    }
+    Ok(details)
+}
+
+fn named(functions: &Value) -> Value {
+    let names: Vec<&str> = functions
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    json!(names.join(", "))
 }

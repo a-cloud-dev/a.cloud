@@ -14,7 +14,7 @@ use crate::error::Result;
 use crate::secret::random_token;
 
 use super::Plugins;
-use super::components::ComponentHop;
+use super::components::{ComponentHop, Unbound};
 
 pub use decide::{Actor, PROVIDER_OFF, Verdict, Who};
 use decide::{Answer, NO_ACCOUNT, NO_BINDING, NOT_ACTIVE, Question};
@@ -76,6 +76,7 @@ impl Rights {
         Ok(match self.ask(actor, question).await? {
             Verdict::Allowed(_) => Verdict::Allowed(()),
             Verdict::Refused(reason) => Verdict::Refused(reason),
+            Verdict::Unavailable(reason) => Verdict::Unavailable(reason),
         })
     }
 
@@ -95,13 +96,18 @@ impl Rights {
                 self.plugins
                     .note_component_denial(actor.scope, actor.generation, consumer, interface)
                     .await?;
-                let is_off = self
+                let why = self
                     .plugins
-                    .is_component_provider_off(actor.scope, actor.generation, consumer, interface)
+                    .why_component_is_unbound(actor.scope, actor.generation, consumer, interface)
                     .await?;
-                Verdict::Refused(if is_off { PROVIDER_OFF } else { NO_BINDING })
+                match why {
+                    Unbound::Off => Verdict::Unavailable(PROVIDER_OFF),
+                    Unbound::Missing => Verdict::Unavailable(NO_BINDING),
+                    Unbound::Refused => Verdict::Refused(NO_BINDING),
+                }
             }
             Verdict::Refused(reason) => Verdict::Refused(reason),
+            Verdict::Unavailable(reason) => Verdict::Unavailable(reason),
         })
     }
 

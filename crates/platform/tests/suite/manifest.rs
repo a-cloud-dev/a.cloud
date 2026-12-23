@@ -34,8 +34,8 @@ pub fn manifest(plugin: &str) -> serde_json::Value {
         "capabilities": {"scopes": scopes, "http": HOSTS},
         "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
         "events": [
-            {"name": "page.saved", "subject": "page", "text": "A page was saved."},
-            {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
+            {"name": "page.saved", "subject": "page", "text": {"en": "A page was saved."}},
+            {"name": "page.ignored", "subject": "page", "text": {"en": "A page was ignored."}}],
         "notifications": {"shared": {"en": "{title} is shared with you",
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],

@@ -34,12 +34,21 @@ pub struct Provider {
 #[error("{reason}")]
 pub struct Denial {
     pub reason: String,
+    pub is_unavailable: bool,
 }
 
 impl Denial {
     pub fn new(reason: impl Into<String>) -> Self {
         Self {
             reason: reason.into(),
+            is_unavailable: false,
+        }
+    }
+
+    pub fn unavailable(reason: impl Into<String>) -> Self {
+        Self {
+            is_unavailable: true,
+            ..Self::new(reason)
         }
     }
 }

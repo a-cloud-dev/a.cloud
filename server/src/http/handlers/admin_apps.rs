@@ -19,7 +19,8 @@ use crate::http::handlers::store_install::{
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
 use crate::services::store::catalog::{self, App};
-use crate::services::store::{events, offer, turned_off, views};
+use crate::services::store::connections::{Connected, Wiring, connect};
+use crate::services::store::{events, turned_off, views};
 use crate::support::Account;
 
 #[laravel::input]
@@ -106,7 +107,7 @@ async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAp
     let rows = cloud.plugins.component_inventory().await?;
     let mut versions = Vec::new();
     for row in rows.into_iter().filter(|row| row.plugin == id) {
-        let connected = connected(cloud, &row).await?;
+        let connected = connected(cloud, &row, language).await?;
         versions.push(AdminAppVersionView {
             is_current: current
                 .iter()
@@ -121,14 +122,16 @@ async fn versions(cloud: &Cloud, id: &str, language: &str) -> Result<Vec<AdminAp
     Ok(versions)
 }
 
-async fn connected(cloud: &Cloud, row: &InstalledComponent) -> Result<offer::Connected> {
-    let wiring = offer::Wiring {
+async fn connected(cloud: &Cloud, row: &InstalledComponent, language: &str) -> Result<Connected> {
+    let wiring = Wiring {
         plugin: &row.plugin,
         digest: &row.digest,
         imports: &row.imports,
         exports: &row.exports,
+        manifest: &row.manifest,
+        language,
     };
-    Ok(offer::connect(cloud, &wiring).await?)
+    Ok(connect(cloud, &wiring).await?)
 }
 
 async fn current_members(cloud: &Cloud) -> Result<Vec<ArtifactRef>> {
@@ -201,7 +204,7 @@ pub(crate) async fn set_version(
         .into_iter()
         .find(|row| row.plugin == id && row.digest == input.digest)
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    let connected = connected(&cloud, &row).await?;
+    let connected = connected(&cloud, &row, "en").await?;
     let is_confirmed = permission_set(&input.permissions)
         == declared_by(&row).into_iter().collect()
         && same_edges(&input.connections, &connected.connections);
@@ -235,7 +238,7 @@ async fn earlier(
     cloud: &Cloud,
     record: &InstalledPlugin,
     row: InstalledComponent,
-    connected: offer::Connected,
+    connected: Connected,
     actor: i64,
     expected_revision: i64,
 ) -> Result<AppInstall> {

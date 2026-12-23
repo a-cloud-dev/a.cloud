@@ -16,7 +16,7 @@ const ALARMS: &str = "[[subscriptions]]\nsource = \"platform\"\nname = \"collect
 const NOTES: &str = "[[subscriptions]]\nsource = \"chain-tail\"\nname = \"note.written\"\n\
     [peers]\noptional = [\"chain-tail\"]\n";
 const WRITES_NOTES: &str = "[[events]]\nname = \"note.written\"\nsubject = \"note\"\n\
-    text = \"A note was written\"\n";
+    text = { en = \"A note was written\" }\n";
 
 fn listener(version: &'static str, sections: &'static str) -> Release {
     Release {

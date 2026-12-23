@@ -24,6 +24,8 @@ export const enStore = {
   'store.cancel': 'Cancel',
   'store.allows': 'What this app may do',
   'store.connects': 'Works together with',
+  'store.onlyReads': 'Only reads',
+  'store.sendsPersonalData': 'This app sees personal data and connects to addresses outside your server. Install it only if you trust its publisher.',
   'store.choose': 'Which app should provide this?',
   'store.chooseNone': 'None',
   'store.new': 'New',

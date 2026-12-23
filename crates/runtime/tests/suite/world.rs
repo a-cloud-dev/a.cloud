@@ -93,7 +93,7 @@ impl TestAuthorizer {
             .bindings
             .get(&key)
             .cloned()
-            .ok_or_else(|| Denial::new("no grant"))
+            .ok_or_else(|| Denial::unavailable("no grant"))
     }
 }
 

@@ -7,6 +7,7 @@ use acloud_core::plugins::{
     DEFAULT_COMPONENT_SCOPE, platform_event_sentence,
 };
 use acloud_plugins::PluginManifest;
+use acloud_plugins::listing::localized;
 
 use super::catalog::manifest_of;
 use super::package::Package;
@@ -36,6 +37,7 @@ pub(crate) fn approved(views: &[StoreSubscriptionView]) -> Vec<ComponentSubscrip
             name: one.name.clone(),
             approved: true,
             text: None,
+            sender: None,
             undeclared: false,
         })
         .collect()
@@ -61,7 +63,7 @@ pub(crate) async fn offered(
     let held = held(cloud).await?;
     let sent_before = sent_by(cloud, plugin).await?;
     let shown = found.into_iter().filter(|one| {
-        let is_newly_sent = one.source == plugin
+        let is_newly_sent = one.sender.as_deref() == Some(plugin)
             && !one.approved
             && !one.undeclared
             && !sent_before.contains(&one.name);
@@ -181,11 +183,14 @@ async fn view(
     language: &str,
 ) -> Result<StoreSubscriptionView, acloud_core::Error> {
     let is_german = language == "de";
-    let sender = name_of(cloud, &one.source, offering, language).await?;
+    let sender = one.sender.as_deref().unwrap_or(&one.source);
+    let sender = name_of(cloud, sender, offering, language).await?;
     let receiver = name_of(cloud, &one.consumer, offering, language).await?;
     let sentence = match one.source.as_str() {
         PLATFORM => platform_event_sentence(&one.name, language).map(str::to_owned),
-        _ => one.text,
+        _ => one
+            .text
+            .map(|text| localized(&text, language, "").to_owned()),
     };
     let title = sentence.unwrap_or_else(|| {
         if is_german {
