@@ -1,22 +1,32 @@
 use std::time::Duration;
 
-use acloud_core::jobs::Job;
+use acloud_core::{
+    Result,
+    jobs::{Job, Jobs},
+};
 use sqlx::PgPool;
+use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 use crate::common::world;
+
+async fn hold_the_sweep(jobs: &Jobs) -> JoinHandle<Result<Option<()>>> {
+    let jobs = jobs.clone();
+    let (started, has_started) = oneshot::channel();
+    let holder = tokio::spawn(async move {
+        jobs.exclusive(Job::StorageSweep, false, async || {
+            let _ = started.send(());
+            std::future::pending().await
+        })
+        .await
+    });
+    assert_eq!(has_started.await, Ok(()), "the sweep never started");
+    holder
+}
 
 #[sqlx::test]
 async fn a_job_runs_once_at_a_time(db: PgPool) {
     let w = world(db);
-    let jobs = w.cloud.jobs.clone();
-    let holder = tokio::spawn(async move {
-        jobs.exclusive(Job::StorageSweep, false, async || {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok(())
-        })
-        .await
-    });
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let holder = hold_the_sweep(&w.cloud.jobs).await;
 
     let second = w
         .cloud
@@ -39,25 +49,19 @@ async fn a_job_runs_once_at_a_time(db: PgPool) {
 #[sqlx::test]
 async fn cancelling_the_work_releases_the_lock(db: PgPool) {
     let w = world(db);
-    let jobs = w.cloud.jobs.clone();
-    let holder = tokio::spawn(async move {
-        jobs.exclusive(Job::StorageSweep, false, async || {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok(())
-        })
-        .await
-    });
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let holder = hold_the_sweep(&w.cloud.jobs).await;
     holder.abort();
     let _ = holder.await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
-    let again = w
-        .cloud
-        .jobs
-        .exclusive(Job::StorageSweep, false, async || Ok(1))
-        .await
-        .unwrap();
+    let again = timeout(
+        Duration::from_secs(30),
+        w.cloud
+            .jobs
+            .exclusive(Job::StorageSweep, true, async || Ok(1)),
+    )
+    .await
+    .expect("the lock is still held")
+    .unwrap();
 
     assert_eq!(again, Some(1));
 }
