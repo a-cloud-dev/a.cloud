@@ -1,4 +1,4 @@
-sandbox allow-scripts allow-modals
+sandbox allow-scripts allow-modals allow-forms
 default-src 'none'
 script-src 'sha256-{hash}' {assets} 'wasm-unsafe-eval'
 style-src {assets} 'unsafe-inline'

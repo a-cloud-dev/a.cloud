@@ -44,10 +44,19 @@ export default async function editor(surface) {
     const listed = (await surface.fontList()).filter(({ family }) => family === 'Carlito')
     surface.send('font', `${faces.map((face) => face.status).join()} of ${listed.length}`)
   }
+  const reply = document.createElement('form')
+  const answer = document.createElement('input')
+  answer.ariaLabel = 'Answer'
+  reply.append(answer, Object.assign(document.createElement('button'), { textContent: 'Reply' }))
+  reply.addEventListener('submit', (event) => {
+    event.preventDefault()
+    surface.send('replied', answer.value)
+  })
   document.body.append(
     heading,
     page,
     canvas,
+    reply,
     button('Engine', engine),
     button('Say', () => surface.send('said', page.textContent)),
     button('Read', async () => surface.send('read', new TextDecoder().decode(await surface.read('sample')))),

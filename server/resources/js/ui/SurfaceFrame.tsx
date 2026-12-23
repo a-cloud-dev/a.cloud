@@ -16,7 +16,7 @@ export function SurfaceFrame({ src, title, loading, ready, height = 'calc(100dvh
         className={cn('block min-h-0 w-full grow border-0', !ready && 'opacity-0')}
         src={src}
         title={title}
-        sandbox="allow-scripts allow-modals"
+        sandbox="allow-scripts allow-modals allow-forms"
         allow="fullscreen; clipboard-write"
         referrerPolicy="no-referrer"
         onLoad={(event) => {

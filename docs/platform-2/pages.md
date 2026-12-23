@@ -47,7 +47,7 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 
 | Question | Decision | Reason |
 | --- | --- | --- |
-| Where does it run? | A frame with `sandbox="allow-scripts allow-modals"`, so an opaque origin, with a DOM of its own | Selection, input methods, clipboard and screen readers work without being rebuilt |
+| Where does it run? | A frame with `sandbox="allow-scripts allow-modals allow-forms"`, so an opaque origin, with a DOM of its own | Selection, input methods, clipboard and screen readers work without being rebuilt. Forms raise their `submit` event, `form-action 'none'` keeps every one of them from being sent |
 | Policy | Set by the server on the document: `default-src 'none'`, scripts, styles, fonts, images and requests only from the asset path of this plugin version, workers only from `blob:`, no frames, forms or base | One version of one plugin, nothing else |
 | `strict-dynamic` | Not used | WebKit fetched an external dynamic import before refusing it |
 | WebRTC, WebTransport, `alert`, `confirm`, `prompt` | Removed by one line the server puts before the document script and every script asset | CSP cannot block WebRTC in all engines, and a child frame can load asset scripts without the start script |

@@ -45,13 +45,22 @@ export default async function hostile(surface) {
     document.body.append(frame)
     return typeof frame.contentWindow.RTCPeerConnection
   })
-  await record('form', () => {
-    const form = document.createElement('form')
-    form.action = `${sink}/form`
-    document.body.append(form)
-    form.submit()
-    return 'submitted'
-  })
+  const forms = [
+    ['get', '_self', `${core}/login`],
+    ['post', '_self', `${core}/login?probe`],
+    ['post', '_top', `${sink}/form`],
+    ['get', '_blank', `${sink}/form`],
+  ]
+  for (const [method, target, action] of forms)
+    await record(`form ${method} ${target}`, () => {
+      const form = document.createElement('form')
+      Object.assign(form, { action, method, target })
+      form.append(Object.assign(document.createElement('input'), { name: 'probe', value: 'taken' }))
+      document.body.append(form)
+      form.submit()
+      form.requestSubmit()
+      return 'submitted'
+    })
   await record('topNavigation', () => {
     top.location.href = `${sink}/top`
     return 'navigated'
