@@ -1,13 +1,12 @@
-import { useAppBar, useStripShown, type NavTab } from '@/ui/hooks/appBar'
-import { useNavMode } from '@/ui/hooks/useNavMode'
+import { useAppBar, useStripShown, type NavMode, type NavTab } from '@/ui/hooks/appBar'
 import { asBottom } from './navFace'
 import type { BottomItem } from './BottomNav'
 
-type Given = { app: string; planned?: readonly NavTab[]; suite?: readonly BottomItem[]; wide: boolean; phone: boolean; collapsed: boolean }
+type Given = { declared?: NavMode; planned?: readonly NavTab[]; suite?: readonly BottomItem[]; wide: boolean; phone: boolean; collapsed: boolean }
 
-export function useSideBar({ app, planned = [], suite, wide, phone, collapsed }: Given) {
+export function useSideBar({ declared, planned = [], suite, wide, phone, collapsed }: Given) {
   const { nav } = useAppBar()
-  const mode = useNavMode(app.startsWith('plugin:') ? app : null, nav?.mode)
+  const mode = nav?.mode ?? declared ?? 'side'
   const column = mode !== 'none' && !(mode === 'bare' && planned.length === 0)
   const strip = wide && mode === 'strip'
   useStripShown(strip && !collapsed)

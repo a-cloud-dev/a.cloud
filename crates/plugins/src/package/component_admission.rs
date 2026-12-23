@@ -10,7 +10,7 @@ mod page;
 mod tools;
 
 pub use assets::asset_media_type;
-pub use page::{NavEntry, PackagePage, PageManifest, SurfaceSpec};
+pub use page::{NavEntry, PackagePage, PageManifest, Side, SurfaceSpec};
 pub use tools::{TOOLS_SCOPE, check_tool_input};
 
 use super::{checked_sha256, extract_files, manifest_text, sanitize_entry_path, verify_signature};

@@ -9,7 +9,7 @@ use crate::error::{PluginError, Result};
 mod component_admission;
 mod extract;
 pub use component_admission::{
-    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest, SurfaceSpec,
+    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest, Side, SurfaceSpec,
     TOOLS_SCOPE, asset_media_type, check_tool_input, verify_component_package,
 };
 pub use extract::MAX_PACKAGE_COMPRESSED;

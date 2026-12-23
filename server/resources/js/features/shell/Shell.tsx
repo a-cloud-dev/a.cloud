@@ -10,7 +10,7 @@ import { useIsPhone, useIsTablet } from '@/ui/hooks/useMediaQuery'
 import { Drawer } from '@/ui/Drawer'
 import { NavSection } from '@/ui/kit/NavSection'
 import { NavItem } from '@/ui/NavItem'
-import type { NavTab } from '@/ui/hooks/appBar'
+import type { NavMode, NavTab } from '@/ui/hooks/appBar'
 import { SideColumn } from './SideColumn'
 import { useSideBar } from './useSideBar'
 import { Brand } from './Brand'
@@ -36,9 +36,10 @@ type Props = {
   children: ReactNode
   canCreate?: boolean
   planned?: readonly NavTab[]
+  side?: NavMode
 }
 
-export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, planned, children }: Props) {
+export function Shell({ canCreate = true, app, apps, nav, contribute, search, bottomItems, planned, side, children }: Props) {
   const t = useT()
   const { url, props } = usePage()
   const wide = !useIsTablet()
@@ -50,7 +51,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const navigating = useNavigating()
   const { settings, filled } = useAppBar()
   const me = props.me
-  const bar = useSideBar({ app: app.id, planned, suite: bottomItems, wide, phone, collapsed })
+  const bar = useSideBar({ declared: side, planned, suite: bottomItems, wide, phone, collapsed })
   const sidebar = (
     <>
       {me && canCreate ? <SideCreate /> : null}

@@ -29,6 +29,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         canCreate={app.hasNoCreate !== true}
         apps={apps}
         planned={page ? pluginTabs(page, path) : undefined}
+        side={page?.side}
         nav={
           page ? (
             <>
