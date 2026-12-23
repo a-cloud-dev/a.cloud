@@ -1,0 +1,209 @@
+use std::time::{Duration, Instant};
+
+use acloud_core::Cloud;
+use acloud_core::capabilities::{Appended, LiveRooms, Room};
+use sqlx::PgPool;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn room(id: &str) -> Room {
+    Room {
+        tenant: "default".to_owned(),
+        plugin: "notes".to_owned(),
+        kind: "page".to_owned(),
+        id: id.to_owned(),
+    }
+}
+
+fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_core::Error> {
+    Ok(Cloud::with_pool(db.clone(), dir.path())?.live_rooms)
+}
+
+fn ops(all: &[&str]) -> Vec<String> {
+    all.iter().map(|op| (*op).to_owned()).collect()
+}
+
+async fn texts(
+    rooms: &LiveRooms,
+    at: &Room,
+    after: i64,
+) -> Result<Vec<String>, acloud_core::Error> {
+    let found = rooms.ops_after(at, after).await?;
+    Ok(found.into_iter().map(|op| op.data).collect())
+}
+
+#[sqlx::test]
+async fn operations_are_ordered_and_a_late_writer_is_told_so(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+
+    let first = rooms.append(&at, 1, "a", 0, &ops(&["x", "y"])).await?;
+    let late = rooms.append(&at, 2, "b", 0, &ops(&["z"])).await?;
+    let again = rooms.append(&at, 1, "a", 0, &ops(&["x", "y"])).await?;
+    let second = rooms.append(&at, 2, "b", 2, &ops(&["z"])).await?;
+
+    assert_eq!(first, Appended::Stored { version: 2 });
+    assert_eq!(late, Appended::Behind { version: 2 });
+    assert_eq!(again, Appended::Stored { version: 2 });
+    assert_eq!(second, Appended::Stored { version: 3 });
+    assert_eq!(texts(&rooms, &at, 0).await?, ["x", "y", "z"]);
+    assert_eq!(texts(&rooms, &at, 2).await?, ["z"]);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_faulty_snapshot_can_be_taken_back(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    assert!(rooms.seed(&at, 1, "start").await?);
+    assert!(!rooms.seed(&at, 2, "other").await?);
+    rooms.append(&at, 1, "a", 1, &ops(&["x", "y"])).await?;
+
+    assert!(!rooms.snapshot(&at, 1, 4, "ahead").await?);
+    assert!(rooms.snapshot(&at, 1, 2, "good").await?);
+    assert!(!rooms.snapshot(&at, 2, 2, "same version").await?);
+    assert!(rooms.snapshot(&at, 2, 3, "broken").await?);
+
+    let late = rooms.backlog(&at, None).await?;
+    assert_eq!(late.snapshot, Some((3, Some("broken".to_owned()))));
+    assert!(late.ops.is_empty());
+    assert_eq!(rooms.read(&at).await?.snapshot_by, Some(2));
+
+    assert!(rooms.revert(&at).await?);
+    let back = rooms.backlog(&at, None).await?;
+    assert_eq!(back.snapshot, Some((1, Some("start".to_owned()))));
+    assert_eq!(back.ops.len(), 2);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn who_typed_on_the_empty_state_is_behind_a_seed(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    assert!(rooms.seed(&at, 1, "start").await?);
+
+    let typed = rooms.append(&at, 2, "a", 0, &ops(&["x"])).await?;
+    let caught = rooms.backlog(&at, Some(0)).await?;
+
+    assert_eq!(typed, Appended::Behind { version: 1 });
+    assert_eq!(caught.snapshot, Some((1, Some("start".to_owned()))));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_return_after_clearing_gets_the_whole_state(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    rooms.append(&at, 1, "a", 0, &ops(&["x", "y", "z"])).await?;
+    rooms.clear(&at).await?;
+
+    let emptied = rooms.backlog(&at, Some(3)).await?;
+    let version = emptied.version;
+    rooms
+        .append(&at, 2, "b", version, &ops(&["n", "o", "p"]))
+        .await?;
+    let later = rooms.backlog(&at, Some(2)).await?;
+    let ahead = rooms.backlog(&at, Some(500)).await?;
+
+    assert!(version > 3);
+    assert_eq!(emptied.snapshot, Some((version, None)));
+    assert_eq!(later.snapshot, Some((version, None)));
+    assert_eq!(later.ops.len(), 3);
+    assert_eq!(ahead.snapshot, Some((version, None)));
+    assert_eq!(rooms.ops_after(&at, version).await?[0].batch, "b");
+    Ok(())
+}
+
+async fn median_append(rooms: &LiveRooms, at: &Room) -> Result<Duration, acloud_core::Error> {
+    let mut waits = Vec::new();
+    for turn in 0..40 {
+        let version = rooms.read(at).await?.version;
+        let started = Instant::now();
+        let batch = format!("turn{turn}");
+        rooms
+            .append(at, 1, &batch, version, &ops(&["typed"]))
+            .await?;
+        waits.push(started.elapsed());
+    }
+    waits.sort();
+    Ok(waits[waits.len() / 2])
+}
+
+const FILL_OPS: &str = "INSERT INTO plugin_live_ops
+    (tenant, plugin_id, kind, resource_id, seq, person, batch, data)
+    SELECT 'default', 'notes', 'page', 'full', n, 1, 'old' || n, 'earlier operation'
+    FROM generate_series(1, 100000) n";
+const FILL_BLOBS: &str = "INSERT INTO plugin_blobs
+    (id, tenant, plugin_id, blob, name, media_type, size, is_kept, created_at)
+    SELECT 'b' || n, 'default', 'notes', repeat('a', 64), 'kept', 'text/plain', 10, true, 0
+    FROM generate_series(1, 100000) n";
+
+#[sqlx::test]
+async fn typing_costs_the_same_in_a_full_store(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let rooms = rooms(&db, &dir)?;
+    let empty = median_append(&rooms, &room("empty")).await?;
+    sqlx::query(
+        "INSERT INTO plugin_live_documents
+         (tenant, plugin_id, kind, resource_id, version, snapshot_version, op_bytes, bytes)
+         VALUES ('default', 'notes', 'page', 'full', 100000, 100000, 1700000, 1700000)",
+    )
+    .execute(&db)
+    .await?;
+    for fill in [FILL_OPS, FILL_BLOBS] {
+        sqlx::query(fill).execute(&db).await?;
+    }
+    sqlx::query("ANALYZE plugin_live_ops, plugin_blobs")
+        .execute(&db)
+        .await?;
+
+    let full = median_append(&rooms, &room("full")).await?;
+
+    println!("append, median of 40: empty {empty:?}, full {full:?}");
+    assert!(
+        full < empty * 3 + Duration::from_millis(3),
+        "{empty:?} {full:?}"
+    );
+    Ok(())
+}
+
+#[sqlx::test]
+async fn joining_late_gets_only_what_is_missing(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    rooms.append(&at, 1, "a", 0, &ops(&["x", "y", "z"])).await?;
+    rooms.snapshot(&at, 1, 2, "xy").await?;
+
+    let near = rooms.backlog(&at, Some(2)).await?;
+    let far = rooms.backlog(&at, Some(1)).await?;
+
+    assert_eq!((near.version, near.snapshot, near.ops.len()), (3, None, 1));
+    assert_eq!(far.snapshot, Some((2, Some("xy".to_owned()))));
+    assert_eq!(far.ops.len(), 1);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let person: i64 = sqlx::query_scalar(
+        "INSERT INTO users (username, display_name, password, created_at)
+         VALUES ('pia', 'Pia Nord', 'x', 0) RETURNING id",
+    )
+    .fetch_one(&db)
+    .await?;
+
+    let member = rooms.join(&at, "tab", person, "digest").await?;
+    assert!(rooms.presence(&at, &member, "{\"at\":3}").await?);
+    let roster = rooms.roster(&at).await?;
+    assert_eq!(roster[0].name, "Pia Nord");
+    assert_eq!(roster[0].state.as_deref(), Some("{\"at\":3}"));
+    let held = rooms.member(&member).await?.ok_or("a member")?;
+    assert_eq!((held.person, held.room), (person, at.clone()));
+
+    rooms.drop_stream("tab").await?;
+    assert!(rooms.roster(&at).await?.is_empty());
+    assert!(!rooms.presence(&at, &member, "{}").await?);
+    Ok(())
+}

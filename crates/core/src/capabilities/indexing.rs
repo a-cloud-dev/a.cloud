@@ -39,7 +39,7 @@ const READABLE: &str = include_str!("../../sql/plugins/readable_entries.sql");
 
 const MAX_TITLE: usize = 300;
 const MAX_TEXT: usize = 64 * 1024;
-const MICROS: i64 = 1_000_000;
+pub(super) const MICROS: i64 = 1_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchEntry {
@@ -87,7 +87,7 @@ pub(super) fn removal_effect(id: &str) -> CapabilityResult<Effect> {
     Ok(Effect::new("search", "entry", Some(id.to_owned()), payload))
 }
 
-fn subject_pairs(about: &Value) -> Vec<(String, String)> {
+pub(super) fn subject_pairs(about: &Value) -> Vec<(String, String)> {
     about
         .as_array()
         .into_iter()
@@ -121,11 +121,21 @@ pub(crate) async fn visible_entries(
 }
 
 pub(crate) async fn readable_entries(db: &PgPool, user: i64) -> crate::Result<Vec<i64>> {
+    readable_of(db, user, None).await
+}
+
+pub(super) async fn readable_of(
+    db: &PgPool,
+    user: i64,
+    app: Option<(&str, &str)>,
+) -> crate::Result<Vec<i64>> {
     let opened = PluginLens::load(db, user).await?.opened();
     Ok(sqlx::query_scalar(READABLE)
         .bind(user)
         .bind(opened.plugins)
         .bind(opened.numbers)
+        .bind(app.map(|(tenant, _)| tenant))
+        .bind(app.map(|(_, plugin)| plugin))
         .fetch_all(db)
         .await?)
 }

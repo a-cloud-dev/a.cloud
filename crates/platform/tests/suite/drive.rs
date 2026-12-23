@@ -1,6 +1,6 @@
 use acloud_core::BlobStream;
 use acloud_core::capabilities::{
-    CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Principal,
+    CallBlobs, CapabilityError, FileGrant, Giving, Invocation, Keep, Principal,
 };
 use acloud_core::files::{Permissions, Put};
 use acloud_core::locks::NewLock;
@@ -12,11 +12,11 @@ use crate::harness::{Env, NOTES, OTHER, SCOPE};
 
 const MAIN: &str = "main";
 
-async fn root(env: &Env, person: i64) -> i64 {
+pub(crate) async fn root(env: &Env, person: i64) -> i64 {
     env.cloud.files.root(person).await.unwrap().node.id
 }
 
-async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
+pub(crate) async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
     let files = &env.cloud.files;
     files
         .create_dir(person, parent, name)
@@ -26,7 +26,7 @@ async fn folder(env: &Env, person: i64, parent: i64, name: &str) -> i64 {
         .id
 }
 
-async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
+pub(crate) async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i64 {
     let bytes = Bytes::copy_from_slice(text.as_bytes());
     let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(bytes)]));
     let blob = env.cloud.blobs.store(stream, None).await.unwrap();
@@ -41,12 +41,12 @@ async fn file(env: &Env, person: i64, parent: i64, name: &str, text: &str) -> i6
         .id
 }
 
-async fn own_file(env: &Env, person: i64, name: &str) -> i64 {
+pub(crate) async fn own_file(env: &Env, person: i64, name: &str) -> i64 {
     let root = root(env, person).await;
     file(env, person, root, name, "content").await
 }
 
-fn by(person: i64) -> Giving<'static> {
+pub(crate) fn by(person: i64) -> Giving<'static> {
     Giving {
         scope: SCOPE,
         tenant: MAIN,
@@ -55,7 +55,7 @@ fn by(person: i64) -> Giving<'static> {
     }
 }
 
-async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<FileGrant> {
+pub(crate) async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<FileGrant> {
     let wanted = FileGrant { node, can_write };
     env.capabilities
         .give_file(by(person), wanted)
@@ -63,7 +63,7 @@ async fn give(env: &Env, person: i64, node: i64, can_write: bool) -> Option<File
         .unwrap()
 }
 
-async fn share(env: &Env, node: i64, permissions: Permissions) -> i64 {
+pub(crate) async fn share(env: &Env, node: i64, permissions: Permissions) -> i64 {
     let terms = ShareTerms {
         permissions,
         expires_at: None,
@@ -274,6 +274,41 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn autosaves_replace_the_running_version_and_a_kept_version_stays() {
+    let env = Env::new().await;
+    let node = own_file(&env, env.ada, "a.txt").await;
+    let id = node.to_string();
+    give(&env, env.ada, node, true).await.unwrap();
+
+    let after_first = save(&env, node, &id, "file-autosave", "typing 1").await;
+    let after_second = save(&env, node, &id, "file-autosave", "typing 2").await;
+    assert_eq!((after_first, after_second), (1, 1));
+
+    assert_eq!(save(&env, node, &id, "file-replace", "kept").await, 2);
+    assert_eq!(save(&env, node, &id, "file-autosave", "typing 3").await, 3);
+    assert_eq!(save(&env, node, &id, "file-autosave", "typing 4").await, 3);
+
+    let sizes: Vec<i64> = env
+        .cloud
+        .files
+        .versions(env.ada, node)
+        .await
+        .unwrap()
+        .iter()
+        .map(|version| version.size)
+        .collect();
+    assert_eq!(sizes, [4, 8, 7]);
+}
+
+async fn save(env: &Env, node: i64, id: &str, step: &str, text: &str) -> usize {
+    let found = env.cloud.files.find(env.ada, node).await.unwrap();
+    let upload: &[&str] = &["upload", "x", text];
+    let lines = env.notes(&[upload, &[step, id, &found.node.etag]]).await;
+    assert!(lines[1].starts_with("ok:file:"), "{}", lines[1]);
+    env.cloud.files.versions(env.ada, node).await.unwrap().len()
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn without_a_person_only_given_folders_are_read() {
     let env = Env::new().await;
     let root = root(&env, env.ada).await;
@@ -294,7 +329,12 @@ async fn without_a_person_only_given_folders_are_read() {
     let (grants, _) = capabilities.folder_grants(&job, None, 10).await.unwrap();
     assert_eq!((grants.len(), grants[0].person), (1, env.ada));
     let changed = capabilities
-        .replace_file(&job, &inside.to_string(), ("x", "y"), &CallBlobs::default())
+        .replace_file(
+            &job,
+            &inside.to_string(),
+            ("x", "y", Keep::Version),
+            &CallBlobs::default(),
+        )
         .await;
     assert!(matches!(changed, Err(CapabilityError::Denied)));
 

@@ -31,6 +31,7 @@ async-trait = "0.1"
 axum.workspace = true
 blake3.workspace = true
 bytes.workspace = true
+brotli = "8"
 futures-util.workspace = true
 rlimit = "0.11"
 tokio-io-timeout = "1"
@@ -64,6 +65,7 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 tempfile.workspace = true
 
 [dev-dependencies]
+laravel-http = { package = "laravel-rust-http", version = "0.3" }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 tempfile.workspace = true
 p256 = { version = "0.14", features = ["pkcs8", "std", "getrandom"] }

@@ -21,7 +21,7 @@ use bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
-use crate::manifest::manifest;
+use crate::manifest::{EXPORTS, SUBSCRIBED, manifest};
 use crate::roles::DropRoles;
 pub use crate::vault::TestVault;
 
@@ -58,20 +58,6 @@ pub const INTERFACES: [&str; 22] = [
     "files",
     "collections",
     "scheduling",
-];
-
-pub const SUBSCRIBED: [(&str, &str); 6] = [
-    ("notes", "page.saved"),
-    ("platform", "person.removed"),
-    ("platform", "mail.changed"),
-    ("platform", "chat.changed"),
-    ("platform", "collection.changed"),
-    ("platform", "collection.alarm"),
-];
-
-const EXPORTS: [&str; 2] = [
-    "acloud:platform/search-source@1.0.0",
-    "acloud:platform/alarm-handler@1.0.0",
 ];
 
 pub fn database_url() -> String {

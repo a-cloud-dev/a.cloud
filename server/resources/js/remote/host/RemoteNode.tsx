@@ -26,11 +26,15 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
+import { Banner } from '@/ui/Banner'
+import { RemoteCrumbs } from './crumbs.tsx'
+import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
 const RemoteTimeline = lazy(() => import('./timeline.tsx'))
+const RemoteGraph = lazy(() => import('./graph.tsx'))
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
@@ -79,7 +83,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <Section title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </Section>
       )
@@ -93,7 +97,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-      const actions = rowActions({ session, id, actions: node.props.actions ?? [], events: node.events })
+      const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
           itemKey={node.props.id}
@@ -111,6 +115,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             ) : undefined
           }
           actions={actions.revealed}
+          folded={actions.folded}
           selected={node.props.selected}
           href={href}
           download={source !== undefined}
@@ -222,6 +227,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       return <RemoteTitleField session={session} id={id} props={node.props} events={node.events} />
     case 'Tree':
       return <RemoteTree session={session} id={id} props={node.props} events={node.events} />
+    case 'Banner':
+      return <Banner colour={node.props.colour} src={fileAddress(files, node.props.file)} alt={node.props.alt} />
+    case 'Crumbs':
+      return <RemoteCrumbs session={session} props={node.props} />
+    case 'Diff':
+      return <RemoteDiff props={node.props} />
     case 'Callout':
       return (
         <Callout tone={node.props.tone} title={node.props.title}>
@@ -236,6 +247,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Graph':
+      return (
+        <Suspense fallback={<div className="h-80 w-full" />}>
+          <RemoteGraph session={session} id={id} props={node.props} events={node.events} />
+        </Suspense>
+      )
     case 'Timeline':
       return (
         <Suspense fallback={<div className="h-60 w-full" />}>

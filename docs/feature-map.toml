@@ -1891,6 +1891,13 @@ tests = [
   "server/resources/js/remote/host/lists.dom.test.tsx::takes every checked row along",
   "server/resources/js/remote/host/lists.dom.test.tsx::offers the other lists in the menu of a row, for a phone",
   "server/resources/js/remote/host/lists.dom.test.tsx::takes a new row on Enter and stays for the next one",
+  "server/resources/js/remote/host/lists.dom.test.tsx::draws its line on the row the pointer has just entered",
+  "server/resources/js/remote/host/lists.dom.test.tsx::lands where it is dropped, not where the pointer was before",
+  "server/resources/js/remote/host/lists.dom.test.tsx::dims what is being dragged until it is let go",
+  "server/resources/js/remote/host/rows.dom.test.tsx::a row that can be moved has one menu with its actions and its moves",
+  "server/resources/js/remote/host/facts.dom.test.tsx::stand in one line with its buttons",
+  "server/resources/js/remote/host/named.dom.test.tsx::is left to the top bar on the plugin its own page",
+  "server/resources/js/remote/host/commands.dom.test.tsx::the window opens with its search field ready and narrows the commands",
   "server/resources/js/remote/host/documents.dom.test.tsx::sends what was chosen for which entry",
   "server/resources/js/remote/host/reading.dom.test.tsx::draws every part, with the listeners %j",
   "server/resources/js/remote/host/reading.dom.test.tsx::shows pictures in panels and tables, with the listeners %j",
@@ -1941,7 +1948,7 @@ control = "Page of an installed app"
 [[feature]]
 id = "plugins.page-timeline"
 area = "plugins"
-title = "Pages of apps plan on a timeline: folding rows, bars moved and resized by pointer and keys, dependencies and releases"
+title = "Pages of apps plan on a timeline: folding and reorderable rows, bars moved and resized by pointer and keys, dependencies made and removed, releases and a scale switch"
 status = "done"
 endpoints = []
 tests = [
@@ -1952,6 +1959,11 @@ tests = [
   "server/resources/js/remote/host/timeline.dom.test.tsx::a finger moves a bar only after it was picked, so that swiping over it scrolls",
   "server/resources/js/remote/host/timeline.dom.test.tsx::a row without days gets a bar by drawing one",
   "server/resources/js/remote/host/timeline.dom.test.tsx::rows are linked by dragging from one end and with the keys",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a press on a line picks it, and Delete removes it",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the keys move a row among its neighbours, into another and out",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::a row is dragged by its name to another place",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::the scale is chosen where the page listens",
+  "server/resources/js/remote/host/timeline.dom.test.tsx::releases stand in a line of their own under the dates",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -1970,6 +1982,7 @@ tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
+  "crates/core/tests/component_activation/storage.rs::assets_leave_with_their_version_and_give_their_blobs_back",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -1985,8 +1998,98 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-graph"
+area = "plugins"
+title = "Pages of apps edit a workflow: states and transitions with pan and zoom, by pointer and keys, placed on their own where no place is given"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/graph.dom.test.tsx::states and transitions are drawn, and listed for screen readers",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a state is dragged on a grid, and a press without a drag opens it",
+  "server/resources/js/remote/host/graph.dom.test.tsx::the keys move a state, Enter keeps the place and Escape takes it back",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is made by dragging from a state and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a transition is removed from its arrow and with the keys",
+  "server/resources/js/remote/host/graph.dom.test.tsx::a finger moves a state only after it was picked, else it moves the view",
+  "server/resources/js/remote/host/graph.dom.test.tsx::without listening it is only read",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-phone-rows"
+area = "plugins"
+title = "On a phone a row of a list keeps its title readable and folds several actions into one menu; a page may name its browser tab apart from its heading"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/rows.dom.test.tsx::puts several actions into one menu, which sends the chosen one",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps a single action as its button",
+  "server/resources/js/remote/host/rows.dom.test.tsx::shows every action as a button on a wider window",
+  "server/resources/js/remote/host/rows.dom.test.tsx::is also the one of the browser tab",
+  "server/resources/js/remote/host/rows.dom.test.tsx::can differ in the browser tab from the heading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-call-reason"
+area = "plugins"
+title = "A page of an app learns why the app refused what it asked for"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/http/pluginCall.test.ts::hands the reason for one field to the page",
+  "server/resources/js/http/pluginCall.test.ts::hands a reason without a field over as the one of the call, as for a conflict",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-fields"
+area = "plugins"
+title = "Fields of app pages show placeholders and take the width they need, and a card can say with dots how long it has rested"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/controls.dom.test.tsx::shows it on several lines too",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a field of several choices is as wide as the others while nothing is chosen",
+  "server/resources/js/remote/host/controls.dom.test.tsx::a search field takes the line when the app asks for it",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are one dot each, named for everyone",
+  "server/resources/js/remote/host/controls.dom.test.tsx::are ten dots at most",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
+id = "plugins.page-documents"
+area = "plugins"
+title = "Pages of apps show a cover, a path that folds, compared texts, a success note, an emoji at the title and counts on buttons; a tree opens the way to the shown page"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens the way to the page that is shown",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::opens it when the nodes of the way arrive later",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::folds the middle of a long one into a menu",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::keeps only the page itself beside the menu on a phone",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover in a colour",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a cover as a picture of the page",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the added and removed words, named for screen readers",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::a note of success",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::an emoji beside the title, which asks for another",
+  "server/resources/js/remote/host/wiki.dom.test.tsx::the number of comments on their button",
+  "server/resources/js/ui/diff/words.test.ts::marks a replaced word as removed and added",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2076,6 +2179,64 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.savepoints"
+area = "platform"
+title = "A part of a plugin's transaction that failed can be undone while the rest of the request goes on"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/savepoints.rs::a_part_that_failed_is_undone_and_the_rest_is_kept",
+  "crates/platform/tests/suite/savepoints.rs::releasing_keeps_a_good_part_and_undoes_a_failed_one",
+  "crates/platform/tests/suite/savepoints.rs::savepoints_need_a_transaction_and_stop_at_sixteen",
+  "crates/platform/tests/suite/savepoints.rs::a_plugin_without_a_store_drops_what_it_did_after_the_savepoint",
+]
+[feature.ui]
+route = "/admin/store"
+control = "No control: part of every plugin transaction"
+
+[[feature]]
+id = "platform.share-with-everyone"
+area = "platform"
+title = "A thing can be shared with everyone, and search and notifications reach them"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/everyone.rs::a_resource_shared_with_everyone_is_held_by_every_enabled_person",
+  "crates/platform/tests/suite/everyone.rs::search_and_notices_reach_everyone_the_resource_is_shared_with",
+  "crates/platform/tests/suite/everyone.rs::only_who_may_share_gives_to_everyone_and_everyone_can_manage",
+  "crates/platform/tests/suite/everyone.rs::a_notice_to_everyone_stops_at_five_thousand_people",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that share with everyone"
+
+[[feature]]
+id = "platform.search-own-entries"
+area = "platform"
+title = "An app searches its own content and shows each person only what they may see"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
+  "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+  "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that have a search"
+
+[[feature]]
+id = "platform.my-actions"
+area = "platform"
+title = "An app learns in one question what a person may do with a thing"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/mine.rs::one_question_tells_everything_the_caller_may_do"]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that show only what a person may do"
 
 [[feature]]
 id = "meet.matrixrtc"
@@ -2244,3 +2405,72 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Choose a file"
+
+[[feature]]
+id = "plugins.files.events"
+area = "plugins"
+title = "An app hears that a file it was given changed or is gone, and that a folder was withdrawn"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/watch.rs::a_chosen_file_is_heard_once_however_often_it_changed",
+  "crates/platform/tests/suite/watch.rs::a_given_folder_names_the_files_that_changed_inside_it",
+  "crates/platform/tests/suite/watch.rs::taking_back_the_choice_or_the_right_withdraws_and_says_nothing_after",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Files in apps"
+
+[[feature]]
+id = "plugins.secrets.admin"
+area = "plugins"
+title = "An administrator enters the keys an app names; they are never shown again and go only to the chosen address"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-secrets", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_keys.rs::an_administrator_keeps_and_removes_a_key_that_is_never_sent_back",
+  "server/tests/component_http/store_keys.rs::a_key_is_kept_only_by_an_administrator_for_a_named_secret_and_address",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"
+
+[[feature]]
+id = "plugins.files.autosave"
+area = "plugins"
+title = "Autosaves of an app replace one running version of the person, so versions stay readable"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_version_and_a_kept_version_stays"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"
+
+[[feature]]
+id = "plugins.live-rooms"
+area = "plugins"
+title = "People work on one document of a plugin at once: ordered changes, presence, access checked live"
+status = "done"
+endpoints = [
+  "POST /apps/{plugin}/live/{kind}/{id}/join",
+  "POST /apps/{plugin}/live/{kind}/{id}/ops",
+  "POST /apps/{plugin}/live/{kind}/{id}/presence",
+  "POST /apps/{plugin}/live/{kind}/{id}/signal",
+  "POST /apps/{plugin}/live/{kind}/{id}/snapshot",
+  "POST /apps/{plugin}/live/{kind}/{id}/leave",
+]
+tests = [
+  "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
+  "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
+  "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
+  "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
+  "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
+  "crates/core/tests/live_rooms.rs::typing_costs_the_same_in_a_full_store",
+  "crates/platform/tests/suite/live.rs::a_plugin_reaches_a_live_document_with_the_rights_of_the_person",
+  "crates/core/tests/live_rooms.rs::a_faulty_snapshot_can_be_taken_back",
+  "server/resources/js/http/changes.dom.test.tsx::six hidden tabs hold no connection, and one that is seen again catches up",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"

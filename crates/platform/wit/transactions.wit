@@ -6,4 +6,8 @@ interface transactions {
     begin: func() -> result<_, error>;
     commit: func() -> result<_, error>;
     rollback: func() -> result<_, error>;
+
+    savepoint: func() -> result<_, error>;
+    release-savepoint: func() -> result<_, error>;
+    rollback-to-savepoint: func() -> result<_, error>;
 }

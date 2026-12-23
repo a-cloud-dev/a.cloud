@@ -1,4 +1,4 @@
-use crate::acloud::platform::{blobs, directory, live, search, types};
+use crate::acloud::platform::{authorization, blobs, directory, live, search, types};
 use crate::exports::acloud::platform::search_source;
 use crate::{Probe, failed, subject};
 
@@ -57,6 +57,25 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
             .map(done)
             .map_err(errors!(search)),
         ["changed", page] => live::changed(&subject("page", page))
+            .map(done)
+            .map_err(errors!(live)),
+        ["mine", owner, kind, id] => mine(owner, kind, id),
+        ["seek", query, limit] => find(query, None, limit),
+        ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),
+        ["read-live", page] => live::read(&subject("page", page))
+            .map(|found| {
+                let text = found.snapshot.unwrap_or_default();
+                let by = found.snapshot_by.unwrap_or_default();
+                format!("{}:{}:{text}:{by}", found.version, found.snapshot_version)
+            })
+            .map_err(errors!(live)),
+        ["seed", page, text] => live::seed(&subject("page", page), text)
+            .map(|done| done.to_string())
+            .map_err(errors!(live)),
+        ["revert", page] => live::revert(&subject("page", page))
+            .map(|done| done.to_string())
+            .map_err(errors!(live)),
+        ["clear", page] => live::clear(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
         ["unindex", id] => search::remove(&[(*id).to_owned()])
@@ -128,4 +147,22 @@ pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
         ["release", id] => blobs::release(id).map(done).map_err(errors!(blobs)),
         _ => return None,
     })
+}
+
+fn find(query: &str, about: Option<types::Subject>, limit: &str) -> Result<String, String> {
+    let shown = |hit: search::Hit| format!("{} {} [{}] {}", hit.id, hit.title, hit.snippet, hit.path);
+    search::find(query, about.as_ref(), limit.parse().unwrap_or_default())
+        .map(|hits| hits.into_iter().map(shown).collect::<Vec<_>>().join(";"))
+        .map_err(errors!(search))
+}
+
+fn mine(owner: &str, kind: &str, id: &str) -> Result<String, String> {
+    let target = authorization::ResourceRef {
+        owner: owner.to_owned(),
+        kind: kind.to_owned(),
+        id: id.to_owned(),
+    };
+    authorization::my_actions(&target)
+        .map(|held| held.join(","))
+        .map_err(errors!(authorization))
 }

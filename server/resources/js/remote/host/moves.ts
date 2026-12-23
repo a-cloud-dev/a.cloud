@@ -11,6 +11,7 @@ export type Link = {
 }
 
 export type Sent = {
+  name?: string
   scope: string
   node: number
   detail: Json
@@ -81,7 +82,7 @@ export function createMoves(link: Link) {
     pending: (scope: string): readonly Json[] => shown.get(scope) ?? NONE,
     send: (sent: Sent) => {
       const before = sent.order()
-      const seq = link.emit(sent.node, 'move', sent.detail)
+      const seq = link.emit(sent.node, sent.name ?? 'move', sent.detail)
       settling = null
       change([...open, { sent, before, seq }])
       watching ??= link.subscribe(waited)

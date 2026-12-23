@@ -12,6 +12,13 @@ pub struct PluginKind {
     pub kind: String,
     pub actions: Vec<String>,
     pub roles: BTreeMap<String, Vec<String>>,
+    pub live: Option<LiveActions>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct LiveActions {
+    pub read: String,
+    pub write: String,
 }
 
 #[derive(Deserialize)]
@@ -20,6 +27,8 @@ struct Declaration {
     actions: Vec<String>,
     #[serde(default)]
     roles: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    live: Option<LiveActions>,
 }
 
 const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'
@@ -49,6 +58,7 @@ fn kinds(plugin: &str, declared: Option<serde_json::Value>) -> Vec<PluginKind> {
             kind: found.kind,
             actions: found.actions,
             roles: found.roles,
+            live: found.live,
         })
         .collect()
 }
@@ -66,21 +76,25 @@ pub(crate) async fn declared_kinds(
     Ok(found.map_or_else(Vec::new, |(plugin, declared)| kinds(&plugin, declared)))
 }
 
-impl Iam {
-    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
-        let rows: Vec<(String, Option<serde_json::Value>)> =
-            sqlx::query_as(ACTIVE).fetch_all(&self.db).await?;
-        let mut found: Vec<PluginKind> = Vec::new();
-        for (plugin, declared) in rows {
-            for kind in kinds(&plugin, declared) {
-                let known = found
-                    .iter()
-                    .any(|other| other.plugin == kind.plugin && other.kind == kind.kind);
-                if !known {
-                    found.push(kind);
-                }
+pub(crate) async fn active_kinds(db: &PgPool) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
+    let rows: Vec<(String, Option<serde_json::Value>)> =
+        sqlx::query_as(ACTIVE).fetch_all(db).await?;
+    let mut found: Vec<PluginKind> = Vec::new();
+    for (plugin, declared) in rows {
+        for kind in kinds(&plugin, declared) {
+            let known = found
+                .iter()
+                .any(|other| other.plugin == kind.plugin && other.kind == kind.kind);
+            if !known {
+                found.push(kind);
             }
         }
-        Ok(found)
+    }
+    Ok(found)
+}
+
+impl Iam {
+    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
+        Ok(active_kinds(&self.db).await?)
     }
 }

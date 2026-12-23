@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{CapabilityError, SettingValue};
+use acloud_core::capabilities::{CapabilityError, NewSecret, SettingValue};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 use serde_json::Value;
@@ -28,6 +28,39 @@ pub(crate) async fn write(
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     flight
         .configure(&plugin, &input.name, value.as_ref(), operator.user.id)
+        .await
+        .map_err(refused)?;
+    Ok(Redirect::back())
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SecretInput {
+    #[validate(required)]
+    name: String,
+    #[serde(default)]
+    value: Option<String>,
+    #[serde(default)]
+    host: Option<String>,
+}
+
+pub(crate) async fn keep_secret(
+    Authenticated(operator): Authenticated<Account>,
+    Params(plugin): Params<String>,
+    runtime: Inject<ComponentRuntime>,
+    Valid(input): Valid<SecretInput>,
+) -> Result<Redirect> {
+    let new = match (input.value, input.host) {
+        (Some(value), Some(host)) => Some(NewSecret { value, host }),
+        (None, None) => None,
+        _ => {
+            return Err(Failure::invalid("value", "a key is saved with its address"));
+        }
+    };
+    let flight = runtime.flight().await.map_err(runtime_failure)?;
+    flight
+        .keep_secret(&plugin, &input.name, new.as_ref(), operator.user.id)
         .await
         .map_err(refused)?;
     Ok(Redirect::back())

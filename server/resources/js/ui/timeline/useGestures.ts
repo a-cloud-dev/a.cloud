@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from 'react'
-import { linkPath } from './linkPaths'
+import { pathOf, route } from './linkPaths'
 import type { Line } from './rows'
 import { shifted, type Span } from './time'
 import { ROW, spanOf, type Drag, type Draft, type Linking, type TimelineRow } from './types'
@@ -101,7 +101,7 @@ export function useGestures({ lines, from, dayWidth, column, spans, draft, setDr
     if (!linking || linking.x === undefined || linking.y === undefined) return null
     const at = lines.findIndex((line) => line.row.id === linking.from)
     const span = spans(linking.from)
-    return at < 0 || !span ? null : linkPath((span.end + 1 - from) * dayWidth, at * ROW + ROW / 2, linking.x, linking.y)
+    return at < 0 || !span ? null : pathOf(route([(span.end + 1 - from) * dayWidth, at * ROW + ROW / 2], [linking.x, linking.y], []))
   }
 
   return { down, move, up, cancel, loose: loose() }

@@ -21,6 +21,9 @@ mod directory;
 #[cfg(test)]
 mod drive;
 #[cfg(test)]
+mod everyone;
+mod finding;
+#[cfg(test)]
 mod free;
 #[cfg(test)]
 mod guest;
@@ -42,6 +45,7 @@ mod manifest;
 mod measure;
 #[cfg(test)]
 mod migrations;
+mod mine;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
@@ -53,6 +57,8 @@ mod recovery;
 mod roles;
 #[cfg(test)]
 mod rules;
+#[cfg(test)]
+mod savepoints;
 #[cfg(test)]
 mod search;
 #[cfg(test)]
@@ -71,6 +77,8 @@ mod unmanaged;
 mod vault;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod watch;
 #[cfg(test)]
 mod web;
 #[cfg(test)]

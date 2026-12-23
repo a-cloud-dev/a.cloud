@@ -45,6 +45,14 @@ describe('commands and keys of a plugin page', () => {
     expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  test('the window opens with its search field ready and narrows the commands', async () => {
+    await draw([[2, 'CommandPicker', { label: 'Commands', open: true, options }, ['choose', 'close'], []]])
+    const field = globalThis.document.querySelector('[role="dialog"] input')
+
+    expect(globalThis.document.activeElement).toBe(field)
+    expect(globalThis.document.querySelectorAll('[role="option"]')).toHaveLength(2)
+  })
+
   test.each([
     ['.', '.'],
     ['escape', 'Escape'],

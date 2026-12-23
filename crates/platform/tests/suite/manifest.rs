@@ -1,6 +1,23 @@
 use serde_json::json;
 
-use crate::harness::{HOSTS, INTERFACES, SUBSCRIBED};
+use crate::harness::{HOSTS, INTERFACES};
+
+pub const SUBSCRIBED: [(&str, &str); 9] = [
+    ("platform", "file.changed"),
+    ("platform", "file.removed"),
+    ("platform", "folder.withdrawn"),
+    ("notes", "page.saved"),
+    ("platform", "person.removed"),
+    ("platform", "mail.changed"),
+    ("platform", "chat.changed"),
+    ("platform", "collection.changed"),
+    ("platform", "collection.alarm"),
+];
+
+pub const EXPORTS: [&str; 2] = [
+    "acloud:platform/search-source@1.0.0",
+    "acloud:platform/alarm-handler@1.0.0",
+];
 
 pub fn manifest() -> serde_json::Value {
     let scopes: Vec<String> = INTERFACES
@@ -17,7 +34,8 @@ pub fn manifest() -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]}}],
+            "roles": {"reader": ["read"]},
+            "live": {"read": "read", "write": "write"}}],
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

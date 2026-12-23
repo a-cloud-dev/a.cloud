@@ -4,9 +4,11 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, versions: Array<AdminAppVersionView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, revision: number, };
 
 export type AdminNote = { kind: string, details: { [key in string]: string }, };
+
+export type AdminSecretView = { name: string, label: string, sentTo: string | null, };
 
 export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
 
@@ -267,6 +269,36 @@ export type InstanceSettingsView = { name: string, language: string, startPage: 
 export type InvitationView = { id: number, email: string, displayName: string, groups: Array<string>, quotaBytes: number | null, createdAt: number, expiresAt: number, };
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
+
+export type LiveClosed = "revoked" | "updated" | "reverted";
+
+export type LiveJoinAnswer = { member: string, };
+
+export type LiveJoinRequest = { stream: string, digest: string, after: number | null, };
+
+export type LiveLeaveRequest = { member: string, };
+
+export type LiveMemberView = { member: string, person: string, name: string, state: string | null, };
+
+export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
+
+export type LiveOpView = { seq: number, by: string, batch: string, data: string, };
+
+export type LiveOpsAnswer = { outcome: LiveOutcome, version: number, };
+
+export type LiveOpsRequest = { member: string, after: number, batch: string, ops: Array<string>, };
+
+export type LiveOutcome = "stored" | "behind" | "full";
+
+export type LivePresenceRequest = { member: string, state: string, };
+
+export type LiveRoomRef = { kind: string, id: string, };
+
+export type LiveSignalRequest = { member: string, data: string, };
+
+export type LiveSnapshot = { version: number, data: string | null, };
+
+export type LiveSnapshotRequest = { member: string, version: number, data: string, };
 
 export type LoginFlowView = { clientName: string, };
 

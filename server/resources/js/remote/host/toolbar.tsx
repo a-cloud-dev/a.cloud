@@ -17,7 +17,7 @@ export function RemoteSearchField({ session, id, props, events }: Bound<'SearchF
   const value = changes || typed?.base !== props.value ? shared : typed.text
   const edit = (next: string) => (changes ? change(next) : setTyped({ base: props.value, text: next }))
   return (
-    <div className="w-60 min-w-0">
+    <div className={props.wide ? 'w-full min-w-0' : 'w-60 min-w-0'}>
       <SearchField
         label={props.label}
         placeholder={props.placeholder ?? props.label}

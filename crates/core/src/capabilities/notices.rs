@@ -12,6 +12,9 @@ const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4";
 
 const MAX_RECIPIENTS: usize = 500;
+const EVERYONE: &str = "everyone";
+const MAX_EVERYONE: usize = 5000;
+const ENABLED: &str = "SELECT id FROM users WHERE NOT is_disabled ORDER BY id LIMIT $1";
 const MAX_SUBJECTS: usize = 10;
 const MAX_TITLE: usize = 300;
 const MAX_PATH: usize = 400;
@@ -84,13 +87,30 @@ impl Capabilities {
             .ok_or_else(|| invalid("the manifest does not declare this notification"))
     }
 
+    async fn asked(&self, recipients: &[String]) -> CapabilityResult<Vec<i64>> {
+        if !recipients.iter().any(|id| id == EVERYONE) {
+            return Ok(recipients.iter().filter_map(|id| id.parse().ok()).collect());
+        }
+        let past_the_cap = i64::try_from(MAX_EVERYONE + 1).unwrap_or(i64::MAX);
+        let people: Vec<i64> = sqlx::query_scalar(ENABLED)
+            .bind(past_the_cap)
+            .fetch_all(&self.db)
+            .await?;
+        if people.len() > MAX_EVERYONE {
+            return Err(CapabilityError::Limit(
+                "everyone is more than 5000 people here".into(),
+            ));
+        }
+        Ok(people)
+    }
+
     async fn audience(
         &self,
         invocation: &Invocation,
         about: &[(String, String)],
         recipients: &[String],
     ) -> CapabilityResult<Vec<i64>> {
-        let asked: Vec<i64> = recipients.iter().filter_map(|id| id.parse().ok()).collect();
+        let asked = self.asked(recipients).await?;
         let rules = PluginRules::load(&self.db)
             .await
             .map_err(|_| CapabilityError::Unavailable)?;

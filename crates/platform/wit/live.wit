@@ -4,4 +4,16 @@ interface live {
     use types.{error, subject};
 
     changed: func(about: subject) -> result<_, error>;
+
+    record document {
+        version: u64,
+        snapshot: option<string>,
+        snapshot-version: u64,
+        snapshot-by: option<string>,
+    }
+
+    read: func(about: subject) -> result<document, error>;
+    seed: func(about: subject, snapshot: string) -> result<bool, error>;
+    revert: func(about: subject) -> result<bool, error>;
+    clear: func(about: subject) -> result<_, error>;
 }

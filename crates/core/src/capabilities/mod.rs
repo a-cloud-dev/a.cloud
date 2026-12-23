@@ -1,10 +1,12 @@
 mod audit;
 mod authorization;
 mod blobs;
+mod channel;
 mod chat;
 mod collections;
 mod directory;
 mod drive;
+mod finding;
 mod grant;
 mod hosts;
 mod identity;
@@ -13,6 +15,7 @@ mod live;
 mod log;
 mod mail;
 mod notices;
+mod secret_admin;
 mod secrets;
 mod settings;
 pub mod sql;
@@ -21,9 +24,15 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, Watcher,
+    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomRights,
+    Watcher,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use channel::{
+    Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
+    MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
+    RoomEvent, RoomNotice,
+};
 pub use chat::{Addressed, Performed};
 pub use chat::{
     CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCallTicket, ChatCaller, ChatChanges,
@@ -37,7 +46,8 @@ pub use collections::{
     Written,
 };
 pub use directory::{Party, PartyRef};
-pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
+pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, PluginEntry};
+pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
@@ -51,6 +61,7 @@ pub use mail::{
     ThreadPage,
 };
 pub use notices::Notice;
+pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;

@@ -5,10 +5,25 @@ use crate::blobs::StoredBlob;
 use crate::capabilities::CallBlobs;
 use crate::files::{Condition, Permissions, Put, Session};
 
-const KEEPS_EVERY_VERSION: Session = Session {
-    is_checkpoint: true,
-    window_seconds: 0,
-};
+const AUTOSAVE_WINDOW_SECONDS: i64 = 15 * 60;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keep {
+    Version,
+    Running,
+}
+
+impl Keep {
+    fn session(self) -> Option<Session> {
+        match self {
+            Self::Version => None,
+            Self::Running => Some(Session {
+                is_checkpoint: false,
+                window_seconds: AUTOSAVE_WINDOW_SECONDS,
+            }),
+        }
+    }
+}
 
 fn acting(invocation: &Invocation) -> CapabilityResult<i64> {
     match invocation.principal {
@@ -55,7 +70,7 @@ impl Capabilities {
         &self,
         invocation: &Invocation,
         id: &str,
-        (content, expected): (&str, &str),
+        (content, expected, keep): (&str, &str, Keep),
         call: &CallBlobs,
     ) -> CapabilityResult<PluginEntry> {
         let person = acting(invocation)?;
@@ -67,7 +82,7 @@ impl Capabilities {
         let node = access.entry.node.id;
         let written = self
             .files()?
-            .save_node(person, node, blob, expected, KEEPS_EVERY_VERSION)
+            .save_node(person, node, blob, expected, keep.session())
             .await
             .map_err(refused)?;
         Ok(PluginEntry::shown(&written.entry, true))

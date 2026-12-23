@@ -1,6 +1,8 @@
 use serde_json::Value;
 
+use super::FoundEntry;
 use super::blobs::CallBlobs;
+use super::channel::LiveDocument;
 use super::indexing::{entry_effect, removal_effect};
 use super::live::changed_effect;
 use super::sql::{Rows, SqlSession, SqlValue};
@@ -10,12 +12,14 @@ use super::{Notice, SearchEntry};
 
 const MAX_EFFECTS: usize = 1000;
 const MAX_EFFECT_BYTES: usize = 1024 * 1024;
+const MAX_SAVEPOINTS: usize = 16;
 
 pub struct PlatformTransaction {
     capabilities: Capabilities,
     invocation: Invocation,
     sql: SqlSession,
     effects: Vec<Effect>,
+    marks: Vec<Vec<Effect>>,
     is_open_without_store: bool,
 }
 
@@ -26,6 +30,7 @@ impl PlatformTransaction {
             invocation,
             sql,
             effects: Vec::new(),
+            marks: Vec::new(),
             is_open_without_store: false,
         }
     }
@@ -49,6 +54,7 @@ impl PlatformTransaction {
             ));
         }
         self.effects.clear();
+        self.marks.clear();
         if self.sql.has_store().await? {
             self.sql.begin().await
         } else {
@@ -59,6 +65,7 @@ impl PlatformTransaction {
 
     pub async fn commit(&mut self) -> CapabilityResult<()> {
         let effects = std::mem::take(&mut self.effects);
+        self.marks.clear();
         if std::mem::take(&mut self.is_open_without_store) {
             return self.capabilities.apply(&self.invocation, &effects).await;
         }
@@ -71,14 +78,58 @@ impl PlatformTransaction {
 
     pub async fn rollback(&mut self) -> CapabilityResult<()> {
         self.effects.clear();
+        self.marks.clear();
         if std::mem::take(&mut self.is_open_without_store) {
             return Ok(());
         }
         self.sql.rollback().await
     }
 
+    pub async fn savepoint(&mut self) -> CapabilityResult<()> {
+        if !self.is_open() {
+            return Err(CapabilityError::Invalid("no transaction is open".into()));
+        }
+        if self.marks.len() >= MAX_SAVEPOINTS {
+            return Err(CapabilityError::Limit(
+                "at most 16 savepoints are open at once".into(),
+            ));
+        }
+        if !self.is_open_without_store {
+            self.sql.savepoint().await?;
+        }
+        self.marks.push(self.effects.clone());
+        Ok(())
+    }
+
+    fn marked(&mut self) -> CapabilityResult<Vec<Effect>> {
+        self.marks
+            .pop()
+            .ok_or_else(|| CapabilityError::Invalid("no savepoint is open".into()))
+    }
+
+    pub async fn release_savepoint(&mut self) -> CapabilityResult<()> {
+        let before = self.marked()?;
+        if self.is_open_without_store {
+            return Ok(());
+        }
+        let outcome = self.sql.release_savepoint().await;
+        if outcome.is_err() {
+            self.effects = before;
+        }
+        outcome
+    }
+
+    pub async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
+        self.effects = self.marked()?;
+        if self.is_open_without_store {
+            return Ok(());
+        }
+        self.sql.rollback_to_savepoint().await
+    }
+
     pub async fn close(&mut self) {
         self.effects.clear();
+        self.marks.clear();
         self.is_open_without_store = false;
         self.sql.close().await;
     }
@@ -193,12 +244,52 @@ impl PlatformTransaction {
         self.emit(changed_effect(kind, id)?).await
     }
 
+    pub async fn live_document(&self, kind: &str, id: &str) -> CapabilityResult<LiveDocument> {
+        self.capabilities
+            .live_document(&self.invocation, kind, id)
+            .await
+    }
+
+    pub async fn seed_live_document(
+        &self,
+        kind: &str,
+        id: &str,
+        snapshot: &str,
+    ) -> CapabilityResult<bool> {
+        self.capabilities
+            .seed_live_document(&self.invocation, kind, id, snapshot)
+            .await
+    }
+
+    pub async fn revert_live_document(&self, kind: &str, id: &str) -> CapabilityResult<bool> {
+        self.capabilities
+            .revert_live_document(&self.invocation, kind, id)
+            .await
+    }
+
+    pub async fn clear_live_document(&self, kind: &str, id: &str) -> CapabilityResult<()> {
+        self.capabilities
+            .clear_live_document(&self.invocation, kind, id)
+            .await
+    }
+
     pub async fn index(&mut self, entries: &[SearchEntry]) -> CapabilityResult<()> {
         for entry in entries {
             let effect = entry_effect(&self.invocation.plugin, entry)?;
             self.emit(effect).await?;
         }
         Ok(())
+    }
+
+    pub async fn find(
+        &self,
+        query: &str,
+        about: Option<(String, String)>,
+        limit: usize,
+    ) -> CapabilityResult<Vec<FoundEntry>> {
+        self.capabilities
+            .find_entries(&self.invocation, query, about, limit)
+            .await
     }
 
     pub async fn unindex(&mut self, ids: &[String]) -> CapabilityResult<()> {

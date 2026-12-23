@@ -1,6 +1,6 @@
 use crate::harness::{Env, NOTES};
 
-async fn bell(env: &Env, user: i64) -> Vec<String> {
+pub(crate) async fn bell(env: &Env, user: i64) -> Vec<String> {
     let listed = env.cloud.notifications.list(user, 20).await.unwrap();
     listed
         .into_iter()

@@ -3,6 +3,7 @@ import { documentLanguage } from '../hooks/documentLanguage'
 import { openInTab } from '../hooks/openTab'
 import { notifyError } from '../hooks/snackbar'
 import { useCreated } from '../hooks/useCreated'
+import { useFocusWhenShown } from '../hooks/useFocusWhenShown'
 import { useWhenChanged } from '../hooks/useWhenChanged'
 import type { RichTextImage } from './document/images'
 import { UPLOAD_TYPES } from './document/limits'
@@ -18,6 +19,8 @@ export type RichTextProps = {
   value: DocNode | null
   onChange?: (value: DocNode | null) => void
   readOnly?: boolean
+  autoFocus?: boolean
+  onCheck?: (value: DocNode | null) => void
   mentions?: readonly PersonHit[]
   onSearchMentions?: (query: string) => void
   images?: readonly RichTextImage[]
@@ -27,12 +30,17 @@ export type RichTextProps = {
 
 const NO_IMAGES: readonly RichTextImage[] = []
 
-function OpenRichText({ value, onChange, readOnly = false, mentions, onSearchMentions, images = NO_IMAGES, onUpload, labels }: RichTextProps) {
-  const session = useCreated(() => new RichTextSession({ value, readOnly, labels, lang: documentLanguage(), onNavigate: openInTab }))
+function OpenRichText({ value, onChange, readOnly = false, autoFocus = false, onCheck, mentions, onSearchMentions, images = NO_IMAGES, onUpload, labels }: RichTextProps) {
+  const session = useCreated(() => new RichTextSession({ value, readOnly, tickable: onCheck !== undefined, labels, lang: documentLanguage(), onNavigate: openInTab }))
   const [problem, setProblem] = useState<Problem | null>(session.problem)
   useWhenChanged(value, (next) => setProblem(session.receive(next)))
   useWhenChanged(images, (next) => session.show(next))
-  useWhenChanged({ onChange, labels }, (latest) => session.listen({ change: (next) => latest.onChange?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
+  useWhenChanged({ onChange, onCheck, readOnly, labels }, (latest) => session.listen({ change: (next) => (latest.readOnly ? latest.onCheck : latest.onChange)?.(next), refuse: (reason) => notifyError(latest.labels[reason]) }))
+  const keyboard = useCreated(() => ({ focus: () => (autoFocus ? session.rich?.engine.focus() : undefined) }))
+  useFocusWhenShown(keyboard)
+  useWhenChanged(autoFocus, (on) => {
+    if (on) session.rich?.engine.focus()
+  })
   if (problem !== null || session.rich === null) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">
@@ -45,5 +53,5 @@ function OpenRichText({ value, onChange, readOnly = false, mentions, onSearchMen
 }
 
 export function RichText(props: RichTextProps) {
-  return <OpenRichText key={props.readOnly ? 'reading' : 'writing'} {...props} />
+  return <OpenRichText key={props.readOnly ? (props.onCheck ? 'ticking' : 'reading') : 'writing'} {...props} />
 }

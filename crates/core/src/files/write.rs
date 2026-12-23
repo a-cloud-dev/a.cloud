@@ -158,7 +158,7 @@ impl Files {
         node_id: i64,
         blob: StoredBlob,
         expected_etag: &str,
-        session: Session,
+        session: Option<Session>,
     ) -> Result<Written> {
         let hash = blob.hash.clone();
         let saved = self
@@ -181,7 +181,7 @@ impl Files {
         node_id: i64,
         blob: StoredBlob,
         expected_etag: &str,
-        session: Session,
+        session: Option<Session>,
     ) -> Result<(Written, Option<String>)> {
         let mut locked = self.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?;
@@ -208,7 +208,7 @@ impl Files {
                 &put,
                 &node.name,
                 Some(&node),
-                Some(session),
+                session,
             )
             .await?;
         bump(&mut locked.tx, parent_id, size - node.size).await?;
