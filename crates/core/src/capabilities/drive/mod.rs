@@ -2,6 +2,7 @@ mod access;
 mod changes;
 mod consent;
 mod openers;
+mod preview;
 mod watch;
 mod write;
 

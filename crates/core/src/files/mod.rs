@@ -10,6 +10,8 @@ pub use comments::Comment;
 mod limits;
 mod mounts;
 mod places;
+mod previews;
+pub use previews::{PreviewPainter, Previews};
 pub use places::Place;
 pub use read::PlaceFilter;
 mod picking;
@@ -102,6 +104,7 @@ pub struct Entry {
     pub is_mount: bool,
     pub is_starred: bool,
     pub is_shared: bool,
+    pub has_preview: bool,
     pub team_id: Option<i64>,
 }
 

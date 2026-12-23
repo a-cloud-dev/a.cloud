@@ -134,6 +134,7 @@ mod tests {
                 is_mount: true,
                 is_starred: false,
                 is_shared: true,
+                has_preview: false,
                 team_id: None,
             },
         }

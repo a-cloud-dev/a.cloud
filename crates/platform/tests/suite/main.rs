@@ -58,6 +58,8 @@ mod notifications;
 mod outbound;
 mod pictures;
 #[cfg(test)]
+mod previews;
+#[cfg(test)]
 mod reading;
 mod recovery;
 #[cfg(test)]

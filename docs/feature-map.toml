@@ -2009,6 +2009,21 @@ route = "/apps/{plugin}"
 control = "Text drawn inside the page of an installed app"
 
 [[feature]]
+id = "plugins.file-previews"
+area = "plugins"
+title = "A file that an app can draw gets a preview picture from it, shown to whoever may see the file until the file changes"
+status = "done"
+endpoints = ["GET /files/{id}/thumbnail"]
+tests = [
+  "server/tests/file_previews.rs::a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes",
+  "crates/platform/tests/suite/previews.rs::only_an_app_that_may_change_the_file_gives_it_a_picture",
+  "crates/render/tests/render.rs::only_modest_png_and_jpeg_pictures_are_taken",
+]
+[feature.ui]
+route = "/files"
+control = "The picture on the tile of a file"
+
+[[feature]]
 id = "plugins.live-reload"
 area = "plugins"
 title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"

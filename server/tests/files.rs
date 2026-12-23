@@ -11,7 +11,7 @@ async fn root_of(app: &Application, user_id: i64) -> i64 {
     cloud.files.root(user_id).await.expect("root").node.id
 }
 
-async fn upload(
+pub(crate) async fn upload(
     app: &Application,
     account: &app::support::Account,
     name: &str,

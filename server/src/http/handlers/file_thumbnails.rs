@@ -39,11 +39,10 @@ pub async fn thumbnail_response(
     } else {
         256
     };
-    let blob = node
-        .blob
-        .as_deref()
-        .filter(|_| can_thumbnail(&node.mime, node.size))
-        .ok_or(Error::NotFound)?;
+    let blob = node.blob.as_deref().ok_or(Error::NotFound)?;
+    if !can_thumbnail(&node.mime, node.size) {
+        return preview_response(cloud, node, size, headers).await;
+    }
     let tag = format!("\"{blob}-{size}\"");
     let cache = if rendition.v.is_some() {
         "private, max-age=31536000, immutable"
@@ -74,6 +73,37 @@ pub async fn thumbnail_response(
         .header(header::CONTENT_TYPE, HeaderValue::from_static("image/webp"))
         .body(axum::body::Body::from(bytes))
         .map_err(into_failure)?)
+}
+
+async fn preview_response(
+    cloud: &Cloud,
+    node: &acloud_core::files::Node,
+    size: u32,
+    headers: &HeaderMap,
+) -> Result<Response> {
+    let bytes = cloud
+        .files
+        .preview(node.id, &node.etag, size == 1024)
+        .await?
+        .ok_or(Error::NotFound)?;
+    let tag = format!("\"{}\"", blake3::hash(&bytes).to_hex());
+    let base = Response::builder()
+        .header(header::ETAG, &tag)
+        .header(header::CACHE_CONTROL, "private, no-cache")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    let is_known = headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        == Some(tag.as_str());
+    let (base, body) = if is_known {
+        (base.status(StatusCode::NOT_MODIFIED), axum::body::Body::empty())
+    } else {
+        (
+            base.header(header::CONTENT_TYPE, HeaderValue::from_static("image/webp")),
+            axum::body::Body::from(bytes),
+        )
+    };
+    Ok(base.body(body).map_err(into_failure)?)
 }
 
 fn into_failure(error: axum::http::Error) -> laravel::Error {
