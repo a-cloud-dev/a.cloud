@@ -1,6 +1,6 @@
 import { STATUS_COLORS } from '../blocks/context'
 import { MAX_LIST_ITEMS, MAX_SPAN } from './limits'
-import { color, flag, href, identifier, isImageReference, listOf, matching, none, number, oneOf, optional, shape, text, whole, type Check } from './checks'
+import { color, flag, fontName, href, identifier, isImageReference, listOf, matching, none, number, oneOf, optional, shape, text, whole, type Check } from './checks'
 
 type Fields = Readonly<Record<string, Check>>
 
@@ -51,7 +51,7 @@ export const MARK_FIELDS: Readonly<Record<string, Fields>> = {
   strike: {},
   superscript: {},
   subscript: {},
-  textStyle: { color: optional(color), fontFamily: optional(matching(/^[^\p{Cc}\\'"<>{};]{0,100}$/u)), fontSize: optional(number) },
+  textStyle: { color: optional(color), fontFamily: optional(fontName), fontSize: optional(number) },
   highlight: { color },
   link: { href, title: optional(text) },
 }

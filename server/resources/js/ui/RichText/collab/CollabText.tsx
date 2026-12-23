@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { notifyError } from '../../hooks/snackbar'
 import { useCreated } from '../../hooks/useCreated'
 import { useWhenChanged } from '../../hooks/useWhenChanged'
 import { useWhileMounted } from '../../hooks/useWhileMounted'
@@ -47,6 +48,7 @@ export function CollabText(props: CollabTextProps) {
       labels: () => latest.current.labels,
       onSave: (value) => latest.current.onSave(value),
       newName: latest.current.newName,
+      onRefused: (problem) => notifyError(latest.current.labels[problem]),
     })
     created.collab.start()
     setLive(created)
