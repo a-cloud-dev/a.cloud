@@ -5,6 +5,7 @@ import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { AppHeader } from '@/ui/AppHeader'
+import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
@@ -14,7 +15,7 @@ import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page } from '@/ui/Page'
-import { PanelTabs } from '@/ui/PanelTabs'
+import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
@@ -36,7 +37,11 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
-  const body = <div className="flex min-w-0 flex-col gap-4">{rest}</div>
+  const body = (
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+      {rest}
+    </div>
+  )
   return (
     <>
       <Head title={node.props.title} />
@@ -81,7 +86,7 @@ export function TabsPart({ session, node }: Shell<'Tabs'>) {
     return href === null ? [] : [{ id: item.id, label: item.label, href }]
   })
   if (links.length === items.length) return <TabLinks label={label} tabs={links} active={active ?? null} />
-  return <PanelTabs label={label} value={active ?? ''} tabs={items} bordered={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
+  return <Tabs label={label} value={active ?? ''} tabs={items} divided={false} onChange={(id) => void session.emit(node.id, 'change', id)} />
 }
 
 export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {

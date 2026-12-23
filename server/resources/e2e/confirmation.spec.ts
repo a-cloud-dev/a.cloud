@@ -43,5 +43,5 @@ test('an old session is asked to confirm before an app password and before conne
   await expect(appsDialog.getByRole('alert')).toBeVisible()
   await appsDialog.getByLabel('Current password').fill(ADMIN.password)
   await appsDialog.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(apps.getByRole('dialog', { name: 'Your new app password' })).toBeVisible()
+  await expect(apps.getByRole('textbox', { name: 'Your new app password' })).toBeVisible()
 })

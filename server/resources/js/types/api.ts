@@ -90,6 +90,8 @@ export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
 export type ChangePasswordRequest = { currentPassword: string, newPassword: string, };
 
+export type ChooseFileRequest = { node: number, write: boolean, };
+
 export type CodeRequest = { code: string, };
 
 export type ComponentApprovalView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, };
@@ -193,6 +195,8 @@ export type FileVersion = { id: number, size: number, modifiedAt: number, };
 export type FilesHome = { folders: Array<FileEntry>, files: Array<Suggestion>, };
 
 export type FolderView = { folder: FileEntry, crumbs: Array<Crumb>, entries: Array<FileEntry>, total: number, folders: number, next: string | null, };
+
+export type GivenFileView = { plugin: string, node: number, name: string | null, isDir: boolean, write: boolean, givenAt: number, };
 
 export type GroupRuleRef = { id: number, name: string, effect: string, enabled: boolean, };
 

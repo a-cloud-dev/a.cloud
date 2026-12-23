@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { IconButton } from './Button'
 import type { LucideIcon } from './Icon'
-import { Popover, PopoverContent, PopoverTrigger } from './shadcn/popover'
+import { Popover } from './Popover'
 import { SmileIcon } from 'lucide-react'
 
 export const EMOJIS = ['👍', '👎', '❤️', '😂', '😮', '😢', '🎉', '🙏', '👏', '🔥', '✅', '👀', '🚀', '💡', '😊', '😉', '🤔', '😅', '🙌', '💪', '👌', '🤝', '⭐', '❌'] as const
@@ -11,11 +11,7 @@ type Props = { label: string; icon?: LucideIcon; small?: boolean; onPick: (emoji
 export function EmojiPicker({ label, icon = SmileIcon, small, onPick }: Props) {
   const [open, setOpen] = useState(false)
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <IconButton icon={icon} label={label} small={small} />
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto p-1">
+    <Popover open={open} onOpenChange={setOpen} align="end" padding="list" label={label} trigger={<IconButton icon={icon} label={label} small={small} />}>
         <div role="menu" aria-label={label} className="grid grid-cols-6 gap-0.5">
           {EMOJIS.map((emoji) => (
             <button
@@ -33,7 +29,6 @@ export function EmojiPicker({ label, icon = SmileIcon, small, onPick }: Props) {
             </button>
           ))}
         </div>
-      </PopoverContent>
     </Popover>
   )
 }

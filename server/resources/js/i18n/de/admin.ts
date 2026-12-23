@@ -235,7 +235,6 @@ export const deAdmin = {
   'admin.stats.failures': 'Fehlgeschlagen oder verweigert',
   'admin.stats.failuresHint': 'Beobachten, wenn die Zahl steigt',
   'admin.users.fate.title': 'Was mit den Dateien geschieht',
-  'admin.groups.createBody': 'Wähle einen kurzen, wiedererkennbaren Namen. Die Mitglieder fügst du auf der nächsten Seite hinzu.',
   'admin.groups.detailLead': 'Mitglieder erhalten alles, was mit dieser Gruppe geteilt wird. Änderungen gelten sofort.',
   'admin.teams.emptyBody': 'Lege einen Teamordner an, um einer Gruppe einen gemeinsamen Ort für ihre Dateien zu geben.',
   'admin.teams.createBody': 'Gib dem Ordner einen Namen und, wenn du möchtest, ein Speicherlimit. Den Zugriff für Gruppen erteilst du danach.',

@@ -5,7 +5,7 @@ use acloud_core::capabilities::{
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{
-    field, listed, malformed, number, optional, optional_text, optional_value, record, records,
+    amount, field, listed, malformed, optional, optional_text, optional_value, record, records,
     string, text, texts,
 };
 use crate::fault;
@@ -24,7 +24,7 @@ fn attachment(value: &Val) -> Result<MailAttachment, Fault> {
         }
         Val::Variant(name, Some(found)) if name == "part" => MailSource::Part {
             message: text(field(found, "message")?)?.to_owned(),
-            index: number(field(found, "index")?)?,
+            index: amount(field(found, "index")?)?,
         },
         _ => return Err(malformed()),
     };
@@ -63,7 +63,7 @@ fn request(content: &Val, options: &Val) -> Result<SendRequest, Fault> {
         replaces: owned(field(options, "replaces")?)?,
         key: text(field(options, "key")?)?.to_owned(),
         send_at,
-        undo_seconds: number(field(options, "undo-seconds")?)?,
+        undo_seconds: amount(field(options, "undo-seconds")?)?,
     })
 }
 

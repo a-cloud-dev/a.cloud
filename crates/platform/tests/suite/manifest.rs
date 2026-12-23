@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use crate::harness::INTERFACES;
+use crate::harness::{HOSTS, INTERFACES, SUBSCRIBED};
 
 pub fn manifest() -> serde_json::Value {
     let scopes: Vec<String> = INTERFACES
@@ -8,11 +8,8 @@ pub fn manifest() -> serde_json::Value {
         .map(|name| format!("acloud:platform/{name}"))
         .collect();
     json!({
-        "capabilities": {"scopes": scopes},
-        "subscriptions": [{"source": "notes", "name": "page.saved"},
-            {"source": "platform", "name": "person.removed"},
-            {"source": "platform", "name": "mail.changed"},
-            {"source": "platform", "name": "chat.changed"}],
+        "capabilities": {"scopes": scopes, "http": HOSTS},
+        "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],

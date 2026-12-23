@@ -6,7 +6,7 @@ use crate::component_http::world::{self, World};
 
 const NOTES: &str = "notes";
 const INTERFACES: [&str; 4] = ["identity", "authorization", "sql", "config"];
-const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
+pub(super) const SCHEMA: &str = include_str!("../fixtures/components/sql/0001_notes.sql");
 const SECOND: &str = include_str!("../fixtures/components/sql/0002_done.sql");
 const BROKEN: &str = include_str!("../fixtures/components/sql/broken.sql");
 
@@ -22,7 +22,12 @@ fn sections(extra: &str) -> String {
     )
 }
 
-async fn release(world: &World, version: &str, extra: &str, migrations: &[&str]) -> String {
+pub(super) async fn release(
+    world: &World,
+    version: &str,
+    extra: &str,
+    migrations: &[&str],
+) -> String {
     let files: Vec<(String, &str)> = migrations
         .iter()
         .enumerate()
@@ -64,7 +69,7 @@ async fn grant(world: &World, digest: &str, interface: &str, granted: bool) {
     assert_eq!(status, 302, "{body}");
 }
 
-async fn served(world: &World, digest: &str, migrations: &[&str]) {
+pub(super) async fn served(world: &World, digest: &str, migrations: &[&str]) {
     let (status, body) = switch(world, digest).await;
     assert_eq!(status, 302, "{body} {migrations:?}");
     for interface in INTERFACES {
@@ -72,7 +77,7 @@ async fn served(world: &World, digest: &str, migrations: &[&str]) {
     }
 }
 
-async fn get(world: &World, path: &str) -> (u16, String) {
+pub(super) async fn get(world: &World, path: &str) -> (u16, String) {
     let response = world
         .app
         .get(format!("/plugins/{NOTES}/api/{path}"))

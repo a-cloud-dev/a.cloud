@@ -1,6 +1,8 @@
-import type { DragEvent, KeyboardEvent, MouseEvent } from 'react'
-import { ChevronRightIcon, PlusIcon } from 'lucide-react'
+import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { PlusIcon } from 'lucide-react'
+import { ExpandButton } from '../StateButtons'
 import { IconButton } from '../Button'
+import { Icon } from '../Icon'
 import { cn } from '../cn'
 import { useLoadOnChange } from '../hooks/useLoadOnChange'
 import { navItemClass } from '../NavItem'
@@ -22,6 +24,7 @@ type Props = {
   onToggle: (key: string, open: boolean) => void
   onLoad?: (key: string) => void
   onAdd?: (parentKey: string) => void
+  menu?: ReactNode
   onDragStart: (event: DragEvent<HTMLElement>, node: TreeNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: TreeNode, zone: TreeZone) => void
   onDragLeave: () => void
@@ -43,7 +46,7 @@ function ownKeys(event: KeyboardEvent<HTMLElement>): void {
   if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
 }
 
-export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
+export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, register, onFocus, onKeyDown, onOpen, onToggle, onLoad, onAdd, menu, onDragStart, onDragOver, onDragLeave, onDrop }: Props) {
   const { node, depth, open } = row
   const title = node.title || labels.untitled
   useLoadOnChange(`${node.key}:${row.isWaiting}`, () => {
@@ -56,7 +59,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
   }
   const face = (
     <>
-      <span aria-hidden className="w-4 shrink-0 text-center text-base leading-none">{node.emoji ?? ''}</span>
+      <span aria-hidden className="inline-flex w-4 shrink-0 justify-center text-base leading-none">{node.icon ? <Icon icon={node.icon} size={14} className="text-muted-foreground" /> : (node.emoji ?? '')}</span>
       <span className={cn('flex-1 truncate', node.muted && 'text-subtle italic')}>{title}</span>
     </>
   )
@@ -86,15 +89,7 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
     >
       <span className="inline-flex size-5 shrink-0 items-center justify-center" onKeyDown={ownKeys}>
         {node.hasChildren ? (
-          <IconButton
-            small
-            tip={false}
-            tabIndex={-1}
-            icon={ChevronRightIcon}
-            label={open ? labels.collapse : labels.expand}
-            className={cn('size-5 text-subtle transition-transform duration-100', open && 'rotate-90')}
-            onClick={() => onToggle(node.key, !open)}
-          />
+          <ExpandButton dense open={open} tip={false} tabIndex={-1} label={open ? labels.collapse : labels.expand} onClick={() => onToggle(node.key, !open)} />
         ) : null}
       </span>
       {node.href === undefined ? (
@@ -102,6 +97,11 @@ export function TreeItem({ row, labels, isCurrent, isReachable, sortable, over, 
       ) : (
         <a href={node.href} tabIndex={-1} draggable={false} onClick={follow} className={faceClass}>{face}</a>
       )}
+      {menu ? (
+        <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
+          {menu}
+        </span>
+      ) : null}
       {onAdd ? (
         <span onKeyDown={ownKeys} className="shrink-0 md:opacity-0 md:group-focus-within/row:opacity-100 md:group-hover/row:opacity-100">
           <IconButton small tabIndex={isReachable ? 0 : -1} icon={PlusIcon} label={labels.addChild} onClick={() => onAdd(node.key)} />

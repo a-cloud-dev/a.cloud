@@ -9,7 +9,7 @@ export function ToggleChip({ label, pressed, onChange }: Props) {
       data-slot="toggle-chip"
       aria-pressed={pressed}
       onClick={() => onChange(!pressed)}
-      className={cn('inline-flex h-dense shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40', pressed ? 'border-primary/40 bg-selected text-selected-foreground' : 'border-border bg-background text-foreground hover:bg-sidebar')}
+      className={cn('inline-flex h-control shrink-0 pointer-coarse:h-11 cursor-pointer items-center rounded-md border px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40', pressed ? 'border-primary/40 bg-selected text-selected-foreground' : 'border-border bg-background text-foreground hover:bg-sidebar')}
     >
       {label}
     </button>

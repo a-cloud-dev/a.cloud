@@ -1,5 +1,6 @@
 import { baseKeymap, chainCommands, createParagraphNear, deleteSelection, joinBackward, liftEmptyBlock, selectNodeBackward, splitBlockAs } from 'prosemirror-commands'
 import { keymap } from 'prosemirror-keymap'
+import { undoInputRule } from 'prosemirror-inputrules'
 import type { Command, Plugin } from 'prosemirror-state'
 import { goToNextCell } from 'prosemirror-tables'
 import { redo, undo } from 'prosemirror-history'
@@ -57,12 +58,12 @@ export function editingKeymaps(): Plugin[] {
       'Mod-Enter': insertPageBreak(),
       'Mod-b': toggle('bold'),
       'Mod-i': toggle('italic'),
-      'Mod-z': undo,
+      'Mod-z': chainCommands(undoInputRule, undo),
       'Mod-y': redo,
       'Mod-Shift-z': redo,
       Tab: tabCommand,
       'Shift-Tab': shiftTabCommand,
-      Backspace: chainCommands(backspaceInListStart, deleteSelection, joinBackward, selectNodeBackward),
+      Backspace: chainCommands(undoInputRule, backspaceInListStart, deleteSelection, joinBackward, selectNodeBackward),
     }),
     keymap(baseKeymap),
   ]

@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 18] = [
+pub(super) const CAPABILITIES: [Capability; 23] = [
     declared(
         "http",
         (
@@ -209,6 +209,61 @@ pub(super) const CAPABILITIES: [Capability; 18] = [
         (
             "Anrufe starten und beitreten",
             "Sieht, wer in deinen Räumen telefoniert, und lässt dich mit Kamera und Mikrofon beitreten",
+        ),
+    ),
+    declared(
+        "acloud:platform/secrets",
+        (
+            "Keep passwords and access keys",
+            "Stored encrypted. It can use them for their address and cannot read them",
+        ),
+        (
+            "Passwörter und Zugangsschlüssel aufbewahren",
+            "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "acloud:platform/http-client",
+        (
+            "Send and fetch data over the internet",
+            "Only with the addresses you allow",
+        ),
+        (
+            "Daten über das Internet senden und holen",
+            "Nur mit den Adressen, die du erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/files",
+        (
+            "Work with files you choose",
+            "Only what you pick, and only with your own rights",
+        ),
+        (
+            "Mit Dateien arbeiten, die du auswählst",
+            "Nur was du auswählst und nur mit deinen eigenen Rechten",
+        ),
+    ),
+    declared(
+        "acloud:platform/collections",
+        (
+            "Work with your calendars and address books",
+            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
+        ),
+        (
+            "Mit deinen Kalendern und Adressbüchern arbeiten",
+            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
+        ),
+    ),
+    declared(
+        "acloud:platform/scheduling",
+        (
+            "Answer invitations and find free times",
+            "Sees when people you share with are busy",
+        ),
+        (
+            "Einladungen beantworten und freie Zeiten finden",
+            "Sieht, wann Personen mit geteilten Kalendern belegt sind",
         ),
     ),
 ];

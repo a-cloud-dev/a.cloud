@@ -11,6 +11,13 @@ pub(crate) fn text(value: &Val) -> Result<&str, Fault> {
     }
 }
 
+pub(crate) fn number(value: &Val) -> Result<i64, Fault> {
+    match value {
+        Val::S64(number) => Ok(*number),
+        _ => Err(malformed()),
+    }
+}
+
 pub(crate) fn list(value: &Val) -> Result<&[Val], Fault> {
     match value {
         Val::List(items) => Ok(items),
@@ -94,7 +101,7 @@ pub(crate) fn boolean(value: &Val) -> Result<bool, Fault> {
     }
 }
 
-pub(crate) fn number(value: &Val) -> Result<u32, Fault> {
+pub(crate) fn amount(value: &Val) -> Result<u32, Fault> {
     match value {
         Val::U32(found) => Ok(*found),
         _ => Err(malformed()),

@@ -6,7 +6,7 @@ import { useT } from '@/i18n'
 import { Avatar, avatarUrl } from '@/ui/Avatar'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
-import { PictureButton } from '@/ui/PictureButton'
+import { FileButton } from '@/ui/FileButton'
 import { Card } from '@/ui/Card'
 import { SelectField, TextField } from '@/ui/Fields'
 import { notify } from '@/ui/hooks/snackbar'
@@ -47,7 +47,7 @@ export function IdentityCard({ me, profile }: { me: Me; profile: ProfileView }) 
     <Card title={t('account.profile.basic')} description={editable ? t('account.identity.body') : t('account.identity.managed')}>
       <div className="flex flex-wrap items-center gap-3">
         <Avatar name={me.displayName} id={me.id} size={56} src={avatarUrl(me.id, profile.avatarVersion)} />
-        <PictureButton icon={ImageIcon} accept="image/png,image/jpeg,image/webp" label={t('account.avatar.change')} onPick={(file) => void upload(file)} />
+        <FileButton icon={ImageIcon} accept="image/png,image/jpeg,image/webp" label={t('account.avatar.change')} onPick={(file) => void upload(file)} />
         {profile.avatarVersion === null ? null : (
           <Button variant="quiet" onClick={remove}>
             {t('account.avatar.remove')}

@@ -1,9 +1,8 @@
 use acloud_core::testing::plugin_sql as stmt;
-use acloud_core::testing::plugin_store as store;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use acloud_core::capabilities::sql::{Migration, SecretVault, SqlHost, SqlLimits, VaultError};
+use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
@@ -12,24 +11,31 @@ use acloud_core::plugins::{
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{BlobStream, Cloud, CloudConfig};
-use acloud_platform::Platform;
+use acloud_platform::{Outbound, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,
     PluginId, Provider, Runtime, Scope, TenantId, Val, Zone,
 };
 use bytes::Bytes;
-use sqlx::{Connection, PgConnection};
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
 use crate::manifest::manifest;
+use crate::roles::DropRoles;
+pub use crate::vault::TestVault;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
+pub const HOSTS: [&str; 4] = [
+    "api.example.test",
+    "other.example.test",
+    "private.example.test",
+    "ungranted.example.test",
+];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 17] = [
+pub const INTERFACES: [&str; 22] = [
     "identity",
     "authorization",
     "sql",
@@ -47,23 +53,29 @@ pub const INTERFACES: [&str; 17] = [
     "mail",
     "mail-submission",
     "mail-delivery",
+    "secrets",
+    "http-client",
+    "files",
+    "collections",
+    "scheduling",
+];
+
+pub const SUBSCRIBED: [(&str, &str); 6] = [
+    ("notes", "page.saved"),
+    ("platform", "person.removed"),
+    ("platform", "mail.changed"),
+    ("platform", "chat.changed"),
+    ("platform", "collection.changed"),
+    ("platform", "collection.alarm"),
+];
+
+const EXPORTS: [&str; 2] = [
+    "acloud:platform/search-source@1.0.0",
+    "acloud:platform/alarm-handler@1.0.0",
 ];
 
 pub fn database_url() -> String {
     std::env::var("DATABASE_URL").unwrap()
-}
-
-pub struct TestVault;
-
-impl SecretVault for TestVault {
-    fn seal(&self, plain: &str) -> Result<String, VaultError> {
-        Ok(format!("test:{}", plain.chars().rev().collect::<String>()))
-    }
-
-    fn open(&self, sealed: &str) -> Result<String, VaultError> {
-        let reversed = sealed.strip_prefix("test:").ok_or(VaultError)?;
-        Ok(reversed.chars().rev().collect())
-    }
 }
 
 struct EntryOnly;
@@ -104,35 +116,6 @@ pub struct Env {
     pub database: String,
     _database: DropRoles,
     _dir: tempfile::TempDir,
-}
-
-struct DropRoles {
-    database: Option<TestDatabase>,
-    url: String,
-}
-
-impl Drop for DropRoles {
-    fn drop(&mut self) {
-        let (url, database) = (self.url.clone(), self.database.take());
-        let work = std::thread::spawn(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap();
-            let roles = runtime.block_on(async {
-                let mut connection = PgConnection::connect(&url).await.unwrap();
-                store::plugin_roles(&mut connection)
-                    .await
-                    .unwrap_or_default()
-            });
-            drop(database);
-            runtime.block_on(async {
-                let mut admin = PgConnection::connect(&database_url()).await.unwrap();
-                store::drop_roles(&mut admin, &roles).await;
-            });
-        });
-        let _ = work.join();
-    }
 }
 
 pub fn migration(number: i64, statements: &str) -> Migration {
@@ -196,7 +179,7 @@ async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
             },
             manifest: &manifest,
             imports: &[],
-            exports: &["acloud:platform/search-source@1.0.0".to_owned()],
+            exports: &EXPORTS.map(str::to_owned),
             migrations: &[],
             registry_id: None,
             actor: None,
@@ -225,12 +208,7 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
 async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
-        for (source, name) in [
-            ("notes", "page.saved"),
-            ("platform", "person.removed"),
-            ("platform", "mail.changed"),
-            ("platform", "chat.changed"),
-        ] {
+        for (source, name) in SUBSCRIBED {
             let approved = subscription(artifact, source, name);
             plugins
                 .set_component_subscription(SCOPE, &approved, None)
@@ -265,6 +243,18 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .await
                 .unwrap();
         }
+        for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
+            let grant = ComponentGrant {
+                scope: SCOPE,
+                plugin: &artifact.plugin,
+                capability: "http",
+                resource: Some(host),
+            };
+            plugins
+                .grant_component_capability(&grant, &artifact.digest, None)
+                .await
+                .unwrap();
+        }
     }
     generation.generation
 }
@@ -275,6 +265,14 @@ impl Env {
     }
 
     pub async fn with(sql_limits: SqlLimits, limits: Limits) -> Self {
+        Self::build(sql_limits, limits, Outbound::default()).await
+    }
+
+    pub async fn with_outbound(outbound: Outbound) -> Self {
+        Self::build(SqlLimits::default(), Limits::default(), outbound).await
+    }
+
+    async fn build(sql_limits: SqlLimits, limits: Limits, outbound: Outbound) -> Self {
         let (cloud, database, dir) = open_cloud().await;
         let url = database.url.clone();
         let ada = user(&cloud, "ada", "Ada Lovelace", true).await;
@@ -286,8 +284,11 @@ impl Env {
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())
             .with_chat(cloud.chat.clone(), None)
-            .with_calls(true);
-        let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
+            .with_calls(true)
+            .with_files(cloud.files.clone())
+            .with_vault(Arc::new(TestVault));
+        let platform =
+            Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =
             Runtime::start_with_platform(limits, Arc::new(EntryOnly), audit.clone(), platform)

@@ -5,7 +5,7 @@ use acloud_core::capabilities::{CallBlobs, Capabilities, ChatPosition, Invocatio
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{
-    listed, malformed, number, optional, optional_text, record, string, text, texts,
+    amount, listed, malformed, optional, optional_text, record, string, text, texts,
 };
 use crate::fault;
 
@@ -33,7 +33,7 @@ async fn read(
 ) -> Result<Option<Val>, Fault> {
     let answered = match (function, args) {
         ("rooms", [after, limit]) => capabilities
-            .chat_rooms(invocation, optional_text(after)?, number(limit)?)
+            .chat_rooms(invocation, optional_text(after)?, amount(limit)?)
             .await
             .map(|page| {
                 record(vec![
@@ -55,7 +55,7 @@ async fn read(
                 text(room)?,
                 optional_text(thread)?,
                 &position(wanted)?,
-                number(limit)?,
+                amount(limit)?,
             )
             .await
             .map(show::timeline),
@@ -69,7 +69,7 @@ async fn read(
                 optional_text(room)?,
                 text(needle)?,
                 optional_text(after)?,
-                number(limit)?,
+                amount(limit)?,
             )
             .await
             .map(show::timeline),

@@ -23,6 +23,7 @@ pub const MIDDLE: &str = "chain-middle";
 pub const TAIL: &str = "chain-tail";
 pub const MIDDLE_INTERFACE: &str = "vendor:chain/middle@1.0.0";
 pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
+const SHARED_BY_EVERY_PROCESS: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 pub struct Database {
     url: String,
@@ -80,6 +81,7 @@ fn application(url: String, data: &Path) -> Application {
         .with_envs([
             ("ACLOUD_TRUST_ZONE_HEADER", "true"),
             ("DATA_DIR", data.as_str()),
+            ("APP_KEY", SHARED_BY_EVERY_PROCESS),
         ])
         .with_services(move |services| {
             services.singleton(move |container| open_cloud(container, url.clone()));

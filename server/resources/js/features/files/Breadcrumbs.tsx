@@ -21,7 +21,7 @@ type Props = {
 function CrumbLink({ crumb, href, label, onDropEntries }: { crumb: Crumb; href: string; label: string; onDropEntries: Props['onDropEntries'] }) {
   const drop = useDropTarget({ onEntries: (ids) => onDropEntries(ids, crumb.id) })
   return (
-    <Link href={href} {...drop.bind} className={cn('truncate rounded-md px-2 py-1 text-md font-semibold text-muted-foreground no-underline hover:bg-accent hover:text-foreground', drop.isOver && 'ring-2 ring-primary')}>
+    <Link href={href} {...drop.bind} className={cn('truncate rounded-md px-2 py-1 text-base font-medium text-muted-foreground no-underline hover:bg-accent hover:text-foreground', drop.isOver && 'ring-2 ring-primary')}>
       {label}
     </Link>
   )
@@ -62,14 +62,14 @@ export function Breadcrumbs({ crumbs, rootLabel, currentMenu, onDropEntries }: P
           <Menu
             trigger={
               <Button variant="quiet" aria-current="page" endIcon={ChevronDownIcon}>
-                <span className="max-w-60 truncate text-md font-semibold">{title}</span>
+                <span className="max-w-60 truncate text-base font-semibold">{title}</span>
               </Button>
             }
             entries={currentMenu}
           />
         ) : null}
       </div>
-      {parent ? <span className="truncate text-md font-semibold sm:hidden">{title}</span> : null}
+      {parent ? <span className="truncate text-base font-semibold sm:hidden">{title}</span> : null}
     </nav>
   )
 }

@@ -16,6 +16,7 @@ import { BulkShareDialog, ShareDialog } from '@/features/share'
 import { BrowserSurface } from './BrowserSurface'
 import { Breadcrumbs } from './Breadcrumbs'
 import { FilesEmpty } from './EmptyViews'
+import { InlineTasks, RenameField } from './InlineTasks'
 import { FilterChips } from './FilterChips'
 import { SelectionBar } from './SelectionBar'
 import { Toolbar } from './Toolbar'
@@ -65,6 +66,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
     return wanted !== null && ordered.includes(wanted) ? selectOnly(wanted) : emptySelection
   })
   const [dialog, dispatchDialog] = useReducer(reduceDialog, noDialog)
+  const closeDialog = () => dispatchDialog({ type: 'close' })
   const selection = prune(rawSelection, new Set(ordered))
   const selected = entries.filter((entry) => selection.ids.has(entry.id))
   const detailsEntry = selected.length === 1 ? selected[0] : selected.length === 0 ? folder : null
@@ -125,7 +127,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
       onDropEntries={(ids, id) => dropEntries(ids, { id, name: crumbs.find((crumb) => crumb.id === id)?.name ?? '' })}
     />
   ) : (
-    <PageTitle size="md" className="truncate">{view === 'search' ? t('nav.title.searchFor', { q: source.query }) : title}</PageTitle>
+    <PageTitle size="base" className="truncate">{view === 'search' ? t('nav.title.searchFor', { q: source.query }) : title}</PageTitle>
   )
   const selectionBar = (
     <SelectionBar
@@ -162,6 +164,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
         ) : showChips ? (
           <FilterChips entries={allEntries} filters={filters} onChange={changeFilters} />
         ) : null}
+        <InlineTasks dialog={dialog} parentId={parentId} onClose={closeDialog} />
         <BrowserSurface
           entries={entries}
           layout={layout}
@@ -180,6 +183,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
           onShortcut={(event) => shortcut(context, event)}
           onFilesDropped={dropFiles}
           onEntriesDropped={(ids, target) => dropEntries(ids, target)}
+          editorFor={(entry) => (dialog.kind === 'rename' && parentId !== null && dialog.entry.id === entry.id ? <RenameField entry={dialog.entry} parentId={parentId} onClose={closeDialog} /> : null)}
           entryMenu={(entry) => menuFor(selection.ids.has(entry.id) ? selected : [entry])}
         />
       </div>
@@ -210,12 +214,12 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
             }}
           />
         ) : null}
-        {dialog.kind === 'shareMany' ? <BulkShareDialog entries={dialog.entries} onClose={() => dispatchDialog({ type: 'close' })} /> : null}
-        {dialog.kind === 'share' ? <ShareDialog entry={dialog.entry} onClose={() => dispatchDialog({ type: 'close' })} /> : null}
+        {dialog.kind === 'shareMany' ? <BulkShareDialog entries={dialog.entries} onClose={closeDialog} /> : null}
+        {dialog.kind === 'share' ? <ShareDialog entry={dialog.entry} onClose={closeDialog} /> : null}
       </Suspense>
-      {dialog.kind !== 'none' && dialog.kind !== 'share' && dialog.kind !== 'shareMany' ? (
+      {dialog.kind === 'transfer' || dialog.kind === 'shortcuts' ? (
         <Suspense fallback={null}>
-          <FileDialogs dialog={dialog} parentId={parentId} onClose={() => dispatchDialog({ type: 'close' })} />
+          <FileDialogs dialog={dialog} parentId={parentId} onClose={closeDialog} />
         </Suspense>
       ) : null}
     </div>

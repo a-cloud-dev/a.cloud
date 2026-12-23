@@ -3,7 +3,7 @@ import { IconButton } from '../Button'
 import { TextField } from '../Fields'
 import { cn } from '../shadcn/utils'
 import { InlineInput } from './InlineInput'
-import { Surface } from './Surface'
+import { Popover } from '../Popover'
 import { formatDateText, isoOf, parseDateText, ymdOfIso, type DateLocale, type Ymd } from './dateText'
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 
@@ -98,7 +98,7 @@ export function DateField({ compact, bare, plain, placeholder, locale, label, va
           trailing={compact ? undefined : <IconButton small icon={CalendarDaysIcon} label={openLabel} disabled={disabled} onClick={open} />}
         />
       )}
-      <Surface open={state.anchor !== null} anchor={state.anchor} onClose={() => patch({ anchor: null })} label={label} padding={12} restoreFocus={false}>
+      <Popover target={state.anchor} onOpenChange={() => patch({ anchor: null })} label={label} padding="roomy" restoreFocus={false}>
         <div className="w-63">
           <div className="mb-2 flex items-center gap-1">
             <span className="flex-1 text-base font-medium">{names}</span>
@@ -133,7 +133,7 @@ export function DateField({ compact, bare, plain, placeholder, locale, label, va
             })}
           </div>
         </div>
-      </Surface>
+      </Popover>
     </>
   )
 }

@@ -55,22 +55,27 @@ export function RemoteToast({ session, message }: { session: Session; message: s
   return null
 }
 
-type RowActions = { session: Session; id: number; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
+export type PluginAction = NonNullable<PropsOf<'ListItem'>['actions']>[number]
 
-export function rowActions({ session, id, actions, events }: RowActions) {
-  const button = (action: RowActions['actions'][number]) => (
+export function ActionButton({ action, listens, onClick }: { action: PluginAction; listens: boolean; onClick: () => void }) {
+  return (
     <IconButton
-      key={action.id}
       small
       icon={PLUGIN_ICON_GLYPHS[action.icon]}
       filled={action.pressed}
       aria-pressed={action.pressed}
       label={action.label}
-      disabled={action.disabled || !events.includes('action')}
+      disabled={action.disabled || !listens}
       className={action.danger ? 'text-destructive' : undefined}
-      onClick={() => void session.emit(id, 'action', action.id)}
+      onClick={onClick}
     />
   )
+}
+
+type RowActions = { session: Session; id: number; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
+
+export function rowActions({ session, id, actions, events }: RowActions) {
+  const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => void session.emit(id, 'action', action.id)} />
   const kept = actions.filter((action) => action.pressed)
   const revealed = actions.filter((action) => !action.pressed)
   return { kept: kept.length > 0 ? kept.map(button) : undefined, revealed: revealed.length > 0 ? revealed.map(button) : undefined }

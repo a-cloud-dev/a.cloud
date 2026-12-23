@@ -9,7 +9,7 @@ use acloud_core::capabilities::{CallBlobs, Capabilities, Invocation, MailQuery, 
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{
-    boolean, field, listed, malformed, number, optional, optional_text, optional_value, record,
+    amount, boolean, field, listed, malformed, optional, optional_text, optional_value, record,
     string, text, texts,
 };
 use crate::fault;
@@ -119,7 +119,7 @@ pub(crate) async fn call(
                 invocation,
                 &query(wanted)?,
                 optional_text(after)?,
-                number(limit)?,
+                amount(limit)?,
             )
             .await
             .map(|page| {
@@ -137,7 +137,7 @@ pub(crate) async fn call(
             .await
             .map(|found| listed(found, show::message)),
         ("open-part", [message, index]) => capabilities
-            .open_mail_part(invocation, text(message)?, number(index)?, call)
+            .open_mail_part(invocation, text(message)?, amount(index)?, call)
             .await
             .map(crate::blobs::shown),
         ("source", [message]) => capabilities
@@ -145,11 +145,11 @@ pub(crate) async fn call(
             .await
             .map(crate::blobs::shown),
         ("recent-people", [needle, limit]) => capabilities
-            .mail_recent_people(invocation, text(needle)?, number(limit)?)
+            .mail_recent_people(invocation, text(needle)?, amount(limit)?)
             .await
             .map(|found| listed(found, show::address)),
         ("changes-since", [token, limit]) => capabilities
-            .mail_changes(invocation, optional_text(token)?, number(limit)?)
+            .mail_changes(invocation, optional_text(token)?, amount(limit)?)
             .await
             .map(show::changes),
         _ => return organize(capabilities, invocation, function, args).await,

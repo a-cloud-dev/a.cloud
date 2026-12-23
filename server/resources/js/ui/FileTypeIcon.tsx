@@ -11,7 +11,7 @@ export function FileTypeIcon({ mime, name, isDir, size = 24, shared = false }: P
   const icon = isDir && shared ? FolderSymlinkIcon : KIND_ICON[kind]
   return (
     <span className={cn('inline-flex flex-none', SIGNAL_TEXT[KIND_SIGNAL[kind]])}>
-      <Icon icon={icon} size={size} />
+      <Icon icon={icon} size={size} tinted />
     </span>
   )
 }

@@ -1,0 +1,47 @@
+package acloud:platform@1.0.0;
+
+interface http-client {
+    use types.{error, blob};
+
+    enum method {
+        get,
+        head,
+        post,
+        put,
+        patch,
+        delete,
+    }
+
+    variant header-value {
+        plain(string),
+        secret(string),
+        bearer(string),
+    }
+
+    variant body {
+        empty,
+        bytes(list<u8>),
+        blob(string),
+    }
+
+    variant content {
+        bytes(list<u8>),
+        blob(blob),
+    }
+
+    record request {
+        method: method,
+        url: string,
+        headers: list<tuple<string, header-value>>,
+        body: body,
+        timeout-ms: u32,
+    }
+
+    record response {
+        status: u16,
+        headers: list<tuple<string, string>>,
+        body: content,
+    }
+
+    send: func(request: request) -> result<response, error>;
+}

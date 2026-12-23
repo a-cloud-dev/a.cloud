@@ -9,7 +9,7 @@ use super::generations::{bump_revision, lock_scope};
 use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
 
-const PLATFORM_EVENTS: [(&str, &str, &str); 4] = [
+const PLATFORM_EVENTS: [(&str, &str, &str); 6] = [
     (
         "person.removed",
         "Learn when a person is removed",
@@ -29,6 +29,16 @@ const PLATFORM_EVENTS: [(&str, &str, &str); 4] = [
         "chat.changed",
         "Learn when your chats change",
         "Erfahren, wenn sich deine Chats ändern",
+    ),
+    (
+        "collection.alarm",
+        "Receives the reminders of all people",
+        "Empfängt die Erinnerungen aller Personen",
+    ),
+    (
+        "collection.changed",
+        "Learn when a calendar or address book changes",
+        "Erfahren, wenn sich ein Kalender oder Adressbuch ändert",
     ),
 ];
 

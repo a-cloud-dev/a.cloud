@@ -323,7 +323,7 @@ impl Capabilities {
             .iter()
             .find(|member| member.person.as_deref() == Some(&user.to_string()));
         let power = own.map_or(0, |member| member.power);
-        let receipts = self.seen(chat, user, room).await?;
+        let receipts = self.receipts_seen(chat, user, room).await?;
         let typing = chat.typists(room).await?;
         Ok(ChatDetails {
             can_send: !summary.is_encrypted && power >= needed(&state, room, "events_default", 0),
@@ -337,7 +337,7 @@ impl Capabilities {
         })
     }
 
-    async fn seen(
+    async fn receipts_seen(
         &self,
         chat: &ChatPort,
         user: i64,

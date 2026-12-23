@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -7,7 +8,6 @@ import { RemoteNode } from './RemoteNode.tsx'
 import { sessionFor, type PluginRef, type Shown } from './session.ts'
 
 export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown }) {
-  const t = useT()
   const session = sessionFor(plugin)
   const { tree, failure } = useSyncExternalStore(session.subscribe, session.state)
   useMirror(
@@ -17,15 +17,20 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
     () => session.mount(shown),
     () => session.update(shown),
   )
-  if (failure !== null) {
-    return (
-      <Empty
-        role="alert"
-        title={t('plugin.failed.title')}
-        body={t('plugin.failed.body', { name: plugin.name })}
-        action={<Button variant="filled" onClick={session.retry}>{t('plugin.reload')}</Button>}
-      />
-    )
-  }
+  if (failure !== null) return <Stopped name={plugin.name} reason={failure} retry={session.retry} />
   return tree.roots.map((id) => <RemoteNode key={id} session={session} id={id} />)
+}
+
+function Stopped({ name, reason, retry }: { name: string; reason: string; retry: () => void }) {
+  const t = useT()
+  const isAdmin = usePage<{ me?: { isAdmin?: boolean } }>().props.me?.isAdmin === true
+  const body = t('plugin.failed.body', { name })
+  return (
+    <Empty
+      role="alert"
+      title={t('plugin.failed.title')}
+      body={isAdmin ? `${body} ${t('plugin.failed.reason', { reason })}` : body}
+      action={<Button variant="filled" onClick={retry}>{t('plugin.reload')}</Button>}
+    />
+  )
 }

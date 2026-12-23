@@ -62,9 +62,11 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
           <RowCheck checked={selected} onChange={binding.onToggle} label={t('files.selectEntry', { name: entry.name })} />
         </div>
         <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} shared={entry.isShared} size={20} />
-        <Button compact variant="text" className="min-w-0 shrink justify-start px-0 font-medium hover:underline" onClick={binding.onNameClick} onDoubleClick={(event) => event.stopPropagation()}>
-          <span className="truncate">{entry.name}</span>
-        </Button>
+        {binding.editor ?? (
+          <Button compact variant="name" onClick={binding.onNameClick} onDoubleClick={(event) => event.stopPropagation()}>
+            <span className="truncate">{entry.name}</span>
+          </Button>
+        )}
         {entry.isStarred ? <Icon icon={StarIcon} filled size={14} className="text-signal-amber" /> : null}
         {entry.isShared ? <Icon icon={UsersIcon} size={14} className="text-subtle" /> : null}
       </div>

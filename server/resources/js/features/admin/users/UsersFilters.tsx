@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { FilterChip } from '@/ui/kit'
 import { isActive } from './usersQuery'
-import { LockKeyholeIcon, ShieldIcon, UsersRoundIcon, UserCheckIcon, XIcon } from 'lucide-react'
+import { XIcon } from 'lucide-react'
 
 type Props = { filters: UserFilterView; groups: GroupView[]; onChange: (next: UserFilterView) => void }
 
@@ -18,7 +18,6 @@ export function UsersFilters({ filters, groups, onChange }: Props) {
     <>
       <FilterChip
         label={t('admin.users.filter.role')}
-        icon={ShieldIcon}
         value={roleLabel}
         onClear={() => set({ role: '' })}
         entries={[
@@ -28,7 +27,6 @@ export function UsersFilters({ filters, groups, onChange }: Props) {
       />
       <FilterChip
         label={t('admin.users.filter.status')}
-        icon={UserCheckIcon}
         value={statusLabel}
         onClear={() => set({ status: '' })}
         entries={[
@@ -38,14 +36,12 @@ export function UsersFilters({ filters, groups, onChange }: Props) {
       />
       <FilterChip
         label={t('admin.users.filter.group')}
-        icon={UsersRoundIcon}
         value={groupLabel}
         onClear={() => set({ group: null })}
         entries={groups.map((group) => ({ id: String(group.id), label: group.name, onSelect: () => set({ group: group.id }) }))}
       />
       <FilterChip
         label={t('admin.users.filter.factor')}
-        icon={LockKeyholeIcon}
         value={factorLabel}
         onClear={() => set({ factor: '' })}
         entries={[

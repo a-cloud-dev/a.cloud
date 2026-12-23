@@ -2,14 +2,21 @@ mod access;
 mod blobs;
 mod calls;
 mod chat;
+mod collections;
 mod convert;
 mod directory;
+mod files;
+mod http;
 mod live;
 mod mail;
 mod notifications;
+mod scheduling;
 mod search;
+mod secrets;
 mod session;
+mod shown;
 mod sql;
+mod wanted;
 mod work;
 
 use std::sync::Arc;
@@ -23,9 +30,11 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
+pub use http::{Lookup, Outbound};
 pub use search::entry_page;
+pub use shown::alarm_value;
 
-pub const WIT: [(&str, &str); 19] = [
+pub const WIT: [(&str, &str); 24] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
     ("calls", include_str!("../wit/calls.wit")),
@@ -48,21 +57,43 @@ pub const WIT: [(&str, &str); 19] = [
         include_str!("../wit/mail-submission.wit"),
     ),
     ("mail-delivery", include_str!("../wit/mail-delivery.wit")),
+    ("secrets", include_str!("../wit/secrets.wit")),
+    ("files", include_str!("../wit/files.wit")),
+    ("http-client", include_str!("../wit/http-client.wit")),
+    ("collections", include_str!("../wit/collections.wit")),
+    ("scheduling", include_str!("../wit/scheduling.wit")),
 ];
+
+#[derive(Debug, thiserror::Error)]
+pub enum PlatformError {
+    #[error(transparent)]
+    Wit(#[from] WitError),
+    #[error("the client for outbound requests cannot be built")]
+    Client(#[from] reqwest::Error),
+}
 
 pub struct Platform {
     capabilities: Capabilities,
     sql: SqlHost,
     interfaces: Vec<PlatformInterface>,
+    gateway: Arc<http::Gateway>,
 }
 
 impl Platform {
-    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, WitError> {
-        let interfaces = PlatformInterface::parse_package(&WIT)?;
+    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, PlatformError> {
+        Self::with_outbound(capabilities, sql, Outbound::default())
+    }
+
+    pub fn with_outbound(
+        capabilities: Capabilities,
+        sql: SqlHost,
+        outbound: Outbound,
+    ) -> Result<Arc<Self>, PlatformError> {
         Ok(Arc::new(Self {
             capabilities,
             sql,
-            interfaces,
+            interfaces: PlatformInterface::parse_package(&WIT)?,
+            gateway: Arc::new(http::Gateway::new(outbound)?),
         }))
     }
 }
@@ -116,6 +147,7 @@ impl PlatformProvider for Platform {
             &self.sql,
             core_invocation(invocation),
             invocation.files.clone(),
+            self.gateway.clone(),
         ))
     }
 }

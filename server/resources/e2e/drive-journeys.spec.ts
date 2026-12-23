@@ -6,7 +6,7 @@ for (const layout of ['list', 'grid']) {
     await signIn(page)
     const { folderId } = await seedWorkspace(page, 'Actions')
     await page.goto(`/files/folders/${folderId}`)
-    if (layout === 'grid') await page.getByRole('button', { name: 'Grid layout' }).click()
+    if (layout === 'grid') await page.getByRole('radio', { name: 'Grid layout' }).click()
     const select = page.getByRole('checkbox', { name: 'Select notes.txt' })
     await select.check()
     await expect(select).toBeChecked()

@@ -52,7 +52,9 @@ impl Services {
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())
             .with_chat(cloud.chat.clone(), Some(chat))
-            .with_calls(laravel::config().section::<CallsConfig>().enabled());
+            .with_calls(laravel::config().section::<CallsConfig>().enabled())
+            .with_vault(Arc::new(AppKeyVault))
+            .with_files(cloud.files.clone());
         let sql = SqlHost::new(
             cloud.db.clone(),
             Arc::new(AppKeyVault),

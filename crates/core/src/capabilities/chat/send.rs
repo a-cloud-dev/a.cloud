@@ -65,7 +65,7 @@ fn relation(message: &ChatMessage) -> Option<Value> {
 }
 
 impl Capabilities {
-    pub(super) async fn writable(
+    pub(super) async fn unencrypted(
         &self,
         invocation: &Invocation,
         room: &str,
@@ -174,7 +174,7 @@ impl Capabilities {
         message: &ChatMessage,
         call: &CallBlobs,
     ) -> CapabilityResult<String> {
-        let (user, chat) = self.writable(invocation, &message.room).await?;
+        let (user, chat) = self.unencrypted(invocation, &message.room).await?;
         let transaction = transaction(invocation, &message.key)?;
         let sent: Option<String> = sqlx::query_scalar(SENT)
             .bind(user)
@@ -229,7 +229,7 @@ impl Capabilities {
         text: &str,
         key: &str,
     ) -> CapabilityResult<String> {
-        let (user, chat) = self.writable(invocation, room).await?;
+        let (user, chat) = self.unencrypted(invocation, room).await?;
         let target = chat.store.event(room, user, event).await?;
         let own = self.address_of(chat, &user.to_string()).await?.1;
         if target.sender != own || target.event_type != "m.room.message" {

@@ -31,15 +31,15 @@ fn no_upload() -> Fault {
 }
 
 impl Blobs {
-    pub(crate) fn of_call(&mut self) -> &mut CallBlobs {
-        &mut self.call
-    }
-
     pub(crate) fn given(files: Vec<String>) -> Self {
         Self {
             call: CallBlobs::given(files),
             ..Self::default()
         }
+    }
+
+    pub(crate) fn of_call(&mut self) -> &mut CallBlobs {
+        &mut self.call
     }
 
     fn create(&mut self, name: &str, media_type: &str) -> Result<Val, Fault> {

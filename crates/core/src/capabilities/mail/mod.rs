@@ -26,27 +26,6 @@ pub struct MailAddressee {
     pub address: String,
 }
 
-impl From<crate::Error> for CapabilityError {
-    fn from(error: crate::Error) -> Self {
-        match error {
-            crate::Error::NotFound => Self::NotFound,
-            crate::Error::Forbidden | crate::Error::Unauthorized => Self::Denied,
-            crate::Error::Invalid { .. } => Self::Invalid(error.to_string()),
-            crate::Error::AlreadyExists(_)
-            | crate::Error::Changed
-            | crate::Error::Locked
-            | crate::Error::ParentMissing => Self::Conflict(error.to_string()),
-            crate::Error::QuotaExceeded
-            | crate::Error::TeamFolderFull(_)
-            | crate::Error::Throttled => Self::Limit(error.to_string()),
-            _ => {
-                tracing::error!(%error, "a platform capability failed in the core");
-                Self::Unavailable
-            }
-        }
-    }
-}
-
 fn number(id: &str) -> CapabilityResult<i64> {
     id.parse().map_err(|_| CapabilityError::NotFound)
 }

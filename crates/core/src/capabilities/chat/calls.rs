@@ -72,7 +72,7 @@ impl Capabilities {
         if !self.has_calls {
             return Err(CapabilityError::Unavailable);
         }
-        let (user, chat) = self.writable(invocation, room).await?;
+        let (user, chat) = self.unencrypted(invocation, room).await?;
         let (id, expires_at) = chat.store.issue_call_ticket(user, room).await?;
         Ok(ChatCallTicket { id, expires_at })
     }

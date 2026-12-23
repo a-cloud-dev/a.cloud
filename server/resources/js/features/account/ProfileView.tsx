@@ -3,7 +3,7 @@ import type { MailAddressView, ProfileView as Profile } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
 import { Card } from '@/ui/Card'
-import { Meter } from '@/ui/Meter'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { Select, StatusChip, Properties, Property } from '@/ui/kit'
 import { AccountPage } from './AccountPage'
 import { DataCard } from './DataCard'
@@ -44,7 +44,7 @@ export function ProfileView({ profile = NO_PROFILE, addresses = [] }: { profile?
         )}
       </Card>
       <Card title={t('account.profile.storage')} description={t('account.profile.storageBody')}>
-        {quota ? <Meter value={used / quota} label={t('account.profile.storage')} /> : null}
+        {quota ? <ProgressBar tone="meter" value={used / quota} label={t('account.profile.storage')} /> : null}
         <p className="text-sm text-muted-foreground">
           {quota ? t('nav.storageUsedOf', { used: format.bytes(used), quota: format.bytes(quota) }) : t('nav.storageUsed', { used: format.bytes(used) })}
           {trashed > 0 ? ` · ${t('account.profile.inTrash', { size: format.bytes(trashed) })}` : ''}

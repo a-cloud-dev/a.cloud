@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
+import { ExpandButton } from './StateButtons'
 import { IconButton } from './Button'
 import { Checkbox as CheckboxBase } from './shadcn/checkbox'
 import { Menu, type MenuEntry } from './Menu'
@@ -6,7 +7,7 @@ import { NavItem, navItemClass } from './NavItem'
 import { NavSection } from './kit/NavSection'
 import { cn } from './shadcn/utils'
 import { glyph, type LucideIcon } from './Icon'
-import { ChevronRightIcon, EllipsisVerticalIcon, PlusIcon } from 'lucide-react'
+import { EllipsisVerticalIcon, PlusIcon } from 'lucide-react'
 
 export type SideEntry = {
   id: string
@@ -17,6 +18,8 @@ export type SideEntry = {
   count?: number | null
   menu?: readonly MenuEntry[]
   menuLabel?: string
+  editor?: ReactNode
+  below?: ReactNode
   check?: { checked: boolean; onChange: (checked: boolean) => void }
 }
 
@@ -24,6 +27,7 @@ type Props = {
   title?: string
   items: readonly SideEntry[]
   add?: { label: string; onClick: () => void }
+  adding?: ReactNode
   collapsible?: boolean
   empty?: ReactNode
 }
@@ -44,7 +48,8 @@ function trailing(entry: SideEntry): ReactNode {
   return <Menu align="end" trigger={<IconButton small icon={EllipsisVerticalIcon} label={entry.menuLabel ?? entry.label} />} entries={entry.menu} />
 }
 
-function Row({ entry }: { entry: SideEntry }) {
+function Line({ entry }: { entry: SideEntry }) {
+  if (entry.editor) return <div className="flex py-0.5">{entry.editor}</div>
   if (entry.check) {
     return (
       <div className="group/nav relative">
@@ -56,19 +61,29 @@ function Row({ entry }: { entry: SideEntry }) {
   return <NavItem href={entry.href ?? '#'} icon={entry.icon} label={entry.label} active={entry.active ?? false} count={entry.count} trailing={trailing(entry)} prefetch={false} />
 }
 
-export function SideList({ title, items, add, collapsible = false, empty }: Props) {
+function Row({ entry }: { entry: SideEntry }) {
+  return (
+    <>
+      <Line entry={entry} />
+      {entry.below}
+    </>
+  )
+}
+
+export function SideList({ title, items, add, adding, collapsible = false, empty }: Props) {
   const [open, setOpen] = useState(true)
   const shown = !collapsible || open
   const action = (
     <span className="flex items-center">
       {add ? <IconButton small icon={PlusIcon} label={add.label} onClick={add.onClick} /> : null}
       {collapsible ? (
-        <IconButton small icon={ChevronRightIcon} label={title ?? ''} aria-expanded={open} onClick={() => setOpen(!open)} className={open ? 'rotate-90' : undefined} />
+        <ExpandButton open={open} label={title ?? ''} onClick={() => setOpen(!open)} />
       ) : null}
     </span>
   )
   return (
     <NavSection title={title} action={add || collapsible ? action : undefined}>
+      {adding ? <div className="flex py-0.5">{adding}</div> : null}
       {shown ? (items.length > 0 ? items.map((entry) => <Row key={entry.id} entry={entry} />) : empty) : null}
     </NavSection>
   )

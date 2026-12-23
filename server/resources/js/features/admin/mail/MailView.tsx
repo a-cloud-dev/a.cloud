@@ -5,12 +5,12 @@ import type { MailAddressView, MailDomainSetup, MailDomainView, MailRelayView, P
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
 import { Toolbar } from '@/ui/Toolbar'
 import { useListKeys } from '@/ui/hooks/useListKeys'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { AddressesCard } from './AddressesCard'
 import { AddDomainDialog } from './AddDomainDialog'
@@ -76,18 +76,9 @@ export function MailView({ domains, addresses, people, focus, relay }: Props) {
             {t('admin.mail.emptyBody')}
           </Empty>
         ) : (
-          <TableCard>
-            <DomainsTable domains={domains} onEnable={(domain, enabled) => run(async () => void (await httpApi.setMailDomainEnabled(domain.id, enabled)))} onAction={act} />
-          </TableCard>
-        )}
-        <AddressesCard addresses={addresses} domains={domains} people={people} focus={focus} />
-        <RelayCard relay={relay} />
-        <MailGuide />
-      </div>
-      {dialog?.kind === 'add' ? <AddDomainDialog onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'records' ? <DomainDialog key={dialog.setup.domain.id} setup={dialog.setup} onClose={() => setDialog(null)} /> : null}
+          <Card flush>
       {dialog?.kind === 'remove' || dialog?.kind === 'removeKey' || dialog?.kind === 'rotate' ? (
-        <ConfirmDialog
+        <InlineConfirm
           title={t(CONFIRM_TEXT[dialog.kind].title, { name: dialog.domain.name })}
           description={t(CONFIRM_TEXT[dialog.kind].body)}
           confirmLabel={t(CONFIRM_TEXT[dialog.kind].action)}
@@ -96,6 +87,15 @@ export function MailView({ domains, addresses, people, focus, relay }: Props) {
           onCancel={() => setDialog(null)}
         />
       ) : null}
+            <DomainsTable domains={domains} onEnable={(domain, enabled) => run(async () => void (await httpApi.setMailDomainEnabled(domain.id, enabled)))} onAction={act} />
+          </Card>
+        )}
+        <AddressesCard addresses={addresses} domains={domains} people={people} focus={focus} />
+        <RelayCard relay={relay} />
+        <MailGuide />
+      </div>
+      {dialog?.kind === 'add' ? <AddDomainDialog onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'records' ? <DomainDialog key={dialog.setup.domain.id} setup={dialog.setup} onClose={() => setDialog(null)} /> : null}
     </Page>
   )
 }

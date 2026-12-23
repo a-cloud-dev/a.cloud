@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { SuggestMenu } from '../../SuggestMenu'
-import type { Rect } from '../../Floating'
+import type { Rect } from '../../Popover'
 import { useLoadOnChange } from '../../hooks/useLoadOnChange'
 import { insertText } from '../commands/insert'
 import { toggleList } from '../commands/lists'

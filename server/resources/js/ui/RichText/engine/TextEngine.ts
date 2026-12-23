@@ -23,7 +23,7 @@ import { measureTable, sameLayout, type TableLayout } from '../table/layout'
 import { tableAt } from '../table/tableOps'
 import { StyleSheetHost } from './StyleSheetHost'
 import { editorClick } from './clicks'
-import { listInputRules } from './inputRules'
+import { typingRules } from './inputRules'
 import { editingKeymaps } from './keymap'
 import { computeOutline, sameOutline, type OutlineEntry } from './outline'
 import { computeToolbarState, sameToolbar, type ToolbarState } from './toolbarState'
@@ -61,7 +61,7 @@ export class TextEngine {
 
   private plugins(): Plugin[] {
     const own = this.options.plugins ?? []
-    return [...own, history(), listInputRules(), ...editingKeymaps(), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
+    return [...own, history(), typingRules(), ...editingKeymaps(), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
   }
 
   get resolver(): StyleResolver {
@@ -149,9 +149,13 @@ export class TextEngine {
     })
   }
 
+  focus(): void {
+    if (this.view && !this.view.hasFocus()) this.view.focus()
+  }
+
   exec(command: Command): boolean {
     const ran = command(this.state, (tr) => this.apply(tr), this.view ?? undefined)
-    if (this.view && !this.view.hasFocus()) this.view.focus()
+    this.focus()
     return ran
   }
 

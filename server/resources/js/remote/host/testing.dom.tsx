@@ -16,15 +16,19 @@ export const cleanup = () => {
   unmount = () => {}
 }
 
-export async function draw(wires: WireNode[]) {
-  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x' }, [], [2]], ...wires], roots: [1] }, () => true)
+export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object) {
+  let tree = applyCommit(emptyTree, { nodes: [[1, 'Page', { title: 'x', ...page }, [], [2]], ...wires], roots: [1] }, () => true)
   const listeners = new Set<() => void>()
   const sent: [string, Json][] = []
+  const real = createSession(plugin)
+  let visiting = false
   const session: Session = {
-    ...createSession(plugin),
+    ...real,
+    state: () => ({ ...real.state(), visiting }),
     node: (id) => tree.nodes.get(id),
     link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
+    file: (key) => files[key],
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -34,7 +38,7 @@ export async function draw(wires: WireNode[]) {
   const container = globalThis.document.createElement('div')
   globalThis.document.body.append(container)
   const root = createRoot(container)
-  await act(async () => root.render(<RemoteNode session={session} id={2} />))
+  await act(async () => root.render(<RemoteNode session={session} id={page ? 1 : 2} />))
   unmount = () => {
     act(() => root.unmount())
     container.remove()
@@ -44,7 +48,11 @@ export async function draw(wires: WireNode[]) {
       tree = applyCommit(tree, { nodes: [wire], roots: [1] }, () => true)
       listeners.forEach((listener) => listener())
     })
-  return { container, sent, update }
+  const setVisiting = (next: boolean) => {
+    visiting = next
+    listeners.forEach((listener) => listener())
+  }
+  return { container, sent, update, session: { setVisiting } }
 }
 
 export const click = (target: Element | null | undefined) => {

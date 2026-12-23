@@ -13,16 +13,21 @@ import { createSearch } from './suggestions.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
 
-function LiveText({ session, id, props, events }: Props) {
-  const { full } = useRichWording()
-  const [value, change] = useDraft(session, id, props.value, true)
-  const [added, setAdded] = useState<readonly RichTextImage[]>([])
-  const [people, setPeople] = useState<readonly PersonHit[]>([])
-  const search = useCreated(() => createSearch(session, id))
-  const stored = (props.images ?? []).flatMap(({ src, file }) => {
+function storedImages(session: Session, props: Props['props']): RichTextImage[] {
+  return (props.images ?? []).flatMap(({ src, file }) => {
     const url = session.file(file)
     return url ? [{ src, url }] : []
   })
+}
+
+function LiveText({ session, id, props, events }: Props) {
+  const { full } = useRichWording()
+  const writes = events.includes('change') && !props.readOnly
+  const [value, change] = useDraft(session, id, props.value, writes)
+  const [added, setAdded] = useState<readonly RichTextImage[]>([])
+  const [people, setPeople] = useState<readonly PersonHit[]>([])
+  const search = useCreated(() => createSearch(session, id))
+  const stored = storedImages(session, props)
   const upload = async (file: File) => {
     const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
     const src = `upload:${staged}`
@@ -36,6 +41,7 @@ function LiveText({ session, id, props, events }: Props) {
       labels={full}
       value={value}
       onChange={change}
+      readOnly={!writes}
       images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
       mentions={events.includes('search') ? people : undefined}
       onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
@@ -46,8 +52,7 @@ function LiveText({ session, id, props, events }: Props) {
 
 function SavedText({ session, id, props, events }: Props) {
   const wording = useRichWording()
-  const saves = events.includes('save') && !props.readOnly
-  const [value, save] = useDraft(session, id, props.value, saves, 'save')
+  const [value, save] = useDraft(session, id, props.value, true, 'save')
   const search = useCreated(() => createSearch(session, id))
   if (value !== null && !validateDocument(value).ok) {
     return (
@@ -70,14 +75,16 @@ function SavedText({ session, id, props, events }: Props) {
       version={JSON.stringify(value)}
       labels={wording.field(props.label, props.placeholder)}
       lang={documentLanguage()}
-      readOnly={!saves}
       source={source}
       onSave={save}
       media={embeddedOnly}
+      titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
+      images={storedImages(session, props)}
     />
   )
 }
 
 export default function RemoteRichText(props: Props) {
-  return props.events.includes('change') && !props.props.readOnly ? <LiveText {...props} /> : <SavedText {...props} />
+  const writable = !props.props.readOnly
+  return writable && !props.events.includes('change') && props.events.includes('save') ? <SavedText {...props} /> : <LiveText {...props} />
 }

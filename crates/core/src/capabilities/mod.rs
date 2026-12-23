@@ -2,14 +2,18 @@ mod audit;
 mod authorization;
 mod blobs;
 mod chat;
+mod collections;
 mod directory;
+mod drive;
 mod grant;
+mod hosts;
 mod identity;
 mod indexing;
 mod live;
 mod log;
 mod mail;
 mod notices;
+mod secrets;
 mod settings;
 pub mod sql;
 mod transaction;
@@ -27,7 +31,13 @@ pub use chat::{
     ChatNotify, ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings,
     ChatTimeline, NewChat, PORT_DEVICE,
 };
+pub use collections::{
+    Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
+    Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
+    Written,
+};
 pub use directory::{Party, PartyRef};
+pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
@@ -40,10 +50,11 @@ pub use mail::{
     Marks, Selection, SendRequest, Submitted, ThreadChange, ThreadPage,
 };
 pub use notices::Notice;
+pub use secrets::Secret;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Claim, Delivery, NewJob, Work};
+pub use work::{Alarm, Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 
@@ -95,16 +106,23 @@ pub struct Capabilities {
     mail: Option<crate::mail::Mail>,
     chat: Option<chat::ChatPort>,
     has_calls: bool,
+    vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
+    files: Option<crate::files::Files>,
+    dav: collections::Dav,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
+        let dav = collections::Dav::new(&db);
         Self {
             db,
             blobs: None,
             mail: None,
             chat: None,
             has_calls: false,
+            vault: None,
+            files: None,
+            dav,
         }
     }
 

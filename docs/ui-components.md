@@ -19,18 +19,42 @@ There is exactly one filled button per view: the create button, or the confirmin
 | Need | Component |
 | --- | --- |
 | Rows | `List` and `Item` (`plain` inside a card). Title, description, meta, `actions` on hover, `trailing` always visible |
-| A table with columns | `TableCard` with `@/ui/Table` |
+| A table with columns | `Card flush` with `@/ui/Table`, and `footer` for paging |
 | Titled group | `Section` (`framed`, `collapsible`) |
 | Settings block | `Card` |
 | Clickable preview or card | `Tile` in `TileGrid` |
 | Nothing there yet | `Empty`, with the action that changes it |
-| Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog`, `ConfirmDialog` |
+| Views of one place | `Tabs` for state, `TabLinks` for pages with an address |
+| A new or changed name | `NameField`, in the row it belongs to |
+| "Are you sure?" | `InlineConfirm` under the row or button, `ConfirmRow` in a table |
+| Side panel, popover, menu, dialog | `Drawer`, `Popover`, `Menu`, `Dialog` |
 | Entries in time: day, week, month, list | `ScheduleGrid`. Takes plain entries and answers with keys and spans |
 | Things inside things that people sort: pages, folders, chapters | `SortableTree`. Arrow keys walk, Shift and arrow keys move, dragging does the same; only the answer of `onMove` changes the order |
 | Cutting a square or round part out of a picture | `ImageCropper`. Takes the file, answers with a JPEG data URL |
 | Who has access: people, groups, roles, link | `AccessDialog`. Search and changes go out as callbacks, `density="compact"` for small lists |
 | Formatted text with lists, tables and images | `RichText`, see below |
 | Choosing one value | `SelectField` in forms, `Select` in toolbars, `SegmentedControl` for two to five visible choices |
+
+## As few popups as possible
+
+A window over the page hides what the question is about. Take the first line that fits:
+
+1. **Do it and offer undo.** Moving to the trash, renaming, archiving: `notify` with an action.
+2. **Edit in place.** One name, one address, one label: `NameField` where the result appears. Enter saves, Escape cancels, an error stays at the field.
+3. **Ask in place.** What cannot be undone: `InlineConfirm` where the thing is. The focus starts on Cancel.
+4. **Choose from a menu.** A few known targets: a submenu instead of a window with a list.
+5. **Open a side panel.** Longer forms: `Drawer` or `ResizablePane`, so that the page stays visible.
+6. **Open a dialog** only for a task of its own with several steps or fields (sharing, moving to a folder), or for a security check.
+
+`window.prompt`, `window.confirm` and a dialog on top of a dialog are never used.
+
+## A neutral kit
+
+`ui` is the kit of the platform, not a place for one app:
+
+- A component is named after what it does, not after the app that needed it first.
+- It holds no app name, no text and no data of an app. Texts come in as props.
+- What only one app can ever use belongs in that app and is put together from the kit.
 
 ## Calls
 

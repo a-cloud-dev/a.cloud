@@ -1,6 +1,6 @@
 mod freebusy;
 mod mask;
-mod range;
+pub(crate) mod range;
 mod read;
 mod schedule;
 mod service;

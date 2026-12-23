@@ -244,3 +244,37 @@ async fn an_install_refuses_an_interface_named_twice(db: PgPool) -> TestResult {
     assert_eq!(traces(&world).await?, 0);
     Ok(())
 }
+
+#[sqlx::test]
+async fn reminders_are_subscribed_and_handled_together_or_not_at_all(base: PgPool) -> TestResult {
+    let world = world(base)?;
+    let subscribed = json!({"subscriptions": [{"source": "platform", "name": "collection.alarm"}]});
+    let handler = "acloud:platform/alarm-handler@1.0.0";
+
+    let unheard = world
+        .stage(spec("remind").version("1.0.0").manifest(subscribed.clone()))
+        .await
+        .unwrap_err();
+    let unasked = world
+        .stage(spec("remind").version("1.1.0").offers(handler))
+        .await
+        .unwrap_err();
+
+    assert!(
+        unheard.to_string().contains("needs the export"),
+        "{unheard}"
+    );
+    assert!(
+        unasked.to_string().contains("needs a subscription"),
+        "{unasked}"
+    );
+    world
+        .stage(
+            spec("remind")
+                .version("1.2.0")
+                .offers(handler)
+                .manifest(subscribed),
+        )
+        .await?;
+    Ok(())
+}

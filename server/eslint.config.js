@@ -59,7 +59,7 @@ const FRAMED = String.raw`/(^|\s)border(\s|$)/`
 const surfaceSelectors = [
   {
     selector: `JSXAttribute[name.name='className'] Literal[value=${SURFACE}][value=${FRAMED}]`,
-    message: 'Do not draw your own box in an app. Use Card, Section framed, List, TableCard, Tile or Callout from @/ui, or add a component there.',
+    message: 'Do not draw your own box in an app. Use Card, Section framed, List, Tile or Callout from @/ui, or add a component there.',
   },
   {
     selector: "JSXOpeningElement[name.name='h1']",
@@ -85,8 +85,8 @@ const moduleSelectors = [
 ].map(([names, message]) => ({ selector: `ImportExpression[source.value=${moduleRegex(names)}]`, message }))
 
 const MUI_MESSAGE = 'Material UI and Emotion are removed. Use the components of @/ui and Tailwind classes.'
-const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/hooks/snackbar replaces Toast; useListKeys replaces listKeys. See docs/ui.md.'
-const REMOVED_PATHS = ['Toast', 'Segmented', 'EmptyHint', 'EmptyNote', 'EmptyState', 'Placeholder', 'Blank', 'hooks/listKeys', 'hooks/useAutoClose'].flatMap((name) => [`@/ui/${name}`, `**/ui/${name}`])
+const REMOVED_MESSAGE = 'This component was merged into another one and deleted: Empty replaces EmptyHint, EmptyNote, EmptyState, Blank; Skeleton replaces Placeholder and Loading; SegmentedControl replaces Segmented; RadioList replaces RadioChoices; notify() from @/ui/hooks/snackbar replaces Toast; useListKeys replaces listKeys; Tabs replaces PanelTabs; Card flush replaces TableCard; Section divided replaces ListSection; Popover replaces Floating and Surface; NameField replaces prompts for one name. See docs/ui.md.'
+const REMOVED_PATHS = ['Toast', 'Segmented', 'EmptyHint', 'EmptyNote', 'EmptyState', 'Placeholder', 'Blank', 'PanelTabs', 'TableCard', 'ListSection', 'Floating', 'kit/Surface', 'hooks/prompt', 'hooks/listKeys', 'hooks/useAutoClose'].flatMap((name) => [`@/ui/${name}`, `**/ui/${name}`])
 const PRIMITIVE_MESSAGE = 'Radix, cmdk and sonner are wrapped once in @/ui/shadcn and @/ui. Import those components instead.'
 const UI_BANS = [
   ...['radix-ui', 'cmdk', 'sonner', 'class-variance-authority'].map((name) => ({ name, message: PRIMITIVE_MESSAGE })),
@@ -129,6 +129,23 @@ const noBarrelsInShell = {
 const noPages = { group: ['@/pages/*', '@/pages/**', '@/layouts/*'], message: 'Features, ui, i18n and http never import pages or layouts. Dependencies point downwards.' }
 const noFeatures = { group: ['@/features/*', '@/features/**'], message: 'ui, i18n and http never import features. Dependencies point downwards.' }
 const noUi = { group: ['@/ui/*', '@/ui/**'], message: 'http and i18n must not import ui components.' }
+
+const CONTROLS = '/^(Button|IconButton|IconLink|ToolbarButton|SplitAction|MediaButton)$/'
+
+const controlSelectors = [
+  {
+    selector: `JSXOpeningElement[name.name=${CONTROLS}] > JSXAttribute[name.name='className']`,
+    message: 'The look of a button comes from its props (variant, tone, compact, large, block, square, wrap, flush). Place it with a parent element, or add a prop or component to @/ui.',
+  },
+  {
+    selector: `JSXOpeningElement[name.name=${CONTROLS}] > JSXAttribute[name.name='icon'] > JSXExpressionContainer > JSXElement > JSXOpeningElement[name.name=/Icon$/]:has(JSXAttribute[name.name='className'])`,
+    message: 'Pass the icon itself, icon={PlusIcon}. The button draws every icon in one size and stroke.',
+  },
+  ...['Literal[value=', 'TemplateElement[value.raw='].map((node) => ({
+    selector: `JSXAttribute[name.name='className'] ${node}/\\[&/]`,
+    message: 'Do not restyle the inside of another component. Add a prop to it in @/ui.',
+  })),
+]
 
 const appSyntax = [...effectSelectors, ...memoSelectors, ...domSelectors, ...timerSelectors, ...httpCallSelectors, ...moduleSelectors]
 
@@ -197,7 +214,7 @@ export default tseslint.config(
   },
   {
     files: ['resources/js/features/**/*.tsx', 'resources/js/pages/**/*.tsx', 'resources/js/layouts/**/*.tsx', 'resources/js/apps/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors] },
+    rules: { 'no-restricted-syntax': ['error', ...appSyntax, ...rawSelectors, ...arbitrarySelectors, ...surfaceSelectors, ...controlSelectors] },
   },
   {
     files: ['resources/js/features/**', 'resources/js/pages/**', 'resources/js/layouts/**', 'resources/js/apps/**'],
