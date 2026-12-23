@@ -106,6 +106,8 @@ export type ChangePasswordRequest = { currentPassword: string, newPassword: stri
 
 export type ChooseFileRequest = { node: number, write: boolean, };
 
+export type ChooseNewFolderRequest = { name: string, write: boolean, };
+
 export type CodeRequest = { code: string, };
 
 export type ComponentApprovalView = { consumer: string, consumerDigest: string, interface: string, provider: string, providerDigest: string, };

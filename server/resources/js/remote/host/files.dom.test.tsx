@@ -12,6 +12,59 @@ afterEach(() => {
 const entry = (id: number, name: string, isDir: boolean) => ({ id, name, isDir, mime: 'application/pdf' })
 
 describe('files of a plugin page', () => {
+  const folderServer = () => {
+    const posted: [string, unknown][] = []
+    vi.spyOn(http, 'getClient').mockReturnValue({
+      request: async (config) => {
+        if (config.method !== 'post') return { status: 200, headers: {}, data: JSON.stringify({ entries: [], next: null }) }
+        posted.push([config.url, config.data])
+        return { status: 200, headers: {}, data: JSON.stringify(entry(12, 'Notes', true)) }
+      },
+    })
+    return posted
+  }
+  const newFolder = () => globalThis.document.querySelector('[role="dialog"] form[aria-label="New folder in My files"]')
+  const named = () => newFolder()?.querySelector<HTMLInputElement>('input') ?? null
+
+  test.each([
+    [undefined, false, { id: 12 }],
+    ['needed', true, { id: 12, write: true }],
+  ])('one confirm makes a new folder and gives it to the app (write %s)', async (write, writes, told) => {
+    const posted = folderServer()
+    vi.useFakeTimers()
+    const view = await draw([[2, 'FilePicker', { label: 'Choose', open: true, kind: 'folder', write }, ['choose', 'close'], []]])
+    expect([newFolder()?.textContent?.includes('New folder in My files'), named()?.value]).toEqual([true, 'Notes'])
+
+    const confirm = newFolder()?.querySelector('button')
+    await click(confirm)
+    await click(confirm)
+    await act(() => vi.advanceTimersByTimeAsync(0))
+
+    expect(posted).toEqual([['/apps/notes/choices/folders', { name: 'Notes', write: writes }]])
+    expect(view.sent).toEqual([['choose', told]])
+    expect(globalThis.document.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  test('what was typed in the search stands as the name of the new folder', async () => {
+    folderServer()
+    vi.useFakeTimers()
+    await draw([[2, 'FilePicker', { label: 'Choose', open: true, kind: 'folder' }, ['choose'], []]])
+
+    await typeIn(globalThis.document.querySelector('[role="dialog"] input'), 'Scans')
+    expect(named()?.value).toBe('Scans')
+    await typeIn(named(), 'Receipts')
+
+    expect(named()?.value).toBe('Receipts')
+  })
+
+  test('only a folder can be made in the picker', async () => {
+    folderServer()
+    vi.useFakeTimers()
+    await draw([[2, 'FilePicker', { label: 'Choose', open: true }, ['choose'], []]])
+
+    expect(newFolder()).toBeNull()
+  })
+
   test.each([
     ['folder', 'You have no folder yet'],
     ['file', 'You have no file to choose yet'],

@@ -3180,3 +3180,19 @@ tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message
 [feature.ui]
 route = "/apps/{plugin}"
 control = "MailBody"
+
+[[feature]]
+id = "plugins.pages.new-folder-in-picker"
+area = "plugins"
+title = "The folder picker of an app makes a new folder in My files and gives the app exactly that folder in one step, never one that was there before"
+status = "done"
+endpoints = ["POST /apps/{plugin}/choices/folders"]
+tests = [
+  "server/tests/component_http/store_new_folder.rs::a_new_folder_is_made_and_it_alone_is_given",
+  "server/tests/component_http/store_new_folder.rs::a_folder_that_has_the_name_already_is_not_opened",
+  "server/tests/component_http/store_new_folder.rs::a_person_who_may_not_make_folders_is_refused_and_nothing_is_given",
+  "server/resources/js/remote/host/files.dom.test.tsx::one confirm makes a new folder and gives it to the app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"

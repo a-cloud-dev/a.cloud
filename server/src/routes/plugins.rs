@@ -80,6 +80,12 @@ fn pages(route: &mut Router) {
         .post("/apps/{plugin}/choices", plugin_choices::store)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route
+        .post(
+            "/apps/{plugin}/choices/folders",
+            plugin_choices::store_folder,
+        )
+        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+    route
         .post("/apps/{plugin}/uploads", plugin_files::upload)
         .middleware((
             LimitBody::megabytes(MAX_UPLOAD_MEGABYTES),

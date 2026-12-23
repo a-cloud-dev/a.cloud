@@ -29,14 +29,14 @@ export function RemoteFilePicker({ session, id, from, props, events }: Props) {
     setNeeding(null)
     setDismissed(session.sequence())
   }
-  const choose = (entry: PickableFile, allowed: boolean) =>
-    httpApi.chooseFile(session.plugin.id, { node: entry.id, write: allowed }).then(
-      () => {
-        emit('choose', props.write === 'needed' ? { id: entry.id, write: allowed } : { id: entry.id })
-        close()
-      },
-      (failure) => notify(failureText(t, failure)),
-    )
+  const chosen = (node: number, allowed: boolean) => {
+    emit('choose', props.write === 'needed' ? { id: node, write: allowed } : { id: node })
+    close()
+  }
+  const failed = (failure: unknown) => notify(failureText(t, failure))
+  const choose = (entry: PickableFile, allowed: boolean) => httpApi.chooseFile(session.plugin.id, { node: entry.id, write: allowed }).then(() => chosen(entry.id, allowed), failed)
+  const writes = props.write === 'needed' || (write && props.write === true)
+  const create = (name: string) => httpApi.chooseNewFolder(session.plugin.id, { name, write: writes }).then((folder) => chosen(folder.id, writes), failed)
   if (needing) {
     return (
       <Dialog
@@ -61,6 +61,7 @@ export function RemoteFilePicker({ session, id, from, props, events }: Props) {
       emptyText={t(kind === 'folder' ? 'plugin.file.noFolders' : 'plugin.file.none')}
       nothingYet={t(kind === 'folder' ? 'plugin.file.noFoldersYet' : 'plugin.file.noneYet')}
       search={search}
+      creating={kind === 'folder' ? { label: t('plugin.file.newFolder'), suggested: session.plugin.name, confirm: t(props.write === 'needed' ? 'plugin.file.createToChange' : 'plugin.file.create'), onCreate: create } : undefined}
       onPick={(entry) => (props.write === 'needed' ? setNeeding(entry) : void choose(entry, write && props.write === true))}
       footer={
         <div className="flex flex-col gap-1 pt-2">

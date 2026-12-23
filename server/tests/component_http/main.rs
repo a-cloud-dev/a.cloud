@@ -24,6 +24,7 @@ mod store_file_actions;
 mod store_front;
 mod store_gallery;
 mod store_keys;
+mod store_new_folder;
 mod store_open;
 mod store_refusals;
 mod store_security;
