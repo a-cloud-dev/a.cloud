@@ -23,6 +23,8 @@ const labels: ScheduleGridProps['labels'] = {
   clocksBack: 'Clocks go back',
   shortDay: '23 h',
   longDay: '25 h',
+  earlier: 'Earlier days',
+  later: 'Later days',
 }
 
 function entry(key: string, start: string, end: string, extra: Partial<ScheduleEntry> = {}): ScheduleEntry {

@@ -1,7 +1,7 @@
-use acloud_core::capabilities::{LiveDocument, PlatformTransaction};
+use acloud_core::capabilities::{LiveDocument, PlatformTransaction, RoomGuard, RoomRight};
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{malformed, subject, text};
+use crate::convert::{field, list, malformed, subject, text};
 use crate::fault;
 
 pub(crate) async fn call(
@@ -35,6 +35,15 @@ pub(crate) async fn call(
             let reverted = transaction.revert_live_document(&kind, &id).await;
             reverted.map(|done| Some(Val::Bool(done))).map_err(fault)
         }
+        ("guard", [about, read, write]) => {
+            let (kind, id) = subject(about)?;
+            let guard = RoomGuard {
+                read: lists(read)?,
+                write: lists(write)?,
+            };
+            let guarded = transaction.guard_live_room(&kind, &id, &guard).await;
+            guarded.map(|()| None).map_err(fault)
+        }
         ("clear", [about]) => {
             let (kind, id) = subject(about)?;
             let cleared = transaction.clear_live_document(&kind, &id).await;
@@ -42,6 +51,19 @@ pub(crate) async fn call(
         }
         _ => Err(malformed()),
     }
+}
+
+fn lists(value: &Val) -> Result<Vec<Vec<RoomRight>>, Fault> {
+    list(value)?
+        .iter()
+        .map(|choices| list(choices)?.iter().map(right).collect())
+        .collect()
+}
+
+fn right(value: &Val) -> Result<RoomRight, Fault> {
+    let (kind, id) = subject(field(value, "about")?)?;
+    let action = text(field(value, "action")?)?.to_owned();
+    Ok(RoomRight { kind, id, action })
 }
 
 fn document(found: LiveDocument) -> Val {

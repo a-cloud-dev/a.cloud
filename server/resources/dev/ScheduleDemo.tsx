@@ -4,8 +4,8 @@ import { ScheduleGrid, type ScheduleEntry, type ScheduleLabels, type ScheduleVie
 import type { Say } from './TreeDemo'
 
 const LABELS: Record<'en' | 'de', ScheduleLabels> = {
-  en: { grid: 'Schedule, {range}', cell: '{day}, {count} entries', week: 'Week {n}', allDay: 'All day', more: '{n} more', untitled: '(No title)', list: 'List', empty: 'Nothing planned', emptyDay: 'Nothing on this day', clocksForward: 'Clocks go forward', clocksBack: 'Clocks go back', shortDay: 'Short day', longDay: 'Long day' },
-  de: { grid: 'Plan, {range}', cell: '{day}, {count} Einträge', week: 'KW {n}', allDay: 'Ganztägig', more: '{n} weitere', untitled: '(Ohne Titel)', list: 'Liste', empty: 'Nichts geplant', emptyDay: 'Nichts an diesem Tag', clocksForward: 'Uhr wird vorgestellt', clocksBack: 'Uhr wird zurückgestellt', shortDay: 'Kurzer Tag', longDay: 'Langer Tag' },
+  en: { grid: 'Schedule, {range}', cell: '{day}, {count} entries', week: 'Week {n}', allDay: 'All day', more: '{n} more', untitled: '(No title)', list: 'List', empty: 'Nothing planned', emptyDay: 'Nothing on this day', clocksForward: 'Clocks go forward', clocksBack: 'Clocks go back', shortDay: 'Short day', longDay: 'Long day', earlier: 'Frühere Tage', later: 'Spätere Tage' },
+  de: { grid: 'Plan, {range}', cell: '{day}, {count} Einträge', week: 'KW {n}', allDay: 'Ganztägig', more: '{n} weitere', untitled: '(Ohne Titel)', list: 'Liste', empty: 'Nichts geplant', emptyDay: 'Nichts an diesem Tag', clocksForward: 'Uhr wird vorgestellt', clocksBack: 'Uhr wird zurückgestellt', shortDay: 'Kurzer Tag', longDay: 'Langer Tag', earlier: 'Frühere Tage', later: 'Spätere Tage' },
 }
 
 const VIEWS: Record<'en' | 'de', ReadonlyArray<{ id: ScheduleView; label: string }>> = {

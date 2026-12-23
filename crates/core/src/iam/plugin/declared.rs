@@ -12,13 +12,20 @@ pub struct PluginKind {
     pub kind: String,
     pub actions: Vec<String>,
     pub roles: BTreeMap<String, Vec<String>>,
-    pub live: Option<LiveActions>,
+    pub live: Option<LiveRights>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct LiveActions {
-    pub read: String,
-    pub write: String,
+#[serde(untagged)]
+pub enum LiveRights {
+    Shares { read: String, write: String },
+    Word(GuardWord),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GuardWord {
+    Guarded,
 }
 
 #[derive(Deserialize)]
@@ -28,7 +35,7 @@ struct Declaration {
     #[serde(default)]
     roles: BTreeMap<String, Vec<String>>,
     #[serde(default)]
-    live: Option<LiveActions>,
+    live: Option<LiveRights>,
 }
 
 const ACTIVE: &str = "SELECT m.plugin_id, a.manifest_json -> 'resources'

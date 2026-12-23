@@ -1,6 +1,7 @@
 import { iamProps } from './iam.ts'
 import { searchProps } from './search.ts'
 import { folderView, rootOf, roleOf, toEntry, ancestors, visibleTo } from './entries.ts'
+import type { Crumb, EntryPage, FileEntry } from '../js/types/api.ts'
 import { homeOf as suiteHome } from './home.ts'
 import { createStore, nodeSize, type Node, type Store, type User } from './store.ts'
 
@@ -75,6 +76,11 @@ export function suggest(store: Store, user: User, q: string) {
   return { entries: collection(store, user, 'search', q).slice(0, 8).map((node) => toEntry(store, user, node)) }
 }
 
+function folderPage(store: Store, user: User, folder: Node): { folder: FileEntry; crumbs: Crumb[]; entries: EntryPage } {
+  const view = folderView(store, user, folder, null)
+  return { folder: view.folder, crumbs: view.crumbs, entries: { data: view.entries } }
+}
+
 export function publicFolder(store: Store, token: string, folderId: number | null) {
   const share = store.shares.find((candidate) => candidate.token === token)
   const root = share ? store.nodes.get(share.nodeId) : undefined
@@ -111,12 +117,12 @@ export function resolvePage(store: Store, session: Session, path: string, query:
     const client = store.flows.get(flow[1] ?? '')
     return client ? { component: 'auth/ConnectClient', props: { flow: { clientName: client } } } : { status: 404, message: 'Not found' }
   }
-  if (path === '/files') return { component: 'files/Folder', props: { view: folderView(store, user, rootOf(store, user), null) } }
+  if (path === '/files') return { component: 'files/Folder', props: folderPage(store, user, rootOf(store, user)) }
   const folder = path.match(/^\/files\/folders\/(\d+)$/)
   if (folder) {
     const node = store.nodes.get(Number(folder[1]))
     if (!node || !node.isDir || roleOf(store, user, node) === null) return { status: 404, message: 'Not found' }
-    return { component: 'files/Folder', props: { view: folderView(store, user, node, null) } }
+    return { component: 'files/Folder', props: folderPage(store, user, node) }
   }
   if (path === '/home') return { component: 'home/Home', props: { home: suiteHome(store, user, query.get('state') ?? 'day', Date.now()) } }
   if (path === '/files/home') return { component: 'files/Home', props: { home: homeOf(store, user) } }

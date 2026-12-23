@@ -70,6 +70,21 @@ async fn rung(world: &World, account: &Account) -> Vec<String> {
         .collect()
 }
 
+async fn asset_version(world: &World, plugin: &str) -> String {
+    let response = world
+        .app
+        .get(format!("/apps/{plugin}"))
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .await;
+    let text = response.text();
+    let version = text.split_once(r#""version":""#).map(|(_, rest)| rest);
+    let version = version.and_then(|rest| rest.split_once('"'));
+    version
+        .map(|(found, _)| found.to_owned())
+        .unwrap_or_default()
+}
+
 async fn page_headers(world: &World, plugin: &str, document: &str) -> (u16, String) {
     let request = world
         .app
@@ -79,7 +94,9 @@ async fn page_headers(world: &World, plugin: &str, document: &str) -> (u16, Stri
     let response = match document {
         "" => request.await,
         kept => {
+            let version = asset_version(world, plugin).await;
             request
+                .header("x-inertia-version", version)
                 .header("x-inertia", "true")
                 .header("x-page-media", kept)
                 .await

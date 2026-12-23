@@ -218,7 +218,8 @@ mod tests {
         "/admin/iam/who-can",
         "/admin/mail/relay/test",
     ];
-    const RECORDED_BY_THE_CORE: [&str; 7] = [
+    const RECORDED_BY_THE_CORE: [&str; 8] = [
+        "PUT /admin/apps/{id}/opens",
         "PUT /admin/search/settings",
         "PUT /admin/settings",
         "POST /admin/settings/logo",

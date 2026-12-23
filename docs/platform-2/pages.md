@@ -77,6 +77,34 @@ Firefox refuses a navigation out of a surface without a new load, so the surface
 
 Measured on 2026-12-23 with the mock server on one Mac under load, Chromium / Firefox / WebKit: first picture of a surface 70 / 476 / 68 ms after the frame was made, key press to drawn frame (two animation frames) median 21 / 10 / 24 ms, worst 63 / 25 / 45 ms.
 
+### Shared fonts
+
+The core ships open fonts once, so that no plugin packs its own copy and every surface breaks lines the same way.
+
+```js
+const list = await surface.fontList() // [{ family, weight, style, license }]
+const parts = await surface.font('Carlito', 400, 'normal', 'Grüße') // [{ unicodeRange, bytes }] or null
+for (const { unicodeRange, bytes } of parts ?? []) document.fonts.add(await new FontFace('Carlito', bytes, { unicodeRange }).load())
+```
+
+A face comes in one part per script. With the text as the fourth argument only the parts that write it are sent; without it all parts are. A weight inside the range of a variable face finds it. The page fetches the files from its own build and hands the bytes over, so the policy of the surface stays as it is. The bytes are WOFF2: `FontFace` takes them as they are, an engine that needs the tables of the font unpacks WOFF2 itself.
+
+| Family | Kind | Weights | Licence |
+| --- | --- | --- | --- |
+| Arimo (metrics of Arial) | sans-serif | 400, 700 | OFL-1.1 |
+| Caladea (metrics of Cambria) | serif | 400, 700 | OFL-1.1 |
+| Carlito (metrics of Calibri) | sans-serif | 400, 700 | OFL-1.1 |
+| Cousine (metrics of Courier New) | monospace | 400, 700 | OFL-1.1 |
+| Tinos (metrics of Times New Roman) | serif | 400, 700 | OFL-1.1 |
+| Caveat, Dancing Script | handwriting | 400 to 700 | OFL-1.1 |
+| Crimson Pro, EB Garamond, Libre Baskerville, Lora, Merriweather, Playfair Display, Source Serif 4 | serif | variable | OFL-1.1 |
+| Roboto Slab | serif, upright only | variable | Apache-2.0 |
+| DM Sans, Inter, Manrope, Montserrat, Nunito, Open Sans, Oswald, Raleway, Roboto, Source Sans 3, Space Grotesk, Work Sans | sans-serif | variable | OFL-1.1 |
+| Ubuntu Sans | sans-serif | variable | UFL-1.0 |
+| JetBrains Mono, Roboto Mono, Source Code Pro | monospace | variable | OFL-1.1 |
+
+Italics come with every family except Caveat, Dancing Script, Manrope, Oswald, Roboto Slab and Space Grotesk. Each licence text is part of the build, next to the addresses of the files. The list is the packages `@fontsource/*` and `@fontsource-variable/*` of the server; a test fails when one has no open licence text. Chinese, Japanese and Korean are not included.
+
 ## Live rooms
 
 A live room is one subject that several people work on at once: an ordered log of operations, a snapshot, who is there and short signals. The server never looks into operations or snapshots.
@@ -115,6 +143,8 @@ Name each batch yourself. A batch sent without a name takes the name of the last
 The server keeps the name of a batch as long as its operations: until a snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it. It must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
 
 Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 members, 100 batches in 1.25 s, from the write to the last member median 12 ms, p95 20 ms.
+
+A room whose thing does not decide alone, such as a wiki page that its space and its restrictions govern, has a kind that declares `live = "guarded"` and takes a guard: `guard(about, read, write)` names rights on registered things of the plugin in lists. Who holds one right of every list in `read` may enter, and writes if the same holds for every list in `write`; the shares of the room's own thing open nothing. Saying a guard again replaces it. Only a person who may share the room's thing can say it, a job cannot. It is removed with its thing. At least one and at most 10 lists to enter, at most 10 more to write, 1 to 5 rights in each. Without a guard nobody is in the room. The guard is saved on its own, not together with the plugin's own data: tighten the guard first and then the page, loosen the page first and then the guard, so a plugin that stops in between leaves the room tighter than the page, never wider. A share given or taken, and a new guard, count for open pages within a second.
 
 ## Writing together in rich text
 

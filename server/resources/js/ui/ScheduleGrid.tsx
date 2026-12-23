@@ -3,7 +3,10 @@ import { useFocusRegistry } from './hooks/useFocusRegistry'
 import { useIsPhone } from './hooks/useMediaQuery'
 import { useMinuteClock } from './hooks/useMinuteClock'
 import { lazyView } from './lazyView'
+import { besideEntry } from './hooks/beside'
+import { DayPager } from './schedule/DayPager'
 import { ScheduleTextContext } from './schedule/context'
+import { phoneDays } from './schedule/phoneDays'
 import { makeFormatter } from './schedule/format'
 import { itemKeyHandler } from './schedule/itemKeys'
 import { itemsOf, spanOfInterval } from './schedule/items'
@@ -46,8 +49,8 @@ function Schedule(props: ScheduleGridProps) {
   const items = itemsOf(props.entries, zone)
   const itemMap = new Map(items.map((item) => [item.key, item]))
   const text = { fmt: makeFormatter(props.locale, zone), labels, zone }
-  const onItemKey = itemKeyHandler({ items, zone, registry, onSelect: props.onSelect, onOpen, onChange, onDelete: props.onDelete })
-  const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, at)
+  const openItem = (key: string, at: ScheduleAnchor) => onOpen?.(key, besideEntry(key, at))
+  const onItemKey = itemKeyHandler({ items, zone, registry, onSelect: props.onSelect, onOpen: openItem, onChange, onDelete: props.onDelete })
   const onEmit = (emit: Emit, at: ScheduleAnchor) => {
     if (emit.kind === 'click-event') openItem(emit.id, at)
     else if (emit.kind === 'create') onCreate?.(spanOfInterval(emit.interval, zone), at)
@@ -95,9 +98,12 @@ function Schedule(props: ScheduleGridProps) {
       </ScheduleTextContext>
     )
   }
-  const days = timeGridDays(view, anchor, props.dayCount ?? 1, weekStart, hiddenWeekdays)
+  const paged = phone && view === 'week' ? phoneDays(anchor, weekStart, hiddenWeekdays) : null
+  const days = paged?.days ?? timeGridDays(view, anchor, props.dayCount ?? 1, weekStart, hiddenWeekdays)
+  const step = (day: number) => props.onDate?.(formatLocalDate(day))
   return (
     <ScheduleTextContext value={text}>
+      {paged ? <DayPager title={text.fmt.rangeTitle(days[0] ?? anchor, days[days.length - 1] ?? anchor)} earlier={labels.earlier} later={labels.later} onEarlier={() => step(paged.earlier)} onLater={() => step(paged.later)} /> : null}
       <TimeGrid
         {...shared}
         days={days}

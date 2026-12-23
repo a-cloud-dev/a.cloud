@@ -4,7 +4,7 @@ use crate::{bench, ci, drift, search_bench, smoke, verify};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage:\n  cargo xtask verify [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
+const USAGE: &str = "usage:\n  cargo xtask verify [--rules plugin] [--only <check>] [--strict] [--root <dir>]\n  cargo xtask ci [--changed <ref>] [--title <pr title>] [--jobs <n>] [--linux] [--root <dir>]\n  cargo xtask ci-db start|stop|status\n  cargo xtask ci-linux [<command>...]\n  cargo xtask pr-title <title>\n  cargo xtask plugin-deps\n  cargo xtask smoke <url> [--user <name> --password <secret> | --create-admin]\n  cargo xtask bench <url> --user <name> --password <secret> [--megabytes 512] [--runs 3]\n  cargo xtask search-bench [--chunks 100000]\n  cargo xtask nextcloud-drift [--ref <branch|tag>] [--release]";
 
 const SWITCHES: [&str; 4] = ["create-admin", "linux", "release", "strict"];
 
@@ -115,6 +115,7 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
     let args = Args::parse(
         rest,
         &[
+            "rules",
             "only",
             "root",
             "user",
@@ -132,6 +133,7 @@ pub fn dispatch(raw: &[String], out: &mut impl Write) -> Result<bool> {
     match command.as_str() {
         "verify" => {
             let options = verify::Options {
+                rules: args.value("rules").map(str::to_owned),
                 only: args.value("only").map(str::to_owned),
                 strict: args.has("strict"),
             };

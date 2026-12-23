@@ -3,6 +3,8 @@ import * as v from 'valibot'
 import { MESSAGES_PER_SECOND, SURFACE_CALLS_AT_ONCE } from '../limits.ts'
 import type { SurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
 import type { RoomMessage } from '@/http/liveRooms'
+import type { FontEntry, FontWanted } from './fontFaces.ts'
+import type { FontPart } from './sharedFonts.ts'
 import { frameMessage, type FrameMessage, type SurfaceStart } from './protocol.ts'
 
 export type LiveOp = Extract<FrameMessage, { t: 'live' }>['op']
@@ -12,6 +14,8 @@ export type SurfaceHandlers = {
   shortcut: (key: string) => void
   read: (name: string) => Promise<ArrayBuffer>
   upload: (name: string, blob: Blob) => Promise<string>
+  fontList: () => Promise<FontEntry[]>
+  font: (wanted: FontWanted) => Promise<FontPart[] | null>
   painted: () => void
   live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
@@ -20,6 +24,11 @@ export type SurfaceHandlers = {
 type Port = Pick<MessagePort, 'postMessage' | 'close' | 'onmessage'>
 
 const WINDOW_MS = 1000
+
+function transferable(value: unknown): ArrayBuffer[] {
+  const parts: unknown[] = Array.isArray(value) ? value.map((part: { bytes?: unknown }) => part.bytes) : [value]
+  return parts.filter((part) => part instanceof ArrayBuffer)
+}
 
 export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
   let windowStart = 0
@@ -55,7 +64,7 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
     if (pending >= SURFACE_CALLS_AT_ONCE) return post({ t: 'reply', id, error: 'too many requests at once' })
     pending += 1
     void work()
-      .then((value) => post({ t: 'reply', id, value }, value instanceof ArrayBuffer ? [value] : []))
+      .then((value) => post({ t: 'reply', id, value }, transferable(value)))
       .catch((cause: unknown) => post({ t: 'reply', id, error: cause instanceof Error ? cause.message : String(cause) }))
       .finally(() => (pending -= 1))
   }
@@ -68,6 +77,10 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
         return handlers.shortcut(message.key)
       case 'read':
         return answer(message.id, () => handlers.read(message.name))
+      case 'fontList':
+        return answer(message.id, () => handlers.fontList())
+      case 'font':
+        return answer(message.id, () => handlers.font(message))
       case 'upload':
         return answer(message.id, () => handlers.upload(message.name, message.blob))
       case 'live':

@@ -97,10 +97,16 @@ pub struct ResourceSection {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct LiveSection {
-    pub read: String,
-    pub write: String,
+#[serde(untagged, deny_unknown_fields)]
+pub enum LiveSection {
+    Shares { read: String, write: String },
+    Word(GuardWord),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GuardWord {
+    Guarded,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

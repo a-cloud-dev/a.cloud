@@ -15,5 +15,16 @@ interface live {
     read: func(about: subject) -> result<document, error>;
     seed: func(about: subject, snapshot: string) -> result<bool, error>;
     revert: func(about: subject) -> result<bool, error>;
+
+    record right {
+        about: subject,
+        action: string,
+    }
+
+    /// Says whose rights open the room of a registered thing of a kind that
+    /// declares `live(guarded)`: one right of every list in `read`, and to write
+    /// also one of every list in `write`. Replaces what was said before. Only a
+    /// person who may share the thing can say it.
+    guard: func(about: subject, read: list<list<right>>, write: list<list<right>>) -> result<_, error>;
     clear: func(about: subject) -> result<_, error>;
 }

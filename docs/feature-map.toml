@@ -1996,6 +1996,19 @@ route = "/apps/{plugin}"
 control = "Editor or canvas inside the page of an installed app"
 
 [[feature]]
+id = "plugins.surface-fonts"
+area = "plugins"
+title = "A surface of an app writes with the open fonts the cloud ships, without carrying its own"
+status = "done"
+endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
+tests = [
+  "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Text drawn inside the page of an installed app"
+
+[[feature]]
 id = "plugins.live-reload"
 area = "plugins"
 title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"
@@ -2583,6 +2596,11 @@ tests = [
   "server/tests/component_http/live.rs::withdrawing_only_writing_turns_the_room_read_only_and_back",
   "server/resources/js/ui/RichText/collab/foreign.dom.test.tsx::is drawn without their styles and script links",
   "server/resources/js/ui/RichText/collab/foreign.dom.test.tsx::is saved with every word and nothing invalid",
+  "server/tests/component_http/live_guards.rs::a_room_may_take_its_rights_from_several_things",
+  "server/tests/component_http/live_guards.rs::a_guard_names_only_what_is_there_for_a_kind_that_takes_one",
+  "server/tests/component_http/live_guards.rs::only_a_person_who_may_share_the_thing_says_its_guard",
+  "server/tests/component_http/live_guards.rs::who_loses_a_required_right_is_out_of_the_open_room_within_a_second",
+  "server/tests/component_http/live_guards.rs::a_thing_a_guard_names_and_that_is_deleted_closes_the_room",
 ]
 
 [feature.ui]
@@ -2792,3 +2810,25 @@ tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Avatar"
+
+[[feature]]
+id = "plugins.pages.calendar"
+area = "plugins"
+title = "A calendar of days, weeks and months in an app, with entries moved, stretched and drawn"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/calendar.dom.test.tsx::pressing into a day of the month creates an entry there"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
+
+[[feature]]
+id = "plugins.element-fails"
+area = "plugins"
+title = "An element of an app that cannot be drawn says so in its place, and the rest of the page stays usable"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/boundary.dom.test.tsx::says so in its place and leaves the rest of the page usable"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Load again"

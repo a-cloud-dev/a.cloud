@@ -5,19 +5,21 @@ use crate::report::{self, Findings};
 use std::io::Write;
 
 pub struct Options {
+    pub rules: Option<String>,
     pub only: Option<String>,
     pub strict: bool,
 }
 
 pub fn run(repo: &Repo, options: &Options, out: &mut impl Write) -> Result<bool> {
+    let checks = checks::rules(options.rules.as_deref())?;
     let selected: Vec<&checks::Check> = match &options.only {
-        Some(name) => vec![checks::find(name).ok_or_else(|| {
+        Some(name) => vec![checks::find(checks, name).ok_or_else(|| {
             Error::new(format!(
                 "unknown check `{name}`; available: {}",
-                checks::names().join(", ")
+                checks::names(checks).join(", ")
             ))
         })?],
-        None => checks::ALL.iter().collect(),
+        None => checks.iter().collect(),
     };
     let (mut passed, mut failed, mut skipped) = (0usize, 0usize, 0usize);
     for check in selected {
@@ -64,6 +66,7 @@ mod tests {
         let dir = fixture(files);
         let mut out = Vec::new();
         let options = Options {
+            rules: None,
             only: only.map(str::to_owned),
             strict,
         };
@@ -88,11 +91,35 @@ mod tests {
     fn unknown_check_names_list_the_available_ones() {
         let dir = fixture(&[]);
         let options = Options {
+            rules: None,
             only: Some("nope".to_owned()),
             strict: false,
         };
         let error = run(&Repo::new(dir.path()), &options, &mut Vec::new()).unwrap_err();
         assert!(error.to_string().contains("available: boundaries"));
+    }
+
+    #[test]
+    fn the_rules_for_a_plugin_look_at_all_of_its_folder() {
+        let page = "x\n".repeat(301);
+        let dir = fixture(&[
+            ("page/index.tsx", page.as_str()),
+            ("src/lib.rs", "// no\nfn a() {}\n"),
+        ]);
+        let options = Options {
+            rules: Some("plugin".to_owned()),
+            only: None,
+            strict: false,
+        };
+        let mut out = Vec::new();
+
+        let ok = run(&Repo::new(dir.path()), &options, &mut out).unwrap();
+
+        let text = String::from_utf8(out).unwrap();
+        assert!(!ok);
+        assert!(text.contains("page/index.tsx:301: [size]"), "{text}");
+        assert!(text.contains("src/lib.rs:1: [comments]"), "{text}");
+        assert!(!text.contains("feature-map"), "{text}");
     }
 
     #[test]

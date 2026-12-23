@@ -10,6 +10,8 @@ function opened() {
     shortcut: vi.fn<SurfaceHandlers['shortcut']>(),
     read: vi.fn<SurfaceHandlers['read']>(async () => new ArrayBuffer(2)),
     upload: vi.fn<SurfaceHandlers['upload']>(async () => 'u1'),
+    fontList: vi.fn<SurfaceHandlers['fontList']>(async () => []),
+    font: vi.fn<SurfaceHandlers['font']>(async () => [{ unicodeRange: 'U+0000-00FF', bytes: new ArrayBuffer(3) }]),
     live: vi.fn(async () => null),
     painted: vi.fn<SurfaceHandlers['painted']>(),
     fail: vi.fn<SurfaceHandlers['fail']>(),
@@ -34,9 +36,21 @@ describe('a surface host', () => {
     expect(handlers.fail).not.toHaveBeenCalled()
   })
 
+  test('gives a surface the shared fonts it asks for', async () => {
+    const { frame, handlers, replies } = opened()
+
+    frame.postMessage({ t: 'font', id: 1, family: 'Carlito', weight: 400, style: 'normal', text: null })
+
+    await vi.waitFor(() => expect(replies).toHaveLength(1))
+    expect(replies).toContainEqual({ t: 'reply', id: 1, value: [{ unicodeRange: 'U+0000-00FF', bytes: new ArrayBuffer(3) }] })
+    expect(handlers.font).toHaveBeenCalledWith(expect.objectContaining({ family: 'Carlito', weight: 400, style: 'normal' }))
+  })
+
   test.each([
     ['an unknown message', { t: 'navigate', url: '/admin' }],
     ['more data than a message may carry', { t: 'send', type: 'a', data: 'x'.repeat(300_000) }],
+    ['a font weight no font has', { t: 'font', id: 1, family: 'Inter', weight: 1e9, style: 'normal', text: null }],
+    ['a font text of no end', { t: 'font', id: 1, family: 'Inter', weight: 400, style: 'normal', text: 'x'.repeat(20_000) }],
     ['a value that is not json', { t: 'send', type: 'a', data: 10n }],
   ])('closes a surface that sends %s', async (_, message) => {
     const { frame, handlers } = opened()

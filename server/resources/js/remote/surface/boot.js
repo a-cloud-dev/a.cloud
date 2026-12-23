@@ -115,6 +115,8 @@
       onMessage: listen('message'),
       send: (type, data = null) => port.postMessage({ t: 'send', type, data }),
       read: (name) => ask({ t: 'read', name }),
+      fontList: () => ask({ t: 'fontList' }),
+      font: (family, weight, style, text = null) => ask({ t: 'font', family, weight, style, text }),
       upload: (name, blob) => ask({ t: 'upload', name, blob }),
       print: () => print(),
       live: Object.freeze({ join }),

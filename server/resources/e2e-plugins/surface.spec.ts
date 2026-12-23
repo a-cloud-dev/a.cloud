@@ -42,6 +42,8 @@ test('a surface draws itself and talks with its page', async ({ page }, info) =>
   await expect(page.getByText('read "a sample letter"')).toBeVisible()
   await inside.getByRole('button', { name: 'Store' }).click()
   await expect(page.getByText('stored "u1"')).toBeVisible()
+  await inside.getByRole('button', { name: 'Font' }).click()
+  await expect(page.getByText('font "loaded of 4"')).toBeVisible()
   await page.getByRole('button', { name: 'Greet the surface' }).click()
   await expect(inside.getByRole('heading', { name: 'greet: from the page' })).toBeVisible()
 

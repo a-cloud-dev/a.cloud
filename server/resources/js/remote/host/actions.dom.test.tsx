@@ -39,6 +39,16 @@ describe('actions of a plugin page', () => {
     expect(history()).toContain('Link copied')
   })
 
+  test('the host copies a value that is no path as it is', async () => {
+    const written = vi.spyOn(globalThis.navigator.clipboard, 'writeText').mockResolvedValue()
+    const view = await draw([[2, 'Menu', { label: 'More', items: [{ id: 'number', label: 'Copy number', copy: '+49 30 1234567' }] }, [], []]])
+    await open(view.container.querySelector('button'))
+    await click(find('[role="menuitem"]'))
+
+    expect(written).toHaveBeenCalledWith('+49 30 1234567')
+    expect(history()).toContain('Copied')
+  })
+
   test('row actions say their id, and a pressed one stays visible', async () => {
     const actions = [
       { id: 'star', icon: 'star', label: 'Star', pressed: true },
