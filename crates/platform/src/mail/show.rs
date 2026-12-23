@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    MailAddressee, MailChanges, MailHeader, MailMailbox, MailMessage, MailPart, MailThread,
-    ThreadChange,
+    MailAddressee, MailChanges, MailDisplay, MailHeader, MailMailbox, MailMessage, MailPart,
+    MailThread, ThreadChange,
 };
 use acloud_runtime::Val;
 
@@ -94,9 +94,20 @@ pub(super) fn message(found: MailMessage) -> Val {
         ("copies", listed(found.cc, address)),
         ("blind-copies", listed(found.bcc, address)),
         ("text", string(found.text)),
-        ("html", optional(found.html.map(string))),
         ("parts", listed(found.parts, part)),
         ("is-truncated", Val::Bool(found.is_truncated)),
+    ])
+}
+
+pub(super) fn display(found: MailDisplay) -> Val {
+    record(vec![
+        ("message", string(found.message)),
+        ("blocks", string(found.blocks)),
+        (
+            "remote-pictures",
+            Val::U32(u32::try_from(found.remote.len()).unwrap_or(u32::MAX)),
+        ),
+        ("is-cut", Val::Bool(found.is_cut)),
     ])
 }
 

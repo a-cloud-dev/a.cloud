@@ -2300,6 +2300,27 @@ route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
+id = "platform.mail-html"
+area = "platform"
+title = "Formatted mail is shown safely, pictures from the web only when allowed, and replies quote the original"
+status = "done"
+endpoints = ["GET /plugin-mail/{plugin}/{message}", "POST /plugin-mail/{plugin}/{message}/pictures", "GET /plugin-mail/{plugin}/{message}/pictures/{index}", "GET /plugin-mail/{plugin}/{message}/parts/{index}"]
+tests = [
+  "crates/core/src/capabilities/mail/display_tests.rs::scripts_handlers_and_script_addresses_leave_only_their_words",
+  "crates/core/src/capabilities/mail/display_tests.rs::tables_nested_a_thousand_deep_and_ten_megabytes_stay_bounded",
+  "crates/core/src/capabilities/mail/written_tests.rs::a_reply_quotes_the_original_without_its_scripts",
+  "crates/core/tests/mail/mail_pictures.rs::pictures_from_the_web_stay_off_until_the_person_allows_them",
+  "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
+  "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
+  "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
+  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
 id = "platform.chat"
 area = "platform"
 title = "A plugin works with the Matrix rooms of the signed in person: list, read, search, send, react, manage, files"

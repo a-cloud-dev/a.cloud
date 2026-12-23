@@ -58,9 +58,10 @@ pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
 pub use mail::{
-    MailAction, MailAddressee, MailAttachment, MailChanges, MailDraft, MailHeader, MailIdentity,
-    MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource, MailThread, MailVacation,
-    Marks, Selection, SendRequest, Submitted, ThreadChange, ThreadPage,
+    MailAction, MailAddressee, MailAddresses, MailAttachment, MailChanges, MailDisplay, MailDraft,
+    MailHeader, MailIdentity, MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource,
+    MailThread, MailVacation, MailView, Marks, Selection, SendRequest, Submitted, ThreadChange,
+    ThreadPage,
 };
 pub use notices::Notice;
 pub use secret_admin::NewSecret;

@@ -12,6 +12,7 @@ mod live;
 mod load;
 mod pages;
 mod platform;
+mod plugin_mail;
 mod rules;
 mod sdk;
 mod store;

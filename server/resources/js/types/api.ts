@@ -320,6 +320,8 @@ export type MailDomainSetup = { domain: MailDomainView, records: Array<MailDnsRe
 
 export type MailDomainView = { id: number, name: string, isEnabled: boolean, dkimSelector: string | null, createdAt: number, };
 
+export type MailPictureConsent = { forSender: boolean, };
+
 export type MailRecordState = "found" | "missing" | "unknown";
 
 export type MailRelayTestView = { ok: boolean, message: string, queued: boolean, };
@@ -379,6 +381,8 @@ export type PasswordUpdate = { "kind": "keep" } | { "kind": "clear" } | { "kind"
 export type Person = { id: number, username: string, displayName: string, };
 
 export type PlaceKind = "root" | "folder" | "team" | "shared";
+
+export type PluginMail = { blocks: unknown, remotePictures: number, showsPictures: boolean, sender: string, isCut: boolean, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 

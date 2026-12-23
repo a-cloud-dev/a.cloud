@@ -54,6 +54,7 @@ mod mine;
 mod notifications;
 #[cfg(test)]
 mod outbound;
+mod pictures;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]

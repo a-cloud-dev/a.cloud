@@ -69,6 +69,8 @@ fn require_listed_platform_imports(
     Ok(())
 }
 
+const TOOLS: &str = "acloud:platform/assistant-tools@";
+
 fn require_tools_export(
     shape: &ComponentShape,
     manifest: &PluginManifest,
@@ -90,7 +92,7 @@ fn refused(interface: &str, reason: &str) -> StagingError {
 const CHECKED_HANDLERS: [&str; 3] = [
     "acloud:platform/search-source@",
     "acloud:platform/alarm-handler@",
-    "acloud:platform/assistant-tools@",
+    TOOLS,
 ];
 
 fn is_checked(export: &str) -> bool {

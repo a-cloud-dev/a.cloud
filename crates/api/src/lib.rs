@@ -17,6 +17,7 @@ mod instance;
 mod live;
 mod mail;
 mod mail_admin;
+mod mail_view;
 mod notifications;
 mod opening;
 mod plugins;
@@ -106,6 +107,7 @@ pub use mail::{
     MailRecordState, UpdateMailDomainRequest, export_mail_types,
 };
 pub use mail_admin::*;
+pub use mail_view::{MailPictureConsent, PluginMail, export_mail_view_types};
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,

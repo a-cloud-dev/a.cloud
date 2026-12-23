@@ -2,6 +2,8 @@ use bytes::Bytes;
 
 use super::compose::{Letter, Loaded, checked, new_message_id};
 use super::content::{attached, part_of};
+use super::quoting::quoted;
+use super::written::html_of_document;
 use super::{
     Capabilities, CapabilityError, CapabilityResult, Invocation, MailAddressee, canonical, number,
 };
@@ -44,7 +46,8 @@ pub struct MailDraft {
     pub bcc: Vec<MailAddressee>,
     pub subject: String,
     pub text: String,
-    pub html: Option<String>,
+    pub document: Option<String>,
+    pub quotes: Option<String>,
     pub in_reply_to: Option<String>,
     pub attachments: Vec<MailAttachment>,
 }
@@ -144,6 +147,7 @@ impl Capabilities {
             Some(message) => self.parent(user, message).await?,
             None => (None, Vec::new()),
         };
+        let (text, html) = self.body(user, draft).await?;
         Ok(Letter {
             message_id: new_message_id(&from.address),
             date: unix_now(),
@@ -152,12 +156,35 @@ impl Capabilities {
             cc: checked(&draft.cc)?,
             bcc: checked(&draft.bcc)?,
             subject: draft.subject.clone(),
-            text: draft.text.clone(),
-            html: draft.html.clone(),
+            text,
+            html,
             parent,
             references,
             attachments,
         })
+    }
+
+    async fn body(
+        &self,
+        user: i64,
+        draft: &MailDraft,
+    ) -> CapabilityResult<(String, Option<String>)> {
+        let (mut text, mut html) = match &draft.document {
+            Some(document) => {
+                let html = html_of_document(document)?;
+                (mailcraft_html::to_text(&html), Some(html))
+            }
+            None => (draft.text.clone(), None),
+        };
+        if let Some(original) = &draft.quotes {
+            let (raw, _) = self.raw_message(user, original).await?;
+            if let Some(quote) = quoted(&raw) {
+                let written = html.unwrap_or_else(|| mailcraft_html::from_text(&text));
+                html = Some(written + &quote.html);
+                text += &quote.text;
+            }
+        }
+        Ok((text, html))
     }
 
     async fn parent(
