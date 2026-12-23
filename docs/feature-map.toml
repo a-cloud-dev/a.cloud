@@ -1999,6 +1999,7 @@ endpoints = [
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+  "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",

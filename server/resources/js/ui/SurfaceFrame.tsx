@@ -12,7 +12,7 @@ export function SurfaceFrame({ src, title, height = 'calc(100dvh - 12rem)', onOp
       style={fill ? undefined : { height }}
       src={src}
       title={title}
-      sandbox="allow-scripts allow-modals"
+      sandbox="allow-scripts allow-modals allow-forms"
       allow="fullscreen; clipboard-write"
       referrerPolicy="no-referrer"
       onLoad={(event) => {

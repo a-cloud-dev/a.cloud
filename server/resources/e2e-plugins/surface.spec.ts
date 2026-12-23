@@ -79,6 +79,18 @@ test('theme and shortcuts of the shell reach a surface', async ({ page }, info) 
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
+test('a form inside a surface answers the Enter key and its button', async ({ page }) => {
+  await page.goto('/apps/easel')
+  const inside = drawing(page)
+  const answer = inside.getByRole('textbox', { name: 'Answer' })
+  await answer.fill('by key')
+  await answer.press('Enter')
+  await expect(page.getByText('replied "by key"')).toBeVisible()
+  await answer.fill('by button')
+  await inside.getByRole('button', { name: 'Reply' }).click()
+  await expect(page.getByText('replied "by button"')).toBeVisible()
+})
+
 test('a hostile surface reaches neither the cloud nor the network', async ({ page, browserName }) => {
   const core = new URL(test.info().project.use.baseURL ?? '').origin
   await page.goto(`/apps/easel/hostile?sink=${encodeURIComponent(sink.http)}&core=${encodeURIComponent(core)}`)
