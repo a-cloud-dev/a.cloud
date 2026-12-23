@@ -15,6 +15,7 @@ export type RichOptions = {
   label: string
   lang: string
   readOnly: boolean
+  tickable?: boolean
   compact?: boolean
   context: Omit<RichContext, 'readOnly' | 'lang' | 'children'> & { children?: RichContext['children'] }
   media?: MediaUrl
@@ -47,6 +48,7 @@ export function createRichEngine(options: RichOptions): RichEngine | null {
   const engine = new TextEngine({
     loaded: loaded.loaded,
     readOnly,
+    tickable: options.tickable,
     label: options.label,
     lang,
     compact: options.compact,

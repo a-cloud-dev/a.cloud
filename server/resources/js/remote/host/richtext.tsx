@@ -43,6 +43,8 @@ function LiveText({ session, id, props, events }: Props) {
       value={value}
       onChange={change}
       readOnly={!writes}
+      autoFocus={props.autoFocus}
+      onCheck={props.readOnly && events.includes('check') ? (next) => session.emit(id, 'check', next) : undefined}
       images={[...added.filter((image) => !stored.some(({ src }) => src === image.src)), ...stored]}
       mentions={events.includes('search') ? people : undefined}
       onSearchMentions={events.includes('search') ? (query) => void mention(query) : undefined}
@@ -79,6 +81,7 @@ function SavedText({ session, id, props, events }: Props) {
       lang={documentLanguage()}
       source={source}
       onSave={save}
+      autoFocus={props.autoFocus}
       media={embeddedOnly}
       titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
       images={storedImages(files, props)}

@@ -33,6 +33,7 @@ type Listener = () => void
 type EngineOptions = {
   loaded: LoadedDocument
   readOnly: boolean
+  tickable?: boolean
   label: string
   lang: string
   compact?: boolean
@@ -82,6 +83,7 @@ export class TextEngine {
   getView = (): EditorView | null => this.view
   getState = (): EditorState => this.state
   isReadOnly = (): boolean => this.options.readOnly
+  mayTick = (): boolean => !this.options.readOnly || this.options.tickable === true
 
   private notifyAll(): void {
     this.listeners.forEach((listener) => listener())

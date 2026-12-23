@@ -1,13 +1,13 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { MoreVerticalIcon, PlusIcon } from 'lucide-react'
+import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { RowCheck } from './RowCheck'
 import { Menu, type MenuEntry } from './Menu'
-import { Icon } from './Icon'
 import { cn } from './shadcn/utils'
 import { draggedOver, endListDrag, listsOf, movingWith, startListDrag } from './hooks/listDrag'
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
+import { QuickEntry } from './QuickEntry'
 
 export type DragListLabels = { select: (title: string) => string; more: (title: string) => string; up: string; down: string; moveTo: (list: string) => string; add: string }
 
@@ -48,25 +48,6 @@ function MoveMenu({ group, listKey, item, title, labels, send }: MoveMenuProps) 
         if (open) setOthers(listsOf(group).filter((list) => list.key !== listKey))
       }}
     />
-  )
-}
-
-function QuickEntry({ label, onAdd }: { label: string; onAdd: (title: string) => void }) {
-  const [title, setTitle] = useState('')
-  return (
-    <form
-      className="flex min-h-row items-center gap-3 border-t border-border px-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (title.trim() === '') return
-        onAdd(title.trim())
-        setTitle('')
-      }}
-    >
-      <Icon icon={PlusIcon} size={16} className="shrink-0 text-muted-foreground" />
-      <input aria-label={label} placeholder={label} value={title} enterKeyHint="enter" onChange={(event) => setTitle(event.target.value)} className="h-dense min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-    </form>
   )
 }
 
@@ -158,7 +139,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
       className={cn('min-w-0 overflow-hidden rounded-md border border-border bg-card', over !== null && items.length === 0 && 'ring-2 ring-primary')}
     >
       <ListRowsContext value={rows}>{children}</ListRowsContext>
-      {onAdd ? <QuickEntry label={labels.add} onAdd={onAdd} /> : null}
+      {onAdd ? <QuickEntry label={labels.add} onAdd={onAdd} className="border-t border-border px-3" /> : null}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { cellOf, steer, type BoardCard, type BoardColumn, type BoardLane, type B
 import { IconButton } from './Button'
 import { useCardDrag } from './hooks/cardDrag'
 import { Dot } from './kit/Dot'
+import { QuickEntry } from './QuickEntry'
 import { cn } from './shadcn/utils'
 
 type Props<C extends BoardCard, L extends BoardLane> = {
@@ -19,6 +20,7 @@ type Props<C extends BoardCard, L extends BoardLane> = {
   selected?: string
   onOpen?: (card: string) => void
   onAdd?: (column: string) => void
+  onQuickAdd?: (column: string, title: string) => void
   onMove?: (move: BoardMove) => void
 }
 
@@ -54,7 +56,19 @@ function ColumnHead({ column, count, onAdd }: { column: BoardColumn; count: numb
   )
 }
 
-export function Board<C extends BoardCard, L extends BoardLane>({ label, help, announce, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onMove }: Props<C, L>) {
+function EntryLines({ columns, onAdd }: { columns: readonly BoardColumn[]; onAdd: (column: string, title: string) => void }) {
+  return (
+    <div className="flex w-max min-w-full gap-3 pt-1">
+      {columns.map((column) => (
+        <div key={column.id} className="w-64 shrink-0 px-2">
+          {column.add ? <QuickEntry label={column.add} onAdd={(title) => onAdd(column.id, title)} /> : null}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function Board<C extends BoardCard, L extends BoardLane>({ label, help, announce, columns, cards, lanes, face, laneLead, selected, onOpen, onAdd, onQuickAdd, onMove }: Props<C, L>) {
   const [{ held, active, focus }, setState] = useState<State>({ held: null, active: {}, focus: null })
   const drag = useCardDrag<string>()
   const helpId = useId()
@@ -147,7 +161,7 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
       <div className="scroll-thin min-w-0 overflow-x-auto pb-2">
         <div className="flex w-max min-w-full gap-3">
           {columns.map((column) => (
-            <ColumnHead key={column.id} column={column} count={columnCounts.get(column.id)?.length ?? 0} onAdd={onAdd} />
+            <ColumnHead key={column.id} column={column} count={columnCounts.get(column.id)?.length ?? 0} onAdd={onQuickAdd ? undefined : onAdd} />
           ))}
         </div>
         {laned ? (
@@ -166,6 +180,7 @@ export function Board<C extends BoardCard, L extends BoardLane>({ label, help, a
         ) : (
           row(undefined)
         )}
+        {onQuickAdd ? <EntryLines columns={columns} onAdd={onQuickAdd} /> : null}
       </div>
     </section>
   )

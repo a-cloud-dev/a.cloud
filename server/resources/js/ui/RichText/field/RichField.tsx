@@ -9,6 +9,7 @@ import { cn } from '../../cn'
 import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
 import { useFocusWhenShown } from '../../hooks/useFocusWhenShown'
+import { useWhenChanged } from '../../hooks/useWhenChanged'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
@@ -25,6 +26,7 @@ type Props = {
   labels: RichLabels
   lang: string
   readOnly?: boolean
+  autoFocus?: boolean
   source?: Source
   onSave: (value: DocNode | null) => Promise<void> | void
   resetOnSave?: boolean
@@ -118,9 +120,12 @@ function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value
   )
 }
 
-export function RichField({ value, version, labels, lang, readOnly = false, source, onSave, resetOnSave = false, media, titles, images }: Props) {
+export function RichField({ value, version, labels, lang, readOnly = false, autoFocus = false, source, onSave, resetOnSave = false, media, titles, images }: Props) {
   const drawn = { media, titles, images }
   const [state, setState] = useState({ editing: false, round: 0 })
+  useWhenChanged(autoFocus, (on) => {
+    if (on) setState((before) => (before.editing ? before : { ...before, editing: true }))
+  })
   const { round } = state
   if (state.editing && !readOnly) {
     return (
