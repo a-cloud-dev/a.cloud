@@ -19,9 +19,10 @@ type Props = {
   groups: readonly PaletteGroup[]
   busy?: boolean
   footer?: ReactNode
+  closeOnPick?: boolean
 }
 
-export function CommandPalette({ open, onOpenChange, title, placeholder, empty, query, onQueryChange, groups, busy, footer }: Props) {
+export function CommandPalette({ open, onOpenChange, title, placeholder, empty, query, onQueryChange, groups, busy, footer, closeOnPick = true }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined}>
@@ -39,7 +40,7 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
                     value={`${group.id}:${item.id}`}
                     keywords={item.keywords}
                     onSelect={() => {
-                      onOpenChange(false)
+                      if (closeOnPick) onOpenChange(false)
                       item.onSelect()
                     }}
                   >

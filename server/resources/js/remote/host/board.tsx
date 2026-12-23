@@ -56,7 +56,7 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
       laneLead={(lane) => marks(lane.marks)}
       onOpen={listens('open') ? (card) => void session.emit(node.id, 'open', card) : undefined}
       onAdd={listens('add') ? (column) => void session.emit(node.id, 'add', column) : undefined}
-      onQuickAdd={listens('quickAdd') ? (column, title) => void session.emit(node.id, 'quickAdd', { column, title }) : undefined}
+      onQuickAdd={listens('quickadd') ? (column, title) => void session.emit(node.id, 'quickadd', { column, title }) : undefined}
       onMove={listens('move') ? move : undefined}
     />
   )

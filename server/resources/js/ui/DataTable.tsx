@@ -40,7 +40,7 @@ const ROW_HEIGHT = 36
 const FIRST_VIEW = { width: 800, height: 600 }
 const WIDTH = { fixed: 144, grow: 192, choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
-const PRESS = 'max-w-full cursor-pointer truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
+const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
 function Head<R extends { id: string }>({ columns, rows, actions, selection }: Props<R>) {
   const chosen = new Set(selection?.selected)

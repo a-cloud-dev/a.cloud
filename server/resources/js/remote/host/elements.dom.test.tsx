@@ -139,6 +139,7 @@ describe('each element is drawn with the components of the app', () => {
 
     expect(drawn.querySelector('aside[aria-label="HAR-4"]')).not.toBeNull()
     expect(drawn.querySelector('button[aria-label="Close"]')).not.toBeNull()
+    expect(drawn.querySelector('h2')?.textContent).toBe('HAR-4')
     expect(drawn.textContent).toContain('From Notes')
   })
 

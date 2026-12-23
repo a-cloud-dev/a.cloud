@@ -41,12 +41,12 @@ export function Header({ column, columnWidth, scale, window, dayWidth, today, fo
   return (
     <div className="sticky top-0 z-30 flex border-b border-border bg-background" style={{ height: headOf(markers), width: columnWidth + window.width }}>
       <div className="sticky left-0 z-10 flex shrink-0 items-end justify-between gap-1 border-r border-border bg-background px-2 pb-0.5" style={{ width: columnWidth }}>
-        <span className="flex h-control min-w-0 items-center text-xs font-medium text-muted-foreground">
-          <span className="truncate">{column}</span>
-        </span>
-        <Button variant="text" compact onClick={onToday}>
-          {todayLabel}
-        </Button>
+        <div className="flex h-control min-w-0 flex-1 items-center justify-between gap-1">
+          <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{column}</span>
+          <Button variant="text" compact onClick={onToday}>
+            {todayLabel}
+          </Button>
+        </div>
       </div>
       <div className="relative" style={{ width: window.width }}>
         {markers.length > 0 ? (

@@ -1,10 +1,10 @@
-import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { RowCheck } from './RowCheck'
 import { Menu, type MenuEntry } from './Menu'
 import { cn } from './shadcn/utils'
-import { draggedOver, endListDrag, listsOf, movingWith, startListDrag } from './hooks/listDrag'
+import { draggedOver, endListDrag, liftedOf, listsOf, movingWith, startListDrag, watchLifted } from './hooks/listDrag'
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
 import { QuickEntry } from './QuickEntry'
@@ -30,12 +30,14 @@ function after(event: DragEvent<HTMLElement>): boolean {
   return event.clientY > box.top + box.height / 2
 }
 
-type MoveMenuProps = { group: string; listKey: string; item: string; title: string; labels: DragListLabels; send: (find: (moving: string[]) => ListMove | null) => void }
+type MoveMenuProps = { group: string; listKey: string; item: string; title: string; labels: DragListLabels; before: readonly MenuEntry[]; send: (find: (moving: string[]) => ListMove | null) => void }
 
-function MoveMenu({ group, listKey, item, title, labels, send }: MoveMenuProps) {
+function MoveMenu({ group, listKey, item, title, labels, before, send }: MoveMenuProps) {
   const [others, setOthers] = useState<readonly { key: string; label: string }[]>([])
   const step = (direction: Step) => send((moving) => stepMove(listsOf(group), moving, direction))
   const entries: MenuEntry[] = [
+    ...before,
+    ...(before.length > 0 ? [{ kind: 'separator' as const, id: 'moves' }] : []),
     { id: 'up', label: labels.up, onSelect: () => step('up') },
     { id: 'down', label: labels.down, onSelect: () => step('down') },
     ...others.map((other) => ({ id: `to:${other.key}`, label: labels.moveTo(other.label), onSelect: () => send((moving) => moveTo(listsOf(group), moving, other.key, null)) })),
@@ -53,6 +55,7 @@ function MoveMenu({ group, listKey, item, title, labels, send }: MoveMenuProps) 
 
 export function DragList({ group, listKey, label, labels, items, selection, onMove, onAdd, children }: Props) {
   const [over, setOver] = useState<{ before: string | null } | null>(null)
+  const lifted = useSyncExternalStore(watchLifted, liftedOf)
   const anchor = useRef<string | null>(null)
   const ranged = useRef(false)
   const send = (find: (moving: string[]) => ListMove | null, item: string) => {
@@ -65,14 +68,14 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
     event.stopPropagation()
     setOver({ before })
   }
-  const drop = (event: DragEvent<HTMLElement>) => {
+  const drop = (event: DragEvent<HTMLElement>, before: string | null) => {
     const moving = draggedOver(group)
-    if (!onMove || moving === null || over === null) return
+    if (!onMove || moving === null) return
     event.preventDefault()
     event.stopPropagation()
     setOver(null)
     endListDrag()
-    const move = moveTo(listsOf(group), moving, listKey, over.before)
+    const move = moveTo(listsOf(group), moving, listKey, before)
     if (move) onMove(move)
   }
   const press = (event: KeyboardEvent<HTMLElement>, item: string) => {
@@ -84,6 +87,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
   const rows: ListRows = (item, title, pressable) => {
     const checked = selection?.selected.includes(item) ?? false
     const next = items[items.indexOf(item) + 1] ?? null
+    const spot = (event: DragEvent<HTMLElement>) => (after(event) ? next : item)
     return {
       props: {
         'data-item': item,
@@ -97,11 +101,13 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
           endListDrag()
           setOver(null)
         },
-        onDragOver: (event) => hover(event, after(event) ? next : item),
-        onDrop: drop,
+        onDragEnter: (event) => hover(event, spot(event)),
+        onDragOver: (event) => hover(event, spot(event)),
+        onDrop: (event) => drop(event, spot(event)),
         onKeyDown: (event) => press(event, item),
       },
       className: cn(
+        lifted?.group === group && lifted.items.includes(item) && 'opacity-40',
         over?.before === item && 'shadow-[inset_0_2px_0_var(--color-primary)]',
         over !== null && over.before === null && next === null && 'shadow-[inset_0_-2px_0_var(--color-primary)]',
       ),
@@ -123,7 +129,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
           />
         </span>
       ) : null,
-      menu: onMove ? <MoveMenu group={group} listKey={listKey} item={item} title={title} labels={labels} send={(find) => send(find, item)} /> : null,
+      menu: onMove ? (before) => <MoveMenu group={group} listKey={listKey} item={item} title={title} labels={labels} before={before} send={(find) => send(find, item)} /> : undefined,
     }
   }
   return (
@@ -135,7 +141,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
       onDragLeave={(event) => {
         if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setOver(null)
       }}
-      onDrop={drop}
+      onDrop={(event) => drop(event, null)}
       className={cn('min-w-0 overflow-hidden rounded-md border border-border bg-card', over !== null && items.length === 0 && 'ring-2 ring-primary')}
     >
       <ListRowsContext value={rows}>{children}</ListRowsContext>
