@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 13] = [
+pub(super) const CAPABILITIES: [Capability; 16] = [
     declared(
         "http",
         (
@@ -154,6 +154,39 @@ pub(super) const CAPABILITIES: [Capability; 13] = [
         (
             "Eigene Dateien aufbewahren",
             "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
+        ),
+    ),
+    declared(
+        "acloud:platform/secrets",
+        (
+            "Keep passwords and access keys",
+            "Stored encrypted. It can use them for their address and cannot read them",
+        ),
+        (
+            "Passwörter und Zugangsschlüssel aufbewahren",
+            "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "acloud:platform/http-client",
+        (
+            "Send and fetch data over the internet",
+            "Only with the addresses you allow",
+        ),
+        (
+            "Daten über das Internet senden und holen",
+            "Nur mit den Adressen, die du erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/files",
+        (
+            "Work with files you choose",
+            "Only what you pick, and only with your own rights",
+        ),
+        (
+            "Mit Dateien arbeiten, die du auswählst",
+            "Nur was du auswählst und nur mit deinen eigenen Rechten",
         ),
     ),
 ];

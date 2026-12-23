@@ -63,6 +63,15 @@ impl Effect {
         }
     }
 
+    pub(crate) fn secret_state(&self, name: &str) -> Option<bool> {
+        let is_named = self.key.as_deref() == Some(name);
+        match self.kind {
+            "secret-set" if is_named => Some(true),
+            "secret-remove" if is_named => Some(false),
+            _ => None,
+        }
+    }
+
     pub(crate) fn kept_bytes(&self) -> u64 {
         if self.kind == "keep" {
             self.payload["size"].as_u64().unwrap_or_default()

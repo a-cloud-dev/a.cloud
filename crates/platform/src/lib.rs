@@ -2,9 +2,12 @@ mod access;
 mod blobs;
 mod convert;
 mod directory;
+mod files;
+mod http;
 mod live;
 mod notifications;
 mod search;
+mod secrets;
 mod session;
 mod sql;
 mod work;
@@ -20,9 +23,10 @@ use acloud_runtime::{
 };
 use async_trait::async_trait;
 
+pub use http::{Lookup, Outbound};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 14] = [
+pub const WIT: [(&str, &str); 17] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -37,21 +41,41 @@ pub const WIT: [(&str, &str); 14] = [
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
+    ("secrets", include_str!("../wit/secrets.wit")),
+    ("files", include_str!("../wit/files.wit")),
+    ("http-client", include_str!("../wit/http-client.wit")),
 ];
+
+#[derive(Debug, thiserror::Error)]
+pub enum PlatformError {
+    #[error(transparent)]
+    Wit(#[from] WitError),
+    #[error("the client for outbound requests cannot be built")]
+    Client(#[from] reqwest::Error),
+}
 
 pub struct Platform {
     capabilities: Capabilities,
     sql: SqlHost,
     interfaces: Vec<PlatformInterface>,
+    gateway: Arc<http::Gateway>,
 }
 
 impl Platform {
-    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, WitError> {
-        let interfaces = PlatformInterface::parse_package(&WIT)?;
+    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, PlatformError> {
+        Self::with_outbound(capabilities, sql, Outbound::default())
+    }
+
+    pub fn with_outbound(
+        capabilities: Capabilities,
+        sql: SqlHost,
+        outbound: Outbound,
+    ) -> Result<Arc<Self>, PlatformError> {
         Ok(Arc::new(Self {
             capabilities,
             sql,
-            interfaces,
+            interfaces: PlatformInterface::parse_package(&WIT)?,
+            gateway: Arc::new(http::Gateway::new(outbound)?),
         }))
     }
 }
@@ -105,6 +129,7 @@ impl PlatformProvider for Platform {
             &self.sql,
             core_invocation(invocation),
             invocation.files.clone(),
+            self.gateway.clone(),
         ))
     }
 }

@@ -4,6 +4,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
   'plugin.file.search': 'Deine Dateien durchsuchen',
+  'plugin.file.consent': '{name} bekommt Zugriff auf deine Auswahl. Zurücknehmen kannst du das in deinem Konto unter Dateien in Apps.',
+  'plugin.file.allowChanges': 'Auch Änderungen erlauben',
   'plugin.file.none': 'Keine passenden Dateien',
   'plugin.link.copied': 'Link kopiert',
   'plugin.link.failed': 'Der Link konnte nicht kopiert werden',

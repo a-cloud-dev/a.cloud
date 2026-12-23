@@ -1952,3 +1952,59 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "plugins.secrets"
+area = "plugins"
+title = "An app keeps passwords and access keys encrypted, can use them only for the address they belong to and can never read them; an administrator allows this first"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/secrets.rs::a_secret_is_set_seen_and_removed_but_belongs_to_one_plugin_and_tenant",
+  "crates/platform/tests/suite/secrets.rs::the_value_is_stored_sealed_and_is_given_only_for_its_host",
+  "crates/platform/tests/suite/secrets.rs::hosts_the_plugin_does_not_declare_and_bad_input_are_refused",
+  "crates/platform/tests/suite/secrets.rs::a_secret_follows_the_transaction_of_the_plugin",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Keep passwords and access keys"
+
+[[feature]]
+id = "plugins.http-client"
+area = "plugins"
+title = "An app reaches only the internet addresses an administrator allowed, never private networks, within limits"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/outbound.rs::an_approved_host_is_reached_and_gets_its_secret_which_the_plugin_never_sees",
+  "crates/platform/tests/suite/outbound.rs::only_https_to_declared_and_approved_names_on_the_port_is_sent",
+  "crates/platform/tests/suite/outbound.rs::a_name_that_leads_to_a_private_address_is_refused_each_time_it_is_resolved",
+  "crates/platform/tests/suite/outbound.rs::the_default_rules_refuse_a_name_that_leads_to_this_machine",
+  "crates/platform/tests/suite/outbound.rs::every_redirect_is_checked_again",
+  "crates/platform/tests/suite/outbound.rs::a_secret_goes_to_no_other_host_also_not_over_a_redirect",
+  "crates/platform/tests/suite/outbound.rs::bodies_go_out_from_blobs_and_large_answers_come_back_as_blobs",
+  "crates/platform/tests/suite/outbound.rs::size_time_and_number_of_requests_are_limited",
+  "crates/platform/tests/suite/outbound.rs::a_plugin_has_a_budget_per_minute_and_sends_nothing_inside_a_transaction",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Connect to the named address"
+
+[[feature]]
+id = "plugins.files"
+area = "plugins"
+title = "An app works only with files a person chose for it, with that person's live rights, and the choice can be taken back"
+status = "done"
+endpoints = ["POST /apps/{plugin}/choices", "GET /account/app-files", "DELETE /account/app-files/{plugin}/{node}"]
+tests = [
+  "crates/platform/tests/suite/drive.rs::a_number_nobody_chose_is_refused_whoever_owns_the_file",
+  "crates/platform/tests/suite/drive.rs::an_opened_file_is_read_in_this_call_and_cannot_be_kept",
+  "crates/platform/tests/suite/drive.rs::a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call",
+  "crates/platform/tests/suite/drive.rs::one_persons_choice_widens_nobody_elses_rights",
+  "crates/platform/tests/suite/drive.rs::writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock",
+  "crates/platform/tests/suite/drive.rs::without_a_person_only_given_folders_are_read",
+  "crates/platform/tests/suite/drive.rs::a_given_folder_is_listed_in_pages_and_never_the_whole_home",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps"
