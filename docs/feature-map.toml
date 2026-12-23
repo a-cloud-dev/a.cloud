@@ -2758,3 +2758,17 @@ tests = ["server/resources/js/ui/RichText/engine/pageKeys.dom.test.tsx::without 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "RichText"
+
+[[feature]]
+id = "plugins.pages.people"
+area = "plugins"
+title = "A field for people in a page of an app: one chip each, suggestions, several pasted at once, all by keyboard"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/people.dom.test.tsx::the suggestions are a list of the combobox, walked with the arrows and taken with enter",
+  "server/resources/js/remote/host/people.dom.test.tsx::several pasted addresses become one entry each",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PeopleField"

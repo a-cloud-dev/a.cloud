@@ -14,6 +14,7 @@ import { RemoteCommandPicker } from './commands.tsx'
 import { RemoteTitleField, RemoteTree } from './documents.tsx'
 import { RemoteList } from './lists.tsx'
 import { RemoteNameField } from './names.tsx'
+import { RemotePeopleField } from './people.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
 import { RemoteButton } from './buttons.tsx'
@@ -234,6 +235,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'CallRoom':
       return <RemoteCall session={session} id={id} props={node.props} listens={listens} />
+    case 'PeopleField':
+      return <RemotePeopleField session={session} id={id} props={node.props} events={node.events} />
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
     case 'Surface':

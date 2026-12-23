@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import { useLocale } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { ChipInput } from '@/ui/ChipInput'
 import { CopyField } from '@/ui/CopyField'
 import { FieldRow } from '@/ui/FieldRow'
+import { PeopleField, type PersonEntry } from '@/ui/PeopleField'
 import { TextareaField, TextField } from '@/ui/Fields'
 import { Combobox, DateField, InlineInput, SearchField, Stepper, TimeField } from '@/ui/kit'
 import { NameDemo } from '../InPlaceDemos'
-import { Cell, Group, noop, Wide } from './Cell'
+import { Cell, Group, Wide } from './Cell'
 import { FONTS } from './entries'
+
+const PEOPLE_TEXTS = {
+  remove: (name: string) => `Remove ${name}`,
+  invalid: (name: string) => `${name}, not valid`,
+  added: (name: string) => `Added ${name}`,
+  removed: (name: string) => `Removed ${name}`,
+  chosen: 'Chosen',
+  suggestions: 'Suggestions',
+}
 
 export function Inputs() {
   const de = useLocale() === 'de'
@@ -19,7 +28,7 @@ export function Inputs() {
   const [family, setFamily] = useState('sans')
   const [day, setDay] = useState<string | null>('2026-12-16')
   const [minutes, setMinutes] = useState(570)
-  const [people, setPeople] = useState('ada@example.org, ')
+  const [people, setPeople] = useState<PersonEntry[]>([{ id: '1', title: 'Ada Admin', description: 'ada@example.org' }])
   return (
     <Group title="Inputs">
       <Cell title="Text fields">
@@ -51,7 +60,7 @@ export function Inputs() {
         <Wide><InlineInput label="Description" variant="filled" multiline height={80} width="100%" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} /></Wide>
       </Cell>
       <Cell title="Chips in a field">
-        <Wide><ChipInput label="To" value={people} onChange={setPeople} suggestions={[]} suggestionsLabel="People" onQuery={noop} /></Wide>
+        <Wide><PeopleField label="Guests" value={people} onChange={setPeople} texts={PEOPLE_TEXTS} /></Wide>
       </Cell>
       <Cell title="Copy field">
         <Wide><CopyField label="Link" value="https://cloud.example.org/s/Xk29" copyLabel="Copy" copiedLabel="Copied" failedLabel="Copying failed" /></Wide>
