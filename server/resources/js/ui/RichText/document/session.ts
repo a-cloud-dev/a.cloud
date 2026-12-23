@@ -11,6 +11,7 @@ import { appBlocks, type AppBlock } from '../plugins/appBlocks'
 import { headingAddresses } from '../plugins/headings'
 import { documentGuard } from './guard'
 import { embeddedOnly, imageSources, type RichTextImage } from './images'
+import { repairDocument } from './repair'
 import { validateDocument, type Problem } from './validate'
 
 const MAX_UNCONFIRMED = 64
@@ -52,7 +53,7 @@ export class RichTextSession {
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,
-      plugins: [...(input.shared?.plugins ?? []), documentGuard((problem) => this.handlers.refuse(problem), input.shared?.isFromOthers), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
+      plugins: [...(input.shared?.plugins ?? []), documentGuard((problem) => this.handlers.refuse(problem), input.shared?.isFromOthers, input.shared ? repairDocument : undefined), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
       history: input.shared?.history,
       onAnchor: (id) => this.handlers.passage?.(id),
       onChange: () => this.emit(),
