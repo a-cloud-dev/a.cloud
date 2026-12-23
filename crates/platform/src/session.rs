@@ -11,12 +11,13 @@ use crate::{
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, notifications, scheduling, search, secrets, sql, unavailable, work,
+    live, notifications, reading, scheduling, search, secrets, sql, unavailable, work,
 };
 
 struct Ready {
     invocation: Invocation,
     transaction: PlatformTransaction,
+    read_only: bool,
 }
 
 pub(crate) struct Session {
@@ -32,16 +33,17 @@ impl Session {
         capabilities: Capabilities,
         host: &SqlHost,
         invocation: Result<Invocation, Fault>,
-        files: Vec<String>,
+        (files, read_only): (Vec<String>, bool),
         gateway: Arc<Gateway>,
     ) -> Self {
         let ready = invocation.map(|invocation| Ready {
             transaction: PlatformTransaction::new(
                 capabilities.clone(),
                 invocation.clone(),
-                host.session(&invocation),
+                host.session(&invocation).reading_only(read_only),
             ),
             invocation,
+            read_only,
         });
         Self {
             capabilities,
@@ -64,7 +66,11 @@ impl PlatformSession for Session {
         let ready = self.ready.as_mut().map_err(|_| unavailable())?;
         let (capabilities, invocation) = (&self.capabilities, &ready.invocation);
         let PlatformRequest { function, args, .. } = request;
-        match name_of(request.interface) {
+        let interface = name_of(request.interface);
+        if ready.read_only && !reading::allows(interface, function, args) {
+            return Err(Fault::new(FaultKind::Denied, ""));
+        }
+        match interface {
             "identity" => access::identity(capabilities, invocation, function, args).await,
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await

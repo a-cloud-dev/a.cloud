@@ -273,6 +273,7 @@ mod tests {
                 tenant: TenantId::new("default"),
                 zone: Zone::new("office"),
                 identity: Identity::User("1".into()),
+                read_only: false,
             },
             watched: vec![watched("mine"), watched("shared")],
             following: Following {

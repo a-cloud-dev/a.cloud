@@ -47,6 +47,7 @@ mod notifications;
 #[cfg(test)]
 mod outbound;
 #[cfg(test)]
+mod reading;
 mod recovery;
 #[cfg(test)]
 mod roles;

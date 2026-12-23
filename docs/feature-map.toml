@@ -2372,3 +2372,19 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Keys"
+
+[[feature]]
+id = "platform.read-only-calls"
+area = "platform"
+title = "A call that only reads is refused every change by the host"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_sees_everything_the_caller_sees",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_changes_nothing_in_the_store",
+  "crates/platform/tests/suite/reading.rs::a_call_that_only_reads_has_no_effect_elsewhere",
+  "crates/platform/tests/suite/outbound.rs::a_call_that_only_reads_may_still_fetch",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission: Offer tools to assistants"
