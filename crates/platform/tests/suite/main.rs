@@ -6,6 +6,7 @@ mod bench;
 mod blobs;
 #[cfg(test)]
 mod capture;
+#[cfg(test)]
 mod collections;
 #[cfg(test)]
 mod collections_measure;
