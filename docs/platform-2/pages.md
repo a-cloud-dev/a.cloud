@@ -110,11 +110,27 @@ The plugin itself reads with `acloud:platform/live`: `read(about)` gives the ver
 
 A surface uses `surface.live.join(kind, id, { onSnapshot, onOps, onPresence, onSignal, onClosed })` and gets `send(ops, { after })`, `presence(state)`, `signal(data)`, `snapshot(version, data)` and `leave()`; `onRights(write)` tells when writing is withdrawn or given back. Operations and snapshots are strings.
 
-The server keeps the name of a batch as long as its operations: until a later snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it, so it must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
+Name each batch yourself. A batch sent without a name takes the name of the last unanswered one when its operations are equal, so two different but equal batches (the same letter typed twice) would count as one: whoever does not name them has to repeat the unanswered batch and have it answered before sending the next.
 
 The server keeps the name of a batch as long as its operations: until a snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it. It must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
 
 Measured on 2026-12-23, two instances on one Mac under load, debug build: 20 members, 100 batches in 1.25 s, from the write to the last member median 12 ms, p95 20 ms.
+
+## Writing together in rich text
+
+`<RichText session={{ kind, id }}>` is all an author writes. Joining, merging (Yjs), cursors, names, avatars and reconnecting are the element's; who may read and write is what the room checks. `value` is only what fills a room that is still empty.
+
+| Question | Answer |
+| --- | --- |
+| Who saves | The writer with the lowest rank among those present, after two quiet seconds; the next in line takes over when nothing was accepted three seconds later. The server accepts one snapshot per version, so one person's `onSave` (or `onChange`) gets the document, once |
+| Outside changes | A plugin that changes the document other than through the editor calls `live::clear` (or `Resource::live().clear()`): open editors start again from `value` |
+| Someone who only reads | Sees changes and cursors, cannot type, turns writable or back while open. What was typed in the moment the right was withdrawn stays on that screen only and is sent if the right returns |
+| Connection lost | Typing goes on; what was typed is sent when the stream is back |
+| Undo | Only one's own changes |
+
+Nothing of this is loaded without `session`: with it, one more chunk of 43 kB compressed (Yjs, y-prosemirror and y-protocols, all MIT).
+
+Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50 pages), one Mac under a load of 40, debug server: own keystroke to own screen median 10 ms, p95 22 ms; to another screen median 182 ms, p95 711 ms; opening the page 1.1 s. `server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing; it needs two instances (`ACLOUD_SECOND_URL`) and a registry with the probe plugin (`ACLOUD_LIVE_REGISTRY`, `ACLOUD_LIVE_REGISTRY_KEY`).
 
 ## Limits
 
