@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
@@ -67,4 +67,55 @@ test('pressing into a day of the month creates an entry there', async () => {
   await fire('pointerup')
 
   expect(drawn.sent).toEqual([['create', { start: '2026-06-03', end: '2026-06-04', allDay: true }]])
+})
+
+describe('the card beside an entry', () => {
+  const card = (events: readonly string[]): WireNode[] => [
+    [2, 'Calendar', { label: 'Tides', view: 'week', date: '2026-06-17', timeZone: 'UTC', entries }, [...events], [3]],
+    [3, 'Empty', { title: 'Berth card' }, [], []],
+  ]
+  const dialog = () => document.querySelector('[role="dialog"]')
+
+  test('is shown where the entry was opened and tells that it was put away', async () => {
+    const view = await draw(card(['open', 'close']))
+    await vi.waitFor(async () => {
+      await act(async () => undefined)
+      if (!view.container.querySelector('[data-occ]')) throw new Error('not drawn yet')
+    })
+    expect(dialog()).toBeNull()
+
+    await press(entry(view.container), 'Enter')
+    expect(dialog()?.textContent).toContain('Berth card')
+
+    await press(dialog(), 'Escape')
+    expect(dialog()).toBeNull()
+    expect(view.sent).toEqual([['open', 'a'], ['close', null]])
+  })
+})
+
+describe('a week on a phone', () => {
+  const phone = (query: string) => Object.assign(new EventTarget(), { matches: query.includes('max-width: 719px'), media: query, onchange: null, addListener: () => undefined, removeListener: () => undefined })
+  const headers = (container: HTMLElement) => [...container.querySelectorAll('[role="columnheader"]')].map((header) => header.getAttribute('aria-label'))
+
+  beforeEach(() => vi.stubGlobal('matchMedia', phone))
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('shows three days of it and steps through the rest', async () => {
+    const view = await shown(calendar('week'))
+    expect(headers(view.container)).toHaveLength(3)
+    expect(headers(view.container)[0]).toContain('June 15')
+
+    await click(view.container.querySelector('button[aria-label="Later days"]'))
+    expect(headers(view.container)[0]).toContain('June 18')
+    expect(view.sent).toEqual([['date', '2026-06-18']])
+  })
+
+  test('steps without the page where it does not listen to the date', async () => {
+    const view = await shown(calendar('week', ['open']))
+
+    await click(view.container.querySelector('button[aria-label="Later days"]'))
+
+    expect(headers(view.container)[0]).toContain('June 18')
+    expect(view.sent).toEqual([])
+  })
 })

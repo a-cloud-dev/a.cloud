@@ -64,6 +64,8 @@ export const enCore = {
   'plugin.calendar.clocksForward': 'The clocks go forward',
   'plugin.calendar.clocksBack': 'The clocks go back',
   'plugin.calendar.shortDay': '23 hours',
+  'plugin.calendar.earlier': 'Earlier days',
+  'plugin.calendar.later': 'Later days',
   'plugin.calendar.longDay': '25 hours',
   'plugin.value.copy': 'Copy {value}',
   'plugin.value.copied': 'Copied',

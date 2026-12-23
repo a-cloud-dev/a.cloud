@@ -48,6 +48,8 @@ export type ScheduleLabels = {
   clocksBack: string
   shortDay: string
   longDay: string
+  earlier: string
+  later: string
 }
 
 export type ScheduleGridProps = {

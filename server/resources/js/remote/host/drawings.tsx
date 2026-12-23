@@ -1,14 +1,14 @@
-import { Suspense, use } from 'react'
+import { Suspense, use, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { RemoteCalendar, RemoteChart, RemoteGraph, RemoteTimeline } from './lazyParts.ts'
 import { Filled } from './named.ts'
 import type { Session } from './session.ts'
 
-type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'Chart' | 'Calendar' | 'Graph' | 'Timeline' }> }
+type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'Chart' | 'Calendar' | 'Graph' | 'Timeline' }>; children: ReactNode }
 
 const room = (className: string) => <div className={className} />
 
-export function RemoteDrawing({ session, id, node }: Props) {
+export function RemoteDrawing({ session, id, node, children }: Props) {
   const filled = use(Filled)
   const listens = (name: string) => node.events.includes(name)
   switch (node.type) {
@@ -21,7 +21,7 @@ export function RemoteDrawing({ session, id, node }: Props) {
     case 'Calendar':
       return (
         <Suspense fallback={room('h-96 w-full')}>
-          <RemoteCalendar session={session} id={id} props={node.props} events={node.events} filled={filled} />
+          <RemoteCalendar session={session} id={id} props={node.props} events={node.events} filled={filled} card={node.children.length > 0 ? children : null} />
         </Suspense>
       )
     case 'Graph':

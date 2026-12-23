@@ -66,6 +66,8 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.calendar.clocksForward': 'Die Uhren werden vorgestellt',
   'plugin.calendar.clocksBack': 'Die Uhren werden zurückgestellt',
   'plugin.calendar.shortDay': '23 Stunden',
+  'plugin.calendar.earlier': 'Frühere Tage',
+  'plugin.calendar.later': 'Spätere Tage',
   'plugin.calendar.longDay': '25 Stunden',
   'plugin.value.copy': '{value} kopieren',
   'plugin.value.copied': 'Kopiert',

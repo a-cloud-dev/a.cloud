@@ -1,13 +1,17 @@
+import { useState, type ReactNode } from 'react'
 import * as v from 'valibot'
 import { contract, type PropsOf } from '@a-cloud/ui/contract'
 import { useLocale, useT } from '@/i18n'
+import { focusEntry } from '@/ui/hooks/beside'
+import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/shadcn/utils'
-import { ScheduleGrid, type ScheduleEntry, type ScheduleSpan } from '@/ui/ScheduleGrid'
+import { later } from '@/ui/timers'
+import { ScheduleGrid, type ScheduleAnchor, type ScheduleEntry, type ScheduleSpan } from '@/ui/ScheduleGrid'
 import { useDraft } from './draft.ts'
 import type { Session } from './session.ts'
 import { useMoves } from './useMoves.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'Calendar'>; events: readonly string[]; filled: boolean }
+type Props = { session: Session; id: number; props: PropsOf<'Calendar'>; events: readonly string[]; filled: boolean; card: ReactNode }
 
 type Entry = PropsOf<'Calendar'>['entries'][number]
 
@@ -40,14 +44,25 @@ function useLabels() {
     clocksBack: t('plugin.calendar.clocksBack'),
     shortDay: t('plugin.calendar.shortDay'),
     longDay: t('plugin.calendar.longDay'),
+    earlier: t('plugin.calendar.earlier'),
+    later: t('plugin.calendar.later'),
   }
 }
 
-export default function RemoteCalendar({ session, id, props, events, filled }: Props) {
+export default function RemoteCalendar({ session, id, props, events, filled, card }: Props) {
   const locale = useLocale()
   const labels = useLabels()
   const listens = (name: string) => events.includes(name)
-  const [date, setDate] = useDraft(session, id, props.date, listens('date'), 'date')
+  const [asked, ask] = useDraft(session, id, props.date, listens('date'), 'date')
+  const [stepped, setStepped] = useState<string | null>(null)
+  const [opened, setOpened] = useState<{ at: ScheduleAnchor; entry?: string } | null>(null)
+  const date = listens('date') ? asked : (stepped ?? props.date)
+  const putAway = () => {
+    const back = opened?.entry
+    if (back) later(() => focusEntry(back), 0)
+    setOpened(null)
+    if (listens('close')) session.emit(id, 'close', null)
+  }
   const [selected, select] = useDraft(session, id, props.selected ?? null, listens('select'), 'select')
   const order = () => {
     const held = session.node(id)
@@ -79,13 +94,32 @@ export default function RemoteCalendar({ session, id, props, events, filled }: P
         workHours={props.workHours ? { startMinute: props.workHours.from, endMinute: props.workHours.to, weekdays: props.workHours.weekdays } : undefined}
         weekNumbers={props.weekNumbers}
         onSelect={select}
-        onOpen={listens('open') ? (entry) => void session.emit(id, 'open', entry) : undefined}
-        onCreate={listens('create') ? (span) => void session.emit(id, 'create', span) : undefined}
+        onOpen={
+          listens('open')
+            ? (entry, at) => {
+                setOpened({ at, entry })
+                session.emit(id, 'open', entry)
+              }
+            : undefined
+        }
+        onCreate={
+          listens('create')
+            ? (span, at) => {
+                setOpened({ at })
+                session.emit(id, 'create', span)
+              }
+            : undefined
+        }
         onChange={listens('change') ? (entry, span, change) => move({ id: entry, ...span, ...change }, 'change') : undefined}
         onDelete={listens('delete') ? (entry) => void session.emit(id, 'delete', entry) : undefined}
-        onDate={setDate}
+        onDate={listens('date') ? ask : setStepped}
         onOpenDay={listens('day') ? (day) => void session.emit(id, 'day', day) : undefined}
       />
+      {card ? (
+        <Popover target={opened?.at ?? null} side={opened?.at.side} label={props.label} size="panel" padding="roomy" onOpenChange={(open) => (open ? undefined : putAway())}>
+          {card}
+        </Popover>
+      ) : null}
     </section>
   )
 }

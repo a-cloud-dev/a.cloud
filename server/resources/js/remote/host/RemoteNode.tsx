@@ -225,7 +225,11 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
     case 'Calendar':
     case 'Graph':
     case 'Timeline':
-      return <RemoteDrawing session={session} id={id} node={node} />
+      return (
+        <RemoteDrawing session={session} id={id} node={node}>
+          {children}
+        </RemoteDrawing>
+      )
     case 'MailBody':
       return (
         <Suspense fallback={<div className="h-40 w-full" />}>
