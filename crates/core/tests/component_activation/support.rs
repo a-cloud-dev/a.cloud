@@ -96,6 +96,7 @@ pub async fn empty_world(base: &PgPool) -> TestResult<World> {
         database_url: format!("{server}/{name}"),
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await?;
     Ok(World {

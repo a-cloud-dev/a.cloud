@@ -8,6 +8,10 @@ use crate::kit::*;
 
 const ACTION: &str = "files.node.update";
 const HEARD_WITHIN: Duration = Duration::from_millis(500);
+const CUT: &str = "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
+    WHERE datname = current_database() AND query ILIKE 'LISTEN%acloud_plugin_rights%'";
+const DENY: &str = "INSERT INTO iam_rules (name, effect, actions, created_at, updated_at)
+    VALUES ('unheard', 'deny', ARRAY[$1], 0, 0)";
 
 async fn may(cloud: &Cloud, user: i64, node: i64) -> bool {
     let resource = Resource {
@@ -38,4 +42,32 @@ async fn a_rule_changed_on_one_node_counts_on_the_other_at_once(db: PgPool) {
     deleted.expect("delete");
     tokio::time::sleep(HEARD_WITHIN).await;
     assert!(may(&other, ann, note).await);
+}
+
+#[sqlx::test]
+async fn a_node_that_lost_its_notices_forgets_the_rules_it_kept(db: PgPool) {
+    let w = world(db.clone());
+    let data = tempfile::tempdir().expect("tempdir");
+    let other = Cloud::with_pool(db.clone(), data.path()).expect("second node");
+    let ann = user(&w, "ann").await;
+    let ann_root = root_id(&w, ann).await;
+    let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;
+    tokio::time::sleep(HEARD_WITHIN).await;
+    assert!(may(&other, ann, note).await);
+
+    let mut unheard = db.begin().await.expect("begin");
+    let cut: i64 = sqlx::query_scalar(CUT)
+        .fetch_one(&mut *unheard)
+        .await
+        .expect("cut");
+    sqlx::query(DENY)
+        .bind(ACTION)
+        .execute(&mut *unheard)
+        .await
+        .expect("deny");
+    unheard.commit().await.expect("commit");
+    tokio::time::sleep(HEARD_WITHIN).await;
+
+    assert!(cut >= 2);
+    assert!(!may(&other, ann, note).await);
 }

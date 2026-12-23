@@ -5,7 +5,9 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_plugins::RegistryClient;
+use laravel::config::database::Source;
 use laravel::container::Registrar;
+use laravel::db::DatabaseManager;
 
 use super::extract::Extract;
 use super::{Accounts, Avatars, Thumbnails};
@@ -14,6 +16,8 @@ use acloud_mail::submission::Submission;
 use crate::config::{CloudConfig, ClusterConfig, MailConfig};
 use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
+
+pub const OWNER_CONNECTION: &str = "owner";
 
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
@@ -74,12 +78,19 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
         database_url: config.database_url.clone(),
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
+        app_key: app
+            .config()
+            .app
+            .key
+            .clone()
+            .ok_or_else(|| laravel::Error::msg("APP_KEY is missing"))?,
     };
     let remote_blobs: Option<Arc<dyn RemoteBlobStore>> = match cluster.s3_config() {
         Some(s3) => Some(Arc::new(super::s3::S3BlobStore::new(s3)?)),
         None => None,
     };
     let mut cloud = open_with(core, remote_blobs, cluster.event_bus_url.clone()).await?;
+    use_server_login(app, &cloud).await?;
     cloud.search.set_extractor(Arc::new(Extract));
     let remote = embedder(
         &cloud,
@@ -91,6 +102,22 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     cloud.transfers =
         Transfers::limited(config.transfers_per_account, config.transfers_per_address);
     Ok(cloud)
+}
+
+async fn use_server_login(
+    app: &laravel::container::Container,
+    cloud: &Cloud,
+) -> laravel::Result<()> {
+    let databases = app.resolve::<DatabaseManager>().await?;
+    let default = databases.default_connection_name();
+    let owner = databases.configuration(&default)?;
+    if let Some(url) = cloud.server_database_url() {
+        let mut server = owner.clone();
+        server.source = Source::Url(url);
+        databases.add_connection(default, server);
+    }
+    databases.add_connection(OWNER_CONNECTION, owner);
+    Ok(())
 }
 
 fn embedder(cloud: &Cloud, url: Option<String>, key: Option<String>) -> Arc<HttpEmbedder> {

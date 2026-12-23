@@ -290,6 +290,7 @@ async fn a_backup_and_restore_carries_every_chat_table(db: PgPool) {
         database_url: scratch.url.clone(),
         data: data.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();

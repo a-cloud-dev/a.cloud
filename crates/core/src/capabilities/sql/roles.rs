@@ -122,7 +122,7 @@ pub(super) async fn find_store(
 
 impl SqlHost {
     pub(super) async fn ensure_store(&self, plugin: &str) -> CapabilityResult<Store> {
-        let mut tx = self.inner.admin.begin().await?;
+        let mut tx = self.inner.owner.begin().await?;
         lock_plugin(&mut tx, plugin).await?;
         let authority: Option<String> = sqlx::query_scalar(
             "SELECT authority FROM plugin_component_publishers WHERE plugin_id = $1",
@@ -155,7 +155,7 @@ impl SqlHost {
         plugin: &str,
         tenant: &str,
     ) -> CapabilityResult<(String, String)> {
-        let mut tx = self.inner.admin.begin().await?;
+        let mut tx = self.inner.owner.begin().await?;
         lock_plugin(&mut tx, plugin).await?;
         let store = find_store(&mut tx, plugin)
             .await?

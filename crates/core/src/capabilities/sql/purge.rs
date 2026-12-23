@@ -43,7 +43,7 @@ async fn forget_services(tx: &mut PgConnection, plugin: &str) -> Result<(), sqlx
 impl SqlHost {
     pub async fn purge(&self, plugin: &str, operator: i64) -> CapabilityResult<()> {
         self.forget(plugin).await;
-        let mut tx = self.inner.admin.begin().await?;
+        let mut tx = self.inner.owner.begin().await?;
         let is_operator: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND is_admin AND NOT is_disabled)",
         )

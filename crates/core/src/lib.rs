@@ -35,6 +35,7 @@ pub mod properties;
 pub mod search;
 pub mod secret;
 pub mod security_overview;
+mod server_login;
 pub mod settings;
 pub mod shares;
 pub mod storage_summary;
@@ -56,6 +57,8 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
 pub use error::{Error, Result};
+pub use server_login::ServerLogin;
+
 pub use events::{
     CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
 };
@@ -83,6 +86,12 @@ use uploads::Uploads;
 use users::Users;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
+const OWNER_CONNECTIONS: u32 = 4;
+const NO_SERVER_LOGIN: &str = "DATABASE_URL has no right to create logins: \
+    the server uses it for everything, also where a weaker login would do";
+const OWNER_IDLE: Duration = Duration::from_secs(60);
+const SESSION_LIMITS: &str = "SELECT set_config('statement_timeout', '30s', false),
+    set_config('lock_timeout', '15s', false)";
 
 #[derive(Clone)]
 pub struct Cloud {
@@ -118,13 +127,16 @@ pub struct Cloud {
     pub uploads: Uploads,
     pub users: Users,
     pub db: PgPool,
+    pub owner: PgPool,
+    server_login: Option<ServerLogin>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct CloudConfig {
     pub database_url: String,
     pub data: PathBuf,
     pub max_connections: u32,
+    pub app_key: String,
 }
 
 impl Cloud {
@@ -137,26 +149,43 @@ impl Cloud {
         remote_blobs: Option<Arc<dyn RemoteBlobStore>>,
         event_bus_url: Option<&str>,
     ) -> Result<Self> {
+        let login = ServerLogin::derive(&config.database_url, &config.app_key)?;
         let mut migrating = PgConnection::connect(&config.database_url).await?;
         sqlx::migrate!().run(&mut migrating).await?;
+        let login = login.admit(&mut migrating).await?.then_some(login);
+        if login.is_none() {
+            tracing::warn!(NO_SERVER_LOGIN);
+        }
         migrating.close().await?;
-        let db = PgPoolOptions::new()
-            .max_connections(config.max_connections)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
-            .after_connect(|connection, _| {
-                Box::pin(async move {
-                    sqlx::query("SELECT set_config('statement_timeout', '30s', false), set_config('lock_timeout', '15s', false)")
-                        .execute(connection)
-                        .await?;
-                    Ok(())
-                })
+        let db = pool(config.max_connections)
+            .connect_with(match &login {
+                Some(login) => login.options(),
+                None => config.database_url.parse()?,
             })
-            .connect(&config.database_url)
             .await?;
-        let cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
+        let owner = pool(OWNER_CONNECTIONS)
+            .idle_timeout(OWNER_IDLE)
+            .connect_lazy(&config.database_url)?;
+        let mut cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
+        cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
+        cloud.owner = owner;
+        cloud.server_login = login;
         security_overview::load_password_policy(&cloud.settings).await?;
         cloud.access.spawn_invalidation_listener();
         Ok(cloud)
+    }
+
+    pub async fn admit_server(&self) -> Result<()> {
+        let Some(login) = &self.server_login else {
+            return Ok(());
+        };
+        let mut owner = self.owner.acquire().await?;
+        login.admit(&mut owner).await?;
+        Ok(())
+    }
+
+    pub fn server_database_url(&self) -> Option<String> {
+        self.server_login.as_ref().map(ServerLogin::url)
     }
 
     pub fn with_pool(db: PgPool, data: &Path) -> Result<Self> {
@@ -199,6 +228,18 @@ impl Cloud {
             data,
         )
     }
+}
+
+fn pool(max_connections: u32) -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(max_connections)
+        .acquire_timeout(ACQUIRE_TIMEOUT)
+        .after_connect(|connection, _| {
+            Box::pin(async move {
+                sqlx::query(SESSION_LIMITS).execute(connection).await?;
+                Ok(())
+            })
+        })
 }
 
 struct CoreBase {
@@ -258,6 +299,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         uploads: Uploads::open(data.join("uploads"), blobs)?,
         files,
         users,
+        owner: db.clone(),
+        server_login: None,
         db,
     })
 }

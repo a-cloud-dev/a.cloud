@@ -22,6 +22,7 @@ async fn empty_instance() -> (Cloud, tempfile::TempDir) {
         database_url,
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();

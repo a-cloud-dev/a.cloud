@@ -21,6 +21,4 @@ At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else th
 
 ## Connections per app process
 
-Each app process opens up to `DB_MAX_CONNECTIONS` connections for requests, plus one more that every event-bus subscriber of the process shares (`LISTEN`/`NOTIFY`, fan-out in the process). With NATS as the event bus, that extra connection does not exist. Set `PG_MAX_CONNECTIONS` to at least `processes * (DB_MAX_CONNECTIONS + 1)`, plus headroom for migrations, backups and `psql`.
-
-Inside `DB_MAX_CONNECTIONS`, three other listeners each hold one connection for the life of the process when their feature is in use: sign-in invalidation, Matrix sync and IMAP.
+How many connections one process opens, and what `PG_MAX_CONNECTIONS` has to be, is in `services.md`.

@@ -119,6 +119,7 @@ pub async fn open_cloud() -> (Cloud, TestDatabase, tempfile::TempDir) {
         database_url: database.url.clone(),
         data: dir.path().to_path_buf(),
         max_connections: 5,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
@@ -266,7 +267,7 @@ impl Env {
         let bob = user(&cloud, "bob", "Bob", false).await;
         let artifacts = [install(&cloud, NOTES).await, install(&cloud, OTHER).await];
         let generation = activate(&cloud, &artifacts).await;
-        let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
+        let sql = SqlHost::new(&cloud, Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())

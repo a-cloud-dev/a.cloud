@@ -28,6 +28,7 @@ pub async fn isolated_cloud(config: &app::config::CloudConfig) -> laravel::Resul
         database_url: url,
         data: config.data_dir.clone(),
         max_connections: config.db_max_connections,
+        app_key: laravel::str::random(16),
     })
     .await?;
     cloud.home = cloud.home.with_patience(HOME_PATIENCE);

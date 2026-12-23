@@ -75,6 +75,19 @@ How to use it:
 
 Migrations of a plugin may create and alter tables and indexes and change rows. Every table needs `tenant`, every unique key and foreign key includes it. Sequences come from identity columns. Functions, types, views, triggers, rules and own policies are refused.
 
+### The login of the server
+
+`ServerLogin` (`crates/core/src/server_login.rs`) derives a role name from the database and a password from `APP_KEY`. Every start gives that role the rights on rows of the schemas `public` and `laravel` and on `acloud_plugin_host.put`, nothing else.
+
+| Login | Used for |
+| --- | --- |
+| `Cloud::db` and the default connection of the framework | Every request, job and listener |
+| `Cloud::owner` and the connection `owner` of the framework | Migrations, creating and removing the store of a plugin, backup and restore |
+
+The server's own login cannot read a table of a plugin, take over a role, create or change tables, or switch off triggers. It protects against a wrong or injected statement, not against somebody who controls the process, because `DATABASE_URL` and `APP_KEY` are in its memory.
+
+If the login in `DATABASE_URL` may not create logins, the server uses it for everything and says so once at the start. Such a login cannot create the store of a plugin either.
+
 Not covered:
 
 - With the parser switched off a login role can still send `NOTIFY`, change its own password and session limits, and read catalog metadata including the names of other schemas. It cannot read their rows.

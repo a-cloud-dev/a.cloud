@@ -123,7 +123,7 @@ async fn an_abandoned_migration_leaves_no_login_behind() {
 async fn recovery_closes_a_migrator_login_left_by_a_crash() {
     let env = Env::migrated().await;
     let role = store::migrator_role(&env.cloud.db, NOTES).await.unwrap();
-    store::allow_login(&env.cloud.db, &role).await.unwrap();
+    store::allow_login(&env.cloud.owner, &role).await.unwrap();
 
     env.sql.recover().await.unwrap();
 

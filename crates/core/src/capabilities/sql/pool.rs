@@ -26,7 +26,7 @@ impl SqlHost {
     pub(super) async fn schema_of(&self, plugin: &str) -> CapabilityResult<String> {
         let found: Option<(String, bool)> = sqlx::query_as(STORE)
             .bind(plugin)
-            .fetch_optional(&self.inner.admin)
+            .fetch_optional(&self.inner.db)
             .await?;
         match found {
             Some((schema, true)) => Ok(schema),
@@ -62,7 +62,7 @@ impl SqlHost {
             return Ok(login.clone());
         }
         let (role, password) = self.ensure_login(plugin, tenant).await?;
-        let options = PgConnectOptions::clone(&self.inner.admin.connect_options())
+        let options = PgConnectOptions::clone(&self.inner.db.connect_options())
             .username(&role)
             .password(&password);
         let (bounded, options) = self.bounded(options)?;
@@ -147,7 +147,7 @@ impl SqlHost {
             None => {
                 let bytes: i64 = sqlx::query_scalar(SIZE)
                     .bind(plugin)
-                    .fetch_one(&self.inner.admin)
+                    .fetch_one(&self.inner.db)
                     .await?;
                 locked(&self.inner.sizes).insert(plugin.to_owned(), (Instant::now(), bytes));
                 bytes

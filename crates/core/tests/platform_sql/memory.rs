@@ -76,17 +76,17 @@ fn statements() -> Vec<String> {
     ]
 }
 
-async fn host(db: &sqlx::PgPool) -> SqlHost {
+pub(crate) async fn host(cloud: &Cloud) -> SqlHost {
     for statement in [
         "INSERT INTO plugins (id, version, runtime, manifest_json, enabled, status,
          installed_at, updated_at) VALUES ('notes', '1', 'component', '{}', false, 'disabled', 0, 0)",
         "INSERT INTO plugin_component_authorities (id, trusted) VALUES ('a', true)",
         "INSERT INTO plugin_component_publishers (plugin_id, authority) VALUES ('notes', 'a')",
     ] {
-        sqlx::query(statement).execute(db).await.unwrap();
+        sqlx::query(statement).execute(&cloud.db).await.unwrap();
     }
     let host = SqlHost::new(
-        db.clone(),
+        cloud,
         Arc::new(PlainVault),
         SqlLimits {
             temp_file_kib: 4 * 1024 * 1024,
@@ -103,7 +103,7 @@ async fn host(db: &sqlx::PgPool) -> SqlHost {
     host
 }
 
-async fn drop_roles(db: &sqlx::PgPool) -> Vec<String> {
+pub(crate) async fn roles_of(db: &sqlx::PgPool) -> Vec<String> {
     sqlx::query_scalar(
         "SELECT role_name FROM plugin_sql_logins UNION ALL SELECT migrator_role
          FROM plugin_sql_schemas UNION ALL SELECT owner_role FROM plugin_sql_schemas",
@@ -115,16 +115,27 @@ async fn drop_roles(db: &sqlx::PgPool) -> Vec<String> {
 
 type Outcome = (Result<usize, CapabilityError>, u64);
 
-async fn measure(host: &SqlHost) -> (Vec<Outcome>, Result<(), CapabilityError>) {
-    let invocation = Invocation {
+pub(crate) fn invocation() -> Invocation {
+    Invocation {
         scope: "workspace".into(),
         generation: 1,
         tenant: "main".into(),
         plugin: "notes".into(),
         digest: String::new(),
         principal: Principal::User(1),
-    };
-    let mut session = host.session(&invocation);
+    }
+}
+
+pub(crate) async fn write_note(host: &SqlHost) {
+    let mut session = host.session(&invocation());
+    session
+        .query("INSERT INTO notes (title) VALUES ('kept')", &[])
+        .await
+        .unwrap();
+}
+
+async fn measure(host: &SqlHost) -> (Vec<Outcome>, Result<(), CapabilityError>) {
+    let mut session = host.session(&invocation());
     let mut outcomes = Vec::new();
     for statement in statements() {
         let (outcome, grown) = growth_during(session.query(&statement, &[])).await;
@@ -164,12 +175,13 @@ async fn a_huge_value_is_refused_before_this_process_holds_it() {
         database_url: database.url.clone(),
         data: dir.path().to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
-    let host = host(&cloud.db).await;
+    let host = host(&cloud).await;
     let (outcomes, left) = measure(&host).await;
-    let roles = drop_roles(&cloud.db).await;
+    let roles = roles_of(&cloud.db).await;
     cloud.db.close().await;
     drop(database);
     let mut admin = <sqlx::PgConnection as sqlx::Connection>::connect(&base)

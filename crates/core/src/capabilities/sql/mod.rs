@@ -26,6 +26,8 @@ use std::time::{Duration, Instant};
 use sqlx::PgPool;
 use tokio::sync::Semaphore;
 
+use crate::Cloud;
+
 #[derive(Debug, thiserror::Error)]
 #[error("the stored secret cannot be sealed or opened")]
 pub struct VaultError;
@@ -75,7 +77,8 @@ impl Default for SqlLimits {
 }
 
 struct Inner {
-    admin: PgPool,
+    db: PgPool,
+    owner: PgPool,
     vault: Arc<dyn SecretVault>,
     limits: SqlLimits,
     pools: Mutex<HashMap<(String, String), Login>>,
@@ -105,11 +108,12 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl SqlHost {
-    pub fn new(admin: PgPool, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
+    pub fn new(cloud: &Cloud, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
         Self {
             inner: Arc::new(Inner {
                 active: Arc::new(Semaphore::new(limits.max_active)),
-                admin,
+                db: cloud.db.clone(),
+                owner: cloud.owner.clone(),
                 vault,
                 limits,
                 pools: Mutex::default(),

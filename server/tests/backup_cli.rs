@@ -35,6 +35,7 @@ async fn open(database: &str, data: &Path) -> Cloud {
         database_url: database.to_owned(),
         data: data.to_path_buf(),
         max_connections: 4,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .expect("open the cloud")

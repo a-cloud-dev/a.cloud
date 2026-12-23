@@ -57,11 +57,7 @@ impl Services {
             .with_vault(Arc::new(AppKeyVault))
             .with_files(cloud.files.clone())
             .with_preview_painter(Arc::new(ChildPainter::default()));
-        let sql = SqlHost::new(
-            cloud.db.clone(),
-            Arc::new(AppKeyVault),
-            SqlLimits::default(),
-        );
+        let sql = SqlHost::new(cloud, Arc::new(AppKeyVault), SqlLimits::default());
         sql.recover().await.map_err(|error| error.to_string())?;
         let platform =
             Platform::new(capabilities.clone(), sql.clone()).map_err(|error| error.to_string())?;

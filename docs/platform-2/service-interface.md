@@ -34,14 +34,11 @@ pub struct Scanner {
 pub const AMOUNT_CHANGED: Event<Item>;
 
 fn change(code: String, by: i64) -> Result<Item> {
-    let item = acloud::db::statement(
-        r#"UPDATE "item" SET "amount" = "amount" + $1 WHERE "code" = $2
-           RETURNING "id", "code", "title", "shelf", "amount", "reorder_at""#,
-    )
-    .bind(by)
-    .bind(code)
-    .one::<Item>()?
-    .ok_or_else(|| Error::invalid("no item has this code"))?;
+    let item = Item::query()
+        .filter(Item::CODE.eq(code))
+        .change(Item::AMOUNT.plus(by))?
+        .pop()
+        .ok_or_else(|| Error::invalid("no item has this code"))?;
     AMOUNT_CHANGED.publish(&item)?;
     if item.amount <= item.reorder_at {
         scanners::tell(&item.shelf, format!("order {}", item.title))?;
@@ -258,7 +255,7 @@ Two consequences for apps: calls to mail count against 256 calls to plugins per 
 ## Order
 
 1. Manifest, consent, admission, audit, typed failures.
-2. The server's own database role: it has no rights on the schemas of plugins. Only installing, migrating and backup use the strong role.
+2. The server's own database role: it has no rights on the schemas of plugins. Only installing, migrating and backup use the strong role (**exists**, `capabilities.md`).
 3. Measurement and the two trials for mail.
 4. The permanent part with ports and `sign_in`; offered blobs; the example field.
 5. Mail, then chat, calendar, contacts. Each step deletes the old way in the same commit.

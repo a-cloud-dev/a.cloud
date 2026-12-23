@@ -83,6 +83,7 @@ async fn open(dir: &std::path::Path) -> (TestDatabase, Cloud) {
         database_url: database.url.clone(),
         data: dir.to_path_buf(),
         max_connections: 5,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap();
@@ -148,9 +149,9 @@ async fn a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy() 
         .unwrap();
     let submission = Submission::new(cloud.clone(), "example.test", Arc::new(|_| None), 10, 10);
 
-    refuse_outbox_finish(&cloud.db).await.unwrap();
+    refuse_outbox_finish(&cloud.owner).await.unwrap();
     assert!(submission.send_due().await.is_err());
-    restart_after_refused_finish(&cloud.db).await.unwrap();
+    restart_after_refused_finish(&cloud.owner).await.unwrap();
     assert_eq!(submission.send_due().await.unwrap(), 1);
 
     assert_eq!(cloud.mail.claim_due(10).await.unwrap().len(), 1);

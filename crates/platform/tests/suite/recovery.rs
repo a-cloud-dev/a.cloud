@@ -30,7 +30,7 @@ async fn a_restore_brings_back_plugin_stores_and_their_walls() {
 
     let (cloud, database, _data) = open_cloud().await;
     cloud.backups.restore(dir.path(), KEY).await.unwrap();
-    let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), SqlLimits::default());
+    let sql = SqlHost::new(&cloud, Arc::new(TestVault), SqlLimits::default());
     let mut titles = Vec::new();
     for tenant in ["main", "beta"] {
         let mut session = sql.session(&Invocation {

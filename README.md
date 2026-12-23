@@ -53,13 +53,15 @@ The server listens on `0.0.0.0:8080` inside the container and is published on `1
 
 To check the installation from the outside: `cargo xtask smoke http://localhost:8080` (needs a Rust toolchain) signs in, uploads, downloads, shares and connects a client the way the Nextcloud app does.
 
-Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `DB_MAX_CONNECTIONS`. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR`:
+Settings the server reads: `DATABASE_URL`, `DATA_DIR`, `APP_URL`, `APP_KEY`, `TRUSTED_PROXIES`, `PRODUCT_NAME`, `DB_MAX_CONNECTIONS`. Sessions and the cache live in PostgreSQL, so several replicas can share one database. Replicas also need the same `DATA_DIR` and the same `APP_KEY`.
+
+The server uses the login in `DATABASE_URL` to install, migrate, back up and restore. For everything else it creates a second login that may only read and change rows of its own tables and cannot reach the tables of plugins. Its password comes from `APP_KEY`, so there is nothing to set. This needs a database superuser, as in `compose.yml`. With a plain login the server starts, says once that the second login is missing, and plugins cannot store data.
 
 ```sh
 docker compose -f deploy/compose.yml -f deploy/compose.traefik.yml up -d --scale acloud=3
 ```
 
-With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Keep `replicas * DB_MAX_CONNECTIONS` below PostgreSQL's `max_connections` (100 in `compose.yml`).
+With the default named volume that works on one host. Across hosts, mount a shared file system at `/data`. Three replicas need more database connections than the 100 of `compose.yml`: `docs/services.md` has the numbers.
 
 </details>
 

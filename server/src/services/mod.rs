@@ -15,6 +15,6 @@ pub mod worker;
 
 pub use accounts::Accounts;
 pub use avatars::Avatars;
-pub use cloud::{open, register};
+pub use cloud::{OWNER_CONNECTION, open, register};
 pub(crate) use preview_painter::ChildPainter;
 pub use thumbnails::{ThumbnailError, Thumbnails};

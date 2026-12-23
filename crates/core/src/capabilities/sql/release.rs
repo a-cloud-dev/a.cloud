@@ -27,7 +27,7 @@ impl SqlHost {
         )
         .bind(plugin)
         .bind(digest)
-        .fetch_all(&self.inner.admin)
+        .fetch_all(&self.inner.db)
         .await?;
         let (manifest, has_store): (Value, bool) = sqlx::query_as(
             "SELECT a.manifest_json,
@@ -36,7 +36,7 @@ impl SqlHost {
         )
         .bind(plugin)
         .bind(digest)
-        .fetch_one(&self.inner.admin)
+        .fetch_one(&self.inner.db)
         .await?;
         let needs_store = declares_sql(&manifest) || !rows.is_empty();
         let migrations = rows
@@ -61,7 +61,7 @@ impl SqlHost {
         if !release.has_store {
             return Ok(release.migrations);
         }
-        let mut connection = self.inner.admin.acquire().await?;
+        let mut connection = self.inner.db.acquire().await?;
         let waiting = pending(&mut connection, plugin, &release.migrations).await?;
         Ok(waiting.into_iter().cloned().collect())
     }
@@ -76,7 +76,7 @@ impl SqlHost {
             "SELECT EXISTS (SELECT 1 FROM plugin_sql_schemas WHERE plugin_id = $1)",
         )
         .bind(plugin)
-        .fetch_one(&self.inner.admin)
+        .fetch_one(&self.inner.db)
         .await?;
         if !has_store && !declares_sql(manifest) && migrations.is_empty() {
             return Ok(());

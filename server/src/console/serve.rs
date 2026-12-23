@@ -7,6 +7,7 @@ use tokio::net::TcpListener;
 
 use crate::config::set_runtime_override;
 use crate::http::server::{self, ServeOptions};
+use crate::services::OWNER_CONNECTION;
 
 #[derive(clap::Parser)]
 #[command(
@@ -62,7 +63,13 @@ pub(super) async fn migrate(
         .jobs
         .exclusive(Job::Migrations, true, async || {
             Ok(app
-                .command_args(["migrate", "--force", "--no-interaction"])
+                .command_args([
+                    "migrate",
+                    "--force",
+                    "--no-interaction",
+                    "--database",
+                    OWNER_CONNECTION,
+                ])
                 .await)
         })
         .await?;
@@ -71,9 +78,11 @@ pub(super) async fn migrate(
     };
     if result.exit_code() != 0 {
         console.error(result.error_output());
+        return Ok(result.exit_code());
     }
+    cloud.admit_server().await?;
 
-    Ok(result.exit_code())
+    Ok(0)
 }
 
 async fn termination() {

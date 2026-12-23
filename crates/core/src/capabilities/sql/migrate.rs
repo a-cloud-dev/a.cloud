@@ -241,7 +241,7 @@ impl SqlHost {
         floor: i64,
     ) -> CapabilityResult<()> {
         let store = self.ensure_store(plugin).await?;
-        let mut lock = self.inner.admin.acquire().await?.detach();
+        let mut lock = self.inner.owner.acquire().await?.detach();
         sqlx::query("SELECT pg_advisory_lock($1, hashtext($2))")
             .bind(PLUGIN_LOCK + 1)
             .bind(plugin)
@@ -252,14 +252,14 @@ impl SqlHost {
             return Ok(lock.close().await?);
         }
         let secret = password();
-        set_login(&self.inner.admin, &store.migrator_role, Some(&secret)).await?;
+        set_login(&self.inner.owner, &store.migrator_role, Some(&secret)).await?;
         let change = Change {
             plugin,
             waiting: &waiting,
             floor,
         };
         let outcome = self.migrate_as(&store, &secret, &change).await;
-        let closed = set_login(&self.inner.admin, &store.migrator_role, None).await;
+        let closed = set_login(&self.inner.owner, &store.migrator_role, None).await;
         self.forget(plugin).await;
         lock.close().await?;
         outcome?;
@@ -273,7 +273,7 @@ impl SqlHost {
         change: &Change<'_>,
     ) -> CapabilityResult<()> {
         let plugin = change.plugin;
-        let mut logins_held = self.inner.admin.begin().await?;
+        let mut logins_held = self.inner.owner.begin().await?;
         lock_plugin(&mut logins_held, plugin).await?;
         let logins: Vec<String> =
             sqlx::query_scalar("SELECT role_name FROM plugin_sql_logins WHERE plugin_id = $1")
@@ -311,7 +311,7 @@ impl SqlHost {
     }
 
     fn migrator(&self, store: &Store, secret: &str) -> PgConnectOptions {
-        as_migrator(&self.inner.admin, store, secret)
+        as_migrator(&self.inner.owner, store, secret)
     }
 
     pub async fn recover(&self) -> CapabilityResult<()> {
@@ -319,17 +319,17 @@ impl SqlHost {
             "SELECT s.plugin_id, s.migrator_role FROM plugin_sql_schemas s
              JOIN pg_roles r ON r.rolname = s.migrator_role WHERE r.rolcanlogin",
         )
-        .fetch_all(&self.inner.admin)
+        .fetch_all(&self.inner.owner)
         .await?;
         for (plugin, migrator) in stores {
-            let mut lock = self.inner.admin.acquire().await?.detach();
+            let mut lock = self.inner.owner.acquire().await?.detach();
             let is_idle: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock($1, hashtext($2))")
                 .bind(PLUGIN_LOCK + 1)
                 .bind(&plugin)
                 .fetch_one(&mut lock)
                 .await?;
             if is_idle {
-                set_login(&self.inner.admin, &migrator, None).await?;
+                set_login(&self.inner.owner, &migrator, None).await?;
             }
             lock.close().await?;
         }

@@ -31,6 +31,7 @@ pub async fn open_cloud(url: &str, data: &std::path::Path) -> Cloud {
         database_url: url.to_owned(),
         data: data.to_path_buf(),
         max_connections: 8,
+        app_key: "a key only of the tests".to_owned(),
     })
     .await
     .unwrap()
