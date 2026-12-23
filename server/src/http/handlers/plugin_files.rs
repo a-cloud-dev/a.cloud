@@ -16,12 +16,13 @@ use serde::Serialize;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::file_content::client_of;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
+use crate::http::handlers::plugin_drive;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Flight};
 use crate::support::Account;
 use crate::support::content::{self, Stored};
-use crate::support::plugin_page::{Presentation, ShownFile};
+use crate::support::plugin_page::{Presentation, ShownFile, Source};
 
 pub const MAX_FILES_PER_VISIT: usize = 20;
 const LINK_MINUTES: i32 = 60;
@@ -156,9 +157,21 @@ pub(super) fn links(
                 Presentation::Thumbnail => "thumbnail",
                 Presentation::Download => "download",
             };
-            let parameters = (plugin, &**viewer, presentation, file.blob.as_str());
-            let signed =
-                laravel::url::temporary_signed_route(show, LINK_MINUTES.minutes(), parameters)?;
+            let signed = match &file.source {
+                Source::Blob(blob) => {
+                    let parameters = (plugin, &**viewer, presentation, blob.as_str());
+                    laravel::url::temporary_signed_route(show, LINK_MINUTES.minutes(), parameters)?
+                }
+                Source::File(node) => {
+                    let parameters = (plugin, &**viewer, presentation, *node);
+                    let handler = plugin_drive::show;
+                    laravel::url::temporary_signed_route(
+                        handler,
+                        LINK_MINUTES.minutes(),
+                        parameters,
+                    )?
+                }
+            };
             Ok((file.key.clone(), path_of(&signed)?))
         })
         .collect()
@@ -172,7 +185,7 @@ pub(super) fn path_of(url: &str) -> Result<String> {
     Ok(after_scheme[start..].to_owned())
 }
 
-async fn opened(plugin: &str, caller: &Caller) -> Result<(Inject<Cloud>, Flight)> {
+pub(super) async fn opened(plugin: &str, caller: &Caller) -> Result<(Inject<Cloud>, Flight)> {
     let cloud = laravel::resolve::<Cloud>().await?;
     let runtime = laravel::resolve::<ComponentRuntime>().await?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
@@ -232,6 +245,6 @@ fn refused(error: CapabilityError) -> Failure {
     }
 }
 
-fn missing() -> Failure {
+pub(super) fn missing() -> Failure {
     Failure::from(laravel::abort(404))
 }

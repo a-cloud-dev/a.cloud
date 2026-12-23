@@ -12,7 +12,7 @@ import { useSurfaceLink } from '@/ui/hooks/useSurfaceLink'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
-import type { Session } from './session.ts'
+import { fileAddress, type Session } from './session.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'Surface'> }
 
@@ -29,7 +29,7 @@ function handlers(session: Session, id: number, fail: (reason: string) => void, 
     shortcut: runGlobalKey,
     read: async (name) => {
       const files = current(session, id)?.files ?? {}
-      const url = Object.hasOwn(files, name) ? session.file(files[name] ?? '') : undefined
+      const url = Object.hasOwn(files, name) ? fileAddress(session.pageFiles(), files[name]) : undefined
       if (url === undefined) throw new Error(`the element names no file ${name}`)
       return new Uint8Array(await getBytes(url)).buffer
     },

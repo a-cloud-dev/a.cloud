@@ -8,6 +8,7 @@ import { RowButton } from '../../kit'
 import { cn } from '../../cn'
 import { NameField } from '../../NameField'
 import { useCreated } from '../../hooks/useCreated'
+import { useFocusWhenShown } from '../../hooks/useFocusWhenShown'
 import { setLink } from '../commands/marks'
 import type { TextEngine } from '../engine/TextEngine'
 import { createCompactEngine } from '../engine/compact'
@@ -66,6 +67,7 @@ function Reading({ value, labels, lang, onEdit, readOnly, drawn }: { value: DocN
 
 function Editing({ value, labels, lang, source, onDone, onSave, drawn }: { value: DocNode | null; labels: RichLabels; lang: string; source?: Source; onDone: () => void; onSave: Props['onSave']; drawn: Drawn }) {
   const engine = useCreated(() => createCompactEngine(value, { readOnly: false, label: labels.field, lang, onChange: () => undefined, ...drawnBy(drawn) }))
+  useFocusWhenShown(engine)
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(false)
   const save = async () => {

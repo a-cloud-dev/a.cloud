@@ -2,8 +2,8 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    plugin_api, plugin_choices, plugin_files, plugin_pages, plugin_realm, plugin_surface,
-    plugin_watch,
+    plugin_api, plugin_choices, plugin_drive, plugin_files, plugin_pages, plugin_realm,
+    plugin_surface, plugin_watch,
 };
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
@@ -47,6 +47,12 @@ fn pages(route: &mut Router) {
         .get(
             "/apps/{plugin}/files/{viewer}/{presentation}/{blob}",
             plugin_files::show,
+        )
+        .middleware(ValidateSignature);
+    route
+        .get(
+            "/apps/{plugin}/drive/{viewer}/{presentation}/{node}",
+            plugin_drive::show,
         )
         .middleware(ValidateSignature);
     route

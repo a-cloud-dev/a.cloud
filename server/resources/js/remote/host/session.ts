@@ -8,6 +8,7 @@ import { startRealm, type Listener, type Realm } from '../realm/realm.ts'
 import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS, VISITS_PER_WINDOW } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createUploads } from './uploads.ts'
+import { createMoves } from './moves.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
@@ -41,6 +42,28 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
   let busy = false
+  let running = 0
+  const moves = createMoves({
+    emit: (node, name, detail) => emit(node, name, detail),
+    answered: () => state.ack,
+    running: () => running,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  })
+
+  const emit = (node: number, name: string, detail: Json): number => {
+    sequence += 1
+    post({ t: 'event', i: instance, node, name, detail, seq: sequence })
+    return sequence
+  }
+
+  const answeredBy = (errors: Errors) => {
+    running -= 1
+    moves.failed(errors)
+    set({})
+  }
   const surfaces = createSurfaceRoutes()
 
   const set = (changes: Partial<State>) => {
@@ -55,6 +78,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const stop = () => {
     realm?.destroy()
     realm = null
+    running = 0
+    moves.drop()
     ready = false
     booting = false
     busy = false
@@ -109,11 +134,20 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!recent) return fail('too many visits')
     visits = recent
     const answer = (errors: Errors) => post({ t: 'visited', i: message.i, id: message.id, errors })
-    if (message.background) return void navigate(url, message).then(answer)
+    const tracked = () =>
+      navigate(url, message).then((errors) => {
+        answeredBy(errors)
+        return errors
+      })
+    if (message.background) {
+      running += 1
+      return void tracked().then(answer)
+    }
     if (busy) return answer({ visit: 'busy' })
     busy = true
+    running += 1
     set({ visiting: true })
-    void navigate(url, message).then((errors) => {
+    void tracked().then((errors) => {
       busy = false
       set({ visiting: false })
       answer(errors)
@@ -127,9 +161,11 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!recent) return fail('too many calls')
     calls = recent
     const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
-    void callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } }).then(({ value, errors }) =>
-      post({ t: 'visited', i: message.i, id: message.id, errors, value }),
-    )
+    running += 1
+    void callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } }).then(({ value, errors }) => {
+      post({ t: 'visited', i: message.i, id: message.id, errors, value })
+      answeredBy(errors)
+    })
   }
 
   const stored = () => `plugin:${plugin.id}:${shown?.view ?? ''}`
@@ -193,15 +229,13 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     link: own,
     uploads: createUploads(),
     follow: (href: string) => router.visit(href),
+    pageFiles: () => shown?.files,
     surface: surfaces.attach,
-    file: (key: string): string | undefined => {
-      const url = shown?.files && Object.hasOwn(shown.files, key) ? shown.files[key] : undefined
-      return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
-    },
     sequence: () => sequence,
     mount: (next: Shown) => {
       shown = next
       instance += 1
+      moves.drop()
       surfaces.clear()
       set({ tree: emptyTree, failure: null })
       if (ready) mountRealm()
@@ -209,14 +243,13 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     update: (next: Shown) => {
       if (shown === null || (shown.data === next.data && shown.errors === next.errors && shown.files === next.files)) return
+      const before = targets(shown)
       shown = next
       post({ t: 'update', i: instance, data: next.data, errors: next.errors })
+      if (targets(next) !== before) set({})
     },
-    emit: (node: number, name: string, detail: Json): number => {
-      sequence += 1
-      post({ t: 'event', i: instance, node, name, detail, seq: sequence })
-      return sequence
-    },
+    emit,
+    moves,
     retry: () => {
       stop()
       instance += 1
@@ -226,6 +259,18 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     destroy: stop,
   }
+}
+
+function targets(shown: Shown | null): string {
+  return Object.entries(shown?.files ?? {})
+    .map(([key, url]) => `${key} ${url.split('?')[0]}`)
+    .sort()
+    .join('\n')
+}
+
+export function fileAddress(files: Shown['files'], key: string | undefined): string | undefined {
+  const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
+  return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
 }
 
 export type Session = ReturnType<typeof createSession>

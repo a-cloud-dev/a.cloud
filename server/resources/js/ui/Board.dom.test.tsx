@@ -1,8 +1,8 @@
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { Board } from './Board'
-import type { BoardMove } from './boardMove'
+import { moved, type BoardMove } from './boardMove'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -27,6 +27,15 @@ beforeAll(() => {
   sized('offsetHeight', (element) => (element.dataset.slot === 'board-scroll' ? 600 : 50))
 })
 
+function Kept() {
+  const [shown, setShown] = useState<readonly (typeof cards)[number][]>(cards)
+  const move = (next: BoardMove) => {
+    moves.push(next)
+    setShown((before) => moved(before, next))
+  }
+  return <Board label="Work" help="Help" announce={(card, column, position) => `${card} to ${column} at ${position}`} columns={columns} cards={shown} onMove={move} />
+}
+
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
 
 beforeEach(async () => {
@@ -34,7 +43,7 @@ beforeEach(async () => {
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root.render(<Board label="Work" help="Help" announce={(card, column, position) => `${card} to ${column} at ${position}`} columns={columns} cards={cards} onMove={(move) => moves.push(move)} />))
+  await act(async () => root.render(<Kept />))
   await settle()
 })
 

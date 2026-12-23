@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use acloud_core::capabilities::{CapabilityError, SettingValue};
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
+use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
 use tokio_util::sync::CancellationToken;
 
@@ -43,7 +44,7 @@ impl Flight {
             return Ok(lease);
         }
         let flight = self.clone();
-        tokio::spawn(async move { flight.engine.synchronize().await })
+        task::spawn(async move { flight.engine.synchronize().await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }
@@ -53,7 +54,7 @@ impl Flight {
         switch: Switch,
     ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
         let flight = self.clone();
-        tokio::spawn(async move { flight.engine.switch(switch).await })
+        task::spawn(async move { flight.engine.switch(switch).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }
@@ -63,7 +64,7 @@ impl Flight {
         install: AppInstall,
     ) -> Result<acloud_core::plugins::Generation, RuntimeFailure> {
         let flight = self.clone();
-        tokio::spawn(async move { flight.engine.install_app(install).await })
+        task::spawn(async move { flight.engine.install_app(install).await })
             .await
             .map_err(|_| RuntimeFailure::Stopped)?
     }

@@ -1,4 +1,5 @@
 use self::acloud::platform::{authorization, config, identity, log, sql, transactions};
+use exports::acloud::platform::job_handler;
 use exports::acloud::http::handler::{
     AnswerBody, Content, Guest, Header, Method, Request, Response,
 };
@@ -28,6 +29,15 @@ impl Guest for Notes {
             Ok(body) => response(200, body),
             Err((status, body)) => response(status, body),
         }
+    }
+}
+
+impl job_handler::Guest for Notes {
+    fn handle(run: job_handler::Run) -> Result<(), String> {
+        let title = [sql::Value::Text(run.input)];
+        sql::execute(include_str!("../sql/add.sql"), &title)
+            .map(drop)
+            .map_err(|error| format!("{error:?}"))
     }
 }
 

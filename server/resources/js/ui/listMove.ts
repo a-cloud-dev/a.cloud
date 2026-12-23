@@ -43,3 +43,14 @@ export function withRange(items: readonly string[], selected: readonly string[],
   const kept = selected.filter((each) => !touched.has(each))
   return checked ? [...kept, ...span] : kept
 }
+
+export function movedRows<R>(rows: readonly R[], list: string, moves: readonly ListMove[], itemOf: (row: R) => string | undefined, rowOf: (item: string) => R | undefined): readonly R[] {
+  return moves.reduce((shown, move) => {
+    const moving = new Set(move.items)
+    const rest = shown.filter((row) => !moving.has(itemOf(row) ?? ''))
+    if (move.list !== list) return rest
+    const at = move.before === null ? -1 : rest.findIndex((row) => itemOf(row) === move.before)
+    const added = move.items.flatMap((item) => rowOf(item) ?? [])
+    return at < 0 ? [...rest, ...added] : [...rest.slice(0, at), ...added, ...rest.slice(at)]
+  }, rows)
+}

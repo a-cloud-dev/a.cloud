@@ -15,7 +15,7 @@ const CALLER: &str = "worker-caller";
 const VAULT: &str = "worker-vault";
 const VAULT_INTERFACE: &str = "vendor:worker/vault@1.0.0";
 
-const ONE_JOB: &str = "[[jobs]]\nname = \"run\"\n";
+pub(super) const ONE_JOB: &str = "[[jobs]]\nname = \"run\"\n";
 const HEARS_REMOVALS: &str =
     "[[subscriptions]]\nsource = \"platform\"\nname = \"person.removed\"\n";
 const KEEPS_PAGES: &str = "[capabilities]\nscopes = [\"acloud:platform/identity\", \
@@ -69,7 +69,7 @@ async fn invocation(world: &World, plugin: &str, digest: &str, principal: Princi
     }
 }
 
-async fn enqueue(world: &World, plugin: &str, digest: &str, input: &str, count: usize) {
+pub(super) async fn enqueue(world: &World, plugin: &str, digest: &str, input: &str, count: usize) {
     let cloud = world.app.resolve::<Cloud>().await;
     let capabilities = Capabilities::new(cloud.db.clone());
     let service = Principal::Service(plugin.to_owned());
