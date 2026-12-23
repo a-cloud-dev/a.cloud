@@ -19,6 +19,7 @@ export type DataColumn<R> = {
   end?: boolean
   sort?: { direction: 'asc' | 'desc' | null; toggle: () => void }
   cell: (row: R, pressable: boolean) => ReactNode
+  own?: (row: R) => boolean
 }
 
 type Selection<R> = { selected: readonly string[]; onChange: (ids: string[]) => void; allLabel: string; rowLabel: (row: R) => string }
@@ -79,7 +80,7 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
   const ranged = useRef(false)
   const content = (column: DataColumn<R>, first: boolean) => {
     const drawn = column.cell(row, first && pressable)
-    if (!first || !pressable) return drawn
+    if (!first || !pressable || column.own?.(row)) return drawn
     if (onPress)
       return (
         <button type="button" className={PRESS} onClick={() => onPress(row)}>

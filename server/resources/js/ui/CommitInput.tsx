@@ -40,12 +40,14 @@ type Props = {
   autoFocus?: boolean
   type?: 'text' | 'email' | 'tel' | 'url'
   maxLength?: number
+  align?: 'left' | 'right'
 }
 
-export function CommitInput({ label, value, onCommit, readOnly, disabled, multiline, wrap, placeholder = '\u2014', variant = 'plain', autoFocus, type, maxLength }: Props) {
+export function CommitInput({ label, value, onCommit, readOnly, disabled, multiline, wrap, placeholder = '\u2014', variant = 'plain', autoFocus, type, maxLength, align }: Props) {
   return (
     <InlineInput
       variant={variant}
+      align={align}
       width="100%"
       label={label}
       placeholder={placeholder}

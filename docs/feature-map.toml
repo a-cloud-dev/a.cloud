@@ -2673,3 +2673,25 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Install dialog"
+
+[[feature]]
+id = "plugins.pages.cells"
+area = "plugins"
+title = "Cells of a table of an app are typed into in place"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/cells.dom.test.tsx::is a field named after its column and row, and tells what was typed"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table cell"
+
+[[feature]]
+id = "plugins.pages.faces"
+area = "plugins"
+title = "A filter chip of an app may show a face in place of its words"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/cells.dom.test.tsx::shows the face, is named by its words and is pressed as any other"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Filter chip"
