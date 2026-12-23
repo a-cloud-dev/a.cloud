@@ -1,4 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
+import { TextSelection } from 'prosemirror-state'
 import { FilePicker } from '../../FilePicker'
 import { cn } from '../../cn'
 import { notifyError } from '../../hooks/snackbar'
@@ -83,6 +84,7 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
     const { from, to, $from } = view.state.selection
     const id = $from.parent.attrs.id
     onComment(view.state.doc.textBetween(from, to, ' '), typeof id === 'string' ? id : null)
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, to)))
   }
   return (
     <LabelProvider value={labels}>

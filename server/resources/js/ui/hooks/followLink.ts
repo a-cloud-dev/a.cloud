@@ -14,9 +14,10 @@ export function scrollToLocation(within: ParentNode): () => void {
 }
 
 export function followLink(href: string): void {
-  if (href.startsWith('#')) {
+  const [route, hash] = href.split('#', 2)
+  if (hash !== undefined && (route === '' || route === `${location.pathname}${location.search}`)) {
     history.replaceState(history.state, '', href)
-    scrollToAddress(document, href)
+    scrollToAddress(document, hash)
   } else if (INSIDE.test(href)) router.visit(href)
   else openInTab(href)
 }

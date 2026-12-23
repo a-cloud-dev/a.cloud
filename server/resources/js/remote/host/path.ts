@@ -10,5 +10,5 @@ export function pluginUrl(plugin: string, path: string, origin: string): string 
   const url = new URL(`${base}${path}`, origin)
   if (url.origin !== origin || (url.pathname !== base && !url.pathname.startsWith(`${base}/`))) return null
   const pathname = url.pathname === `${base}/` ? base : url.pathname
-  return `${pathname}${url.search}`
+  return `${pathname}${url.search}${url.hash}`
 }
