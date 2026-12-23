@@ -138,6 +138,27 @@ impl Capabilities {
         Ok(standing.held(&mut connection, user).await?.may(action))
     }
 
+    pub async fn my_actions(
+        &self,
+        invocation: &Invocation,
+        resource: &Resource,
+    ) -> CapabilityResult<Vec<String>> {
+        check_reference(&resource.kind, &resource.id)?;
+        let user = self.require_user(invocation).await?;
+        let declared = self
+            .declared_by(invocation, &resource.owner, &resource.kind)
+            .await?;
+        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let mut connection = self.db.acquire().await?;
+        let held = standing.held(&mut connection, user).await?;
+        Ok(declared
+            .actions()
+            .iter()
+            .filter(|action| held.may(action))
+            .cloned()
+            .collect())
+    }
+
     pub async fn share(
         &self,
         invocation: &Invocation,

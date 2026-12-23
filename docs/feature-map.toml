@@ -2221,6 +2221,17 @@ route = "/admin/store"
 control = "Offered inside the apps that have a search"
 
 [[feature]]
+id = "platform.my-actions"
+area = "platform"
+title = "An app learns in one question what a person may do with a thing"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/mine.rs::one_question_tells_everything_the_caller_may_do"]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that show only what a person may do"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
