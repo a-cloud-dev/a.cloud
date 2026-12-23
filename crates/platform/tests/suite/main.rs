@@ -47,6 +47,8 @@ mod roles;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
+mod savepoints;
+#[cfg(test)]
 mod search;
 #[cfg(test)]
 mod secrets;

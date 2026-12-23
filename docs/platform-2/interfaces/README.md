@@ -10,6 +10,7 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 - Nothing names the acting person, the plugin or the tenant. The platform knows them from the call; a plugin cannot claim them.
 - Every function is allowed only with its grant and is checked against live rights on each call.
 - Changes made inside a database transaction of the plugin (`events`, `jobs`, `notifications`, `search`, `live`) take effect when it commits and not at all when it is rolled back. A result that is too large and a statement that is given up on undo the whole transaction: until `rollback`, every statement and `commit` answer `conflict` and nothing is stored.
+- `savepoint` marks a point in the transaction. `rollback-to-savepoint` undoes the statements and the work since the mark, also after a failed statement; `release-savepoint` keeps them, and undoes them with `conflict` when one had failed. Savepoints have no names, stack up to 16, and `commit` or `rollback` end all of them.
 
 ## Decisions
 

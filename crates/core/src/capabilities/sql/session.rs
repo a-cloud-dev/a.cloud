@@ -14,6 +14,9 @@ use super::values::{Rows, SqlValue, arguments};
 use super::{SqlHost, SqlLimits};
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
 
+const MARK: &str = "SAVEPOINT acloud_mark";
+const KEEP_MARK: &str = "RELEASE SAVEPOINT acloud_mark";
+const UNDO_TO_MARK: &str = "ROLLBACK TO SAVEPOINT acloud_mark";
 const EMIT: &str = "SELECT acloud_plugin_host.emit($1, $2)";
 
 pub(super) struct Held {
@@ -139,6 +142,41 @@ impl SqlSession {
             ));
         }
         self.end(open, "COMMIT").await
+    }
+
+    pub(crate) async fn savepoint(&mut self) -> CapabilityResult<()> {
+        let mut open = self.take()?;
+        if open.has_failed {
+            self.transaction = Transaction::Open(open);
+            return Err(failed_transaction());
+        }
+        open.held.command(MARK).await.map_err(errors::map)?;
+        self.transaction = Transaction::Open(open);
+        Ok(())
+    }
+
+    pub(crate) async fn release_savepoint(&mut self) -> CapabilityResult<()> {
+        let mut open = self.take()?;
+        if open.has_failed {
+            self.transaction = Transaction::Open(open);
+            self.rollback_to_savepoint().await?;
+            return Err(CapabilityError::Conflict(
+                "a statement failed, the part was rolled back".into(),
+            ));
+        }
+        open.held.command(KEEP_MARK).await.map_err(errors::map)?;
+        self.transaction = Transaction::Open(open);
+        Ok(())
+    }
+
+    pub(crate) async fn rollback_to_savepoint(&mut self) -> CapabilityResult<()> {
+        let mut open = self.take()?;
+        for command in [UNDO_TO_MARK, KEEP_MARK] {
+            open.held.command(command).await.map_err(errors::map)?;
+        }
+        open.has_failed = false;
+        self.transaction = Transaction::Open(open);
+        Ok(())
     }
 
     pub async fn has_store(&self) -> CapabilityResult<bool> {

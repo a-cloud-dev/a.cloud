@@ -98,6 +98,15 @@ fn database(step: &[&str], all: &[String]) -> Option<Result<String, String>> {
         ["rollback"] => transactions::rollback()
             .map(done)
             .map_err(errors!(transactions)),
+        ["savepoint"] => transactions::savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["release"] => transactions::release_savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["back"] => transactions::rollback_to_savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
         _ => return None,
     })
 }
