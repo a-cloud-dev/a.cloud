@@ -22,6 +22,7 @@ pub struct LiveOpView {
     #[ts(type = "number")]
     pub seq: i64,
     pub by: String,
+    pub batch: String,
     pub data: String,
 }
 
@@ -68,6 +69,10 @@ pub enum LiveMessage {
         room: LiveRoomRef,
         from: String,
         data: String,
+    },
+    Rights {
+        room: LiveRoomRef,
+        write: bool,
     },
     Closed {
         room: LiveRoomRef,

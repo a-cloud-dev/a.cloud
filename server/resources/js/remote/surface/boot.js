@@ -44,6 +44,7 @@
       ops: (handlers, message) => handlers.onOps?.(message.ops),
       presence: (handlers, message) => handlers.onPresence?.(message.members),
       signal: (handlers, message) => handlers.onSignal?.(message.from, JSON.parse(message.data)),
+      rights: (handlers, message) => handlers.onRights?.(message.write),
       closed: (handlers, message) => handlers.onClosed?.(message.reason),
     }
     const join = async (kind, id, handlers) => {
@@ -51,7 +52,7 @@
       const act = (op, data = null) => ask({ t: 'live', op, kind, room: id, data })
       await act('join')
       return Object.freeze({
-        send: (ops, { after }) => act('send', { after, ops }),
+        send: (ops, { after, batch }) => act('send', batch === undefined ? { after, ops } : { after, ops, batch }),
         presence: (state) => act('presence', state),
         signal: (data) => act('signal', data),
         snapshot: (version, data) => act('snapshot', { version, data }),

@@ -118,10 +118,34 @@ test('a room connects a page that watches nothing and rejoins after what it has 
   rooms.join({ plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }, (message) => heard.push(message.t))
   const [source] = FakeSource.opened
   source?.hello('first')
-  source?.hear({ t: 'ops', room: { kind: 'file', id: '7' }, ops: [{ seq: 3, by: '1', data: 'a' }] })
+  source?.hear({ t: 'ops', room: { kind: 'file', id: '7' }, ops: [{ seq: 3, by: '1', batch: 'b', data: 'a' }] })
   source?.hello('second')
 
   await vi.waitFor(() => expect(sent).toHaveLength(2))
   expect(sent[1]).toEqual(['/apps/gallery/live/file/7/join', { stream: 'second', digest: 'code', after: 3 }])
   expect(heard).toEqual(['ops'])
+})
+
+test('a batch that got no answer is sent again under its name, a new one under another', async () => {
+  const names: unknown[] = []
+  let isLost = true
+  let count = 0
+  const rooms = createLiveRooms(
+    async (url, body) => {
+      if (!url.endsWith('/ops')) return {}
+      names.push(body.batch)
+      if (isLost) throw new Error('offline')
+      return { outcome: 'stored', version: 1 }
+    },
+    () => `batch${(count += 1)}`,
+  )
+  const room = rooms.join({ plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }, () => {})
+  rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member: 'me', version: 0, write: true, snapshot: null, ops: [] })
+
+  await expect(room.send(0, ['a'])).rejects.toThrow('offline')
+  isLost = false
+  await room.send(0, ['a'])
+  await room.send(1, ['a'])
+
+  expect(names).toEqual(['batch1', 'batch1', 'batch2'])
 })

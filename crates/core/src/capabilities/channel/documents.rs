@@ -16,19 +16,14 @@ const ENSURE: &str = "INSERT INTO plugin_live_documents (tenant, plugin_id, kind
 const DOCUMENT: &str = "SELECT version, snapshot, snapshot_version, snapshot_by
     FROM plugin_live_documents
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";
-const LOCK: &str = "SELECT version FROM plugin_live_documents
+const LOCK: &str = "SELECT version, log_ops, log_bytes, bytes FROM plugin_live_documents
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 FOR UPDATE";
-const OPS: &str = "SELECT seq, person, data FROM plugin_live_ops
+const OPS: &str = "SELECT seq, person, batch, data FROM plugin_live_ops
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4 AND seq > $5
     ORDER BY seq";
 const STORED_BATCH: &str = "SELECT max(seq) FROM plugin_live_ops
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
       AND person = $5 AND batch = $6";
-const LOG_SIZE: &str = "SELECT count(o.seq), coalesce(sum(octet_length(o.data)), 0)::bigint
-    FROM plugin_live_documents d
-    JOIN plugin_live_ops o USING (tenant, plugin_id, kind, resource_id)
-    WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4
-      AND o.seq > d.snapshot_version";
 const INSERT_OPS: &str = "INSERT INTO plugin_live_ops
     (tenant, plugin_id, kind, resource_id, seq, person, batch, data)
     SELECT $1, $2, $3, $4, $5 + op.n, $6, $7, op.data
@@ -38,15 +33,15 @@ const STORED_BYTES: &str = "SELECT
      WHERE plugin_id = $2 AND tenant = $1 AND is_kept)::bigint
     + (SELECT coalesce(sum(bytes), 0) FROM plugin_live_documents
        WHERE tenant = $1 AND plugin_id = $2)::bigint";
-const MEASURE: &str = "UPDATE plugin_live_documents d SET version = $5, bytes =
-    coalesce(octet_length(d.snapshot), 0) + coalesce(octet_length(d.previous), 0)
-    + (SELECT coalesce(sum(octet_length(o.data)), 0) FROM plugin_live_ops o
-       WHERE o.tenant = $1 AND o.plugin_id = $2 AND o.kind = $3 AND o.resource_id = $4)
-    WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4";
+const ADD: &str = "UPDATE plugin_live_documents SET version = $5,
+    log_ops = log_ops + $6, log_bytes = log_bytes + $7,
+    op_bytes = op_bytes + $7, bytes = bytes + $7
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";
 const SEED: &str = "UPDATE plugin_live_documents
-    SET snapshot = $5, snapshot_by = $6, bytes = octet_length($5)
+    SET snapshot = $5, snapshot_by = $6, version = version + 1, snapshot_version = version + 1,
+        bytes = bytes + octet_length($5)
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
-      AND version = 0 AND snapshot IS NULL";
+      AND snapshot IS NULL AND snapshot_version = version";
 const SNAPSHOT: &str = "UPDATE plugin_live_documents SET
     previous = CASE WHEN previous_until > $8 THEN previous ELSE snapshot END,
     previous_version = CASE WHEN previous_until > $8 THEN previous_version ELSE snapshot_version END,
@@ -55,16 +50,38 @@ const SNAPSHOT: &str = "UPDATE plugin_live_documents SET
     snapshot = $6, snapshot_version = $5, snapshot_by = $7
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
       AND snapshot_version < $5 AND version >= $5";
-const TRIM: &str = "DELETE FROM plugin_live_ops o USING plugin_live_documents d
-    WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4
-      AND o.tenant = d.tenant AND o.plugin_id = d.plugin_id AND o.kind = d.kind
-      AND o.resource_id = d.resource_id AND o.seq <= d.previous_version";
+const SETTLE: &str = "WITH gone AS (
+        DELETE FROM plugin_live_ops o USING plugin_live_documents d
+        WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4
+          AND o.tenant = $1 AND o.plugin_id = $2 AND o.kind = $3 AND o.resource_id = $4
+          AND o.seq <= d.previous_version
+        RETURNING octet_length(o.data) AS size
+    ), freed AS (
+        SELECT coalesce(sum(size), 0)::bigint AS bytes FROM gone
+    ), log AS (
+        SELECT count(o.seq) AS ops, coalesce(sum(octet_length(o.data)), 0)::bigint AS bytes
+        FROM plugin_live_documents d
+        LEFT JOIN plugin_live_ops o ON o.tenant = d.tenant AND o.plugin_id = d.plugin_id
+            AND o.kind = d.kind AND o.resource_id = d.resource_id AND o.seq > d.snapshot_version
+        WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4
+    )
+    UPDATE plugin_live_documents d SET
+        log_ops = log.ops, log_bytes = log.bytes, op_bytes = d.op_bytes - freed.bytes,
+        bytes = coalesce(octet_length(d.snapshot), 0) + coalesce(octet_length(d.previous), 0)
+            + d.op_bytes - freed.bytes
+    FROM freed, log
+    WHERE d.tenant = $1 AND d.plugin_id = $2 AND d.kind = $3 AND d.resource_id = $4";
 const REVERT: &str = "UPDATE plugin_live_documents SET
     snapshot = previous, snapshot_version = previous_version, snapshot_by = previous_by,
     previous = NULL, previous_version = NULL, previous_by = NULL, previous_until = NULL
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
       AND previous_until > $5";
-const CLEAR: &str = "DELETE FROM plugin_live_documents
+const CLEAR: &str = "UPDATE plugin_live_documents SET
+    version = version + 1, snapshot_version = version + 1, snapshot = NULL, snapshot_by = NULL,
+    previous = NULL, previous_version = NULL, previous_by = NULL, previous_until = NULL,
+    log_ops = 0, log_bytes = 0, op_bytes = 0, bytes = 0
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";
+const DROP_OPS: &str = "DELETE FROM plugin_live_ops
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, sqlx::FromRow)]
@@ -79,6 +96,7 @@ pub struct LiveDocument {
 pub struct LiveOp {
     pub seq: i64,
     pub person: i64,
+    pub batch: String,
     pub data: String,
 }
 
@@ -119,9 +137,23 @@ fn check_batch(batch: &str, ops: &[String]) -> Result<()> {
     Ok(())
 }
 
-async fn locked_version(tx: &mut PgConnection, room: &Room) -> Result<i64> {
+const CHECK_EVERY_BYTES: i64 = 1024 * 1024;
+
+#[derive(sqlx::FromRow)]
+struct Held {
+    version: i64,
+    log_ops: i64,
+    log_bytes: i64,
+    bytes: i64,
+}
+
+async fn locked(tx: &mut PgConnection, room: &Room) -> Result<Held> {
     at!(sqlx::query(ENSURE), room).execute(&mut *tx).await?;
-    Ok(at!(sqlx::query_scalar(LOCK), room).fetch_one(tx).await?)
+    Ok(at!(sqlx::query_as(LOCK), room).fetch_one(tx).await?)
+}
+
+fn crosses_a_step(before: i64, added: i64) -> bool {
+    before / CHECK_EVERY_BYTES != before.saturating_add(added) / CHECK_EVERY_BYTES
 }
 
 async fn require_space(tx: &mut PgConnection, room: &Room, added: usize) -> Result<()> {
@@ -161,7 +193,8 @@ impl LiveRooms {
             .fetch_optional(&mut *tx)
             .await?;
         let document = found.unwrap_or_default();
-        let from = after.filter(|after| *after >= document.snapshot_version);
+        let from =
+            after.filter(|after| (document.snapshot_version..=document.version).contains(after));
         let ops = at!(sqlx::query_as(OPS), room)
             .bind(from.unwrap_or(document.snapshot_version))
             .fetch_all(&mut *tx)
@@ -186,7 +219,7 @@ impl LiveRooms {
     ) -> Result<Appended> {
         check_batch(batch, ops)?;
         let mut tx = self.db.begin().await?;
-        let version = locked_version(&mut tx, room).await?;
+        let held = locked(&mut tx, room).await?;
         let stored: Option<i64> = at!(sqlx::query_scalar(STORED_BATCH), room)
             .bind(person)
             .bind(batch)
@@ -195,28 +228,33 @@ impl LiveRooms {
         if let Some(version) = stored {
             return Ok(Appended::Stored { version });
         }
-        if after != version {
-            return Ok(Appended::Behind { version });
+        if after != held.version {
+            return Ok(Appended::Behind {
+                version: held.version,
+            });
         }
         let added: usize = ops.iter().map(String::len).sum();
-        let (count, bytes): (i64, i64) = at!(sqlx::query_as(LOG_SIZE), room)
-            .fetch_one(&mut *tx)
-            .await?;
-        let room_bytes = bytes.saturating_add(i64::try_from(added).unwrap_or(i64::MAX));
-        if count >= MAX_LOG_OPS || room_bytes > MAX_LOG_BYTES {
+        let bytes = i64::try_from(added).unwrap_or(i64::MAX);
+        let log_bytes = held.log_bytes.saturating_add(bytes);
+        if held.log_ops >= MAX_LOG_OPS || log_bytes > MAX_LOG_BYTES {
             return Ok(Appended::SnapshotNeeded);
         }
-        require_space(&mut tx, room, added).await?;
+        if crosses_a_step(held.bytes, bytes) {
+            require_space(&mut tx, room, added).await?;
+        }
         at!(sqlx::query(INSERT_OPS), room)
-            .bind(version)
+            .bind(held.version)
             .bind(person)
             .bind(batch)
             .bind(ops)
             .execute(&mut *tx)
             .await?;
-        let version = version + i64::try_from(ops.len()).unwrap_or(0);
-        at!(sqlx::query(MEASURE), room)
+        let count = i64::try_from(ops.len()).unwrap_or(0);
+        let version = held.version + count;
+        at!(sqlx::query(ADD), room)
             .bind(version)
+            .bind(count)
+            .bind(bytes)
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -229,7 +267,7 @@ impl LiveRooms {
             return Err(Error::invalid("snapshot", "too_large"));
         }
         let mut tx = self.db.begin().await?;
-        locked_version(&mut tx, room).await?;
+        locked(&mut tx, room).await?;
         require_space(&mut tx, room, data.len()).await?;
         let done = at!(sqlx::query(SEED), room)
             .bind(data)
@@ -237,7 +275,11 @@ impl LiveRooms {
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
-        Ok(done.rows_affected() == 1)
+        let seeded = done.rows_affected() == 1;
+        if seeded {
+            self.announce(room, RoomEvent::Seeded).await?;
+        }
+        Ok(seeded)
     }
 
     pub async fn snapshot(
@@ -251,7 +293,7 @@ impl LiveRooms {
             return Err(Error::invalid("snapshot", "too_large"));
         }
         let mut tx = self.db.begin().await?;
-        let current = locked_version(&mut tx, room).await?;
+        locked(&mut tx, room).await?;
         require_space(&mut tx, room, data.len()).await?;
         let now = unix_now();
         let done = at!(sqlx::query(SNAPSHOT), room)
@@ -265,29 +307,31 @@ impl LiveRooms {
         if done.rows_affected() == 0 {
             return Ok(false);
         }
-        at!(sqlx::query(TRIM), room).execute(&mut *tx).await?;
-        at!(sqlx::query(MEASURE), room)
-            .bind(current)
-            .execute(&mut *tx)
-            .await?;
+        at!(sqlx::query(SETTLE), room).execute(&mut *tx).await?;
         tx.commit().await?;
         Ok(true)
     }
 
     pub async fn revert(&self, room: &Room) -> Result<bool> {
+        let mut tx = self.db.begin().await?;
         let done = at!(sqlx::query(REVERT), room)
             .bind(unix_now())
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
-        let reverted = done.rows_affected() == 1;
-        if reverted {
-            self.announce(room, RoomEvent::Reverted).await?;
+        if done.rows_affected() != 1 {
+            return Ok(false);
         }
-        Ok(reverted)
+        at!(sqlx::query(SETTLE), room).execute(&mut *tx).await?;
+        tx.commit().await?;
+        self.announce(room, RoomEvent::Reverted).await?;
+        Ok(true)
     }
 
     pub async fn clear(&self, room: &Room) -> Result<()> {
-        at!(sqlx::query(CLEAR), room).execute(&self.db).await?;
+        let mut tx = self.db.begin().await?;
+        at!(sqlx::query(DROP_OPS), room).execute(&mut *tx).await?;
+        at!(sqlx::query(CLEAR), room).execute(&mut *tx).await?;
+        tx.commit().await?;
         self.announce(room, RoomEvent::Reverted).await
     }
 }

@@ -2,7 +2,7 @@ import * as v from 'valibot'
 import type { Joined, LiveRooms, RoomMessage } from '@/http/liveRooms'
 import type { LiveOp } from './host.ts'
 
-const operations = v.object({ after: v.pipe(v.number(), v.safeInteger()), ops: v.array(v.string()) })
+const operations = v.object({ after: v.pipe(v.number(), v.safeInteger()), ops: v.array(v.string()), batch: v.optional(v.string()) })
 const stored = v.object({ version: v.pipe(v.number(), v.safeInteger()), data: v.string() })
 
 export function surfaceRooms(live: LiveRooms, plugin: string, digest: string) {
@@ -27,8 +27,8 @@ export function surfaceRooms(live: LiveRooms, plugin: string, digest: string) {
       return null
     }
     if (op === 'send') {
-      const { after, ops } = v.parse(operations, data)
-      return held(key).send(after, ops)
+      const { after, ops, batch } = v.parse(operations, data)
+      return held(key).send(after, ops, batch)
     }
     if (op === 'presence') return held(key).presence(JSON.stringify(data))
     if (op === 'signal') return held(key).signal(JSON.stringify(data))

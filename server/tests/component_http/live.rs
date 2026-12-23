@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use acloud_core::BlobStream;
 use acloud_core::Cloud;
+use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::files::Put;
 use acloud_core::users::UserUpdate;
 use app::support::Account;
@@ -20,8 +21,10 @@ use crate::component_http::world::World;
 const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const PATIENCE: Duration = Duration::from_secs(20);
+const PROMISED: Duration = Duration::from_secs(2);
 
 struct Editing {
+    zone: &'static str,
     world: World,
     _shelf: Shelf,
     node: i64,
@@ -90,6 +93,7 @@ async fn editing() -> Editing {
     let assets = plugin["assets"].as_str().unwrap_or_default();
     let digest = format!("{code}.{assets}");
     Editing {
+        zone: "admin",
         world,
         _shelf: shelf,
         node,
@@ -102,7 +106,7 @@ impl Editing {
     async fn open(&self, router: &axum::Router) -> Page {
         let mut request = Request::builder()
             .uri(&self.watching)
-            .header("x-acloud-zone", "admin")
+            .header("x-acloud-zone", self.zone)
             .body(Body::empty())
             .expect("a request");
         laravel_http::auth::RequestUser::insert(
@@ -224,11 +228,7 @@ async fn two_instances_share_a_room_and_lost_access_closes_it() {
     let since = Instant::now();
     let closed = page.message("closed").await;
     assert_eq!(closed["reason"], "revoked");
-    assert!(
-        since.elapsed() < Duration::from_secs(3),
-        "{:?}",
-        since.elapsed()
-    );
+    assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
     let body = json!({ "member": member, "after": 1, "batch": "late", "ops": ["c"] });
     assert_eq!(editing.post("ops", body).await.0, 403);
 }
@@ -292,11 +292,59 @@ async fn a_disabled_person_stops_receiving_at_once() {
 
     let since = Instant::now();
     assert_eq!(page.message("closed").await["reason"], "revoked");
-    assert!(
-        since.elapsed() < Duration::from_secs(3),
-        "{:?}",
-        since.elapsed()
-    );
+    assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
     let body = json!({ "member": member, "after": 0, "batch": "late", "ops": ["c"] });
     assert_ne!(editing.post("ops", body).await.0, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn withdrawing_only_writing_turns_the_room_read_only_and_back() {
+    let editing = editing().await;
+    let other = editing.world.database.process().await.into_router();
+    let mut page = editing.open(&other).await;
+    editing.join(&mut page).await;
+
+    for write in [false, true] {
+        editing
+            .world
+            .app
+            .post(format!("/apps/{PLUGIN}/choices"))
+            .acting_as(&editing.world.member)
+            .header("x-acloud-zone", "admin")
+            .header("content-type", "application/json")
+            .json(json!({ "node": editing.node, "write": write }))
+            .await
+            .assert_status(204);
+        let since = Instant::now();
+        assert_eq!(page.message("rights").await["write"], write);
+        assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn losing_access_to_the_app_closes_its_rooms() {
+    let mut editing = editing().await;
+    editing.zone = "vpn";
+    let other = editing.world.database.process().await.into_router();
+    let mut page = editing.open(&other).await;
+    editing.join(&mut page).await;
+
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let only_admins = ExposurePolicy {
+        target_kind: TargetKind::Plugin,
+        target_id: PLUGIN.to_owned(),
+        min_zone_id: "admin".to_owned(),
+        outside_ui: OutsideUi::Hide,
+        mask_metadata: false,
+        allow_cross_zone_write_only: false,
+    };
+    cloud
+        .access
+        .save_policies(&[only_admins])
+        .await
+        .expect("a policy");
+
+    let since = Instant::now();
+    assert_eq!(page.message("closed").await["reason"], "revoked");
+    assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
 }

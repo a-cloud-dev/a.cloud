@@ -3,7 +3,7 @@ import * as v from 'valibot'
 
 export type RoomName = { plugin: string; digest: string; kind: string; id: string }
 
-const op = v.object({ seq: v.number(), by: v.string(), data: v.string() })
+const op = v.object({ seq: v.number(), by: v.string(), batch: v.string(), data: v.string() })
 const room = v.object({ kind: v.string(), id: v.string() })
 const member = v.object({ member: v.string(), person: v.string(), name: v.string(), state: v.nullable(v.string()) })
 const snapshot = v.object({ version: v.number(), data: v.nullable(v.string()) })
@@ -13,6 +13,7 @@ export const roomMessage = v.variant('t', [
   v.object({ t: v.literal('ops'), room, ops: v.array(op) }),
   v.object({ t: v.literal('presence'), room, members: v.array(member) }),
   v.object({ t: v.literal('signal'), room, from: v.string(), data: v.string() }),
+  v.object({ t: v.literal('rights'), room, write: v.boolean() }),
   v.object({ t: v.literal('closed'), room, reason: v.picklist(['revoked', 'updated', 'reverted']) }),
 ])
 
@@ -21,7 +22,7 @@ export type Listener = (message: RoomMessage) => void
 export type Post = (url: string, body: Record<string, unknown>) => Promise<unknown>
 
 export type Joined = {
-  send: (after: number, ops: readonly string[]) => Promise<{ outcome: 'stored' | 'behind' | 'full'; version: number }>
+  send: (after: number, ops: readonly string[], batch?: string) => Promise<{ outcome: 'stored' | 'behind' | 'full'; version: number; batch: string }>
   presence: (state: string) => Promise<void>
   signal: (data: string) => Promise<void>
   snapshot: (version: number, data: string) => Promise<void>
@@ -65,11 +66,20 @@ export function createLiveRooms(post: Post, newBatch: () => string) {
 
   const join = (name: RoomName, listen: Listener): Joined => {
     const entry = held(name, listen)
+    let unanswered: { ops: string; batch: string } | null = null
+    const send = async (after: number, ops: readonly string[], named?: string) => {
+      const written = JSON.stringify(ops)
+      const batch = named ?? (unanswered?.ops === written ? unanswered.batch : newBatch())
+      unanswered = { ops: written, batch }
+      const answer = v.parse(appended, await to(entry, 'ops', { after, batch, ops }))
+      unanswered = null
+      return { ...answer, batch }
+    }
     rooms.set(keyOf(name), entry)
     if (stream === null) wake()
     else void enter(entry)
     return {
-      send: async (after, ops) => v.parse(appended, await to(entry, 'ops', { after, batch: newBatch(), ops })),
+      send,
       presence: async (state) => void (await to(entry, 'presence', { state })),
       signal: async (data) => void (await to(entry, 'signal', { data })),
       snapshot: async (version, data) => void (await to(entry, 'snapshot', { version, data })),

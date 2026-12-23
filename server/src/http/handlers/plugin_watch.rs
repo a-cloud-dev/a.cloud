@@ -1,3 +1,4 @@
+mod feed;
 mod rooms;
 
 use std::collections::BTreeSet;
@@ -19,7 +20,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::time::{Instant, interval, sleep, sleep_until};
 
-use self::rooms::{Line, Notices, Rooms};
+use self::feed::Feed;
+use self::rooms::{Line, Rooms};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::caller;
@@ -34,6 +36,7 @@ const LINK_MINUTES: i32 = 60;
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
 const GATHERING: Duration = Duration::from_millis(200);
 const SWEEP: Duration = Duration::from_secs(1);
+const SETTLING: Duration = Duration::from_millis(100);
 const STREAM_NAME: usize = 24;
 
 #[derive(Debug, Clone, Serialize)]
@@ -93,6 +96,10 @@ async fn until(deadline: Option<Instant>) {
     }
 }
 
+fn gathering(found: &BTreeSet<usize>) -> Option<Instant> {
+    (!found.is_empty()).then(|| Instant::now() + GATHERING)
+}
+
 struct Watch {
     plugin: String,
     caller: Caller,
@@ -132,12 +139,17 @@ pub(crate) async fn stream(
         caller,
     };
     let notices = cloud.live_rooms.follow().await?;
+    let rights = cloud.live_rooms.follow_rights().await?;
     let runtime = ComponentRuntime::clone(&runtime);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
         let mut rooms = Rooms::new(random_token(STREAM_NAME));
         watch
-            .run((&cloud, &runtime), (&mut rooms, notices), &sender)
+            .run(
+                (&cloud, &runtime),
+                (&mut rooms, Feed { notices, rights }),
+                &sender,
+            )
             .await;
         rooms.end(&cloud).await;
         Ok(())
@@ -149,7 +161,7 @@ impl Watch {
     async fn run(
         mut self,
         (cloud, runtime): (&Cloud, &ComponentRuntime),
-        (rooms, mut notices): (&mut Rooms, Notices),
+        (rooms, mut feed): (&mut Rooms, Feed),
         sender: &Sender,
     ) {
         let hello = Event::new("hello", rooms.stream.clone()).id(now_millis().to_string());
@@ -171,10 +183,10 @@ impl Watch {
             runtime,
             sender,
         };
-        self.follow(&line, rooms, &mut notices).await;
+        self.follow(&line, rooms, &mut feed).await;
     }
 
-    async fn follow(&mut self, line: &Line<'_>, rooms: &mut Rooms, notices: &mut Notices) {
+    async fn follow(&mut self, line: &Line<'_>, rooms: &mut Rooms, feed: &mut Feed) {
         let ends = sleep(STREAM_LIFETIME);
         tokio::pin!(ends);
         let mut sweeps = interval(SWEEP);
@@ -186,9 +198,7 @@ impl Watch {
                 () = &mut ends => false,
                 change = self.following.changes.recv() => {
                     let is_open = self.take(change, &mut found);
-                    if !found.is_empty() {
-                        gathered.get_or_insert_with(|| Instant::now() + GATHERING);
-                    }
+                    gathered = gathered.or_else(|| gathering(&found));
                     is_open
                 }
                 () = until(gathered) => {
@@ -197,7 +207,7 @@ impl Watch {
                     let changed = std::mem::take(&mut found);
                     self.report(line.runtime, &changed, line.sender).await
                 }
-                notice = notices.recv() => rooms.receive(line, notice).await,
+                heard = feed.next(rooms.asked()) => rooms.take_in(line, heard).await,
                 _ = sweeps.tick() => rooms.sweep(line).await,
             };
             if !goes_on {

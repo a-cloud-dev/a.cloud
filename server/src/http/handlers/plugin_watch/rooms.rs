@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef, LiveSnapshot};
 use acloud_core::Cloud;
@@ -8,10 +9,12 @@ use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
 
 use crate::services::component_runtime::ComponentRuntime;
 
 const TOUCH_EVERY_SWEEPS: u32 = 10;
+const CHECK_UNASKED_EVERY_SWEEPS: u32 = 10;
 
 pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
 
@@ -20,12 +23,13 @@ struct Held {
     member: String,
     digest: String,
     seen: i64,
+    write: bool,
 }
 
 pub(super) struct Rooms {
     pub(super) stream: String,
     held: Vec<Held>,
-    sweeps: u32,
+    due: Due,
 }
 
 pub(super) struct Line<'a> {
@@ -48,6 +52,7 @@ fn views(ops: Vec<LiveOp>) -> Vec<LiveOpView> {
         .map(|op| LiveOpView {
             seq: op.seq,
             by: op.person.to_string(),
+            batch: op.batch,
             data: op.data,
         })
         .collect()
@@ -110,12 +115,17 @@ impl Line<'_> {
         .await
     }
 
-    async fn lost(&self, held: &Held) -> Option<LiveClosed> {
+    async fn standing(&self, held: &Held) -> Standing {
         match self.access(&held.room).await {
-            None => Some(LiveClosed::Revoked),
-            Some((digest, _)) if digest != held.digest => Some(LiveClosed::Updated),
-            Some(_) => None,
+            None => Standing::Lost(LiveClosed::Revoked),
+            Some((digest, _)) if digest != held.digest => Standing::Lost(LiveClosed::Updated),
+            Some((_, rights)) => Standing::Writes(rights.write),
         }
+    }
+
+    async fn rights(&self, room: &Room, write: bool) -> bool {
+        let room = reference(room);
+        self.send(LiveMessage::Rights { room, write }).await
     }
 
     async fn dismiss(&self, mut held: Held, reason: LiveClosed) -> bool {
@@ -134,12 +144,35 @@ impl Line<'_> {
     }
 }
 
+enum Standing {
+    Lost(LiveClosed),
+    Writes(bool),
+}
+
+#[derive(Default)]
+struct Due {
+    sweeps: u32,
+    asked: Option<Instant>,
+}
+
+impl Due {
+    fn ask(&mut self, at: Instant) {
+        self.asked.get_or_insert(at);
+    }
+
+    fn next(&mut self) -> bool {
+        self.sweeps = self.sweeps.wrapping_add(1);
+        let is_unasked = self.sweeps.is_multiple_of(CHECK_UNASKED_EVERY_SWEEPS);
+        self.asked.take().is_some() || is_unasked
+    }
+}
+
 impl Rooms {
     pub(super) fn new(stream: String) -> Self {
         Self {
             stream,
             held: Vec::new(),
-            sweeps: 0,
+            due: Due::default(),
         }
     }
 
@@ -185,6 +218,10 @@ impl Rooms {
                 let held = self.held.remove(index);
                 line.close(&held, LiveClosed::Reverted).await
             }
+            RoomEvent::Seeded => {
+                let member = self.held[index].member.clone();
+                self.admit(line, &notice.room, &member, None).await
+            }
             RoomEvent::Signal { .. } | RoomEvent::Joined { .. } => true,
         }
     }
@@ -219,6 +256,7 @@ impl Rooms {
             member: member.to_owned(),
             digest: held.digest,
             seen,
+            write: rights.write,
         });
         let joined = LiveMessage::Joined {
             room: reference(room),
@@ -242,22 +280,47 @@ impl Rooms {
         true
     }
 
+    pub(super) fn ask(
+        &mut self,
+        changed: std::result::Result<(), RecvError>,
+        settling: Duration,
+    ) -> bool {
+        self.due.ask(Instant::now() + settling);
+        !matches!(changed, Err(RecvError::Closed))
+    }
+
+    pub(super) fn asked(&self) -> Option<Instant> {
+        self.due.asked
+    }
+
     pub(super) async fn sweep(&mut self, line: &Line<'_>) -> bool {
-        self.sweeps = self.sweeps.wrapping_add(1);
+        let is_due = self.due.next();
         if self.held.is_empty() {
             return true;
         }
-        if self.sweeps.is_multiple_of(TOUCH_EVERY_SWEEPS) {
+        if self.due.sweeps.is_multiple_of(TOUCH_EVERY_SWEEPS) {
             self.touch(line).await;
         }
+        !is_due || self.check(line).await
+    }
+
+    pub(super) async fn check(&mut self, line: &Line<'_>) -> bool {
+        self.due.asked = None;
         let mut index = 0;
         while index < self.held.len() {
-            let Some(reason) = line.lost(&self.held[index]).await else {
-                index += 1;
-                continue;
+            let goes_on = match line.standing(&self.held[index]).await {
+                Standing::Lost(reason) => {
+                    let held = self.held.remove(index);
+                    line.dismiss(held, reason).await
+                }
+                Standing::Writes(write) => {
+                    let held = &mut self.held[index];
+                    index += 1;
+                    let is_news = std::mem::replace(&mut held.write, write) != write;
+                    !is_news || line.rights(&held.room, write).await
+                }
             };
-            let held = self.held.remove(index);
-            if !line.dismiss(held, reason).await {
+            if !goes_on {
                 return false;
             }
         }
@@ -286,4 +349,20 @@ fn decoded(data: &str) -> Option<String> {
         .decode(data)
         .ok()?;
     String::from_utf8(bytes).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_quiet_stream_asks_rarely_and_a_change_is_looked_at_next() {
+        let mut due = Due::default();
+        let quiet = (0..30).filter(|_| due.next()).count();
+        due.ask(Instant::now());
+        let after_a_change = (due.next(), due.next());
+
+        assert_eq!(quiet, 3);
+        assert_eq!(after_a_change, (true, false));
+    }
 }

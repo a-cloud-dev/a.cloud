@@ -14,6 +14,7 @@ pub use members::{LiveMember, Membership};
 use crate::events::EventBus;
 
 pub const LIVE_ROOMS: &str = "acloud_plugin_rooms";
+const RIGHTS_CHANNELS: [&str; 2] = ["acloud_plugin_room_rights", "acloud_plugin_rights"];
 
 pub const MAX_BATCH_OPS: usize = 100;
 pub const MAX_BATCH_BYTES: usize = 64 * 1024;
@@ -49,6 +50,7 @@ pub enum RoomEvent {
         data: String,
     },
     Reverted,
+    Seeded,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +75,7 @@ pub struct LiveRooms {
     db: PgPool,
     events: EventBus,
     feed: Arc<OnceCell<broadcast::Sender<Option<Arc<RoomNotice>>>>>,
+    rights: Arc<OnceCell<broadcast::Sender<()>>>,
 }
 
 impl LiveRooms {
@@ -81,6 +84,7 @@ impl LiveRooms {
             events: EventBus::postgres(db.clone()),
             db,
             feed: Arc::new(OnceCell::new()),
+            rights: Arc::new(OnceCell::new()),
         }
     }
 
@@ -100,6 +104,26 @@ impl LiveRooms {
             })
             .await?;
         Ok(feed.subscribe())
+    }
+
+    pub async fn follow_rights(&self) -> crate::Result<broadcast::Receiver<()>> {
+        let changes = self
+            .rights
+            .get_or_try_init(|| async {
+                let (changes, _) = broadcast::channel(1);
+                for channel in RIGHTS_CHANNELS {
+                    let mut received = self.events.subscribe(channel).await?;
+                    let sender = changes.clone();
+                    tokio::spawn(async move {
+                        while received.recv().await.is_some() {
+                            let _ = sender.send(());
+                        }
+                    });
+                }
+                Ok::<_, crate::Error>(changes)
+            })
+            .await?;
+        Ok(changes.subscribe())
     }
 
     pub async fn welcome(
