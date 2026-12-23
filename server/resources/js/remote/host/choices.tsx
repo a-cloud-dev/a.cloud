@@ -94,11 +94,13 @@ export function RemoteDateField({ session, id, props, events }: Bound<'DateField
 }
 
 export function RemoteTimeField({ session, id, props, events }: Bound<'TimeField'>) {
+  const inProperty = use(InProperty)
   const listens = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, listens)
   return (
     <TimeField
       label={props.label}
+      hideLabel={inProperty}
       value={value === '' ? null : parseTimeText(value)}
       onChange={(minutes) => change(formatTimeText(minutes))}
       onClear={() => change('')}

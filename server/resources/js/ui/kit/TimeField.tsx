@@ -4,7 +4,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '../shadcn/popover'
 import { cn } from '../shadcn/utils'
 import { formatTimeText, parseTimeText } from './dateText'
 
-type Props = { label: string; value: number | null; onChange: (minutes: number) => void; step?: number; error?: string | null; disabled?: boolean; onClear?: () => void }
+type Props = { label: string; value: number | null; onChange: (minutes: number) => void; step?: number; error?: string | null; disabled?: boolean; onClear?: () => void; hideLabel?: boolean }
 
 type State = { open: boolean; text: string | null; moved: number | null }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
@@ -13,7 +13,7 @@ const closed: State = { open: false, text: null, moved: null }
 
 const reveal = (option: HTMLElement | null) => option?.scrollIntoView({ block: 'center' })
 
-export function TimeField({ label, value, onChange, step = 30, error, disabled, onClear }: Props) {
+export function TimeField({ label, value, onChange, step = 30, error, disabled, onClear, hideLabel }: Props) {
   const [state, patch] = useReducer(merge, closed)
   const listId = useId()
   const text = state.text ?? (value === null ? '' : formatTimeText(value))
@@ -39,7 +39,7 @@ export function TimeField({ label, value, onChange, step = 30, error, disabled, 
       <PopoverAnchor asChild>
         <div>
           <TextField
-            filled
+            filled={hideLabel}
             label={label}
             value={text}
             error={error}
