@@ -48,7 +48,7 @@ let token = secrets::sign_jwt("key", claims)?;
 
 - The administrator enters https host and port on the plugin's page and approves, optionally "in my network" and an own CA. No function of a plugin adds or changes an entry. `get` is the default, `list` all of a `many` entry.
 - Secrets are bound to the entry's host; a changed host removes them. `sign_jwt` is HS256 with the plugin's own secret and needs an expiry of at most 6 hours.
-- https always, the certificate must match the entered host (own CA if given). Public addresses only, unless ticked; then private ones are allowed at every connection. Loopback, link-local and cloud metadata never. The check is made on the address connected to. Redirects are not followed.
+- https always, the certificate must match the entered host (own CA if given). Public addresses only, unless ticked; then private ones are allowed at every connection. Loopback, link-local and cloud metadata never. The check is made on the address connected to. A redirect is checked like every hop of `fetch`: the exception holds for the entry's host only, and keys are left out on another host.
 - The person's browser reaching such a server is not part of this.
 
 ## Withdrawal
