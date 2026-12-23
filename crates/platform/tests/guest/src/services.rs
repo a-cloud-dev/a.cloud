@@ -90,6 +90,10 @@ thread_local! {
     static LAST: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
+pub(crate) fn last() -> String {
+    LAST.with_borrow(Clone::clone)
+}
+
 fn upload(name: &str, chunks: &[&str]) -> Result<String, blobs::Error> {
     let upload = blobs::Upload::create(name, "text/plain")?;
     for chunk in chunks {

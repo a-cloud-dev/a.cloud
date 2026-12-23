@@ -102,6 +102,7 @@ export const enAdminEngine = {
   'admin.engine.cap.platformLive': 'Update open pages',
   'admin.engine.cap.platformBlobs': 'Keep files of its own',
   'admin.engine.cap.platformSecrets': 'Keep passwords and access keys',
+  'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
   'admin.engine.unsupported': 'Not supported',
   'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',

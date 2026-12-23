@@ -29,7 +29,11 @@ mod migrations;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
+mod outbound;
+#[cfg(test)]
 mod recovery;
+#[cfg(test)]
+mod roles;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
@@ -48,5 +52,7 @@ mod store;
 mod unmanaged;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod web;
 #[cfg(test)]
 mod work;

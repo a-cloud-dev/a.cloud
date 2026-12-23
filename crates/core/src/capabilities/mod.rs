@@ -3,6 +3,7 @@ mod authorization;
 mod blobs;
 mod directory;
 mod grant;
+mod hosts;
 mod identity;
 mod indexing;
 mod live;

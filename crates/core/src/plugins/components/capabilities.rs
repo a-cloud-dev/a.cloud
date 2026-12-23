@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 14] = [
+pub(super) const CAPABILITIES: [Capability; 15] = [
     declared(
         "http",
         (
@@ -165,6 +165,17 @@ pub(super) const CAPABILITIES: [Capability; 14] = [
         (
             "Passwörter und Zugangsschlüssel aufbewahren",
             "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "acloud:platform/http-client",
+        (
+            "Send and fetch data over the internet",
+            "Only with the addresses you allow",
+        ),
+        (
+            "Daten über das Internet senden und holen",
+            "Nur mit den Adressen, die du erlaubst",
         ),
     ),
 ];

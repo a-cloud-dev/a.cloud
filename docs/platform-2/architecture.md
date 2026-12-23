@@ -58,6 +58,6 @@ A binding names where its provider runs: embedded, or an authenticated remote no
 | Signed component admission, versioned generations, graph activation and rollback | Implemented, always built in |
 | Broker, reused workloads, invocation context, HTTP ingress | Implemented, always built in |
 | Administration page for the engine | Implemented |
-| Platform capabilities as WIT | `identity`, `authorization`, `sql`, `transactions`, `config`, `log`, `events`, `jobs`, `notifications`, `directory`, `search`, `live`, `blobs` and `secrets` are built; `files` and outbound HTTP are not |
+| Platform capabilities as WIT | `identity`, `authorization`, `sql`, `transactions`, `config`, `log`, `events`, `jobs`, `notifications`, `directory`, `search`, `live`, `blobs`, `secrets` and `http-client` are built; `files` is not |
 | Remote placement | Not implemented |
 | Removal of the JSON host in `crates/plugins` | Done |

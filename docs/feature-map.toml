@@ -1944,3 +1944,24 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Permission: Keep passwords and access keys"
+
+[[feature]]
+id = "plugins.http-client"
+area = "plugins"
+title = "An app reaches only the internet addresses an administrator allowed, never private networks, within limits"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/outbound.rs::an_approved_host_is_reached_and_gets_its_secret_which_the_plugin_never_sees",
+  "crates/platform/tests/suite/outbound.rs::only_https_to_declared_and_approved_names_on_the_port_is_sent",
+  "crates/platform/tests/suite/outbound.rs::a_name_that_leads_to_a_private_address_is_refused_each_time_it_is_resolved",
+  "crates/platform/tests/suite/outbound.rs::the_default_rules_refuse_a_name_that_leads_to_this_machine",
+  "crates/platform/tests/suite/outbound.rs::every_redirect_is_checked_again",
+  "crates/platform/tests/suite/outbound.rs::a_secret_goes_to_no_other_host_also_not_over_a_redirect",
+  "crates/platform/tests/suite/outbound.rs::bodies_go_out_from_blobs_and_large_answers_come_back_as_blobs",
+  "crates/platform/tests/suite/outbound.rs::size_time_and_number_of_requests_are_limited",
+  "crates/platform/tests/suite/outbound.rs::a_plugin_has_a_budget_per_minute_and_sends_nothing_inside_a_transaction",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permission: Connect to the named address"
