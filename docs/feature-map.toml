@@ -2034,6 +2034,20 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-call-reason"
+area = "plugins"
+title = "A page of an app learns why the app refused what it asked for"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/http/pluginCall.test.ts::hands the reason for one field to the page",
+  "server/resources/js/http/pluginCall.test.ts::hands a reason without a field over as the one of the call, as for a conflict",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

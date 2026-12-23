@@ -11,7 +11,7 @@ const UNPROCESSABLE = 422
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-type Body = { data?: Json; errors?: unknown }
+type Body = { data?: Json; message?: unknown; field?: unknown }
 
 const parsed = (text: unknown): Body => {
   if (typeof text !== 'string' || text === '') return {}
@@ -22,9 +22,9 @@ const parsed = (text: unknown): Body => {
 function failures(cause: unknown): Errors {
   const response = isRecord(cause) && isRecord(cause.response) ? cause.response : {}
   if (response.status !== UNPROCESSABLE) return { call: `failed ${String(response.status ?? 0)}` }
-  const { errors } = parsed(response.data)
-  if (!isRecord(errors)) return { call: 'invalid' }
-  return Object.fromEntries(Object.entries(errors).map(([field, reason]) => [field, String(Array.isArray(reason) ? reason[0] : reason)]))
+  const { message, field } = parsed(response.data)
+  if (typeof message !== 'string' || message === '') return { call: 'invalid' }
+  return { [typeof field === 'string' && field !== '' ? field : 'call']: message }
 }
 
 export async function callPlugin({ method, url, data, headers }: CallRequest): Promise<CallAnswer> {
