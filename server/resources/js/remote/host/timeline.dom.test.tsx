@@ -80,6 +80,16 @@ describe('a timeline of a page', () => {
     ])
   })
 
+  test('while a bar is moved its first and last day stand beside it', async () => {
+    const { container } = await timeline()
+
+    await press(bar('H4'), 'ArrowRight')
+
+    expect([...container.querySelectorAll('[data-day]')].map((day) => day.textContent)).toEqual(['Mar 5', 'Mar 7'])
+    await press(bar('H4'), 'Escape')
+    expect(container.querySelector('[data-day]')).toBeNull()
+  })
+
   test('a press without a drag opens the row', async () => {
     const { sent } = await timeline()
 

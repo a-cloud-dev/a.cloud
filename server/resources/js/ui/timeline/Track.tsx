@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { cn } from '../shadcn/utils'
+import { Days } from './Days'
 import { HEAD, rangeText, type Drag, type TimelineFormat, type TimelineRow } from './types'
 import type { Span } from './time'
 
@@ -44,7 +45,12 @@ export function Track({ row, span, from, dayWidth, column, active, targeted, dra
   if (!span || drawing) {
     return movable ? (
       <>
-        {span ? <span aria-hidden className="pointer-events-none absolute top-2 h-5 rounded-sm bg-primary/30 ring-2 ring-primary" style={{ left: (span.start - from) * dayWidth, width: (span.end + 1 - span.start) * dayWidth }} /> : null}
+        {span ? (
+          <>
+            <span aria-hidden className="pointer-events-none absolute top-2 h-5 rounded-sm bg-primary/30 ring-2 ring-primary" style={{ left: (span.start - from) * dayWidth, width: (span.end + 1 - span.start) * dayWidth }} />
+            <Days span={span} left={(span.start - from) * dayWidth} width={(span.end + 1 - span.start) * dayWidth} format={format} />
+          </>
+        ) : null}
         <button
         type="button"
         data-focus={`${row.id}:bar`}
@@ -68,43 +74,46 @@ export function Track({ row, span, from, dayWidth, column, active, targeted, dra
   const done = row.progress === undefined ? '' : `, ${format.percent(row.progress)}`
   const color = `var(--signal-${row.signal ?? 'blue'})`
   return (
-    <div
-      role="button"
-      data-bar={row.id}
-      data-focus={`${row.id}:bar`}
-      aria-label={`${row.title}, ${rangeText(format, span)}${done}`}
-      aria-describedby={describedBy}
-      tabIndex={active ? 0 : -1}
-      title={`${row.title}\n${rangeText(format, span)}${done}`}
-      onPointerDown={(event) => onDown(event, 'move')}
-      onKeyDown={onKey}
-      onBlur={onBlur}
-      onClick={(event) => {
-        if (event.detail === 0 || !movable) onOpen?.()
-        else event.currentTarget.focus()
-      }}
-      className={cn(
-        'group/bar absolute top-2 h-5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        movable ? 'cursor-grab touch-none pointer-coarse:focus:ring-2 pointer-coarse:focus:ring-ring pointer-coarse:touch-auto pointer-coarse:focus:touch-none active:cursor-grabbing' : onOpen && 'cursor-pointer',
-        (targeted || draft) && 'ring-2 ring-primary',
-      )}
-      style={{ left, width, scrollMarginTop: HEAD, scrollMarginLeft: column, backgroundColor: `color-mix(in srgb, ${color} 36%, var(--background))` }}
-    >
-      {row.progress ? <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-sm" style={{ width: `${row.progress * 100}%`, backgroundColor: color }} /> : null}
-      {movable ? (
-        <>
-          <Handle edge="start" onDown={onDown} />
-          <Handle edge="end" onDown={onDown} />
-        </>
-      ) : null}
-      {linkable ? (
-        <span
-          aria-hidden
-          data-edge="link"
-          className="absolute top-1/2 left-full ml-0.5 size-3 -translate-y-1/2 cursor-crosshair touch-none rounded-full border-2 border-primary bg-background opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 pointer-coarse:size-4 pointer-coarse:pointer-events-none pointer-coarse:group-focus/bar:pointer-events-auto pointer-coarse:group-focus/bar:opacity-100"
-          onPointerDown={(event) => onDown(event, 'link')}
-        />
-      ) : null}
-    </div>
+    <>
+      {draft ? <Days span={span} left={left} width={width} format={format} /> : null}
+      <div
+        role="button"
+        data-bar={row.id}
+        data-focus={`${row.id}:bar`}
+        aria-label={`${row.title}, ${rangeText(format, span)}${done}`}
+        aria-describedby={describedBy}
+        tabIndex={active ? 0 : -1}
+        title={`${row.title}\n${rangeText(format, span)}${done}`}
+        onPointerDown={(event) => onDown(event, 'move')}
+        onKeyDown={onKey}
+        onBlur={onBlur}
+        onClick={(event) => {
+          if (event.detail === 0 || !movable) onOpen?.()
+          else event.currentTarget.focus()
+        }}
+        className={cn(
+          'group/bar absolute top-2 h-5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          movable ? 'cursor-grab touch-none pointer-coarse:focus:ring-2 pointer-coarse:focus:ring-ring pointer-coarse:touch-auto pointer-coarse:focus:touch-none active:cursor-grabbing' : onOpen && 'cursor-pointer',
+          (targeted || draft) && 'ring-2 ring-primary',
+        )}
+        style={{ left, width, scrollMarginTop: HEAD, scrollMarginLeft: column, backgroundColor: `color-mix(in srgb, ${color} 36%, var(--background))` }}
+      >
+        {row.progress ? <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-sm" style={{ width: `${row.progress * 100}%`, backgroundColor: color }} /> : null}
+        {movable ? (
+          <>
+            <Handle edge="start" onDown={onDown} />
+            <Handle edge="end" onDown={onDown} />
+          </>
+        ) : null}
+        {linkable ? (
+          <span
+            aria-hidden
+            data-edge="link"
+            className="absolute top-1/2 left-full ml-0.5 size-3 -translate-y-1/2 cursor-crosshair touch-none rounded-full border-2 border-primary bg-background opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 pointer-coarse:size-4 pointer-coarse:pointer-events-none pointer-coarse:group-focus/bar:pointer-events-auto pointer-coarse:group-focus/bar:opacity-100"
+            onPointerDown={(event) => onDown(event, 'link')}
+          />
+        ) : null}
+      </div>
+    </>
   )
 }
