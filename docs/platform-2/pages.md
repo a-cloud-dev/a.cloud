@@ -171,6 +171,8 @@ Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50
 
 Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a blob that belongs to the person and the plugin, 40 files and 256 MiB waiting at most. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
 
+A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
+
 ## Still to build on the server
 
 `watch`: see [Live reload](#live-reload).

@@ -123,6 +123,7 @@ pub struct Capabilities {
     has_calls: bool,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
+    painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
     dav: collections::Dav,
 }
 
@@ -137,6 +138,7 @@ impl Capabilities {
             has_calls: false,
             vault: None,
             files: None,
+            painter: None,
             dav,
         }
     }

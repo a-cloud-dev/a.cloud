@@ -18,6 +18,7 @@ mod csp;
 mod deploy;
 mod file_activity;
 mod file_comments;
+mod file_previews;
 mod files;
 mod flow;
 #[path = "hardening/main.rs"]

@@ -13,6 +13,7 @@ pub(crate) struct EntryRow {
     pub is_mount: bool,
     pub is_starred: bool,
     pub is_shared: bool,
+    pub has_preview: bool,
     pub team_id: Option<i64>,
 }
 
@@ -38,6 +39,7 @@ impl EntryRow {
             is_mount: self.is_mount,
             is_starred: self.is_starred,
             is_shared: self.is_shared,
+            has_preview: self.has_preview,
             team_id: self.team_id,
         }
     }

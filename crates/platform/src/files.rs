@@ -104,6 +104,14 @@ impl Call<'_> {
             return Err(Fault::new(FaultKind::Invalid, "not inside a transaction"));
         }
         let (capabilities, invocation) = (self.capabilities, self.invocation);
+        if let ("set-preview", [id, picture, version]) = (function, args) {
+            let change = (text(picture)?, text(version)?);
+            capabilities
+                .set_preview(invocation, text(id)?, change, self.blobs)
+                .await
+                .map_err(fault)?;
+            return Ok(None);
+        }
         let written = match (function, args) {
             ("create", [folder, name, content]) => {
                 let place = (text(folder)?, text(name)?);
