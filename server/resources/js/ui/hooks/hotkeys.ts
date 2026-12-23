@@ -45,6 +45,10 @@ export function matches(keys: string, event: KeyPress): boolean {
   return event.key.toLowerCase() === key.toLowerCase()
 }
 
+export function isPageKey(event: KeyPress): boolean {
+  return registry.some((hotkey) => hotkey.global && matches(hotkey.keys, event))
+}
+
 const ACTIVATED = 'button, a[href], summary, [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"]'
 
 function activates(event: KeyboardEvent): boolean {
