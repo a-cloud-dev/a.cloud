@@ -3,8 +3,17 @@ import { HEIGHT, WIDTH, type Place, type View } from './types'
 const ROOM = 48
 const MIN = 0.3
 const MAX = 2
+const AROUND = 192
+const SHORTEST = 320
+const TALLEST = 640
 
 type Size = { width: number; height: number }
+
+export function tallness(places: Iterable<Place>): number {
+  const ys = [...places].map((place) => place.y)
+  const high = ys.length === 0 ? 0 : Math.max(...ys) + HEIGHT - Math.min(...ys)
+  return Math.min(TALLEST, Math.max(SHORTEST, high + AROUND))
+}
 
 export function fitted(places: Iterable<Place>, { width, height }: Size): View {
   const all = [...places]

@@ -1,4 +1,5 @@
 import { createContext, use, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import type { MenuEntry } from './Menu'
 
 export type ListRow = {
   props: {
@@ -14,7 +15,7 @@ export type ListRow = {
   }
   className?: string
   check?: ReactNode
-  menu?: ReactNode
+  menu?: (before: readonly MenuEntry[]) => ReactNode
 }
 
 export type ListRows = (item: string, title: string, pressable: boolean) => ListRow

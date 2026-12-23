@@ -19,6 +19,7 @@ export function route([x1, y1]: Point, [x2, y2]: Point, bars: readonly Bar[]): P
   const free = [exit, entry, ...between.flatMap((bar) => [bar.from - AIR, bar.to + AIR])].filter((x) => between.every((bar) => x <= bar.from - AIR || x >= bar.to + AIR))
   const best = free.toSorted((a, b) => detour(a) - detour(b) || Math.abs(a - exit) - Math.abs(b - exit))[0]
   const x = best === undefined || detour(best) - Math.abs(entry - exit) > FARTHEST ? exit : best
+  if (between.length === 0 && x2 - x1 >= STUB && entry < exit) return [[x1, y1], [(x1 + x2) / 2, y1], [(x1 + x2) / 2, y2], [x2, y2]]
   if (x >= exit && x <= entry) return [[x1, y1], [x, y1], [x, y2], [x2, y2]]
   const half = y2 < y1 ? -ROW / 2 : ROW / 2
   const first: Point[] = x >= exit ? [[x1, y1], [x, y1]] : [[x1, y1], [exit, y1], [exit, y1 + half], [x, y1 + half]]

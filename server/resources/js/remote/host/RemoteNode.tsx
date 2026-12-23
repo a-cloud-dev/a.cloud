@@ -97,7 +97,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
       const marks = node.props.trailing ? <Marks session={session} marks={node.props.trailing} links /> : undefined
-      const actions = rowActions({ session, id, title: node.props.title, actions: node.props.actions ?? [], events: node.events })
+      const actions = rowActions({ session, id, label: t('plugin.row.actions', { title: node.props.title }), actions: node.props.actions ?? [], events: node.events })
       return (
         <Item
           itemKey={node.props.id}
@@ -115,6 +115,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
             ) : undefined
           }
           actions={actions.revealed}
+          folded={actions.folded}
           selected={node.props.selected}
           href={href}
           download={source !== undefined}

@@ -30,12 +30,14 @@ function after(event: DragEvent<HTMLElement>): boolean {
   return event.clientY > box.top + box.height / 2
 }
 
-type MoveMenuProps = { group: string; listKey: string; item: string; title: string; labels: DragListLabels; send: (find: (moving: string[]) => ListMove | null) => void }
+type MoveMenuProps = { group: string; listKey: string; item: string; title: string; labels: DragListLabels; before: readonly MenuEntry[]; send: (find: (moving: string[]) => ListMove | null) => void }
 
-function MoveMenu({ group, listKey, item, title, labels, send }: MoveMenuProps) {
+function MoveMenu({ group, listKey, item, title, labels, before, send }: MoveMenuProps) {
   const [others, setOthers] = useState<readonly { key: string; label: string }[]>([])
   const step = (direction: Step) => send((moving) => stepMove(listsOf(group), moving, direction))
   const entries: MenuEntry[] = [
+    ...before,
+    ...(before.length > 0 ? [{ kind: 'separator' as const, id: 'moves' }] : []),
     { id: 'up', label: labels.up, onSelect: () => step('up') },
     { id: 'down', label: labels.down, onSelect: () => step('down') },
     ...others.map((other) => ({ id: `to:${other.key}`, label: labels.moveTo(other.label), onSelect: () => send((moving) => moveTo(listsOf(group), moving, other.key, null)) })),
@@ -123,7 +125,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
           />
         </span>
       ) : null,
-      menu: onMove ? <MoveMenu group={group} listKey={listKey} item={item} title={title} labels={labels} send={(find) => send(find, item)} /> : null,
+      menu: onMove ? (before) => <MoveMenu group={group} listKey={listKey} item={item} title={title} labels={labels} before={before} send={(find) => send(find, item)} /> : undefined,
     }
   }
   return (
