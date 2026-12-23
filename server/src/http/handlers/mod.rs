@@ -6,6 +6,7 @@ pub mod account_totp;
 pub mod admin;
 pub mod admin_ai;
 pub mod admin_allow;
+pub mod admin_app_keys;
 pub mod admin_apps;
 pub mod admin_audit;
 mod admin_component_engine;

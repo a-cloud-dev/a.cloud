@@ -241,6 +241,15 @@ pub struct StoreTurnedOff {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export_to = "api.ts")]
 #[serde(rename_all = "camelCase")]
+pub struct AdminSecretView {
+    pub name: String,
+    pub label: String,
+    pub sent_to: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAppView {
     pub card: StoreCardView,
     pub installed_version: String,
@@ -249,6 +258,8 @@ pub struct AdminAppView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub turned_off: Vec<StoreTurnedOff>,
     pub versions: Vec<AdminAppVersionView>,
+    pub secrets: Vec<AdminSecretView>,
+    pub secret_hosts: Vec<String>,
     #[ts(type = "number")]
     pub revision: i64,
 }
