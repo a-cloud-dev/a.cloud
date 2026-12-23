@@ -14,6 +14,7 @@ mod platform;
 mod rules;
 mod sdk;
 mod store;
+mod store_drive;
 mod store_events;
 mod store_front;
 mod store_gallery;

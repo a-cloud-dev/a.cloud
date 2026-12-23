@@ -2053,3 +2053,30 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Account, Files in apps"
+
+[[feature]]
+id = "plugins.files.shown"
+area = "plugins"
+title = "A page of an app shows a chosen Drive file, checked again on every request"
+status = "done"
+endpoints = ["GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}"]
+tests = [
+  "server/tests/component_http/store_drive.rs::a_page_shows_a_chosen_drive_file_to_viewers_who_may_read_it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "A file shown by the page"
+
+[[feature]]
+id = "plugins.files.picker"
+area = "plugins"
+title = "The file dialog of an app offers only the kind and media types the app asks for, and a box for changes only when it asks"
+status = "done"
+endpoints = ["GET /files/suggest"]
+tests = [
+  "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+  "server/resources/js/remote/host/files.dom.test.tsx::the page narrows what can be picked, and asking for changes leaves the person to decide",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Choose a file"

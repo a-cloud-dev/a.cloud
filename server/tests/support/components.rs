@@ -13,6 +13,7 @@ pub(crate) enum Fixture {
     Hang,
     Caller,
     Vault,
+    Gallery,
 }
 
 impl Fixture {
@@ -27,6 +28,7 @@ impl Fixture {
             Self::Hang => ("hang", "hang"),
             Self::Caller => ("caller", "caller"),
             Self::Vault => ("vault", "vault"),
+            Self::Gallery => ("gallery", "gallery"),
         }
     }
 }

@@ -55,10 +55,20 @@ impl Capabilities {
             Principal::User(person) => Some(*person),
             Principal::Service(_) => None,
         };
+        let holder = (invocation.tenant.as_str(), invocation.plugin.as_str());
+        self.access_of(holder, acting, node).await
+    }
+
+    pub(super) async fn access_of(
+        &self,
+        (tenant, plugin): (&str, &str),
+        acting: Option<i64>,
+        node: i64,
+    ) -> CapabilityResult<Access> {
         let covering: Vec<Covering> = sqlx::query_as(COVERING)
             .bind(node)
-            .bind(&invocation.tenant)
-            .bind(&invocation.plugin)
+            .bind(tenant)
+            .bind(plugin)
             .bind(acting.is_none())
             .fetch_all(&self.db)
             .await?;

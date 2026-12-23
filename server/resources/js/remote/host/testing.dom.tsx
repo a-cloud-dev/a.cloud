@@ -22,13 +22,14 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
   const sent: [string, Json][] = []
   const real = createSession(plugin)
   let visiting = false
+  let shownFiles = files
   const session: Session = {
     ...real,
     state: () => ({ ...real.state(), visiting }),
     node: (id) => tree.nodes.get(id),
     link: (path) => `/apps/notes${path}`,
     sequence: () => sent.length,
-    file: (key) => files[key],
+    pageFiles: () => shownFiles,
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -52,7 +53,12 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     visiting = next
     listeners.forEach((listener) => listener())
   }
-  return { container, sent, update, session: { setVisiting } }
+  const show = (next: Record<string, string>) =>
+    act(() => {
+      shownFiles = next
+      listeners.forEach((listener) => listener())
+    })
+  return { container, sent, update, show, session: { setVisiting } }
 }
 
 export const click = (target: Element | null | undefined) => {

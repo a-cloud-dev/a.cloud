@@ -1,7 +1,7 @@
 use acloud_core::capabilities::PluginBlob;
 use acloud_runtime::Val;
 
-use crate::support::plugin_page::{PageAnswer, Presentation, ShownFile, ShownPage};
+use crate::support::plugin_page::{PageAnswer, Presentation, ShownFile, ShownPage, Source};
 
 pub(crate) struct PageVisit {
     pub(crate) method: &'static str,
@@ -83,11 +83,10 @@ fn shown_file(value: Val) -> Option<ShownFile> {
         return None;
     };
     let mut fields: std::collections::HashMap<String, Val> = fields.into_iter().collect();
-    let (Some(Val::String(key)), Some(Val::String(blob))) =
-        (fields.remove("key"), fields.remove("blob"))
-    else {
+    let Some(Val::String(key)) = fields.remove("key") else {
         return None;
     };
+    let source = source(fields.remove("source")?)?;
     let Some(Val::Enum(presentation)) = fields.remove("presentation") else {
         return None;
     };
@@ -99,9 +98,23 @@ fn shown_file(value: Val) -> Option<ShownFile> {
     };
     Some(ShownFile {
         key,
-        blob,
+        source,
         presentation,
     })
+}
+
+fn source(value: Val) -> Option<Source> {
+    let Val::Variant(case, Some(payload)) = value else {
+        return None;
+    };
+    let Val::String(id) = *payload else {
+        return None;
+    };
+    match case.as_str() {
+        "blob" => Some(Source::Blob(id)),
+        "file" => id.parse().ok().map(Source::File),
+        _ => None,
+    }
 }
 
 fn failure(value: Val) -> Option<(String, String)> {
