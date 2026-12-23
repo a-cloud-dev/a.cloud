@@ -11,7 +11,8 @@ pub fn manifest() -> serde_json::Value {
         "capabilities": {"scopes": scopes},
         "subscriptions": [{"source": "notes", "name": "page.saved"},
             {"source": "platform", "name": "person.removed"},
-            {"source": "platform", "name": "mail.changed"}],
+            {"source": "platform", "name": "mail.changed"},
+            {"source": "platform", "name": "chat.changed"}],
         "events": [
             {"name": "page.saved", "subject": "page", "text": "A page was saved."},
             {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],

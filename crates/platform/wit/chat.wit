@@ -1,0 +1,178 @@
+package acloud:platform@1.0.0;
+
+interface chat {
+    use types.{error, blob};
+
+    record reaction {
+        key: string,
+        count: u32,
+        people: list<string>,
+        mine: option<string>,
+    }
+
+    record event {
+        id: string,
+        room: string,
+        cursor: u64,
+        sender: string,
+        person: option<string>,
+        sender-name: string,
+        kind: string,
+        state-key: option<string>,
+        content: option<string>,
+        is-edited: bool,
+        is-redacted: bool,
+        is-encrypted: bool,
+        at: u64,
+        transaction: option<string>,
+        thread: option<string>,
+        reply-to: option<string>,
+        replies: u32,
+        reactions: list<reaction>,
+    }
+
+    record room {
+        id: string,
+        name: string,
+        topic: string,
+        kind: string,
+        avatar: option<string>,
+        is-encrypted: bool,
+        is-invite: bool,
+        unread: u32,
+        mentions: u32,
+        latest: option<event>,
+    }
+
+    record room-page {
+        items: list<room>,
+        next: option<string>,
+    }
+
+    record member {
+        person: option<string>,
+        address: string,
+        name: string,
+        membership: string,
+        power: s64,
+    }
+
+    record receipt {
+        person: string,
+        event: string,
+        at: u64,
+    }
+
+    record details {
+        summary: room,
+        members: list<member>,
+        can-send: bool,
+        can-invite: bool,
+        can-manage: bool,
+        notify: string,
+        receipts: list<receipt>,
+        typing: list<string>,
+    }
+
+    variant position {
+        newest,
+        before(string),
+        after(string),
+        around(string),
+    }
+
+    record timeline {
+        events: list<event>,
+        previous: option<string>,
+        next: option<string>,
+    }
+
+    record changes {
+        rooms: list<string>,
+        token: string,
+        is-reset: bool,
+    }
+
+    record file-content {
+        blob: string,
+        caption: string,
+    }
+
+    variant content {
+        text(string),
+        emote(string),
+        file(file-content),
+    }
+
+    record message {
+        room: string,
+        content: content,
+        thread: option<string>,
+        reply-to: option<string>,
+        mentions: list<string>,
+        key: string,
+    }
+
+    record new-room {
+        name: string,
+        people: list<string>,
+        is-direct: bool,
+        key: string,
+    }
+
+    record settings {
+        name: option<string>,
+        topic: option<string>,
+        avatar: option<string>,
+    }
+
+    record mark {
+        room: string,
+        event: string,
+    }
+
+    enum membership-change {
+        invite,
+        remove,
+        ban,
+        unban,
+    }
+
+    enum role {
+        member,
+        moderator,
+        admin,
+    }
+
+    enum notify {
+        everything,
+        mentions,
+        nothing,
+    }
+
+    rooms: func(after: option<string>, limit: u32) -> result<room-page, error>;
+    summaries: func(rooms: list<string>) -> result<list<room>, error>;
+    open: func(room: string) -> result<details, error>;
+    read: func(room: string, thread: option<string>, position: position, limit: u32) -> result<timeline, error>;
+    events: func(events: list<string>) -> result<list<event>, error>;
+    find: func(room: option<string>, text: string, after: option<string>, limit: u32) -> result<timeline, error>;
+    changes-since: func(token: option<string>) -> result<changes, error>;
+    who-types: func(room: string) -> result<list<string>, error>;
+
+    create: func(wanted: new-room) -> result<string, error>;
+    send: func(messages: list<message>) -> result<list<string>, error>;
+    edit: func(room: string, event: string, text: string, key: string) -> result<string, error>;
+    react: func(room: string, event: string, reaction: string, key: string) -> result<string, error>;
+    redact: func(room: string, event: string, key: string) -> result<_, error>;
+    mark-read: func(marks: list<mark>) -> result<_, error>;
+    set-typing: func(room: string, is-typing: bool) -> result<_, error>;
+
+    join: func(room: string) -> result<_, error>;
+    leave: func(room: string) -> result<_, error>;
+    change-membership: func(room: string, person: string, change: membership-change) -> result<_, error>;
+    set-role: func(room: string, person: string, role: role) -> result<_, error>;
+    set-room: func(room: string, changes: settings) -> result<_, error>;
+    set-notify: func(room: string, notify: notify) -> result<_, error>;
+
+    open-media: func(uri: string) -> result<blob, error>;
+}

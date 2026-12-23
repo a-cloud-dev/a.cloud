@@ -1,6 +1,7 @@
 mod audit;
 mod authorization;
 mod blobs;
+mod chat;
 mod directory;
 mod grant;
 mod identity;
@@ -19,6 +20,12 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare,
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use chat::{Addressed, Performed};
+pub use chat::{
+    ChatAction, ChatChanges, ChatContent, ChatDetails, ChatDone, ChatEvent, ChatMember,
+    ChatMembershipChange, ChatMessage, ChatNotify, ChatPosition, ChatReaction, ChatRoom,
+    ChatRoomPage, ChatServer, ChatSettings, ChatTimeline, NewChat, PORT_DEVICE,
+};
 pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
@@ -85,6 +92,7 @@ pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     mail: Option<crate::mail::Mail>,
+    chat: Option<chat::ChatPort>,
 }
 
 impl Capabilities {
@@ -93,6 +101,7 @@ impl Capabilities {
             db,
             blobs: None,
             mail: None,
+            chat: None,
         }
     }
 }

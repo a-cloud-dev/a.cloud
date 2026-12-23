@@ -41,6 +41,14 @@ impl Matrix {
         }
     }
 
+    pub(crate) fn beside(other: &Self, config: MatrixConfig) -> Self {
+        Self {
+            typing: other.typing.clone(),
+            hub: other.hub.clone(),
+            ..Self::new(other.cloud.clone(), config)
+        }
+    }
+
     pub fn start_hub(&self) {
         if !self.started.swap(true, std::sync::atomic::Ordering::AcqRel) {
             self.hub.spawn(self.cloud.chat.clone());

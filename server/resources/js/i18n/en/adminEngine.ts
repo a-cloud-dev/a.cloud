@@ -101,6 +101,7 @@ export const enAdminEngine = {
   'admin.engine.cap.platformSearch': 'Show its content in the search',
   'admin.engine.cap.platformLive': 'Update open pages',
   'admin.engine.cap.platformBlobs': 'Keep files of its own',
+  'admin.engine.cap.platformChat': 'Chat as you',
   'admin.engine.cap.platformMail': 'Read and organise your mail',
   'admin.engine.cap.platformMailSubmission': 'Send mail as you',
   'admin.engine.cap.platformMailDelivery': 'Change how your mail arrives',

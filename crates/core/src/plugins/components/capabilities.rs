@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 16] = [
+pub(super) const CAPABILITIES: [Capability; 17] = [
     declared(
         "http",
         (
@@ -187,6 +187,17 @@ pub(super) const CAPABILITIES: [Capability; 16] = [
         (
             "Ändern, wie deine E-Mails ankommen",
             "Regeln, Abwesenheitsantwort und Signatur",
+        ),
+    ),
+    declared(
+        "acloud:platform/chat",
+        (
+            "Chat as you",
+            "Reads your conversations, writes in them and manages your rooms",
+        ),
+        (
+            "In deinem Namen chatten",
+            "Liest deine Unterhaltungen, schreibt darin und verwaltet deine Räume",
         ),
     ),
 ];

@@ -31,6 +31,7 @@ macro_rules! errors {
     };
 }
 
+mod chat;
 mod mail;
 mod services;
 
@@ -350,6 +351,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| finding(&step))
                             .or_else(|| storing(&step))
                             .or_else(|| mail::mailing(&step))
+                            .or_else(|| chat::chatting(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

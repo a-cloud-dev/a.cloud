@@ -42,6 +42,7 @@ pub use event::{Membership, StoredEvent};
 pub use keys::{ClaimedKey, DeviceKeys, FallbackKey, OneTimeKey};
 pub use media::Media;
 pub use notice::{Listener, Notice, Wake};
+pub(crate) use people::localpart;
 pub use push::{NewPusher, PushRule, Pusher};
 pub use push_queue::PushJob;
 pub use read::{ChangedRoom, Direction, RoomListItem, Timeline, View};

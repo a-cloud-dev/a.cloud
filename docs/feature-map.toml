@@ -1946,3 +1946,21 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.chat"
+area = "platform"
+title = "A plugin works with the Matrix rooms of the signed in person: list, read, search, send, react, manage, files"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/chat.rs::a_room_is_listed_opened_read_searched_marked_and_reported_as_changed",
+  "crates/platform/tests/suite/chat.rs::a_room_of_others_stays_closed_and_writing_needs_the_chat_server",
+  "crates/matrix/tests/matrix_it/port.rs::messages_are_sent_once_edited_answered_reacted_to_and_redacted",
+  "crates/matrix/tests/matrix_it/port.rs::rooms_are_made_once_managed_and_closed_to_others",
+  "crates/matrix/tests/matrix_it/port.rs::a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"

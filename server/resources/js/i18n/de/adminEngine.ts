@@ -101,6 +101,7 @@ export const deAdminEngine = {
   'admin.engine.cap.platformSearch': 'Seine Inhalte in der Suche zeigen',
   'admin.engine.cap.platformLive': 'Offene Seiten aktualisieren',
   'admin.engine.cap.platformBlobs': 'Eigene Dateien aufbewahren',
+  'admin.engine.cap.platformChat': 'In deinem Namen chatten',
   'admin.engine.cap.platformMail': 'Deine E-Mails lesen und ordnen',
   'admin.engine.cap.platformMailSubmission': 'In deinem Namen E-Mails senden',
   'admin.engine.cap.platformMailDelivery': 'Ändern, wie deine E-Mails ankommen',

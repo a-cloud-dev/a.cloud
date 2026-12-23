@@ -15,7 +15,7 @@ fn now() -> i64 {
     i64::try_from(elapsed.as_micros()).unwrap()
 }
 
-async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
+pub async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     env.capabilities.prepare_work(SCOPE, at).await.unwrap();
     let claim = Claim {
         now: at,
@@ -28,7 +28,7 @@ async fn claimed(env: &Env, at: i64) -> Vec<Delivery> {
     found
 }
 
-fn listed(found: &[Delivery]) -> Vec<String> {
+pub fn listed(found: &[Delivery]) -> Vec<String> {
     found
         .iter()
         .map(|one| {

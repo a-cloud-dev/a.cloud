@@ -45,7 +45,6 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 | Package | What it opens |
 | --- | --- |
 | `acloud:dav` | Calendars and address books with their objects, sync, sharing, scheduling and alarms |
-| `acloud:matrix` | Rooms, events, media, calls in a room |
 | `acloud:media` | Rooms for voice, video and data without Matrix |
 
 - A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
@@ -78,3 +77,16 @@ Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. T
 - `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
 - `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
 - Labels are IMAP keywords: lower case, without spaces.
+
+## Chat
+
+Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`.
+
+- Only the signed in person. Reading checks membership and history visibility in the query, writing goes through the event rules, power levels, size and rate limits of the Matrix server, as for any Matrix client. Plugin writes use the virtual device `PORT`.
+- A plugin has no keys. Encrypted events have `is-encrypted` and no `content`, and `send` and `edit` in an encrypted room are a `conflict`. A room a plugin creates is not encrypted unless the server requires it.
+- `read` without a `thread` is the main timeline: messages and room changes, without thread answers, edits and reactions. Those are folded into their event (`content` is the newest edit, `replies`, `reactions`).
+- `content` is the Matrix event content as JSON. `formatted_body` in it is untrusted HTML: show `body`.
+- `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
+- Files: a message with `file` content takes a blob of at most 20 MiB, `open-media` returns a blob for the `mxc` address of an event the person can see.
+- The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
+- Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.

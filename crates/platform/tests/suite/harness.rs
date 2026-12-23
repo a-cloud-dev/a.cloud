@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 15] = [
+pub const INTERFACES: [&str; 16] = [
     "identity",
     "authorization",
     "sql",
@@ -42,6 +42,7 @@ pub const INTERFACES: [&str; 15] = [
     "search",
     "live",
     "blobs",
+    "chat",
     "mail",
     "mail-submission",
     "mail-delivery",
@@ -227,6 +228,7 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
             ("notes", "page.saved"),
             ("platform", "person.removed"),
             ("platform", "mail.changed"),
+            ("platform", "chat.changed"),
         ] {
             let approved = subscription(artifact, source, name);
             plugins
@@ -281,7 +283,8 @@ impl Env {
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
-            .with_mail(cloud.mail.clone());
+            .with_mail(cloud.mail.clone())
+            .with_chat(cloud.chat.clone(), None);
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =
