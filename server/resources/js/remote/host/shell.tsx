@@ -4,7 +4,6 @@ import { Head, router } from '@inertiajs/react'
 import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
-import { AppHeader } from '@/ui/AppHeader'
 import { ColumnBar } from '@/ui/ListColumn'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
@@ -23,19 +22,20 @@ import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
-import { Filled, NamedByFrame } from './named.ts'
+import { Filled } from './named.ts'
 import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
 import { ColumnFrame, ColumnWayBack, useColumnWayBack } from './listColumn.tsx'
+import { From } from './header.tsx'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
 
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
-const SQUARE_SIZE = { header: 20, nav: 16 }
+const SQUARE_SIZE = 16
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon']
 
@@ -100,32 +100,6 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   )
 }
 
-export function From({ name }: { name: string }) {
-  const t = useT()
-  if (use(NamedByFrame)) return null
-  return <span className="hidden text-xs text-subtle sm:inline">{t('plugin.from', { name })}</span>
-}
-
-export function HeaderPart({ session, node, children }: Shell<'AppHeader'> & { children: ReactNode[] }) {
-  const { title, colour } = node.props
-  const back = use(ColumnWayBack)
-  const square = colour ? <Avatar name={title} color={colour} square size={SQUARE_SIZE.header} /> : null
-  const at = node.children.findIndex((child) => typeof child === 'number' && session.node(child)?.type === 'Spacer')
-  const from = <From name={session.plugin.name} />
-  return (
-    <AppHeader
-      title={title}
-      sticky
-      leading={back || square ? <>{back}{square}</> : undefined}
-      wrap={at >= 0}
-      actions={at >= 0 ? children.slice(at + 1) : from}
-    >
-      {at >= 0 ? from : null}
-      {at >= 0 ? children.slice(0, at) : children}
-    </AppHeader>
-  )
-}
-
 export function TabsPart({ session, node }: Shell<'Tabs'>) {
   const { label, items, active } = node.props
   const links = items.flatMap((item) => {
@@ -157,7 +131,7 @@ export function NavItemPart({ session, node }: Shell<'NavItem'>) {
   const { label, to, icon, colour, active } = node.props
   const href = session.link(to)
   if (href === null) return null
-  const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE.nav} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
+  const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
   return <NavItem href={href} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 

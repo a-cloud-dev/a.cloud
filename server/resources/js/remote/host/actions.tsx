@@ -14,16 +14,23 @@ import { useCopy } from './useCopy.ts'
 type Bound<K extends 'Menu' | 'Switch'> = { session: Session; id: number; props: PropsOf<K>; events: readonly string[] }
 type MenuItem = PropsOf<'Menu'>['items'][number]
 
-export function RemoteMenu({ session, id, props, events }: Bound<'Menu'>) {
-  const copy = useCopy(session)
-  const select = (item: MenuItem) => {
-    if (item.copy !== undefined) void copy(item.copy)
-    if (events.includes('choose')) session.emit(id, 'choose', item.id)
-  }
-  const entries = props.items.flatMap<MenuEntry>((item) => [
+export function menuEntries(props: PropsOf<'Menu'>, select: (item: MenuItem) => void): MenuEntry[] {
+  return props.items.flatMap<MenuEntry>((item) => [
     ...(item.separator ? [{ kind: 'separator' as const, id: `${item.id}:separator` }] : []),
     { id: item.id, label: item.label, icon: item.icon && PLUGIN_ICON_GLYPHS[item.icon], danger: item.danger, checked: item.checked, disabled: item.disabled, onSelect: () => select(item) },
   ])
+}
+
+export function chooseItem(session: Session, id: number, events: readonly string[], copy: (given: string) => Promise<void>) {
+  return (item: MenuItem) => {
+    if (item.copy !== undefined) void copy(item.copy)
+    if (events.includes('choose')) session.emit(id, 'choose', item.id)
+  }
+}
+
+export function RemoteMenu({ session, id, props, events }: Bound<'Menu'>) {
+  const copy = useCopy(session)
+  const entries = menuEntries(props, chooseItem(session, id, events, copy))
   const trigger = props.icon ? <IconButton icon={PLUGIN_ICON_GLYPHS[props.icon]} label={props.label} tip={false} /> : <Button variant="outlined">{props.label}</Button>
   return <Menu trigger={trigger} entries={entries} />
 }
