@@ -1,34 +1,63 @@
 import type { Tree } from '@a-cloud/ui/check'
 import type { Session } from './session.ts'
 
-type Kept = ReadonlyMap<Session, number | undefined>
+export type Held = { session: Session; owner: number | undefined; isHere: boolean }
+export type KeptWindow = { title: string; to: string; unsaved: boolean; closes: number | undefined }
 
-let kept: Kept = new Map()
+const AWAY_WINDOWS = 3
+
+let held: readonly Held[] = []
 const listeners = new Set<() => void>()
 
-const set = (next: Kept): void => {
-  kept = next
+const set = (next: readonly Held[]): void => {
+  held = next
+  held.forEach(({ session, isHere }) => session.stay(!isHere))
   listeners.forEach((listener) => listener())
 }
 
 export const unsavedIn = (tree: Tree): boolean => [...tree.nodes.values()].some((node) => node.type === 'DockWindow' && node.props.unsaved === true)
 
-export const anyKept = (): boolean => kept.size > 0
+export function windowIds(tree: Tree): number[] {
+  const windows = tree.roots.map((id) => tree.nodes.get(id)).find((node) => node?.type === 'Windows')
+  return (windows?.children ?? []).filter((child) => typeof child === 'number')
+}
+
+export function keptWindow(tree: Tree): KeptWindow | undefined {
+  for (const node of tree.nodes.values()) {
+    if (node.type !== 'DockWindow' || node.props.keep === undefined) continue
+    const closes = node.events.includes('close') ? node.id : undefined
+    return { title: node.props.title, to: node.props.keep.to, unsaved: unsavedIn(tree), closes }
+  }
+  return undefined
+}
+
+export const heldNow = (): readonly Held[] => held
 
 export const subscribeKept = (listener: () => void) => {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-export const keep = (session: Session, owner: number | undefined): void => set(new Map(kept).set(session, owner))
-
-export function release(session: Session): void {
-  if (kept.has(session)) set(new Map([...kept].filter(([held]) => held !== session)))
+export function hold(session: Session, owner: number | undefined): void {
+  const entry = { session, owner, isHere: true }
+  const at = held.findIndex((other) => other.session.plugin.id === session.plugin.id)
+  set(at < 0 ? [...held, entry] : held.map((other, index) => (index === at ? entry : other)))
 }
 
-export function forget(of: (owner: number | undefined) => boolean = () => true): void {
-  const gone = [...kept].filter(([, owner]) => of(owner))
-  if (gone.length === 0) return
-  set(new Map([...kept].filter(([, owner]) => !of(owner))))
-  gone.forEach(([session]) => session.close())
+export function drop(session: Session): void {
+  if (!held.some((entry) => entry.session === session)) return
+  set(held.filter((entry) => entry.session !== session))
+  session.close()
+}
+
+export function leave(session: Session): void {
+  const tree = session.state().tree
+  if (!unsavedIn(tree) && !keptWindow(tree)) return drop(session)
+  set(held.map((entry) => (entry.session === session ? { ...entry, isHere: false } : entry)))
+  const running = held.filter((entry) => !entry.isHere && !unsavedIn(entry.session.state().tree))
+  running.slice(0, -AWAY_WINDOWS).forEach((entry) => drop(entry.session))
+}
+
+export function forget(of: (entry: Held) => boolean = () => true): void {
+  held.filter(of).forEach((entry) => drop(entry.session))
 }

@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
@@ -6,7 +6,8 @@ import { later } from '@/ui/timers'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createMoves } from './moves.ts'
 import { createSession, type Session } from './session.ts'
-import { DockedWindows } from './windows.tsx'
+import { Dock } from '@/ui/Dock'
+import { windowIds } from './kept.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -17,6 +18,19 @@ let unmount = () => {}
 export const cleanup = () => {
   unmount()
   unmount = () => {}
+}
+
+function Docked({ session }: { session: Session }) {
+  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
+  const ids = windowIds(tree)
+  if (ids.length === 0) return null
+  return (
+    <Dock>
+      {ids.map((id) => (
+        <RemoteNode key={id} session={session} id={id} />
+      ))}
+    </Dock>
+  )
 }
 
 export async function draw(wires: WireNode[], files: Record<string, string> = {}, page?: object) {
@@ -51,7 +65,7 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     root.render(
       <>
         <RemoteNode session={session} id={page ? 1 : 2} />
-        <DockedWindows session={session} />
+        <Docked session={session} />
       </>,
     ),
   )

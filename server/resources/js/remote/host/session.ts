@@ -33,6 +33,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
   let busy = false
+  let isAway = false
   let running = 0
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
@@ -119,6 +120,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const visit = (message: Extract<GuestMessage, { t: 'visit' }>) => {
+    if (isAway) return post({ t: 'visited', i: message.i, id: message.id, errors: { visit: 'away' } })
     const url = target(message.path)
     if (url === null) return
     const recent = within(visits, VISITS_PER_WINDOW)
@@ -224,6 +226,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
+    stay: (away: boolean) => {
+      isAway = away
+    },
     sequence: () => sequence,
     mount: (next: Shown) => {
       shown = next

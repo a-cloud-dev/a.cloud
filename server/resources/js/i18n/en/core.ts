@@ -92,6 +92,8 @@ export const enCore = {
   'plugin.people.removed': 'Removed {name}',
   'plugin.people.chosen': 'Chosen for {label}',
   'plugin.people.suggestions': 'Suggestions',
+  'plugin.dock.back': 'Back to {title}',
+  'plugin.dock.end': 'End {title}',
   'plugin.dock.small': 'Make small',
   'plugin.dock.restore': 'Restore',
   'plugin.dock.large': 'Make large',

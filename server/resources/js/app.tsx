@@ -10,7 +10,7 @@ import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { CallHost } from '@/remote/host/call/CallHost'
 import { isCallRunning } from '@/remote/host/call/store'
-import { KeptGuard } from '@/remote/host/KeptGuard'
+import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import { watchBack } from '@/ui/hooks/useBackCloses'
@@ -60,7 +60,7 @@ void loadLocale(getLocale()).then(() =>
           <SnackbarHost />
           <ConfirmHost />
           <CallHost />
-          <KeptGuard />
+          <WindowHost />
         </>
       )
     },

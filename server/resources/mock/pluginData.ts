@@ -46,7 +46,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
   }
-  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
+  if (id === 'easel') return { view: route === '/whole' ? 'Whole' : route === '/timer' ? 'Timer' : 'Easel', data: { surface: route === '/hostile' ? 'hostile' : 'editor', sink: query.get('sink') ?? '', core: query.get('core') ?? '' } }
   if (id === 'trap') return { view: 'Trap', data: {} }
   if (id === 'noise') return { view: 'Noise', data: {} }
   if (id === 'unknown') return { view: 'Unknown', data: {} }

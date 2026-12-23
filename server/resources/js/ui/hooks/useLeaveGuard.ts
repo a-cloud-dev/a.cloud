@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
-import type { PendingVisit } from '@inertiajs/core'
+import type { PageProps, PendingVisit } from '@inertiajs/core'
 
 export function useWhileShown(source: object, shown: () => void, left: () => void): void {
   const opened = useEffectEvent(shown)
@@ -11,12 +11,12 @@ export function useWhileShown(source: object, shown: () => void, left: () => voi
   }, [source])
 }
 
-export function useArrivals(arrived: (person: number | undefined) => void): void {
+export function useArrivals(arrived: (props: PageProps) => void): void {
   const run = useEffectEvent(arrived)
   useEffect(
     () =>
       router.on('navigate', (event) => {
-        run(event.detail.page.props.me?.id)
+        run(event.detail.page.props)
       }),
     [],
   )

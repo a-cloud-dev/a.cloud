@@ -119,7 +119,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const files = Object.fromEntries(id === 'easel' ? [['sample', `/apps/${id}/files/sample`]] : received)
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
-  const installedApps = logo ? [{ id, name: manifest.name, logo }] : []
+  const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo }] : []
   return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, installedApps, files, ...page } }
 }
 

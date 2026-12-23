@@ -87,3 +87,14 @@ describe('leaving the cloud from a surface', () => {
     expect(clicked).toHaveLength(2)
   })
 })
+
+test('a docked window is not in the way, and a window that is away is not in front', () => {
+  const frame = page('')
+  document.body.insertAdjacentHTML('beforeend', '<div role="dialog" data-slot="dock-window"><iframe id="docked"></iframe></div>')
+  const docked = document.getElementById('docked')
+  if (!docked) throw new Error('no docked frame')
+  expect(isInFront(frame)).toBe(true)
+  expect(isInFront(docked)).toBe(true)
+  docked.parentElement?.setAttribute('data-away', 'true')
+  expect(isInFront(docked)).toBe(false)
+})
