@@ -1,4 +1,5 @@
 [pages]
+"POST /calls" = { input = "CallTicket", returns = "CallJoin (LiveKit address and token for the call of one room)", access = "session", caller = "the call component of the shell, for a ticket a plugin got from the calls port" }
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
@@ -34,6 +35,7 @@
 "PUT /admin/plugins/components/approvals" = { input = "{consumer, consumerDigest, interface, provider, providerDigest, approved: boolean}", returns = "redirect back after approving or revoking one binding", access = "admin" }
 "PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
+"PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
 "PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
 "POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }

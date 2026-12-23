@@ -7,6 +7,8 @@ mod blobs;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod chat;
+#[cfg(test)]
 mod collections;
 #[cfg(test)]
 mod collections_measure;
@@ -20,6 +22,7 @@ mod directory;
 mod drive;
 #[cfg(test)]
 mod everyone;
+mod finding;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
@@ -34,6 +37,8 @@ mod lists;
 mod live;
 #[cfg(test)]
 mod lost;
+#[cfg(test)]
+mod mail;
 #[cfg(test)]
 mod manifest;
 #[cfg(test)]

@@ -77,6 +77,10 @@ pub(crate) fn backoff(attempts: i32) -> i64 {
 
 impl Mail {
     pub async fn enqueue(&self, new: NewQueued) -> Result<i64> {
+        self.enqueue_once(None, new).await
+    }
+
+    pub async fn enqueue_once(&self, outbox: Option<i64>, new: NewQueued) -> Result<i64> {
         if new.recipients.is_empty() || new.recipients.len() > MAX_QUEUE_RECIPIENTS {
             return Err(Error::invalid("recipients", "use 1 to 1000 recipients"));
         }
@@ -95,9 +99,10 @@ impl Mail {
         let blob = self.store_raw(&new.raw).await?;
         let now = unix_now();
         let mut tx = self.db.begin().await?;
-        let id: i64 = sqlx::query_scalar(
+        let inserted: Option<i64> = sqlx::query_scalar(
             "INSERT INTO mail_queue (user_id, blob, size, envelope_from, created_at, expires_at, \
-               next_attempt_at, dsn_needed) VALUES ($1, $2, $3, $4, $5, $6, $5, $7) RETURNING id",
+               next_attempt_at, dsn_needed, outbox_id) VALUES ($1, $2, $3, $4, $5, $6, $5, $7, $8) \
+             ON CONFLICT (outbox_id) WHERE outbox_id IS NOT NULL DO NOTHING RETURNING id",
         )
         .bind(new.user_id)
         .bind(&blob.hash)
@@ -106,8 +111,16 @@ impl Mail {
         .bind(now)
         .bind(now + QUEUE_LIFETIME_SECONDS)
         .bind(new.dsn_needed)
-        .fetch_one(&mut *tx)
+        .bind(outbox)
+        .fetch_optional(&mut *tx)
         .await?;
+        let Some(id) = inserted else {
+            let queued = sqlx::query_scalar("SELECT id FROM mail_queue WHERE outbox_id = $1")
+                .bind(outbox)
+                .fetch_one(&mut *tx)
+                .await?;
+            return Ok(queued);
+        };
         sqlx::query(
             "INSERT INTO mail_queue_recipients (queue_id, address, updated_at) \
              SELECT $1, a, $3 FROM unnest($2::text[]) a",

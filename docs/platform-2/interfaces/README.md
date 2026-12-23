@@ -18,7 +18,7 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 | Interface | Decision |
 | --- | --- |
 | `blobs` | A finished upload is valid for this call. `keep` makes it permanent and counts it, `release` gives it back. Ids of other plugins are `not-found`. A blob is 256 MiB at most, one call uploads 512 MiB at most and a plugin keeps 5 GiB at most per tenant; more is `limit` |
-| `files` | A plugin sees only what a person chose in the file picker or gave it as a folder, for this plugin and tenant; a number nobody chose is `not-found`, like one that does not exist. Every call checks again: the choice still stands, the person who chose may still read it, and the person acting may too. So one choice widens nobody's rights: whoever has no right of their own on an attachment sees nothing, no name either, as with hidden files in Projects. A plugin therefore stores ids and asks on every view. Without a person (jobs, events) only reading inside given folders. Writing needs a choice with changes allowed, the giving person's right and the acting person's right. `open` gives a blob for this call that cannot be kept, up to 256 MiB, 64 per call. `create` takes a folder and never overwrites; `replace` keeps the old version; a changed `version`, a taken name or a lock is a `conflict`. Neither works inside a transaction |
+| `files` | A plugin sees only what a person chose in the file picker or gave it as a folder, for this plugin and tenant; a number nobody chose is `not-found`, like one that does not exist. Every call checks again: the choice still stands, the person who chose may still read it, and the person acting may too. So one choice widens nobody's rights: whoever has no right of their own on an attachment sees nothing, no name either, as with hidden files in Projects. A plugin therefore stores ids and asks on every view. Without a person (jobs, events) only reading inside given folders. Writing needs a choice with changes allowed, the giving person's right and the acting person's right. `open` gives a blob for this call that cannot be kept, up to 256 MiB, 64 per call. `create` takes a folder and never overwrites; `replace` with `keep.version` keeps the old version and nothing later overwrites the new content; with `keep.running` (autosave) it replaces the running version of the same person for 15 minutes, never the state from before that session or the work of somebody else; a changed `version`, a taken name or a lock is a `conflict`. Neither works inside a transaction |
 | Given files and folders | The file picker of the platform says what the plugin gets and offers changes as a separate, unchecked box. The plugin can ask for the picker but never answer it, and an administrator cannot choose a file of somebody else. The person takes a choice back under Account, Files in apps, at once; giving and taking back are audited. A plugin that subscribes to `file.changed`, `file.removed` or `folder.withdrawn` of `platform` hears about what was chosen for it: the subject is the file (`file:{id}`) or, for a chosen folder that is gone, trashed, taken back or no longer readable by whoever gave it, `folder:{id}`. Inside a given folder every changed or new file is named; more than 500 at once become one `file.changed` of the folder. Changes waiting to be delivered are joined per file. Nothing runs on the write path: a sweep of the plugin work compares the stored version with the folder version (a lost right is noticed within a minute) |
 | Thumbnails | A plugin does not make them. `page.files` with `thumbnail` uses those of the core, which are made in its sandbox and cached |
 | `events` | Carry the name and what they are about, never content. The subscriber asks the owner, who checks the rights. Subscriptions stand in the manifest, not in code |
@@ -28,7 +28,7 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 | `search` | `about` decides who may find an entry. After an index is lost, the platform reads everything again through `search-source` |
 | `live` | Says that something changed. Open pages load again with their own rights |
 | `http-client` | Hosts stand in the grant, one approval per host of `capabilities.http`; https on port 443 only, names only, no addresses. Every name is resolved by the core and refused when any answer is private, loopback, link-local or reserved; the connected address and every redirect (at most 5) are checked again. A header can name a secret, filled in only for the host it was set for; on a redirect to another host secrets, `authorization` and `cookie` are dropped. The server at that host sees the secret and can answer with it. Not inside a transaction. 32 requests per call and 600 per minute, 30 s at most (10 s when `timeout-ms` is 0), a request body 32 MiB, an answer 64 MiB, above 256 KiB as a blob. `limit` for time, size and number, `denied` for a refused host or address, `unavailable` when the request fails |
-| `secrets` | Can be set, used and removed, never read. `set` names the host the value may be sent to, one of `capabilities.http`; setting again replaces value and host together. Stored sealed per plugin and tenant; names are a-z 0-9 `_ - . :` up to 64, a value is one line up to 4096 bytes, 200 per plugin and tenant. `set` and `remove` belong to the transaction of the plugin |
+| `secrets` | Can be set, used and removed, never read. `set` names the host the value may be sent to, one of `capabilities.http`; setting again replaces value and host together. Stored sealed per plugin and tenant; names are a-z 0-9 `_ - . :` up to 64, a value is one line up to 4096 bytes, 200 per plugin and tenant. `set` and `remove` belong to the transaction of the plugin. The keys a manifest names under `[secrets]` (name and label) can also be entered by an administrator under Admin, Apps, Keys: the value is written only, shown as set or not set, and bound to one of the hosts of `capabilities.http` chosen there |
 | `directory` | Finds only people and groups the current person may see |
 | `acloud:page` | `input` and `props` are JSON. `only` names the props an Inertia partial reload asks for. The platform makes the Inertia answer, a plugin never writes its headers. `invalid` names fields with their message, the field `""` is the form as a whole. `done` answers without loading anything again, `data` returns a value to the caller |
 | Files on a page | `visit.files` are finished uploads; the bytes never pass through the plugin. A component names a file by its `key` in `page.files`; the platform serves it to this viewer only, with safe headers and for a limited time A file of the page is either a blob of the plugin or a Drive entry (`source.file`). The Drive entry is shown in its newest content; every request checks the choice, the viewer's own right and that the plugin still holds `files`, supports ranges and sends the same headers as a blob, `thumbnail` with the core thumbnail. Nothing is copied into the plugin's storage |
@@ -46,8 +46,6 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 
 | Package | What it opens |
 | --- | --- |
-| `acloud:mail` | Mailboxes and messages, sending, rules at delivery |
-| `acloud:matrix` | Rooms, events, media, calls in a room |
 | `acloud:media` | Rooms for voice, video and data without Matrix |
 
 - A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
@@ -55,19 +53,59 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
 - `join` and `join-call` return a ticket only the component `CallRoom` can redeem. The plugin sees no address, key or media.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
-- `store.picture` fetches only an address that occurs in that message and only while a person looks at it. Mail needs no access to the internet for it.
-- Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only in a visit of a person, is audited and limited.
-- The core publishes events and `live` changes with subjects of its own, such as `matrix.room` and `mail.mailbox`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
+- Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only for a signed in person and is limited.
+- The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
 ## Additions to interfaces that exist
 
 - `authorization`: a resource can name a parent. Who may share the parent manages its children. `everyone` can be granted a right.
 - `transactions`: `begin`, `commit` and `rollback` move out of `sql` into an interface of their own that needs no grant, because events, jobs and notifications belong to the transaction too.
 - `identity`: the kind of actor `anonymous`.
-- `sql`: full-text search of PostgreSQL is allowed in queries and migrations. The SDK offers statements with bound parameters besides its simple queries.
+- `search`: `find` searches the plugin's own entries for the person in the call, by word and by the start of a title, and returns only what that person may see. There is no full-text search of PostgreSQL in `sql`.
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types` and `transactions` need no grant and are not listed for approval.
+
+## Mail
+
+Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. They replace the draft `ports/mail.wit`.
+
+- All three act only for the signed in person. A call without a person is `denied`.
+- `message.html` is the untrusted source of the sender. No component draws HTML, so a plugin shows `text`, which the core derives from the HTML when a message has no text version. It must never put `html` into anything that interprets it. Showing formatted mail needs a component of the core that sanitizes and draws it in a sealed frame; it does not exist yet, and with it remote pictures with consent.
+- Bodies are at most 200 KiB each and 600 KiB per call, `is-truncated` says so. Attachments and the whole message are read as blobs.
+- `send` stores a draft and waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year). `cancel` leaves the draft. The core sends within two seconds after the time, files the message as sent and removes the draft. The same `key` answers with the first submission. A send that is cut off and repeated finds its queue entry, its local delivery and its sent copy again.
+- `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
+- `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
+- Labels are IMAP keywords: lower case, without spaces.
+
+## Chat
+
+Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`.
+
+- Only the signed in person. Reading checks membership and history visibility in the query, writing goes through the event rules, power levels, size and rate limits of the Matrix server, as for any Matrix client. Plugin writes use the virtual device `PORT`.
+- A plugin has no keys. Encrypted events have `is-encrypted` and no `content`, and `send` and `edit` in an encrypted room are a `conflict`. A room a plugin creates is not encrypted unless the server requires it.
+- `read` without a `thread` is the main timeline: messages and room changes, without thread answers, edits and reactions. Those are folded into their event (`content` is the newest edit, `replies`, `reactions`).
+- `content` is the Matrix event content as JSON. `formatted_body` in it is untrusted HTML: show `body`.
+- `find` looks at the newest 20000 events first and searches everything only when that does not fill the page. `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
+- Files: a message with `file` content takes a blob of at most 20 MiB, `open-media` returns a blob for the `mxc` address of an event the person can see.
+- The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
+- Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.
+
+## Calls
+
+Built: `calls` in `crates/platform/wit`, for calls in Matrix rooms. A call of this port and a call of a Matrix client are the same LiveKit room. `acloud:media` (rooms without Matrix) is not built.
+
+- `active` names who is in the calls of rooms the person joined, from the `org.matrix.msc3401.call.member` state. Changes raise `chat.changed`.
+- `join` returns a ticket: one use, 60 seconds, only for the signed in person. `POST /calls` with `{ticket}` answers with the LiveKit address, the token and the room, announces the membership and writes the audit entry. The plugin sees none of it.
+- `leave` ends the memberships this way of joining announced, not those of other Matrix clients.
+- Rooms with encryption are refused: their media would need the keys of the person's devices.
+
+Missing until a plugin page can hold a call. Plugin code runs in a worker inside a sandboxed frame without network, and that frame's `permissions-policy` forbids camera and microphone, so a plugin cannot and must not open a call itself.
+
+1. A component `CallRoom` in the remote interface catalogue, drawn by the shell in its own document: it takes the ticket, calls `POST /calls`, connects with `livekit-client` and calls `leave` when it closes.
+2. The document that holds that component needs `camera=(self), microphone=(self), display-capture=(self)` and the LiveKit address in `connect-src`. `server/src/http/middleware/page_media.rs` does this for pages that ask for it. The shell is one document across visits, so either the app pages of a plugin with this grant are opened by a full page load, or every page of a person who has such a plugin carries the policy.
+3. The frame of the plugin itself stays as it is. It needs neither the permissions nor `allow=` attributes, also with the sealed surfaces.
+4. Ringing: a push for an incoming call. Today only the event `chat.changed` and the notifications of messages exist.
 
 ## Calendars and address books
 

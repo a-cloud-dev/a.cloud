@@ -186,6 +186,12 @@ pub const RULES: &[Rule] = &[
     ),
     rule(
         "PUT",
+        "/admin/plugins/{id}/component-secrets",
+        "admin.plugin.secret",
+        "plugin",
+    ),
+    rule(
+        "PUT",
         "/admin/plugins/components/approvals",
         "admin.plugin.connection",
         "plugin",

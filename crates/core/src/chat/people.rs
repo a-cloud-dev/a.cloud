@@ -233,3 +233,12 @@ impl Chat {
         found.ok_or(Error::Unauthorized)
     }
 }
+
+pub(crate) fn localpart(address: &str) -> String {
+    address
+        .trim_start_matches('@')
+        .split(':')
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+}

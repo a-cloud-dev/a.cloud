@@ -247,6 +247,8 @@ export const enAudit = {
   'audit.sentence.admin.plugin.switch': '{actor} switched the plugin “{object}” on or off',
   'audit.action.admin.plugin.settings': 'Changed a plugin setting',
   'audit.sentence.admin.plugin.settings': '{actor} changed a setting of the plugin “{object}”',
+  'audit.action.admin.plugin.secret': 'Changed a key of a plugin',
+  'audit.sentence.admin.plugin.secret': '{actor} changed a key of the plugin “{object}”',
   'audit.action.admin.plugin.connection': 'Changed a plugin connection',
   'audit.sentence.admin.plugin.connection': '{actor} changed a connection between plugins',
   'audit.action.admin.plugin.permission': 'Changed a plugin permission',

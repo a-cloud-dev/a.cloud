@@ -12,8 +12,19 @@ interface search {
         changed-at: s64,
     }
 
+    record hit {
+        id: string,
+        about: list<subject>,
+        title: string,
+        snippet: string,
+        path: string,
+        changed-at: s64,
+    }
+
     put: func(entries: list<entry>) -> result<_, error>;
     remove: func(ids: list<string>) -> result<_, error>;
+    /// The plugin's own entries the person in this call may see, best first. At most 50.
+    find: func(query: string, about: option<subject>, limit: u32) -> result<list<hit>, error>;
 }
 
 interface search-source {

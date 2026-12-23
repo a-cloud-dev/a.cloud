@@ -2220,6 +2220,21 @@ route = "/admin/store"
 control = "Offered inside the apps that share with everyone"
 
 [[feature]]
+id = "platform.search-own-entries"
+area = "platform"
+title = "An app searches its own content and shows each person only what they may see"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
+  "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
+  "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Offered inside the apps that have a search"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
@@ -2229,6 +2244,60 @@ tests = []
 [feature.ui]
 route = "/account/apps"
 control = "Element Call in the Matrix client"
+
+[[feature]]
+id = "platform.mail"
+area = "platform"
+title = "A plugin works with the mail of the signed in person: threads, drafts, sending, rules"
+status = "done"
+endpoints = []
+tests = [
+  "crates/mail/tests/outbox.rs::a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy",
+  "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
+  "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
+  "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
+  "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
+  "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.chat"
+area = "platform"
+title = "A plugin works with the Matrix rooms of the signed in person: list, read, search, send, react, manage, files"
+status = "done"
+endpoints = []
+tests = [
+  "crates/matrix/tests/matrix_it/port.rs::a_room_reservation_left_by_a_crash_is_taken_over_after_a_minute",
+  "crates/matrix/tests/matrix_it/port.rs::mentions_and_invitations_name_each_person_and_refuse_a_stranger",
+  "crates/platform/tests/suite/chat.rs::a_room_is_listed_opened_read_searched_marked_and_reported_as_changed",
+  "crates/platform/tests/suite/chat.rs::a_room_of_others_stays_closed_and_writing_needs_the_chat_server",
+  "crates/matrix/tests/matrix_it/port.rs::messages_are_sent_once_edited_answered_reacted_to_and_redacted",
+  "crates/matrix/tests/matrix_it/port.rs::rooms_are_made_once_managed_and_closed_to_others",
+  "crates/matrix/tests/matrix_it/port.rs::a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.calls"
+area = "platform"
+title = "A plugin sees who is in a call of the person's rooms and hands out a one time ticket to join"
+status = "done"
+endpoints = ["POST /calls"]
+tests = [
+  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join",
+  "server/tests/matrix_rtc.rs::a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
 
 [[feature]]
 id = "plugins.secrets"
@@ -2327,3 +2396,28 @@ tests = [
 [feature.ui]
 route = "/account/app-files"
 control = "Files in apps"
+
+[[feature]]
+id = "plugins.secrets.admin"
+area = "plugins"
+title = "An administrator enters the keys an app names; they are never shown again and go only to the chosen address"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-secrets", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_keys.rs::an_administrator_keeps_and_removes_a_key_that_is_never_sent_back",
+  "server/tests/component_http/store_keys.rs::a_key_is_kept_only_by_an_administrator_for_a_named_secret_and_address",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Keys"
+
+[[feature]]
+id = "plugins.files.autosave"
+area = "plugins"
+title = "Autosaves of an app replace one running version of the person, so versions stay readable"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_version_and_a_kept_version_stays"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"

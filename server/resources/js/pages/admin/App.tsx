@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import type { AdminAppView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppMark, appHref, AppVersions, PermissionList, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, appHref, AppVersions, PermissionList, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/AppHeader'
@@ -19,6 +19,7 @@ type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNod
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
     { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
+    { id: 'keys', label: 'store.keys', shown: app.secrets.length > 0, body: () => <AppKeys id={app.card.id} secrets={app.secrets} hosts={app.secretHosts} /> },
     { id: 'versions', label: 'store.versions', shown: app.versions.length > 0, body: () => <AppVersions app={app} /> },
   ]
   return all.filter((tab) => tab.shown)
