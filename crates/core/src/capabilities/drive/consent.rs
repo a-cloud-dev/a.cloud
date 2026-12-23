@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
-use super::changes::Watch;
 use super::refused;
+use super::watch::CHOOSE;
 use crate::files::{Entry, Permissions};
 use crate::secret::unix_now;
 
@@ -104,14 +104,14 @@ impl Capabilities {
         let what = details(given.node, given.can_write);
         let action = "component.file.give";
         audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
+        sqlx::query(CHOOSE)
+            .bind(by.scope)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(given.node)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
-        let watch = Watch {
-            scope: by.scope,
-            tenant: by.tenant,
-            plugin: by.plugin,
-            root: given.node,
-        };
-        self.watch_root(watch, unix_now() * 1_000_000).await?;
         Ok(Some(given))
     }
 

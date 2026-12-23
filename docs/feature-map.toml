@@ -2341,3 +2341,14 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Keys"
+
+[[feature]]
+id = "plugins.files.autosave"
+area = "plugins"
+title = "Autosaves of an app replace one running version of the person, so versions stay readable"
+status = "done"
+endpoints = []
+tests = ["crates/platform/tests/suite/drive.rs::autosaves_replace_the_running_version_and_a_kept_version_stays"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Saving in an editor"

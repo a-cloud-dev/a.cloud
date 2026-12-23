@@ -1,4 +1,6 @@
-use acloud_core::capabilities::{CallBlobs, Capabilities, FolderGrant, Invocation, PluginEntry};
+use acloud_core::capabilities::{
+    CallBlobs, Capabilities, FolderGrant, Invocation, Keep, PluginEntry,
+};
 use acloud_runtime::{Fault, FaultKind, Val};
 
 use crate::blobs::shown;
@@ -41,6 +43,14 @@ fn grants(found: Vec<FolderGrant>, next: Option<String>) -> Val {
         ("grants", Val::List(found)),
         ("next", optional(next.map(string))),
     ])
+}
+
+fn kept(name: &str) -> Result<Keep, Fault> {
+    match name {
+        "version" => Ok(Keep::Version),
+        "running" => Ok(Keep::Running),
+        _ => Err(malformed()),
+    }
 }
 
 impl Call<'_> {
@@ -97,8 +107,8 @@ impl Call<'_> {
                     .create_file(invocation, place, text(content)?, self.blobs)
                     .await
             }
-            ("replace", [id, content, expected]) => {
-                let change = (text(content)?, text(expected)?);
+            ("replace", [id, content, expected, Val::Enum(keep)]) => {
+                let change = (text(content)?, text(expected)?, kept(keep)?);
                 capabilities
                     .replace_file(invocation, text(id)?, change, self.blobs)
                     .await

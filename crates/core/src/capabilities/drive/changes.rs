@@ -45,15 +45,27 @@ impl Bound {
         self.0.execute(conn).await
     }
 
-    pub(super) async fn fetch_optional_as(
+    pub(super) async fn fetch_state(
         self,
         conn: &mut PgConnection,
-    ) -> Result<Option<(bool, bool)>, sqlx::Error> {
+    ) -> Result<Option<Seen>, sqlx::Error> {
         use sqlx::Row;
         let row = self.0.fetch_optional(conn).await?;
-        row.map(|row| Ok((row.try_get(0)?, row.try_get(1)?)))
-            .transpose()
+        row.map(|row| {
+            Ok(Seen {
+                is_gone: row.try_get(0)?,
+                is_dir: row.try_get(1)?,
+                unwalked_etag: row.try_get(2)?,
+            })
+        })
+        .transpose()
     }
+}
+
+pub(super) struct Seen {
+    pub is_gone: bool,
+    pub is_dir: bool,
+    pub unwalked_etag: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -145,6 +157,22 @@ async fn removed(
         .bind(present)
         .fetch_all(conn)
         .await?)
+}
+
+pub(super) async fn first_walk(
+    conn: &mut PgConnection,
+    watch: Watch<'_>,
+    chosen_etag: &str,
+    now: i64,
+) -> CapabilityResult<()> {
+    let found = differing(conn, watch).await?;
+    keep(conn, watch, &found).await?;
+    match found.iter().find(|one| one.0 == watch.root) {
+        Some(root) if root.4 != chosen_etag => {
+            publish(conn, watch, Change::Written(watch.root, root.3), now).await
+        }
+        _ => Ok(()),
+    }
 }
 
 pub(super) async fn follow(
