@@ -110,6 +110,8 @@ The plugin itself reads with `acloud:platform/live`: `read(about)` gives the ver
 
 A surface uses `surface.live.join(kind, id, { onSnapshot, onOps, onPresence, onSignal, onClosed })` and gets `send(ops, { after })`, `presence(state)`, `signal(data)`, `snapshot(version, data)` and `leave()`; `onRights(write)` tells when writing is withdrawn or given back. Operations and snapshots are strings.
 
+Name each batch yourself. A batch sent without a name takes the name of the last unanswered one when its operations are equal, so two different but equal batches (the same letter typed twice) would count as one: whoever does not name them has to repeat the unanswered batch and have it answered before sending the next.
+
 The server keeps the name of a batch as long as its operations: until a later snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it, so it must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
 
 The server keeps the name of a batch as long as its operations: until a snapshot and the day the earlier one is kept have passed. A client that gets the whole state back instead of operations cannot know whether a batch of its own without answer is already in it. It must not send it again blindly: it merges its changes into the state in a way where merging twice has no effect (a CRDT, or changes keyed by their own identity), or it asks the person.
