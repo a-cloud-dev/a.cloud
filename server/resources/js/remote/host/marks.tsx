@@ -57,13 +57,13 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   )
 }
 
-export function MarkView({ session, mark, links }: { session: Session; mark: Mark; links: boolean }): ReactNode {
+export function MarkView({ session, mark, links, truncate = false }: { session: Session; mark: Mark; links: boolean; truncate?: boolean }): ReactNode {
   switch (mark.kind) {
     case 'text':
       return linked(
         session,
         mark.to,
-        <Text size="small" tone={mark.tone} struck={mark.struck}>
+        <Text size="small" tone={mark.tone} struck={mark.struck} truncate={truncate}>
           {mark.text}
         </Text>,
         links,
@@ -92,11 +92,11 @@ export function MarkView({ session, mark, links }: { session: Session; mark: Mar
   }
 }
 
-export function Marks({ session, marks, links }: { session: Session; marks: readonly Mark[]; links: boolean }) {
+export function Marks({ session, marks, links, truncate }: { session: Session; marks: readonly Mark[]; links: boolean; truncate?: boolean }) {
   return (
     <Row gap={2}>
       {marks.map((mark, index) => (
-        <MarkView key={index} session={session} mark={mark} links={links} />
+        <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} />
       ))}
     </Row>
   )

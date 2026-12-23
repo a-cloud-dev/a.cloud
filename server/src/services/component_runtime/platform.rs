@@ -47,7 +47,10 @@ pub(crate) struct SchemaFailure {
 
 impl Services {
     pub(super) async fn start(cloud: &Cloud) -> Result<Self, String> {
-        let capabilities = Capabilities::new(cloud.db.clone()).with_blobs(cloud.blobs.clone());
+        let capabilities = Capabilities::new(cloud.db.clone())
+            .with_blobs(cloud.blobs.clone())
+            .with_vault(Arc::new(AppKeyVault))
+            .with_files(cloud.files.clone());
         let sql = SqlHost::new(
             cloud.db.clone(),
             Arc::new(AppKeyVault),

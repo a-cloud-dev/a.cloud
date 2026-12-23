@@ -2,8 +2,11 @@
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
+"POST /apps/{plugin}/choices" = { input = "ChooseFileRequest", output = "204; records that the signed-in person gave the app this file or folder", access = "session", caller = "the file picker of the page of an installed app" }
+"GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
 "POST /apps/{plugin}/uploads" = { input = "the bytes of one file, ?name=", returns = "{id, name, size}: the upload a page visit names in X-Plugin-Files", access = "session", caller = "the file field of the page of an installed app" }
 "GET /apps/{plugin}/files/{viewer}/{presentation}/{blob}" = { returns = "a file a page of this app shows to this viewer, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
+"GET /apps/{plugin}/drive/{viewer}/{presentation}/{node}" = { returns = "a Drive file a page of this app shows to this viewer: chosen for the app, readable by the viewer, newest content, Range supported, at a signed address that ends after an hour", access = "session", caller = "addresses the server writes into the files prop" }
 "GET /setup" = { page = "auth/Setup", props = "", access = "guest" }
 "GET /login" = { page = "auth/Login", props = "login: LoginOptions", access = "guest" }
 "GET /login/flow/{token}" = { page = "auth/ConnectClient", props = "flow: LoginFlowView", access = "session" }
@@ -54,6 +57,7 @@
 "GET /admin/audit" = { page = "admin/Audit", props = "page: AuditPage, settings: AuditSettings; ?actor=&action=&object=&outcome=&q=&from=&to=&before=", access = "admin" }
 "GET /account/sso/confirm" = { page = "account/ConfirmSso", props = "link: SsoConfirmView", access = "session" }
 "GET /account/agents" = { page = "account/Agents", props = "tokens: AgentTokenView[], calls: AgentCallView[], folders: AgentFolderOption[], endpoint: string", access = "session" }
+"GET /account/app-files" = { page = "account/AppFiles", props = "given: GivenFileView[]", access = "session" }
 "GET /account/apps" = { page = "account/Apps", props = "tokens: AppTokenView[]", access = "session" }
 "GET /admin" = { page = "admin/Home", props = "stats: SystemStats", access = "admin" }
 "GET /admin/users" = { page = "admin/Users", props = "users: AdminUser[], query: string, offset: number, hasMore: boolean, deleted: DeletedAccountView[], teams: TeamFolderView[], groups: GroupView[], invitations: InvitationView[], filters: UserFilterView; ?q=&offset=&role=admin|member&status=active|disabled&group=&factor=yes|no", access = "admin" }
@@ -98,6 +102,7 @@ instance = "InstanceInfo"
 "POST /notifications/read" = { input = "ReadNotificationsRequest", output = "204; id = account-N, project-N or suite-N for one notification, app for all of one app, neither for everything; only the signed-in person's own", access = "session" }
 "PUT /account/password" = { input = "ChangePasswordRequest", access = "session" }
 "DELETE /account/agents/{id}" = { access = "session" }
+"DELETE /account/app-files/{plugin}/{node}" = { access = "session" }
 "DELETE /account/apps/{id}" = { access = "session" }
 "GET /auth/sso/{slug}/redirect" = { access = "guest" }
 "GET /auth/sso/{slug}/callback" = { access = "public", caller = "identity provider" }
@@ -178,6 +183,8 @@ instance = "InstanceInfo"
 "DELETE /apps/{plugin}/{*path}" = { returns = "redirect after a change the plugin accepted, or its errors", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/bundle/{file}" = { returns = "the script of the installed page, named by its digest", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /plugin-realm" = { returns = "the sandboxed document a plugin page runs in", access = "public" }
+"GET /plugin-surface/{plugin}/{digest}/{surface}" = { returns = "the sandboxed document a surface of a plugin draws in, with the policy that ties it to the assets of one version", access = "public", caller = "the frame of a Surface element" }
+"GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}" = { returns = "one file from the assets folder of an installed version, immutable", access = "public", caller = "the sandboxed frame of a surface, which sends no cookie" }
 "POST /admin/users/import" = { input = "ImportUsersRequest", output = "ImportUsersResult; dryRun previews every problem without creating anything", access = "admin" }
 "POST /admin/invitations" = { input = "CreateInvitationRequest", output = "CreatedInvitation; the link is shown once, only its hash is stored", access = "admin" }
 "POST /login/challenge/passkey/options" = { output = "PasskeyRequestOptions", access = "guest" }
@@ -210,7 +217,7 @@ instance = "InstanceInfo"
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
 "GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project, room), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}, mail /mail/folders/{mailbox}?thread=, chat /chat/{room}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }
 "GET /files/{id}" = { output = "FileEntry", access = "session" }
-"GET /files/suggest" = { output = "FileList; ?q=", access = "session" }
+"GET /files/suggest" = { output = "FileList; ?q=&kind=&accept=", access = "session" }
 "GET /files/folders/{id}/children" = { output = "FolderView; folder browser of the move dialog", access = "session" }
 "GET /files/{id}/activity" = { output = "FileActivity[]; newest first, at most 100; 404 for people who cannot read the file", access = "session" }
 "GET /files/{id}/comments" = { output = "FileComment[]", access = "session" }

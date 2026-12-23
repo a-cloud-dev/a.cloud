@@ -16,6 +16,14 @@ test('mod matches command and control, a plain key matches only without modifier
   expect(matches('g', press('g', { altKey: true }))).toBe(false)
 })
 
+test('enter with the command key tells shift apart and reads in words', () => {
+  expect(matches('mod+enter', press('Enter', { ctrlKey: true, shiftKey: true }))).toBe(false)
+  expect(matches('mod+shift+enter', press('Enter', { ctrlKey: true, shiftKey: true }))).toBe(true)
+  expect(matches('mod+shift+enter', press('Enter', { ctrlKey: true }))).toBe(false)
+  expect(display('mod+shift+enter', true)).toBe('⌘⇧↵')
+  expect(display('mod+enter', false)).toBe('Ctrl+Enter')
+})
+
 test('shortcuts read as symbols on a Mac and as words elsewhere', () => {
   expect(display('mod+k', true)).toBe('⌘K')
   expect(display('mod+k', false)).toBe('Ctrl+K')

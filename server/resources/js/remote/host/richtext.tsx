@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { documentLanguage } from '@/ui/hooks/documentLanguage'
@@ -8,14 +8,14 @@ import { embeddedOnly } from '@/ui/RichText/document/images'
 import { validateDocument } from '@/ui/RichText/document/validate'
 import { useDraft } from './draft.ts'
 import { useRichWording } from './richLabels.ts'
-import type { Session } from './session.ts'
+import { fileAddress, type Session } from './session.ts'
 import { createSearch } from './suggestions.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'RichText'>; events: readonly string[] }
 
-function storedImages(session: Session, props: Props['props']): RichTextImage[] {
+function storedImages(files: Record<string, string> | undefined, props: Props['props']): RichTextImage[] {
   return (props.images ?? []).flatMap(({ src, file }) => {
-    const url = session.file(file)
+    const url = fileAddress(files, file)
     return url ? [{ src, url }] : []
   })
 }
@@ -27,7 +27,8 @@ function LiveText({ session, id, props, events }: Props) {
   const [added, setAdded] = useState<readonly RichTextImage[]>([])
   const [people, setPeople] = useState<readonly PersonHit[]>([])
   const search = useCreated(() => createSearch(session, id))
-  const stored = storedImages(session, props)
+  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+  const stored = storedImages(files, props)
   const upload = async (file: File) => {
     const staged = await uploadForPlugin(session.plugin.id, file, () => undefined)
     const src = `upload:${staged}`
@@ -51,6 +52,7 @@ function LiveText({ session, id, props, events }: Props) {
 }
 
 function SavedText({ session, id, props, events }: Props) {
+  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   const wording = useRichWording()
   const [value, save] = useDraft(session, id, props.value, true, 'save')
   const search = useCreated(() => createSearch(session, id))
@@ -79,7 +81,7 @@ function SavedText({ session, id, props, events }: Props) {
       onSave={save}
       media={embeddedOnly}
       titles={{ toc: wording.full.toc, plainCode: wording.full['code.plain'] }}
-      images={storedImages(session, props)}
+      images={storedImages(files, props)}
     />
   )
 }

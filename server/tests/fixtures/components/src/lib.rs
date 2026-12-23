@@ -12,3 +12,5 @@ mod caller;
 mod hang;
 #[cfg(feature = "vault")]
 mod vault;
+#[cfg(feature = "gallery")]
+mod gallery;

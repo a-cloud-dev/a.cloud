@@ -36,6 +36,7 @@ fn listed(found: &[Delivery]) -> Vec<String> {
                 Work::Event {
                     source, subject_id, ..
                 } => format!("{source} {subject_id}"),
+                Work::Alarm(alarm) => alarm.uid.clone(),
                 Work::Job { input } => input.clone(),
                 Work::Source { after } => format!("{after:?}"),
             };

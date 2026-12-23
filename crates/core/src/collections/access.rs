@@ -73,7 +73,7 @@ impl Collections {
         })
     }
 
-    pub(super) async fn grants(&self, actor: i64, collection: i64, role: Role) -> Result<Grants> {
+    pub(crate) async fn grants(&self, actor: i64, collection: i64, role: Role) -> Result<Grants> {
         let held = Held::at(Ladder::Collections, role.level(), None);
         let decisions = self
             .iam

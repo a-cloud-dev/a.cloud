@@ -12,8 +12,8 @@ const MAX_ENTRIES: usize = 256;
 
 mod component_admission;
 pub use component_admission::{
-    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest,
-    verify_component_package,
+    ComponentAdmission, NavEntry, PackageMigration, PackagePage, PageManifest, SurfaceSpec,
+    asset_media_type, verify_component_package,
 };
 
 pub fn sha256_hex(bytes: &[u8]) -> String {

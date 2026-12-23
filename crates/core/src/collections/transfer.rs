@@ -1,6 +1,7 @@
 use sqlx::{Postgres, Transaction};
 
-use super::objects::{Object, Prepared, Stored, prepare, record};
+use super::objects::{Object, Stored, record};
+use super::prepared::{Prepared, prepare};
 use super::{Collection, Collections, Kind, MAX_OBJECTS, validate_uri};
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
@@ -90,6 +91,8 @@ async fn write(
         .bind(&prepared.search_text)
         .bind(unix_now())
         .bind(&prepared.class)
+        .bind(&prepared.title)
+        .bind(&prepared.categories)
         .fetch_one(&mut **tx)
         .await?)
 }
@@ -142,10 +145,10 @@ impl Collections {
                 .bind(plan.object)
                 .execute(&mut *tx)
                 .await?;
-            record(&mut tx, source.id, plan.object, true).await?;
+            record(&mut tx, source.id, plan.object, &original.uid, true).await?;
         }
         let object = write(&mut tx, target, &plan, &original, &prepared).await?;
-        record(&mut tx, target.id, plan.new_object, false).await?;
+        record(&mut tx, target.id, plan.new_object, &prepared.uid, false).await?;
         tx.commit().await?;
         Ok(Stored {
             object,

@@ -25,7 +25,8 @@ import { RemoteDateField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
-import type { Session } from './session.ts'
+import { fileAddress, type Session } from './session.ts'
+import { RemoteSurface } from './surface.tsx'
 
 const RemoteRichText = lazy(() => import('./richtext.tsx'))
 const RemoteChart = lazy(() => import('./chart.tsx'))
@@ -34,6 +35,7 @@ const RemoteTimeline = lazy(() => import('./timeline.tsx'))
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
+  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   if (!node) return null
   const listens = (name: string) => node.events.includes(name)
   const press = (name: string) => (listens(name) ? () => void session.emit(id, name, null) : undefined)
@@ -86,7 +88,7 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
         <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
     case 'ListItem': {
-      const source = node.props.file === undefined ? undefined : session.file(node.props.file)
+      const source = fileAddress(files, node.props.file)
       const href = source ?? (node.props.to === undefined ? undefined : (session.link(node.props.to) ?? undefined))
       const onPress = press('press')
       const pressable = href !== undefined || onPress !== undefined
@@ -242,6 +244,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'NameField':
       return <RemoteNameField session={session} id={id} props={node.props} events={node.events} />
+    case 'Surface':
+      return <RemoteSurface session={session} id={id} props={node.props} />
     case 'FileField':
     case 'Image':
     case 'FileLink':

@@ -1,0 +1,15 @@
+sandbox allow-scripts allow-modals
+default-src 'none'
+script-src 'sha256-{hash}' {assets} 'wasm-unsafe-eval'
+style-src {assets} 'unsafe-inline'
+img-src {assets} data: blob:
+font-src {assets} data: blob:
+media-src {assets} data: blob:
+connect-src {assets} data: blob:
+worker-src blob:
+frame-src 'none'
+object-src 'none'
+base-uri 'none'
+form-action 'none'
+frame-ancestors 'self'
+webrtc {webrtc}

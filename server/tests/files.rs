@@ -300,3 +300,61 @@ async fn pdf_text_and_markdown_files_get_thumbnails(app: Application) {
         .await
         .assert_not_found();
 }
+
+async fn suggested(
+    app: &Application,
+    account: &app::support::Account,
+    extra: &str,
+) -> (u16, Vec<String>) {
+    let response = app
+        .get(format!("/files/suggest?q=pick{extra}"))
+        .acting_as(account)
+        .header("accept", "application/json")
+        .await;
+    let body: serde_json::Value = serde_json::from_str(&response.text()).unwrap_or_default();
+    let mut names: Vec<String> = body["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one["name"].as_str().map(str::to_owned))
+        .collect();
+    names.sort();
+    (response.status().as_u16(), names)
+}
+
+#[laravel::test(app = support::app)]
+async fn suggestions_are_narrowed_to_what_a_picker_asks_for(app: Application) {
+    let account = support::member(&app, "alice", false).await;
+    for name in ["pick.txt", "pick.png", "pick.pdf"] {
+        upload(&app, &account, name, b"x".to_vec(), "")
+            .await
+            .assert_created();
+    }
+    let parent = root_of(&app, account.user.id).await;
+    let cloud = app.resolve::<Cloud>().await;
+    cloud
+        .files
+        .create_dir(account.user.id, parent, "pick folder")
+        .await
+        .expect("folder");
+
+    let narrowed: [(&str, &[&str]); 3] = [
+        ("&kind=folder", &["pick folder"]),
+        ("&kind=file&accept=image/*", &["pick.png"]),
+        (
+            "&accept=text/plain,application/pdf",
+            &["pick folder", "pick.pdf", "pick.txt"],
+        ),
+    ];
+    for (extra, expected) in narrowed {
+        assert_eq!(
+            suggested(&app, &account, extra).await.1,
+            expected,
+            "{extra}"
+        );
+    }
+    assert_eq!(suggested(&app, &account, "").await.1.len(), 4);
+    for refused in ["&accept=*/*", "&kind=link"] {
+        assert_eq!(suggested(&app, &account, refused).await.0, 422, "{refused}");
+    }
+}

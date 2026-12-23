@@ -7,18 +7,31 @@ use crate::http::{Failure, Result};
 
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Watched {
+    pub about: acloud_core::capabilities::LiveSubject,
+    pub only: Vec<String>,
+}
+
 #[derive(Debug, Default)]
 pub struct ShownPage {
     pub name: String,
     pub props: String,
     pub files: Vec<ShownFile>,
+    pub watch: Vec<Watched>,
 }
 
 #[derive(Debug)]
 pub struct ShownFile {
     pub key: String,
-    pub blob: String,
+    pub source: Source,
     pub presentation: Presentation,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    Blob(String),
+    File(i64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +67,7 @@ pub struct PluginRef {
     digest: String,
     bundle: String,
     logo: Option<String>,
+    assets: Option<String>,
 }
 
 pub fn logo_address(plugin: &str, sha256: &str) -> String {
@@ -70,6 +84,7 @@ impl PluginRef {
             bundle: format!("/apps/{id}/bundle/{}.js", page.bundle_digest),
             digest: page.bundle_digest,
             logo,
+            assets: page.assets_digest,
         })
     }
 }

@@ -1,7 +1,16 @@
-use acloud_core::capabilities::PluginBlob;
+use std::collections::HashMap;
+
+use acloud_core::capabilities::{LiveSubject, PluginBlob};
 use acloud_runtime::Val;
 
-use crate::support::plugin_page::{PageAnswer, Presentation, ShownFile, ShownPage};
+use crate::support::plugin_page::{
+    PageAnswer, Presentation, ShownFile, ShownPage, Source, Watched,
+};
+
+const MAX_WATCHED: usize = 20;
+const MAX_ONLY: usize = 16;
+const MAX_NAME: usize = 64;
+const MAX_ID: usize = 200;
 
 pub(crate) struct PageVisit {
     pub(crate) method: &'static str,
@@ -71,23 +80,54 @@ fn shown(page: Val) -> Option<ShownPage> {
             ("files", Val::List(files)) => {
                 found.files = files.into_iter().map(shown_file).collect::<Option<_>>()?;
             }
-            ("watch", Val::List(_)) => {}
+            ("watch", Val::List(watched)) if watched.len() <= MAX_WATCHED => {
+                found.watch = watched.into_iter().map(watch).collect::<Option<_>>()?;
+            }
             _ => return None,
         }
     }
     Some(found)
 }
 
-fn shown_file(value: Val) -> Option<ShownFile> {
-    let Val::Record(fields) = value else {
-        return None;
-    };
-    let mut fields: std::collections::HashMap<String, Val> = fields.into_iter().collect();
-    let (Some(Val::String(key)), Some(Val::String(blob))) =
-        (fields.remove("key"), fields.remove("blob"))
+fn watch(value: Val) -> Option<Watched> {
+    let mut fields = record(value)?;
+    let mut about = record(fields.remove("about")?)?;
+    let (Some(Val::String(kind)), Some(Val::String(id))) =
+        (about.remove("kind"), about.remove("id"))
     else {
         return None;
     };
+    let Val::List(names) = fields.remove("only")? else {
+        return None;
+    };
+    let is_short = |text: &str, most: usize| (1..=most).contains(&text.len());
+    let only: Vec<String> = names
+        .into_iter()
+        .map(|name| match name {
+            Val::String(name) if is_short(&name, MAX_NAME) => Some(name),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    let is_allowed = is_short(&kind, MAX_NAME) && is_short(&id, MAX_ID) && only.len() <= MAX_ONLY;
+    is_allowed.then_some(Watched {
+        about: LiveSubject { kind, id },
+        only,
+    })
+}
+
+fn record(value: Val) -> Option<HashMap<String, Val>> {
+    match value {
+        Val::Record(fields) => Some(fields.into_iter().collect()),
+        _ => None,
+    }
+}
+
+fn shown_file(value: Val) -> Option<ShownFile> {
+    let mut fields = record(value)?;
+    let Some(Val::String(key)) = fields.remove("key") else {
+        return None;
+    };
+    let source = source(fields.remove("source")?)?;
     let Some(Val::Enum(presentation)) = fields.remove("presentation") else {
         return None;
     };
@@ -99,9 +139,23 @@ fn shown_file(value: Val) -> Option<ShownFile> {
     };
     Some(ShownFile {
         key,
-        blob,
+        source,
         presentation,
     })
+}
+
+fn source(value: Val) -> Option<Source> {
+    let Val::Variant(case, Some(payload)) = value else {
+        return None;
+    };
+    let Val::String(id) = *payload else {
+        return None;
+    };
+    match case.as_str() {
+        "blob" => Some(Source::Blob(id)),
+        "file" => id.parse().ok().map(Source::File),
+        _ => None,
+    }
 }
 
 fn failure(value: Val) -> Option<(String, String)> {

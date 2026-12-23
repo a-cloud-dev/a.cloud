@@ -1,7 +1,7 @@
 mod delivery;
 mod schedule;
 
-pub use delivery::{Claim, Delivery, Work};
+pub use delivery::{Alarm, Claim, Delivery, Work};
 
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -60,6 +60,15 @@ impl Effect {
             key,
             run_at: None,
             payload,
+        }
+    }
+
+    pub(crate) fn secret_state(&self, name: &str) -> Option<bool> {
+        let is_named = self.key.as_deref() == Some(name);
+        match self.kind {
+            "secret-set" if is_named => Some(true),
+            "secret-remove" if is_named => Some(false),
+            _ => None,
         }
     }
 

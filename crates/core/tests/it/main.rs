@@ -14,6 +14,7 @@ mod calendar_sharing;
 mod calendar_sharing_groups;
 mod collections;
 mod collections_changes;
+mod collections_migration;
 mod collections_queries;
 mod common;
 mod credentials;
