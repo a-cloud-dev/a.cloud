@@ -3,13 +3,10 @@
 mod support;
 
 use acloud_core::Cloud;
+use app::support::Account;
 use laravel::testing::prelude::*;
 
-#[laravel::test(app = support::app)]
-async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(app: Application) {
-    let admin = support::member(&app, "admin", true).await;
-    let member = support::member(&app, "alice", false).await;
-
+async fn unreadable_settings_close_everything(app: &Application, admin: &Account) {
     let cloud = app.resolve::<Cloud>().await;
     cloud
         .settings
@@ -17,13 +14,21 @@ async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(
         .await
         .expect("a broken value");
     app.get("/admin/ai")
-        .acting_as(&admin)
+        .acting_as(admin)
         .await
         .assert_ok()
         .assert_inertia()
         .equals("settings.enabled", false)
         .equals("settings.allowExternalMcp", false)
         .equals("settings.disabledApps", json!(["files"]));
+}
+
+#[laravel::test(app = support::app)]
+async fn ai_is_off_by_default_and_admin_can_configure_provider_and_restrictions(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let member = support::member(&app, "alice", false).await;
+
+    unreadable_settings_close_everything(&app, &admin).await;
 
     let initial: acloud_api::AiPublicStatus = serde_json::from_value(
         app.get("/ai/status")
