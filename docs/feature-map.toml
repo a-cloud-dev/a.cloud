@@ -2567,6 +2567,7 @@ tests = [
   "server/tests/component_http/live_guards.rs::a_guard_names_only_what_is_there_for_a_kind_that_takes_one",
   "server/tests/component_http/live_guards.rs::only_a_person_who_may_share_the_thing_says_its_guard",
   "server/tests/component_http/live_guards.rs::who_loses_a_required_right_is_out_of_the_open_room_within_a_second",
+  "server/tests/component_http/live_guards.rs::a_thing_a_guard_names_and_that_is_deleted_closes_the_room",
 ]
 
 [feature.ui]

@@ -134,12 +134,11 @@ impl Wiki {
         let watcher = Watcher {
             tenant: "default",
             plugin: self.plugin,
-            digest: &self.digest,
             user: self.member,
         };
         let rights = self
             .capabilities
-            .room_rights(watcher, "draft", "page")
+            .room_rights(watcher, &self.digest, ("draft", "page"))
             .await;
         rights.expect("rights")
     }
@@ -237,5 +236,32 @@ async fn who_loses_a_required_right_is_out_of_the_open_room_within_a_second() {
     assert_eq!(page.message("closed").await["reason"], "revoked");
     assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
     let body = json!({ "member": member, "after": 1, "batch": "late", "ops": ["b"] });
+    assert_eq!(editing.post("ops", body).await.0, 403);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thing_a_guard_names_and_that_is_deleted_closes_the_room() {
+    let mut editing = editing().await;
+    let wiki = Wiki::of_an_open_app(&mut editing).await;
+    wiki.share("draft", "page", &["share"]).await;
+    wiki.share("note", "space", &["edit"]).await;
+    wiki.share("note", "lock", &["edit", "share"]).await;
+    wiki.say(&wiki.owns(), &guard()).await.expect("guarded");
+    let mut page = editing
+        .open(&editing.world.database.process().await.into_router())
+        .await;
+    let member = editing.join(&mut page).await;
+
+    let since = Instant::now();
+    let removed = wiki
+        .capabilities
+        .unregister(&wiki.owns(), "note", "lock")
+        .await;
+    removed.expect("unregistered");
+
+    assert_eq!(page.message("closed").await["reason"], "revoked");
+    assert!(since.elapsed() < AT_ONCE, "{:?}", since.elapsed());
+    assert_eq!(wiki.rights().await, NOTHING);
+    let body = json!({ "member": member, "after": 0, "batch": "late", "ops": ["a"] });
     assert_eq!(editing.post("ops", body).await.0, 403);
 }
