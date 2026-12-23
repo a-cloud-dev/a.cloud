@@ -53,6 +53,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.timeline.month': 'Monate',
   'plugin.timeline.quarter': 'Quartale',
   'plugin.timeline.linking': '{from} vor {to}',
+  'plugin.row.actions': 'Aktionen für {title}',
   'plugin.graph.help': 'Pfeiltasten verschieben einen Status, mit Umschalt in größeren Schritten, Eingabe übernimmt, Escape verwirft. C beginnt einen Übergang, Entf entfernt einen. Plus und Minus zoomen, 0 zeigt alles.',
   'plugin.graph.add': 'Status hinzufügen',
   'plugin.graph.zoomIn': 'Vergrößern',

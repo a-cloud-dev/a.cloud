@@ -2017,6 +2017,23 @@ route = "/apps/{plugin}"
 control = "Page of an installed app"
 
 [[feature]]
+id = "plugins.page-phone-rows"
+area = "plugins"
+title = "On a phone a row of a list keeps its title readable and folds several actions into one menu; a page may name its browser tab apart from its heading"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/rows.dom.test.tsx::puts several actions into one menu, which sends the chosen one",
+  "server/resources/js/remote/host/rows.dom.test.tsx::keeps a single action as its button",
+  "server/resources/js/remote/host/rows.dom.test.tsx::shows every action as a button on a wider window",
+  "server/resources/js/remote/host/rows.dom.test.tsx::is also the one of the browser tab",
+  "server/resources/js/remote/host/rows.dom.test.tsx::can differ in the browser tab from the heading",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

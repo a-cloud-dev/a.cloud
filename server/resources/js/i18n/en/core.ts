@@ -51,6 +51,7 @@ export const enCore = {
   'plugin.timeline.month': 'Months',
   'plugin.timeline.quarter': 'Quarters',
   'plugin.timeline.linking': '{from} before {to}',
+  'plugin.row.actions': 'Actions of {title}',
   'plugin.graph.help': 'Arrows move a status, Shift in larger steps, Enter keeps it and Escape takes it back. C starts a transition, Delete removes one. Plus and minus zoom, 0 shows all.',
   'plugin.graph.add': 'Add a status',
   'plugin.graph.zoomIn': 'Zoom in',
