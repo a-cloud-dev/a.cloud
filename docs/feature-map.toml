@@ -2186,6 +2186,7 @@ tests = [
   "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
   "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
   "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+  "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
 ]
 [feature.ui]
 route = "/admin/store"
