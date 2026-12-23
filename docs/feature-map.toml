@@ -2998,3 +2998,23 @@ tests = ["server/resources/js/remote/host/surfaceAvatar.test.ts::has the initial
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Surface"
+
+[[feature]]
+id = "plugins.pages.ribbon"
+area = "plugins"
+title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a command is sent, and what is pressed follows the state sent apart",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a typed value is checked by the shell before it is sent",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a preview goes once a frame with the last choice, and its end always arrives",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a tab for a chosen thing comes and goes, and the last ordinary tab returns",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::Ctrl+F1 folds the ribbon and brings it back, and the first tab asks the page",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::on a phone the same tabs come from a sheet",
+  "server/resources/js/ui/ribbon/shrinking.test.ts::galleries give room first, then groups fold by their order, ties from the right",
+  "server/resources/js/ui/ribbon/tipCodes.test.ts::key tips are unique and none is the start of another",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Ribbon"

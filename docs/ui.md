@@ -65,6 +65,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `AppHeader` | `title`, `leading`, `heading` (`h1` or `h2`), `live`, `sticky`, `gap`, `actions`, `children`. The toolbar-height header of the canvas apps; `children` sit after the title, `actions` at the end |
 | | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `strong`, `trailing`; inside `InStrip` it draws itself as an icon with a word below |
 | | `NavSection` (new) | `title`, `action`, `children` |
+| | `ribbon/Ribbon` (new) | `wiring` (values, texts, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
 | | `Section` (new) | `title`, `hint`, `actions`, `children`, `className` |

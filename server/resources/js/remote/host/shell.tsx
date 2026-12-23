@@ -34,7 +34,8 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = { header: 20, nav: 16 }
-const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker'])
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon'])
+const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'Ribbon']
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
@@ -43,7 +44,8 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const header = of('AppHeader')
   const panels = of('SidePanel')
   const openedWith = useAtFirstDraw(node.children)
-  const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
+  const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
+  const ribbon = of('Ribbon')
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
   const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
   const fill = node.props.fill === true || (sole?.type === 'Surface' && sole.props.height === 'fill')
@@ -69,7 +71,9 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
       <Head title={node.props.tabTitle ?? node.props.title} />
       <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
-        <div className="min-h-0 min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
+          <div className="min-h-0 min-w-0 flex-1">
           {fill ? filled : header.length === 0 ? (
             <Page title={node.props.title} actions={<From name={session.plugin.name} />}>
               {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
@@ -81,6 +85,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
               <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">{body}</div>
             </div>
           )}
+          </div>
         </div>
         {panels}
       </div>
