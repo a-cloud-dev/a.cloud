@@ -1,5 +1,6 @@
 export const enCore = {
   'plugin.preparing.title': 'Getting ready',
+  'plugin.preparing.unnamed': 'The app',
   'plugin.preparing.body': '{name} opens by itself in a moment.',
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',

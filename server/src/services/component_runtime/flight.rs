@@ -13,7 +13,6 @@ use super::install::AppInstall;
 use super::platform::PendingMigration;
 use super::wire::{HttpReply, HttpRequest};
 use super::{ComponentRuntime, State};
-use crate::services::store::catalog;
 
 #[derive(Clone)]
 pub(crate) struct Flight {
@@ -37,11 +36,6 @@ impl ComponentRuntime {
 impl Flight {
     pub(super) fn engine(&self) -> &Engine {
         &self.engine
-    }
-
-    pub(crate) async fn name_of(&self, plugin: &str) -> Result<Option<String>, RuntimeFailure> {
-        let found = self.engine.cloud.plugins.get_plugin(plugin).await?;
-        Ok(found.map(|plugin| catalog::name_of(&plugin)))
     }
 
     pub(crate) async fn lease(&self) -> Result<Lease, RuntimeFailure> {

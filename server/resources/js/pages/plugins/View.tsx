@@ -22,7 +22,7 @@ const loadAgain = (only: readonly string[] | null) =>
   })
 
 export default function View(props: Props) {
-  return 'preparing' in props ? <GettingReady name={props.preparing} /> : <Installed {...props} />
+  return 'preparing' in props ? <GettingReady plugin={props.preparing} /> : <Installed {...props} />
 }
 
 function Installed({ plugin, view, data, files, watching }: Shown) {

@@ -90,7 +90,7 @@ async fn visit(
     let flight = runtime.flight().await.map_err(runtime_failure)?;
     let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
-        return preparing(&flight, plugin).await;
+        return Ok(preparing(plugin));
     };
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
@@ -153,17 +153,12 @@ async fn is_loaded_soon(flight: &Flight) -> bool {
         .is_ok()
 }
 
-async fn preparing(flight: &Flight, plugin: &str) -> Result<Response> {
-    let name = flight
-        .name_of(plugin)
-        .await
-        .map_err(runtime_failure)?
-        .ok_or_else(|| Failure::from(laravel::abort(404)))?;
-    Ok(inertia::render(
+fn preparing(plugin: &str) -> Response {
+    inertia::render(
         "plugins/View",
-        props! { preparing => inertia::always(name) },
+        props! { preparing => inertia::always(plugin.to_owned()) },
     )
-    .into_response())
+    .into_response()
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
