@@ -3,6 +3,8 @@ import type { enCore } from '../en/core'
 export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
+  'plugin.file.actions': 'Dateiaktionen',
+  'plugin.file.gone': 'Diese Datei steht dir nicht mehr zur Verfügung.',
   'plugin.failed.part': 'Dieser Teil der Seite konnte nicht angezeigt werden.',
   'plugin.file.search': 'Deine Dateien durchsuchen',
   'plugin.file.searchFolders': 'Ordner durchsuchen',

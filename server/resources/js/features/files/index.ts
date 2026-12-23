@@ -1,3 +1,6 @@
+import { lazy } from 'react'
+
+export const VersionList = lazy(() => import('./VersionList'))
 export { FilesBrowser, type BrowserSource } from './FilesBrowser'
 export { FilesNav } from './FilesNav'
 export { NewMenu } from './NewMenu'

@@ -40,6 +40,7 @@ import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
+import { RemoteFileActions } from './fileActions.tsx'
 import { RemoteMailBody } from './lazyParts.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -63,7 +64,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
 
   switch (node.type) {
     case 'FileActions':
-      return null
+      return <RemoteFileActions session={session} props={node.props} />
     case 'Page':
       return (
         <PageFrame

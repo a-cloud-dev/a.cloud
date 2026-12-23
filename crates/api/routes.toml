@@ -241,6 +241,9 @@ instance = "InstanceInfo"
 "GET /files/{id}/comments" = { output = "FileComment[]", access = "session" }
 "POST /files/{id}/comments" = { input = "NewFileComment", output = "FileComment; notifies the owner and everyone the file is shared with", access = "session" }
 "DELETE /files/{id}/comments/{comment}" = { output = "204; the author or the owner of the file", access = "session" }
+"GET /account/app-files/{plugin}/{node}" = { output = "FileEntry", access = "session" }
+"POST /account/app-files/{plugin}/{node}/name" = { access = "session" }
+"POST /account/app-files/{plugin}/{node}/versions/{version}" = { access = "session" }
 "GET /files/{id}/versions" = { output = "FileVersion[]", access = "session" }
 "GET /files/{id}/shares" = { output = "ShareView[]", access = "session" }
 "POST /files/{id}/shares" = { input = "CreateShareRequest", output = "ShareView", access = "session" }

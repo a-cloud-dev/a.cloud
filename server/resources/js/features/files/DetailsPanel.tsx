@@ -1,24 +1,23 @@
 import { useState } from 'react'
 import { router } from '@inertiajs/react'
-import { ClockIcon, DownloadIcon, LinkIcon, UserPlusIcon, UsersRoundIcon, XIcon } from 'lucide-react'
-import type { FileEntry, FileVersion, ShareView } from '@/types/api'
+import { LinkIcon, UserPlusIcon, UsersRoundIcon, XIcon } from 'lucide-react'
+import type { FileEntry, ShareView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { urls } from '@/http/url'
-import { tNow, useFormat, useT } from '@/i18n'
+import { useFormat, useT } from '@/i18n'
 import { AccessSentence } from '@/features/share'
 import { Avatar } from '@/ui/Avatar'
-import { Button, IconButton, IconLink } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Icon } from '@/ui/Icon'
-import { Skeleton } from '@/ui/Skeleton'
 import { Properties, Property } from '@/ui/kit'
 import { Tabs } from '@/ui/Tabs'
 import { ResizablePane } from '@/ui/ResizablePane'
 import { fileKind } from '@/ui/fileKind'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { notify } from '@/ui/hooks/snackbar'
 import { ActivityTab } from './ActivityTab'
 import { CommentsTab } from './CommentsTab'
+import VersionList from './VersionList'
 import { isPanel, type Panel } from './viewState'
 import { Thumbnail } from '@/ui/Thumbnail'
 
@@ -60,38 +59,15 @@ function DetailsTab({ entry }: { entry: FileEntry }) {
 }
 
 function VersionsTab({ entry }: { entry: FileEntry }) {
-  const t = useT()
-  const format = useFormat()
-  const [reloads, setReloads] = useState(0)
-  const versions = useAsyncResult<FileVersion[] | null>(`${entry.id}:${reloads}`, () => httpApi.versions(entry.id), null, 0)
-  if (versions === null) return <Skeleton className="h-24" />
-  if (versions.length === 0) return <p className="text-sm text-muted-foreground">{t('details.versions.none')}</p>
-  const restore = (id: number) =>
+  const restore = (id: number, done: () => void) =>
     router.post(`/versions/${id}/restore`, {}, {
       preserveScroll: true,
       preserveState: true,
       only: ['folder', 'crumbs', 'entries', 'me'],
       reset: ['entries'],
-      onSuccess: () => {
-        setReloads((count) => count + 1)
-        notify(tNow('details.versions.restored'))
-      },
+      onSuccess: done,
     })
-  return (
-    <ul className="p-0">
-      {versions.map((version, index) => (
-        <li key={version.id} className="flex h-12 items-center gap-3">
-          <span className="inline-flex text-subtle"><Icon icon={ClockIcon} size={20} /></span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm">{format.dateTime(version.modifiedAt)}</p>
-            <p className="truncate text-xs text-muted-foreground">{index === 0 ? t('details.versions.current') : format.bytes(version.size)}</p>
-          </div>
-          {index > 0 ? <IconLink icon={DownloadIcon} label={t('files.action.download')} href={`/versions/${version.id}/content`} download /> : null}
-          {index > 0 && entry.canEdit ? <Button compact onClick={() => restore(version.id)}>{t('details.versions.restore')}</Button> : null}
-        </li>
-      ))}
-    </ul>
-  )
+  return <VersionList entry={entry} restore={restore} />
 }
 
 function AccessTab({ entry, onShare }: { entry: FileEntry; onShare: (entry: FileEntry) => void }) {

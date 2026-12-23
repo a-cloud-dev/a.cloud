@@ -2889,3 +2889,14 @@ tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Hotkey"
+
+[[feature]]
+id = "plugins.pages.file-actions"
+area = "plugins"
+title = "A file an app was given can be shared, renamed, downloaded and taken back to an earlier version from the app, by what the person may do, without the app learning of it"
+status = "done"
+endpoints = ["GET /account/app-files/{plugin}/{node}", "POST /account/app-files/{plugin}/{node}/name", "POST /account/app-files/{plugin}/{node}/versions/{version}"]
+tests = ["server/tests/component_http/store_file_actions.rs::a_person_renames_and_restores_a_file_an_app_was_given", "server/tests/component_http/store_file_actions.rs::a_file_the_app_was_never_given_has_no_actions", "server/tests/component_http/store_file_actions.rs::a_file_a_person_may_only_read_is_neither_shared_nor_renamed", "server/tests/component_http/store_file_actions.rs::a_file_taken_away_meanwhile_is_not_acted_on", "server/resources/js/remote/host/fileActions.dom.test.tsx::do nothing with a file taken away while the menu is open"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "File actions"
