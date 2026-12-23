@@ -214,7 +214,7 @@ instance = "InstanceInfo"
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
 "GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project, room), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}, mail /mail/folders/{mailbox}?thread=, chat /chat/{room}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }
 "GET /files/{id}" = { output = "FileEntry", access = "session" }
-"GET /files/suggest" = { output = "FileList; ?q=", access = "session" }
+"GET /files/suggest" = { output = "FileList; ?q=&kind=&accept=", access = "session" }
 "GET /files/folders/{id}/children" = { output = "FolderView; folder browser of the move dialog", access = "session" }
 "GET /files/{id}/activity" = { output = "FileActivity[]; newest first, at most 100; 404 for people who cannot read the file", access = "session" }
 "GET /files/{id}/comments" = { output = "FileComment[]", access = "session" }
