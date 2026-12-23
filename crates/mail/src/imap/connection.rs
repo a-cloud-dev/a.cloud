@@ -168,23 +168,23 @@ impl Connection {
         let Some(account) = &self.account else {
             return Ok(());
         };
-        let seen = self.ctx.cloud.tokens.revocations();
+        let tokens = &self.ctx.cloud.tokens;
+        let seen = tokens.revocations();
         let (known, checked) = self.revocations;
         if known == seen && checked.elapsed() < self.ctx.limits.revocation_safety {
             return Ok(());
         }
-        let active = self
-            .ctx
-            .cloud
-            .tokens
+        let checked = tokens
             .is_app_token_active(account.user.id, account.token_id)
-            .await
-            .unwrap_or(true);
+            .await;
         self.revocations = (seen, Instant::now());
-        if active {
-            Ok(())
-        } else {
-            Err(Stop::Bye("session revoked".to_owned()))
+        match checked {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(Stop::Bye("session revoked".to_owned())),
+            Err(error) => {
+                tracing::warn!(%error, "a session ends because its app password cannot be checked");
+                Err(Stop::Bye("sign-in cannot be checked, try again".to_owned()))
+            }
         }
     }
 
