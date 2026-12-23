@@ -12,6 +12,10 @@ pub(crate) struct Call<'a> {
     pub(crate) in_transaction: bool,
 }
 
+fn micros(seconds: i64) -> Val {
+    Val::S64(seconds.saturating_mul(1_000_000))
+}
+
 fn entry(found: PluginEntry) -> Val {
     let kind = if found.is_folder { "folder" } else { "file" };
     record(vec![
@@ -21,7 +25,7 @@ fn entry(found: PluginEntry) -> Val {
         ("media-type", string(found.media_type)),
         ("size", Val::U64(found.size)),
         ("version", string(found.version)),
-        ("changed-at", Val::S64(found.changed_at)),
+        ("changed-at", micros(found.changed_at)),
         ("writable", Val::Bool(found.writable)),
     ])
 }
@@ -33,7 +37,7 @@ fn grants(found: Vec<FolderGrant>, next: Option<String>) -> Val {
             record(vec![
                 ("folder", entry(grant.folder)),
                 ("person", string(grant.person.to_string())),
-                ("since", Val::S64(grant.since)),
+                ("since", micros(grant.since)),
             ])
         })
         .collect();
@@ -106,5 +110,52 @@ impl Call<'_> {
             _ => return Err(malformed()),
         };
         written.map(entry).map(Some).map_err(fault)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_core::capabilities::{FolderGrant, PluginEntry};
+    use acloud_runtime::Val;
+
+    use super::{entry, grants};
+
+    fn folder() -> PluginEntry {
+        PluginEntry {
+            id: 1,
+            is_folder: true,
+            name: "plans".into(),
+            media_type: "httpd/unix-directory".into(),
+            size: 0,
+            version: "1".into(),
+            changed_at: 1_800_000_000,
+            writable: false,
+        }
+    }
+
+    fn field(value: &Val, name: &str) -> Option<Val> {
+        let Val::Record(fields) = value else {
+            return None;
+        };
+        let found = fields.iter().find(|(field, _)| field == name);
+        found.map(|(_, value)| value.clone())
+    }
+
+    #[test]
+    fn times_reach_the_plugin_in_microseconds() {
+        let grant = FolderGrant {
+            folder: folder(),
+            person: 1,
+            since: 1_800_000_001,
+        };
+        let Some(Val::List(found)) = field(&grants(vec![grant], None), "grants") else {
+            panic!("no grants");
+        };
+
+        let changed = field(&entry(folder()), "changed-at");
+        let since = found.first().and_then(|first| field(first, "since"));
+
+        assert_eq!(changed, Some(Val::S64(1_800_000_000_000_000)));
+        assert_eq!(since, Some(Val::S64(1_800_000_001_000_000)));
     }
 }
