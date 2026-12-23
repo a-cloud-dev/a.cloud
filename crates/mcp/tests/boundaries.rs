@@ -1,10 +1,11 @@
 mod support;
 
 use acloud_core::agents::{READ, WRITE};
+use acloud_core::testing::settings;
 use serde_json::json;
 use sqlx::PgPool;
 
-use support::{call, connect, put, start, text, token};
+use support::{Fixture, call, connect, put, start, text, token};
 
 #[sqlx::test(migrations = "../core/migrations")]
 async fn the_granted_folder_itself_can_be_neither_moved_nor_trashed(pool: PgPool) {
@@ -139,4 +140,72 @@ async fn the_fence_around_file_content_cannot_be_imitated(pool: PgPool) {
     assert_ne!(marker(&first), marker(&second));
     assert!(first.contains(&format!("</file-content-{}>", marker(&first))));
     assert!(first.contains(hostile));
+}
+
+const UNREADABLE: &[&str] = &[
+    "not json",
+    "[]",
+    r#"{"allowExternalMcp":"false"}"#,
+    r#"{"allowExternalMcp":null}"#,
+    r#"{"disabledApps":"files"}"#,
+    r#"{"disabledApps":["files",7]}"#,
+];
+
+async fn is_closed(fixture: &Fixture, secret: &str, stored: &str) {
+    let client = connect(fixture, secret).await;
+    let listed = client.list_all_tools().await.unwrap_or_default();
+    assert!(listed.is_empty(), "{stored} lists {}", listed.len());
+    let answer = call(&client, "list_folder", json!({})).await;
+    assert_eq!(answer.is_error, Some(true), "{stored}");
+    assert!(
+        text(&answer).contains("external MCP access is unavailable"),
+        "{stored}: {}",
+        text(&answer)
+    );
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(pool: PgPool) {
+    let fixture = start(pool.clone()).await;
+    let root = fixture.cloud.files.root(fixture.user).await;
+    assert!(root.is_ok());
+    let folder = root.map(|entry| entry.node.id).unwrap_or_default();
+    let secret = token(&fixture, READ, &[folder]).await;
+
+    for stored in UNREADABLE {
+        let saved = fixture.cloud.settings.set("ai.settings", stored).await;
+        assert!(saved.is_ok());
+        is_closed(&fixture, &secret, stored).await;
+    }
+
+    assert!(settings::hide(&pool).await.is_ok());
+    is_closed(&fixture, &secret, "a failing database").await;
+    assert!(settings::show(&pool).await.is_ok());
+
+    assert!(settings::forget(&pool, "ai.settings").await.is_ok());
+    let client = connect(&fixture, &secret).await;
+    let listed = client.list_all_tools().await.unwrap_or_default();
+    assert!(!listed.is_empty(), "nothing stored keeps the default");
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn agents_switched_off_by_an_administrator_are_out_with_the_next_call(pool: PgPool) {
+    let fixture = start(pool).await;
+    let root = fixture.cloud.files.root(fixture.user).await;
+    let folder = root.map(|entry| entry.node.id).unwrap_or_default();
+    let client = connect(&fixture, &token(&fixture, READ, &[folder]).await).await;
+    let before = call(&client, "list_folder", json!({})).await;
+    assert_ne!(before.is_error, Some(true), "{}", text(&before));
+
+    let off = r#"{"allowExternalMcp":false}"#;
+    let saved = fixture.cloud.settings.set("ai.settings", off).await;
+    assert!(saved.is_ok());
+
+    let after = call(&client, "list_folder", json!({})).await;
+    assert_eq!(after.is_error, Some(true));
+    assert!(
+        text(&after).contains("disabled by an administrator"),
+        "{}",
+        text(&after)
+    );
 }
