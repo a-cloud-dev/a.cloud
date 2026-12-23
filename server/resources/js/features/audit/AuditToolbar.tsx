@@ -6,7 +6,7 @@ import { FilterChip, SearchField } from '@/ui/kit'
 import { Toolbar } from '@/ui/Toolbar'
 import { AUDIT_ACTIONS, AUDIT_APPS, PERIODS } from './actions'
 import { actionText, appOf, exportHref, outcomeText, periodText, type Filters } from './model'
-import { DownloadIcon, ActivityIcon, CalendarClockIcon, CircleCheckIcon, LayoutGridIcon } from 'lucide-react'
+import { DownloadIcon } from 'lucide-react'
 
 type Props = { filters: Filters; onChange: (next: Partial<Filters>) => void }
 
@@ -31,10 +31,10 @@ export function AuditToolbar({ filters, onChange }: Props) {
     <Toolbar label={t('audit.title')} end={exportLink}>
       <SearchField label={t('audit.search')} placeholder={t('audit.searchPlaceholder')} defaultValue={filters.q} maxWidth={260} inputRef={query} inputProps={{ name: 'q' }} onSubmit={() => onChange({ q: query.current?.value ?? '' })} />
       <SearchField label={t('audit.who')} placeholder={t('audit.whoPlaceholder')} defaultValue={filters.actor} maxWidth={180} inputRef={person} onSubmit={() => onChange({ actor: person.current?.value ?? '' })} />
-      <FilterChip label={t('audit.apps')} icon={LayoutGridIcon} value={app ? t(`audit.app.${app}`) : null} entries={apps} onClear={() => onChange({ action: '' })} />
-      <FilterChip label={t('audit.event.filter')} icon={ActivityIcon} value={event ? actionText(t, event) : null} entries={events} onClear={() => onChange({ action: '' })} />
-      <FilterChip label={t('audit.result')} icon={CircleCheckIcon} value={OUTCOMES.find((outcome) => outcome === filters.outcome) ? outcomeText(t, filters.outcome) : null} entries={outcomes} onClear={() => onChange({ outcome: '' })} />
-      <FilterChip label={t('audit.period')} icon={CalendarClockIcon} value={PERIODS.some((entry) => entry.id === filters.period && entry.id !== 'any') ? periodText(t, filters.period) : null} entries={periods} onClear={() => onChange({ period: 'any' })} />
+      <FilterChip label={t('audit.apps')} value={app ? t(`audit.app.${app}`) : null} entries={apps} onClear={() => onChange({ action: '' })} />
+      <FilterChip label={t('audit.event.filter')} value={event ? actionText(t, event) : null} entries={events} onClear={() => onChange({ action: '' })} />
+      <FilterChip label={t('audit.result')} value={OUTCOMES.find((outcome) => outcome === filters.outcome) ? outcomeText(t, filters.outcome) : null} entries={outcomes} onClear={() => onChange({ outcome: '' })} />
+      <FilterChip label={t('audit.period')} value={PERIODS.some((entry) => entry.id === filters.period && entry.id !== 'any') ? periodText(t, filters.period) : null} entries={periods} onClear={() => onChange({ period: 'any' })} />
     </Toolbar>
   )
 }

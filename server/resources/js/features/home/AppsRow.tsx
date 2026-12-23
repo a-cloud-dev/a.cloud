@@ -23,7 +23,7 @@ export function AppsRow() {
                   aria-label={`${app.label} — ${hint}`}
                   className="flex h-control cursor-not-allowed items-center gap-2 px-3 text-sm font-medium text-muted-foreground opacity-70"
                 >
-                  {app.mark(16)}
+                  {app.mark(20)}
                   <span className="min-w-0 flex-1 truncate">{app.label}</span>
                   <Icon icon={LockIcon} size={13} className="shrink-0" />
                 </div>
@@ -32,7 +32,7 @@ export function AppsRow() {
           }
           return (
             <Tile key={app.id} href={app.href} flush className="flex h-control items-center gap-2 px-3 font-medium">
-              {app.mark(16)}
+              {app.mark(20)}
               <span className="truncate">{app.label}</span>
             </Tile>
           )

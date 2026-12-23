@@ -12,7 +12,7 @@ test('connecting an app in the browser hands the client its app password', async
   await expect(page.getByText('Nextcloud-android').first()).toBeVisible()
   await page.getByRole('button', { name: 'Allow access' }).click()
   await expect(page).toHaveURL(/\/files/)
-  await expect(page.getByRole('status').filter({ hasText: 'Nextcloud-android' })).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Nextcloud-android' })).toBeVisible()
 
   const polled = await request.post(flow.poll.endpoint, { form: { token: flow.poll.token } })
   expect(polled.status()).toBe(200)

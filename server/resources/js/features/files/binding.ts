@@ -1,4 +1,4 @@
-import type { DragEvent, MouseEvent } from 'react'
+import type { DragEvent, MouseEvent, ReactNode } from 'react'
 import { router } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
@@ -17,6 +17,7 @@ export type EntryBinding = {
   menu: () => MenuEntry[]
   draggable: boolean
   canDrop: boolean
+  editor: ReactNode
 }
 
 export function prefetchFolder(entry: FileEntry): void {

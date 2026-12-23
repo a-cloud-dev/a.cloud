@@ -39,7 +39,7 @@ export function Select<T extends string>({ label, value, options, onChange, onHi
   const fill = field === true && width !== undefined
   const mode = property ? MODES.property : field || pill ? MODES.bordered : undefined
   return (
-    <span data-slot="select" className={cn('inline-flex', (property || fill) && 'w-full [&>[data-slot=menu-trigger]]:w-full', fill && 'min-w-0')}>
+    <span data-slot="select" className={cn('inline-flex', (property || fill) && 'w-full', fill && 'min-w-0')}>
       <Menu
         open={open}
         onOpenChange={setOpen}

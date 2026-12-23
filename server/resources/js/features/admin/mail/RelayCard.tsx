@@ -6,7 +6,7 @@ import { failureText } from '@/i18n/serverErrors'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
 import { SelectField, TextField } from '@/ui/Fields'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { relayApi } from './relayApi'
@@ -118,11 +118,8 @@ export function RelayCard({ relay }: { relay: MailRelayView | null }) {
   ) : null
   return (
     <Card title={t('admin.mail.relay.title')} description={relay ? t('admin.mail.relay.active', { host: relay.host }) : t('admin.mail.relay.direct')} actions={actions}>
-      <p className="text-sm text-muted-foreground">{t('admin.mail.relay.lead')}</p>
-      <RelayForm key={relay ? `${relay.host}:${relay.port}:${relay.username}:${relay.hasPassword}` : 'none'} relay={relay} busy={busy} onSave={(form) => void save(form)} />
-      {relay ? <RelayTest busy={busy} result={status.kind === 'tested' ? status.result : null} onTest={(to) => void run(async () => ({ kind: 'tested', result: await relayApi.test(to) }))} /> : null}
       {status.kind === 'removing' ? (
-        <ConfirmDialog
+        <InlineConfirm
           title={t('admin.mail.relay.removeTitle')}
           description={t('admin.mail.relay.removeBody')}
           confirmLabel={t('admin.mail.relay.remove')}
@@ -131,6 +128,9 @@ export function RelayCard({ relay }: { relay: MailRelayView | null }) {
           onCancel={() => setStatus({ kind: 'idle' })}
         />
       ) : null}
+      <p className="text-sm text-muted-foreground">{t('admin.mail.relay.lead')}</p>
+      <RelayForm key={relay ? `${relay.host}:${relay.port}:${relay.username}:${relay.hasPassword}` : 'none'} relay={relay} busy={busy} onSave={(form) => void save(form)} />
+      {relay ? <RelayTest busy={busy} result={status.kind === 'tested' ? status.result : null} onTest={(to) => void run(async () => ({ kind: 'tested', result: await relayApi.test(to) }))} /> : null}
     </Card>
   )
 }

@@ -8,7 +8,6 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { CopyField } from '@/ui/CopyField'
-import { Dialog } from '@/ui/Dialog'
 import { Checkbox, TextField } from '@/ui/Fields'
 import { AccountPage } from './AccountPage'
 import { AgentLists } from './AgentLists'
@@ -65,24 +64,15 @@ export function AgentsView({ tokens, calls, folders, endpoint }: Props) {
             </Button>
           </div>
         </form>
+        {created ? (
+          <Callout title={t('account.agents.secretTitle', { name: created.token.name })} action={<Button compact onClick={() => patch({ created: null })}>{t('common.close')}</Button>}>
+            <p className="mb-2">{t('account.agents.secretBody', { date: format.date(created.token.expiresAt) })}</p>
+            <CopyField label={t('account.agents.secret')} value={created.secret} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} />
+          </Callout>
+        ) : null}
       </Card>
       <AgentLists tokens={tokens} calls={calls} />
       <p className="text-sm text-muted-foreground">{t('account.agents.endpoint', { url: endpoint })}</p>
-      {created ? (
-        <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : patch({ created: null }))}
-          title={t('account.agents.secretTitle', { name: created.token.name })}
-          description={t('account.agents.secretBody', { date: format.date(created.token.expiresAt) })}
-          actions={
-            <Button variant="filled" onClick={() => patch({ created: null })}>
-              {t('common.close')}
-            </Button>
-          }
-        >
-          <CopyField label={t('account.agents.secret')} value={created.secret} copyLabel={t('common.copy')} copiedLabel={t('common.copied')} failedLabel={t('error.generic')} />
-        </Dialog>
-      ) : null}
     </AccountPage>
   )
 }

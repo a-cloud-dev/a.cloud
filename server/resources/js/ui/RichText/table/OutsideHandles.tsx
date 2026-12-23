@@ -1,5 +1,4 @@
 import { PlusIcon } from 'lucide-react'
-import { Icon } from '../../Icon'
 import { ToolbarButton } from '../../kit'
 import { useLabels } from '../labels'
 import type { TextEngine } from '../engine/TextEngine'
@@ -26,7 +25,7 @@ function nearest(spans: readonly Span[], center: number): number {
 function Plus({ x, y, label, onPress }: { x: number; y: number; label: string; onPress: () => void }) {
   return (
     <div className="absolute z-2 grid size-6 place-items-center rounded-md bg-primary text-primary-foreground opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100" style={{ left: x - 12, top: y - 12 }}>
-      <ToolbarButton icon={<Icon icon={PlusIcon} size={16} />} label={label} onClick={onPress} className="h-6 min-w-6 text-primary-foreground hover:bg-transparent hover:text-primary-foreground" />
+      <ToolbarButton icon={PlusIcon} label={label} onClick={onPress} className="h-6 min-w-6 text-primary-foreground hover:bg-transparent hover:text-primary-foreground" />
     </div>
   )
 }

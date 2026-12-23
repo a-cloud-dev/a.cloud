@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { Icon, type LucideIcon } from './Icon'
+import { useListRow } from './listRows'
 import { cn } from './shadcn/utils'
 
 type ListProps = { children: ReactNode; label?: string; plain?: boolean; className?: string }
@@ -19,12 +20,16 @@ type Content =
 
 type ItemProps = Content & {
   href?: string
+  download?: boolean
   onClick?: () => void
   trailing?: ReactNode
   actions?: ReactNode
+  below?: ReactNode
   unread?: boolean
   selected?: boolean
   className?: string
+  itemKey?: string
+  name?: string
 }
 
 const REVEAL = 'transition-opacity focus-within:opacity-100 group-hover/item:opacity-100 has-data-[state=open]:opacity-100 pointer-fine:opacity-0'
@@ -44,14 +49,19 @@ function Body({ icon, leading, title, description, meta, unread }: Extract<Conte
 }
 
 export function Item(props: ItemProps) {
-  const { href, onClick, trailing, actions, unread, selected, className } = props
+  const { href, download, onClick, trailing, actions, below, unread, selected, className, itemKey, name = '' } = props
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} />
   const pressable = href !== undefined || onClick !== undefined
+  const row = useListRow(itemKey, name, pressable)
   const classes = cn('flex min-h-row min-w-0 flex-1 items-center gap-3 px-3 text-left text-sm text-foreground', pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
     </button>
+  ) : href !== undefined && download ? (
+    <a href={href} download className={classes}>
+      {inner}
+    </a>
   ) : href !== undefined ? (
     <Link href={href} aria-current={selected ? 'true' : undefined} className={classes}>
       {inner}
@@ -60,10 +70,13 @@ export function Item(props: ItemProps) {
     <div className={classes}>{inner}</div>
   )
   return (
-    <li data-slot="item" className={cn('group/item flex min-w-0 items-center', pressable && 'hover:bg-sidebar', selected && 'bg-selected hover:bg-selected')}>
+    <li data-slot="item" {...row?.props} className={cn('group/item flex min-w-0 items-center outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', below && 'flex-wrap', pressable && 'hover:bg-sidebar', (selected || row?.props['data-checked']) && 'bg-selected hover:bg-selected', row?.className)}>
+      {row?.check}
       {main}
       {trailing ? <span className="flex shrink-0 items-center gap-1 pr-3">{trailing}</span> : null}
       {actions ? <span className={cn('flex shrink-0 items-center gap-1 pr-3', REVEAL)}>{actions}</span> : null}
+      {row?.menu ? <span className={cn('flex shrink-0 items-center pr-2', REVEAL)}>{row.menu}</span> : null}
+      {below ? <div className="w-full border-t border-border">{below}</div> : null}
     </li>
   )
 }

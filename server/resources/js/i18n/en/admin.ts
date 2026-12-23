@@ -235,7 +235,6 @@ export const enAdmin = {
   'admin.stats.failures': 'Failed or denied',
   'admin.stats.failuresHint': 'Worth a look if it climbs',
   'admin.users.fate.title': 'What happens to the files',
-  'admin.groups.createBody': 'Choose a short, recognisable name. You add the members on the next page.',
   'admin.groups.detailLead': 'Members get everything that is shared with this group. Changes apply at once.',
   'admin.teams.emptyBody': 'Create a team folder to give a group a shared place for its files.',
   'admin.teams.createBody': 'Give the folder a name and, if you like, a storage limit. You grant groups access afterwards.',

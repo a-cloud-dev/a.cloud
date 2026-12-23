@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
+
 use calcard::vcard::{VCard, VCardProperty, VCardValue};
 
+use super::ical::{MAX_CATEGORIES, MAX_TITLE};
 use crate::{Error, Result};
 
 const MAX_SEARCH_TEXT: usize = 2048;
@@ -8,6 +11,8 @@ const MAX_SEARCH_TEXT: usize = 2048;
 pub struct Extracted {
     pub uid: String,
     pub search_text: String,
+    pub title: String,
+    pub categories: Vec<String>,
 }
 
 fn invalid(reason: &str) -> Error {
@@ -78,7 +83,30 @@ pub fn extract(data: &str) -> Result<Extracted> {
     Ok(Extracted {
         uid,
         search_text: text.to_lowercase().chars().take(MAX_SEARCH_TEXT).collect(),
+        title: title(&card),
+        categories: categories(&card),
     })
+}
+
+fn title(card: &VCard) -> String {
+    card.entries
+        .iter()
+        .find(|entry| entry.name == VCardProperty::Fn)
+        .and_then(|entry| texts(&entry.values).into_iter().next())
+        .map(|text| text.chars().take(MAX_TITLE).collect())
+        .unwrap_or_default()
+}
+
+fn categories(card: &VCard) -> Vec<String> {
+    let found: BTreeSet<String> = card
+        .entries
+        .iter()
+        .filter(|entry| entry.name == VCardProperty::Categories)
+        .flat_map(|entry| texts(&entry.values))
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+        .collect();
+    found.into_iter().take(MAX_CATEGORIES).collect()
 }
 
 #[cfg(test)]

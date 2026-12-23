@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { httpApi } from '@/http/client'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { ConfirmRow } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
 import { StatusChip, Tag } from '@/ui/kit'
-import { TableCard } from '@/ui/TableCard'
+import { Card } from '@/ui/Card'
 import { Toolbar, HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { openRow, useListKeys } from '@/ui/hooks/useListKeys'
@@ -53,7 +53,7 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
           {t('admin.permissions.rules.emptyBody')}
         </Empty>
       ) : (
-        <TableCard>
+        <Card flush>
           <Table aria-label={t('admin.permissions.tab.rules')}>
             <TableHeader>
               <TableRow>
@@ -69,7 +69,8 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                 const draft = draftOf(rule, data)
                 const when = whenText(t, draft)
                 return (
-                  <TableRow key={rule.id} data-row tabIndex={-1} data-state={rule.id === highlight ? 'selected' : undefined} className={ROW_CLASS} onClick={(event) => openRow(event, () => setDialog({ kind: 'edit', rule }))}>
+                  <Fragment key={rule.id}>
+                  <TableRow data-row tabIndex={-1} data-state={rule.id === highlight ? 'selected' : undefined} className={ROW_CLASS} onClick={(event) => openRow(event, () => setDialog({ kind: 'edit', rule }))}>
                     <TableCell className="max-w-90 py-2 whitespace-normal">
                       <span className="flex items-center gap-2">
                         <span className="text-base">{rule.name}</span>
@@ -94,23 +95,25 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                       </div>
                     </TableCell>
                   </TableRow>
+                  {dialog?.kind === 'delete' && dialog.rule.id === rule.id ? (
+                    <ConfirmRow
+                      columns={5}
+                      title={t('admin.permissions.rules.deleteTitle', { name: rule.name })}
+                      description={t('admin.permissions.rules.deleteBody')}
+                      confirmLabel={t('admin.permissions.rules.delete', { name: rule.name })}
+                      cancelLabel={t('common.cancel')}
+                      onConfirm={() => remove(rule)}
+                      onCancel={() => setDialog(null)}
+                    />
+                  ) : null}
+                  </Fragment>
                 )
               })}
             </TableBody>
           </Table>
-        </TableCard>
+        </Card>
       )}
       {dialog?.kind === 'edit' ? <RuleDialog key={dialog.rule?.id ?? 'new'} data={data} rule={dialog.rule} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'delete' ? (
-        <ConfirmDialog
-          title={t('admin.permissions.rules.deleteTitle', { name: dialog.rule.name })}
-          description={t('admin.permissions.rules.deleteBody')}
-          confirmLabel={t('admin.permissions.rules.delete', { name: dialog.rule.name })}
-          cancelLabel={t('common.cancel')}
-          onConfirm={() => remove(dialog.rule)}
-          onCancel={() => setDialog(null)}
-        />
-      ) : null}
     </>
   )
 }

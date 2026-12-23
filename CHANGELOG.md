@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## [0.6.0](https://github.com/a-cloud-dev/a.cloud/compare/v0.5.3...v0.6.0) (2026-12-22)
+
+A preview for people who write plugins. The apps that used to be built in are not available as plugins yet, so do not update an installation you work with. Export wiki pages and projects first: their pages are gone from this version.
+
+### Features
+
+* Plugins are WebAssembly components in their own sandbox, built on wasmCloud. They are signed, installed from the store, updated and rolled back as a whole, and every call is checked against the rights an administrator gave.
+* Plugins have their own database tables, search entries, events, schedules, notifications, live updates, stored files and access rules, and can call each other.
+* Plugins bring their own pages, drawn with the components of a.cloud, including file uploads.
+* A store with a page and settings for every plugin.
 
 ### Removed
 

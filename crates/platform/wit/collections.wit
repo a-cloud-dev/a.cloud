@@ -1,0 +1,184 @@
+package acloud:platform@1.0.0;
+
+interface collections {
+    use types.{error};
+
+    enum kind {
+        calendar,
+        address-book,
+    }
+
+    enum role {
+        busy,
+        view,
+        edit,
+        manage,
+        owner,
+    }
+
+    record collection {
+        id: string,
+        kind: kind,
+        name: string,
+        description: string,
+        color: string,
+        timezone: string,
+        components: list<string>,
+        role: role,
+        owner: string,
+        owner-name: string,
+        is-default: bool,
+        token: string,
+    }
+
+    record details {
+        name: string,
+        description: string,
+        color: string,
+        timezone: string,
+    }
+
+    record object-key {
+        collection: string,
+        uid: string,
+    }
+
+    record object {
+        key: object-key,
+        etag: string,
+        component: string,
+        data: string,
+        masked: bool,
+    }
+
+    record object-page {
+        items: list<object>,
+        next: option<string>,
+    }
+
+    record fetched {
+        items: list<object>,
+        rest: list<object-key>,
+    }
+
+    record filter {
+        text: option<string>,
+        category: option<string>,
+    }
+
+    record entry {
+        key: object-key,
+        etag: string,
+        title: string,
+    }
+
+    record entry-page {
+        items: list<entry>,
+        total: u32,
+        next: option<string>,
+    }
+
+    record category {
+        name: string,
+        count: u32,
+    }
+
+    record occurrence {
+        key: object-key,
+        start: s64,
+        end: s64,
+    }
+
+    record span {
+        objects: list<object>,
+        occurrences: list<occurrence>,
+        truncated: list<object-key>,
+        next: option<string>,
+    }
+
+    record delta {
+        changed: list<object>,
+        removed: list<string>,
+        token: string,
+        more: bool,
+    }
+
+    record put {
+        key: object-key,
+        data: string,
+        etag: option<string>,
+    }
+
+    record removal {
+        key: object-key,
+        etag: string,
+    }
+
+    record move {
+        key: object-key,
+        etag: string,
+        target: string,
+    }
+
+    variant operation {
+        put(put),
+        remove(removal),
+        move(move),
+    }
+
+    record written {
+        key: object-key,
+        etag: option<string>,
+    }
+
+    record applied {
+        items: list<written>,
+        not-notified: list<string>,
+    }
+
+    variant grantee {
+        user(string),
+        group(string),
+    }
+
+    record share {
+        id: string,
+        grantee: grantee,
+        name: string,
+        role: role,
+    }
+
+    all: func(kind: kind) -> result<list<collection>, error>;
+    create: func(kind: kind, details: details) -> result<collection, error>;
+    update: func(collection: string, details: details) -> result<collection, error>;
+    delete: func(collection: string) -> result<_, error>;
+
+    entries: func(collections: list<string>, filter: filter, after: option<string>, limit: u32) -> result<entry-page, error>;
+    categories: func(collections: list<string>) -> result<list<category>, error>;
+    objects: func(collection: string, after: option<string>, limit: u32) -> result<object-page, error>;
+    get: func(keys: list<object-key>) -> result<fetched, error>;
+    between: func(collections: list<string>, start: s64, end: s64, after: option<string>) -> result<span, error>;
+    changes: func(collection: string, since: option<string>, limit: u32) -> result<delta, error>;
+    apply: func(operations: list<operation>) -> result<applied, error>;
+
+    shares: func(collection: string) -> result<list<share>, error>;
+    grant: func(collection: string, grantee: grantee, role: role) -> result<share, error>;
+    revoke: func(collection: string, share: string) -> result<_, error>;
+    leave: func(collection: string) -> result<_, error>;
+}
+
+interface alarm-handler {
+    use types.{subject};
+    use collections.{object-key};
+
+    record alarm {
+        id: string,
+        person: string,
+        key: object-key,
+        title: string,
+        start: s64,
+        about: subject,
+    }
+
+    handle: func(alarm: alarm) -> result<_, string>;
+}

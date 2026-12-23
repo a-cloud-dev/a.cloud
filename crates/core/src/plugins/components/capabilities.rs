@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 16] = [
+pub(super) const CAPABILITIES: [Capability; 18] = [
     declared(
         "http",
         (
@@ -187,6 +187,28 @@ pub(super) const CAPABILITIES: [Capability; 16] = [
         (
             "Mit Dateien arbeiten, die du auswählst",
             "Nur was du auswählst und nur mit deinen eigenen Rechten",
+        ),
+    ),
+    declared(
+        "acloud:platform/collections",
+        (
+            "Work with your calendars and address books",
+            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
+        ),
+        (
+            "Mit deinen Kalendern und Adressbüchern arbeiten",
+            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
+        ),
+    ),
+    declared(
+        "acloud:platform/scheduling",
+        (
+            "Answer invitations and find free times",
+            "Sees when people you share with are busy",
+        ),
+        (
+            "Einladungen beantworten und freie Zeiten finden",
+            "Sieht, wann Personen mit geteilten Kalendern belegt sind",
         ),
     ),
 ];

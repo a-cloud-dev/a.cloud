@@ -4,7 +4,7 @@ import type { ComponentEngineView, PluginStoreView } from '@/types/api'
 import { call } from '@/http/client'
 import { useT } from '@/i18n'
 import { Page } from '@/ui/Page'
-import { PanelTabs } from '@/ui/PanelTabs'
+import { Tabs } from '@/ui/Tabs'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { EnginePanel } from './engine/EnginePanel'
 import { RegistriesPanel } from './RegistriesPanel'
@@ -42,9 +42,10 @@ export function ShopPage({ store, engine }: { store: PluginStoreView; engine: Co
   return (
     <Page title={t('admin.store.title')} lead={t('admin.store.lead')}>
       <div className="flex flex-col gap-5">
-        <PanelTabs
+        <Tabs
           value={tab}
           onChange={selectTab}
+          label={t('admin.store.title')}
           tabs={[
             { id: 'registries', label: `${t('admin.store.tab.registries')} (${store.registries.length})` },
             { id: 'engine', label: t('admin.engine.tab') },

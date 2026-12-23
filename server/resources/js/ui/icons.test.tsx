@@ -22,7 +22,7 @@ function imported(): Set<string> {
   const found = new Set<string>()
   for (const path of sources.flatMap(files)) {
     for (const match of readFileSync(path, 'utf8').matchAll(/import\s*\{([^}]*)\}\s*from\s*'lucide-react'/g)) {
-      for (const part of match[1].split(',')) if (part.trim() && !part.includes('type ')) found.add(part.trim())
+      for (const part of match[1].split(',')) if (part.trim() && !part.includes('type ') && part.trim() !== 'createLucideIcon') found.add(part.trim())
     }
   }
   return found

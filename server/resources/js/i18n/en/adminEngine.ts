@@ -104,6 +104,8 @@ export const enAdminEngine = {
   'admin.engine.cap.platformSecrets': 'Keep passwords and access keys',
   'admin.engine.cap.platformFiles': 'Work with files you choose',
   'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
+  'admin.engine.cap.platformCollections': 'Work with calendars and address books',
+  'admin.engine.cap.platformScheduling': 'Answer invitations and find free times',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',
   'admin.engine.unsupported': 'Not supported',
   'admin.engine.unsupportedHint': 'This version of a.cloud cannot allow it. It has no effect.',

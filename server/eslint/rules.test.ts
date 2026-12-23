@@ -218,3 +218,23 @@ describe('feature barrels', () => {
     expect(await lint("import { UploadCard } from '@/features/upload'\nexport const a = UploadCard\n", registry)).toEqual([])
   })
 })
+
+describe('controls', () => {
+  test.each([
+    ["import { Button } from '@/ui/Button'\nexport const A = () => <Button className=\"mt-5\">a</Button>\n", 'comes from its props'],
+    ["import { PlusIcon } from 'lucide-react'\nimport { ToolbarButton } from '@/ui/kit'\nexport const A = () => <ToolbarButton label=\"a\" icon={<PlusIcon className=\"size-4\" />} />\n", 'icon={PlusIcon}'],
+    ['export const A = () => <div className="[&_svg]:size-3" />\n', 'inside of another component'],
+  ])('a feature cannot restyle them: %#', async (code, message) => {
+    expect((await lint(code, feature)).some((entry) => entry.includes(message))).toBe(true)
+  })
+
+  test('props are fine', async () => {
+    expect(await lint("import { PlusIcon } from 'lucide-react'\nimport { Button } from '@/ui/Button'\nexport const A = () => <Button tone=\"muted\" icon={PlusIcon}>a</Button>\n", feature)).toEqual([])
+  })
+})
+
+describe('one component per job', () => {
+  test.each(['@/ui/PanelTabs', '@/ui/TableCard', '@/ui/ListSection', '@/ui/Floating', '@/ui/kit/Surface', '@/ui/hooks/prompt'])('%s was merged and stays deleted', async (path) => {
+    expect((await lint(`export * from '${path}'\n`, feature))[0]).toContain('NameField')
+  })
+})

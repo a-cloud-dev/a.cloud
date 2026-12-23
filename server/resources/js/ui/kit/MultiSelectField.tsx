@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from 'react'
-import { CheckIcon, ChevronDownIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { Icon } from '../Icon'
-import { Popover, PopoverContent, PopoverTrigger } from '../shadcn/popover'
+import { Popover } from '../Popover'
 import { cn } from '../shadcn/utils'
+import { Option } from './Option'
 
 export type MultiOption = { id: string; label: string; lead?: ReactNode }
 
@@ -24,8 +25,15 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
     <div className={cn('grid gap-1', plain && 'w-full')}>
       {name ? <input type="hidden" name={name} value={value.join(',')} /> : null}
       <span id={labelId} className={hideLabel ? 'sr-only' : 'text-xs text-muted-foreground'}>{label}</span>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
+      <Popover
+        open={open}
+        onOpenChange={setOpen}
+        role="listbox"
+        multiselectable
+        label={label}
+        size="match"
+        padding="list"
+        trigger={
           <button
             type="button"
             disabled={disabled}
@@ -43,21 +51,16 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
               ))}
               {plain && selected.length === 0 ? <span className="text-subtle">{'\u2014'}</span> : null}
             </span>
-            <Icon icon={ChevronDownIcon} size={16} className={cn('shrink-0 text-muted-foreground', plain && 'opacity-0')} />
+            <Icon icon={ChevronDownIcon} size={14} className={cn('shrink-0 text-subtle', plain && 'opacity-0')} />
           </button>
-        </PopoverTrigger>
-        <PopoverContent role="listbox" aria-multiselectable aria-labelledby={labelId} align="start" className="max-h-80 w-(--radix-popover-trigger-width) overflow-y-auto px-0 py-1">
-          {options.map((option) => {
-            const on = value.includes(option.id)
-            return (
-              <button key={option.id} type="button" role="option" aria-selected={on} onClick={() => toggle(option.id)} className={cn('flex min-h-dense w-full cursor-pointer items-center gap-2 px-3 text-left text-sm hover:bg-accent', on && 'font-medium')}>
-                <span className="flex size-4 shrink-0 items-center justify-center">{on ? <Icon icon={CheckIcon} size={16} /> : null}</span>
-                {option.lead}
-                {option.label}
-              </button>
-            )
-          })}
-        </PopoverContent>
+        }
+      >
+        {options.map((option) => (
+          <Option key={option.id} checkable selected={value.includes(option.id)} onPick={() => toggle(option.id)}>
+            {option.lead}
+            {option.label}
+          </Option>
+        ))}
       </Popover>
     </div>
   )

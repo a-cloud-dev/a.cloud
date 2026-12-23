@@ -34,13 +34,6 @@ export const LABEL_SIGNALS: readonly Signal[] = ['blue', 'green', 'amber', 'viol
 
 export const AVATAR_SIGNALS: readonly Signal[] = ['indigo', 'blue', 'teal', 'green', 'violet', 'pink', 'orange', 'red']
 
-export const APP_SIGNALS: Record<string, Signal> = {
-  home: 'indigo',
-  files: 'blue',
-  admin: 'gray',
-  account: 'gray',
-}
-
 export function signalPath(signal: Signal): string {
   return `signal.${signal}`
 }

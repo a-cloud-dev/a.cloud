@@ -21,8 +21,11 @@ world fixture {
     import acloud:platform/secrets@1.0.0;
     import acloud:platform/http-client@1.0.0;
     import acloud:platform/files@1.0.0;
+    import acloud:platform/collections@1.0.0;
+    import acloud:platform/scheduling@1.0.0;
     export acloud:platform/search-source@1.0.0;
     export acloud:platform/event-handler@1.0.0;
     export acloud:platform/job-handler@1.0.0;
+    export acloud:platform/alarm-handler@1.0.0;
     export probe;
 }

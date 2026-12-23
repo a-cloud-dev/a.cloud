@@ -1,5 +1,4 @@
 import { useReducer } from 'react'
-import { Icon } from '../Icon'
 import { InlineInput } from './InlineInput'
 import { ToolbarButton } from './ToolbarButton'
 import { MinusIcon, PlusIcon } from 'lucide-react'
@@ -18,7 +17,7 @@ export function Stepper({ label, value, min = 1, max = 400, step = 1, decreaseLa
   }
   return (
     <div className="inline-flex items-center gap-px">
-      <ToolbarButton icon={<Icon icon={MinusIcon} size={18} />} label={decreaseLabel} width={28} disabled={value <= min} onClick={() => onChange(clamp(value - step))} />
+      <ToolbarButton icon={MinusIcon} label={decreaseLabel} width={28} disabled={value <= min} onClick={() => onChange(clamp(value - step))} />
       <InlineInput
         label={label}
         width={44}
@@ -34,7 +33,7 @@ export function Stepper({ label, value, min = 1, max = 400, step = 1, decreaseLa
         }}
         inputProps={{ inputMode: 'numeric' }}
       />
-      <ToolbarButton icon={<Icon icon={PlusIcon} size={18} />} label={increaseLabel} width={28} disabled={value >= max} onClick={() => onChange(clamp(value + step))} />
+      <ToolbarButton icon={PlusIcon} label={increaseLabel} width={28} disabled={value >= max} onClick={() => onChange(clamp(value + step))} />
     </div>
   )
 }

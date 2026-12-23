@@ -21,7 +21,7 @@ async function virtualAuthenticator(page: Page): Promise<{ client: CDPSession; i
 
 async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: /Account of/ }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login/)
 }
 
@@ -52,7 +52,7 @@ test.describe.serial('passkeys in a real browser', () => {
     await expect(page).toHaveURL(/\/files/, { timeout: 60_000 })
 
     await page.goto('/account/security')
-    await passkeys.getByRole('button', { name: 'Remove' }).click()
+    await passkeys.getByRole('button', { name: 'Remove Virtual key' }).click()
     await expect(passkeys.getByText('Virtual key')).toBeHidden()
   })
 })

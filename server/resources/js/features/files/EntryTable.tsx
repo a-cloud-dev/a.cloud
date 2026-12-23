@@ -1,7 +1,6 @@
-import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react'
 import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
-import { Button } from '@/ui/Button'
+import { SortButton } from '@/ui/StateButtons'
 import { cn } from '@/ui/cn'
 import { CELL, COLUMNS, EntryRow } from './EntryRow'
 import type { EntryBinding } from './binding'
@@ -21,9 +20,7 @@ function Heading({ sorting, name, label, className, onSort }: { sorting: Sorting
   const active = sorting.key === name
   return (
     <div role="columnheader" aria-sort={active ? (sorting.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn(CELL, className)}>
-      <Button compact variant="text" endIcon={active ? (sorting.dir === 'asc' ? ArrowUpIcon : ArrowDownIcon) : undefined} onClick={() => onSort(name)} className={cn('-ml-2 text-xs', active ? 'text-foreground' : 'text-muted-foreground')}>
-        {label}
-      </Button>
+      <SortButton end label={label} direction={active ? sorting.dir : null} onClick={() => onSort(name)} />
     </div>
   )
 }

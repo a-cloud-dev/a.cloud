@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Command as CommandPrimitive } from 'cmdk'
-import { Popover, PopoverAnchor, PopoverContent } from '../shadcn/popover'
+import { Popover } from '../Popover'
 import { CommandEmpty, CommandItem, CommandList } from '../shadcn/command'
 import { cn } from '../shadcn/utils'
 
@@ -28,8 +28,13 @@ export function CommandPicker({ options, label, placeholder, emptyText, icon, on
   }
   return (
     <CommandPrimitive filter={matches} loop className="w-25 flex-none transition-[width] duration-150 focus-within:w-60">
-      <Popover open={open}>
-        <PopoverAnchor asChild>
+      <Popover
+        focus="keep"
+        open={open}
+        size="menu"
+        padding="none"
+        label={label}
+        anchor={
           <div className="flex h-dense items-center gap-1 rounded-md bg-background px-2 text-sm">
             {icon}
             <CommandPrimitive.Input
@@ -46,16 +51,9 @@ export function CommandPicker({ options, label, placeholder, emptyText, icon, on
               className={cn('h-full w-full min-w-0 bg-transparent outline-none placeholder:text-foreground')}
             />
           </div>
-        </PopoverAnchor>
-        <PopoverContent
-          align="start"
-          className="w-auto min-w-80 p-0"
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onInteractOutside={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => event.preventDefault()}
-          onMouseDown={(event) => event.preventDefault()}
-        >
+        }
+      >
+        <div onMouseDown={(event) => event.preventDefault()}>
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
             {options.map((option) => (
@@ -64,7 +62,7 @@ export function CommandPicker({ options, label, placeholder, emptyText, icon, on
               </CommandItem>
             ))}
           </CommandList>
-        </PopoverContent>
+        </div>
       </Popover>
     </CommandPrimitive>
   )

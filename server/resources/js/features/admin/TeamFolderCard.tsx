@@ -3,9 +3,9 @@ import { router } from '@inertiajs/react'
 import type { GroupView, TeamFolderView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { Dialog } from '@/ui/Dialog'
 import { Icon } from '@/ui/Icon'
-import { Meter } from '@/ui/Meter'
+import { InlineConfirm } from '@/ui/InlineConfirm'
+import { ProgressBar } from '@/ui/ProgressBar'
 import { StatusChip, Tag } from '@/ui/kit'
 import { TeamFolderDialog } from './TeamFolderDialog'
 import { FolderSymlinkIcon, PencilIcon } from 'lucide-react'
@@ -31,7 +31,7 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
           {!isDeleted && folder.groups.length === 0 ? <span className="text-sm text-muted-foreground">{t('admin.teams.noGroups')}</span> : null}
         </div>
         <p className="text-sm text-muted-foreground">{quota}</p>
-        {folder.quotaBytes ? <Meter className="mt-1 max-w-60" value={folder.used / folder.quotaBytes} label={t('admin.users.usageOf', { name: folder.name })} /> : null}
+        {folder.quotaBytes ? <ProgressBar tone="meter" className="mt-1 max-w-60" value={folder.used / folder.quotaBytes} label={t('admin.users.usageOf', { name: folder.name })} /> : null}
       </div>
       {isDeleted ? (
         <>
@@ -49,19 +49,13 @@ export function TeamFolderCard({ folder, groups }: { folder: TeamFolderView; gro
       )}
       {dialog === 'edit' ? <TeamFolderDialog folder={folder} groups={groups} onClose={() => setDialog(null)} /> : null}
       {dialog === 'purge' ? (
-        <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : setDialog(null))}
+        <InlineConfirm
           title={t('admin.teams.purgeTitle', { name: folder.name })}
           description={t('admin.teams.purgeBody')}
-          actions={
-            <>
-              <Button onClick={() => setDialog(null)}>{t('common.cancel')}</Button>
-              <Button variant="danger" onClick={() => router.delete(`/admin/team-folders/${folder.id}/purge`, { ...keep, onSuccess: () => setDialog(null) })}>
-                {t('admin.teams.purge')}
-              </Button>
-            </>
-          }
+          confirmLabel={t('admin.teams.purge')}
+          cancelLabel={t('common.cancel')}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => router.delete(`/admin/team-folders/${folder.id}/purge`, { ...keep, onSuccess: () => setDialog(null) })}
         />
       ) : null}
     </li>

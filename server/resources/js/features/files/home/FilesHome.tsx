@@ -3,7 +3,8 @@ import { useT } from '@/i18n'
 import { Page } from '@/ui/Page'
 import { Empty } from '@/ui/Empty'
 import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
-import { Section, SegmentedIcons } from '@/ui/kit'
+import { SegmentedControl } from '@/ui/SegmentedControl'
+import { Section } from '@/ui/kit'
 import { FilterChips } from '../FilterChips'
 import { SearchBox } from '../SearchBox'
 import { isFiltering, noFilters, type Filters } from '../filters'
@@ -43,13 +44,15 @@ export function FilesHome({ home }: { home: Home }) {
             ) : null}
             {files.length > 0 ? (
               <Section collapsible title={t('files.home.files')} actions={
-                <SegmentedIcons
+                <SegmentedControl
+                  iconOnly
                   label={t('files.home.view')}
                   items={[
-                    { id: 'list', icon: ListIcon, label: t('files.home.list'), selected: !grid },
-                    { id: 'grid', icon: LayoutGridIcon, label: t('files.home.grid'), selected: grid },
+                    { id: 'list', icon: ListIcon, label: t('files.home.list') },
+                    { id: 'grid', icon: LayoutGridIcon, label: t('files.home.grid') },
                   ]}
-                  onPick={(id) => setGrid(id === 'grid')}
+                  value={grid ? 'grid' : 'list'}
+                  onChange={(id) => setGrid(id === 'grid')}
                 />
               }>
                 <FileSuggestions files={files} grid={grid} />

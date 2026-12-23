@@ -74,7 +74,7 @@ test('rename, star and delete on a later page show at once and stay right', asyn
   await scrollTo(page, 'zz-report-3.pdf')
   await row(page, 'zz-report-3.pdf').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Rename' }).click()
-  await page.getByRole('dialog').getByRole('textbox').fill('renamed-late.pdf')
+  await page.getByRole('textbox', { name: 'Name' }).fill('renamed-late.pdf')
   await page.keyboard.press('Enter')
   await expect(row(page, 'renamed-late.pdf')).toBeVisible()
   await expect(row(page, 'zz-report-3.pdf')).toHaveCount(0)

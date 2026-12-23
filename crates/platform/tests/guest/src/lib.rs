@@ -7,7 +7,7 @@ wit_bindgen::generate!({
 use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
-use self::exports::acloud::platform::{event_handler, job_handler};
+use self::exports::acloud::platform::{alarm_handler, event_handler, job_handler};
 use self::services::{finding, people, storing};
 
 struct Probe;
@@ -33,6 +33,7 @@ macro_rules! errors {
 
 mod drive;
 mod remote;
+mod dav;
 mod services;
 
 fn answered(outcome: Result<String, String>) -> String {
@@ -274,6 +275,21 @@ impl event_handler::Guest for Probe {
     }
 }
 
+impl alarm_handler::Guest for Probe {
+    fn handle(alarm: alarm_handler::Alarm) -> Result<(), String> {
+        Err(format!(
+            "{} {}/{} {} {} {} {}",
+            alarm.person,
+            alarm.key.collection,
+            alarm.key.uid,
+            alarm.title,
+            alarm.start,
+            alarm.about.kind,
+            alarm.about.id
+        ))
+    }
+}
+
 impl job_handler::Guest for Probe {
     fn handle(run: job_handler::Run) -> Result<(), String> {
         match run.input.split_once('/') {
@@ -353,6 +369,7 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| remote::secrets_step(&step))
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))
+                            .or_else(|| dav::synced(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

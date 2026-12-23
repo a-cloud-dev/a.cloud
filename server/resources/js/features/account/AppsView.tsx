@@ -5,10 +5,11 @@ import { httpApi } from '@/http/client'
 import { useFormat, useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
 import { Button, IconButton } from '@/ui/Button'
+import { Callout } from '@/ui/Callout'
 import { Card } from '@/ui/Card'
 import { CopyField } from '@/ui/CopyField'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { Dialog } from '@/ui/Dialog'
+import { InlineConfirm } from '@/ui/InlineConfirm'
+import { FieldRow } from '@/ui/FieldRow'
 import { TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/hooks/snackbar'
@@ -36,17 +37,23 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
     <AccountPage title={t('account.apps.title')} lead={t('account.apps.lead')}>
       <Card title={t('account.apps.new')} description={t('account.apps.newBody')}>
         <form
-          className="flex max-w-md items-start gap-2"
           onSubmit={(event) => {
             event.preventDefault()
             create()
           }}
         >
-          <TextField label={t('account.apps.name')} value={state.name} onChange={(event) => dispatch({ type: 'name', value: event.target.value })} error={state.error} helper={t('account.apps.nameHint')} />
-          <Button type="submit" variant="filled" className="mt-5" disabled={state.creating || state.name.trim() === ''}>
+          <FieldRow action={<Button type="submit" variant="filled" disabled={state.creating || state.name.trim() === ''}>
             {t('account.apps.create')}
-          </Button>
+          </Button>}>
+<TextField label={t('account.apps.name')} value={state.name} onChange={(event) => dispatch({ type: 'name', value: event.target.value })} error={state.error} helper={t('account.apps.nameHint')} />
+</FieldRow>
         </form>
+        {state.created ? (
+          <Callout title={t('account.apps.secret.title')} action={<Button compact onClick={() => dispatch({ type: 'dismiss' })}>{t('share.done')}</Button>}>
+            <p className="mb-2">{t('account.apps.secret.body')}</p>
+            <CopyField label={t('account.apps.secret.title')} value={state.created.secret} copyLabel={t('common.copy')} copiedLabel={t('account.apps.secret.copied')} failedLabel={t('error.generic')} />
+          </Callout>
+        ) : null}
       </Card>
       <Card title={t('account.apps.connected')} description={t('account.apps.connectedBody')}>
         {tokens.length === 0 ? (
@@ -66,38 +73,23 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
                     onClick={() => setRevoking(token)}
                   />
                 }
+                below={
+                  revoking?.id === token.id ? (
+                    <InlineConfirm
+                      title={t('account.apps.confirm.title', { name: token.name })}
+                      description={t('account.apps.confirm.body')}
+                      confirmLabel={t('account.apps.confirm.action')}
+                      cancelLabel={t('common.cancel')}
+                      onCancel={() => setRevoking(null)}
+                      onConfirm={() => router.delete(`/account/apps/${token.id}`, { preserveScroll: true, only: ['tokens'], onSuccess: () => notify(t('account.apps.revoked')), onFinish: () => setRevoking(null) })}
+                    />
+                  ) : null
+                }
               />
             ))}
           </List>
         )}
       </Card>
-      {revoking ? (
-        <ConfirmDialog
-          title={t('account.apps.confirm.title', { name: revoking.name })}
-          description={t('account.apps.confirm.body')}
-          confirmLabel={t('account.apps.confirm.action')}
-          cancelLabel={t('common.cancel')}
-          onCancel={() => setRevoking(null)}
-          onConfirm={() =>
-            router.delete(`/account/apps/${revoking.id}`, { preserveScroll: true, only: ['tokens'], onSuccess: () => notify(t('account.apps.revoked')), onFinish: () => setRevoking(null) })
-          }
-        />
-      ) : null}
-      {state.created ? (
-        <Dialog
-          open
-          onOpenChange={(open) => (open ? undefined : dispatch({ type: 'dismiss' }))}
-          title={t('account.apps.secret.title')}
-          description={t('account.apps.secret.body')}
-          actions={
-            <Button variant="filled" onClick={() => dispatch({ type: 'dismiss' })}>
-              {t('share.done')}
-            </Button>
-          }
-        >
-          <CopyField label={t('account.apps.secret.title')} value={state.created.secret} copyLabel={t('common.copy')} copiedLabel={t('account.apps.secret.copied')} failedLabel={t('error.generic')} />
-        </Dialog>
-      ) : null}
     </AccountPage>
   )
 }

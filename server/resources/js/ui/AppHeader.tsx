@@ -27,7 +27,7 @@ export function AppHeader({ title, leading, heading: Heading = 'h1', live, stick
 
 type TitleProps = {
   children: ReactNode
-  size?: 'base' | 'md' | 'lg' | 'xl'
+  size?: 'base' | 'lg' | 'xl'
   live?: boolean
   level?: 'h1' | 'h2'
   className?: string
@@ -35,7 +35,6 @@ type TitleProps = {
 
 const TITLE_SIZE = {
   base: 'text-base font-semibold',
-  md: 'text-md font-semibold',
   lg: 'text-lg leading-6 font-semibold',
   xl: 'text-xl font-semibold tracking-tight',
 }

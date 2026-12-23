@@ -7,10 +7,11 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::Blobs,
+    collections,
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, notifications, search, secrets, sql, unavailable, work,
+    live, notifications, scheduling, search, secrets, sql, unavailable, work,
 };
 
 struct Ready {
@@ -76,6 +77,8 @@ impl PlatformSession for Session {
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
             "directory" => directory::call(capabilities, invocation, function, args).await,
+            "collections" => collections::call(capabilities, invocation, function, args).await,
+            "scheduling" => scheduling::call(capabilities, invocation, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
             "http-client" => {
                 if ready.transaction.is_open() {

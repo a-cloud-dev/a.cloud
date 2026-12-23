@@ -35,6 +35,7 @@ type Props = {
   onFilesDropped: (transfer: DataTransfer, folder: FileEntry | null) => void
   onEntriesDropped: (ids: readonly number[], folder: FileEntry) => void
   entryMenu: (entry: FileEntry) => MenuEntry[]
+  editorFor: (entry: FileEntry) => ReactNode
 }
 
 const VIM_KEYS: Record<string, string> = { j: 'ArrowDown', k: 'ArrowUp' }
@@ -119,7 +120,8 @@ export function BrowserSurface(props: Props) {
     onDropEntries: (ids) => props.onEntriesDropped(ids, entry),
     onDropFiles: (transfer) => props.onFilesDropped(transfer, entry),
     menu: () => props.entryMenu(entry),
-    draggable: props.canDropEntries,
+    editor: props.editorFor(entry),
+    draggable: props.canDropEntries && props.editorFor(entry) === null,
     canDrop: props.canDropEntries || props.canDropFiles,
   })
 

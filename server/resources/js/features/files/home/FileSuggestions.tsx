@@ -5,8 +5,9 @@ import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Icon } from '@/ui/Icon'
-import { Tile, TileGrid } from '@/ui/kit'
+import { TileGrid } from '@/ui/kit'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { Tile } from '@/ui/Tile'
 import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
 import { entryHref, openEntry } from '../openEntry'
 import { reasonText } from './reason'
@@ -22,13 +23,7 @@ export function FileSuggestions({ files, grid = false }: { files: readonly Sugge
     return (
       <TileGrid>
         {files.map((suggestion) => (
-          <Tile key={suggestion.entry.id} onClick={() => openEntry(suggestion.entry)}>
-            <FileTypeIcon mime={suggestion.entry.mime} name={suggestion.entry.name} isDir={false} size={20} />
-            <span className="min-w-0">
-              <span className="block truncate font-medium">{suggestion.entry.name}</span>
-              <span className="block truncate text-xs text-muted-foreground">{reasonText(suggestion, t, locale, now)}</span>
-            </span>
-          </Tile>
+          <Tile key={suggestion.entry.id} onClick={() => openEntry(suggestion.entry)} leading={<FileTypeIcon mime={suggestion.entry.mime} name={suggestion.entry.name} isDir={false} size={20} />} title={suggestion.entry.name} description={reasonText(suggestion, t, locale, now)} />
         ))}
       </TileGrid>
     )

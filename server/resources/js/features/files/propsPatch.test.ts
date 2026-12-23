@@ -30,14 +30,14 @@ describe('patchEntries', () => {
 
 describe('reduceDialog', () => {
   test('opens and closes', () => {
-    const open = reduceDialog(noDialog, { type: 'open', dialog: { kind: 'newFolder' } })
-    expect(open.kind).toBe('newFolder')
+    const open = reduceDialog(noDialog, { type: 'open', dialog: { kind: 'shortcuts' } })
+    expect(open.kind).toBe('shortcuts')
     expect(reduceDialog(open, { type: 'close' })).toBe(noDialog)
     expect(reduceDialog(noDialog, { type: 'close' })).toBe(noDialog)
   })
 
   test('opening replaces the current dialog', () => {
-    const next = reduceDialog({ kind: 'newFolder' }, { type: 'open', dialog: { kind: 'emptyTrash' } })
+    const next = reduceDialog({ kind: 'shortcuts' }, { type: 'open', dialog: { kind: 'emptyTrash' } })
     expect(next.kind).toBe('emptyTrash')
   })
 })
