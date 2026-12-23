@@ -11,6 +11,7 @@ export function ListColumn({ label, storageKey, actions, full, hidden, children 
     <ResizablePane
       as="section"
       data-testid="list-column"
+      data-beside
       storageKey={storageKey}
       side="left"
       defaultWidth={WIDTH.default}

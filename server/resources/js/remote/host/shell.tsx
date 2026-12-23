@@ -12,15 +12,13 @@ import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } fro
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
-import { TABLET_QUERY, useMediaQuery } from '@/ui/hooks/useMediaQuery'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
 import { Page } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
-import { ResizablePane } from '@/ui/ResizablePane'
-import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
+import { SidePane, useSidePane } from '@/ui/SidePane'
 import type { Session } from './session.ts'
 import { Filled } from './named.ts'
 import { useNavTold } from './navTold.ts'
@@ -166,16 +164,31 @@ export function IconButtonPart({ session, node }: Shell<'IconButton'>) {
 }
 
 export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
-  const t = useT()
-  const narrow = useMediaQuery(TABLET_QUERY)
-  const { label } = node.props
   const close = node.events.includes('close') ? () => void session.emit(node.id, 'close', null) : undefined
-  const openedWith = use(OpenedWith)
-  const unasked = useUnasked(narrow && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
-  useBackCloses(narrow && !unasked && close !== undefined, () => close?.())
-  if (unasked) return null
-  const content = (
+  const pane = useSidePane(PANEL, close !== undefined)
+  return (
     <>
+      {pane.anchor}
+      {pane.known ? (
+        <ShownPanel session={session} node={node} pane={pane} close={close}>
+          {children}
+        </ShownPanel>
+      ) : null}
+    </>
+  )
+}
+
+type Shown = Shell<'SidePanel'> & { pane: ReturnType<typeof useSidePane>; close: (() => void) | undefined }
+
+function ShownPanel({ session, node, pane, close, children }: Shown) {
+  const t = useT()
+  const { label } = node.props
+  const openedWith = use(OpenedWith)
+  const unasked = useUnasked(pane.covering && openedWith.includes(node.id) && node.props.linked !== true && close !== undefined, () => close?.())
+  useBackCloses(pane.covering && !unasked && close !== undefined, () => close?.())
+  if (unasked) return null
+  return (
+    <SidePane pane={pane} storageKey={`plugin-panel:${session.plugin.id}`} label={label} onClose={close}>
       <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
         <span className="shrink-0 text-xs text-subtle">{t('plugin.from', { name: session.plugin.name })}</span>
@@ -183,32 +196,6 @@ export function SidePanelPart({ session, node, children }: Shell<'SidePanel'>) {
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>
-    </>
-  )
-  if (narrow) {
-    return (
-      <Sheet open onOpenChange={(open) => (open ? undefined : close?.())}>
-        <SheetContent side="right" aria-describedby={undefined} className="w-full max-w-full bg-background sm:w-md">
-          <SheetTitle className="sr-only">{label}</SheetTitle>
-          {content}
-        </SheetContent>
-      </Sheet>
-    )
-  }
-  return (
-    <ResizablePane
-      storageKey={`plugin-panel:${session.plugin.id}`}
-      side="right"
-      defaultWidth={PANEL.default}
-      minWidth={PANEL.min}
-      maxWidth={PANEL.max}
-      aria-label={label}
-      className="min-h-0 border-l border-border bg-background"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) close?.()
-      }}
-    >
-      {content}
-    </ResizablePane>
+    </SidePane>
   )
 }
