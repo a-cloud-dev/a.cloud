@@ -1,18 +1,18 @@
 import type { Node as PmNode } from 'prosemirror-model'
-import type { Command, Plugin } from 'prosemirror-state'
+import type { Plugin } from 'prosemirror-state'
 import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, yUndoPlugin } from 'y-prosemirror'
 import * as Y from 'yjs'
+import type { History } from '../engine/keymap'
 import type { Presence } from './presence'
 
 const BODY = 'body'
 
-export type CollabPlugins = { plugins: Plugin[]; undo: Command; redo: Command }
+export type CollabPlugins = { shared: Plugin[]; history: History }
 
 export function collabPlugins(doc: Y.Doc, presence: Presence): CollabPlugins {
   return {
-    plugins: [ySyncPlugin(doc.getXmlFragment(BODY)), yCursorPlugin(presence.awareness), yUndoPlugin()],
-    undo: undoCommand,
-    redo: redoCommand,
+    shared: [ySyncPlugin(doc.getXmlFragment(BODY)), yCursorPlugin(presence.awareness)],
+    history: { plugins: [yUndoPlugin()], undo: undoCommand, redo: redoCommand },
   }
 }
 

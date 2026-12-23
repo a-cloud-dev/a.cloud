@@ -1,7 +1,6 @@
 import { triggerKey } from '../field/triggers'
 import { dropCursor } from 'prosemirror-dropcursor'
 import { gapCursor } from 'prosemirror-gapcursor'
-import { history, redo, undo } from 'prosemirror-history'
 import type { Node as PmNode } from 'prosemirror-model'
 import { EditorState, type Command, type Plugin, type Transaction } from 'prosemirror-state'
 import { CellSelection, tableEditing } from 'prosemirror-tables'
@@ -24,7 +23,7 @@ import { tableAt } from '../table/tableOps'
 import { StyleSheetHost } from './StyleSheetHost'
 import { editorClick } from './clicks'
 import { typingRules } from './inputRules'
-import { editingKeymaps } from './keymap'
+import { editingKeymaps, ownHistory, type History } from './keymap'
 import { computeOutline, sameOutline, type OutlineEntry } from './outline'
 import { computeToolbarState, sameToolbar, type ToolbarState } from './toolbarState'
 
@@ -39,6 +38,7 @@ type EngineOptions = {
   compact?: boolean
   onChange: () => void
   plugins?: Plugin[]
+  history?: History
 }
 
 export class TextEngine {
@@ -51,9 +51,11 @@ export class TextEngine {
   private readonly sheet = new StyleSheetHost()
   private readonly listeners = new Set<Listener>()
   private readonly known = new KnownReferences()
+  private readonly history: History
 
   constructor(private readonly options: EngineOptions) {
     const { loaded } = options
+    this.history = options.history ?? ownHistory()
     this.state = EditorState.create({ doc: loaded.doc, plugins: this.plugins() })
     this.known.remember(this.state.doc)
     this.toolbar = computeToolbarState(this.state, loaded.resolver)
@@ -62,7 +64,7 @@ export class TextEngine {
 
   private plugins(): Plugin[] {
     const own = this.options.plugins ?? []
-    return [...own, history(), typingRules(), ...editingKeymaps(), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
+    return [...own, ...this.history.plugins, typingRules(), ...editingKeymaps(this.history), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
   }
 
   get resolver(): StyleResolver {
@@ -161,8 +163,8 @@ export class TextEngine {
     return ran
   }
 
-  undo = (): boolean => this.exec(undo)
-  redo = (): boolean => this.exec(redo)
+  undo = (): boolean => this.exec(this.history.undo)
+  redo = (): boolean => this.exec(this.history.redo)
 
   redraw(): void {
     this.apply(this.state.tr.setMeta('addToHistory', false))

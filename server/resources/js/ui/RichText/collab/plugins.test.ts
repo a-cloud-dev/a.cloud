@@ -16,11 +16,11 @@ const content = schema.node('doc', null, [schema.node('paragraph', null, [schema
 function editor(doc: Y.Doc) {
   const collab = collabPlugins(doc, new Presence(doc, () => undefined))
   const view = new EditorView(document.body.appendChild(document.createElement('div')), {
-    state: EditorState.create({ schema, plugins: collab.plugins }),
+    state: EditorState.create({ schema, plugins: [...collab.shared, ...collab.history.plugins] }),
   })
   const type = (at: number, words: string) => view.dispatch(view.state.tr.insertText(words, at))
   const text = () => view.state.doc.textContent
-  const undo = () => collab.undo(view.state, (tr) => view.dispatch(tr), view)
+  const undo = () => collab.history.undo(view.state, (tr) => view.dispatch(tr), view)
   return { view, type, text, undo }
 }
 

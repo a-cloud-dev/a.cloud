@@ -3,7 +3,7 @@ import { keymap } from 'prosemirror-keymap'
 import { undoInputRule } from 'prosemirror-inputrules'
 import type { Command, Plugin } from 'prosemirror-state'
 import { goToNextCell } from 'prosemirror-tables'
-import { redo, undo } from 'prosemirror-history'
+import { history, redo, undo } from 'prosemirror-history'
 import { changeListLevel } from '../commands/lists'
 import { toggle } from '../commands/marks'
 import { changeIndent, eachTextBlock } from '../commands/paragraph'
@@ -50,7 +50,11 @@ const hardBreak: Command = (state, dispatch) => {
 
 export const enterCommand: Command = chainCommands(leaveEmptyListItem, createParagraphNear, liftEmptyBlock, splitAs)
 
-export function editingKeymaps(): Plugin[] {
+export type History = { plugins: Plugin[]; undo: Command; redo: Command }
+
+export const ownHistory = (): History => ({ plugins: [history()], undo, redo })
+
+export function editingKeymaps({ undo, redo }: History): Plugin[] {
   return [
     keymap({
       Enter: enterCommand,
