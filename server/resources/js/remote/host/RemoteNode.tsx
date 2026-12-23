@@ -1,4 +1,4 @@
-import { lazy, Suspense, useSyncExternalStore, type ReactNode } from 'react'
+import { Suspense, use, useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -37,12 +37,11 @@ import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
 
-const RemoteChart = lazy(() => import('./chart.tsx'))
-const RemoteTimeline = lazy(() => import('./timeline.tsx'))
-const RemoteGraph = lazy(() => import('./graph.tsx'))
-const RemoteMailBody = lazy(() => import('./mail.tsx').then((module) => ({ default: module.RemoteMailBody })))
+import { RemoteChart, RemoteTimeline, RemoteGraph, RemoteCalendar, RemoteMailBody } from './lazyParts.ts'
+import { Filled } from './named.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
+  const filled = use(Filled)
   const t = useT()
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
@@ -230,6 +229,12 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
       )
     case 'ColourField':
       return <RemoteColourField session={session} id={id} props={node.props} events={node.events} />
+    case 'Calendar':
+      return (
+        <Suspense fallback={<div className="h-96 w-full" />}>
+          <RemoteCalendar session={session} id={id} props={node.props} events={node.events} filled={filled} />
+        </Suspense>
+      )
     case 'Graph':
       return (
         <Suspense fallback={<div className="h-80 w-full" />}>

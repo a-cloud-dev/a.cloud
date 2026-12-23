@@ -2736,3 +2736,14 @@ tests = ["server/resources/js/remote/host/values.dom.test.tsx::of size %s shows 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Avatar"
+
+[[feature]]
+id = "plugins.pages.calendar"
+area = "plugins"
+title = "A calendar of days, weeks and months in an app, with entries moved, stretched and drawn"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/calendar.dom.test.tsx::pressing into a day of the month creates an entry there"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
