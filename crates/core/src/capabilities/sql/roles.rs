@@ -95,7 +95,7 @@ const RESTRICTED: &str = "SELECT
         SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member
         WHERE r.rolname = $1)";
 
-pub(super) async fn lock_plugin(
+pub(in crate::capabilities) async fn lock_plugin(
     connection: &mut PgConnection,
     plugin: &str,
 ) -> Result<(), sqlx::Error> {

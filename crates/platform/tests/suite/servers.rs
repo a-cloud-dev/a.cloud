@@ -66,7 +66,8 @@ async fn a_server_of_the_own_network_is_reached_with_its_secret() {
     approve(&env, &entry(&web, OWN, true)).await;
 
     let listed = step(&env, &["servers", "requests"]).await;
-    let kept = step(&env, &["secret-set", "key", VALUE, OWN]).await;
+    let beside = format!("{OWN}:{}", web.port);
+    let kept = step(&env, &["secret-set", "key", VALUE, &beside]).await;
     let line = get(&env, &web.url(OWN, "/run"), &["authorization=bearer:key"]).await;
 
     assert_eq!(listed, format!("ok:{OWN}:{}", web.port));
@@ -128,7 +129,8 @@ async fn the_tick_opens_only_the_entered_server() {
 async fn a_secret_stays_with_its_server_and_goes_with_it() {
     let (web, env) = in_my_network().await;
     approve(&env, &entry(&web, OWN, true)).await;
-    step(&env, &["secret-set", "key", VALUE, OWN]).await;
+    let beside = format!("{OWN}:{}", web.port);
+    step(&env, &["secret-set", "key", VALUE, &beside]).await;
 
     let elsewhere = get(&env, &web.url(DECLARED, "/"), &["x-key=secret:key"]).await;
     env.capabilities

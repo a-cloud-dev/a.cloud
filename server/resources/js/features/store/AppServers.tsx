@@ -15,8 +15,14 @@ type RowProps = { id: string; server: AdminServerView }
 
 function Where({ server }: { server: AdminServerView }) {
   const t = useT()
-  if (problemOf(server)) return <StatusChip label={t('store.servers.cannot')} tone="warning" />
-  return <StatusChip label={t(server.reach === 'own-network' ? 'store.servers.inside' : 'store.servers.internet')} tone="neutral" />
+  const problem = problemOf(server)
+  return (
+    <>
+      {problem ? <StatusChip label={t('store.servers.cannot')} tone="warning" /> : null}
+      {server.inNetwork ? <StatusChip label={t('store.servers.inside')} tone="neutral" /> : null}
+      {!problem && !server.inNetwork ? <StatusChip label={t('store.servers.internet')} tone="neutral" /> : null}
+    </>
+  )
 }
 
 function Row({ id, server }: RowProps) {
@@ -65,7 +71,7 @@ function Row({ id, server }: RowProps) {
   )
 }
 
-function Need({ id, need }: { id: string; need: AdminServerNeedView }) {
+function Need({ id, need, entered }: { id: string; need: AdminServerNeedView; entered: readonly AdminServerView[] }) {
   const t = useT()
   const [adding, setAdding] = useState(false)
   const empty = need.entries.length === 0
@@ -89,16 +95,17 @@ function Need({ id, need }: { id: string; need: AdminServerNeedView }) {
           ))}
         </List>
       )}
-      {adding ? <AddServerDialog id={id} need={need} onClose={() => setAdding(false)} /> : null}
+      {adding ? <AddServerDialog id={id} need={need} entered={entered} onClose={() => setAdding(false)} /> : null}
     </section>
   )
 }
 
 export function AppServers({ id, needs }: { id: string; needs: readonly AdminServerNeedView[] }) {
+  const entered = needs.flatMap((need) => need.entries)
   return (
     <div className="grid grid-cols-1 gap-6">
       {needs.map((need) => (
-        <Need key={need.name} id={id} need={need} />
+        <Need key={need.name} id={id} need={need} entered={entered} />
       ))}
     </div>
   )

@@ -20,7 +20,8 @@ const DECLARED_HOST: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_
         OR EXISTS (SELECT 1 FROM plugin_servers v
             JOIN plugin_component_grants g ON (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
               AND g.capability = 'acloud:platform/servers' AND g.resource = ''
-            WHERE v.tenant = $6 AND v.plugin_id = m.plugin_id AND v.host = $5
+            WHERE v.tenant = $6 AND v.plugin_id = m.plugin_id
+              AND $5 = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END
               AND coalesce(m.manifest_json -> 'servers' ? v.need, false))))";
 
 const MAX_NAME: usize = 64;

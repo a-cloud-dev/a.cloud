@@ -1,30 +1,39 @@
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Postgres};
 
 use super::audit::record;
 use super::settings::require_operator;
+use super::sql::lock_plugin;
 use super::{ApprovedServer, Capabilities, CapabilityError, CapabilityResult};
 use crate::plugins::Plugins;
 
-const DECLARED: &str = "SELECT manifest_json -> 'servers' -> $2 FROM plugin_component_artifacts
-    WHERE plugin_id = $1 AND coalesce(manifest_json -> 'servers' ? $2, false) LIMIT 1";
+const DECLARED: &str = "WITH live AS (SELECT m.digest FROM plugin_component_scopes s
+        JOIN plugin_component_live_members m
+          ON m.scope = s.scope AND m.generation = s.active_generation
+        WHERE m.plugin_id = $1)
+    SELECT a.manifest_json -> 'servers' -> $2 FROM plugin_component_artifacts a
+    WHERE a.plugin_id = $1 AND coalesce(a.manifest_json -> 'servers' ? $2, false)
+      AND (NOT EXISTS (SELECT 1 FROM live) OR a.digest IN (SELECT digest FROM live))
+    LIMIT 1";
 const KEPT: &str = "SELECT need, host, port, in_network, ca FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 ORDER BY need, created_at, host, port";
-const ENTERED: &str = "SELECT need, host, port, in_network, ca FROM plugin_servers
-    WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4";
+const IS_ENTERED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_servers
+    WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4)";
+const ALLOW: &str = "UPDATE plugin_servers SET in_network = true
+    WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4
+    RETURNING need, host, port, in_network, ca";
 const ONLY_ONE: &str = "DELETE FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND need = $3";
 const KEEP: &str = "INSERT INTO plugin_servers
     (tenant, plugin_id, need, host, port, in_network, ca, created_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
-    ON CONFLICT (tenant, plugin_id, host, port) DO UPDATE SET need = excluded.need,
-        in_network = excluded.in_network, ca = excluded.ca";
+    VALUES ($1, $2, $3, $4, $5, $6, $7, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)";
 const FORGET: &str = "DELETE FROM plugin_servers
     WHERE tenant = $1 AND plugin_id = $2 AND host = $3 AND port = $4";
 const FORGET_UNBOUND_SECRETS: &str = "DELETE FROM plugin_secrets s
     WHERE s.tenant = $1 AND s.plugin_id = $2 AND s.host <> ''
       AND NOT EXISTS (SELECT 1 FROM plugin_servers v
-          WHERE (v.tenant, v.plugin_id, v.host) = (s.tenant, s.plugin_id, s.host))
+          WHERE (v.tenant, v.plugin_id) = (s.tenant, s.plugin_id)
+            AND s.host = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END)
       AND NOT EXISTS (SELECT 1 FROM plugin_component_artifacts a
           WHERE a.plugin_id = s.plugin_id
             AND coalesce(a.manifest_json -> 'capabilities' -> 'http' ? s.host, false))";
@@ -94,6 +103,50 @@ async fn make_room(
     Ok(())
 }
 
+async fn refuse_entered(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    server: &ApprovedServer,
+) -> CapabilityResult<()> {
+    let is_entered: bool = sqlx::query_scalar(IS_ENTERED)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(&server.host)
+        .bind(server.port)
+        .fetch_one(tx)
+        .await?;
+    if is_entered {
+        return Err(CapabilityError::Invalid(format!(
+            "{}:{} is already entered",
+            server.host, server.port
+        )));
+    }
+    Ok(())
+}
+
+async fn note_approval(
+    tx: &mut sqlx::Transaction<'_, Postgres>,
+    (tenant, plugin): (&str, &str),
+    server: &ApprovedServer,
+    operator: i64,
+) -> CapabilityResult<()> {
+    let authority = server
+        .ca
+        .as_ref()
+        .map(|ca| blake3::hash(ca.as_bytes()).to_hex().to_string());
+    let details = json!({ "scope": tenant, "host": server.host, "port": server.port,
+        "need": server.need, "inNetwork": server.in_network, "authority": authority });
+    record(
+        tx,
+        Some(operator),
+        "component.server.approve",
+        plugin,
+        details,
+    )
+    .await?;
+    Ok(())
+}
+
 impl Plugins {
     pub async fn component_servers(
         &self,
@@ -117,7 +170,9 @@ impl Capabilities {
     ) -> CapabilityResult<()> {
         checked(server)?;
         let mut tx = self.db.begin().await?;
+        lock_plugin(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
+        refuse_entered(&mut tx, (tenant, plugin), server).await?;
         make_room(&mut tx, (tenant, plugin), &server.need).await?;
         sqlx::query(KEEP)
             .bind(tenant)
@@ -142,16 +197,7 @@ impl Capabilities {
         if kept.len() > MAX_ENTRIES {
             return Err(CapabilityError::Limit("64 servers at most".into()));
         }
-        let details = json!({ "scope": tenant, "host": server.host, "port": server.port,
-            "need": server.need, "inNetwork": server.in_network });
-        record(
-            &mut tx,
-            Some(operator),
-            "component.server.approve",
-            plugin,
-            details,
-        )
-        .await?;
+        note_approval(&mut tx, (tenant, plugin), server, operator).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -162,21 +208,21 @@ impl Capabilities {
         (host, port): (&str, i32),
         operator: i64,
     ) -> CapabilityResult<()> {
-        let entered: Option<ApprovedServer> = sqlx::query_as(ENTERED)
+        let mut tx = self.db.begin().await?;
+        lock_plugin(&mut tx, plugin).await?;
+        require_operator(&mut tx, operator).await?;
+        let allowed: Option<ApprovedServer> = sqlx::query_as(ALLOW)
             .bind(tenant)
             .bind(plugin)
             .bind(host)
             .bind(port)
-            .fetch_optional(&self.db)
+            .fetch_optional(&mut *tx)
             .await?;
         let server =
-            entered.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
-        let allowed = ApprovedServer {
-            in_network: true,
-            ..server
-        };
-        self.approve_server((tenant, plugin), &allowed, operator)
-            .await
+            allowed.ok_or_else(|| CapabilityError::Invalid("there is no such server".into()))?;
+        note_approval(&mut tx, (tenant, plugin), &server, operator).await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn remove_server(
@@ -186,6 +232,7 @@ impl Capabilities {
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
+        lock_plugin(&mut tx, plugin).await?;
         require_operator(&mut tx, operator).await?;
         sqlx::query(FORGET)
             .bind(tenant)

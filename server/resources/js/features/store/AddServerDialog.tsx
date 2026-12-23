@@ -1,21 +1,23 @@
 import { useForm } from '@inertiajs/react'
 import type { FormEvent } from 'react'
-import type { AdminServerNeedView } from '@/types/api'
+import type { AdminServerNeedView, AdminServerView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
 import { Disclosure } from '@/ui/Disclosure'
 import { Switch, TextareaField, TextField } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
-import { addressOf } from './serverState'
+import { addressOf, isEntered } from './serverState'
 
 const FORM = 'add-server'
 
-export function AddServerDialog({ id, need, onClose }: { id: string; need: AdminServerNeedView; onClose: () => void }) {
+export function AddServerDialog({ id, need, entered, onClose }: { id: string; need: AdminServerNeedView; entered: readonly AdminServerView[]; onClose: () => void }) {
   const t = useT()
   const { data, setData, put, transform, processing, errors } = useForm({ host: '', port: '443', inNetwork: false, ca: '', value: '' })
+  const taken = isEntered(entered, data.host, data.port)
   const save = (event: FormEvent) => {
     event.preventDefault()
+    if (taken) return
     transform((typed) => ({ need: need.name, host: typed.host, port: Number(typed.port), inNetwork: typed.inNetwork, ca: typed.ca || null }))
     put(addressOf(id), { preserveScroll: true, onSuccess: onClose })
   }
@@ -30,7 +32,7 @@ export function AddServerDialog({ id, need, onClose }: { id: string; need: Admin
       actions={
         <>
           <Button onClick={onClose}>{t('store.servers.cancel')}</Button>
-          <Button type="submit" form={FORM} variant="filled" disabled={processing || data.host === ''}>
+          <Button type="submit" form={FORM} variant="filled" disabled={processing || data.host === '' || taken}>
             {t('store.servers.add')}
           </Button>
         </>
@@ -39,7 +41,7 @@ export function AddServerDialog({ id, need, onClose }: { id: string; need: Admin
       <form id={FORM} onSubmit={save} className="grid gap-3">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <TextField label={t('store.servers.host')} placeholder="server.example.org" value={data.host} error={errors.host ?? errors.value} onChange={(event) => setData('host', event.target.value)} />
+            <TextField label={t('store.servers.host')} placeholder="server.example.org" value={data.host} error={taken ? t('store.servers.already') : (errors.host ?? errors.value)} onChange={(event) => setData('host', event.target.value)} />
           </div>
           <TextField label={t('store.servers.port')} inputMode="numeric" value={data.port} error={errors.port} onChange={(event) => setData('port', event.target.value)} />
         </div>

@@ -42,7 +42,8 @@ pub fn manifest(plugin: &str) -> serde_json::Value {
         "resources": resources,
         "secrets": {"key": "Key of the server"},
         "signing": {"ticket_key": {"why": {"en": "Signs tickets"}}},
-        "servers": {"requests": {"why": {"en": "Sends your web requests"}, "many": true}},
+        "servers": {"requests": {"why": {"en": "Sends your web requests"}, "many": true},
+            "mirror": {"why": {"en": "Keeps one copy"}}},
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

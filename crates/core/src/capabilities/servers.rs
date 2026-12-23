@@ -17,6 +17,15 @@ pub struct ApprovedServer {
     pub ca: Option<String>,
 }
 
+impl ApprovedServer {
+    pub fn authority(&self) -> String {
+        match self.port {
+            443 => self.host.clone(),
+            port => format!("{}:{port}", self.host),
+        }
+    }
+}
+
 impl Capabilities {
     pub async fn servers(&self, invocation: &Invocation) -> CapabilityResult<Vec<ApprovedServer>> {
         Ok(sqlx::query_as(ENTRIES)

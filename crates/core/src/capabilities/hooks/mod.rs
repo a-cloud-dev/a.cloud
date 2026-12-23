@@ -1,7 +1,9 @@
 mod receive;
 mod signature;
 
-pub use receive::{Hook, HookRefusal};
+pub use receive::{Hook, HookRefusal, Report};
+
+use sqlx::PgConnection;
 
 use super::secrets::{checked_value, unsealed};
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
@@ -22,6 +24,9 @@ const SET_SECRET: &str = "UPDATE plugin_webhooks SET sealed = $5
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND about = $4";
 const CLOSE: &str = "DELETE FROM plugin_webhooks
     WHERE tenant = $1 AND plugin_id = $2 AND name = $3 AND about = $4";
+const FORGET_WAITING: &str = "DELETE FROM plugin_work
+    WHERE tenant = $1 AND plugin_id = $2 AND kind = 'webhook' AND name = $3
+      AND payload ->> 'about' = $4";
 
 const KEY_LENGTH: usize = 26;
 const SECRET_LENGTH: usize = 43;
@@ -47,6 +52,21 @@ fn about_checked(about: &str) -> CapabilityResult<&str> {
             "what a webhook is about is one line of at most 200 bytes".into(),
         ))
     }
+}
+
+async fn forget_waiting(
+    tx: &mut PgConnection,
+    (tenant, plugin): (&str, &str),
+    (name, about): (&str, &str),
+) -> Result<(), sqlx::Error> {
+    sqlx::query(FORGET_WAITING)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(name)
+        .bind(about)
+        .execute(tx)
+        .await?;
+    Ok(())
 }
 
 impl Capabilities {
@@ -88,6 +108,7 @@ impl Capabilities {
         }
         let key = random_token(KEY_LENGTH);
         let secret = random_token(SECRET_LENGTH);
+        let mut tx = self.db.begin().await?;
         sqlx::query(OPEN)
             .bind(&invocation.tenant)
             .bind(&invocation.plugin)
@@ -96,8 +117,15 @@ impl Capabilities {
             .bind(key_hash(&key))
             .bind(self.seal_secret(&secret)?)
             .bind(unix_now())
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        forget_waiting(
+            &mut tx,
+            (&invocation.tenant, &invocation.plugin),
+            (name, about),
+        )
+        .await?;
+        tx.commit().await?;
         Ok(OpenedHook {
             url: format!("{}/hooks/{}/{key}", self.public_url, invocation.plugin),
             secret,
@@ -113,20 +141,27 @@ impl Capabilities {
     ) -> CapabilityResult<()> {
         self.declared_hook(invocation, name).await?;
         let sealed = self.seal_secret(checked_value(secret)?)?;
+        let mut tx = self.db.begin().await?;
         let changed = sqlx::query(SET_SECRET)
             .bind(&invocation.tenant)
             .bind(&invocation.plugin)
             .bind(name)
             .bind(about)
             .bind(sealed)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?
             .rows_affected();
         if changed == 0 {
-            Err(CapabilityError::NotFound)
-        } else {
-            Ok(())
+            return Err(CapabilityError::NotFound);
         }
+        forget_waiting(
+            &mut tx,
+            (&invocation.tenant, &invocation.plugin),
+            (name, about),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(())
     }
 
     pub async fn close_hook(
@@ -136,13 +171,21 @@ impl Capabilities {
         about: &str,
     ) -> CapabilityResult<()> {
         self.declared_hook(invocation, name).await?;
+        let mut tx = self.db.begin().await?;
         sqlx::query(CLOSE)
             .bind(&invocation.tenant)
             .bind(&invocation.plugin)
             .bind(name)
             .bind(about)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
+        forget_waiting(
+            &mut tx,
+            (&invocation.tenant, &invocation.plugin),
+            (name, about),
+        )
+        .await?;
+        tx.commit().await?;
         Ok(())
     }
 }

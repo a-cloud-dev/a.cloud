@@ -2539,6 +2539,8 @@ tests = [
   "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
   "server/tests/component_http/store_servers.rs::an_entry_shows_where_its_name_leads",
   "server/tests/component_http/store_servers.rs::an_administrator_allows_an_entry_inside_the_network_and_its_authority_stays",
+  "crates/platform/tests/suite/server_entries.rs::a_server_entered_again_is_refused_and_keeps_its_authority",
+  "crates/platform/tests/suite/server_entries.rs::a_secret_is_bound_to_the_host_and_the_port_of_its_server",
   "server/resources/js/features/store/AppServers.test.tsx::only a refused private address offers to allow it",
   "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
   "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
@@ -2555,6 +2557,8 @@ status = "done"
 endpoints = ["POST /hooks/{plugin}/{key}"]
 tests = [
   "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
+  "server/tests/component_http/hook_limits.rs::closing_or_changing_a_hook_drops_what_waits_for_it",
+  "server/tests/component_http/hook_limits.rs::a_report_from_outside_the_zone_of_the_app_looks_like_an_unknown_key",
   "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
   "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
 ]

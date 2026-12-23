@@ -57,7 +57,7 @@ pub use drive::{
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
-pub use hooks::{Hook, HookRefusal, OpenedHook};
+pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};

@@ -1,3 +1,4 @@
+mod held;
 mod outbound;
 mod request;
 mod respond;
@@ -27,6 +28,7 @@ pub(crate) struct Gateway {
     client: Client,
     windows: Mutex<Windows>,
     servers: servers::Servers,
+    held: held::Held,
 }
 
 impl Gateway {
@@ -36,6 +38,7 @@ impl Gateway {
             outbound,
             windows: Mutex::default(),
             servers: servers::Servers::default(),
+            held: held::Held::default(),
         })
     }
 

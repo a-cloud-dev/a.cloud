@@ -181,7 +181,7 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef) {
         .unwrap();
 }
 
-async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
+pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
         for (source, name) in SUBSCRIBED {

@@ -23,6 +23,10 @@ impl Jobs for Hooked {
     fn handle(run: Run) -> Result<(), String> {
         match run.input.trim_matches('"').split_once(' ') {
             Some(("open", about)) => Err(opened(about)?),
+            Some(("secret", about)) => {
+                webhooks::set_secret("git", about, "test-only-next-secret")
+                    .map_err(|error| format!("{error:?}"))
+            }
             Some(("close", about)) => {
                 webhooks::close("git", about).map_err(|error| format!("{error:?}"))
             }

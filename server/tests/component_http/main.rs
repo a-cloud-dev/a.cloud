@@ -7,6 +7,7 @@ mod admin;
 mod chain;
 mod export;
 mod generations;
+mod hook_limits;
 mod hooks;
 mod lifecycle;
 mod live;

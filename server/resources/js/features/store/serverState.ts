@@ -13,3 +13,7 @@ export function problemOf(server: AdminServerView) {
   if (server.reach === 'unresolved') return 'unresolved'
   return server.reach === 'own-network' && !server.inNetwork ? 'refused' : null
 }
+
+export function isEntered(entries: readonly AdminServerView[], host: string, port: string): boolean {
+  return entries.some((entry) => entry.host === host.trim() && entry.port === Number(port))
+}

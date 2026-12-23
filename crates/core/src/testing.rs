@@ -8,6 +8,7 @@ pub mod settings;
 use sqlx::{Connection, PgConnection};
 
 pub mod aging;
+pub mod holds;
 pub mod hooks;
 
 use crate::Result;

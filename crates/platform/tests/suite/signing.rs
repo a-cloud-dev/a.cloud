@@ -18,7 +18,9 @@ fn hours(count: u64) -> Duration {
 async fn keyed() -> (Web, Env) {
     let (web, env) = in_my_network().await;
     approve(&env, &entry(&web, OWN, true)).await;
-    assert_eq!(step(&env, &["secret-set", "key", VALUE, OWN]).await, "ok:");
+    let beside = format!("{OWN}:{}", web.port);
+    let kept = step(&env, &["secret-set", "key", VALUE, &beside]).await;
+    assert_eq!(kept, "ok:");
     let signing = step(&env, &["secret-set", "ticket_key", VALUE, ""]).await;
     assert_eq!(signing, "ok:");
     (web, env)
@@ -77,7 +79,16 @@ async fn a_signing_key_is_long_and_is_never_sent_itself() {
     let (web, env) = keyed().await;
 
     let short = step(&env, &["secret-set", "ticket_key", "too-short", ""]).await;
-    let bound = step(&env, &["secret-set", "ticket_key", VALUE, OWN]).await;
+    let bound = step(
+        &env,
+        &[
+            "secret-set",
+            "ticket_key",
+            VALUE,
+            &format!("{OWN}:{}", web.port),
+        ],
+    )
+    .await;
     let unnamed = step(&env, &["secret-set", "other", VALUE, ""]).await;
     let sent = get(
         &env,

@@ -12,21 +12,21 @@ use crate::component_http::fixtures::Fixture;
 use crate::component_http::work::{activate, enqueue, errors_within, install};
 use crate::component_http::world::World;
 
-const PLUGIN: &str = "hooked";
-const SECRET: &str = "test-only-hook-secret";
+pub(super) const PLUGIN: &str = "hooked";
+pub(super) const SECRET: &str = "test-only-hook-secret";
 const SIGNATURE: &str = "x-hub-signature-256";
-const PUSH: &[u8] = br#"{"ref":"refs/heads/main","commits":1}"#;
-const SENDER: [u8; 4] = [192, 0, 2, 10];
+pub(super) const PUSH: &[u8] = br#"{"ref":"refs/heads/main","commits":1}"#;
+pub(super) const SENDER: [u8; 4] = [192, 0, 2, 10];
 const OTHER_SENDER: [u8; 4] = [198, 51, 100, 4];
-const WAIT: Duration = Duration::from_secs(20);
+pub(super) const WAIT: Duration = Duration::from_secs(20);
 const SECTIONS: &str = "[capabilities]\nscopes = [\"acloud:platform/webhooks\"]\n\
     [[jobs]]\nname = \"run\"\n[webhooks.git]\ntitle = { en = \"Hear about pushes\" }\n\
     signature = { scheme = \"hmac-sha256\", header = \"X-Hub-Signature-256\", prefix = \"sha256=\" }\n";
 
-struct Hooked {
-    world: World,
-    digest: String,
-    path: String,
+pub(super) struct Hooked {
+    pub(super) world: World,
+    pub(super) digest: String,
+    pub(super) path: String,
 }
 
 async fn granted(world: &World, digest: &str, granted: bool) {
@@ -40,7 +40,7 @@ async fn granted(world: &World, digest: &str, granted: bool) {
     assert_eq!(status, 302, "{body}");
 }
 
-async fn opened() -> Hooked {
+pub(super) async fn opened() -> Hooked {
     let world = World::new().await;
     let digest = install(&world, PLUGIN, Fixture::Hooked, SECTIONS).await;
     let (status, body) = activate(&world, &[(PLUGIN, &digest)]).await;
@@ -56,17 +56,17 @@ async fn opened() -> Hooked {
     }
 }
 
-fn signed(secret: &str, body: &[u8]) -> String {
+pub(super) fn signed(secret: &str, body: &[u8]) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("any length");
     mac.update(body);
     format!("sha256={}", hex::encode(mac.finalize().into_bytes()))
 }
 
-async fn post(hooked: &Hooked, path: &str, signature: Option<&str>, body: &[u8]) -> u16 {
+pub(super) async fn post(hooked: &Hooked, path: &str, signature: Option<&str>, body: &[u8]) -> u16 {
     post_from(hooked, SENDER, path, signature, body).await
 }
 
-async fn post_from(
+pub(super) async fn post_from(
     hooked: &Hooked,
     sender: [u8; 4],
     path: &str,
@@ -80,7 +80,7 @@ async fn post_from(
     request.body(body.to_vec()).await.status().as_u16()
 }
 
-async fn queued(hooked: &Hooked) -> i64 {
+pub(super) async fn queued(hooked: &Hooked) -> i64 {
     let cloud = hooked.world.app.resolve::<Cloud>().await;
     queued_hooks(&cloud.db, PLUGIN).await.expect("work")
 }
@@ -229,11 +229,21 @@ async fn a_used_address_can_be_replaced_by_a_new_one() {
 
     let again = "\"open project-7\"";
     enqueue(&hooked.world, PLUGIN, &hooked.digest, again, 1).await;
-    let answered = errors_within(&hooked.world, PLUGIN, 3, WAIT).await;
-
-    let start = answered[2].find("/hooks/").expect(&answered[2]);
-    let fresh = &answered[2][start..];
-    assert_ne!(fresh, hooked.path);
+    let fresh = tokio::time::timeout(WAIT, async {
+        loop {
+            let answered = errors_within(&hooked.world, PLUGIN, 2, WAIT).await;
+            let last = answered.last().expect("an answer");
+            if let Some(start) = last.find("/hooks/")
+                && last[start..] != hooked.path
+            {
+                return last[start..].to_owned();
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("a new address");
+    let fresh = fresh.as_str();
     assert_eq!(post(&hooked, fresh, Some(&signature), PUSH).await, 202);
     assert_eq!(
         post(&hooked, &hooked.path, Some(&signature), PUSH).await,

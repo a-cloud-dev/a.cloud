@@ -155,7 +155,11 @@ impl Gateway {
     ) -> Outcome<(Response, Option<ApprovedServer>)> {
         self.admit(exchange.invocation, exchange.used)?;
         let route = self.route(exchange, target).await?;
-        let to = (target.host.as_str(), route.server.is_some());
+        let authority = route
+            .server
+            .as_ref()
+            .map_or_else(|| target.host.clone(), ApprovedServer::authority);
+        let to = (authority.as_str(), route.server.is_some());
         let headers = self.headers(exchange, to, &request.headers).await?;
         let mut outgoing = route
             .client
@@ -200,7 +204,7 @@ impl Gateway {
                     .await;
             };
             let next = self.target(next)?;
-            if next.host != target.host {
+            if (&next.host, next.port) != (&target.host, target.port) {
                 request.headers.retain(|(name, content)| {
                     matches!(content, HeaderText::Plain(_))
                         && name != AUTHORIZATION

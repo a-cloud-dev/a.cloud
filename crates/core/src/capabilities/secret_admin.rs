@@ -18,7 +18,8 @@ const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifac
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'secrets' ? $2, false)
       AND (coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false)
         OR EXISTS (SELECT 1 FROM plugin_servers v
-            WHERE v.tenant = $4 AND v.plugin_id = $1 AND v.host = $3)))";
+            WHERE v.tenant = $4 AND v.plugin_id = $1
+              AND $3 = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END)))";
 const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
     VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
     ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,

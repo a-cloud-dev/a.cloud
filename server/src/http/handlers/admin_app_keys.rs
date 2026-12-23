@@ -41,8 +41,9 @@ pub(crate) async fn listed(
         .component_servers(DEFAULT_COMPONENT_SCOPE, &record.id)
         .await?
     {
-        if !hosts.contains(&server.host) {
-            hosts.push(server.host);
+        let address = server.authority();
+        if !hosts.contains(&address) {
+            hosts.push(address);
         }
     }
     Ok((secrets, hosts))

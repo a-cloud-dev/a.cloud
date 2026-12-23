@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { AdminServerView } from '@/types/api'
 import { AppServers } from './AppServers'
-import { problemOf } from './serverState'
+import { isEntered, problemOf } from './serverState'
 
 vi.mock('@inertiajs/react', () => ({ router: {}, useForm: () => ({ data: {} }), usePage: () => ({ props: {}, url: '/admin' }), Link: 'a' }))
 
@@ -39,5 +39,18 @@ describe('the servers an administrator entered', () => {
     const page = drawn([])
     expect(page).toContain('No server yet')
     expect(page).toContain('Add server')
+  })
+
+  test('the tick of my network is shown wherever it is set', () => {
+    expect(drawn([server('internet', true)])).toContain('In my network')
+    expect(drawn([server('unresolved', true)])).toContain('In my network')
+    expect(drawn([server('internet', false)])).not.toContain('In my network')
+  })
+
+  test('a name and port entered before are refused', () => {
+    const entries = [server('internet', false)]
+    expect(isEntered(entries, 'internet.example.org', '443')).toBe(true)
+    expect(isEntered(entries, ' internet.example.org ', '443')).toBe(true)
+    expect(isEntered(entries, 'internet.example.org', '8443')).toBe(false)
   })
 })

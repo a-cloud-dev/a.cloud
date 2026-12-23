@@ -183,6 +183,16 @@ async fn drip(mut stream: TlsStream<TcpStream>) {
     let _ = stream.shutdown().await;
 }
 
+async fn held(mut stream: TlsStream<TcpStream>) {
+    let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2001\r\n\r\n";
+    let _ = stream.write_all(head.as_bytes()).await;
+    let _ = stream.write_all(&[b'x'; 2000]).await;
+    let _ = stream.flush().await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let _ = stream.write_all(b"x").await;
+    let _ = stream.shutdown().await;
+}
+
 async fn serve(
     mut stream: TlsStream<TcpStream>,
     seen: Arc<Mutex<Vec<Seen>>>,
@@ -201,6 +211,7 @@ async fn serve(
     match target.as_str() {
         "/stay" => return stay(stream, &dropped).await,
         "/drip" => return drip(stream).await,
+        "/held" => return held(stream).await,
         _ => {}
     }
     let answer = match target.split_once('?') {

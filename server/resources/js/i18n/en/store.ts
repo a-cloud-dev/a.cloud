@@ -90,6 +90,7 @@ export const enStore = {
   'store.servers.ownCertificate': 'My server uses its own certificate',
   'store.servers.authority': 'Certificate authority (PEM)',
   'store.servers.replaces': 'This replaces the server you entered before. Keys for it are removed.',
+  'store.servers.already': 'This server is already entered.',
   'store.servers.inside': 'In my network',
   'store.servers.internet': 'On the internet',
   'store.servers.cannot': 'Cannot connect',

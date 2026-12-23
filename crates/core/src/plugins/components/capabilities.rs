@@ -248,11 +248,11 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
         "acloud:platform/webhooks",
         (
             "Be told by other services",
-            "Gives out secret addresses on which other services report to it",
+            "Gives out secret addresses on which other services report to it. If you limit the app to a network zone, those services must be inside it",
         ),
         (
             "Von anderen Diensten benachrichtigt werden",
-            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden",
+            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden. Ist die App auf eine Netzwerkzone beschränkt, müssen diese Dienste darin liegen",
         ),
     ),
     declared(

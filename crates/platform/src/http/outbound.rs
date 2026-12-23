@@ -30,6 +30,7 @@ pub struct Outbound {
     pub port: u16,
     pub max_inline: usize,
     pub max_response: usize,
+    pub held_per_app: usize,
     pub calls_per_minute: u32,
 }
 
@@ -43,6 +44,7 @@ impl Default for Outbound {
             port: 443,
             max_inline: 256 * 1024,
             max_response: 64 * 1024 * 1024,
+            held_per_app: 64 * 1024 * 1024,
             calls_per_minute: 600,
         }
     }

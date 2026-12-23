@@ -58,7 +58,7 @@ fn timestamped(secret: &str, header: &str, body: &[u8], now: i64) -> Option<Stri
             .find_map(|part| part.trim().strip_prefix(name))
     };
     let at = part("t=")?;
-    if (now - at.parse::<i64>().ok()?).abs() > TOLERATED_SECONDS {
+    if now.abs_diff(at.parse().ok()?) > TOLERATED_SECONDS.unsigned_abs() {
         return None;
     }
     let sent = hex::decode(part("v1=")?).ok()?;
@@ -150,6 +150,15 @@ mod tests {
             check(&section, &header.replace("t=1000", "t=1001"), 1001),
             None
         );
+    }
+
+    #[test]
+    fn a_time_far_from_now_is_refused_without_overflow() {
+        let section = json!({"scheme": "timestamped-hmac-sha256"});
+        for at in [i64::MIN, i64::MAX, -1] {
+            let header = format!("t={at},v1=00");
+            assert_eq!(check(&section, &header, i64::MAX), None, "{at}");
+        }
     }
 
     #[test]

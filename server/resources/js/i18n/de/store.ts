@@ -90,6 +90,7 @@ export const deStore = {
   'store.servers.ownCertificate': 'Mein Server nutzt ein eigenes Zertifikat',
   'store.servers.authority': 'Zertifizierungsstelle (PEM)',
   'store.servers.replaces': 'Das ersetzt den bisher eingetragenen Server. Schlüssel dafür werden entfernt.',
+  'store.servers.already': 'Dieser Server ist bereits eingetragen.',
   'store.servers.inside': 'In meinem Netz',
   'store.servers.internet': 'Im Internet',
   'store.servers.cannot': 'Keine Verbindung möglich',
