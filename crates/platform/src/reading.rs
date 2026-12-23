@@ -74,7 +74,7 @@ const READING: &[(&str, &[&str])] = &[
         &["invitations", "addresses", "my-addresses", "free-busy"],
     ),
     ("search", &["find"]),
-    ("secrets", &["is-set"]),
+    ("secrets", &["is-set", "sign-jwt"]),
     ("servers", &["list"]),
     ("sql", &["query"]),
     (
