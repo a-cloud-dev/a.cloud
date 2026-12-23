@@ -19,7 +19,7 @@ use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PageVisit};
 use crate::support::Account;
-use crate::support::plugin_page::{Asked, PageAnswer, PluginRef, ShownPage, address};
+use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
 const MAX_PATH_BYTES: usize = 2048;
 
@@ -101,7 +101,15 @@ async fn visit(
         _ => None,
     };
     let shown = Shown {
-        plugin: PluginRef::new(plugin, page, logo)?,
+        plugin: PluginRef::new(
+            plugin,
+            page,
+            logo,
+            plugin_page::language(
+                header(&headers, "cookie"),
+                header(&headers, "accept-language"),
+            ),
+        )?,
         watching,
     };
     respond(shown, asked, answer, &caller)

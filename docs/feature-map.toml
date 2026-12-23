@@ -2506,3 +2506,17 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Slash menu"
+
+[[feature]]
+id = "plugins.pages.languages"
+area = "plugins"
+title = "The name of an app and its side bar entries may be told in English and German, and a person sees theirs"
+status = "done"
+endpoints = []
+tests = [
+  "crates/plugins/src/package/component_admission/page.rs::names_may_be_told_in_two_languages_with_english_required",
+  "server/src/support/plugin_page.rs::the_language_is_the_chosen_one_and_else_the_one_of_the_browser",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Side bar"

@@ -20,9 +20,45 @@ const ICONS: [&str; 12] = [
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Label {
+    One(String),
+    Translated(Translated),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Translated {
+    pub en: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub de: Option<String>,
+}
+
+impl Label {
+    fn texts(&self) -> [Option<&str>; 2] {
+        match self {
+            Self::One(text) => [Some(text), None],
+            Self::Translated(found) => [Some(&found.en), found.de.as_deref()],
+        }
+    }
+
+    fn in_language(&self, language: &str) -> Self {
+        let [first, german] = self.texts();
+        let chosen = german.filter(|_| language == "de").or(first);
+        Self::One(chosen.unwrap_or_default().to_owned())
+    }
+}
+
+impl From<Label> for String {
+    fn from(label: Label) -> Self {
+        label.texts()[0].unwrap_or_default().to_owned()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NavEntry {
-    pub label: String,
+    pub label: Label,
     pub icon: String,
     pub path: String,
 }
@@ -30,11 +66,22 @@ pub struct NavEntry {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PageManifest {
-    pub name: String,
+    pub name: Label,
     pub icon: String,
     pub nav: Vec<NavEntry>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub surfaces: BTreeMap<String, SurfaceSpec>,
+}
+
+impl PageManifest {
+    #[must_use]
+    pub fn in_language(mut self, language: &str) -> Self {
+        self.name = self.name.in_language(language);
+        for entry in &mut self.nav {
+            entry.label = entry.label.in_language(language);
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,7 +118,13 @@ pub(super) fn page(files: &BTreeMap<String, Vec<u8>>) -> Result<Option<PackagePa
 }
 
 fn require_sound(manifest: &PageManifest) -> Result<()> {
-    let is_label = |text: &str| (1..=MAX_LABEL).contains(&text.chars().count());
+    let is_label = |label: &Label| {
+        label
+            .texts()
+            .iter()
+            .flatten()
+            .all(|text| (1..=MAX_LABEL).contains(&text.chars().count()))
+    };
     let is_icon = |name: &str| ICONS.contains(&name);
     let is_entry = |entry: &NavEntry| {
         is_label(&entry.label)
@@ -135,6 +188,33 @@ mod tests {
         let mut half = files("{}");
         half.remove(MANIFEST);
         assert!(page(&half).is_err());
+    }
+
+    #[test]
+    fn names_may_be_told_in_two_languages_with_english_required() {
+        let two = r#"{"name":{"en":"Work","de":"Arbeit"},"icon":"note","nav":[{"label":{"en":"All"},"icon":"list","path":"/"}]}"#;
+        let shown = page(&files(two))
+            .ok()
+            .flatten()
+            .map(|found| found.manifest.in_language("de"));
+        let names = shown.map(|manifest| {
+            (
+                String::from(manifest.name),
+                manifest
+                    .nav
+                    .into_iter()
+                    .map(|entry| entry.label.into())
+                    .collect::<Vec<String>>(),
+            )
+        });
+        assert_eq!(names, Some(("Arbeit".to_owned(), vec!["All".to_owned()])));
+        for broken in [
+            two.replace(r#""en":"Work","#, ""),
+            two.replace("\"Arbeit\"", "\"\""),
+            two.replace(r#""de":"Arbeit""#, r#""fr":"Travail""#),
+        ] {
+            assert!(page(&files(&broken)).is_err(), "{broken}");
+        }
     }
 
     #[test]
