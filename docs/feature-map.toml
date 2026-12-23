@@ -2267,6 +2267,7 @@ title = "An app declares the tools it offers to assistants, and unsound ones are
 status = "done"
 endpoints = []
 tests = [
+  "crates/plugins/tests/tool_sections.rs::descriptions_inside_a_schema_are_capped_and_hold_no_control_characters",
   "crates/plugins/tests/tool_sections.rs::a_tool_is_admitted_with_the_schema_of_its_input",
   "crates/plugins/tests/tool_sections.rs::a_manifest_with_unsound_tools_is_refused",
   "crates/plugins/tests/tool_sections.rs::an_unsound_input_schema_is_refused",
@@ -2503,6 +2504,8 @@ title = "An agent token uses the tools of the apps its owner chose, app by app"
 status = "done"
 endpoints = []
 tests = [
+  "server/tests/component_http/tools_reach.rs::a_reading_tool_cannot_have_another_app_write",
+  "server/tests/component_http/tools_reach.rs::a_person_who_lost_the_app_neither_sees_nor_calls_its_tools",
   "server/tests/component_http/tools.rs::a_token_offers_no_app_until_it_is_chosen_and_changes_only_when_allowed",
   "server/tests/component_http/tools.rs::a_chosen_app_is_used_with_checked_input_and_marked_answers",
   "server/tests/component_http/tools.rs::withdrawing_the_permission_or_the_app_works_at_the_next_call",

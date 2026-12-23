@@ -7,6 +7,7 @@ use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
 use crate::manifest_sections::ToolSection;
 
+mod prose;
 mod reach;
 
 pub const TOOLS_SCOPE: &str = "acloud:platform/assistant-tools";
@@ -68,7 +69,7 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
     if file.len() > MAX_SCHEMA {
         return Err(wrong("is a schema of more than 16 KiB"));
     }
-    let schema: Value = serde_json::from_slice(file).map_err(|_| wrong("is not JSON"))?;
+    let mut schema: Value = serde_json::from_slice(file).map_err(|_| wrong("is not JSON"))?;
     if schema["type"] != "object" {
         return Err(wrong("is a schema of type object"));
     }
@@ -76,6 +77,7 @@ fn schema(tool: &ToolSection, files: &BTreeMap<String, Vec<u8>>) -> Result<Value
         return Err(wrong("is nested too deeply"));
     }
     reach::require_bounded(&schema).map_err(wrong)?;
+    prose::tidy(&mut schema, MAX_ABOUT);
     validator(&schema).map_err(|error| wrong(&format!("is no schema: {error}")))?;
     Ok(schema)
 }

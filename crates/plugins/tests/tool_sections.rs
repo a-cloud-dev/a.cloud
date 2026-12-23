@@ -143,3 +143,34 @@ fn input_that_does_not_fit_the_schema_is_refused() -> Result<(), Box<dyn Error>>
     }
     Ok(())
 }
+
+#[test]
+fn descriptions_inside_a_schema_are_capped_and_hold_no_control_characters()
+-> Result<(), Box<dyn Error>> {
+    let long = "a".repeat(400);
+    let said = json!("Line one\nline\u{0} two\u{1b}[2J");
+    let schema = json!({"type": "object", "title": said, "$comment": long, "properties": {
+        "description": {"type": "string", "description": long},
+        "default": {"type": "array", "items": {"type": "string", "description": said}},
+        "kind": {"enum": ["a\nb"], "default": "a\nb"},
+    }});
+    let admitted = admit(&format!("{BASE}{TOOL}"), &schema.to_string())??;
+
+    let kept = admitted.manifest().tools[0]
+        .schema
+        .clone()
+        .ok_or("no schema")?;
+
+    let clean = json!("Line one line two[2J");
+    let properties = &kept["properties"];
+    assert_eq!(kept["title"], clean);
+    assert_eq!(properties["default"]["items"]["description"], clean);
+    assert_eq!(kept["$comment"], json!("a".repeat(300)));
+    assert_eq!(
+        properties["description"]["description"],
+        json!("a".repeat(300))
+    );
+    assert_eq!(properties["kind"]["enum"], json!(["a\nb"]));
+    assert_eq!(properties["kind"]["default"], json!("a\nb"));
+    Ok(())
+}
