@@ -244,6 +244,13 @@ impl PlatformTransaction {
     }
 
     pub async fn index(&mut self, entries: &[SearchEntry]) -> CapabilityResult<()> {
+        let about: Vec<_> = entries
+            .iter()
+            .flat_map(|entry| entry.about.iter().cloned())
+            .collect();
+        self.capabilities
+            .require_seen(&self.invocation, &about)
+            .await?;
         for entry in entries {
             let effect = entry_effect(&self.invocation.plugin, entry)?;
             self.emit(effect).await?;
