@@ -31,6 +31,16 @@ An author writes React with the components of a.cloud. The code runs in a worker
 
 Page code of a plugin never runs in the document of the isolated frame. Tested there, WebRTC sent UDP to an outside server and preconnect or prefetch opened TCP connections in Chromium and WebKit; Firefox showed nothing, which does not prove it is safe. If a browser family does not start a worker inside the frame, plugin pages are limited to component trees made on the server. Loading plugin code into the shell is not a fallback either.
 
+## Live reload
+
+A page names the things it shows with `show(view).watch(subject, props)`. When `live::changed(subject)` commits, the open page loads only those props again, without a reload of the page; no props named means all of its data.
+
+- The server sends the names of props, never a value. The reload is an ordinary visit, so the handler answers with the rights of the person.
+- Before each message the person must still be allowed to open the plugin. A subject that is a registered resource also needs a right of the person on it. A subject that is not registered, such as a list, only needs the plugin.
+- The address of the stream is signed for one person and names exactly what the handler watched. It ends after an hour; the stream after five minutes, and the browser connects again and loads the watched props once, so nothing is missed.
+- Changes within 200 ms are one message, and changes that arrive during a reload are one further reload.
+- Server sent events over PostgreSQL `NOTIFY`, so it works with several servers. At most 20 subjects a page.
+
 ## Surfaces
 
 A surface is the part of a page a plugin draws itself: an editor, a canvas, a viewer, a map. `Surface` names one of the `surfaces` of `page.json`; its script and everything it loads are files of `assets/`.
@@ -64,7 +74,7 @@ Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a 
 
 ## Still to build on the server
 
-`watch`: nothing updates live yet.
+`watch`: see [Live reload](#live-reload).
 
 ## Accepted when
 

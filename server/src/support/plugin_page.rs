@@ -7,11 +7,18 @@ use crate::http::{Failure, Result};
 
 const ENCODED: [&str; 5] = ["%2e", "%2f", "%5c", "%25", "%00"];
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct Watched {
+    pub about: acloud_core::capabilities::LiveSubject,
+    pub only: Vec<String>,
+}
+
 #[derive(Debug, Default)]
 pub struct ShownPage {
     pub name: String,
     pub props: String,
     pub files: Vec<ShownFile>,
+    pub watch: Vec<Watched>,
 }
 
 #[derive(Debug)]

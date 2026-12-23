@@ -1,7 +1,9 @@
 use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{plugin_api, plugin_files, plugin_pages, plugin_realm, plugin_surface};
+use crate::http::handlers::{
+    plugin_api, plugin_files, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
+};
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_UPLOAD_MEGABYTES: usize = 64;
@@ -38,6 +40,16 @@ fn pages(route: &mut Router) {
             plugin_files::show,
         )
         .middleware(ValidateSignature);
+    route
+        .get(
+            "/apps/{plugin}/watch/{viewer}/{about}",
+            plugin_watch::stream,
+        )
+        .middleware((
+            ValidateSignature,
+            Timeout::none(),
+            Throttle::per_minute(120).bucket("plugin-watch"),
+        ));
     route
         .any("/apps/{plugin}", plugin_pages::root)
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));

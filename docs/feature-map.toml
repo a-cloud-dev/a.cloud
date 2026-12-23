@@ -1889,6 +1889,23 @@ route = "/apps/{plugin}"
 control = "Editor or canvas inside the page of an installed app"
 
 [[feature]]
+id = "plugins.live-reload"
+area = "plugins"
+title = "An open page of an app shows changes others made without being loaded again, only to people who still have access"
+status = "done"
+endpoints = [
+  "GET /apps/{plugin}/watch/{viewer}/{about}",
+]
+tests = [
+  "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
+  "server/resources/js/http/changes.test.ts::changes that arrive while a reload runs become one further reload",
+  "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
+
+[[feature]]
 id = "plugins.store-events"
 area = "plugins"
 title = "The store shows which events an app wants to learn, one sentence each; installing allows exactly those, updates ask again for new ones, and an administrator can allow one that was taken away without it ever blocking other apps"

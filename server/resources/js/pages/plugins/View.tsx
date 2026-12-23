@@ -1,14 +1,23 @@
 import type { ReactNode } from 'react'
-import { usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useLocale } from '@/i18n/locale'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { RemoteView } from '@/remote/host/RemoteView'
 import type { PluginRef } from '@/remote/host/session'
+import { useFollowing } from '@/ui/hooks/useFollowing'
+import { later } from '@/ui/timers'
+import { follow, type Watching } from '@/http/changes'
 
-type Props = { plugin: PluginRef; view: string; data: Json; files?: Record<string, string> }
+type Props = { plugin: PluginRef; view: string; data: Json; files?: Record<string, string>; watching?: Watching | null }
 
-export default function View({ plugin, view, data, files }: Props) {
+const loadAgain = (only: readonly string[] | null) =>
+  new Promise<void>((resolve) => {
+    router.reload({ only: only?.map((name) => `data.${name}`) ?? ['data'], preserveErrors: true, onFinish: () => resolve() })
+  })
+
+export default function View({ plugin, view, data, files, watching }: Props) {
+  useFollowing(watching?.key, watching?.url, (address) => follow(address, loadAgain, later))
   const { errors } = usePage().props
   const locale = useLocale()
   return <RemoteView key={`${plugin.id}:${view}`} plugin={plugin} shown={{ view, data, errors, locale, files }} />
