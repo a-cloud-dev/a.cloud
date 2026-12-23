@@ -4,6 +4,7 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
+mod calls;
 mod components;
 mod deletion;
 mod error;
@@ -54,6 +55,7 @@ pub use ai::{
     AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
     AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
+pub use calls::{CallJoin, CallTicket, export_call_types};
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,

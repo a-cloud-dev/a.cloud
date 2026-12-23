@@ -90,3 +90,20 @@ Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`
 - Files: a message with `file` content takes a blob of at most 20 MiB, `open-media` returns a blob for the `mxc` address of an event the person can see.
 - The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
 - Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.
+
+## Calls
+
+Built: `calls` in `crates/platform/wit`, for calls in Matrix rooms. A call of this port and a call of a Matrix client are the same LiveKit room. `acloud:media` (rooms without Matrix) is not built.
+
+- `active` names who is in the calls of rooms the person joined, from the `org.matrix.msc3401.call.member` state. Changes raise `chat.changed`.
+- `join` returns a ticket: one use, 60 seconds, only for the signed in person. `POST /calls` with `{ticket}` answers with the LiveKit address, the token and the room, announces the membership and writes the audit entry. The plugin sees none of it.
+- `leave` ends the memberships this way of joining announced, not those of other Matrix clients.
+- Rooms with encryption are refused: their media would need the keys of the person's devices.
+
+Missing until a plugin page can hold a call. Plugin code runs in a worker inside a sandboxed frame without network, and that frame's `permissions-policy` forbids camera and microphone, so a plugin cannot and must not open a call itself.
+
+1. A component `CallRoom` in the remote interface catalogue, drawn by the shell in its own document: it takes the ticket, calls `POST /calls`, connects with `livekit-client` and calls `leave` when it closes.
+2. The document that holds that component needs `camera=(self), microphone=(self), display-capture=(self)` and the LiveKit address in `connect-src`. `server/src/http/middleware/page_media.rs` does this for pages that ask for it. The shell is one document across visits, so either the app pages of a plugin with this grant are opened by a full page load, or every page of a person who has such a plugin carries the policy.
+3. The frame of the plugin itself stays as it is. It needs neither the permissions nor `allow=` attributes, also with the sealed surfaces.
+4. Ringing: a push for an incoming call. Today only the event `chat.changed` and the notifications of messages exist.
+

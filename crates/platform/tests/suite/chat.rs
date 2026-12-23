@@ -231,3 +231,47 @@ async fn a_room_of_others_stays_closed_and_writing_needs_the_chat_server() {
     assert!(unwired[0].starts_with("err:unavailable"), "{}", unwired[0]);
     assert!(unwired[1].starts_with("err:unavailable"), "{}", unwired[1]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join() {
+    let env = chat_env().await;
+    let cleo = user(&env.cloud, "cleo", "Cleo", false).await;
+    let ada = "@ada:example.test";
+    let mut calling = event(
+        "$calling",
+        ada,
+        "org.matrix.msc3401.call.member",
+        json!({ "device_id": "PHONE", "expires": 1_000_000_000_000_u64 }),
+    );
+    calling.state_key = Some("_@ada:example.test_PHONE");
+    append(&env, vec![calling]).await;
+
+    let mine = bob_does(
+        &env,
+        &[
+            &["calls", ROOM],
+            &["call-join", ROOM],
+            &["call-leave", ROOM],
+        ],
+    )
+    .await;
+    let theirs = env
+        .run(
+            NOTES,
+            cleo,
+            "main",
+            &[&["calls", ROOM], &["call-join", ROOM]],
+        )
+        .await;
+
+    assert_eq!(
+        mine,
+        [
+            format!("ok:{}/PHONE", env.ada),
+            "ok:32".into(),
+            "ok:".into()
+        ]
+    );
+    assert_eq!(theirs[0], "ok:");
+    assert!(theirs[1].starts_with("err:not-found"), "{}", theirs[1]);
+}

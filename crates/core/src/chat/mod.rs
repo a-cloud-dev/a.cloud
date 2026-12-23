@@ -2,6 +2,7 @@ mod account_data;
 mod append;
 mod backup_keys;
 mod bell;
+mod calls;
 mod cross_signing;
 mod device_lists;
 mod devices;
@@ -36,6 +37,7 @@ pub use append::{
     check_event_size,
 };
 pub use backup_keys::{BackupKey, BackupStatus, BackupVersion};
+pub use calls::CallSeat;
 pub use cross_signing::KeySignature;
 pub use devices::{Device, DeviceAuth, NewDevice};
 pub use event::{Membership, StoredEvent};

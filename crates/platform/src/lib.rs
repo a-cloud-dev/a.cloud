@@ -1,5 +1,6 @@
 mod access;
 mod blobs;
+mod calls;
 mod chat;
 mod convert;
 mod directory;
@@ -24,9 +25,10 @@ use async_trait::async_trait;
 
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 18] = [
+pub const WIT: [(&str, &str); 19] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
+    ("calls", include_str!("../wit/calls.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
     ("authorization", include_str!("../wit/authorization.wit")),

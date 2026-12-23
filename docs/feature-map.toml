@@ -1964,3 +1964,18 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.calls"
+area = "platform"
+title = "A plugin sees who is in a call of the person's rooms and hands out a one time ticket to join"
+status = "done"
+endpoints = ["POST /calls"]
+tests = [
+  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join",
+  "server/tests/matrix_rtc.rs::a_call_ticket_gets_one_token_announces_the_call_and_leaving_ends_it",
+]
+
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"

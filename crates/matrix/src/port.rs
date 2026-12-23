@@ -139,8 +139,9 @@ impl Matrix {
             ChatAction::State {
                 room,
                 kind,
+                key,
                 content,
-            } => port_rooms::state(self, session, &room, &kind, content).await,
+            } => port_rooms::state(self, session, &room, (kind, key), content).await,
             ChatAction::Role {
                 room,
                 address,

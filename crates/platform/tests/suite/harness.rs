@@ -29,7 +29,7 @@ pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
 pub const NOTES: &str = "notes";
 pub const OTHER: &str = "other";
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 16] = [
+pub const INTERFACES: [&str; 17] = [
     "identity",
     "authorization",
     "sql",
@@ -42,6 +42,7 @@ pub const INTERFACES: [&str; 16] = [
     "search",
     "live",
     "blobs",
+    "calls",
     "chat",
     "mail",
     "mail-submission",
@@ -284,7 +285,8 @@ impl Env {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())
-            .with_chat(cloud.chat.clone(), None);
+            .with_chat(cloud.chat.clone(), None)
+            .with_calls(true);
         let platform = Platform::new(capabilities.clone(), sql.clone()).unwrap();
         let audit = Arc::new(Audit::default());
         let runtime =

@@ -1,4 +1,4 @@
-use crate::acloud::platform::{chat, types};
+use crate::acloud::platform::{calls, chat, types};
 use crate::failed;
 
 fn shown(event: &chat::Event) -> String {
@@ -102,6 +102,16 @@ fn send(room: &str, words: &str) -> Result<String, String> {
     Ok(sent.join(","))
 }
 
+fn active(room: &str) -> Result<String, String> {
+    let found = calls::active(&[room.to_owned()]).map_err(errors!(types))?;
+    let shown: Vec<String> = found
+        .iter()
+        .flat_map(|call| &call.participants)
+        .map(|one| format!("{}/{}", one.person, one.device))
+        .collect();
+    Ok(shown.join(","))
+}
+
 pub fn chatting(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["rooms"] => rooms(),
@@ -112,6 +122,13 @@ pub fn chatting(step: &[&str]) -> Option<Result<String, String>> {
         ["chat-changes", token] => changes(token),
         ["say", room, words] => send(room, words),
         ["typing", room] => chat::set_typing(room, true)
+            .map(|()| String::new())
+            .map_err(errors!(types)),
+        ["calls", room] => active(room),
+        ["call-join", room] => calls::join(room)
+            .map(|ticket| ticket.id.len().to_string())
+            .map_err(errors!(types)),
+        ["call-leave", room] => calls::leave(room)
             .map(|()| String::new())
             .map_err(errors!(types)),
         ["", ..] => Err(failed("invalid", "step")),

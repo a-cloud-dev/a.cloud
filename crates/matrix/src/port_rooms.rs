@@ -19,10 +19,10 @@ pub async fn state(
     matrix: &Matrix,
     session: Session,
     room: &str,
-    kind: &str,
+    (kind, key): (String, String),
     content: Value,
 ) -> ApiResult<()> {
-    let path = Path((room.to_owned(), kind.to_owned(), String::new()));
+    let path = Path((room.to_owned(), kind, key));
     let _ = room_api::set_state(State(matrix.clone()), session, path, JsonBody(content)).await?;
     Ok(())
 }
@@ -53,7 +53,14 @@ pub async fn role(
             map.insert(address.to_owned(), json!(level));
         }
     }
-    state(matrix, session, room, POWER_LEVELS, content).await
+    state(
+        matrix,
+        session,
+        room,
+        (POWER_LEVELS.to_owned(), String::new()),
+        content,
+    )
+    .await
 }
 
 pub async fn invite(

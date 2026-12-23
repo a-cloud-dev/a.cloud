@@ -22,9 +22,10 @@ pub use authorization::{
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
 pub use chat::{Addressed, Performed};
 pub use chat::{
-    ChatAction, ChatChanges, ChatContent, ChatDetails, ChatDone, ChatEvent, ChatMember,
-    ChatMembershipChange, ChatMessage, ChatNotify, ChatPosition, ChatReaction, ChatRoom,
-    ChatRoomPage, ChatServer, ChatSettings, ChatTimeline, NewChat, PORT_DEVICE,
+    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCallTicket, ChatCaller, ChatChanges,
+    ChatContent, ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage,
+    ChatNotify, ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings,
+    ChatTimeline, NewChat, PORT_DEVICE,
 };
 pub use directory::{Party, PartyRef};
 pub use grant::FREE_INTERFACES;
@@ -93,6 +94,7 @@ pub struct Capabilities {
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     mail: Option<crate::mail::Mail>,
     chat: Option<chat::ChatPort>,
+    has_calls: bool,
 }
 
 impl Capabilities {
@@ -102,6 +104,14 @@ impl Capabilities {
             blobs: None,
             mail: None,
             chat: None,
+            has_calls: false,
+        }
+    }
+
+    pub fn with_calls(self, is_on: bool) -> Self {
+        Self {
+            has_calls: is_on,
+            ..self
         }
     }
 }

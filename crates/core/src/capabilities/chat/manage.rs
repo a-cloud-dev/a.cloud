@@ -231,6 +231,7 @@ impl Capabilities {
             let action = ChatAction::State {
                 room: room.to_owned(),
                 kind: kind.to_owned(),
+                key: String::new(),
                 content,
             };
             chat.server()?.perform(user, action).await?;

@@ -29,6 +29,7 @@ pub enum ChatAction {
     State {
         room: String,
         kind: String,
+        key: String,
         content: Value,
     },
     Role {

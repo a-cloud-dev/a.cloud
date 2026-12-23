@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::config::CallsConfig;
 use acloud_core::Cloud;
 use acloud_core::capabilities::sql::{SecretVault, SqlHost, SqlLimits, VaultError};
 use acloud_core::capabilities::{Capabilities, CapabilityError, ChatServer};
@@ -50,7 +51,8 @@ impl Services {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())
-            .with_chat(cloud.chat.clone(), Some(chat));
+            .with_chat(cloud.chat.clone(), Some(chat))
+            .with_calls(laravel::config().section::<CallsConfig>().enabled());
         let sql = SqlHost::new(
             cloud.db.clone(),
             Arc::new(AppKeyVault),
