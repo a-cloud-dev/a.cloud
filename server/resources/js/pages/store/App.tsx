@@ -1,8 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import type { StoreAppView, StorePictureView } from '@/types/api'
+import type { InstallationView, StoreAppView, StorePictureView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppMark, appHref, CardAction, category, categoryHref, InstallDialog, PermissionList } from '@/features/store/light'
+import { AppMark, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
 import { PageTitle } from '@/ui/AppHeader'
 import { Button } from '@/ui/Button'
@@ -81,7 +81,7 @@ function About({ app }: { app: StoreAppView }) {
   )
 }
 
-export default function App({ app }: { app: StoreAppView }) {
+export default function App({ app, installations }: { app: StoreAppView; installations: InstallationView[] }) {
   const t = useT()
   const isAdmin = usePage().props.me?.isAdmin === true
   const { card } = app
@@ -107,9 +107,10 @@ export default function App({ app }: { app: StoreAppView }) {
                 {t('store.manage')}
               </Button>
             ) : null}
-            <CardAction card={card} primary />
+            {isPreparing(installations, card.id) ? null : <CardAction card={card} primary />}
           </div>
         </div>
+        <Installations list={installations} />
         <Pictures name={card.name} shots={app.screenshots} video={app.videoUrl} />
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-5">
           <div className="min-w-0 lg:col-span-3">

@@ -1,8 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import type { AdminAppView } from '@/types/api'
+import type { AdminAppView, InstallationView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppKeys, AppMark, appHref, AppVersions, PermissionList, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, appHref, Installations, AppVersions, PermissionList, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/AppHeader'
@@ -75,7 +75,7 @@ function Header({ app }: { app: AdminAppView }) {
   )
 }
 
-export default function App({ app }: { app: AdminAppView }) {
+export default function App({ app, installations }: { app: AdminAppView; installations: InstallationView[] }) {
   const t = useT()
   const url = new URL(usePage().url, 'http://local')
   const tabs = tabsOf(app)
@@ -92,6 +92,7 @@ export default function App({ app }: { app: AdminAppView }) {
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
+        <Installations list={installations} />
         <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} />
         {app.card.state === 'update' ? (
           <Callout title={t('store.available', { version: app.card.version })}>

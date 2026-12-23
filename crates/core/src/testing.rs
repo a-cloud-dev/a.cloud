@@ -162,6 +162,15 @@ pub async fn reserve_room_key(
     Ok(())
 }
 
+pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> {
+    let mut connection = PgConnection::connect(url).await?;
+    sqlx::query("BEGIN").execute(&mut connection).await?;
+    sqlx::query(&format!("LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE"))
+        .execute(&mut connection)
+        .await?;
+    Ok(connection)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

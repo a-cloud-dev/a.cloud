@@ -1,5 +1,6 @@
 use acloud_core::Cloud;
 use acloud_core::capabilities::now_millis;
+use acloud_core::plugins::ComponentPageRef;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::http::Method;
@@ -20,7 +21,7 @@ use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::middleware::{PageMedia, require_media};
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{ComponentRuntime, PageVisit};
+use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
 use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
@@ -72,6 +73,8 @@ pub(crate) async fn logo(
     serve_artwork(file, method, headers, &cloud).await
 }
 
+const LOAD_PATIENCE: std::time::Duration = std::time::Duration::from_secs(1);
+
 async fn visit(
     runtime: &ComponentRuntime,
     plugin: &str,
@@ -85,10 +88,10 @@ async fn visit(
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
     let flight = runtime.flight().await.map_err(runtime_failure)?;
-    let page = flight
-        .open_page(plugin, &caller)
-        .await
-        .map_err(runtime_failure)?;
+    let is_visit = request.method == "get" && matches!(asked, Asked::Visit);
+    let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
+        return Ok(preparing(plugin));
+    };
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
     }
@@ -122,6 +125,40 @@ async fn visit(
         watching,
     };
     respond(shown, asked, answer, &caller)
+}
+
+async fn opened(
+    runtime: &ComponentRuntime,
+    flight: &Flight,
+    plugin: &str,
+    caller: &acloud_runtime::Caller,
+    is_visit: bool,
+) -> Result<Option<ComponentPageRef>> {
+    if is_visit && !is_loaded_soon(flight).await {
+        return Ok(None);
+    }
+    match flight.open_page(plugin, caller).await {
+        Err(RuntimeFailure::NoEndpoint)
+            if is_visit && runtime.installations().is_preparing(plugin) =>
+        {
+            Ok(None)
+        }
+        opened => Ok(Some(opened.map_err(runtime_failure)?)),
+    }
+}
+
+async fn is_loaded_soon(flight: &Flight) -> bool {
+    tokio::time::timeout(LOAD_PATIENCE, flight.lease())
+        .await
+        .is_ok()
+}
+
+fn preparing(plugin: &str) -> Response {
+    inertia::render(
+        "plugins/View",
+        props! { preparing => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

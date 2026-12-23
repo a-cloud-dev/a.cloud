@@ -45,6 +45,7 @@ dependencies = [
  "futures-util",
  "hex",
  "http-body-util",
+ "hyper",
  "hyper-util",
  "image",
  "ipnet",
