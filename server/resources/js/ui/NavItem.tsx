@@ -1,7 +1,9 @@
 import { Link, router } from '@inertiajs/react'
-import { isValidElement, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
+import { isValidElement, use, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import { Icon, type LucideIcon } from './Icon'
 import { cn } from './shadcn/utils'
+import { InStrip } from './navStrip'
+import { StripItem, useNavName } from './StripItem'
 
 type DropBind = {
   onDragEnter: (event: DragEvent) => void
@@ -19,6 +21,7 @@ type Props = {
   drop?: { isOver: boolean; bind: DropBind }
   prefetch?: boolean
   count?: number | null
+  strong?: boolean
   trailing?: ReactNode
   indent?: number
 }
@@ -40,19 +43,23 @@ export function NavAction({ icon, label, active = false, children, ...rest }: Ac
   )
 }
 
-export function NavItem({ href, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, trailing, indent = 0 }: Props) {
+export function NavItem({ href, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, strong = false, trailing, indent = 0 }: Props) {
+  const name = useNavName(label, count, strong)
+  if (use(InStrip)) return <StripItem href={href} icon={icon} label={label} active={active} count={count} strong={strong} />
   return (
     <div data-slot="nav-item" className="group/nav relative">
       <Link
         href={href}
         onPointerEnter={() => (prefetch ? router.prefetch(href, { method: 'get' }, { cacheFor: '30s' }) : undefined)}
         aria-current={active ? 'page' : undefined}
+        aria-label={strong ? name : undefined}
         className={cn(navItemClass, INDENTS[Math.min(indent, 3)], drop?.isOver && 'ring-2 ring-primary', trailing ? 'pr-8' : undefined)}
         {...drop?.bind}
       >
         {isValidElement(icon) ? icon : <Icon icon={icon} filled={active && filledWhenActive} size={16} />}
-        <span className="flex-1 truncate">{label}</span>
-        {count ? <span className="text-xs text-subtle tabular-nums">{count}</span> : null}
+        <span className={cn('flex-1 truncate', strong && 'font-semibold text-foreground')}>{label}</span>
+        {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{count}</span> : null}
+        {!count && strong ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : null}
       </Link>
       {trailing ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-hover/nav:opacity-100 md:group-focus-within/nav:opacity-100">{trailing}</div> : null}
     </div>

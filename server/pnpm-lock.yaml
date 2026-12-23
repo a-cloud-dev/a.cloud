@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@a-cloud/ui':
-        specifier: file:vendor/a-cloud-ui-0.59.0.tgz
-        version: file:vendor/a-cloud-ui-0.59.0.tgz(typescript@5.9.3)
+        specifier: file:vendor/a-cloud-ui-0.59.1.tgz
+        version: file:vendor/a-cloud-ui-0.59.1.tgz(typescript@5.9.3)
       '@fontsource-variable/caveat':
         specifier: ^5.3.1
         version: 5.3.1
@@ -105,13 +105,13 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@inertiajs/core':
-        specifier: ^3.12.0
+        specifier: ^3.11.0
         version: 3.12.0
       '@inertiajs/react':
-        specifier: ^3.12.0
+        specifier: ^3.11.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-virtual':
-        specifier: ^3.15.4
+        specifier: ^3.15.0
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
@@ -129,10 +129,10 @@ importers:
         specifier: ^2.26.3
         version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
       lucide-react:
-        specifier: ^1.96.0
+        specifier: ^1.93.0
         version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       prosemirror-commands:
-        specifier: ^1.7.3
+        specifier: ^1.7.2
         version: 1.7.3
       prosemirror-dropcursor:
         specifier: ^1.8.4
@@ -150,7 +150,7 @@ importers:
         specifier: ^1.2.3
         version: 1.2.3
       prosemirror-model:
-        specifier: ^1.26.0
+        specifier: ^1.25.13
         version: 1.26.0
       prosemirror-state:
         specifier: ^1.4.4
@@ -159,10 +159,10 @@ importers:
         specifier: ^1.8.5
         version: 1.8.5
       prosemirror-view:
-        specifier: ^1.45.0
+        specifier: ^1.44.4
         version: 1.45.0
       radix-ui:
-        specifier: ^1.9.1
+        specifier: ^1.9.0
         version: 1.9.1(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
@@ -205,10 +205,10 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
       '@inertiajs/vite':
-        specifier: ^3.12.0
+        specifier: ^3.11.0
         version: 3.12.0(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.2)(jiti@2.7.0))
       '@playwright/test':
-        specifier: ^1.66.1
+        specifier: ^1.66.0
         version: 1.66.1
       '@rolldown/plugin-babel':
         specifier: ^0.3.2
@@ -226,7 +226,7 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
-        specifier: ^6.4.0
+        specifier: ^6.3.1
         version: 6.4.0(@rolldown/plugin-babel@0.3.2(@babel/core@7.29.21)(@babel/runtime@8.1.8)(rolldown@1.5.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.2)(jiti@2.7.0)))(babel-plugin-react-compiler@1.0.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.2)(jiti@2.7.0))
       babel-plugin-react-compiler:
         specifier: ^1.0.0
@@ -238,16 +238,16 @@ importers:
         specifier: ^7.1.1
         version: 7.1.1(eslint@10.17.0(jiti@2.7.0))
       fast-check:
-        specifier: ^4.11.1
+        specifier: ^4.11.0
         version: 4.11.1
       globals:
-        specifier: ^17.15.1
+        specifier: ^17.15.0
         version: 17.15.1
       happy-dom:
         specifier: 20.0.11
         version: 20.0.11
       laravel-vite-plugin:
-        specifier: ^3.2.2
+        specifier: ^3.2.1
         version: 3.2.2(vite@8.4.5(@types/node@26.6.12)(esbuild@0.27.2)(jiti@2.7.0))
       tailwindcss:
         specifier: ^4.3.5
@@ -256,10 +256,10 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
       typescript-eslint:
-        specifier: ^8.77.0
+        specifier: ^8.76.0
         version: 8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       vite:
-        specifier: ^8.4.5
+        specifier: ^8.4.4
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.27.2)(jiti@2.7.0)
       vitest:
         specifier: ^5.1.2
@@ -267,9 +267,9 @@ importers:
 
 packages:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.59.0.tgz':
-    resolution: {integrity: sha512-Limvww7Q8bhnMzBk96gki3X7qfx8IEDIakhX+JrUiDeKRcn2RzrpFSxvHjWUM5r+ztXAIXLVSPs6ACdcp/Ya3w==, tarball: file:vendor/a-cloud-ui-0.59.0.tgz}
-    version: 0.59.0
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.59.1.tgz':
+    resolution: {integrity: sha512-yEVUFOWt0v/XSN1O+NAHm17fekBTz0buqG2yJNJkYhmH+3T+dpjw9JSC4tYpO9HRa0FWtj2ea4LRb1APKitDKg==, tarball: file:vendor/a-cloud-ui-0.59.1.tgz}
+    version: 0.59.1
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -2986,7 +2986,7 @@ packages:
 
 snapshots:
 
-  '@a-cloud/ui@file:vendor/a-cloud-ui-0.59.0.tgz(typescript@5.9.3)':
+  '@a-cloud/ui@file:vendor/a-cloud-ui-0.59.1.tgz(typescript@5.9.3)':
     dependencies:
       esbuild: 0.27.2
       react: 19.3.1

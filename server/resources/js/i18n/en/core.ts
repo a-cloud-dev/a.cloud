@@ -249,6 +249,8 @@ export const enCore = {
   'field.invalid.long': 'At most {limit} characters.',
   'field.invalid.format': 'Please check the format.',
   'shell.new.more': 'Create something else',
+  'shell.nav.unread': '{label}, new',
+  'shell.nav.more': 'More',
   'shell.search.everywhere': 'Search everywhere',
   'shell.side': 'Side bar',
   'app.settingsOf': '{app} settings',

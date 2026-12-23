@@ -2889,3 +2889,20 @@ tests = ["server/resources/js/remote/host/keys.dom.test.tsx::%s presses, but not
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Hotkey"
+
+[[feature]]
+id = "plugins.pages.nav"
+area = "plugins"
+title = "An app chooses a narrow side bar or none; on a phone its entries stand in the bottom bar"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
+  "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
+  "server/resources/js/layouts/nav.dom.test.tsx::between phone and 1024 nothing changes",
+  "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
+  "server/resources/js/layouts/nav.dom.test.tsx::none has no side column, and neither has a filling page without navigation",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page nav"

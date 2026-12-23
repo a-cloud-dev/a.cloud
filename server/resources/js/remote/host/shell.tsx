@@ -8,7 +8,7 @@ import { AppHeader } from '@/ui/AppHeader'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { useAppFilled, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
@@ -23,6 +23,8 @@ import { ResizablePane } from '@/ui/ResizablePane'
 import { Sheet, SheetContent, SheetTitle } from '@/ui/shadcn/sheet'
 import type { Session } from './session.ts'
 import { Filled, NamedByFrame } from './named.ts'
+import { useNavTold } from './navTold.ts'
+import { InStrip } from '@/ui/navStrip'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -41,6 +43,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const rest = parts.filter((part) => part.type !== 'AppHeader' && part.type !== 'SidePanel').map((part) => part.element)
   const fill = node.props.fill === true
   useAppFilled(fill)
+  useAppNav(useNavTold(session, node.id))
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
@@ -113,14 +116,17 @@ export function TabsPart({ session, node }: Shell<'Tabs'>) {
 
 export function NavSectionPart({ session, node, children }: Shell<'NavSection'>) {
   const target = useSlot(NAV_SLOT)
+  const { strip } = useAppBar()
   const { title, action } = node.props
   const add = action !== undefined && node.events.includes('action') ? <IconButton small icon={PlusIcon} label={action} onClick={() => void session.emit(node.id, 'action', null)} /> : undefined
   return target === null
     ? null
     : createPortal(
-        <NavSection title={title} action={add}>
-          {children}
-        </NavSection>,
+        <InStrip value={strip}>
+          <NavSection title={title} action={add}>
+            {children}
+          </NavSection>
+        </InStrip>,
         target,
       )
 }
@@ -130,7 +136,7 @@ export function NavItemPart({ session, node }: Shell<'NavItem'>) {
   const href = session.link(to)
   if (href === null) return null
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE.nav} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']
-  return <NavItem href={href} label={label} icon={leading} active={active ?? false} prefetch={false} />
+  return <NavItem href={href} label={label} icon={leading} active={active ?? false} count={node.props.count} strong={node.props.strong} prefetch={false} />
 }
 
 export function NavActionPart({ session, node }: Shell<'NavAction'>) {

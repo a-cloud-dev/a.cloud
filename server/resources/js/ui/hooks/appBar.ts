@@ -1,11 +1,16 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
+import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from '../Icon'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean }
+export type NavMode = 'side' | 'strip' | 'none' | 'bare'
+export type NavTab = { href: string; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
+export type NavTold = { mode: NavMode; tabs: NavTab[] }
 
-const EMPTY: Bar = { primary: null, settings: null, filled: false }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean }
+
+const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false }
 let bar: Bar = EMPTY
 const listeners = new Set<() => void>()
 
@@ -59,6 +64,22 @@ export function useAppFilled(filled: boolean): void {
     publish({ filled: true })
     return () => publish({ filled: false })
   }, [filled])
+}
+
+export function useAppNav(told: string): void {
+  useEffect(() => {
+    const nav: NavTold = JSON.parse(told)
+    publish({ nav })
+    return () => publish({ nav: null })
+  }, [told])
+}
+
+export function useStripShown(strip: boolean): void {
+  useEffect(() => {
+    if (!strip) return
+    publish({ strip: true })
+    return () => publish({ strip: false })
+  }, [strip])
 }
 
 export function useAppBar(): Bar {

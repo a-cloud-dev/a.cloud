@@ -7,7 +7,7 @@ import { Shell } from '@/features/shell'
 import { useT } from '@/i18n'
 import type { PluginRef } from '@/remote/host/session'
 import { PluginWindows } from '@/remote/host/windows'
-import { PluginNav } from './pluginShell'
+import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
 import { pluginApp } from '@/apps/installed'
 
@@ -28,6 +28,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         app={page ? pluginApp(page) : describe(app)}
         canCreate={app.hasNoCreate !== true}
         apps={apps}
+        planned={page ? pluginTabs(page, path) : undefined}
         nav={
           page ? (
             <>

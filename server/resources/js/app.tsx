@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { loadLocale, tNow, useT } from '@/i18n'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { FieldLabels } from '@/ui/fieldLabels'
+import { NavWords } from '@/ui/navStrip'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
 import { CallHost } from '@/remote/host/call/CallHost'
@@ -16,7 +17,11 @@ import { watchBack } from '@/ui/hooks/useBackCloses'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
-  return <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword'), check: (reason, limit) => t(`field.invalid.${reason}`, { limit: limit ?? '' }) }}>{children}</FieldLabels>
+  return (
+    <FieldLabels value={{ show: t('field.showPassword'), hide: t('field.hidePassword'), check: (reason, limit) => t(`field.invalid.${reason}`, { limit: limit ?? '' }) }}>
+      <NavWords value={{ unread: (label) => t('shell.nav.unread', { label }), more: t('shell.nav.more') }}>{children}</NavWords>
+    </FieldLabels>
+  )
 }
 
 let current = ''
