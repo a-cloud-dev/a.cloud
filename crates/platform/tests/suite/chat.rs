@@ -233,7 +233,7 @@ async fn a_room_of_others_stays_closed_and_writing_needs_the_chat_server() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join() {
+async fn a_member_sees_who_is_in_a_call_and_can_leave_it() {
     let env = chat_env().await;
     let cleo = user(&env.cloud, "cleo", "Cleo", false).await;
     let ada = "@ada:example.test";
@@ -246,32 +246,17 @@ async fn a_member_sees_who_is_in_a_call_and_gets_a_ticket_to_join() {
     calling.state_key = Some("_@ada:example.test_PHONE");
     append(&env, vec![calling]).await;
 
-    let mine = bob_does(
-        &env,
-        &[
-            &["calls", ROOM],
-            &["call-join", ROOM],
-            &["call-leave", ROOM],
-        ],
-    )
-    .await;
+    let mine = bob_does(&env, &[&["calls", ROOM], &["call-leave", ROOM]]).await;
     let theirs = env
         .run(
             NOTES,
             cleo,
             "main",
-            &[&["calls", ROOM], &["call-join", ROOM]],
+            &[&["calls", ROOM], &["call-leave", ROOM]],
         )
         .await;
 
-    assert_eq!(
-        mine,
-        [
-            format!("ok:{}/PHONE", env.ada),
-            "ok:32".into(),
-            "ok:".into()
-        ]
-    );
+    assert_eq!(mine, [format!("ok:{}/PHONE", env.ada), "ok:".into()]);
     assert_eq!(theirs[0], "ok:");
     assert!(theirs[1].starts_with("err:not-found"), "{}", theirs[1]);
 }
