@@ -15,6 +15,7 @@ import type { Session } from './session.ts'
 type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZE = 20
+const MOST_DOTS = 10
 
 export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind'>) {
   const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={framed ? 14 : 16} />
@@ -88,6 +89,16 @@ export function MarkView({ session, mark, links, truncate = false }: { session: 
         <span className="inline-flex w-24 shrink-0">
           <ProgressBar value={mark.value} label={mark.label} />
         </span>
+      )
+    case 'dots':
+      return (
+        <Tooltip label={mark.label}>
+          <span role="img" aria-label={mark.label} className="inline-flex shrink-0 items-center gap-0.5">
+            {Array.from({ length: Math.min(mark.count, MOST_DOTS) }, (_, index) => (
+              <span key={index} className="size-1 rounded-full bg-muted-foreground" />
+            ))}
+          </span>
+        </Tooltip>
       )
   }
 }

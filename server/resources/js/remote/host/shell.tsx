@@ -44,7 +44,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   )
   return (
     <>
-      <Head title={node.props.title} />
+      <Head title={node.props.tabTitle ?? node.props.title} />
       <div className="flex h-full min-h-0">
         <div className="min-h-0 min-w-0 flex-1">
           {header.length === 0 ? (
