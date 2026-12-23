@@ -1,13 +1,11 @@
-#![expect(clippy::expect_used)]
-
 use std::time::Duration;
 
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
+use super::pages::installed;
 use crate::client::{Reply, Request};
-use crate::component_http::pages::installed;
 use crate::running::{HOST, PASSWORD, Running};
 
 const LIMIT: usize = 256 * 1024 * 1024;

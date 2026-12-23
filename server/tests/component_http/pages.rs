@@ -13,7 +13,7 @@ const PLUGIN: &str = "page-probe";
 const HOME: &str = "/apps/page-probe";
 const ICON: &str = include_str!("../fixtures/page-probe/assets/icon.svg");
 
-pub(crate) async fn installed(package: Vec<u8>) -> (World, Shelf) {
+pub(super) async fn installed(package: Vec<u8>) -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish_packages(&[(format!("{PLUGIN}-0.1.0.acpkg"), package)]);

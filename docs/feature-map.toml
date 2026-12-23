@@ -2938,6 +2938,7 @@ id = "plugins.several-apps"
 area = "plugins"
 title = "One plugin shows several apps, each with its own name and icon in the launcher, the palette and the New menu"
 status = "done"
+endpoints = []
 tests = ["server/resources/js/apps/launcher.dom.test.tsx::has one launcher entry for each instead of one for itself"]
 [feature.ui]
 route = "/home"
