@@ -2152,6 +2152,8 @@ status = "done"
 endpoints = []
 tests = [
   "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
+  "crates/platform/tests/suite/batches.rs::many_new_events_are_added_together_or_not_at_all",
+  "crates/platform/tests/suite/batches.rs::only_events_added_quietly_invite_nobody",
   "crates/platform/tests/suite/collections.rs::a_shared_calendar_hides_and_masks_and_revoking_ends_it_at_once",
   "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
   "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",

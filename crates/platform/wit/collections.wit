@@ -160,6 +160,7 @@ interface collections {
     between: func(collections: list<string>, start: s64, end: s64, after: option<string>) -> result<span, error>;
     changes: func(collection: string, since: option<string>, limit: u32) -> result<delta, error>;
     apply: func(operations: list<operation>) -> result<applied, error>;
+    apply-quietly: func(operations: list<operation>) -> result<applied, error>;
 
     shares: func(collection: string) -> result<list<share>, error>;
     grant: func(collection: string, grantee: grantee, role: role) -> result<share, error>;

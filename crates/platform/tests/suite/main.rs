@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod alarms;
 #[cfg(test)]
+mod batches;
+#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;

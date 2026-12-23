@@ -24,6 +24,14 @@ pub(crate) async fn call(
                 .map_err(fault),
             _ => Err(malformed()),
         },
+        "apply-quietly" => match args {
+            [operations] => capabilities
+                .apply_quietly(invocation, &wanted::operations(operations)?)
+                .await
+                .map(|applied| Some(shown::applied(applied)))
+                .map_err(fault),
+            _ => Err(malformed()),
+        },
         _ => manage(capabilities, invocation, function, args).await,
     }
 }
