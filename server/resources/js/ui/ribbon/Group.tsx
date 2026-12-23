@@ -16,10 +16,10 @@ export function GroupBody({ group, tiles, wrap }: { group: RibbonGroup; tiles: n
   const { command } = useRibbon()
   const { corner } = group
   return (
-    <div role="group" aria-label={group.label} className="flex min-w-0 flex-col items-stretch">
+    <div role="group" aria-label={group.label} className="flex max-w-full min-w-0 flex-col items-stretch">
       <div className={cn('flex items-stretch gap-1', wrap ? 'flex-wrap' : 'h-22')}>
         {group.controls.map((control, at) => (
-          <Control key={'id' in control ? control.id : at} control={control} tiles={tiles} />
+          <Control key={'id' in control ? control.id : at} control={control} tiles={tiles} flat={wrap} />
         ))}
       </div>
       <div className={cn('flex h-4 items-center gap-1', wrap ? 'justify-start px-1' : 'justify-center')}>

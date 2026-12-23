@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { cn } from '../shadcn/utils'
 import type { RibbonControl, RibbonSmall } from '@a-cloud/ui/ribbon'
 import { Hue } from './Hue'
 import { Count, Pick } from './Pick'
@@ -27,11 +28,21 @@ export const SmallControl = memo(function SmallControl({ control }: { control: R
   }
 })
 
-export const Control = memo(function Control({ control, tiles = 5 }: { control: RibbonControl; tiles?: number }) {
+const FIELDS: ReadonlyArray<RibbonControl['kind']> = ['select', 'stepper', 'check']
+
+export const Control = memo(function Control({ control, tiles = 5, flat }: { control: RibbonControl; tiles?: number; flat?: boolean }) {
   if (control.kind === 'gallery') return <Tiles control={control} visible={Math.min(control.visible ?? 5, tiles)} />
-  if (control.kind !== 'rows') return <SmallControl control={control} />
+  if (control.kind !== 'rows') {
+    if (!FIELDS.includes(control.kind)) return <SmallControl control={control} />
+    return (
+      <div className="flex h-7 items-center gap-1 px-2">
+        <SmallControl control={control} />
+      </div>
+    )
+  }
+  const line = flat && control.rows.every((row) => row.length === 1)
   return (
-    <div className="flex flex-col justify-start gap-0.5">
+    <div className={cn('flex justify-start gap-0.5', line ? 'items-center' : 'flex-col')}>
       {control.rows.map((row, index) => (
         <div key={index} className="flex items-center gap-px">
           {row.map((small, at) => (

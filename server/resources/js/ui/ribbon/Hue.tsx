@@ -5,7 +5,6 @@ import { Icon } from '../Icon'
 import { Popover } from '../Popover'
 import { ToolbarButton } from '../kit/ToolbarButton'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
-import { cn } from '../shadcn/utils'
 import { Swatches } from './Swatches'
 import { useRibbon, useValue } from './values'
 
@@ -38,7 +37,7 @@ export function Hue({ control }: { control: Control }) {
         icon={
           <span className="flex flex-col items-center gap-px">
             <Glyph aria-hidden className="size-3.5" />
-            <span data-slot="last-colour" className={cn('h-1 w-4 rounded-xs', !last && 'border border-border')} style={{ backgroundColor: last }} />
+            <span data-slot="last-colour" className="h-1.5 w-4 rounded-xs border border-subtle/60" style={{ backgroundColor: last }} />
           </span>
         }
         onClick={() => command(control.id, last)}

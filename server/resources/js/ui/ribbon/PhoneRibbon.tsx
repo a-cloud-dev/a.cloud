@@ -20,7 +20,7 @@ export function PhoneRibbon({ wiring, label, tabs: all, file, onFile, onTab }: R
         <SheetContent side="bottom" aria-describedby={undefined} className="rounded-t-lg pb-2">
           <SheetTitle className="sr-only">{label}</SheetTitle>
           <TabBar tabs={tabs} active={active?.id} panel={panel} label={label} file={file} onFile={() => { setOpen(false); onFile() }} onPick={choose} />
-          <div id={panel} role="toolbar" aria-label={active?.label} data-ribbon-panel className="scroll-thin flex min-h-0 flex-col gap-3 overflow-y-auto border-t border-border p-2">
+          <div id={panel} role="toolbar" aria-label={active?.label} data-ribbon-panel className="scroll-thin flex min-h-0 flex-row flex-wrap content-start items-start gap-x-4 gap-y-3 overflow-y-auto border-t border-border p-2">
             {active?.groups.map((group) => (
               <GroupBody key={group.id} group={group} tiles={3} wrap />
             ))}

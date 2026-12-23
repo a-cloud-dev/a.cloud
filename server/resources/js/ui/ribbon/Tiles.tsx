@@ -16,15 +16,15 @@ function Sample({ tile }: { tile: RibbonTile }) {
   if ('sample' in tile) {
     const style = { fontFamily: tile.font, fontSize: Math.min(16, tile.size ?? 13), fontWeight: tile.bold ? 700 : 400, fontStyle: tile.italic ? 'italic' : undefined, textDecoration: tile.underline ? 'underline' : undefined, color: tile.colour ?? 'black' }
     return (
-      <span className="flex h-7 w-full items-center justify-center overflow-hidden rounded-xs bg-white whitespace-nowrap" style={style}>
+      <span className="flex min-h-9 w-full flex-1 items-center justify-center overflow-hidden bg-white whitespace-nowrap" style={style}>
         {tile.sample}
       </span>
     )
   }
-  if ('file' in tile) return <img src={picture(tile.file)} alt="" className="h-7 w-full rounded-xs object-contain" />
+  if ('file' in tile) return <img src={picture(tile.file)} alt="" className="min-h-0 w-full flex-1 object-contain" />
   if ('colours' in tile) {
     return (
-      <span className="flex h-7 w-full overflow-hidden rounded-xs">
+      <span className="flex min-h-9 w-full flex-1 overflow-hidden">
         {tile.colours.map((colour, index) => (
           <span key={index} className="flex-1" style={{ backgroundColor: colour }} />
         ))}
@@ -32,7 +32,11 @@ function Sample({ tile }: { tile: RibbonTile }) {
     )
   }
   const Glyph = PLUGIN_ICON_GLYPHS[tile.icon]
-  return <Glyph aria-hidden className="size-6" />
+  return (
+    <span className="flex min-h-9 flex-1 items-center">
+      <Glyph aria-hidden className="size-6" />
+    </span>
+  )
 }
 
 function Tile({ control, tile, chosen, pick }: { control: Control; tile: RibbonTile; chosen: boolean; pick: (id: string) => void }) {
@@ -49,10 +53,10 @@ function Tile({ control, tile, chosen, pick }: { control: Control; tile: RibbonT
       onMouseLeave={() => preview(control.id, null)}
       onFocus={() => preview(control.id, tile.id)}
       onBlur={() => preview(control.id, null)}
-      className="flex w-18 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-sm border border-border p-1 text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent"
+      className="flex min-h-16 w-18 shrink-0 cursor-pointer flex-col items-center overflow-hidden rounded-sm border border-border text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-pressed:border-primary aria-pressed:bg-accent"
     >
       <Sample tile={tile} />
-      <span className="w-full truncate text-muted-foreground">{tile.label}</span>
+      <span className="w-full shrink-0 truncate px-1 py-0.5 text-muted-foreground">{tile.label}</span>
     </button>
   )
 }
