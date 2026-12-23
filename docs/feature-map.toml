@@ -1965,3 +1965,22 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Permission: Connect to the named address"
+
+[[feature]]
+id = "plugins.files"
+area = "plugins"
+title = "An app works only with files a person chose for it, with that person's live rights, and the choice can be taken back"
+status = "done"
+endpoints = ["POST /apps/{plugin}/choices", "GET /account/app-files", "DELETE /account/app-files/{plugin}/{node}"]
+tests = [
+  "crates/platform/tests/suite/drive.rs::a_number_nobody_chose_is_refused_whoever_owns_the_file",
+  "crates/platform/tests/suite/drive.rs::an_opened_file_is_read_in_this_call_and_cannot_be_kept",
+  "crates/platform/tests/suite/drive.rs::a_share_taken_away_or_a_choice_taken_back_works_on_the_very_next_call",
+  "crates/platform/tests/suite/drive.rs::one_persons_choice_widens_nobody_elses_rights",
+  "crates/platform/tests/suite/drive.rs::writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock",
+  "crates/platform/tests/suite/drive.rs::without_a_person_only_given_folders_are_read",
+  "crates/platform/tests/suite/drive.rs::a_given_folder_is_listed_in_pages_and_never_the_whole_home",
+]
+[feature.ui]
+route = "/account/app-files"
+control = "Account, Files in apps"

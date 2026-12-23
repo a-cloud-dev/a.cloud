@@ -9,6 +9,8 @@ mod delegation;
 #[cfg(test)]
 mod directory;
 #[cfg(test)]
+mod drive;
+#[cfg(test)]
 mod free;
 #[cfg(test)]
 mod guest;

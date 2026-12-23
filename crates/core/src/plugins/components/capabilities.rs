@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 15] = [
+pub(super) const CAPABILITIES: [Capability; 16] = [
     declared(
         "http",
         (
@@ -176,6 +176,17 @@ pub(super) const CAPABILITIES: [Capability; 15] = [
         (
             "Daten über das Internet senden und holen",
             "Nur mit den Adressen, die du erlaubst",
+        ),
+    ),
+    declared(
+        "acloud:platform/files",
+        (
+            "Work with files you choose",
+            "Only what you pick, and only with your own rights",
+        ),
+        (
+            "Mit Dateien arbeiten, die du auswählst",
+            "Nur was du auswählst und nur mit deinen eigenen Rechten",
         ),
     ),
 ];

@@ -102,6 +102,7 @@ export const deAdminEngine = {
   'admin.engine.cap.platformLive': 'Offene Seiten aktualisieren',
   'admin.engine.cap.platformBlobs': 'Eigene Dateien aufbewahren',
   'admin.engine.cap.platformSecrets': 'Passwörter und Zugangsschlüssel aufbewahren',
+  'admin.engine.cap.platformFiles': 'Mit Dateien arbeiten, die du auswählst',
   'admin.engine.cap.platformHttpClient': 'Daten über das Internet senden und holen',
   'admin.engine.cap.unknown': 'Eine Berechtigung, die diese a.cloud-Version nicht beschreibt',
   'admin.engine.unsupported': 'Nicht unterstützt',

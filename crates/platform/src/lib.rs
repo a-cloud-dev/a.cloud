@@ -2,6 +2,7 @@ mod access;
 mod blobs;
 mod convert;
 mod directory;
+mod files;
 mod http;
 mod live;
 mod notifications;
@@ -25,7 +26,7 @@ use async_trait::async_trait;
 pub use http::{Lookup, Outbound};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 16] = [
+pub const WIT: [(&str, &str); 17] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -41,6 +42,7 @@ pub const WIT: [(&str, &str); 16] = [
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
     ("secrets", include_str!("../wit/secrets.wit")),
+    ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
 ];
 

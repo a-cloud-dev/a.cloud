@@ -8,7 +8,7 @@ use crate::{
     access,
     blobs::Blobs,
     convert::malformed,
-    directory,
+    directory, files,
     http::{Exchange, Gateway},
     live, notifications, search, secrets, sql, unavailable, work,
 };
@@ -88,6 +88,15 @@ impl PlatformSession for Session {
                     used: &mut self.requests,
                 };
                 self.gateway.call(exchange, function, args).await
+            }
+            "files" => {
+                let call = files::Call {
+                    capabilities,
+                    invocation,
+                    in_transaction: ready.transaction.is_open(),
+                    blobs: self.blobs.of_call(),
+                };
+                call.run(function, args).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
             "live" => live::call(&mut ready.transaction, function, args).await,

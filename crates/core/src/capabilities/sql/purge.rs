@@ -18,7 +18,7 @@ async fn login_roles(
         .await
 }
 
-const SERVICE_DATA: [&str; 7] = [
+const SERVICE_DATA: [&str; 8] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
     "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
@@ -26,6 +26,7 @@ const SERVICE_DATA: [&str; 7] = [
         AND ref_id IN (SELECT id FROM plugin_search_entries WHERE plugin_id = $1)",
     "DELETE FROM plugin_search_entries WHERE plugin_id = $1",
     "DELETE FROM plugin_blobs WHERE plugin_id = $1",
+    "DELETE FROM plugin_file_grants WHERE plugin_id = $1",
     "DELETE FROM plugin_secrets WHERE plugin_id = $1",
 ];
 

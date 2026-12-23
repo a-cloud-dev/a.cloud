@@ -10,12 +10,13 @@ use tokio::io::AsyncWriteExt;
 use super::work::Effect;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::Blobs;
+use crate::blobs::StoredBlob;
 use crate::secret::{random_token, unix_now};
 
 const INSERT: &str = "INSERT INTO plugin_blobs
     (id, tenant, plugin_id, blob, name, media_type, size, created_at, uploaded_by)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
-const FIND: &str = "SELECT id, blob, name, media_type, size FROM plugin_blobs
+const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
 const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE plugin_id = $1 AND tenant = $2 AND is_kept AND id <> $3";
@@ -51,6 +52,7 @@ pub struct CallBlobs {
     given: Vec<String>,
     own: HashSet<String>,
     bytes: u64,
+    borrowed: usize,
 }
 
 #[derive(sqlx::FromRow)]
@@ -60,6 +62,7 @@ struct Found {
     name: String,
     media_type: String,
     size: i64,
+    is_borrowed: bool,
 }
 
 impl Found {
@@ -129,6 +132,15 @@ impl CallBlobs {
 
     fn temporary(&self) -> Vec<String> {
         self.own.iter().cloned().collect()
+    }
+
+    pub(super) fn borrowed(&self) -> usize {
+        self.borrowed
+    }
+
+    pub(super) fn borrow(&mut self, id: &str) {
+        self.borrowed += 1;
+        self.own.insert(id.to_owned());
     }
 
     pub(super) fn released(&mut self, id: &str) {
@@ -245,6 +257,19 @@ impl Capabilities {
         Ok(chunks.concat())
     }
 
+    pub(super) async fn stored(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+    ) -> CapabilityResult<StoredBlob> {
+        let found = self.find_blob(invocation, id, call).await?;
+        Ok(StoredBlob {
+            hash: found.blob,
+            size: found.size,
+        })
+    }
+
     pub(super) async fn keepable(
         &self,
         invocation: &Invocation,
@@ -253,6 +278,9 @@ impl Capabilities {
         waiting: u64,
     ) -> CapabilityResult<Effect> {
         let found = self.find_blob(invocation, id, call).await?;
+        if found.is_borrowed {
+            return Err(CapabilityError::Denied);
+        }
         let kept: i64 = sqlx::query_scalar(KEPT_BYTES)
             .bind(&invocation.plugin)
             .bind(&invocation.tenant)

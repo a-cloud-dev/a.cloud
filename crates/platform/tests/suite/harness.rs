@@ -34,7 +34,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 14] = [
+pub const INTERFACES: [&str; 15] = [
     "identity",
     "authorization",
     "sql",
@@ -49,6 +49,7 @@ pub const INTERFACES: [&str; 14] = [
     "blobs",
     "secrets",
     "http-client",
+    "files",
 ];
 
 pub fn database_url() -> String {
@@ -297,6 +298,7 @@ impl Env {
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
+            .with_files(cloud.files.clone())
             .with_vault(Arc::new(TestVault));
         let platform =
             Platform::with_outbound(capabilities.clone(), sql.clone(), outbound).unwrap();

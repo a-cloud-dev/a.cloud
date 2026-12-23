@@ -79,7 +79,7 @@ impl search_source::Guest for Probe {
     }
 }
 
-fn shown_blob(found: types::Blob) -> String {
+pub(crate) fn shown_blob(found: types::Blob) -> String {
     format!(
         "{} {} {} {}",
         found.id, found.name, found.media_type, found.size
@@ -92,6 +92,10 @@ thread_local! {
 
 pub(crate) fn last() -> String {
     LAST.with_borrow(Clone::clone)
+}
+
+pub(crate) fn remember(id: &str) {
+    LAST.with_borrow_mut(|last| id.clone_into(last));
 }
 
 fn upload(name: &str, chunks: &[&str]) -> Result<String, blobs::Error> {

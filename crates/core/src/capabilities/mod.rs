@@ -2,6 +2,7 @@ mod audit;
 mod authorization;
 mod blobs;
 mod directory;
+mod drive;
 mod grant;
 mod hosts;
 mod identity;
@@ -21,6 +22,7 @@ pub use authorization::{
 };
 pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
 pub use directory::{Party, PartyRef};
+pub use drive::{EntryPage, FileGrant, FolderGrant, GivenFile, Giving, PluginEntry};
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
@@ -82,6 +84,7 @@ pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
+    files: Option<crate::files::Files>,
 }
 
 impl Capabilities {
@@ -90,6 +93,7 @@ impl Capabilities {
             db,
             blobs: None,
             vault: None,
+            files: None,
         }
     }
 }
