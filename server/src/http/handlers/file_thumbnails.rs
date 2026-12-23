@@ -96,7 +96,10 @@ async fn preview_response(
         .and_then(|value| value.to_str().ok())
         == Some(tag.as_str());
     let (base, body) = if is_known {
-        (base.status(StatusCode::NOT_MODIFIED), axum::body::Body::empty())
+        (
+            base.status(StatusCode::NOT_MODIFIED),
+            axum::body::Body::empty(),
+        )
     } else {
         (
             base.header(header::CONTENT_TYPE, HeaderValue::from_static("image/webp")),

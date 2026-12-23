@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used)]
-
 use crate::files::upload;
 use crate::support;
 use acloud_core::Cloud;
@@ -58,11 +56,15 @@ async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(
         .await
         .assert_json(json!({"hasThumbnail": true}));
 
-    upload(&app, &owner, "letter.docx", b"other words".to_vec(), "&onConflict=replace").await;
-    app.get(address)
-        .acting_as(&owner)
-        .await
-        .assert_status(404);
+    upload(
+        &app,
+        &owner,
+        "letter.docx",
+        b"other words".to_vec(),
+        "&onConflict=replace",
+    )
+    .await;
+    app.get(address).acting_as(&owner).await.assert_status(404);
     app.get(format!("/files/{id}"))
         .acting_as(&owner)
         .header("accept", "application/json")
