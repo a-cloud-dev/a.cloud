@@ -111,6 +111,12 @@ async fn two_accounts_may_name_one_address_but_only_one_is_confirmed(db: PgPool)
 async fn editing_the_rest_of_an_account_confirms_nothing(db: PgPool) {
     let world = world(db);
     let mallory = claimer(&world).await;
+    let admin = NewUser {
+        is_admin: true,
+        email: None,
+        ..carol()
+    };
+    world.cloud.users.create(admin).await.unwrap();
     let mut update = UserUpdate {
         display_name: "Still Mallory".to_owned(),
         email: Some(COLLEAGUE.to_owned()),
