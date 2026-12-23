@@ -6,6 +6,8 @@ export const MS_DAY = 86_400_000
 const TABLE_FROM = Date.UTC(2000, 0, 1)
 const TABLE_TO = Date.UTC(2050, 0, 1)
 const TABLE_PAD = 366 * MS_DAY
+const FIRST_KNOWN = Date.UTC(1900, 0, 1)
+const LAST_KNOWN = Date.UTC(2201, 0, 1)
 
 export type ZoneId = string
 
@@ -40,8 +42,9 @@ export class ZoneTable {
   }
 
   private cover(ms: number): void {
-    if (ms >= this.lo && ms <= this.hi) return
-    this.build(Math.min(this.lo, ms - TABLE_PAD), Math.max(this.hi, ms + TABLE_PAD))
+    const known = Math.min(Math.max(ms, FIRST_KNOWN), LAST_KNOWN)
+    if (known >= this.lo && known <= this.hi) return
+    this.build(Math.min(this.lo, known - TABLE_PAD), Math.max(this.hi, known + TABLE_PAD))
   }
 
   offsetAt(ms: number): number {

@@ -1,6 +1,7 @@
 export const enCore = {
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
+  'plugin.failed.part': 'This part of the page could not be shown.',
   'plugin.file.search': 'Search your files',
   'plugin.file.searchFolders': 'Search your folders',
   'plugin.file.consent': '{name} gets access to what you choose. You can take it back under your account, Files in apps.',

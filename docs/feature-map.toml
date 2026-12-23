@@ -2747,3 +2747,14 @@ tests = ["server/resources/js/remote/host/calendar.dom.test.tsx::pressing into a
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Calendar"
+
+[[feature]]
+id = "plugins.element-fails"
+area = "plugins"
+title = "An element of an app that cannot be drawn says so in its place, and the rest of the page stays usable"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/boundary.dom.test.tsx::says so in its place and leaves the rest of the page usable"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Load again"

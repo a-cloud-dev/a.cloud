@@ -37,9 +37,19 @@ import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
 import { RemoteCall } from './call/RemoteCall.tsx'
 import { RemoteDrawing } from './drawings.tsx'
+import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteMailBody } from './lazyParts.ts'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
+  const node = useSyncExternalStore(session.subscribe, () => session.node(id))
+  return (
+    <PartBoundary of={node} retry={session.retry}>
+      <DrawnNode session={session} id={id} />
+    </PartBoundary>
+  )
+}
+
+function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode {
   const t = useT()
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
@@ -50,6 +60,8 @@ export function RemoteNode({ session, id }: { session: Session; id: number }): R
   const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
 
   switch (node.type) {
+    case 'FileActions':
+      return null
     case 'Page':
       return (
         <PageFrame
