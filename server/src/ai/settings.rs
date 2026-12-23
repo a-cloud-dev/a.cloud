@@ -90,6 +90,14 @@ pub fn validate_model(raw: &str) -> Result<String, String> {
 }
 
 impl StoredAiSettings {
+    fn closed() -> Self {
+        Self {
+            disabled_apps: AI_APPS.iter().map(|&app| app.to_owned()).collect(),
+            allow_external_mcp: false,
+            ..Self::default()
+        }
+    }
+
     pub fn view(&self) -> AiSettingsView {
         AiSettingsView {
             enabled: self.enabled,
@@ -139,8 +147,18 @@ pub async fn load(cloud: &Cloud) -> StoredAiSettings {
         return cached.clone();
     }
     let loaded = match cloud.settings.get(SETTINGS_KEY).await {
-        Ok(Some(raw)) => serde_json::from_str(&raw).unwrap_or_default(),
-        _ => StoredAiSettings::default(),
+        Ok(None) => StoredAiSettings::default(),
+        Ok(Some(raw)) => match serde_json::from_str(&raw) {
+            Ok(stored) => stored,
+            Err(error) => {
+                tracing::error!(%error, "the stored AI settings are unreadable: AI is closed");
+                return StoredAiSettings::closed();
+            }
+        },
+        Err(error) => {
+            tracing::error!(%error, "the AI settings could not be read: AI is closed");
+            return StoredAiSettings::closed();
+        }
     };
     if let Ok(mut guard) = CACHE.write() {
         *guard = Some((now, loaded.clone()));
