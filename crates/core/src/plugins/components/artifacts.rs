@@ -113,6 +113,7 @@ pub(super) async fn stage_on(
     staging: &ComponentStaging<'_>,
 ) -> std::result::Result<bool, ComponentError> {
     check_interfaces(staging)?;
+    check_alarms(staging)?;
     let artifact = staging.artifact;
     sqlx::query(LOCK_BLOB)
         .bind(artifact.blob_hash)
@@ -200,6 +201,29 @@ async fn change_trust(
         record(tx, actor, action, authority, json!({})).await?;
     }
     Ok(())
+}
+
+const ALARM_HANDLER: &str = "acloud:platform/alarm-handler@1.0.0";
+
+fn check_alarms(staging: &ComponentStaging<'_>) -> Result<()> {
+    let is_subscribed = staging.manifest["subscriptions"]
+        .as_array()
+        .is_some_and(|all| {
+            all.iter()
+                .any(|one| one["source"] == "platform" && one["name"] == "collection.alarm")
+        });
+    let is_exported = staging.exports.iter().any(|one| one == ALARM_HANDLER);
+    if is_subscribed == is_exported {
+        return Ok(());
+    }
+    Err(crate::Error::invalid(
+        "subscriptions",
+        if is_subscribed {
+            "a subscription to platform/collection.alarm needs the export acloud:platform/alarm-handler@1.0.0"
+        } else {
+            "the export acloud:platform/alarm-handler@1.0.0 needs a subscription to platform/collection.alarm"
+        },
+    ))
 }
 
 fn check_interfaces(staging: &ComponentStaging<'_>) -> Result<()> {

@@ -1,0 +1,36 @@
+package acloud:platform@1.0.0;
+
+interface scheduling {
+    use types.{error};
+    use collections.{applied, object-key};
+
+    enum response {
+        accepted,
+        tentative,
+        declined,
+    }
+
+    record invitation {
+        key: object-key,
+        title: string,
+        start: s64,
+        organizer: string,
+    }
+
+    record busy-span {
+        start: s64,
+        end: s64,
+        tentative: bool,
+    }
+
+    record person-busy {
+        person: string,
+        name: string,
+        visible: bool,
+        spans: list<busy-span>,
+    }
+
+    respond: func(key: object-key, response: response) -> result<applied, error>;
+    invitations: func(limit: u32) -> result<list<invitation>, error>;
+    free-busy: func(people: list<string>, start: s64, end: s64) -> result<list<person-busy>, error>;
+}

@@ -1943,6 +1943,43 @@ route = "/store/apps/{id}"
 control = "Row of pictures under the name of the app"
 
 [[feature]]
+id = "platform.collections"
+area = "platform"
+title = "Plugins work with the calendars and address books of the signed-in person through the core: read, write without silent overwrite, share, answer invitations and hear about changes by sync clients"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
+  "crates/platform/tests/suite/collections.rs::a_shared_calendar_hides_and_masks_and_revoking_ends_it_at_once",
+  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
+  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
+  "crates/platform/tests/suite/collections.rs::an_invitation_is_answered_and_the_organiser_sees_it",
+  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
+  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
+  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "platform.collection-alarms"
+area = "platform"
+title = "A plugin that the administrator allowed reminds people of due calendar alarms, only those who may change the calendar"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/alarms.rs::a_due_alarm_reaches_the_handler_once",
+  "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
+  "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
+  "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
+  "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"
+
+[[feature]]
 id = "meet.matrixrtc"
 area = "calls"
 title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"

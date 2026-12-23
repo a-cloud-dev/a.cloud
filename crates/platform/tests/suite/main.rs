@@ -1,9 +1,16 @@
 #[cfg(test)]
+mod alarms;
+#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;
 #[cfg(test)]
 mod capture;
+mod collections;
+#[cfg(test)]
+mod collections_measure;
+#[cfg(test)]
+mod collections_review;
 #[cfg(test)]
 mod delegation;
 #[cfg(test)]
@@ -52,6 +59,8 @@ mod steps;
 mod store;
 #[cfg(test)]
 mod unmanaged;
+#[cfg(test)]
+mod vault;
 #[cfg(test)]
 mod walls;
 #[cfg(test)]

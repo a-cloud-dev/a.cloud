@@ -33,7 +33,7 @@ pub struct PluginEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntryPage {
+pub struct FilePage {
     pub entries: Vec<PluginEntry>,
     pub next: Option<String>,
 }
@@ -108,7 +108,7 @@ impl Capabilities {
         invocation: &Invocation,
         folder: Option<&str>,
         (after, limit): (Option<&str>, u32),
-    ) -> CapabilityResult<EntryPage> {
+    ) -> CapabilityResult<FilePage> {
         let limit = limit.clamp(1, MAX_PAGE) as usize;
         let Some(folder) = folder else {
             return self.given_entries(invocation, (after, limit)).await;
@@ -134,17 +134,17 @@ impl Capabilities {
             .last()
             .filter(|_| has_more)
             .map(|entry| entry.name.clone());
-        Ok(EntryPage { entries, next })
+        Ok(FilePage { entries, next })
     }
 
     async fn given_entries(
         &self,
         invocation: &Invocation,
         page: (Option<&str>, usize),
-    ) -> CapabilityResult<EntryPage> {
+    ) -> CapabilityResult<FilePage> {
         let (found, next) = self.given(invocation, page, false).await?;
         let entries = found.into_iter().map(|given| given.folder).collect();
-        Ok(EntryPage { entries, next })
+        Ok(FilePage { entries, next })
     }
 
     pub async fn folder_grants(

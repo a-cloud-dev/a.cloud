@@ -1,15 +1,19 @@
 mod access;
 mod blobs;
+mod collections;
 mod convert;
 mod directory;
 mod files;
 mod http;
 mod live;
 mod notifications;
+mod scheduling;
 mod search;
 mod secrets;
 mod session;
+mod shown;
 mod sql;
+mod wanted;
 mod work;
 
 use std::sync::Arc;
@@ -25,8 +29,9 @@ use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
 pub use search::entry_page;
+pub use shown::alarm_value;
 
-pub const WIT: [(&str, &str); 17] = [
+pub const WIT: [(&str, &str); 19] = [
     ("types", include_str!("../wit/types.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -44,6 +49,8 @@ pub const WIT: [(&str, &str); 17] = [
     ("secrets", include_str!("../wit/secrets.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
+    ("collections", include_str!("../wit/collections.wit")),
+    ("scheduling", include_str!("../wit/scheduling.wit")),
 ];
 
 #[derive(Debug, thiserror::Error)]

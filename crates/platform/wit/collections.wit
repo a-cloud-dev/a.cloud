@@ -1,7 +1,7 @@
-package acloud:dav@0.1.0;
+package acloud:platform@1.0.0;
 
 interface collections {
-    use acloud:platform/types@1.0.0.{error};
+    use types.{error};
 
     enum kind {
         calendar,
@@ -26,8 +26,8 @@ interface collections {
         components: list<string>,
         role: role,
         owner: string,
+        owner-name: string,
         is-default: bool,
-        managed: bool,
         token: string,
     }
 
@@ -38,16 +38,17 @@ interface collections {
         timezone: string,
     }
 
-    record object-ref {
+    record object-key {
         collection: string,
         uid: string,
     }
 
     record object {
-        ref: object-ref,
-        uri: string,
+        key: object-key,
         etag: string,
+        component: string,
         data: string,
+        masked: bool,
     }
 
     record object-page {
@@ -55,41 +56,66 @@ interface collections {
         next: option<string>,
     }
 
+    record fetched {
+        items: list<object>,
+        rest: list<object-key>,
+    }
+
+    record filter {
+        text: option<string>,
+        category: option<string>,
+    }
+
+    record entry {
+        key: object-key,
+        etag: string,
+        title: string,
+    }
+
+    record entry-page {
+        items: list<entry>,
+        total: u32,
+        next: option<string>,
+    }
+
+    record category {
+        name: string,
+        count: u32,
+    }
+
     record occurrence {
-        ref: object-ref,
-        recurrence-id: option<string>,
+        key: object-key,
         start: s64,
         end: s64,
-        all-day: bool,
     }
 
     record span {
         objects: list<object>,
         occurrences: list<occurrence>,
-        truncated: list<object-ref>,
+        truncated: list<object-key>,
         next: option<string>,
     }
 
     record delta {
         changed: list<object>,
-        removed: list<object-ref>,
+        removed: list<string>,
         token: string,
         more: bool,
     }
 
     record put {
-        ref: object-ref,
+        key: object-key,
         data: string,
         etag: option<string>,
     }
 
     record removal {
-        ref: object-ref,
+        key: object-key,
         etag: string,
     }
 
     record move {
-        ref: object-ref,
+        key: object-key,
         etag: string,
         target: string,
     }
@@ -100,9 +126,13 @@ interface collections {
         move(move),
     }
 
+    record written {
+        key: object-key,
+        etag: option<string>,
+    }
+
     record applied {
-        change: string,
-        items: list<object>,
+        items: list<written>,
         not-notified: list<string>,
     }
 
@@ -114,6 +144,7 @@ interface collections {
     record share {
         id: string,
         grantee: grantee,
+        name: string,
         role: role,
     }
 
@@ -122,13 +153,13 @@ interface collections {
     update: func(collection: string, details: details) -> result<collection, error>;
     delete: func(collection: string) -> result<_, error>;
 
+    entries: func(collections: list<string>, filter: filter, after: option<string>, limit: u32) -> result<entry-page, error>;
+    categories: func(collections: list<string>) -> result<list<category>, error>;
     objects: func(collection: string, after: option<string>, limit: u32) -> result<object-page, error>;
-    get: func(refs: list<object-ref>) -> result<list<object>, error>;
-    find: func(collections: list<string>, text: string, after: option<string>, limit: u32) -> result<object-page, error>;
+    get: func(keys: list<object-key>) -> result<fetched, error>;
     between: func(collections: list<string>, start: s64, end: s64, after: option<string>) -> result<span, error>;
     changes: func(collection: string, since: option<string>, limit: u32) -> result<delta, error>;
     apply: func(operations: list<operation>) -> result<applied, error>;
-    undo: func(change: string) -> result<applied, error>;
 
     shares: func(collection: string) -> result<list<share>, error>;
     grant: func(collection: string, grantee: grantee, role: role) -> result<share, error>;
@@ -136,63 +167,18 @@ interface collections {
     leave: func(collection: string) -> result<_, error>;
 }
 
-interface managed-collections {
-    use acloud:platform/types@1.0.0.{error};
-    use collections.{applied, collection, details, kind, operation};
-
-    create: func(kind: kind, details: details) -> result<collection, error>;
-    apply: func(collection: string, operations: list<operation>) -> result<applied, error>;
-}
-
-interface scheduling {
-    use acloud:platform/types@1.0.0.{error};
-    use collections.{applied, object-ref};
-
-    enum response {
-        accepted,
-        tentative,
-        declined,
-    }
-
-    record invitation {
-        ref: object-ref,
-        title: string,
-        start: s64,
-        organizer: string,
-    }
-
-    record busy-span {
-        start: s64,
-        end: s64,
-        tentative: bool,
-    }
-
-    record person-busy {
-        person: string,
-        spans: list<busy-span>,
-    }
-
-    respond: func(ref: object-ref, recurrence-id: option<string>, response: response) -> result<applied, error>;
-    open-invitations: func(limit: u32) -> result<list<invitation>, error>;
-    free-busy: func(people: list<string>, start: s64, end: s64) -> result<list<person-busy>, error>;
-}
-
-interface alarms {
-    use acloud:platform/types@1.0.0.{error};
-    use collections.{object-ref};
+interface alarm-handler {
+    use types.{subject};
+    use collections.{object-key};
 
     record alarm {
+        id: string,
         person: string,
-        ref: object-ref,
+        key: object-key,
         title: string,
-        starts-at: s64,
-        rings-at: s64,
+        start: s64,
+        about: subject,
     }
 
-    record alarm-page {
-        items: list<alarm>,
-        next: option<string>,
-    }
-
-    due: func(start: s64, end: s64, after: option<string>, limit: u32) -> result<alarm-page, error>;
+    handle: func(alarm: alarm) -> result<_, string>;
 }
