@@ -9,7 +9,22 @@ use super::generations::{bump_revision, lock_scope};
 use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
 
-const PLATFORM_EVENTS: [(&str, &str, &str); 4] = [
+const PLATFORM_EVENTS: [(&str, &str, &str); 9] = [
+    (
+        "file.changed",
+        "Learn when a file you gave it changes",
+        "Erfahren, wenn sich eine Datei ändert, die du ihr gegeben hast",
+    ),
+    (
+        "file.removed",
+        "Learn when a file you gave it is gone",
+        "Erfahren, wenn eine Datei verschwindet, die du ihr gegeben hast",
+    ),
+    (
+        "folder.withdrawn",
+        "Learn when a folder is taken away from it",
+        "Erfahren, wenn ihr ein Ordner entzogen wird",
+    ),
     (
         "person.removed",
         "Learn when a person is removed",
@@ -19,6 +34,16 @@ const PLATFORM_EVENTS: [(&str, &str, &str); 4] = [
         "group.removed",
         "Learn when a group is removed",
         "Erfahren, wenn eine Gruppe entfernt wird",
+    ),
+    (
+        "mail.changed",
+        "Learn when mail changes",
+        "Erfahren, wenn sich E-Mails ändern",
+    ),
+    (
+        "chat.changed",
+        "Learn when your chats change",
+        "Erfahren, wenn sich deine Chats ändern",
     ),
     (
         "collection.alarm",

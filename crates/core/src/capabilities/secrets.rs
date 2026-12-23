@@ -50,6 +50,18 @@ fn checked(name: &str) -> CapabilityResult<&str> {
     }
 }
 
+fn one_line(value: &str) -> CapabilityResult<&str> {
+    let is_one_line =
+        !value.is_empty() && value.len() <= MAX_VALUE && !value.chars().any(char::is_control);
+    if is_one_line {
+        Ok(value)
+    } else {
+        Err(CapabilityError::Invalid(
+            "a secret is one line of at most 4096 bytes".into(),
+        ))
+    }
+}
+
 pub(super) fn removal(name: &str) -> CapabilityResult<Effect> {
     let name = checked(name)?.to_owned();
     Ok(Effect::new(
@@ -68,6 +80,12 @@ impl Capabilities {
         }
     }
 
+    pub(super) fn seal_secret(&self, value: &str) -> CapabilityResult<String> {
+        self.vault()?
+            .seal(one_line(value)?)
+            .map_err(|_| CapabilityError::Unavailable)
+    }
+
     fn vault(&self) -> CapabilityResult<&dyn SecretVault> {
         self.vault.as_deref().ok_or(CapabilityError::Unavailable)
     }
@@ -79,11 +97,7 @@ impl Capabilities {
         pending: usize,
     ) -> CapabilityResult<Effect> {
         let name = checked(name)?;
-        if value.is_empty() || value.len() > MAX_VALUE || value.chars().any(char::is_control) {
-            return Err(CapabilityError::Invalid(
-                "a secret is one line of at most 4096 bytes".into(),
-            ));
-        }
+        let value = one_line(value)?;
         let is_declared: bool = sqlx::query_scalar(DECLARED_HOST)
             .bind(&invocation.scope)
             .bind(invocation.generation)

@@ -17,6 +17,7 @@ const NOT_IMPLEMENTED: &str = "Sabre\\DAV\\Exception\\NotImplemented";
 const NOT_AUTHENTICATED: &str = "Sabre\\DAV\\Exception\\NotAuthenticated";
 const UNSUPPORTED_MEDIA: &str = "Sabre\\DAV\\Exception\\UnsupportedMediaType";
 const BAD_GATEWAY: &str = "Sabre\\DAV\\Exception\\BadGateway";
+const UNAVAILABLE: &str = "Sabre\\DAV\\Exception\\ServiceUnavailable";
 const TOO_MANY: &str = "OCA\\DAV\\Connector\\Sabre\\Exception\\TooManyRequests";
 const UNSATISFIABLE: &str = "Sabre\\DAV\\Exception\\RequestedRangeNotSatisfiable";
 const TOO_LARGE: &str = "Sabre\\DAV\\Exception\\PayloadTooLarge";
@@ -136,6 +137,16 @@ impl DavError {
         error
     }
 
+    pub(crate) fn busy() -> Self {
+        let mut error = Self::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            UNAVAILABLE,
+            "The server is busy, try again shortly",
+        );
+        error.extra = Extra::RetryAfter;
+        error
+    }
+
     pub(crate) fn locked() -> Self {
         Self::new(StatusCode::LOCKED, LOCKED, "The resource is locked")
     }
@@ -226,6 +237,7 @@ impl From<acloud_core::Error> for DavError {
             Error::QuotaExceeded => Self::insufficient_storage(),
             Error::TeamFolderFull(name) => Self::insufficient_storage_for(&name),
             Error::Throttled => Self::throttled(),
+            Error::Busy => Self::busy(),
             Error::Locked => Self::locked(),
             Error::Changed => Self::precondition_failed("The file was modified in the meantime"),
             other => Self::internal(&other),
@@ -294,6 +306,10 @@ mod tests {
         assert_eq!(
             DavError::from(Error::Throttled).status(),
             StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            DavError::from(Error::from(sqlx::Error::PoolTimedOut)).status(),
+            StatusCode::SERVICE_UNAVAILABLE
         );
         assert_eq!(
             DavError::from(Error::WorkerStopped).status(),

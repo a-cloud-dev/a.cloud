@@ -72,11 +72,18 @@ export function ActionButton({ action, listens, onClick }: { action: PluginActio
   )
 }
 
-type RowActions = { session: Session; id: number; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
+type RowActions = { session: Session; id: number; label: string; actions: NonNullable<PropsOf<'ListItem'>['actions']>; events: readonly string[] }
 
-export function rowActions({ session, id, actions, events }: RowActions) {
-  const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={events.includes('action')} onClick={() => void session.emit(id, 'action', action.id)} />
+export function rowActions({ session, id, label, actions, events }: RowActions) {
+  const listens = events.includes('action')
+  const send = (action: string) => void session.emit(id, 'action', action)
+  const button = (action: PluginAction) => <ActionButton key={action.id} action={action} listens={listens} onClick={() => send(action.id)} />
   const kept = actions.filter((action) => action.pressed)
   const revealed = actions.filter((action) => !action.pressed)
-  return { kept: kept.length > 0 ? kept.map(button) : undefined, revealed: revealed.length > 0 ? revealed.map(button) : undefined }
+  const entries = revealed.map<MenuEntry>((action) => ({ id: action.id, label: action.label, icon: PLUGIN_ICON_GLYPHS[action.icon], danger: action.danger, disabled: action.disabled || !listens, onSelect: () => send(action.id) }))
+  return {
+    kept: kept.length > 0 ? kept.map(button) : undefined,
+    revealed: revealed.length > 0 ? revealed.map(button) : undefined,
+    folded: revealed.length > 1 ? { label, entries } : undefined,
+  }
 }

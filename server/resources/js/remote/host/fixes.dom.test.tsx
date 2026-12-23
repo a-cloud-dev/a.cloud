@@ -170,3 +170,38 @@ describe('the icons of files', () => {
     expect(container.querySelector('svg')).not.toBeNull()
   })
 })
+
+describe('what a page sets on a control is drawn', () => {
+  test('a text field that reports each letter shows its placeholder', async () => {
+    const { container } = await draw([[2, 'TextField', { label: 'Search', value: '', placeholder: 'Key or words' }, ['change'], []]])
+
+    expect(container.querySelector('input')?.getAttribute('placeholder')).toBe('Key or words')
+  })
+
+  test('a compact choice keeps its signal colour when closed', async () => {
+    const options = [{ value: 'p', label: 'In progress', signal: 'blue' }]
+    const { container } = await draw([[2, 'Select', { label: 'Status', value: 'p', options, compact: true }, ['change'], []]])
+
+    expect(container.querySelector('[data-slot="select"] span[aria-hidden="true"]')).not.toBeNull()
+  })
+
+  test('tabs that do not fit fade at the end', async () => {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 1))
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private read: () => void) {}
+        observe() {
+          this.read()
+        }
+        disconnect() {}
+      },
+    )
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get: () => 2000 })
+
+    const { container } = await draw([[2, 'Tabs', { label: 'Views', active: 'a', items: [{ id: 'a', label: 'Summary' }] }, ['change'], []]])
+
+    expect(container.querySelector('[role="tablist"]')?.className).toContain('mask-r-from')
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth')
+  })
+})

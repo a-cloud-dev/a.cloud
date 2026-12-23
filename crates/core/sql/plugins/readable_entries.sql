@@ -1,9 +1,9 @@
-WITH held AS MATERIALIZED (
+WITH held AS (
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.owner_id = $1
     UNION
     SELECT s.tenant, s.plugin_id, s.kind, s.resource_id FROM plugin_resource_shares s
-    WHERE s.user_id = $1
+    WHERE s.everyone OR s.user_id = $1
        OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
     UNION
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
@@ -11,15 +11,21 @@ WITH held AS MATERIALIZED (
     UNION
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.number = ANY($3)
+), wanted AS (
+    SELECT e.id, e.tenant, e.plugin_id, one ->> 'kind' AS kind, one ->> 'id' AS resource_id
+    FROM plugin_search_entries e
+    CROSS JOIN LATERAL jsonb_array_elements(e.about) AS one
+    WHERE e.plugin_id IN (SELECT m.plugin_id FROM plugin_component_live_members m
+          JOIN plugin_component_scopes c
+              ON c.scope = m.scope AND c.active_generation = m.generation)
+      AND ($4::text IS NULL OR (e.tenant = $4 AND e.plugin_id = $5))
+), marked AS (
+    SELECT id,
+        bool_or(id IS NULL) OVER (PARTITION BY tenant, plugin_id, kind, resource_id) AS is_held
+    FROM (
+        SELECT NULL::bigint AS id, tenant, plugin_id, kind, resource_id FROM held
+        UNION ALL
+        SELECT id, tenant, plugin_id, kind, resource_id FROM wanted
+    ) AS both_sides
 )
-SELECT e.id FROM held h
-JOIN plugin_search_entries e
-    ON e.tenant = h.tenant AND e.plugin_id = h.plugin_id
-    AND e.about -> 0 ->> 'kind' = h.kind AND e.about -> 0 ->> 'id' = h.resource_id
-WHERE e.plugin_id IN (SELECT m.plugin_id FROM plugin_component_live_members m
-      JOIN plugin_component_scopes c
-          ON c.scope = m.scope AND c.active_generation = m.generation)
-  AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(e.about) AS wanted
-      WHERE NOT EXISTS (SELECT 1 FROM held x
-          WHERE x.tenant = e.tenant AND x.plugin_id = e.plugin_id
-            AND x.kind = wanted ->> 'kind' AND x.resource_id = wanted ->> 'id'))
+SELECT id FROM marked WHERE id IS NOT NULL GROUP BY id HAVING bool_and(is_held)

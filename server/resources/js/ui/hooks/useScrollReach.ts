@@ -10,8 +10,8 @@ export function reachOf(left: number, width: number, total: number): Reach {
   return { back: left > 1, forward: left + width < total - 1 }
 }
 
-export function useScrollReach(count: number) {
-  const ref = useRef<HTMLUListElement>(null)
+export function useScrollReach<T extends HTMLElement = HTMLUListElement>(count: number) {
+  const ref = useRef<T>(null)
   const [reach, setReach] = useState<Reach>({ back: false, forward: false })
   const isReduced = usePrefersReducedMotion()
   useEffect(() => {
@@ -53,3 +53,5 @@ export function moveAmongButtons(event: KeyboardEvent<HTMLElement>): void {
   event.preventDefault()
   target.focus()
 }
+
+export const FADES_ON = 'mask-r-from-85%'

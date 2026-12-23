@@ -76,21 +76,25 @@ pub(crate) async fn declared_kinds(
     Ok(found.map_or_else(Vec::new, |(plugin, declared)| kinds(&plugin, declared)))
 }
 
-impl Iam {
-    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
-        let rows: Vec<(String, Option<serde_json::Value>)> =
-            sqlx::query_as(ACTIVE).fetch_all(&self.db).await?;
-        let mut found: Vec<PluginKind> = Vec::new();
-        for (plugin, declared) in rows {
-            for kind in kinds(&plugin, declared) {
-                let known = found
-                    .iter()
-                    .any(|other| other.plugin == kind.plugin && other.kind == kind.kind);
-                if !known {
-                    found.push(kind);
-                }
+pub(crate) async fn active_kinds(db: &PgPool) -> std::result::Result<Vec<PluginKind>, sqlx::Error> {
+    let rows: Vec<(String, Option<serde_json::Value>)> =
+        sqlx::query_as(ACTIVE).fetch_all(db).await?;
+    let mut found: Vec<PluginKind> = Vec::new();
+    for (plugin, declared) in rows {
+        for kind in kinds(&plugin, declared) {
+            let known = found
+                .iter()
+                .any(|other| other.plugin == kind.plugin && other.kind == kind.kind);
+            if !known {
+                found.push(kind);
             }
         }
-        Ok(found)
+    }
+    Ok(found)
+}
+
+impl Iam {
+    pub async fn plugin_kinds(&self) -> Result<Vec<PluginKind>> {
+        Ok(active_kinds(&self.db).await?)
     }
 }

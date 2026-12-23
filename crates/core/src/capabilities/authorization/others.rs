@@ -11,7 +11,7 @@ const PEOPLE: &str = "SELECT u.id AS person,
     ARRAY(SELECT DISTINCT unnest(s.actions) FROM plugin_resource_shares s
           WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
             AND s.resource_id = r.resource_id
-            AND (s.user_id = u.id
+            AND (s.everyone OR s.user_id = u.id
                  OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = u.id))
     ) AS actions
 FROM plugin_resources r JOIN users u ON u.id = ANY($5) AND NOT u.is_disabled

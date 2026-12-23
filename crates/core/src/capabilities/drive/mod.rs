@@ -1,5 +1,7 @@
 mod access;
+mod changes;
 mod consent;
+mod watch;
 mod write;
 
 use super::{CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob};
@@ -7,6 +9,7 @@ use crate::files::{Entry, Files};
 use crate::{Error, secret::random_token, secret::unix_now};
 
 pub use consent::{FileGrant, GivenFile, Giving};
+pub use write::Keep;
 
 const BORROW: &str = "INSERT INTO plugin_blobs
     (id, tenant, plugin_id, blob, name, media_type, size, created_at, is_borrowed)
@@ -68,7 +71,7 @@ pub(super) fn refused(error: Error) -> CapabilityError {
         Error::Locked => CapabilityError::Conflict("the file is locked".into()),
         Error::AlreadyExists(_) => CapabilityError::Conflict("the name is taken".into()),
         Error::Invalid { field, reason } => CapabilityError::Invalid(format!("{field}: {reason}")),
-        Error::QuotaExceeded | Error::TeamFolderFull(_) | Error::Throttled => {
+        Error::QuotaExceeded | Error::TeamFolderFull(_) | Error::Throttled | Error::Busy => {
             CapabilityError::Limit(error.to_string())
         }
         other => {

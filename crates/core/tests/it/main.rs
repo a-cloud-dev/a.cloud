@@ -6,6 +6,7 @@ mod admin_users;
 mod agents;
 mod app_token_login;
 mod audit;
+mod autosave;
 mod backup;
 mod calendar_invites;
 mod calendar_invites_more;

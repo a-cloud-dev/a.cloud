@@ -18,10 +18,10 @@ use acloud_runtime::{
     PluginId, Provider, Runtime, Scope, TenantId, Val, Zone,
 };
 use bytes::Bytes;
-use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
+use crate::manifest::{EXPORTS, SUBSCRIBED, manifest};
 use crate::roles::DropRoles;
 pub use crate::vault::TestVault;
 
@@ -35,7 +35,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 17] = [
+pub const INTERFACES: [&str; 22] = [
     "identity",
     "authorization",
     "sql",
@@ -48,23 +48,16 @@ pub const INTERFACES: [&str; 17] = [
     "search",
     "live",
     "blobs",
+    "calls",
+    "chat",
+    "mail",
+    "mail-submission",
+    "mail-delivery",
     "secrets",
     "http-client",
     "files",
     "collections",
     "scheduling",
-];
-
-const SUBSCRIBED: [(&str, &str); 4] = [
-    ("notes", "page.saved"),
-    ("platform", "person.removed"),
-    ("platform", "collection.changed"),
-    ("platform", "collection.alarm"),
-];
-
-const EXPORTS: [&str; 2] = [
-    "acloud:platform/search-source@1.0.0",
-    "acloud:platform/alarm-handler@1.0.0",
 ];
 
 pub fn database_url() -> String {
@@ -146,31 +139,6 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
         .await
         .unwrap()
         .id
-}
-
-fn manifest() -> serde_json::Value {
-    let scopes: Vec<String> = INTERFACES
-        .iter()
-        .map(|name| format!("acloud:platform/{name}"))
-        .collect();
-    json!({
-        "capabilities": {"scopes": scopes, "http": HOSTS},
-        "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
-        "events": [
-            {"name": "page.saved", "subject": "page", "text": "A page was saved."},
-            {"name": "page.ignored", "subject": "page", "text": "A page was ignored."}],
-        "notifications": {"shared": {"en": "{title} is shared with you",
-            "de": "{title} ist für dich freigegeben"}},
-        "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
-        "resources": [{"kind": "page", "actions": ["share", "read", "write", "delete"],
-            "roles": {"reader": ["read"]},
-            "live": {"read": "read", "write": "write"}}],
-        "config": {"instance": {
-            "limit": {"type": "integer", "default": "5"},
-            "label": {"type": "text"},
-            "token": {"type": "secret"}
-        }}
-    })
 }
 
 async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
@@ -300,6 +268,9 @@ impl Env {
         let sql = SqlHost::new(cloud.db.clone(), Arc::new(TestVault), sql_limits);
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
+            .with_mail(cloud.mail.clone())
+            .with_chat(cloud.chat.clone(), None)
+            .with_calls(true)
             .with_files(cloud.files.clone())
             .with_vault(Arc::new(TestVault));
         let platform =

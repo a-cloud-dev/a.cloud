@@ -32,7 +32,10 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
         container
             .resolve::<crate::services::component_runtime::ComponentRuntime>()
             .await?
-            .start((*cloud).clone())
+            .start(
+                (*cloud).clone(),
+                std::sync::Arc::new((*container.resolve::<acloud_matrix::Matrix>().await?).clone()),
+            )
             .await
     })
 }

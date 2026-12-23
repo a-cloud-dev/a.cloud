@@ -33,6 +33,7 @@ use crate::settings::Settings;
 pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSettings};
 pub use extract::Extractor;
 pub use kind::{Kind, MAILBOX_JOB, ROOM_JOB};
+pub(crate) use lanes::prefix_query;
 pub use model::{Answer, Facets, Group, Hit, Mode, Request, Snippet};
 pub use outbox::{Backlog, Lane, Op, touch};
 pub use rerank::Reranker;

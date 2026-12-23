@@ -247,6 +247,8 @@ export const deAudit = {
   'audit.sentence.admin.plugin.switch': '{actor} hat das Plugin „{object}“ ein- oder ausgeschaltet',
   'audit.action.admin.plugin.settings': 'Plugin-Einstellung geändert',
   'audit.sentence.admin.plugin.settings': '{actor} hat eine Einstellung des Plugins „{object}“ geändert',
+  'audit.action.admin.plugin.secret': 'Plugin-Schlüssel geändert',
+  'audit.sentence.admin.plugin.secret': '{actor} hat einen Schlüssel des Plugins „{object}“ geändert',
   'audit.action.admin.plugin.connection': 'Plugin-Verbindung geändert',
   'audit.sentence.admin.plugin.connection': '{actor} hat eine Verbindung zwischen Plugins geändert',
   'audit.action.admin.plugin.permission': 'Plugin-Berechtigung geändert',

@@ -1,7 +1,7 @@
 import { Button } from '../Button'
 import { Releases } from './Backdrop'
 import { segments, type Scale, type Unit } from './time'
-import { HEAD, type TimelineFormat, type TimelineMarker } from './types'
+import { HEAD, headOf, MARKER_LINE, type TimelineFormat, type TimelineMarker } from './types'
 
 const TIERS: Record<Scale, readonly [Unit, Unit]> = { week: ['month', 'day'], month: ['quarter', 'month'], quarter: ['year', 'quarter'] }
 
@@ -39,15 +39,21 @@ export function Header({ column, columnWidth, scale, window, dayWidth, today, fo
   const [upper, lower] = TIERS[scale]
   const [upperName, lowerName] = NAMES[scale]
   return (
-    <div className="sticky top-0 z-30 flex border-b border-border bg-background" style={{ height: HEAD, width: columnWidth + window.width }}>
-      <div className="sticky left-0 z-10 flex shrink-0 items-center justify-between gap-1 border-r border-border bg-background px-2 pt-6" style={{ width: columnWidth }}>
-        <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{column}</span>
-        <Button variant="text" compact onClick={onToday}>
-          {todayLabel}
-        </Button>
+    <div className="sticky top-0 z-30 flex border-b border-border bg-background" style={{ height: headOf(markers), width: columnWidth + window.width }}>
+      <div className="sticky left-0 z-10 flex shrink-0 items-end justify-between gap-1 border-r border-border bg-background px-2 pb-0.5" style={{ width: columnWidth }}>
+        <div className="flex h-control min-w-0 flex-1 items-center justify-between gap-1">
+          <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">{column}</span>
+          <Button variant="text" compact onClick={onToday}>
+            {todayLabel}
+          </Button>
+        </div>
       </div>
       <div className="relative" style={{ width: window.width }}>
-        <Releases from={window.from} dayWidth={dayWidth} markers={markers} />
+        {markers.length > 0 ? (
+          <div data-slot="timeline-markers" className="absolute inset-x-0 border-t border-border" style={{ top: HEAD, height: MARKER_LINE }}>
+            <Releases from={window.from} dayWidth={dayWidth} markers={markers} />
+          </div>
+        ) : null}
         <div aria-hidden>
         <Tier unit={upper} name={upperName} window={window} dayWidth={dayWidth} today={today} format={format} />
         <Tier unit={lower} name={lowerName} window={window} dayWidth={dayWidth} today={today} format={format} lower />

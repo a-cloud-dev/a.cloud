@@ -7,6 +7,8 @@ mod blobs;
 #[cfg(test)]
 mod capture;
 #[cfg(test)]
+mod chat;
+#[cfg(test)]
 mod collections;
 #[cfg(test)]
 mod collections_measure;
@@ -18,6 +20,9 @@ mod delegation;
 mod directory;
 #[cfg(test)]
 mod drive;
+#[cfg(test)]
+mod everyone;
+mod finding;
 #[cfg(test)]
 mod free;
 #[cfg(test)]
@@ -33,9 +38,14 @@ mod live;
 #[cfg(test)]
 mod lost;
 #[cfg(test)]
+mod mail;
+#[cfg(test)]
+mod manifest;
+#[cfg(test)]
 mod measure;
 #[cfg(test)]
 mod migrations;
+mod mine;
 #[cfg(test)]
 mod notifications;
 #[cfg(test)]
@@ -46,6 +56,8 @@ mod recovery;
 mod roles;
 #[cfg(test)]
 mod rules;
+#[cfg(test)]
+mod savepoints;
 #[cfg(test)]
 mod search;
 #[cfg(test)]
@@ -64,6 +76,8 @@ mod unmanaged;
 mod vault;
 #[cfg(test)]
 mod walls;
+#[cfg(test)]
+mod watch;
 #[cfg(test)]
 mod web;
 #[cfg(test)]

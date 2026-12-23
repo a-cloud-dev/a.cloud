@@ -166,13 +166,15 @@ impl From<Error> for CapabilityError {
     fn from(error: Error) -> Self {
         match error {
             Error::NotFound => Self::NotFound,
-            Error::Forbidden => Self::Denied,
+            Error::Forbidden | Error::Unauthorized => Self::Denied,
             Error::Changed => Self::Conflict("changed".into()),
             Error::AlreadyExists(name) => Self::Conflict(format!("{name} already exists")),
             Error::Invalid { field, reason } => Self::Invalid(format!("{field}: {reason}")),
-            Error::QuotaExceeded => Self::Limit("the collection is full".into()),
+            Error::QuotaExceeded => Self::Limit("the quota is used up".into()),
+            error @ (Error::Locked | Error::ParentMissing) => Self::Conflict(error.to_string()),
+            error @ (Error::TeamFolderFull(_) | Error::Throttled) => Self::Limit(error.to_string()),
             other => {
-                tracing::error!(error = %other, "the collection store failed");
+                tracing::error!(error = %other, "a platform capability failed in the core");
                 Self::Unavailable
             }
         }

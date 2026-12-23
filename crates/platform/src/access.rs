@@ -52,8 +52,14 @@ pub(crate) async fn identity(
 }
 
 fn grantee(value: &Val) -> Result<Grantee, Fault> {
-    let Val::Variant(name, Some(id)) = value else {
+    let Val::Variant(name, payload) = value else {
         return Err(malformed());
+    };
+    let Some(id) = payload else {
+        return match name.as_str() {
+            "everyone" => Ok(Grantee::Everyone),
+            _ => Err(malformed()),
+        };
     };
     let id = text(id)?.parse().map_err(|_| malformed())?;
     match name.as_str() {
@@ -74,6 +80,7 @@ fn entry(share: ResourceShare) -> Val {
     let grantee = match share.grantee {
         Grantee::User(id) => case("user", string(id.to_string())),
         Grantee::Group(id) => case("group", string(id.to_string())),
+        Grantee::Everyone => Val::Variant("everyone".to_owned(), None),
     };
     record(vec![
         ("id", Val::S64(share.id)),
@@ -95,6 +102,14 @@ pub(crate) async fn authorization(
         "accessible" | "allowed" => listing(capabilities, invocation, function, args).await,
         _ => sharing(capabilities, invocation, function, args).await,
     }
+}
+
+fn resource(target: &Val) -> Result<Resource, Fault> {
+    Ok(Resource {
+        owner: text(field(target, "owner")?)?.to_owned(),
+        kind: text(field(target, "kind")?)?.to_owned(),
+        id: text(field(target, "id")?)?.to_owned(),
+    })
 }
 
 async fn ownership(
@@ -142,12 +157,13 @@ async fn sharing(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     match (function, args) {
+        ("my-actions", [target]) => capabilities
+            .my_actions(invocation, &resource(target)?)
+            .await
+            .map(|held| Some(strings(&held)))
+            .map_err(fault),
         ("check", [target, action]) => {
-            let resource = Resource {
-                owner: text(field(target, "owner")?)?.to_owned(),
-                kind: text(field(target, "kind")?)?.to_owned(),
-                id: text(field(target, "id")?)?.to_owned(),
-            };
+            let resource = resource(target)?;
             let holds = capabilities
                 .check(invocation, &resource, text(action)?)
                 .await

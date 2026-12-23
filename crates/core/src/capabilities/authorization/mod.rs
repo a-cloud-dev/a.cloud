@@ -36,21 +36,24 @@ pub struct Resource {
 pub enum Grantee {
     User(i64),
     Group(i64),
+    Everyone,
 }
 
 impl Grantee {
-    fn from_columns(user: Option<i64>, group: Option<i64>) -> Option<Self> {
-        match (user, group) {
-            (Some(user), None) => Some(Self::User(user)),
-            (None, Some(group)) => Some(Self::Group(group)),
+    fn from_columns(user: Option<i64>, group: Option<i64>, everyone: bool) -> Option<Self> {
+        match (user, group, everyone) {
+            (Some(user), None, false) => Some(Self::User(user)),
+            (None, Some(group), false) => Some(Self::Group(group)),
+            (None, None, true) => Some(Self::Everyone),
             _ => None,
         }
     }
 
-    fn columns(self) -> (Option<i64>, Option<i64>) {
+    fn columns(self) -> (Option<i64>, Option<i64>, bool) {
         match self {
-            Self::User(id) => (Some(id), None),
-            Self::Group(id) => (None, Some(id)),
+            Self::User(id) => (Some(id), None, false),
+            Self::Group(id) => (None, Some(id), false),
+            Self::Everyone => (None, None, true),
         }
     }
 }
@@ -73,6 +76,7 @@ struct ShareRow {
     id: i64,
     user_id: Option<i64>,
     group_id: Option<i64>,
+    everyone: bool,
     actions: Vec<String>,
 }
 
@@ -80,7 +84,7 @@ impl ShareRow {
     fn share(self) -> Option<ResourceShare> {
         Some(ResourceShare {
             id: self.id,
-            grantee: Grantee::from_columns(self.user_id, self.group_id)?,
+            grantee: Grantee::from_columns(self.user_id, self.group_id, self.everyone)?,
             actions: self.actions,
         })
     }
@@ -134,6 +138,27 @@ impl Capabilities {
         let standing = self.standing(&invocation.tenant, resource, user).await?;
         let mut connection = self.db.acquire().await?;
         Ok(standing.held(&mut connection, user).await?.may(action))
+    }
+
+    pub async fn my_actions(
+        &self,
+        invocation: &Invocation,
+        resource: &Resource,
+    ) -> CapabilityResult<Vec<String>> {
+        check_reference(&resource.kind, &resource.id)?;
+        let user = self.require_user(invocation).await?;
+        let declared = self
+            .declared_by(invocation, &resource.owner, &resource.kind)
+            .await?;
+        let standing = self.standing(&invocation.tenant, resource, user).await?;
+        let mut connection = self.db.acquire().await?;
+        let held = standing.held(&mut connection, user).await?;
+        Ok(declared
+            .actions()
+            .iter()
+            .filter(|action| held.may(action))
+            .cloned()
+            .collect())
     }
 
     pub async fn share(
@@ -191,7 +216,7 @@ impl Capabilities {
             return Err(CapabilityError::Denied);
         }
         let rows: Vec<ShareRow> = sqlx::query_as(
-            "SELECT id, user_id, group_id, actions FROM plugin_resource_shares
+            "SELECT id, user_id, group_id, everyone, actions FROM plugin_resource_shares
              WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4
              ORDER BY id",
         )
@@ -230,13 +255,22 @@ impl Capabilities {
     }
 }
 
+#[derive(sqlx::FromRow)]
+struct FoundShare {
+    kind: String,
+    resource_id: String,
+    user_id: Option<i64>,
+    group_id: Option<i64>,
+    everyone: bool,
+}
+
 async fn find_share(
     connection: &mut PgConnection,
     invocation: &Invocation,
     share: i64,
 ) -> CapabilityResult<(Resource, Grantee)> {
-    let found: Option<(String, String, Option<i64>, Option<i64>)> = sqlx::query_as(
-        "SELECT kind, resource_id, user_id, group_id FROM plugin_resource_shares
+    let found: Option<FoundShare> = sqlx::query_as(
+        "SELECT kind, resource_id, user_id, group_id, everyone FROM plugin_resource_shares
          WHERE id = $1 AND tenant = $2 AND plugin_id = $3",
     )
     .bind(share)
@@ -244,9 +278,10 @@ async fn find_share(
     .bind(&invocation.plugin)
     .fetch_optional(connection)
     .await?;
-    let (kind, id, user, group) = found.ok_or(CapabilityError::Denied)?;
-    let grantee = Grantee::from_columns(user, group).ok_or(CapabilityError::Denied)?;
-    Ok((owned(invocation, &kind, &id), grantee))
+    let found = found.ok_or(CapabilityError::Denied)?;
+    let grantee = Grantee::from_columns(found.user_id, found.group_id, found.everyone)
+        .ok_or(CapabilityError::Denied)?;
+    Ok((owned(invocation, &found.kind, &found.resource_id), grantee))
 }
 
 async fn lock_resource(

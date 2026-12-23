@@ -4,6 +4,7 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
+mod calls;
 mod components;
 mod deletion;
 mod error;
@@ -55,6 +56,7 @@ pub use ai::{
     AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
     AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
+pub use calls::{CallJoin, CallTicket, export_call_types};
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
@@ -127,11 +129,11 @@ pub use sharing::{
 };
 pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
 pub use store::{
-    AdminAppVersionView, AdminAppView, AppVersionRequest, InstallAppRequest, StoreAppState,
-    StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView, StoreOfferView,
-    StorePageView, StorePermission, StorePermissionView, StorePictureView, StoreRefusal,
-    StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription, StoreSubscriptionView,
-    StoreTurnedOff, export_store_types,
+    AdminAppVersionView, AdminAppView, AdminSecretView, AppVersionRequest, InstallAppRequest,
+    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
+    StoreOfferView, StorePageView, StorePermission, StorePermissionView, StorePictureView,
+    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription,
+    StoreSubscriptionView, StoreTurnedOff, export_store_types,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

@@ -159,7 +159,40 @@ impl Capabilities {
         }
     }
 
-    fn blobs(&self) -> CapabilityResult<&Blobs> {
+    pub(super) async fn blob_bytes(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+    ) -> CapabilityResult<Vec<u8>> {
+        let found = self.find_blob(invocation, id, call).await?;
+        let stream = self
+            .blobs()?
+            .read(&found.blob, 0, u64::MAX)
+            .await
+            .map_err(broken)?;
+        let chunks: Vec<_> = stream.try_collect().await.map_err(broken)?;
+        Ok(chunks.concat())
+    }
+
+    pub(super) async fn blob_file(
+        &self,
+        invocation: &Invocation,
+        id: &str,
+        call: &CallBlobs,
+        most: i64,
+    ) -> CapabilityResult<(String, String, Vec<u8>)> {
+        let found = self.find_blob(invocation, id, call).await?;
+        if found.size > most {
+            return Err(CapabilityError::Limit(format!(
+                "a file has at most {most} bytes here"
+            )));
+        }
+        let bytes = self.blob_bytes(invocation, id, call).await?;
+        Ok((found.name, found.media_type, bytes))
+    }
+
+    pub(super) fn blobs(&self) -> CapabilityResult<&Blobs> {
         self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
     }
 

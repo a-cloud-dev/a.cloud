@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 19] = [
+pub(super) const CAPABILITIES: [Capability; 24] = [
     declared(
         "http",
         (
@@ -154,6 +154,61 @@ pub(super) const CAPABILITIES: [Capability; 19] = [
         (
             "Eigene Dateien aufbewahren",
             "Zum Beispiel Anhänge, sie bleiben auf deinem Server",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail",
+        (
+            "Read and organise your mail",
+            "Sees your messages and can move and delete them",
+        ),
+        (
+            "Deine E-Mails lesen und ordnen",
+            "Sieht deine Nachrichten und kann sie verschieben und löschen",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail-submission",
+        (
+            "Send mail as you",
+            "Writes drafts and sends messages in your name",
+        ),
+        (
+            "In deinem Namen E-Mails senden",
+            "Schreibt Entwürfe und verschickt Nachrichten in deinem Namen",
+        ),
+    ),
+    declared(
+        "acloud:platform/mail-delivery",
+        (
+            "Change how your mail arrives",
+            "Rules, absence reply and signature",
+        ),
+        (
+            "Ändern, wie deine E-Mails ankommen",
+            "Regeln, Abwesenheitsantwort und Signatur",
+        ),
+    ),
+    declared(
+        "acloud:platform/chat",
+        (
+            "Chat as you",
+            "Reads your conversations, writes in them and manages your rooms",
+        ),
+        (
+            "In deinem Namen chatten",
+            "Liest deine Unterhaltungen, schreibt darin und verwaltet deine Räume",
+        ),
+    ),
+    declared(
+        "acloud:platform/calls",
+        (
+            "Start and join calls",
+            "Sees who is in a call of your rooms and lets you join with camera and microphone",
+        ),
+        (
+            "Anrufe starten und beitreten",
+            "Sieht, wer in deinen Räumen telefoniert, und lässt dich mit Kamera und Mikrofon beitreten",
         ),
     ),
     declared(

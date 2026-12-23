@@ -39,6 +39,7 @@ const drag = async (target: Element | null, by: number, down = 0, pointerType = 
   await pointer(target, 'pointerup', 100 + by, down, pointerType)
 }
 const button = (name: string) => document.querySelector(`button[aria-label="${name}"]`)
+const title = (name: string) => [...document.querySelectorAll('[role="rowheader"] button[data-focus]')].find((each) => each.textContent === name) ?? null
 
 describe('a timeline of a page', () => {
   test('a thousand rows draw only those in view', async () => {
@@ -183,5 +184,65 @@ describe('a timeline of a page', () => {
     const { container } = await timeline({ rows: [], empty: 'No epics yet' })
 
     expect(container.textContent).toContain('No epics yet')
+  })
+
+  test('a dependency is removed with the keys and the button on its line', async () => {
+    const { sent } = await timeline({ links: [{ source: 'E1', target: 'H4' }] }, ['unlink'])
+
+    await press(bar('H4'), 'Delete')
+    await press(button('Remove: Harbour before Arrivals'), 'Escape')
+    expect(button('Remove: Harbour before Arrivals')).toBeNull()
+    await press(bar('H4'), 'Delete')
+    await click(button('Remove: Harbour before Arrivals'))
+
+    expect(sent).toEqual([['unlink', { from: 'E1', to: 'H4' }]])
+  })
+
+  test('a press on a line picks it, and Delete removes it', async () => {
+    const { sent, container } = await timeline({ links: [{ source: 'H4', target: 'H9' }], rows: [...rows, { id: 'H9', title: 'Later', start: '2026-03-12', end: '2026-03-13' }] }, ['unlink'])
+    const [, x, y] = /M([\d.]+),([\d.]+)/.exec(container.querySelector('[data-link="H4-H9"] path')?.getAttribute('d') ?? '') ?? []
+
+    await pointer(container.querySelector('[data-slot="timeline-body"]'), 'pointerdown', 288 + Number(x) + 4, Number(y))
+    await press(button('Remove: Arrivals before Later'), 'Delete')
+
+    expect(sent).toEqual([['unlink', { from: 'H4', to: 'H9' }]])
+  })
+
+  test('the keys move a row among its neighbours, into another and out', async () => {
+    const { sent } = await timeline({}, ['reorder'])
+
+    await press(title('Berths'), 'ArrowUp', { altKey: true })
+    expect([...document.querySelectorAll('[data-row]')].map((row) => row.getAttribute('data-row'))).toEqual(['E1', 'H5', 'H4'])
+    await press(title('Berths'), 'ArrowLeft', { altKey: true })
+
+    expect(sent).toEqual([
+      ['reorder', { id: 'H5', parent: 'E1', before: 'H4' }],
+      ['reorder', { id: 'H5', parent: null, before: null }],
+    ])
+  })
+
+  test('a row is dragged by its name to another place', async () => {
+    const { sent, container } = await timeline({}, ['reorder', 'open'])
+    const body = container.querySelector('[data-slot="timeline-body"]')
+
+    await pointer(title('Berths'), 'pointerdown', 40, 90)
+    await pointer(body, 'pointermove', 40, 40)
+    await pointer(body, 'pointerup', 40, 40)
+
+    expect(sent).toEqual([['reorder', { id: 'H5', parent: 'E1', before: 'H4' }]])
+  })
+
+  test('the scale is chosen where the page listens', async () => {
+    const { sent, container } = await timeline({}, ['scale'])
+
+    await click(container.querySelector('[aria-label="Months"]'))
+
+    expect(sent).toEqual([['scale', 'month']])
+  })
+
+  test('releases stand in a line of their own under the dates', async () => {
+    const { container } = await timeline({ markers: [{ date: '2026-03-31', label: '1.0' }] })
+
+    expect(container.querySelector('[data-slot="timeline-markers"] [data-marker]')?.textContent).toBe('1.0')
   })
 })

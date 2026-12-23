@@ -1,0 +1,25 @@
+package acloud:platform@1.0.0;
+
+interface calls {
+    use types.{error};
+
+    record participant {
+        person: string,
+        device: string,
+    }
+
+    record call {
+        room: string,
+        participants: list<participant>,
+    }
+
+    record ticket {
+        id: string,
+        expires-at: u64,
+    }
+
+    available: func() -> result<bool, error>;
+    active: func(rooms: list<string>) -> result<list<call>, error>;
+    join: func(room: string) -> result<ticket, error>;
+    leave: func(room: string) -> result<_, error>;
+}

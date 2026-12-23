@@ -3,6 +3,7 @@ import type { TreeNode } from '@a-cloud/ui/check'
 import { contract } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { Board } from '@/ui/Board'
+import { Dot } from '@/ui/kit/Dot'
 import { moved } from '@/ui/boardMove'
 import { useMoves } from './useMoves.ts'
 import { MarkView } from './marks.tsx'
@@ -40,7 +41,14 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
               <span className="ml-auto flex items-center gap-2">{marks(card.trailing)}</span>
             </span>
           ) : null}
-          <span className={card.struck ? 'font-medium wrap-anywhere text-muted-foreground line-through' : 'font-medium wrap-anywhere text-card-foreground'}>{card.title}</span>
+          <span className="flex items-start gap-2">
+            {card.signal ? (
+              <span data-slot="card-signal" className="flex h-5 shrink-0 items-center">
+                <Dot signal={card.signal} />
+              </span>
+            ) : null}
+            <span className={card.struck ? 'font-medium wrap-anywhere text-muted-foreground line-through' : 'font-medium wrap-anywhere text-card-foreground'}>{card.title}</span>
+          </span>
           {card.marks ? <span className="flex min-h-5 flex-wrap items-center gap-1">{marks(card.marks)}</span> : null}
           {card.meta ? <span className="text-xs text-muted-foreground">{card.meta}</span> : null}
         </>
@@ -48,6 +56,7 @@ export function BoardPart({ session, node }: { session: Session; node: Node }) {
       laneLead={(lane) => marks(lane.marks)}
       onOpen={listens('open') ? (card) => void session.emit(node.id, 'open', card) : undefined}
       onAdd={listens('add') ? (column) => void session.emit(node.id, 'add', column) : undefined}
+      onQuickAdd={listens('quickadd') ? (column, title) => void session.emit(node.id, 'quickadd', { column, title }) : undefined}
       onMove={listens('move') ? move : undefined}
     />
   )

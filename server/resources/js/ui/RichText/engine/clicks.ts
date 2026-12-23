@@ -7,7 +7,7 @@ export function editorClick(engine: TextEngine, view: EditorView, event: MouseEv
   if (!(target instanceof HTMLElement)) return false
   const commented = target.closest<HTMLElement>('[data-comment]')
   if (commented?.dataset.comment) engine.setActiveComment(commented.dataset.comment)
-  if (target.dataset.check === undefined || event.offsetX > 28) return false
+  if (target.dataset.check === undefined || event.offsetX > 28 || !engine.mayTick()) return false
   const found = view.posAtCoords({ left: event.clientX, top: event.clientY })
   if (!found) return false
   engine.exec(toggleCheckAt(view.state.doc.resolve(found.pos).before()))

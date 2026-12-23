@@ -10,12 +10,12 @@ const ACCESSIBLE: &str = "WITH mine AS (
     UNION
     SELECT resource_id FROM plugin_resource_shares
     WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id > $5 AND $6 = ANY(actions)
-      AND (user_id = $4 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = $4)))
+      AND (everyone OR user_id = $4 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = $4)))
 SELECT r.resource_id, r.number, coalesce(r.owner_id = $4, false) AS is_owner,
     ARRAY(SELECT DISTINCT unnest(s.actions) FROM plugin_resource_shares s
           WHERE s.tenant = r.tenant AND s.plugin_id = r.plugin_id AND s.kind = r.kind
             AND s.resource_id = r.resource_id
-            AND (s.user_id = $4
+            AND (s.everyone OR s.user_id = $4
                  OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $4))
     ) AS actions
 FROM mine JOIN plugin_resources r ON r.tenant = $1 AND r.plugin_id = $2 AND r.kind = $3

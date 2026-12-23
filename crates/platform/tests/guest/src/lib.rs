@@ -31,8 +31,10 @@ macro_rules! errors {
     };
 }
 
+mod chat;
 mod dav;
 mod drive;
+mod mail;
 mod remote;
 mod services;
 
@@ -98,6 +100,15 @@ fn database(step: &[&str], all: &[String]) -> Option<Result<String, String>> {
         ["rollback"] => transactions::rollback()
             .map(done)
             .map_err(errors!(transactions)),
+        ["savepoint"] => transactions::savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["release"] => transactions::release_savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
+        ["back"] => transactions::rollback_to_savepoint()
+            .map(done)
+            .map_err(errors!(transactions)),
         _ => return None,
     })
 }
@@ -106,11 +117,15 @@ fn shown_share(share: &authorization::ShareEntry) -> String {
     let to = match &share.grantee {
         authorization::Grantee::User(id) => format!("user {id}"),
         authorization::Grantee::Group(id) => format!("group {id}"),
+        authorization::Grantee::Everyone => "everyone".to_owned(),
     };
     format!("{}|{to}|{}", share.id, share.actions.join(","))
 }
 
 fn grantee(to: &str) -> authorization::Grantee {
+    if to == "everyone" {
+        return authorization::Grantee::Everyone;
+    }
     match to.strip_prefix("group:") {
         Some(group) => authorization::Grantee::Group(group.to_owned()),
         None => authorization::Grantee::User(to.to_owned()),
@@ -366,6 +381,8 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| people(&step))
                             .or_else(|| finding(&step))
                             .or_else(|| storing(&step))
+                            .or_else(|| mail::mailing(&step))
+                            .or_else(|| chat::chatting(&step))
                             .or_else(|| remote::secrets_step(&step))
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))

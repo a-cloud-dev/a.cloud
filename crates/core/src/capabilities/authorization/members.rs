@@ -12,13 +12,14 @@ async fn require_room(
     resource: &Resource,
     grantee: Grantee,
 ) -> CapabilityResult<()> {
-    let (to_user, to_group) = grantee.columns();
+    let (to_user, to_group, to_everyone) = grantee.columns();
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND NOT is_disabled)
-             OR EXISTS (SELECT 1 FROM groups WHERE id = $2)",
+             OR EXISTS (SELECT 1 FROM groups WHERE id = $2) OR $3",
     )
     .bind(to_user)
     .bind(to_group)
+    .bind(to_everyone)
     .fetch_one(&mut *connection)
     .await?;
     if !exists {
@@ -26,7 +27,8 @@ async fn require_room(
     }
     let (count, is_change): (i64, bool) = sqlx::query_as(
         "SELECT count(*), coalesce(bool_or(user_id IS NOT DISTINCT FROM $5
-                                       AND group_id IS NOT DISTINCT FROM $6), false)
+                                       AND group_id IS NOT DISTINCT FROM $6
+                                       AND everyone = $7), false)
          FROM plugin_resource_shares
          WHERE tenant = $1 AND plugin_id = $2 AND kind = $3 AND resource_id = $4",
     )
@@ -36,6 +38,7 @@ async fn require_room(
     .bind(&resource.id)
     .bind(to_user)
     .bind(to_group)
+    .bind(to_everyone)
     .fetch_one(&mut *connection)
     .await?;
     if !is_change && count >= MAX_SHARES_PER_RESOURCE {
@@ -67,12 +70,12 @@ impl NewShare<'_> {
     }
 
     pub(super) async fn upsert(&self, connection: &mut PgConnection) -> Result<i64, sqlx::Error> {
-        let (to_user, to_group) = self.grantee.columns();
+        let (to_user, to_group, to_everyone) = self.grantee.columns();
         sqlx::query_scalar(
             "INSERT INTO plugin_resource_shares
              (tenant, plugin_id, kind, resource_id, user_id, group_id, actions, created_by,
-              created_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              created_at, everyone)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
              ON CONFLICT (tenant, plugin_id, kind, resource_id, user_id, group_id)
              DO UPDATE SET actions = excluded.actions RETURNING id",
         )
@@ -85,6 +88,7 @@ impl NewShare<'_> {
         .bind(self.actions)
         .bind(self.user)
         .bind(unix_now())
+        .bind(to_everyone)
         .fetch_one(connection)
         .await
     }

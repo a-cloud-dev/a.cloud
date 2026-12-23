@@ -2,16 +2,20 @@ mod audit;
 mod authorization;
 mod blobs;
 mod channel;
+mod chat;
 mod collections;
 mod directory;
 mod drive;
+mod finding;
 mod grant;
 mod hosts;
 mod identity;
 mod indexing;
 mod live;
 mod log;
+mod mail;
 mod notices;
+mod secret_admin;
 mod secrets;
 mod settings;
 pub mod sql;
@@ -29,20 +33,34 @@ pub use channel::{
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
     RoomEvent, RoomNotice,
 };
+pub use chat::{Addressed, Performed};
+pub use chat::{
+    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCallTicket, ChatCaller, ChatChanges,
+    ChatContent, ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage,
+    ChatNotify, ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings,
+    ChatTimeline, NewChat, PORT_DEVICE,
+};
 pub use collections::{
     Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
     Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
     Written,
 };
 pub use directory::{Party, PartyRef};
-pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, PluginEntry};
+pub use drive::{FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, PluginEntry};
+pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
+pub use mail::{
+    MailAction, MailAddressee, MailAttachment, MailChanges, MailDraft, MailHeader, MailIdentity,
+    MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource, MailThread, MailVacation,
+    Marks, Selection, SendRequest, Submitted, ThreadChange, ThreadPage,
+};
 pub use notices::Notice;
+pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
@@ -96,6 +114,9 @@ pub struct Invocation {
 pub struct Capabilities {
     db: PgPool,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
+    mail: Option<crate::mail::Mail>,
+    chat: Option<chat::ChatPort>,
+    has_calls: bool,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     dav: collections::Dav,
@@ -107,9 +128,19 @@ impl Capabilities {
         Self {
             db,
             blobs: None,
+            mail: None,
+            chat: None,
+            has_calls: false,
             vault: None,
             files: None,
             dav,
+        }
+    }
+
+    pub fn with_calls(self, is_on: bool) -> Self {
+        Self {
+            has_calls: is_on,
+            ..self
         }
     }
 }

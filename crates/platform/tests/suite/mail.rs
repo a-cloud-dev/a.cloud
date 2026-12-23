@@ -1,0 +1,192 @@
+use acloud_core::mail::{AddressKind, AppendOptions};
+use bytes::Bytes;
+
+use crate::harness::{Env, NOTES};
+
+const LETTER: &str = "From: Grace <grace@example.org>\r\nTo: ada@example.test\r\n\
+Subject: Lunch\r\nMessage-ID: <one@example.org>\r\nMIME-Version: 1.0\r\n\
+Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\n\
+Lunch at noon?\r\n--b\r\nContent-Type: text/csv\r\n\
+Content-Disposition: attachment; filename=menu.csv\r\n\r\nsoup,3\r\n--b--\r\n";
+
+async fn mail_env() -> (Env, i64) {
+    let env = Env::new().await;
+    let domain = env.cloud.mail.add_domain("example.test").await.unwrap();
+    env.cloud
+        .mail
+        .add_address(domain.id, "ada", env.ada, AddressKind::Primary)
+        .await
+        .unwrap();
+    let inbox = env
+        .cloud
+        .mail
+        .mailbox_named(env.ada, "INBOX")
+        .await
+        .unwrap();
+    env.cloud
+        .mail
+        .append(
+            env.ada,
+            inbox.id,
+            Bytes::from(LETTER),
+            AppendOptions::default(),
+        )
+        .await
+        .unwrap();
+    (env, inbox.id)
+}
+
+fn after_ok(line: &str) -> &str {
+    line.strip_prefix("ok:").unwrap_or_else(|| panic!("{line}"))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thread_is_listed_read_marked_moved_and_reported_as_changed() {
+    let (env, inbox) = mail_env().await;
+    let inbox = inbox.to_string();
+
+    let first = env
+        .notes(&[&["changes", ""], &["threads", &inbox, "", "", "10"]])
+        .await;
+    let token = after_ok(&first[0]).trim_end_matches('#').to_owned();
+    let listed = after_ok(&first[1]).to_owned();
+    let mut fields = listed.trim_end_matches('#').split(':');
+    let (thread, message) = (fields.next().unwrap(), fields.nth(2).unwrap());
+
+    assert!(
+        listed.starts_with(&format!("{thread}:Lunch:1/1:")),
+        "{listed}"
+    );
+    let boxes = env.notes(&[&["mailboxes"]]).await;
+    let junk = after_ok(&boxes[0])
+        .split(',')
+        .find_map(|one| one.strip_prefix("Junk="))
+        .and_then(|one| one.split(':').next())
+        .unwrap()
+        .to_owned();
+
+    let lines = env
+        .notes(&[
+            &["read", message],
+            &["part", message, "0"],
+            &["star", thread],
+            &["read", message],
+            &["move", thread, &junk],
+            &["threads", &inbox, "", "", "10"],
+            &["threads", "", "lunch", "", "10"],
+            &["changes", &token],
+        ])
+        .await;
+
+    assert_eq!(lines[0], "ok:Lunch|Lunch at noon?|false|menu.csv");
+    assert_eq!(lines[1], "ok:menu.csv:6");
+    assert_eq!(lines[3], "ok:Lunch|Lunch at noon?|true|menu.csv");
+    assert_eq!(lines[5], "ok:#");
+    assert_eq!(lines[6], "ok:#");
+    assert!(
+        after_ok(&lines[7]).contains(&format!("{thread}:true")),
+        "{}",
+        lines[7]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_of_another_person_can_be_seen_or_touched() {
+    let (env, inbox) = mail_env().await;
+    let own = env
+        .notes(&[&["threads", &inbox.to_string(), "", "", "10"]])
+        .await;
+    let message = after_ok(&own[0])
+        .trim_end_matches('#')
+        .rsplit(':')
+        .next()
+        .unwrap()
+        .to_owned();
+    let thread = after_ok(&own[0]).split(':').next().unwrap().to_owned();
+
+    let bob = env
+        .run(
+            NOTES,
+            env.bob,
+            "main",
+            &[
+                &["threads", &inbox.to_string(), "", "", "10"],
+                &["read", &message],
+                &["part", &message, "0"],
+                &["remove", &thread],
+                &["send", "ada@example.test", "x@example.org", "Hi", "k1"],
+            ],
+        )
+        .await;
+    let still = env.notes(&[&["read", &message]]).await;
+
+    assert_eq!(bob[..3], ["ok:#", "ok:", "err:not-found:"]);
+    assert_eq!(bob[4], "err:denied:");
+    assert_eq!(still[0], "ok:Lunch|Lunch at noon?|false|menu.csv");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back() {
+    let (env, _) = mail_env().await;
+
+    let lines = env
+        .notes(&[
+            &[
+                "draft",
+                "ada@example.test",
+                "grace@example.org",
+                "Plan",
+                "d1",
+            ],
+            &[
+                "draft",
+                "ada@example.test",
+                "grace@example.org",
+                "Plan",
+                "d1",
+            ],
+            &[
+                "send",
+                "ada@example.test",
+                "grace@example.org",
+                "Report",
+                "k1",
+            ],
+            &[
+                "send",
+                "ada@example.test",
+                "grace@example.org",
+                "Report",
+                "k1",
+            ],
+        ])
+        .await;
+    let id = after_ok(&lines[2]).split(':').next().unwrap().to_owned();
+    let due = env.cloud.mail.claim_outbox(10).await.unwrap();
+    let taken = env.notes(&[&["cancel", &id], &["cancel", &id]]).await;
+
+    assert_eq!(lines[0], lines[1]);
+    assert_eq!(lines[2], lines[3]);
+    assert!(lines[2].contains(":waiting:"), "{}", lines[2]);
+    assert!(due.is_empty());
+    assert_eq!(taken, ["ok:", "err:not-found:"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rules_vacation_and_signature_are_replaced_as_a_whole() {
+    let (env, inbox) = mail_env().await;
+
+    let lines = env
+        .notes(&[
+            &["configure", &inbox.to_string(), "Ada"],
+            &["configure", &inbox.to_string(), "Ada L."],
+            &["configure", "999999", "nobody"],
+            &["settings"],
+        ])
+        .await;
+
+    assert_eq!(lines[0], "ok:1|true|Ada");
+    assert_eq!(lines[1], "ok:1|true|Ada L.");
+    assert_eq!(lines[2], "err:not-found:");
+    assert_eq!(lines[3], "ok:1|true|Ada L.");
+}

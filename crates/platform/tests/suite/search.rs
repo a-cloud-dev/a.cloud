@@ -13,14 +13,14 @@ fn now_micros() -> i64 {
     i64::try_from(now.as_micros()).unwrap()
 }
 
-async fn index(env: &Env) {
+pub(crate) async fn index(env: &Env) {
     env.capabilities
         .prepare_work(SCOPE, now_micros())
         .await
         .unwrap();
 }
 
-async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
+pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
     let request = Request {
         user,
         query: query.to_owned(),
@@ -33,12 +33,17 @@ async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
         within: None,
         now: 1_800_000_000,
     };
-    let answer = env
-        .cloud
-        .search
-        .search_in_zone(&request, &[Kind::Plugin])
-        .await
-        .unwrap();
+    let answer = loop {
+        let answer = env
+            .cloud
+            .search
+            .search_in_zone(&request, &[Kind::Plugin])
+            .await
+            .unwrap();
+        if answer.late.is_empty() {
+            break answer;
+        }
+    };
     let mut titles: Vec<String> = answer
         .groups
         .into_iter()

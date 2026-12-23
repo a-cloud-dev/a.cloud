@@ -1,5 +1,5 @@
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::iam::plugin::declared_kinds;
+use crate::iam::plugin::{active_kinds, declared_kinds};
 
 const MAX_ACTIONS: usize = 16;
 
@@ -35,6 +35,28 @@ impl Declared {
 }
 
 impl Capabilities {
+    pub(super) async fn declared_by(
+        &self,
+        invocation: &Invocation,
+        owner: &str,
+        kind: &str,
+    ) -> CapabilityResult<Declared> {
+        if owner == invocation.plugin {
+            return self.declared(invocation, kind).await;
+        }
+        active_kinds(&self.db)
+            .await
+            .map_err(|_| CapabilityError::Unavailable)?
+            .into_iter()
+            .find(|found| found.plugin == owner && found.kind == kind)
+            .map(|found| Declared {
+                actions: found.actions,
+            })
+            .ok_or_else(|| {
+                CapabilityError::Invalid("that plugin does not declare this resource kind".into())
+            })
+    }
+
     pub(super) async fn declared(
         &self,
         invocation: &Invocation,
