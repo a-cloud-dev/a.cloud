@@ -173,7 +173,7 @@ export const enAccount = {
   'account.apps.onlyFor': 'Only for {app}',
   'notices.ownPassword': '{app} needs its own password',
   'notices.ownPassword.make': 'Create password',
-  'account.apps.name': 'App name',
+  'account.apps.name': 'Device',
   'account.apps.nameHint': 'For example “Laptop” or “Phone”',
   'account.apps.create': 'Create',
   'account.apps.connected': 'Your app passwords',

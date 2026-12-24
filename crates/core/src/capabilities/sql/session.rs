@@ -24,7 +24,7 @@ pub(super) struct Held {
     pub(super) is_settled: bool,
     pub(super) bounded: Arc<Bounded>,
     pub(super) trips_before: usize,
-    pub(super) _permit: OwnedSemaphorePermit,
+    pub(super) _permits: [OwnedSemaphorePermit; 2],
 }
 
 impl Drop for Held {

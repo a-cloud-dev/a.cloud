@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('app passwords: the secret is shown once and can be revoked', async ({ page }) => {
   await page.goto('/account/apps')
   const name = unique('Laptop')
-  await page.getByLabel('App name').fill(name)
+  await page.getByLabel('Device').fill(name)
   await page.getByRole('button', { name: 'Create' }).click()
   const secret = page.getByRole('textbox', { name: 'Your new app password' })
   await expect(secret).toHaveValue(/\S{10,}/)
@@ -29,7 +29,7 @@ test('a password for one app is made from the notice on the security page', asyn
   await expect(page).toHaveURL(/\/account\/apps\?for=mail/)
   await expect(page.getByRole('button', { name: 'For Mail' })).toBeVisible()
   const name = unique('Phone')
-  await page.getByLabel('App name').fill(name)
+  await page.getByLabel('Device').fill(name)
   await page.getByRole('button', { name: 'Create', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Your new app password' })).toHaveValue(/\S{10,}/)
   await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText('Only for Mail')

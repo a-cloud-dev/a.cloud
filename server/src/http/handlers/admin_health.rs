@@ -38,6 +38,7 @@ pub(crate) async fn show(
     let mut found = health::checks(&cloud, &cloud_config.data_dir).await;
     found.push(binary("renderer", acloud_render::child_program()));
     found.push(binary("extractor", acloud_extract::child_program()));
+    found.push(health::plugin_storage(&cloud).await);
     if let Some(livekit) = calls.livekit() {
         found.push(probes::reachable("livekit", livekit.url).await);
     }

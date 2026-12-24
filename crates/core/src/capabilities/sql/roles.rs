@@ -5,6 +5,7 @@ use crate::capabilities::{CapabilityError, CapabilityResult};
 use crate::secret::{random_token, unix_now};
 
 pub(super) const PLUGIN_LOCK: i32 = 0x6163_7371;
+const NODES: u32 = 8;
 const NAME_LENGTH: usize = 20;
 const PASSWORD_LENGTH: usize = 40;
 
@@ -199,7 +200,7 @@ impl SqlHost {
         let mut statements = vec![format!(
             "CREATE ROLE \"{role}\" LOGIN PASSWORD '{password}' CONNECTION LIMIT {} NOSUPERUSER \
              NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT",
-            limits.connections_per_login
+            limits.connections_per_login.saturating_mul(NODES)
         )];
         statements.push(format!("GRANT USAGE ON SCHEMA \"{schema}\" TO \"{role}\""));
         statements.extend(grant_statements(schema, &role));

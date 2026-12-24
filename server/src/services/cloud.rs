@@ -18,6 +18,8 @@ use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
 
 pub const OWNER_CONNECTION: &str = "owner";
+const SESSION_CONNECTIONS: u32 = 4;
+const IDLE: Duration = Duration::from_secs(60);
 
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
@@ -110,12 +112,15 @@ async fn use_server_login(
 ) -> laravel::Result<()> {
     let databases = app.resolve::<DatabaseManager>().await?;
     let default = databases.default_connection_name();
-    let owner = databases.configuration(&default)?;
+    let mut owner = databases.configuration(&default)?;
+    owner.max_connections = 1;
+    owner.idle_timeout = Some(IDLE.into());
+    let mut server = owner.clone();
+    server.max_connections = SESSION_CONNECTIONS;
     if let Some(url) = cloud.server_database_url() {
-        let mut server = owner.clone();
         server.source = Source::Url(url);
-        databases.add_connection(default, server);
     }
+    databases.add_connection(default, server);
     databases.add_connection(OWNER_CONNECTION, owner);
     Ok(())
 }

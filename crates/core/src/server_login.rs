@@ -7,6 +7,7 @@ const PASSWORD_CONTEXT: &str = "a.cloud 2026-12-23 database password of the serv
 const ROLE_NAME_LENGTH: usize = 20;
 const LOCK: i32 = 0x6163_736c;
 const GRANTS: &str = include_str!("../sql/server_login/grants.sql");
+const CLOSE_TO_PUBLIC: &str = include_str!("../sql/server_login/close_to_public.sql");
 const QUIET: &str = include_str!("../sql/server_login/keep_password_out_of_logs.sql");
 
 #[derive(Clone)]
@@ -81,12 +82,15 @@ impl ServerLogin {
             self.role, self.password
         );
         tx.execute(statement.as_str()).await?;
+        let closed: Vec<String> = sqlx::query_scalar(CLOSE_TO_PUBLIC)
+            .fetch_all(&mut *tx)
+            .await?;
         let grants: Vec<String> = sqlx::query_scalar(GRANTS)
             .bind(&self.role)
             .fetch_all(&mut *tx)
             .await?;
-        for grant in grants {
-            tx.execute(grant.as_str()).await?;
+        for statement in closed.iter().chain(&grants) {
+            tx.execute(statement.as_str()).await?;
         }
         tx.commit().await?;
         Ok(true)

@@ -1,6 +1,7 @@
 mod allow;
 mod backup;
 mod bounded;
+mod connect;
 mod errors;
 mod gate;
 mod lexer;
@@ -41,7 +42,7 @@ pub trait SecretVault: Send + Sync + 'static {
 #[derive(Debug, Clone)]
 pub struct SqlLimits {
     pub connections_per_login: u32,
-    pub max_active: usize,
+    pub max_open: usize,
     pub statement_timeout: Duration,
     pub lock_timeout: Duration,
     pub idle_in_transaction_timeout: Duration,
@@ -60,11 +61,11 @@ impl Default for SqlLimits {
     fn default() -> Self {
         Self {
             connections_per_login: 4,
-            max_active: 32,
+            max_open: 8,
             statement_timeout: Duration::from_secs(10),
             lock_timeout: Duration::from_secs(3),
             idle_in_transaction_timeout: Duration::from_secs(15),
-            idle_timeout: Duration::from_secs(60),
+            idle_timeout: Duration::from_secs(30),
             acquire_timeout: Duration::from_secs(5),
             migration_timeout: Duration::from_secs(120),
             work_memory_kib: 4096,
@@ -84,6 +85,7 @@ struct Inner {
     limits: SqlLimits,
     pools: Mutex<HashMap<(String, String), Login>>,
     active: Arc<Semaphore>,
+    opening: tokio::sync::Mutex<()>,
     sizes: Mutex<HashMap<String, (Instant, i64)>>,
 }
 
@@ -96,6 +98,8 @@ pub struct SqlHost {
 struct Login {
     pool: PgPool,
     bounded: Arc<bounded::Bounded>,
+    turns: Arc<Semaphore>,
+    used: Arc<Mutex<Instant>>,
 }
 
 impl SqlLimits {
@@ -112,7 +116,8 @@ impl SqlHost {
     pub fn new(cloud: &Cloud, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
         Self {
             inner: Arc::new(Inner {
-                active: Arc::new(Semaphore::new(limits.max_active)),
+                active: Arc::new(Semaphore::new(limits.max_open)),
+                opening: tokio::sync::Mutex::default(),
                 db: cloud.db.clone(),
                 owner: cloud.owner.clone(),
                 vault,

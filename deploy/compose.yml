@@ -19,7 +19,7 @@ services:
       APP_KEY: ${APP_KEY:?run deploy/setup.sh first}
       PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
       MAIL_HOSTNAME: ${MAIL_HOSTNAME:-localhost}
-      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-24}
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TRANSFERS_PER_ACCOUNT: ${TRANSFERS_PER_ACCOUNT:-32}
       TRANSFERS_PER_ADDRESS: ${TRANSFERS_PER_ADDRESS:-64}
@@ -58,7 +58,7 @@ services:
       DATA_DIR: /data
       APP_URL: ${APP_URL:?run deploy/setup.sh first}
       APP_KEY: ${APP_KEY:?run deploy/setup.sh first}
-      DB_MAX_CONNECTIONS: ${MAIL_DB_MAX_CONNECTIONS:-12}
+      DB_MAX_CONNECTIONS: ${MAIL_DB_MAX_CONNECTIONS:-8}
       MAIL_HOSTNAME: ${MAIL_HOSTNAME:?set MAIL_HOSTNAME to the name of the mail server}
       MAIL_SMTP_PORT: 2525
       MAIL_SUBMISSION_PORT: 5587

@@ -87,7 +87,7 @@ Migrations of a plugin may create and alter tables and indexes and change rows. 
 
 The server's own login cannot read a table of a plugin, take over a role, create or change tables, or switch off triggers. It protects against a wrong or injected statement, not against somebody who controls the process, because `DATABASE_URL` and `APP_KEY` are in its memory.
 
-If the login in `DATABASE_URL` may not create logins, the server uses it for everything and says so once at the start. Such a login cannot create the store of a plugin either.
+If the login in `DATABASE_URL` is not an administrator of PostgreSQL, the server runs, but plugins cannot store data. The health page says so and what to do: name an administrator login and restart. The start then also closes the functions below to the public.
 
 Not covered:
 
@@ -96,7 +96,7 @@ Not covered:
 - The byte limit on connections was tested over TCP without TLS.
 - Numeric and array parameters are not supported. Results of other types than the listed ones have to be cast.
 - `identity` has no pictures and no language.
-- Without a database superuser migration 1022 cannot remove the public rights on large object, advisory lock, sleep and notify functions. Creating a login then fails.
+- Without a database superuser nobody can remove the public rights on large object, advisory lock, sleep and notify functions, so creating the login of a plugin fails.
 - Password authentication was not tested, the test cluster trusts local connections.
 
 ## Order

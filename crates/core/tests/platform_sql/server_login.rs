@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use acloud_core::health::{Status, plugin_storage};
 use acloud_core::testing::plugin_store::drop_roles;
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::{Cloud, CloudConfig, ServerLogin};
@@ -9,8 +10,8 @@ use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Row};
 const DENIED: &str = "42501";
 const APP_KEY: &str = "a key only of this test";
 
-struct Instance {
-    cloud: Cloud,
+pub(crate) struct Instance {
+    pub(crate) cloud: Cloud,
     database: TestDatabase,
     data: tempfile::TempDir,
 }
@@ -26,7 +27,7 @@ async fn open(url: &str, data: &Path) -> Cloud {
     .unwrap()
 }
 
-async fn instance() -> Instance {
+pub(crate) async fn instance() -> Instance {
     let base = std::env::var("DATABASE_URL").unwrap();
     let database = create_database(&base).await.unwrap();
     let data = tempfile::tempdir().unwrap();
@@ -114,7 +115,7 @@ async fn replicas_with_one_key_share_the_login_and_starting_one_leaves_the_other
 }
 
 #[tokio::test]
-async fn one_plain_login_is_enough_to_start() {
+async fn one_plain_login_starts_and_an_administrator_login_later_lets_plugins_store() {
     let base = std::env::var("DATABASE_URL").unwrap();
     let database = create_database(&base).await.unwrap();
     let role = format!("acl_x_{}", database.url.rsplit('/').next().unwrap());
@@ -133,8 +134,22 @@ async fn one_plain_login_is_enough_to_start() {
     cloud.settings.set("k", "v").await.unwrap();
 
     assert_eq!(cloud.server_database_url(), None);
+    let check = plugin_storage(&cloud).await;
+    assert_eq!(check.status, Status::Error);
+    assert_eq!(check.facts, [("login", role.clone())]);
     cloud.db.close().await;
     cloud.owner.close().await;
+
+    let cloud = open(&database.url, data.path()).await;
+    let check = plugin_storage(&cloud).await;
+    assert_eq!(check.status, Status::Ok);
+    let host = crate::memory::host(&cloud).await;
+    crate::memory::write_note(&host).await;
+    let plugin_roles = crate::memory::roles_of(&cloud.db).await;
+    drop(host);
+    cloud.db.close().await;
+    cloud.owner.close().await;
+    drop_roles(&mut admin, &plugin_roles).await;
     let cleanup = format!("DROP OWNED BY \"{role}\" CASCADE; DROP ROLE \"{role}\"");
     sqlx::raw_sql(&cleanup).execute(&mut admin).await.unwrap();
 }

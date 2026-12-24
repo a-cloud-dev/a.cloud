@@ -10,7 +10,7 @@ use acloud_core::{Cloud, CloudConfig};
 const MIB: u64 = 1024 * 1024;
 const ALLOWED_GROWTH: u64 = 80 * MIB;
 
-struct PlainVault;
+pub(crate) struct PlainVault;
 
 impl SecretVault for PlainVault {
     fn seal(&self, plain: &str) -> Result<String, VaultError> {

@@ -86,10 +86,10 @@ use uploads::Uploads;
 use users::Users;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
-const OWNER_CONNECTIONS: u32 = 4;
-const NO_SERVER_LOGIN: &str = "DATABASE_URL has no right to create logins: \
-    the server uses it for everything, also where a weaker login would do";
-const OWNER_IDLE: Duration = Duration::from_secs(60);
+const OWNER_CONNECTIONS: u32 = 2;
+const NO_SERVER_LOGIN: &str = "the login in DATABASE_URL may not create logins: \
+    plugins cannot store data, see the health page of the administration";
+const IDLE: Duration = Duration::from_secs(60);
 const SESSION_LIMITS: &str = "SELECT set_config('statement_timeout', '30s', false),
     set_config('lock_timeout', '15s', false)";
 
@@ -163,9 +163,7 @@ impl Cloud {
                 None => config.database_url.parse()?,
             })
             .await?;
-        let owner = pool(OWNER_CONNECTIONS)
-            .idle_timeout(OWNER_IDLE)
-            .connect_lazy(&config.database_url)?;
+        let owner = pool(OWNER_CONNECTIONS).connect_lazy(&config.database_url)?;
         let mut cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
         cloud.backups = Backups::new(owner.clone(), cloud.blobs.clone(), config.data.clone());
         cloud.owner = owner;
@@ -234,6 +232,7 @@ fn pool(max_connections: u32) -> PgPoolOptions {
     PgPoolOptions::new()
         .max_connections(max_connections)
         .acquire_timeout(ACQUIRE_TIMEOUT)
+        .idle_timeout(IDLE)
         .after_connect(|connection, _| {
             Box::pin(async move {
                 sqlx::query(SESSION_LIMITS).execute(connection).await?;

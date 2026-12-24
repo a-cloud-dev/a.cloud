@@ -173,7 +173,7 @@ export const deAccount = {
   'account.apps.onlyFor': 'Nur für {app}',
   'notices.ownPassword': '{app} braucht ein eigenes Passwort',
   'notices.ownPassword.make': 'Passwort erstellen',
-  'account.apps.name': 'Name der App',
+  'account.apps.name': 'Gerät',
   'account.apps.nameHint': 'Zum Beispiel „Laptop“ oder „Handy“',
   'account.apps.create': 'Erstellen',
   'account.apps.connected': 'Deine App-Passwörter',

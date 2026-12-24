@@ -1,12 +1,12 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{Executor, PgPool};
+use tokio::sync::Semaphore;
 
 use super::bounded::Bounded;
-use super::session::Held;
-use super::{Login, SqlHost, errors, locked};
+use super::{Login, SqlHost, locked};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
 const SESSION: &str = "SELECT set_config(name, value, false) FROM unnest($1::text[], $2::text[])
@@ -35,27 +35,7 @@ impl SqlHost {
         }
     }
 
-    pub(super) async fn acquire(&self, plugin: &str, tenant: &str) -> CapabilityResult<Held> {
-        let permit = tokio::time::timeout(
-            self.inner.limits.acquire_timeout,
-            self.inner.active.clone().acquire_owned(),
-        )
-        .await
-        .map_err(|_| CapabilityError::Limit("no database connection is free".into()))?
-        .map_err(|_| CapabilityError::Unavailable)?;
-        let login = self.login(plugin, tenant).await?;
-        let trips_before = login.bounded.trips();
-        let connection = login.pool.acquire().await.map_err(errors::map)?;
-        Ok(Held {
-            bounded: login.bounded,
-            trips_before,
-            connection,
-            is_settled: false,
-            _permit: permit,
-        })
-    }
-
-    async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
+    pub(super) async fn login(&self, plugin: &str, tenant: &str) -> CapabilityResult<Login> {
         let schema = self.schema_of(plugin).await?;
         let key = (plugin.to_owned(), tenant.to_owned());
         if let Some(login) = locked(&self.inner.pools).get(&key) {
@@ -69,6 +49,10 @@ impl SqlHost {
         let login = Login {
             pool: self.open_pool(options, schema),
             bounded: Arc::new(bounded),
+            turns: Arc::new(Semaphore::new(
+                self.inner.limits.connections_per_login as usize,
+            )),
+            used: Arc::new(Mutex::new(Instant::now())),
         };
         Ok(locked(&self.inner.pools)
             .entry(key)
