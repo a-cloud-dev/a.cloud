@@ -224,7 +224,7 @@ pub async fn destroy(
             .ok_or_else(|| Failure::invalid("password", "required"))?;
         match cloud
             .users
-            .verify_password(&user.username, password.as_str())
+            .verify_password_of(user.id, password.as_str())
             .await
         {
             Ok(_) => {}

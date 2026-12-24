@@ -10,19 +10,20 @@ pub mod expiry;
 mod filter;
 pub mod import;
 pub mod invitations;
+mod login;
 
 pub use filter::UserFilter;
+pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
+use crate::passwords::hash_password;
 pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
-use crate::passwords::{hash_password, verify_hash};
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
 const ADMIN_SET_LOCK: i64 = -2;
 pub const NO_PASSWORD: &str = "!";
-const DECOY_HASH: &str = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW";
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct User {
@@ -92,13 +93,6 @@ impl std::fmt::Debug for Credentials {
             )
             .finish()
     }
-}
-
-#[derive(sqlx::FromRow)]
-struct Login {
-    #[sqlx(flatten)]
-    user: User,
-    password: String,
 }
 
 #[derive(Clone)]
@@ -179,17 +173,6 @@ impl Users {
                 .fetch_one(&self.db)
                 .await?,
         )
-    }
-
-    pub async fn credentials_for_login(&self, login: &str) -> Result<Option<Credentials>> {
-        Ok(sqlx::query_as(
-            "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
-             ORDER BY lower(username) = lower($1) DESC LIMIT 1",
-        )
-        .bind(login)
-        .fetch_optional(&self.db)
-        .await?)
     }
 
     pub async fn set_password_hash(&self, id: i64, old_hash: &str, new_hash: &str) -> Result<bool> {
@@ -301,26 +284,6 @@ impl Users {
         }
         self.invalidate();
         Ok(())
-    }
-
-    pub async fn verify_password(&self, login: &str, password: &str) -> Result<User> {
-        let found: Option<Login> = sqlx::query_as(
-            "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
-             ORDER BY lower(username) = lower($1) DESC LIMIT 1",
-        )
-        .bind(login)
-        .fetch_optional(&self.db)
-        .await?;
-        let hash = found
-            .as_ref()
-            .map_or_else(|| DECOY_HASH.to_owned(), |login| login.password.clone());
-        let is_valid = verify_hash(password.to_owned(), hash).await?;
-
-        found
-            .filter(|_| is_valid)
-            .map(|login| login.user)
-            .ok_or(Error::Unauthorized)
     }
 }
 

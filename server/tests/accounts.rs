@@ -1,5 +1,6 @@
 use crate::support;
 use acloud_core::Cloud;
+use acloud_core::users::UserUpdate;
 use laravel::testing::prelude::*;
 
 #[laravel::test(app = support::app)]
@@ -244,4 +245,36 @@ async fn passwords_change_only_with_the_current_password_and_keep_the_session(ap
         .with_cookies_from(&login)
         .await
         .assert_redirect_to("/login");
+}
+
+#[laravel::test(app = support::app)]
+async fn an_address_signs_its_owner_in_even_if_somebody_is_called_like_it(app: Application) {
+    const ADDRESS: &str = "ben@example.org";
+    const EVES: &str = "another long password";
+    support::member(&app, "root", true).await;
+    let eve = support::member(&app, ADDRESS, false).await;
+    let ben = support::member(&app, "ben", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    let update = UserUpdate {
+        display_name: "Ben".to_owned(),
+        email: Some(ADDRESS.to_owned()),
+        is_admin: false,
+        is_disabled: false,
+        quota_bytes: None,
+    };
+    cloud.users.update(ben.user.id, &update).await.expect("ben");
+    let changed = cloud.users.set_password(eve.user.id, EVES.to_owned()).await;
+    changed.expect("eve");
+
+    app.post("/login")
+        .from("/login")
+        .form([("login", ADDRESS), ("password", EVES)])
+        .await
+        .assert_invalid(&["login"])
+        .assert_guest();
+    app.post("/login")
+        .form([("login", ADDRESS), ("password", support::PASSWORD)])
+        .await
+        .assert_redirect_to("/files")
+        .assert_authenticated_as(&ben);
 }

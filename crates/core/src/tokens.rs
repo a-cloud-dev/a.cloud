@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use crate::attempts::{Attempts, address_key};
 use crate::identity::second_factor_applies;
 use crate::secret::{digest, random_token, unix_now};
-use crate::users::{User, Users};
+use crate::users::{User, Users, person_named};
 use crate::{Error, Result};
 
 mod app_only;
@@ -298,12 +298,13 @@ impl Tokens {
         if secret.len() != TOKEN_LENGTH {
             return Ok(None);
         }
-        Ok(sqlx::query_as(
+        Ok(sqlx::query_as(concat!(
             "UPDATE app_tokens SET last_used_at = $3, last_ip = $4 FROM users
              WHERE token_hash = $1 AND users.id = user_id AND NOT is_disabled
-               AND (lower(username) = lower($2) OR (email_confirmed AND lower(email) = lower($2)))
-             RETURNING users.*",
-        )
+               AND users.id = ",
+            person_named!("$2"),
+            " RETURNING users.*",
+        ))
         .bind(digest(secret).as_slice())
         .bind(login)
         .bind(unix_now())

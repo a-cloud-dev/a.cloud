@@ -41,10 +41,10 @@ impl Matrix {
         match self
             .cloud
             .users
-            .verify_password(&session.username, password)
+            .verify_password_of(session.user_id, password)
             .await
         {
-            Ok(user) if user.id == session.user_id => Ok(()),
+            Ok(_) => Ok(()),
             _ => {
                 self.limits.fail(Bucket::Login, &key);
                 Err(challenge()
