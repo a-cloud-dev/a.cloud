@@ -2,7 +2,7 @@ import * as Y from 'yjs'
 import { later } from '../../timers'
 import { epochIn, epochOf, startOf } from './epoch'
 import { holdPlace, markUnsent, releasePlace, wordsLeftAt, type Leaver } from './leaving'
-import { Outbox, RETRY_MS } from './outbox'
+import { Outbox, pause, RETRY_MS } from './outbox'
 import type { CollabJoin, CollabMember, CollabMessage, CollabRoom } from './room'
 import { rankOf, writesAlone } from './roster'
 import { fromText, inPieces, Pieces, toText } from './wire'
@@ -28,8 +28,6 @@ export type CollabOptions = {
 }
 
 type Joined = Extract<CollabMessage, { t: 'joined' }>
-
-const pause = (ms: number) => new Promise<void>((resolve) => void later(resolve, ms))
 
 export class CollabSession implements Leaver {
   doc = new Y.Doc()
@@ -105,6 +103,11 @@ export class CollabSession implements Leaver {
     return true
   }
 
+  vouch(): void {
+    this.doc.getMap('meta').set('read', this.options.newName())
+    void this.flush()
+  }
+
   hurry(): void {
     const update = this.outbox.pending()
     if (!update || !this.room || !this.state.canWrite) return
@@ -122,10 +125,10 @@ export class CollabSession implements Leaver {
   }
 
   private async leave(): Promise<void> {
-    const until = Date.now() + LEAVE_MS
-    while (!this.outbox.isEmpty && this.room && this.state.canWrite && Date.now() < until) {
+    const start = Date.now()
+    while (this.state.isReady && !this.isSettled() && this.room && this.state.canWrite && Date.now() - start < (this.outbox.isEmpty ? FLUSH_MS : LEAVE_MS)) {
       await this.outbox.flush()
-      if (!this.outbox.isEmpty) await pause(RETRY_MS)
+      if (!this.isSettled()) await pause(this.outbox.isEmpty ? STEP_MS : RETRY_MS)
     }
     if (writesAlone(this.state.members, this.state.self) && !this.isHandedOver && this.state.canWrite && this.isSettled()) await this.store().catch(() => undefined)
     if (this.applied > this.told && this.state.isReady) this.tell()
@@ -140,8 +143,7 @@ export class CollabSession implements Leaver {
 
   private compare(): void {
     if (!this.state.isReady || !this.state.canWrite) return
-    const left = wordsLeftAt(this.options.place, epochOf(this.doc))
-    if (left) Y.applyUpdate(this.doc, left)
+    wordsLeftAt(this.options.place, epochOf(this.doc)).forEach((left) => Y.applyUpdate(this.doc, left))
     this.options.caughtUp()
   }
 

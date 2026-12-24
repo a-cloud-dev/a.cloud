@@ -74,7 +74,7 @@ export function createLiveText(sources: LiveSources) {
     cancel()
     cancel = later(() => {
       toCompare = false
-      if (editor && withoutNames(written(valueNow())) !== withoutNames(told ?? written(valueOfApp()))) tell()
+      if (editor && withoutNames(written(valueNow())) !== withoutNames(told ?? written(valueOfApp()))) collab.vouch()
     }, 0)
   }
   const collab = new CollabSession({

@@ -6,6 +6,8 @@ import { inPieces } from './wire'
 const GATHER_MS = 40
 export const RETRY_MS = 1500
 
+export const pause = (ms: number) => new Promise<void>((resolve) => void later(resolve, ms))
+
 type Batch = { name: string; op: string }
 
 export type OutboxHost = {

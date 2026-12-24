@@ -195,3 +195,16 @@ describe('the app behind the text', () => {
     writer.stop()
   })
 })
+
+test('somebody who leaves before the echo of the last letter still stores the text', async () => {
+  const room = new TestRoom()
+  room.echoMs = 300
+  const session = openRoom(room, 'ada')
+  await later()
+  type(session, ' last words')
+  session.stop()
+  await later()
+
+  expect(room.seats).toHaveLength(0)
+  expect(room.snapshotAt).toBe(room.version)
+})

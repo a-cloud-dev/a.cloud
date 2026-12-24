@@ -9,6 +9,7 @@ export class TestRoom {
   version = 0
   snapshotAt = 0
   snapshotData: string | null = null
+  snapshotBy = ''
   ops: CollabOp[] = []
   seats: Seat[] = []
   saves: string[] = []
@@ -49,6 +50,7 @@ export class TestRoom {
           if (version <= this.snapshotAt) return false
           this.snapshotAt = version
           this.snapshotData = data
+          this.snapshotBy = id
           return true
         },
         leave: () => {

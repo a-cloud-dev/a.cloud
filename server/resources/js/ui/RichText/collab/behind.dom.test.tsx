@@ -84,6 +84,21 @@ test('an app that missed the last words hears them once after joining', async ()
   expect(after.told).toEqual([])
 })
 
+test('the one through whom the app hears of last words has stored them', async () => {
+  const room = new TestRoom()
+  const first = await enter(room, RICH)
+  first.type('last words')
+  first.live.stop()
+  await wait()
+  const before = room.snapshotBy
+
+  const next = await enter(room, RICH)
+
+  expect(next.told).toHaveLength(1)
+  expect(room.snapshotBy).not.toBe(before)
+  expect(room.snapshotAt).toBe(room.version)
+})
+
 test('somebody who may only read tells the app nothing', async () => {
   const room = new TestRoom()
   const first = await enter(room, RICH)

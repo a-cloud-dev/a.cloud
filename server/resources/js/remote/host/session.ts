@@ -156,7 +156,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     calls = recent
     const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
     running += 1
-    void callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } }).then(({ value, errors }) => {
+    void editors.wordsFirst(plugin.id, message.method).then(() => callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } })).then(({ value, errors }) => {
       post({ t: 'visited', i: message.i, id: message.id, errors, value })
       answeredBy(errors)
     })
@@ -251,6 +251,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       moves.drop()
       const tree = keptTree(state.tree)
       surfaces.clear((node) => tree.nodes.has(node))
+      editors.turn((node) => tree.nodes.has(node))
       set({ tree, failure: null })
       if (ready) mountRealm()
       else boot()
@@ -282,11 +283,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 }
 
-export { fileAddress }
-
 export type Session = ReturnType<typeof createSession>
 
-export type { Load }
+export { fileAddress, type Load }
 
 const sessions = new Map<string, Session>()
 

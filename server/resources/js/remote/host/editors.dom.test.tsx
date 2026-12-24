@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import type { HostMessage, WireNode } from '@a-cloud/ui/protocol'
 import { later } from '@/ui/timers'
+import { holdPlace, releasePlace } from '@/ui/RichText/collab/leaving'
+import { createEditors } from './editors.ts'
 import { createSession, type Load } from './session.ts'
 
 const plugin = { id: 'notes', name: 'Notes', icon: 'note' as const, nav: [], bundle: '/apps/notes/bundle/x.js', digest: 'x' }
@@ -51,4 +53,38 @@ test('a letter the app has not answered yet counts as unsaved', async () => {
 
   say({ t: 'commit', i: 1, nodes, roots: [1], ack: letter })
   expect(session.typing()).toBe(false)
+})
+
+test('what an app writes after an editor left waits for its last words, and nothing else does', async () => {
+  const leaver = { hurry: () => undefined, handOver: () => null }
+  const done: string[] = []
+  const editors = createEditors()
+  const { wordsFirst } = editors
+  const detach = editors.attach(2, async () => ({ stored: true, value: null }))
+  editors.turn(() => false)
+
+  const writing = wordsFirst('notes', 'post').then(() => done.push('written'))
+  await wordsFirst('notes', 'get').then(() => done.push('read'))
+  holdPlace('notes/draft/1', leaver)
+  detach()
+  await wordsFirst('files', 'post').then(() => done.push('other app'))
+  expect(done).toEqual(['read', 'other app'])
+
+  const shortly = { ...leaver }
+  holdPlace('notes/draft/1', shortly)
+  releasePlace('notes/draft/1', shortly)
+  await wordsFirst('files', 'post')
+  expect(done).toHaveLength(2)
+
+  releasePlace('notes/draft/1', leaver)
+  await writing
+  expect(done).toEqual(['read', 'other app', 'written'])
+})
+
+test('an editor in a window that stays holds up nothing', async () => {
+  const editors = createEditors()
+  editors.attach(2, async () => ({ stored: true, value: null }))
+  editors.turn((node) => node === 2)
+
+  await expect(editors.wordsFirst('notes', 'post')).resolves.toBeUndefined()
 })
