@@ -1,4 +1,5 @@
 use crate::acloud::platform::{mail_submission, types};
+use crate::failed;
 
 fn draft(identity: &str, to: &str, subject: &str) -> mail_submission::Draft {
     mail_submission::Draft {
