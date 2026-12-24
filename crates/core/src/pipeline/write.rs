@@ -1,3 +1,4 @@
+use crate::client_body::read_failure;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -177,7 +178,7 @@ where
     let mut size = 0_i64;
     let mut is_warm = false;
     while let Some(chunk) = chunks.next().await {
-        let chunk = chunk.map_err(std::io::Error::other)?;
+        let chunk = chunk.map_err(|error| read_failure(error.into()))?;
         size = size.saturating_add(i64::try_from(chunk.len()).unwrap_or(i64::MAX));
         if limit.is_some_and(|limit| size > limit) {
             return Err(Error::QuotaExceeded);

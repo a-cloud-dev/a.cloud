@@ -58,18 +58,18 @@ impl Capabilities {
                 kind: ActorKind::Service,
             }),
             Principal::User(user) => {
-                let found: Option<(String, String)> = sqlx::query_as(
-                    "SELECT display_name, time_zone FROM users
+                let found: Option<(String, String, String)> = sqlx::query_as(
+                    "SELECT display_name, time_zone, language FROM users
                      WHERE id = $1 AND NOT is_disabled",
                 )
                 .bind(user)
                 .fetch_optional(&self.db)
                 .await?;
-                let (display_name, time_zone) = found.ok_or(CapabilityError::Denied)?;
+                let (display_name, time_zone, language) = found.ok_or(CapabilityError::Denied)?;
                 Ok(Actor {
                     id: user.to_string(),
                     display_name,
-                    language: None,
+                    language: Some(language).filter(|code| !code.is_empty()),
                     time_zone: Some(time_zone).filter(|zone| !zone.is_empty()),
                     kind: ActorKind::User,
                 })

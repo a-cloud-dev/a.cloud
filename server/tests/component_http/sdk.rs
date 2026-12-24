@@ -121,7 +121,10 @@ async fn a_plugin_built_with_the_sdk_runs_on_the_platform() {
 
 async fn bell(world: &World) -> Vec<String> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let listed = cloud.notifications.list(world.admin.user.id, 20).await;
+    let listed = cloud
+        .notifications
+        .list(world.admin.user.id, 20, None)
+        .await;
     listed
         .expect("the bell")
         .into_iter()

@@ -1,3 +1,4 @@
+use acloud_core::{Error as CoreError, client_body};
 use std::collections::HashSet;
 
 use acloud_core::Cloud;
@@ -58,11 +59,11 @@ pub(crate) async fn upload(
     let media = media_type(&headers)?;
     let name = file_name(&named.name)?;
     let mut upload = flight.start_upload(name, &media).map_err(refused)?;
-    let mut chunks = body.into_data_stream();
+    let mut chunks = client_body(body.into_data_stream());
     while let Some(chunk) = chunks
         .try_next()
         .await
-        .map_err(|_| Failure::from(laravel::abort(400)))?
+        .map_err(|broken| Failure::from(CoreError::from(broken)))?
     {
         upload.write(&chunk).await.map_err(refused)?;
     }

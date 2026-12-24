@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 
 use acloud_core::Cloud;
+use acloud_core::capabilities::{Capabilities, Invocation, Principal};
 use acloud_core::notifications::NewNotification;
 use laravel::testing::prelude::*;
 
@@ -155,7 +156,7 @@ async fn switched_off_apps_stay_out_of_the_notification_feed(app: Application) {
         )
         .await
         .expect("push");
-    let before = app::support::notification_feed::feed(&cloud, mia.user.id)
+    let before = app::support::notification_feed::feed(&cloud, mia.user.id, "en")
         .await
         .expect("feed");
     assert!(before.items.iter().any(|item| item.app == "calendar"));
@@ -165,7 +166,7 @@ async fn switched_off_apps_stay_out_of_the_notification_feed(app: Application) {
         .json(json!({"app": "calendar", "enabled": false}))
         .await
         .assert_redirect();
-    let after = app::support::notification_feed::feed(&cloud, mia.user.id)
+    let after = app::support::notification_feed::feed(&cloud, mia.user.id, "en")
         .await
         .expect("feed");
     assert!(after.items.iter().all(|item| item.app != "calendar"));
@@ -233,4 +234,39 @@ async fn deleting_your_account_needs_the_password_keeps_the_data_for_the_grace_p
             .await
             .is_err()
     );
+}
+
+async fn language_of(cloud: &Cloud, user: i64) -> Option<String> {
+    let invocation = Invocation {
+        scope: "default".to_owned(),
+        generation: 1,
+        tenant: "default".to_owned(),
+        plugin: "probe".to_owned(),
+        digest: "0".repeat(64),
+        principal: Principal::User(user),
+    };
+    let actor = Capabilities::new(cloud.db.clone()).actor(&invocation).await;
+    actor.expect("the actor").language
+}
+
+#[laravel::test(app = support::app)]
+async fn the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them(app: Application) {
+    let mia = support::member(&app, "mia", false).await;
+    let cloud = app.resolve::<Cloud>().await;
+    for (cookie, accepted, kept) in [
+        (None, None, None),
+        (None, Some("de-CH,de;q=0.9"), Some("de")),
+        (Some("acloud.locale=en"), Some("de-DE"), Some("en")),
+        (Some("a=1; acloud.locale=de"), Some("en-US"), Some("de")),
+        (None, None, Some("de")),
+    ] {
+        let mut request = app.get("/files").acting_as(&mia);
+        for (name, value) in [("cookie", cookie), ("accept-language", accepted)] {
+            if let Some(value) = value {
+                request = request.header(name, value);
+            }
+        }
+        request.await.assert_ok();
+        assert_eq!(language_of(&cloud, mia.user.id).await.as_deref(), kept);
+    }
 }

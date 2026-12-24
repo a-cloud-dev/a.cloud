@@ -53,7 +53,15 @@ async fn pushed_notifications_belong_to_one_person_and_are_read_by_id_or_app(db:
         .unwrap();
 
     assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 3);
-    assert_eq!(w.cloud.notifications.list(ben, 10).await.unwrap().len(), 1);
+    assert_eq!(
+        w.cloud
+            .notifications
+            .list(ben, 10, None)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
     w.cloud
         .notifications

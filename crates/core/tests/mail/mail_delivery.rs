@@ -256,7 +256,7 @@ async fn a_message_in_the_inbox_notifies_only_its_recipient(db: PgPool) {
     let bob = user(&w, "bob").await;
     w.cloud.mail.deliver(&[ann], simple("hello")).await.unwrap();
 
-    let seen = w.cloud.notifications.list(ann, 10).await.unwrap();
+    let seen = w.cloud.notifications.list(ann, 10, None).await.unwrap();
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].app, "mail");
     assert_eq!(seen[0].kind, "received");
@@ -271,7 +271,7 @@ async fn a_message_in_the_inbox_notifies_only_its_recipient(db: PgPool) {
     assert!(
         w.cloud
             .notifications
-            .list(bob, 10)
+            .list(bob, 10, None)
             .await
             .unwrap()
             .is_empty()
@@ -294,7 +294,7 @@ async fn a_message_filed_elsewhere_does_not_notify(db: PgPool) {
     assert!(
         w.cloud
             .notifications
-            .list(ann, 10)
+            .list(ann, 10, None)
             .await
             .unwrap()
             .is_empty()

@@ -30,7 +30,7 @@ const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND cre
 
 const MAX_NAME: usize = 255;
 const MAX_MEDIA_TYPE: usize = 127;
-const MAX_BLOB: u64 = 256 * 1024 * 1024;
+pub const MAX_UPLOAD_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_KEPT: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_UNKEPT_PER_CALL: u64 = 512 * 1024 * 1024;
 const MAX_READ: u32 = 1024 * 1024;
@@ -115,7 +115,7 @@ impl BlobUpload {
 
     pub async fn write(&mut self, chunk: &[u8]) -> CapabilityResult<()> {
         let size = self.size.saturating_add(chunk.len() as u64);
-        if size > MAX_BLOB {
+        if size > MAX_UPLOAD_BYTES {
             return Err(CapabilityError::Limit("a blob is 256 MiB at most".into()));
         }
         self.file.write_all(chunk).await.map_err(broken)?;

@@ -89,7 +89,7 @@ Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`
 - `read` without a `thread` is the main timeline: messages and room changes, without thread answers, edits and reactions. Those are folded into their event (`content` is the newest edit, `replies`, `reactions`).
 - `content` is the Matrix event content as JSON. `formatted_body` in it is untrusted HTML: show `body`.
 - `find` looks at the newest 20000 events first and searches everything only when that does not fill the page. `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
-- Files: a message with `file` content takes a blob of at most 20 MiB, `open-media` returns a blob for the `mxc` address of an event the person can see.
+- Files: a message with `file` content takes a blob as large as any upload (256 MiB), `open-media` returns a blob for the `mxc` address of an event the person can see.
 - The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
 - Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.
 

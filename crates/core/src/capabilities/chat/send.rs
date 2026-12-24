@@ -13,7 +13,7 @@ const MOST_TEXT: usize = 32 * 1024;
 const MOST_KEY: usize = 64;
 const MOST_MENTIONS: usize = 50;
 const MOST_REACTION: usize = 64;
-const MOST_FILE: i64 = 20 * 1024 * 1024;
+const MOST_FILE: i64 = crate::capabilities::MAX_UPLOAD_BYTES.cast_signed();
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChatContent {

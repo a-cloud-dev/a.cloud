@@ -110,3 +110,6 @@ name = "stall"
 
 [[test]]
 name = "suite"
+
+[[test]]
+name = "stalled_upload"

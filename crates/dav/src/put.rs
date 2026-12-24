@@ -1,3 +1,4 @@
+use acloud_core::client_body;
 use acloud_core::files::{Put, Written};
 use axum::body::Body;
 use axum::http::StatusCode;
@@ -121,7 +122,7 @@ async fn store_and_put(
     let (stored, digest) = files
         .blobs()
         .store_tapped(
-            body.into_data_stream(),
+            client_body(body.into_data_stream()),
             limit,
             Digest::from_headers(headers),
         )

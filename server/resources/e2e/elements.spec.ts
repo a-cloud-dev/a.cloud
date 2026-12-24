@@ -2,7 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, firefox, test, type Locator, type Page } from '@playwright/test'
 import { GALLERY as BASE, startGallery, stopGallery } from './support/gallery'
 
 const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
@@ -118,3 +118,57 @@ test('select boxes and calendar bars can be hit across 24 px', async ({ page }) 
   await open(page, 'calendar', 1440)
   for (const title of ['Dry dock', 'Inspection', 'Call']) expect(await reaches(page.locator(`[data-occ][title^="${title}"]`))).toBe(true)
 })
+
+async function coveredPoints(page: Page) {
+  return page.locator('[data-slot="notice"]').evaluate((card) => {
+    const { x, y, width, height } = card.getBoundingClientRect()
+    const steps = [0.05, 0.25, 0.5, 0.75, 0.95]
+    return steps.flatMap((across) => steps.map((down) => document.elementFromPoint(x + width * across, y + height * down))).filter((found) => !card.contains(found)).length
+  })
+}
+
+async function uncovered(page: Page) {
+  for (const width of WIDTHS)
+    for (const name of ['calendar', 'table', 'timeline']) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(`${BASE}/elements.html?case=called-${name}`)
+      await expect(page.locator(DRAWN[name] ?? 'main').first()).toBeVisible()
+      expect(await coveredPoints(page), `${name} at ${width} px`).toBe(0)
+      await page.screenshot({ path: resolve(SHOTS, `called-${name}-${width}.png`) })
+    }
+}
+
+test('a card lies above the heads of a page in Chromium', async ({ page }) => {
+  await uncovered(page)
+})
+
+test('a card lies above the heads of a page in Firefox', async () => {
+  test.slow()
+  const browser = await firefox.launch({ executablePath: process.env.E2E_FIREFOX ?? firefox.executablePath(), channel: undefined, args: [] })
+  try {
+    await uncovered(await browser.newPage())
+  } finally {
+    await browser.close()
+  }
+})
+
+const news = (id: number, title: string) => ({ id: `suite-${id}`, app: 'notes', kind: 'shared', title, href: '/home', details: {}, at: id, read: false })
+
+const arrive = (page: Page, items: object[]) => page.evaluate(`window.arrive(${JSON.stringify(items)})`)
+
+for (const width of WIDTHS)
+  test(`a new notification shows as a card at ${width} px, in one of two tabs`, async ({ context, page }) => {
+    const other = await context.newPage()
+    for (const tab of [other, page]) {
+      await tab.setViewportSize({ width, height: 700 })
+      await tab.goto('/arrivals.html')
+      await expect(tab.getByRole('heading', { name: 'Harbour plan' })).toBeVisible()
+    }
+    const items = [news(1, 'Mira Holt shared "Quay repairs" with you')]
+    await arrive(page, items)
+    await expect(page.locator('[data-slot="notice"]')).toContainText('Quay repairs')
+    await arrive(other, items)
+    await page.waitForTimeout(300)
+    await expect(other.locator('[data-slot="notice"]')).toHaveCount(0)
+    await page.screenshot({ path: resolve(SHOTS, `arrived-${width}.png`) })
+  })

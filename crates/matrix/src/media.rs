@@ -1,4 +1,4 @@
-use acloud_core::chat::Media;
+use acloud_core::{chat::Media, client_body};
 use axum::Json;
 use axum::body::Body;
 use axum::extract::{Path, Query, Request, State};
@@ -14,7 +14,7 @@ use crate::extract::Session;
 use crate::limits::Bucket;
 use crate::state::Matrix;
 
-pub const UPLOAD_LIMIT: i64 = 100 * 1024 * 1024;
+pub const UPLOAD_LIMIT: i64 = acloud_core::capabilities::MAX_UPLOAD_BYTES.cast_signed();
 pub const QUOTA_PER_USER: i64 = 2 * 1024 * 1024 * 1024;
 const INLINE_TYPES: [&str; 12] = [
     "image/png",
@@ -220,7 +220,7 @@ pub async fn upload(
             session.user_id,
             &content_type,
             query.filename.as_deref(),
-            request.into_body().into_data_stream(),
+            client_body(request.into_body().into_data_stream()),
         )
         .await?;
     let server = matrix.server_name().await?;

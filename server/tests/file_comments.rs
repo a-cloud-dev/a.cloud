@@ -82,7 +82,7 @@ async fn the_notification_names_the_app_and_the_kind(app: Application) {
     let cloud = app.resolve::<Cloud>().await;
     let told = cloud
         .notifications
-        .list(alice.user.id, 10)
+        .list(alice.user.id, 10, None)
         .await
         .expect("list");
     assert_eq!(
@@ -95,7 +95,7 @@ async fn told_count(app: &Application, user: i64) -> usize {
     let cloud = app.resolve::<Cloud>().await;
     cloud
         .notifications
-        .list(user, 10)
+        .list(user, 10, None)
         .await
         .expect("list")
         .len()

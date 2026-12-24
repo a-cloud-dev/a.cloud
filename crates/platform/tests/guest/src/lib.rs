@@ -337,6 +337,9 @@ fn other(step: &[&str]) -> Result<String, String> {
         ["whoami"] => identity::current()
             .map(|actor| format!("{}|{}", actor.id, actor.display_name))
             .map_err(errors!(identity)),
+        ["language"] => identity::current()
+            .map(|actor| actor.language.unwrap_or_default())
+            .map_err(errors!(identity)),
         ["lookup", ids @ ..] => {
             let ids: Vec<String> = ids.iter().map(|id| (*id).to_owned()).collect();
             identity::lookup(&ids)

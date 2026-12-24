@@ -1,4 +1,5 @@
 use acloud_core::Error;
+use acloud_core::client_body;
 use acloud_core::files::Put;
 use axum::body::Body;
 use axum::http::StatusCode;
@@ -109,7 +110,7 @@ pub(crate) async fn put(call: Call, body: Body) -> Result<Response, DavError> {
     if let Err(error) = check_declared_size(limit, call.headers()) {
         return Err(refuse(body, error).await);
     }
-    let stream = body.into_data_stream();
+    let stream = client_body(body.into_data_stream());
     call.cloud()
         .uploads
         .put_chunk(call.user_id(), id, chunk, stream, limit)

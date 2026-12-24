@@ -69,7 +69,11 @@ fn filled(text: &str, arguments: &BTreeMap<String, String>) -> String {
 }
 
 impl Capabilities {
-    async fn text_of(&self, invocation: &Invocation, kind: &str) -> CapabilityResult<String> {
+    async fn texts_of(
+        &self,
+        invocation: &Invocation,
+        kind: &str,
+    ) -> CapabilityResult<BTreeMap<String, String>> {
         let texts: Option<Option<Value>> = sqlx::query_scalar(TEXTS)
             .bind(&invocation.scope)
             .bind(invocation.generation)
@@ -78,12 +82,10 @@ impl Capabilities {
             .bind(kind)
             .fetch_optional(&self.db)
             .await?;
-        let texts = texts.flatten().unwrap_or(Value::Null);
         texts
-            .get("en")
-            .or_else(|| texts.as_object().and_then(|all| all.values().next()))
-            .and_then(Value::as_str)
-            .map(str::to_owned)
+            .flatten()
+            .and_then(|texts| serde_json::from_value(texts).ok())
+            .filter(|texts: &BTreeMap<String, String>| !texts.is_empty())
             .ok_or_else(|| invalid("the manifest does not declare this notification"))
     }
 
@@ -144,14 +146,18 @@ impl Capabilities {
             return Err(CapabilityError::Limit("the arguments are too long".into()));
         }
         let href = app_path(&invocation.plugin, &notice.path)?;
-        let title = filled(
-            &self.text_of(invocation, &notice.kind).await?,
-            &notice.arguments,
-        );
+        let titles: BTreeMap<String, String> = self
+            .texts_of(invocation, &notice.kind)
+            .await?
+            .into_iter()
+            .map(|(language, text)| (language, filled(&text, &notice.arguments)))
+            .collect();
+        let title = titles.get("en").or_else(|| titles.values().next());
         let people = self.audience(invocation, &notice.about, recipients).await?;
         let count = u32::try_from(people.len()).unwrap_or(u32::MAX);
         let payload = json!({
-            "recipients": people, "kind": notice.kind, "title": title, "href": href,
+            "recipients": people, "kind": notice.kind, "title": title, "titles": titles,
+            "href": href,
             "details": notice.arguments, "about": subjects(&notice.about),
         });
         let effect = Effect::new("notify", "notify", notice.key.clone(), payload);
