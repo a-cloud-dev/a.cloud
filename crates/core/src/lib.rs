@@ -30,6 +30,7 @@ pub mod notifications;
 mod passwords;
 mod pipeline;
 pub mod plugins;
+mod pools;
 pub mod transfers;
 pub use pipeline::{BlobStream, Tap};
 pub mod profile;
@@ -53,7 +54,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
@@ -142,7 +142,7 @@ impl Cloud {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
         sqlx::migrate!().run(&mut migrating).await?;
         migrating.close().await?;
-        let db = PgPoolOptions::new()
+        let db = pools::options()
             .max_connections(config.max_connections)
             .acquire_timeout(ACQUIRE_TIMEOUT)
             .after_connect(|connection, _| {

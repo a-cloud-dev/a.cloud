@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::postgres::PgConnectOptions;
 use sqlx::{Executor, PgPool};
 
 use super::bounded::Bounded;
@@ -106,7 +106,7 @@ impl SqlHost {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
             .unzip();
-        PgPoolOptions::new()
+        crate::pools::options()
             .max_connections(limits.connections_per_login)
             .min_connections(0)
             .idle_timeout(limits.idle_timeout)
