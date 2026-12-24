@@ -5,6 +5,7 @@ mod listing;
 mod members;
 mod others;
 mod ownership;
+mod people;
 mod recovery;
 mod rooms;
 mod standing;
@@ -22,6 +23,7 @@ use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 pub use guards::{RoomGuard, RoomRight};
 pub use listing::{Accessible, AccessiblePage, MAX_PAGE};
 pub use others::Watcher;
+pub use people::{MAX_PEOPLE, PeopleAsked, PeoplePage, PersonActions};
 pub use rooms::RoomRights;
 pub(super) use visible::Audience;
 

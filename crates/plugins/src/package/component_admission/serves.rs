@@ -122,6 +122,7 @@ mod tests {
             path: path.to_owned(),
             name: [("en".to_owned(), "Calendar sync".to_owned())].into(),
             redirect: None,
+            post: false,
         }
     }
 

@@ -1,4 +1,5 @@
-SELECT m.plugin_id, c.value AS claim, s.value ->> 'redirect' AS redirect
+SELECT m.plugin_id, c.value AS claim, s.value ->> 'redirect' AS redirect,
+    coalesce((s.value ->> 'post')::boolean, false) AS post
 FROM plugin_component_scopes sc
 JOIN plugin_component_live_members m ON (m.scope, m.generation) = (sc.scope, sc.active_generation)
 CROSS JOIN LATERAL jsonb_array_elements(coalesce(m.manifest_json -> 'serves', '[]'::jsonb)) AS s

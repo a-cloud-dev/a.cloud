@@ -1330,6 +1330,9 @@ tests = [
   "crates/platform/tests/suite/lists.rs::a_list_holds_exactly_what_a_check_allows",
   "crates/platform/tests/suite/lists.rs::a_question_about_others_answers_like_their_own_check",
   "crates/platform/tests/suite/lists.rs::a_plugin_lists_and_asks_and_a_stranger_learns_nothing",
+  "crates/platform/tests/suite/people.rs::the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it",
+  "crates/platform/tests/suite/people.rs::a_thing_for_everyone_names_every_enabled_person_and_an_unknown_one_nobody",
+  "crates/platform/tests/suite/people.rs::a_plugin_asks_for_the_people_through_its_interface",
 ]
 [feature.ui]
 route = "/admin/store"

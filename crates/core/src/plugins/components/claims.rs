@@ -16,6 +16,7 @@ pub struct ServedPath {
     pub plugin: String,
     pub claim: String,
     pub redirect: Option<String>,
+    pub post: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, sqlx::FromRow)]

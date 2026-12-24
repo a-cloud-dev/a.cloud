@@ -1,6 +1,6 @@
 use acloud_core::capabilities::{
-    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member, Resource,
-    ResourceShare, SettingValue,
+    AccessiblePage, ActorKind, Capabilities, Grantee, Invocation, Level, LogLine, Member,
+    PeopleAsked, PeoplePage, Resource, ResourceShare, SettingValue,
 };
 use acloud_runtime::{Fault, Val};
 
@@ -100,7 +100,9 @@ pub(crate) async fn authorization(
         "register" | "register-shared" | "transfer" | "unregister" => {
             ownership(capabilities, invocation, function, args).await
         }
-        "accessible" | "allowed" => listing(capabilities, invocation, function, args).await,
+        "accessible" | "allowed" | "people" => {
+            listing(capabilities, invocation, function, args).await
+        }
         _ => sharing(capabilities, invocation, function, args).await,
     }
 }
@@ -214,6 +216,23 @@ fn resource_page(page: AccessiblePage) -> Val {
     ])
 }
 
+fn people_page(page: PeoplePage) -> Val {
+    let people = page
+        .people
+        .into_iter()
+        .map(|found| {
+            record(vec![
+                ("person", string(found.person)),
+                ("actions", strings(&found.actions)),
+            ])
+        })
+        .collect();
+    record(vec![
+        ("people", Val::List(people)),
+        ("next", optional(page.next.map(string))),
+    ])
+}
+
 async fn listing(
     capabilities: &Capabilities,
     invocation: &Invocation,
@@ -229,6 +248,17 @@ async fn listing(
                 .await
                 .map_err(fault)?;
             Ok(Some(resource_page(page)))
+        }
+        ("people", [kind, id, action, after, Val::U32(limit)]) => {
+            let asked = PeopleAsked {
+                kind: text(kind)?,
+                id: text(id)?,
+                action: optional_text(action)?,
+                after: optional_text(after)?,
+                limit: usize::try_from(*limit).map_err(|_| malformed())?,
+            };
+            let page = capabilities.people_of(invocation, asked).await;
+            Ok(Some(people_page(page.map_err(fault)?)))
         }
         ("allowed", [kind, id, action, people]) => {
             let (kind, id, action) = (text(kind)?, text(id)?, text(action)?);
