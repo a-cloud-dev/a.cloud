@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 28] = [
+pub(super) const CAPABILITIES: [Capability; 23] = [
     declared(
         "serve",
         (
@@ -179,58 +179,14 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
         ),
     ),
     declared(
-        "acloud:platform/mail",
-        (
-            "Read and organise your mail",
-            "Sees your messages and can move and delete them",
-        ),
-        (
-            "Deine E-Mails lesen und ordnen",
-            "Sieht deine Nachrichten und kann sie verschieben und löschen",
-        ),
-    ),
-    declared(
         "acloud:platform/mail-submission",
         (
-            "Send mail as you",
-            "Writes drafts and sends messages in your name",
+            "Send mail in your name",
+            "Through the mail server of your organisation. Answers go to your address",
         ),
         (
             "In deinem Namen E-Mails senden",
-            "Schreibt Entwürfe und verschickt Nachrichten in deinem Namen",
-        ),
-    ),
-    declared(
-        "acloud:platform/mail-delivery",
-        (
-            "Change how your mail arrives",
-            "Rules, absence reply and signature",
-        ),
-        (
-            "Ändern, wie deine E-Mails ankommen",
-            "Regeln, Abwesenheitsantwort und Signatur",
-        ),
-    ),
-    declared(
-        "acloud:platform/chat",
-        (
-            "Chat as you",
-            "Reads your conversations, writes in them and manages your rooms",
-        ),
-        (
-            "In deinem Namen chatten",
-            "Liest deine Unterhaltungen, schreibt darin und verwaltet deine Räume",
-        ),
-    ),
-    declared(
-        "acloud:platform/calls",
-        (
-            "Start and join calls",
-            "Sees who is in a call of your rooms and lets you join with camera and microphone",
-        ),
-        (
-            "Anrufe starten und beitreten",
-            "Sieht, wer in deinen Räumen telefoniert, und lässt dich mit Kamera und Mikrofon beitreten",
+            "Über den Mailserver deiner Organisation. Antworten gehen an deine Adresse",
         ),
     ),
     declared(
@@ -297,17 +253,6 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
         (
             "Mit Dateien arbeiten, die du auswählst",
             "Nur was du auswählst und nur mit deinen eigenen Rechten",
-        ),
-    ),
-    declared(
-        "acloud:platform/collections",
-        (
-            "Work with your address books",
-            "Changes and shares contacts you may change",
-        ),
-        (
-            "Mit deinen Adressbüchern arbeiten",
-            "Ändert und teilt Kontakte, die du ändern darfst",
         ),
     ),
     declared(

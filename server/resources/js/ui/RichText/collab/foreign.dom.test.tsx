@@ -15,6 +15,7 @@ async function sharedWith(refused: string[] = []) {
   const saved: (DocNode | null)[] = []
   let deliver: (doc: Y.Doc) => void = () => undefined
   const live = createLiveText({
+    place: 'text',
     join: (listen) => {
       deliver = (doc) =>
         listen({ t: 'joined', member: 'me', version: 1, write: true, snapshot: null, ops: inPieces(Y.encodeStateAsUpdate(doc), 'far').map((data) => ({ seq: 1, batch: 'far', data })) })
@@ -25,7 +26,7 @@ async function sharedWith(refused: string[] = []) {
         queueMicrotask(() => listen({ t: 'ops', ops: ops.map((data) => ({ seq, batch, data })) }))
         return { outcome, version: seq }
       }
-      return { send, presence: async () => undefined, snapshot: async () => undefined, leave: () => undefined }
+      return { send, presence: async () => undefined, hurry: () => undefined, snapshot: async () => true, leave: () => undefined }
     },
     value: () => null,
     labels: () => labels,

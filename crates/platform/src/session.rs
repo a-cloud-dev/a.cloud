@@ -1,19 +1,17 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::{
-    CallBlobs, Capabilities, Invocation, PlatformTransaction, sql::SqlHost,
-};
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction, sql::SqlHost};
 use acloud_runtime::{Fault, FaultKind, PlatformRequest, PlatformSession, Val};
 use async_trait::async_trait;
 
 use crate::{
     access,
     blobs::Blobs,
-    calls, chat, collections,
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, mail, notifications, reading, search, secrets, servers, sql, unavailable, webhooks, work,
+    live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
+    work,
 };
 
 struct Ready {
@@ -72,26 +70,8 @@ async fn shared(
         "identity" => access::identity(capabilities, invocation, function, args).await,
         "config" => access::config(capabilities, invocation, function, args).await,
         "directory" => directory::call(capabilities, invocation, function, args).await,
-        "collections" => collections::call(capabilities, invocation, function, args).await,
         "servers" => servers::call(capabilities, invocation, function, args).await,
         "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
-        _ => Err(malformed()),
-    }
-}
-
-async fn messaging(
-    name: &str,
-    capabilities: &Capabilities,
-    invocation: &Invocation,
-    call: &mut CallBlobs,
-    (function, args): (&str, &[Val]),
-) -> Result<Option<Val>, Fault> {
-    match name {
-        "calls" => calls::call(capabilities, invocation, function, args).await,
-        "chat" => chat::call(capabilities, invocation, call, function, args).await,
-        "mail" => mail::call(capabilities, invocation, call, function, args).await,
-        "mail-submission" => mail::submission(capabilities, invocation, call, function, args).await,
-        "mail-delivery" => mail::delivery(capabilities, invocation, function, args).await,
         _ => Err(malformed()),
     }
 }
@@ -159,11 +139,12 @@ impl PlatformSession for Session {
                 secrets::sign(capabilities, invocation, args).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
-            name @ ("identity" | "config" | "directory" | "collections" | "servers"
-            | "webhooks") => shared(name, capabilities, invocation, (function, args)).await,
-            name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
+            name @ ("identity" | "config" | "directory" | "servers" | "webhooks") => {
+                shared(name, capabilities, invocation, (function, args)).await
+            }
+            "mail-submission" => {
                 let call = self.blobs.of_call();
-                messaging(name, capabilities, invocation, call, (function, args)).await
+                outgoing::call(capabilities, invocation, call, function, args).await
             }
             "blobs" => {
                 let transaction = &mut ready.transaction;

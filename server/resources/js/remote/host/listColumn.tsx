@@ -1,8 +1,6 @@
 import { createContext, use, type ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
-import { ArrowLeftIcon } from 'lucide-react'
 import { useT } from '@/i18n'
-import { IconButton } from '@/ui/Button'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { ListColumn } from '@/ui/ListColumn'
@@ -21,15 +19,15 @@ export function ColumnSection(props: Parameters<typeof Section>[0]) {
   return <Section {...props} remember={folds === null ? undefined : `${folds}:${props.title}`} />
 }
 
-export const ColumnWayBack = createContext<ReactNode>(null)
+type WayBack = { label: string; go: () => void }
 
-export function useColumnWayBack(session: Session, node: Column | undefined): ReactNode {
+export function useColumnWayBack(session: Session, node: Column | undefined): WayBack | undefined {
   const t = useT()
   const phone = useIsPhone()
   const shown = phone && node?.props.open === true && node.events.includes('back')
   const back = () => void (node && session.emit(node.id, 'back', null))
   useBackCloses(shown, back)
-  return shown ? <IconButton icon={ArrowLeftIcon} label={t('plugin.column.back', { name: node.props.label })} onClick={back} /> : null
+  return shown ? { label: t('plugin.column.back', { name: node.props.label }), go: back } : undefined
 }
 
 export function ColumnFrame({ node, column, children }: { node: Column | undefined; column: ReactNode; children: ReactNode }) {

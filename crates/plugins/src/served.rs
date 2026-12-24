@@ -6,8 +6,7 @@ pub const DAV_ROOT: &str = "/remote.php/dav";
 const MAX_PATH: usize = 2048;
 const MAX_SEGMENTS: usize = 64;
 
-pub const CORE_ROOTS: [&str; 56] = [
-    "_matrix",
+pub const CORE_ROOTS: [&str; 51] = [
     "account",
     "admin",
     "ai",
@@ -31,10 +30,8 @@ pub const CORE_ROOTS: [&str; 56] = [
     "instance",
     "invitations",
     "invite",
-    "livekit",
     "login",
     "logout",
-    "mail",
     "mcp",
     "network",
     "news",
@@ -42,8 +39,6 @@ pub const CORE_ROOTS: [&str; 56] = [
     "ocs",
     "permissions",
     "plugin-assets",
-    "plugin-calls",
-    "plugin-mail",
     "plugin-realm",
     "plugin-surface",
     "plugins",
@@ -73,9 +68,8 @@ const CORE_COLLECTIONS: [&str; 7] = [
     "uploads",
     "versions",
 ];
-const CORE_WELL_KNOWN: [&str; 8] = [
+const CORE_WELL_KNOWN: [&str; 7] = [
     "acme-challenge",
-    "matrix",
     "nodeinfo",
     "oauth-authorization-server",
     "oauth-protected-resource",
@@ -83,9 +77,6 @@ const CORE_WELL_KNOWN: [&str; 8] = [
     "security.txt",
     "webfinger",
 ];
-
-const SERVED_BY_THE_CORE_FOR_NOW: [&str; 2] =
-    ["/.well-known/carddav", "/remote.php/dav/addressbooks"];
 
 #[must_use]
 pub fn normalise(path: &str) -> Option<String> {
@@ -128,10 +119,7 @@ pub fn may_claim(plugin: &str, claim: &str) -> bool {
         return false;
     };
     let segments: Vec<&str> = segments.split('/').collect();
-    let is_held = SERVED_BY_THE_CORE_FOR_NOW
-        .iter()
-        .any(|held| covers(held, claim));
-    if is_held || claim.len() > MAX_PATH || !segments.iter().all(|one| is_plain(one)) {
+    if claim.len() > MAX_PATH || !segments.iter().all(|one| is_plain(one)) {
         return false;
     }
     match segments.as_slice() {
@@ -221,16 +209,14 @@ mod tests {
     }
 
     #[test]
-    fn contacts_stay_with_the_core_while_it_serves_them_and_calendars_do_not() {
+    fn apps_answer_calendars_and_address_books() {
         for claim in [
+            "/.well-known/caldav",
             "/.well-known/carddav",
-            "/remote.php/dav/addressbooks",
             "/remote.php/dav/addressbooks/users",
+            "/remote.php/dav/calendars",
         ] {
-            assert!(!may_claim("contacts", claim), "{claim}");
-        }
-        for claim in ["/.well-known/caldav", "/remote.php/dav/calendars"] {
-            assert!(may_claim("calendar", claim), "{claim}");
+            assert!(may_claim("contacts", claim), "{claim}");
         }
     }
 

@@ -11,7 +11,7 @@ describe('ResizablePane', () => {
       </ResizablePane>,
     )
     expect(leftHtml).toContain('width:224px')
-    expect(leftHtml).toContain('role="separator"')
+    expect(leftHtml).toContain('role="separator" aria-label="Navigation"')
     expect(leftHtml).toContain('cursor-col-resize')
     expect(leftHtml).toContain('-right-1')
     expect(leftHtml).toContain('aria-valuemin="180"')

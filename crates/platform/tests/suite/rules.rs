@@ -46,7 +46,7 @@ async fn a_rule_on_plugin_rights_only_denies_declared_actions_of_one_kind() {
         ("unknown plugin", deny(&["plugin:ghost:page:read"])),
         ("two plugins", deny(&[read, "plugin:other:page:read"])),
         ("core mixed in", deny(&[read, "files.node.read"])),
-        ("foreign scope", scoped(Kind::Collection, resource)),
+        ("foreign scope", scoped(Kind::Node, resource)),
         ("missing resource", scoped(Kind::Plugin, resource + 1000)),
         (
             "resource of another plugin",

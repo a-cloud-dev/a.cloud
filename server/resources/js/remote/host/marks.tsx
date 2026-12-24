@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import type { Mark, RowMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
 import { isOutside, OutsideLink } from '@/ui/OutsideLink'
+import { isDrawn } from '@/ui/drawnIcons'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Icon } from '@/ui/Icon'
 import { SignalIcon, Tag } from '@/ui/kit/Dot'
@@ -19,9 +20,11 @@ type Of<K extends Mark['kind']> = Extract<Mark, { kind: K }>
 
 const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
 const MOST_DOTS = 10
+const DRAWN_SIZE = 20
 
-export function IconMark({ icon, label, signal, framed }: Omit<Of<'icon'>, 'kind'>) {
-  const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={framed ? 14 : 16} />
+export function IconMark({ icon, label, signal, framed: isAsked }: Omit<Of<'icon'>, 'kind'>) {
+  const framed = isAsked && !isDrawn(icon)
+  const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={isDrawn(icon) ? DRAWN_SIZE : framed ? 14 : 16} />
   return (
     <Tooltip label={label}>
       <span className={framed ? 'inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-muted' : 'inline-flex shrink-0'}>

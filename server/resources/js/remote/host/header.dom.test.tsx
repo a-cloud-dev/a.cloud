@@ -3,10 +3,15 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
+vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null }))
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
+
+const bar = () => document.querySelector('[data-slot="page-bar"]')
 
 const header: WireNode[] = [
   [2, 'AppHeader', { title: 'Inbox' }, [], [3, 4, 5]],
@@ -15,14 +20,48 @@ const header: WireNode[] = [
   [5, 'IconButton', { icon: 'reply', label: 'Reply' }, ['press'], []],
 ]
 
-test('actions stand at the right edge, behind everything the shell says itself', async () => {
-  await draw(header)
-  const drawn = document.querySelector('[data-slot="app-header"]')
+test('buttons stand in the one bar, and the title with the rest in the content', async () => {
+  await draw(header, {}, {})
+  const drawn = document.querySelector('[data-slot="page-head"]')
 
-  expect(drawn?.lastElementChild?.querySelector('[aria-label="Reply"]')).not.toBeNull()
-  expect(drawn?.lastElementChild?.textContent).not.toContain('Unread')
-  expect(drawn?.textContent?.indexOf('from Notes')).toBeLessThan(drawn?.textContent?.indexOf('Unread') ?? 0)
-  expect(drawn?.querySelector('[aria-label="Reply"] svg')).not.toBeNull()
+  expect(bar()?.querySelector('[aria-label="Reply"] svg')).toBeInstanceOf(SVGElement)
+  expect(drawn?.querySelector('h1')?.textContent).toBe('Inbox')
+  expect(drawn?.textContent).toContain('Unread')
+  expect(drawn?.querySelector('button')).toBeNull()
+})
+
+test('the title of a filled page stands in the bar, and what is no button above the content', async () => {
+  await draw(header, {}, { fill: true })
+
+  expect(bar()?.querySelector('[data-slot="bar-title"]')?.textContent).toBe('Inbox')
+  expect(document.querySelector('[data-slot="page-head"]')?.textContent).toBe('Unread')
+  expect([...document.querySelectorAll('h1')].map((one) => [one.textContent, one.className])).toEqual([['Inbox', 'sr-only']])
+})
+
+test('a page whose content brings its own title draws it once', async () => {
+  await draw([[2, 'AppHeader', { title: 'Berth 4' }, [], [3]], [3, 'Crumbs', { label: 'Above', items: [{ label: 'Harbour' }] }, [], []], [4, 'TitleField', { label: 'Name', value: 'Berth 4', readOnly: true }, [], []]], {}, { heading: 'content' }, [2, 4])
+
+  expect([...document.querySelectorAll('h1')].map((one) => one.textContent)).toEqual(['Berth 4'])
+  expect(document.querySelector('[data-slot="page-head"]')?.textContent).toContain('Harbour')
+})
+
+const month: WireNode[] = [
+  [2, 'AppHeader', { title: 'Calendar' }, [], [3, 4, 5, 6]],
+  [3, 'Button', {}, ['press'], ['Today']],
+  [4, 'Text', {}, [], ['December']],
+  [5, 'Spacer', {}, [], []],
+  [6, 'Button', { variant: 'filled' }, ['press'], ['Meet now']],
+]
+
+test.each([
+  ['a wide screen', false, 'TodayDecember', ['Meet now']],
+  ['a phone', true, 'December', ['Meet now', 'More']],
+])('buttons before a Spacer stay with the content on %s', async (_, matches, row, buttons) => {
+  vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
+  await draw(month, {}, { fill: true })
+
+  expect(document.querySelector('[data-slot="page-head"]')?.textContent).toBe(row)
+  expect(head()).toEqual(buttons)
 })
 
 const heading: WireNode[] = [
@@ -41,27 +80,28 @@ const fitting = (buttons: number) => {
   })
 }
 
-const head = () => [...document.querySelectorAll('[data-slot="app-header"] button')].map((one) => one.getAttribute('aria-label') ?? one.textContent)
+const head = () => [...(bar()?.querySelectorAll('button') ?? [])].map((one) => one.getAttribute('aria-label') ?? one.textContent)
 const entries = () => [...document.querySelectorAll('[role="menuitem"]')].map((one) => one.textContent)
 const openMore = () => act(async () => void document.querySelector('[aria-label="More"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })))
 
-test('everything stands in the head where it fits', async () => {
+test('everything stands in the bar where it fits', async () => {
   fitting(4)
-  await draw(heading)
+  await draw(heading, {}, {})
 
   expect(head()).toEqual(['New event', 'Meet now', 'Calendar', 'Next month'])
 })
 
 test('what does not fit goes into a menu by itself, and the main button stays', async () => {
   fitting(2)
-  const { sent } = await draw(heading)
+  const { sent } = await draw(heading, {}, {})
 
   expect(head()).toEqual(['New event', 'More'])
   await openMore()
-  expect(entries()).toEqual(['Meet now', 'Print', 'Next month'])
+  expect(entries()).toEqual(['Meet now', 'Calendar', 'Next month'])
   await click([...document.querySelectorAll('[role="menuitem"]')][2])
   expect(sent).toEqual([['press', null]])
   await openMore()
   await click([...document.querySelectorAll('[role="menuitem"]')][1])
+  await click([...document.querySelectorAll('[role="menuitem"]')].find((one) => one.textContent === 'Print'))
   expect(sent.at(-1)).toEqual(['choose', 'print'])
 })

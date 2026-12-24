@@ -12,6 +12,6 @@ describe('Page', () => {
     expect(html).toContain('<h1')
     expect(html).toContain('Your details')
     expect(html).toContain('Save')
-    expect(html).not.toMatch(/max-w-/)
+    expect(html).not.toMatch(/max-w-(?!full)/)
   })
 })

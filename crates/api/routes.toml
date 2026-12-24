@@ -1,10 +1,4 @@
 [pages]
-"GET /plugin-mail/{plugin}/{message}" = { output = "PluginMail (one message as display blocks)", access = "session", caller = "the mail body element of the shell, on a plugin page" }
-"POST /plugin-mail/{plugin}/{message}/pictures" = { input = "MailPictureConsent", returns = "PluginMail", access = "session", caller = "the mail body element of the shell, when the person allows pictures" }
-"GET /plugin-mail/{plugin}/{message}/pictures/{index}" = { output = "the bytes of one allowed picture from the web", access = "session", caller = "the mail body element of the shell" }
-"GET /plugin-mail/{plugin}/{message}/parts/{index}" = { output = "the bytes of one picture of the message", access = "session", caller = "the mail body element of the shell" }
-"POST /plugin-calls/{plugin}" = { input = "CallStart", returns = "CallJoin (LiveKit address and token for the call of one room)", access = "session", caller = "the call element of the shell, on a plugin page, when the person joins" }
-"DELETE /plugin-calls/{plugin}/{room}" = { returns = "204; the person's devices leave the call of the room", access = "session", caller = "the call element of the shell, when the person leaves" }
 "GET /apps/{plugin}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session" }
 "GET /apps/{plugin}/{*path}" = { page = "plugins/View", props = "plugin: the id, name, navigation and bundle of the installed page, view: string, data: the props the plugin returns", access = "session", caller = "the page of an installed app, at addresses it builds from the plugin" }
 "GET /apps/{plugin}/logo/{sha256}" = { returns = "the icon file of the installed package", access = "session", caller = "the logo of an installed app, at an address the server writes into its props" }
@@ -67,7 +61,7 @@
 "GET /invite/{token}" = { page = "auth/Invite", props = "invite: InviteView, token: string", access = "public" }
 "GET /s/{token}" = { page = "public/Share", props = "share: PublicShare, view: FolderView | null", access = "public" }
 "GET /s/{token}/folders/{id}" = { page = "public/Share", props = "share: PublicShare, view: FolderView", access = "public" }
-"GET /account" = { page = "account/Profile", props = "profile: ProfileView, addresses: MailAddressView[]", access = "session" }
+"GET /account" = { page = "account/Profile", props = "profile: ProfileView", access = "session" }
 "GET /account/security" = { page = "account/Security", props = "security: SecurityOverview", access = "session" }
 "GET /login/challenge" = { page = "auth/Challenge", props = "challenge: ChallengeView", access = "guest" }
 "GET /account/sessions" = { page = "account/Sessions", props = "sessions: SessionView[], apps: ConnectedAppView[]", access = "session" }
@@ -81,7 +75,7 @@
 "GET /admin/users/{id}" = { page = "admin/User", props = "detail: UserDetailView, groups: GroupView[], users: AdminUser[], teams: TeamFolderView[]", access = "admin" }
 "GET /admin/sso" = { page = "admin/Sso", props = "providers: ProviderView[], settings: SsoSettings, enrolled: EnrolledUser[], security: AdminSecurityOverview", access = "admin" }
 "GET /admin/settings" = { page = "admin/Settings", props = "settings: InstanceSettingsView", access = "admin" }
-"GET /admin/mail" = { page = "admin/Mail", props = "domains: MailDomainView[], addresses: MailAddressView[], people: Person[], focus: number | null, relay: MailRelayView | null; ?user=", access = "admin" }
+"GET /admin/sending" = { page = "admin/Sending", props = "server: OutgoingServerView | null", access = "admin" }
 "GET /admin/permissions" = { page = "admin/Permissions", props = "catalogue: IamCatalogueView, rules: IamRuleView[], resources: IamResourceOption[], people: Person[], groups: GroupView[]", access = "admin" }
 "GET /admin/search" = { page = "admin/Search", props = "settings: SearchSettings", access = "admin" }
 "GET /admin/health" = { page = "admin/Health", props = "checks: HealthCheckView[]", access = "admin" }
@@ -221,25 +215,15 @@ instance = "InstanceInfo"
 "POST /account/security/confirm/passkey" = { input = "PasskeyAssertion", output = "204", access = "session" }
 "POST /account/security/passkeys/options" = { output = "PasskeyCreationOptions", access = "session" }
 "POST /account/agents" = { input = "CreateAgentTokenRequest", output = "CreatedAgentToken", access = "session" }
-"GET /admin/mail/addresses" = { output = "MailAddressView[]; ?user= narrows to one person", access = "admin" }
-"POST /admin/mail/addresses" = { input = "CreateMailAddressRequest", output = "MailAddressView; 201; 422 when the address exists or the person already has a primary address", access = "admin" }
-"DELETE /admin/mail/addresses/{id}" = { output = "204", access = "admin" }
-"POST /admin/mail/domains" = { input = "CreateMailDomainRequest", output = "MailDomainView; 201", access = "admin" }
-"PUT /admin/mail/domains/{id}" = { input = "UpdateMailDomainRequest", output = "MailDomainView", access = "admin" }
-"DELETE /admin/mail/domains/{id}" = { output = "204", access = "admin" }
-"PUT /admin/mail/relay" = { input = "SaveMailRelayRequest", output = "MailRelayView; password null keeps the stored one, an empty username drops the login; 422 for a missing host or a username without password", access = "admin" }
-"DELETE /admin/mail/relay" = { output = "204; mail goes directly to the recipients' servers again", access = "admin" }
-"POST /admin/mail/relay/test" = { input = "TestMailRelayRequest", output = "MailRelayTestView; connects with TLS and signs in, then queues a test message to `to` when given; 422 without a stored relay", access = "admin" }
-"POST /admin/mail/domains/{id}/dkim" = { output = "MailDomainSetup", access = "admin" }
-"DELETE /admin/mail/domains/{id}/dkim" = { output = "204", access = "admin" }
-"GET /admin/mail/domains/{id}/records" = { output = "MailDomainSetup", access = "admin" }
-"GET /admin/mail/domains/{id}/check" = { output = "MailDnsCheckView[]", access = "admin" }
+"PUT /admin/sending" = { input = "SaveOutgoingServerRequest", output = "OutgoingServerView; password null keeps the stored one, an empty username drops the login; 422 for a missing host, a sender that is no address or a username without password", access = "admin" }
+"DELETE /admin/sending" = { output = "204; nothing is sent any more", access = "admin" }
+"POST /admin/sending/test" = { input = "TestOutgoingServerRequest", output = "OutgoingTestView; sends a test message to `to` and gives the answer of the server; 422 without a stored server", access = "admin" }
 "POST /account/apps" = { input = "CreateAppTokenRequest", output = "CreatedAppToken", access = "session" }
 "POST /files/select" = { output = "SelectedIds; ?folderId&kind&people&modified", access = "session" }
 "GET /files/archive" = { output = "application/zip; ?ids=1,2,3 (files and folders, at most 5000 entries and 2 GiB)", access = "session" }
-"GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,wiki,issue,mail,chat,event,contact,person&limit=&cursor=&from=&to=&in=; without mode the start page parts (files, people, events, pages) are filled as before and a part that is slow or fails is empty and named in late; always groups of the instant mode: titles only, at most 3 per type, typos tolerated, operators von: typ: in: vor: nach: am: and date words in German and English parsed into parsed; a browser navigation (Accept: text/html first) is redirected to /search/results with the same query", access = "session", caller = "header search box, start page" }
+"GET /search" = { output = "SearchAnswer; ?q=&mode=instant|full&kinds=file,person,plugin&limit=&cursor=&from=&to=&in=; without mode the start page parts (files, people, events, pages) are filled as before and a part that is slow or fails is empty and named in late; always groups of the instant mode: titles only, at most 3 per type, typos tolerated, operators von: typ: in: vor: nach: am: and date words in German and English parsed into parsed; a browser navigation (Accept: text/html first) is redirected to /search/results with the same query", access = "session", caller = "header search box, start page" }
 "GET /search/full" = { output = "SearchAnswer; ?q=&kinds=&limit= (at most 50 per page)&cursor=&from=&to=&in=; words in German and English by stem, titles, meaning when the embedding service is on (semantic tells), fused by reciprocal rank, snippets with marks, facets of types, people and dates counted from the permission pre-filtered set and approximate; every hit and every snippet is verified by the owning domain for the signed-in person before it is read", access = "session", caller = "full search page (features/search)" }
-"GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project, room), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}, mail /mail/folders/{mailbox}?thread=, chat /chat/{room}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }
+"GET /search/instant" = { output = "SearchAnswer; ?q=&kinds=&from=&to=&in=; titles only, at most 3 hits per type in groups with kind, id, title, path (sender, project), author, modified and an open url that was permission-checked for the signed-in person: file in its folder with ?select=, wiki page, issue /projects/{key}/issues/{ISSUE-n}; typos tolerated, p95 below 40 ms", access = "session", caller = "header search box and palette, to be built" }
 "GET /files/{id}" = { output = "FileEntry", access = "session" }
 "GET /files/suggest" = { output = "FileList; ?q=&kind=&accept=", access = "session" }
 "GET /files/folders/{id}/children" = { output = "FolderView; folder browser of the move dialog", access = "session" }
@@ -266,17 +250,16 @@ instance = "InstanceInfo"
 "GET /share-targets" = { output = "ShareTargets; ?q=", access = "session" }
 
 "POST /auth/sso/{slug}/backchannel-logout" = { input = "form logout_token", output = "{}; 400 {error}", access = "public", caller = "identity provider" }
-"POST /livekit/sfu/get" = { input = "{room, device_id, openid_token: {access_token}}", output = "{url, jwt}; 403 unless the OpenID token is valid and its owner joined the Matrix room, 404 when calls are off", access = "public", caller = "Matrix client (MatrixRTC focus)" }
 
-"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", output = "SearchSettings; a remote endpoint is refused with 422 unless confirmRemote is true, the confirmation and its author are recorded and audited, mail and chat stay excluded unless listed in kinds; rerank switches the reranker", access = "admin" }
-"POST /admin/search/backfill" = { output = "SearchSettings; starts the backfill of all existing files, pages, issues, events, contacts, mail and chat messages unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
+"PUT /admin/search/settings" = { input = "UpdateSearchEmbeddings", output = "SearchSettings; a remote endpoint is refused with 422 unless confirmRemote is true, the confirmation and its author are recorded and audited, what apps store (kind plugin) stays excluded unless listed in kinds; rerank switches the reranker", access = "admin" }
+"POST /admin/search/backfill" = { output = "SearchSettings; starts the backfill of all existing files unless one is running; the worker queues it in batches of 1,000 and waits while more than 5,000 jobs are pending; settings.backfill shows queued of total and the source in progress", access = "admin", caller = "admin search page, button Index everything" }
 
 [streams]
 "GET /news/stream" = { returns = "server sent events that only say there is news for the signed-in person, so the page reads its notices again; ends with the session", access = "session", caller = "the shell of every page" }
 "GET /store/artwork/{sha256}" = { returns = "a stored picture or video of an app under a sandboxing policy, with byte ranges", access = "admin", caller = "images and video of the store pages" }
 "POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session" }
 "GET /avatars/{id}" = { output = "image/png; any signed-in person; private, revalidated; 404 when the person has no picture", access = "session" }
-"GET /account/export.zip" = { output = "a zip download of the profile, settings, contacts and the list of files; the signed-in person only; three per hour", access = "session" }
+"GET /account/export.zip" = { output = "a zip download of the profile, settings and the list of files; the signed-in person only; three per hour", access = "session" }
 "GET /admin/audit/export" = { output = "a csv file of the audit events that match the filters, at most 100000 rows; admin only and audited as admin.audit.export; ?actor=&action=&object=&outcome=&q=&from=&to=", access = "admin" }
 "POST /admin/settings/logo" = { input = "raw body, at most 256 kilobytes; png, jpeg or webp (never svg)", output = "204; re-encoded as png", access = "admin" }
 "GET /instance/logo" = { output = "image/png; public, so the login page can show it; 404 without a logo", access = "public" }
@@ -356,10 +339,6 @@ instance = "InstanceInfo"
 "GET /index.php/ocs/v1.php/apps/notifications/api/v1/notifications" = { behaviour = "always empty" }
 "GET /index.php/ocs/v2.php/apps/notifications/api/v1/notifications" = { behaviour = "always empty" }
 "GET /.well-known/webfinger" = { behaviour = "answers 404" }
-"GET /mail/config-v1.1.xml" = { behaviour = "Thunderbird autoconfig for an enabled mail domain, from ?emailaddress= or the autoconfig.<domain> host: IMAP 993 and SMTP 465 over TLS, CardDAV; 404 for other domains or without MAIL_HOSTNAME" }
-"GET /.well-known/autoconfig/mail/config-v1.1.xml" = { behaviour = "same as GET /mail/config-v1.1.xml" }
-"POST /autodiscover/autodiscover.xml" = { behaviour = "Outlook autodiscover (POX) for the EMailAddress of the request: IMAP 993 and SMTP 465 over TLS; 400 without an address, 404 for other domains" }
-"POST /Autodiscover/Autodiscover.xml" = { behaviour = "same as POST /autodiscover/autodiscover.xml" }
 "GET /ocs/v1.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /ocs/v2.php/apps/groupfolders/folders" = { behaviour = "list team folders" }
 "GET /index.php/ocs/v1.php/apps/groupfolders/folders" = { behaviour = "list team folders" }

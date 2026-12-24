@@ -165,14 +165,35 @@ test('board: cards outside the view are reached by keyboard and accept a drop', 
 })
 
 for (const width of [375, 700, 1024, 1440]) {
-  test(`the head of an app is one row at ${width}: its views give way before its name`, async ({ page }) => {
+  test(`a page has one bar at ${width}: its name is the heading, its buttons stay in the bar`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/apps/harbour')
-    const head = page.locator('[data-slot="app-header"]')
-    const name = head.getByRole('heading', { level: 1 })
+    const bar = page.getByRole('banner').first()
+    const name = page.getByRole('main').getByRole('heading', { level: 1 })
     await expect(name).toBeVisible()
-    await expect(head.getByRole('button', { name: 'Star' })).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Start sprint' })).toBeInViewport()
     expect(await name.evaluate((title) => title.scrollWidth - title.clientWidth)).toBeLessThanOrEqual(1)
-    expect((await head.boundingBox())?.height).toBeLessThanOrEqual(56)
+    expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(56)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   })
 }
+
+test('a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 320 })
+  await page.goto('/apps/harbour')
+  const bar = page.getByRole('banner').first()
+  const named = bar.locator('[data-slot="header-title"]')
+  const name = page.getByRole('main').getByRole('heading', { level: 1 })
+  await expect(name).toBeVisible()
+  await expect(named).toHaveCount(0)
+  await name.hover()
+  await page.mouse.wheel(0, 400)
+  await expect(named).toHaveText((await name.textContent()) ?? '')
+  const menu = bar.getByRole('button', { name: 'Project', exact: true })
+  await menu.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('menuitem', { name: 'Move project' }).press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+})

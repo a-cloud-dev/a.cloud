@@ -195,8 +195,11 @@ async fn only_administrators_read_and_change_the_embedding_settings_and_remote_n
     let changed = changed.json();
     assert_eq!(changed["embeddings"]["remote"], true);
     assert_eq!(changed["embeddings"]["model"], "text-embedding-3-small");
-    assert!(!changed["embeddings"]["kinds"].to_string().contains("mail"));
-    assert!(!changed["embeddings"]["kinds"].to_string().contains("chat"));
+    assert!(
+        !changed["embeddings"]["kinds"]
+            .to_string()
+            .contains("plugin")
+    );
 }
 
 #[laravel::test(app = support::app)]

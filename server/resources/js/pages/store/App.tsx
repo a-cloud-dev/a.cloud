@@ -4,7 +4,7 @@ import type { InstallationView, StoreAppView, StorePictureView } from '@/types/a
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppMark, appHref, CardAction, category, categoryHref, InstallDialog, Installations, isPreparing, PermissionList } from '@/features/store/light'
 import { useLocale, useT } from '@/i18n'
-import { PageTitle } from '@/ui/AppHeader'
+import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Crumbs } from '@/ui/Crumbs'
 import { Page } from '@/ui/Page'

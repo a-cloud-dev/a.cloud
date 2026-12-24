@@ -19,8 +19,6 @@ mod live_page;
 mod load;
 mod pages;
 mod platform;
-mod plugin_calls;
-mod plugin_mail;
 mod rules;
 mod sdk;
 mod served;

@@ -6,6 +6,7 @@ import { useLauncher } from '@/apps/launcher'
 import { Shell } from '@/features/shell'
 import { useT } from '@/i18n'
 import type { PluginRef } from '@/remote/host/session'
+import { PluginNavigation } from '@/remote/host/navigation'
 import { PluginWindows } from '@/remote/host/windows'
 import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
@@ -51,6 +52,7 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
       >
         <Reader value={props.me?.id ?? 0}>{children}</Reader>
         {Extras ? <Extras /> : null}
+        {page ? <PluginNavigation key={`${page.id}:navigation`} plugin={page} /> : null}
         {page ? <PluginWindows key={page.id} plugin={page} /> : null}
       </Shell>
     </>

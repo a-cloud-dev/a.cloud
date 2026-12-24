@@ -26,9 +26,6 @@ pub struct SearchAnswer {
 #[serde(rename_all = "camelCase")]
 pub enum SearchKind {
     File,
-    Mail,
-    Chat,
-    Contact,
     Person,
     Plugin,
 }
@@ -58,7 +55,6 @@ pub struct SearchHit {
     pub modified_at: i64,
     pub score: f64,
     pub open: String,
-    pub container: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

@@ -7,10 +7,8 @@ pub mod backup;
 mod batches;
 mod blobs;
 pub mod capabilities;
-pub mod chat;
 mod client_body;
 pub use client_body::{BrokenBody, client_body};
-pub mod collections;
 mod error;
 pub mod events;
 pub mod files;
@@ -23,10 +21,10 @@ pub mod identity;
 pub mod instance;
 pub mod jobs;
 pub mod locks;
-pub mod mail;
 pub mod net;
 pub mod news;
 pub mod notifications;
+pub mod outgoing;
 mod passwords;
 mod pipeline;
 pub mod plugins;
@@ -66,8 +64,6 @@ use properties::Properties;
 
 use agents::Agents;
 use backup::Backups;
-use chat::Chat;
-use collections::Collections;
 use files::Files;
 use groups::Groups;
 use iam::Iam;
@@ -75,7 +71,6 @@ use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
 use locks::Locks;
-use mail::Mail;
 use settings::Settings;
 use shares::Shares;
 use teams::Teams;
@@ -91,8 +86,6 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Arc<Blobs>,
-    pub chat: Chat,
-    pub collections: Collections,
     pub events: EventBus,
     pub files: Files,
     pub groups: Groups,
@@ -103,9 +96,9 @@ pub struct Cloud {
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
     pub locks: Locks,
-    pub mail: Mail,
     pub news: news::News,
     pub notifications: notifications::Notifications,
+    pub outgoing: outgoing::Outgoing,
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
@@ -226,8 +219,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
-        chat: Chat::new(db.clone(), Arc::clone(&blobs)),
-        collections: Collections::new(db.clone(), iam.clone()),
         news: news::News::new(db.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),
@@ -241,8 +232,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         identity,
         jobs: Jobs::new(db.clone()),
         locks: Locks::new(db.clone()),
-        mail: Mail::new(db.clone(), files.clone()),
         notifications,
+        outgoing: outgoing::Outgoing::new(db.clone()),
         properties: Properties::new(db.clone()),
         search: search::Search::new(db.clone(), files.clone(), settings.clone(), audit),
         settings,

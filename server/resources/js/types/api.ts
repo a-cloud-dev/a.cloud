@@ -60,7 +60,7 @@ export type AiConfirmResponse = { ok: boolean, tool: string, summary: string, im
 
 export type AiConfirmationPolicy = "write_only" | "always" | "never";
 
-export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, roomId: string | null, threadId: number | null, pageId: number | null, };
+export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, threadId: number | null, pageId: number | null, };
 
 export type AiEntityCard = { entityKind: string, id: string, title: string, subtitle: string | null, status: string | null, tone: string | null, href: string | null, meta: Array<AiMetaPair>, actions: Array<AiBlockAction>, };
 
@@ -101,10 +101,6 @@ export type AuditEventView = { id: number, at: number, actor: string, action: st
 export type AuditPage = { events: Array<AuditEventView>, hasMore: boolean, };
 
 export type AuditSettings = { retentionDays: number, };
-
-export type CallJoin = { url: string, token: string, identity: string, room: string, };
-
-export type CallStart = { room: string, to: string | null, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
@@ -165,10 +161,6 @@ export type CreateFolderRequest = { parentId: number, name: string, };
 export type CreateGroupRequest = { name: string, };
 
 export type CreateInvitationRequest = { email: string, displayName: string, groupIds: Array<number>, quotaBytes: number | null, validDays: number, };
-
-export type CreateMailAddressRequest = { domainId: number, localPart: string, userId: number, kind: string, };
-
-export type CreateMailDomainRequest = { name: string, };
 
 export type CreateRegistryRequest = { name: string, url: string, publicKeyEd25519: string, };
 
@@ -330,24 +322,6 @@ export type LoginOptions = { sso: Array<SsoButton>, ssoOnly: boolean, error: str
 
 export type LoginRequest = { login: string, password: string, remember: boolean, };
 
-export type MailAddressView = { id: number, address: string, localPart: string, domain: string, userId: number, userName: string, kind: string, };
-
-export type MailDnsCheckView = { record: MailDnsRecordView, state: MailRecordState, };
-
-export type MailDnsRecordView = { purpose: string, name: string, kind: string, value: string, priority: number | null, keepUntil: number | null, };
-
-export type MailDomainSetup = { domain: MailDomainView, records: Array<MailDnsRecordView>, };
-
-export type MailDomainView = { id: number, name: string, isEnabled: boolean, dkimSelector: string | null, createdAt: number, };
-
-export type MailPictureConsent = { forSender: boolean, };
-
-export type MailRecordState = "found" | "missing" | "unknown";
-
-export type MailRelayTestView = { ok: boolean, message: string, queued: boolean, };
-
-export type MailRelayView = { host: string, port: number, username: string, hasPassword: boolean, };
-
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
 export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, roles: Array<string>, blobBackend: string, eventBus: string, };
@@ -380,6 +354,10 @@ export type OpenerDefaultRequest = { extension: string, app: string | null, };
 
 export type Openers = { apps: Array<OpenerApp>, defaults: { [key in string]: string }, };
 
+export type OutgoingServerView = { host: string, port: number, username: string, hasPassword: boolean, sender: string, };
+
+export type OutgoingTestView = { ok: boolean, message: string, };
+
 export type PasskeyAssertion = Record<string, unknown>;
 
 export type PasskeyAttestation = Record<string, unknown>;
@@ -401,8 +379,6 @@ export type PasswordUpdate = { "kind": "keep" } | { "kind": "clear" } | { "kind"
 export type Person = { id: number, username: string, displayName: string, };
 
 export type PlaceKind = "root" | "folder" | "team" | "shared";
-
-export type PluginMail = { blocks: unknown, remotePictures: number, showsPictures: boolean, sender: string, isCut: boolean, };
 
 export type PluginRegistryView = { id: string, name: string, url: string, publicKeyEd25519: string, enabled: boolean, syncedAt: number | null, pluginCount: number, syncError: string | null, needsKey: boolean, };
 
@@ -432,7 +408,7 @@ export type ResourceAccess = { "state": "available" } | { "state": "zoneRestrict
 
 export type Role = "viewer" | "editor";
 
-export type SaveMailRelayRequest = { host: string, port: number, username: string, password: string | null, };
+export type SaveOutgoingServerRequest = { host: string, port: number, username: string, password: string | null, sender: string, };
 
 export type SearchAnswer = { files: Array<FileEntry>, people: Array<Person>, late: Array<string>, groups: Array<SearchGroup>, facets: SearchFacets, parsed: Array<SearchChip>, semantic: boolean, reranked: boolean, tookMs: number, nextCursor: string | null, };
 
@@ -450,9 +426,9 @@ export type SearchFacets = { kinds: Array<SearchKindCount>, people: Array<Search
 
 export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: number, approximate: boolean, };
 
-export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, container: string | null, };
+export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, };
 
-export type SearchKind = "file" | "mail" | "chat" | "contact" | "person" | "plugin";
+export type SearchKind = "file" | "person" | "plugin";
 
 export type SearchKindCount = { kind: SearchKind, count: number, };
 
@@ -540,7 +516,7 @@ export type Suggestion = { entry: FileEntry, reason: SuggestionReason, at: numbe
 
 export type SuggestionReason = "modified_by_me" | "modified_by_other" | "created_by_me" | "shared_with_me" | "opened_by_me";
 
-export type SystemStats = { users: number, files: number, storedBytes: number, admins: number, groups: number, teamFolders: number, sessions: number, mailDomains: number, providers: number, eventsToday: number, failuresToday: number, version: string, };
+export type SystemStats = { users: number, files: number, storedBytes: number, admins: number, groups: number, teamFolders: number, sessions: number, providers: number, eventsToday: number, failuresToday: number, version: string, };
 
 export type TargetAccessState = "allowed" | "locked" | "hidden";
 
@@ -552,7 +528,7 @@ export type TeamGroupView = { groupId: number, name: string, role: TeamRole, per
 
 export type TeamRole = "viewer" | "editor" | "manager" | "custom";
 
-export type TestMailRelayRequest = { to: string | null, };
+export type TestOutgoingServerRequest = { to: string, };
 
 export type ThemeRequest = { theme: string, };
 
@@ -561,8 +537,6 @@ export type TokenUsageView = { id: number, displayName: string, appPasswords: nu
 export type TotpSetup = { secret: string, otpauthUrl: string, qrDataUri: string, };
 
 export type UpdateInstanceSettings = { name: string, language: string, startPage: string, linksEnabled: boolean, linkExpiryDays: number, linkPasswordRequired: boolean, };
-
-export type UpdateMailDomainRequest = { isEnabled: boolean, };
 
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 

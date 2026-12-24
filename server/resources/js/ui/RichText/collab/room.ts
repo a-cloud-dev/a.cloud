@@ -13,7 +13,8 @@ export type CollabMessage =
 export type CollabRoom = {
   send: (after: number, ops: readonly string[], batch: string) => Promise<{ outcome: 'stored' | 'behind' | 'full'; version: number }>
   presence: (state: string) => Promise<void>
-  snapshot: (version: number, data: string) => Promise<void>
+  hurry: (after: number, ops: readonly string[], batch: string) => void
+  snapshot: (version: number, data: string) => Promise<boolean>
   leave: () => void
 }
 

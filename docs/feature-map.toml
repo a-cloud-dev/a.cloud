@@ -243,7 +243,7 @@ control = "Public share page, Unlock form"
 [[feature]]
 id = "admin.dashboard"
 area = "admin"
-title = "See system statistics: people, groups, storage, sessions, mail domains, providers and the audit events of the last day, with shortcuts to every administration page"
+title = "See system statistics: people, groups, storage, sessions, providers and the audit events of the last day, with shortcuts to every administration page"
 status = "done"
 endpoints = ["GET /admin", "GET /admin/permissions"]
 tests = ["server/tests/accounts.rs::administration_needs_an_administrator"]
@@ -631,17 +631,6 @@ route = "/account/agents"
 control = "Agent access form, access list, call list"
 
 [[feature]]
-id = "sync.contacts"
-area = "sync clients"
-title = "Sync contacts with phones and Thunderbird over CardDAV"
-status = "done"
-endpoints = ["PROPFIND /remote.php/dav/addressbooks/users/{user}", "PUT /remote.php/dav/addressbooks/users/{user}", "REPORT /remote.php/dav/addressbooks/users/{user}", "GET /.well-known/carddav"]
-tests = ["crates/dav/tests/dav/carddav.rs::contacts_are_stored_served_listed_and_guarded_by_etags", "crates/dav/tests/dav/carddav.rs::address_books_can_be_created_changed_and_removed", "crates/dav/tests/dav/carddav_reports.rs::address_books_can_be_searched", "crates/dav/tests/dav/carddav_reports.rs::sync_collection_reports_changes_and_deletions_since_a_token", "crates/dav/tests/dav/carddav_sharing.rs::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the client"
-
-[[feature]]
 id = "home.start"
 area = "account"
 title = "The start page Today: what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
@@ -719,405 +708,9 @@ route = "/apps/{plugin}"
 control = "Rich text on the pages of an installed app, and the component gallery"
 
 [[feature]]
-id = "mail.smtp.framing"
-area = "mail"
-title = "SMTP receives data only up to exactly CRLF.CRLF, refuses bare line feeds and carriage returns after reading to the real end, removes dot stuffing once, and answers pipelined commands in order"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::sm_10_to_14_smuggling_variants_are_refused_once_and_run_no_command", "crates/mail/tests/smtp/smtp_framing.rs::sm_15_smuggling_variants_split_at_every_offset_are_refused_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_15_the_real_terminator_split_at_every_offset_is_accepted_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_16_a_leading_space_before_the_dot_is_data_and_a_carriage_return_run_is_refused", "crates/mail/tests/smtp/smtp_framing.rs::sm_17_dot_stuffing_is_removed_exactly_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_18_pipelined_commands_are_answered_in_order_in_one_write"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.chunking"
-area = "mail"
-title = "BDAT chunks are joined, limited by the running sum, checked for bare line feeds across chunks and cut at the data timeout"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::sm_40_a_bdat_chunk_over_the_size_limit_is_refused_without_reading_it", "crates/mail/tests/smtp/smtp_framing.rs::sm_41_chunks_adding_up_past_the_limit_are_refused_and_dropped", "crates/mail/tests/smtp/smtp_framing.rs::sm_42_bdat_state_errors_and_a_command_between_chunks_reset_the_transaction", "crates/mail/tests/smtp/smtp_framing.rs::sm_43_a_bdat_chunk_with_the_data_terminator_is_data_and_chunks_join", "crates/mail/tests/smtp/smtp_framing.rs::sm_43_a_bare_line_feed_inside_bdat_is_refused", "crates/mail/tests/smtp/smtp_framing.rs::sm_44_a_bdat_size_of_twenty_digits_is_a_syntax_error", "crates/mail/tests/smtp/smtp_framing.rs::sm_45_a_client_that_stalls_inside_a_bdat_chunk_is_disconnected"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.durability"
-area = "mail"
-title = "An accepted message is stored in the database before the 250 reaches the sender"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::delivery_is_durable_before_the_250_reaches_the_client"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.relay"
-area = "mail"
-title = "Port 25 never relays, submission only for the signed-in owner of the sender address, and routing tricks, case and trailing dots are handled by one normalisation"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::sm_50_the_relay_matrix_gives_the_exact_reply_and_queues_nothing", "crates/mail/tests/smtp/smtp_relay.rs::sm_50_authentication_is_not_offered_or_accepted_on_port_25", "crates/mail/tests/smtp/smtp_relay.rs::sm_51_routing_tricks_never_relay", "crates/mail/tests/smtp/smtp_relay.rs::sm_52_and_sm_09d_case_and_trailing_dot_match_once_and_local_parts_keep_working"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.enumeration"
-area = "mail"
-title = "VRFY and EXPN are off, a disabled account answers like a missing one, and failed recipients are counted per session and end it"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::sm_55_vrfy_and_expn_are_refused_for_everybody", "crates/mail/tests/smtp/smtp_relay.rs::sm_57_a_disabled_account_answers_like_a_missing_one", "crates/mail/tests/smtp/smtp_relay.rs::sm_06_and_sm_56_failed_recipients_are_counted_per_session_and_end_it"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.tls"
-area = "mail"
-title = "STARTTLS and implicit TLS: no plaintext injection, no state across the handshake, no credentials before TLS, a missing certificate never opens a plaintext listener, shutdown ends sessions with 421"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_tls.rs::sm_20_bytes_sent_together_with_starttls_are_never_interpreted", "crates/mail/tests/smtp/smtp_tls.rs::sm_20_plaintext_after_the_220_breaks_the_handshake_instead_of_running", "crates/mail/tests/smtp/smtp_tls.rs::sm_21_submission_refuses_everything_before_starttls_and_checks_no_credentials", "crates/mail/tests/smtp/smtp_tls.rs::sm_22_and_sm_23_starttls_twice_is_refused_and_ehlo_after_the_handshake_offers_auth", "crates/mail/tests/smtp/smtp_tls.rs::sm_04_session_state_does_not_survive_the_handshake", "crates/mail/tests/smtp/smtp_tls.rs::sm_24_a_client_that_never_finishes_the_handshake_is_dropped", "crates/mail/tests/smtp/smtp_tls.rs::sm_26_a_missing_certificate_never_produces_a_plaintext_listener", "crates/mail/tests/smtp/smtp_tls.rs::shutdown_tells_idle_sessions_goodbye_and_closes_the_listeners", "crates/mail/tests/smtp/smtp_tls.rs::sm_25_a_tls_1_0_or_1_1_hello_is_refused_with_an_alert_and_no_server_hello"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.authentication"
-area = "mail"
-title = "SMTP AUTH PLAIN and LOGIN accept app tokens only, never the account password, fail slowly and audited, end at three failures, and stop at the next command when the token is revoked"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_auth.rs::au_10_only_app_tokens_work_and_the_account_password_never_does", "crates/mail/tests/smtp/smtp_auth.rs::sm_09_the_three_login_dialogues_outlook_uses_all_work", "crates/mail/tests/smtp/smtp_auth.rs::au_12_malformed_sasl_input_is_refused_without_a_login", "crates/mail/tests/smtp/smtp_auth.rs::au_13_three_failures_end_the_session_and_each_waits_without_blocking_others", "crates/mail/tests/smtp/smtp_auth.rs::au_03_a_revoked_app_token_ends_the_session_at_the_next_command", "crates/mail/tests/smtp/smtp_auth.rs::au_05_failures_from_one_address_do_not_lock_the_account_for_another", "crates/mail/tests/smtp/smtp_auth.rs::au_31_no_secret_reaches_the_audit_trail_and_logins_are_audited"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.sender-identity"
-area = "mail"
-title = "Submission accepts only envelope and header From and Sender addresses owned by the account, completes Date and Message-ID, drops client trace headers and Bcc, and limits messages per hour"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_auth.rs::sb_10_the_envelope_sender_must_belong_to_the_account", "crates/mail/tests/smtp/smtp_auth.rs::sb_14_a_burst_of_messages_is_cut_by_the_hourly_limit", "crates/mail/tests/smtp/smtp_submission.rs::sb_11_every_from_and_sender_address_must_be_owned", "crates/mail/tests/smtp/smtp_submission.rs::sb_12_and_sb_13_headers_are_completed_client_trace_headers_dropped_and_bcc_removed", "crates/mail/tests/smtp/smtp_submission.rs::sb_10_an_unauthenticated_session_never_reaches_the_queue"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.inbound-authentication"
-area = "mail"
-title = "Received mail is checked with SPF, DKIM, DMARC and ARC, forged trace headers are removed, DMARC reject and quarantine are honoured, unclear From headers are refused, and a signature over only a prefix of the body does not count"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_data.rs::sm_54_forged_authentication_headers_are_removed_and_ours_are_written_last", "crates/mail/tests/smtp/smtp_data.rs::sm_53_forged_mail_from_our_own_domain_gets_our_dmarc_policy", "crates/mail/tests/smtp/smtp_data.rs::dm_03_quarantine_policy_delivers_to_junk", "crates/mail/tests/smtp/smtp_data.rs::dm_01_an_aligned_spf_pass_is_delivered_and_recorded", "crates/mail/tests/smtp/smtp_data.rs::dm_02_and_sm_05_from_headers_without_one_clear_author_domain_are_rejected", "crates/mail/tests/smtp/smtp_data.rs::pa_01_a_malformed_from_never_produces_dmarc_pass_for_a_foreign_domain", "crates/mail/tests/smtp/smtp_data.rs::dk_03_a_signature_that_covers_only_a_prefix_of_the_body_does_not_count"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.limits"
-area = "mail"
-title = "Message size, recipients, messages per session, line length, hops and mailbox quota are limited inside the session without accept-then-bounce"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_data.rs::sm_01_limits_cut_recipients_size_line_length_and_messages", "crates/mail/tests/smtp/smtp_data.rs::sm_01_commands_before_ehlo_are_refused_and_the_greeting_phase_times_out", "crates/mail/tests/smtp/smtp_data.rs::qu_11_a_mail_loop_with_too_many_received_headers_is_refused", "crates/mail/tests/smtp/smtp_data.rs::qu_10_a_full_mailbox_is_refused_inside_the_session_and_nothing_is_queued"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.submission.delivery"
-area = "mail"
-title = "Submitted mail goes straight to local recipients and into the outbound queue for remote ones, signed with the domain key, with a notice to the sender when a local mailbox is full"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_submission.rs::local_recipients_are_delivered_directly_and_remote_ones_are_queued_once", "crates/mail/tests/smtp/smtp_submission.rs::dk_07_remote_mail_is_signed_with_the_domain_key_and_verifies", "crates/mail/tests/smtp/smtp_submission.rs::dk_07_a_broken_key_sends_the_mail_unsigned_and_writes_an_audit_event", "crates/mail/tests/smtp/smtp_submission.rs::a_full_local_mailbox_is_reported_to_the_sender_instead_of_being_lost"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.outbound.worker"
-area = "mail"
-title = "The outbound worker delivers queued mail to the mail exchangers with opportunistic TLS, never to private addresses, sends CRLF only, defers temporary failures, and returns a headers-only notice for permanent ones, never to the null sender"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_outbound.rs::submitted_mail_for_another_server_is_delivered_with_opportunistic_tls", "crates/mail/tests/smtp/smtp_outbound.rs::qu_02_addresses_in_private_ranges_are_never_connected_to", "crates/mail/tests/smtp/smtp_outbound.rs::qu_05_a_permanent_failure_returns_a_notice_with_headers_only_to_the_sender", "crates/mail/tests/smtp/smtp_outbound.rs::qu_10_a_message_with_the_null_sender_never_produces_a_notice", "crates/mail/tests/smtp/smtp_outbound.rs::sm_19_stored_bare_line_feeds_are_sent_as_crlf_only", "crates/mail/tests/smtp/smtp_outbound.rs::a_temporary_failure_defers_the_recipient_and_keeps_the_message_queued", "crates/mail/tests/smtp/smtp_outbound.rs::no_more_connections_than_allowed_are_open_to_one_domain_at_a_time", "crates/mail/tests/smtp/smtp_outbound.rs::queued_mail_from_inside_core_is_signed_with_the_domain_key_when_it_leaves"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.serve.command"
-area = "mail"
-title = "The mail:serve command runs the mail server as its own process with health check and clean shutdown, and refuses to start without a usable certificate"
-status = "done"
-endpoints = []
-tests = ["server/tests/mail_serve.rs::sm_26_the_mail_command_exits_with_an_error_instead_of_serving_without_a_certificate", "server/tests/mail_serve.rs::the_mail_command_serves_smtp_answers_its_health_check_and_stops_cleanly_on_sigterm", "crates/mail/tests/smtp/smtp_tls.rs::sm_26_a_missing_certificate_never_produces_a_plaintext_listener"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.smtp.fuzz"
-area = "mail"
-title = "The SMTP command, data framing, BDAT and SASL parsing paths are fuzzed, and the corpus is replayed as a regression test on every run"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_fuzz.rs::the_command_corpus_never_panics_and_bare_line_endings_are_never_clean", "crates/mail/tests/smtp/smtp_fuzz.rs::the_data_corpus_ends_exactly_at_the_first_crlf_dot_crlf_for_every_chunking", "crates/mail/tests/smtp/smtp_fuzz.rs::the_bdat_and_sasl_corpora_never_panic"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.setup.domains"
-area = "mail"
-title = "Administrators add, switch and remove mail domains, generate a DKIM key kept sealed, get the DNS records to publish and check what is published on the Mail page of the administration"
-status = "done"
-endpoints = ["GET /admin/mail", "POST /admin/mail/domains", "PUT /admin/mail/domains/{id}", "DELETE /admin/mail/domains/{id}", "POST /admin/mail/domains/{id}/dkim", "DELETE /admin/mail/domains/{id}/dkim", "GET /admin/mail/domains/{id}/records", "GET /admin/mail/domains/{id}/check"]
-tests = ["server/tests/mail_domains.rs::only_administrators_reach_the_mail_domain_routes", "server/tests/mail_domains.rs::a_new_domain_is_lowercased_enabled_and_has_no_key", "server/tests/mail_domains.rs::duplicate_and_malformed_domain_names_are_refused_as_field_errors", "server/tests/mail_domains.rs::a_domain_is_switched_off_listed_and_removed", "server/resources/js/features/admin/mail/MailView.test.tsx::the mail page lists domains, adds one, shows the records with copy buttons and runs the check", "server/tests/mail_domains.rs::a_generated_dkim_key_adds_its_record_and_the_same_records_come_back_later", "server/tests/mail_domains.rs::the_private_key_is_stored_sealed_and_can_be_removed", "crates/mail/tests/smtp/smtp_setup.rs::the_records_to_publish_name_the_server_the_key_and_the_policy", "crates/mail/tests/smtp/smtp_setup.rs::a_generated_key_signs_mail_that_its_published_record_verifies", "crates/mail/tests/smtp/smtp_setup.rs::the_live_check_reports_what_is_published_and_what_is_missing", "crates/mail/tests/smtp/smtp_setup.rs::the_public_key_can_be_derived_again_from_the_stored_private_key"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.smtp.addressing"
-area = "mail"
-title = "Mail for an alias, a plus-tag address or the catch-all reaches the owner, an exact address beats the catch-all, and a switched-off domain is refused"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::aliases_catch_all_and_sub_addresses_decide_who_receives_mail"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.limits.persistent"
-area = "mail"
-title = "Hourly sending limits per account for messages and recipients are kept in the database, so they hold across restarts, and apply to submission and to sending from the web"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::sending_counts_survive_a_restart_and_start_over_after_the_window", "crates/mail/tests/smtp/smtp_auth.rs::sb_14_a_burst_of_messages_is_cut_by_the_hourly_limit"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.queue.statistics"
-area = "mail"
-title = "The outbound queue reports how many messages are open, deferred, due and failed without a notice, and the age of the oldest, for the administration health page"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::queue_statistics_count_open_deferred_due_and_unreported_failures", "crates/core/tests/mail/mail_rates.rs::a_released_failure_notice_is_claimed_again"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.setup.dkim-rotation"
-area = "mail"
-title = "A new DKIM key replaces the old one for signing while the old public key stays published for seven days, shown and checked as a retired record, then is dropped"
-status = "done"
-endpoints = []
-tests = ["server/tests/mail_domains.rs::a_second_key_retires_the_first_which_stays_published_during_the_overlap", "crates/mail/tests/smtp/smtp_setup.rs::a_retired_key_stays_published_and_checked_beside_the_new_one", "crates/core/tests/mail/mail_rates.rs::a_retired_dkim_key_is_listed_until_its_overlap_ends"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.mta-sts"
-area = "mail"
-title = "Outbound delivery follows the MTA-STS policy of a domain: an enforcing policy limits delivery to its listed exchangers over validated TLS and defers instead of downgrading, the policy is cached and survives a vanished DNS record, testing mode only observes"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_sts.rs::a_policy_text_is_parsed_strictly_and_mx_patterns_match_one_label", "crates/mail/tests/smtp/smtp_sts.rs::an_enforcing_policy_delivers_over_validated_tls", "crates/mail/tests/smtp/smtp_sts.rs::an_exchanger_the_policy_does_not_list_is_never_connected_to", "crates/mail/tests/smtp/smtp_sts.rs::an_untrusted_certificate_under_an_enforcing_policy_defers_instead_of_downgrading", "crates/mail/tests/smtp/smtp_sts.rs::testing_mode_delivers_even_when_the_certificate_cannot_be_validated", "crates/mail/tests/smtp/smtp_sts.rs::a_cached_policy_keeps_enforcing_when_the_dns_record_and_the_policy_host_vanish", "crates/mail/tests/smtp/smtp_sts.rs::a_redirect_or_an_oversized_policy_is_ignored", "crates/core/tests/mail/mail_rates.rs::an_mta_sts_policy_is_stored_replaced_and_expires"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.destination-backoff"
-area = "mail"
-title = "A destination that fails to answer three times in a row is left alone for five minutes, doubling up to six hours, until a delivery to it succeeds"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::a_destination_backs_off_after_repeated_failures_and_recovers_on_success", "crates/mail/tests/smtp/smtp_outbound.rs::a_destination_that_keeps_refusing_connections_is_left_alone_until_it_answers", "crates/mail/tests/smtp/smtp_outbound.rs::a_delivery_clears_the_failures_counted_against_a_destination"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.dane"
-area = "mail"
-title = "Outbound delivery enforces DANE where a domain publishes TLSA records (needs a DNSSEC-validating resolver)"
-status = "planned"
-endpoints = []
-tests = []
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.imap.access"
-area = "mail"
-title = "IMAP4rev2 on 993 with implicit TLS and 143 with STARTTLS; sign-in only with an app password, never the account password; revoking the token or disabling the user ends open sessions"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/session.rs::au_10_the_account_password_never_works_but_an_app_token_does", "crates/mail/tests/imap/session.rs::im_21_login_is_refused_before_tls_and_login_is_disabled", "crates/mail/tests/imap/session.rs::starttls_upgrades_and_the_capabilities_change", "crates/mail/tests/imap/session.rs::im_20_commands_pipelined_behind_starttls_never_run", "crates/mail/tests/imap/session_revocation.rs::au_03_deleting_the_app_token_ends_an_open_session_at_its_next_command", "crates/mail/tests/imap/session_revocation.rs::au_03_disabling_the_user_ends_the_session", "crates/mail/tests/imap/session.rs::au_33_logins_are_audited_with_the_outcome", "server/tests/mail_serve.rs::the_mail_command_also_serves_imap_with_starttls_and_implicit_tls"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.sync"
-area = "mail"
-title = "Mail clients stay in sync: IDLE pushes arrivals, flag changes and expunges; CONDSTORE and QRESYNC resync after a reconnect; UIDs never repeat"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/sync.rs::idle_pushes_arrivals_flag_changes_and_expunges_and_ends_with_done", "crates/mail/tests/imap/sync_state.rs::qresync_resync_reports_vanished_and_changed_messages_after_a_reconnect", "crates/mail/tests/imap/sync_state.rs::condstore_select_and_status_expose_highestmodseq_and_fetch_modseq", "crates/mail/tests/imap/sync_state.rs::im_54_uidvalidity_is_stable_across_sessions_and_uids_never_repeat", "crates/mail/tests/imap/sync.rs::flag_changes_and_expunges_by_another_session_reach_this_one_with_consistent_numbers"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.messages"
-area = "mail"
-title = "Fetch, search, copy, move, append and expunge messages with exact stored bytes, envelopes and body structure"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/messages.rs::fetch_returns_flags_uid_size_internaldate_and_the_exact_stored_bytes", "crates/mail/tests/imap/messages.rs::bodystructure_lists_parts_nested_messages_and_attachment_details", "crates/mail/tests/imap/messages.rs::im_55_append_converts_bare_lf_flags_and_internal_date_are_kept", "crates/mail/tests/imap/sync_transfer.rs::move_sends_copyuid_then_expunge_and_renumbers_the_view", "crates/mail/tests/imap/sync_transfer.rs::expunge_and_uid_expunge_and_close_remove_only_deleted_messages"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.folders"
-area = "mail"
-title = "Create, rename, delete and subscribe folders with special-use names and Unicode names in modified UTF-7"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/mailboxes.rs::create_list_rename_delete_roundtrip_with_special_use_and_children", "crates/mail/tests/imap/mailboxes.rs::im_17_mailbox_names_with_unicode_roundtrip_through_modified_utf7", "crates/mail/tests/imap/mailboxes.rs::im_41_hostile_names_are_data_never_paths", "crates/mail/tests/imap/mailboxes.rs::lsub_subscribe_status_namespace_and_list_status"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.limits"
-area = "mail"
-title = "IMAP holds against hostile clients: request, literal and nesting limits, connection caps per address and account, timeouts and a shared literal memory budget"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/strict.rs::im_01_floods_do_not_grow_the_process_memory", "crates/mail/tests/imap/limits.rs::im_30_literal_rules_before_and_after_login", "crates/mail/tests/imap/limits.rs::im_14_im_33_search_nesting_is_capped_at_32_levels_without_crashing", "crates/mail/tests/imap/limits.rs::im_32_literal_memory_is_budgeted_across_connections", "crates/mail/tests/imap/session_limits.rs::im_59_connections_per_address_and_per_account_are_capped", "crates/mail/tests/imap/limits.rs::im_60_server_text_never_carries_client_bytes_that_forge_responses"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "chat.matrix-sign-in"
-area = "chat"
-title = "Sign in to a Matrix client such as Element with an a.cloud account"
-status = "done"
-endpoints = ["GET /.well-known/matrix/client"]
-tests = ["crates/matrix/tests/matrix_it/discovery.rs::versions_announce_simplified_sliding_sync", "crates/matrix/tests/matrix_it/sign_in.rs::password_login_returns_a_working_token", "crates/matrix/tests/matrix_it/sign_in.rs::accounts_with_a_second_factor_cannot_use_the_password", "crates/matrix/tests/matrix_it/sign_in.rs::login_tokens_work_once", "crates/matrix/tests/matrix_it/sign_in.rs::logout_and_device_delete_kill_the_token_at_once", "crates/matrix/tests/matrix_it/sign_in.rs::wrong_passwords_are_refused_and_throttled"]
-[feature.ui]
-route = "/account"
-control = "Account page, signing in with Element"
-
-[[feature]]
-id = "chat.matrix-rooms"
-area = "chat"
-title = "Create direct and group chats, invite, join, leave, kick and ban"
-status = "done"
-endpoints = []
-tests = ["crates/matrix/tests/matrix_it/rooms.rs::a_direct_message_room_is_version_12_encrypted_and_hash_addressed", "crates/matrix/tests/matrix_it/rooms.rs::outsiders_and_invitees_cannot_read_or_write", "crates/matrix/tests/matrix_it/rooms.rs::power_levels_state_ownership_and_size_are_enforced", "crates/matrix/tests/matrix_it/rooms.rs::sending_is_idempotent_and_messages_page_backwards", "crates/matrix/tests/matrix_it/rooms_more.rs::concurrent_senders_on_two_replicas_keep_the_room_linear"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-sync"
-area = "chat"
-title = "Receive chats live with long-polling sync and simplified sliding sync"
-status = "done"
-endpoints = []
-tests = ["crates/matrix/tests/matrix_it/syncing.rs::two_users_create_a_dm_send_sync_and_read", "crates/matrix/tests/matrix_it/syncing.rs::sync_never_leaks_events_outside_membership_spans", "crates/matrix/tests/matrix_it/syncing.rs::resuming_from_tokens_loses_and_repeats_nothing_under_concurrent_senders", "crates/matrix/tests/matrix_it/sliding.rs::the_first_request_lists_rooms_and_later_ones_only_changes"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-keys"
-area = "chat"
-title = "End-to-end encrypted chats: device keys, one-time keys, cross-signing and key backup"
-status = "done"
-endpoints = []
-tests = ["crates/matrix/tests/matrix_it/e2ee.rs::claiming_falls_back_and_never_hands_a_one_time_key_out_twice", "crates/matrix/tests/matrix_it/e2ee.rs::cross_signing_needs_the_password_to_be_replaced_and_signatures_show_up", "crates/matrix/tests/matrix_it/e2ee.rs::key_backup_versions_store_and_return_sessions", "crates/matrix/tests/matrix_it/e2ee.rs::to_device_messages_arrive_once_and_device_changes_show_in_sync"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-relations"
-area = "chat"
-title = "Threads, edits and reactions: list related events and thread roots"
-status = "done"
-endpoints = []
-tests = ["crates/matrix/tests/matrix_it/relations.rs::relations_filter_by_type_page_and_direction", "crates/matrix/tests/matrix_it/relations.rs::recursion_reaches_children_of_children_and_outsiders_are_refused", "crates/matrix/tests/matrix_it/relations.rs::threads_list_roots_with_a_summary_and_honour_participation"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-push-rules"
-area = "chat"
-title = "Notification rules: defaults, mentions, muting a room, custom rules"
-status = "done"
-endpoints = []
-tests = ["crates/matrix/tests/matrix_it/push.rs::the_server_default_rules_are_served_stored_and_synced", "crates/matrix/tests/matrix_it/push.rs::mentions_highlight_only_the_mentioned_member", "crates/matrix/tests/matrix_it/push.rs::custom_rules_mute_a_room_and_disabling_a_default_rule_stops_notifications", "crates/matrix/tests/matrix_it/push.rs::default_rules_cannot_be_replaced_or_deleted_and_placement_is_honoured"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-calls"
-area = "chat"
-title = "Call from a chat room: a.cloud issues the LiveKit token for room members"
-status = "done"
-endpoints = ["POST /livekit/sfu/get"]
-tests = ["server/tests/matrix_rtc.rs::a_room_member_gets_a_token_for_the_rooms_livekit_room", "server/tests/matrix_rtc.rs::invitees_outsiders_and_bad_tokens_get_no_token_and_joining_changes_that", "server/tests/matrix_rtc.rs::without_calls_there_is_no_focus_and_no_token", "server/tests/matrix_rtc.rs::the_well_known_names_our_own_focus_when_calls_are_on", "server/tests/matrix_rtc.rs::openid_tokens_are_only_for_oneself_and_the_focus_answers_cross_origin_requests"]
-[feature.ui]
-route = "/account"
-control = "Chat in Element"
-
-[[feature]]
-id = "chat.matrix-media"
-area = "chat"
-title = "Upload and download media through the Matrix API: only members of a room that posted it, or its uploader, read it; quota, size limit and type safety"
-status = "done"
-endpoints = []
-tests = ["server/tests/matrix_media.rs::uploads_need_a_token_and_are_read_by_their_uploader", "server/tests/matrix_media.rs::media_posted_in_a_room_is_read_by_its_members_and_nobody_else"]
-[feature.ui]
-route = "/account"
-control = "Image and file messages in Element"
-
-[[feature]]
-id = "chat.matrix-push"
-area = "chat"
-title = "Register and remove pushers (https, event_id_only only), list them and read notifications through the Matrix API"
-status = "done"
-endpoints = []
-tests = ["server/tests/matrix_media.rs::pushers_are_registered_listed_and_removed", "server/tests/matrix_media.rs::pushers_must_use_https_and_the_id_only_format", "server/tests/matrix_media.rs::notifications_are_listed_for_the_recipient_only"]
-[feature.ui]
-route = "/account/apps"
-control = "Bell in the room list header"
-
-[[feature]]
 id = "search.index"
 area = "search"
-title = "A transactional outbox written in the same transaction as every file, event and contact change keeps one permission-aware search index current: coalesced jobs, workers that claim with SKIP LOCKED, retries with backoff, dead letters, and recovery of claims of killed workers"
+title = "A transactional outbox written in the same transaction as every change of a file, mail or chat message keeps one permission-aware search index current: coalesced jobs, workers that claim with SKIP LOCKED, retries with backoff, dead letters, and recovery of claims of killed workers"
 status = "done"
 endpoints = ["GET /search/full"]
 tests = ["crates/core/tests/search/outbox.rs::a_domain_write_and_its_outbox_row_commit_or_roll_back_together", "crates/core/tests/search/outbox.rs::a_burst_of_edits_is_one_job", "crates/core/tests/search/outbox.rs::the_index_matches_the_domain_after_creates_renames_moves_and_deletes", "crates/core/tests/search/outbox.rs::two_workers_never_claim_the_same_job", "crates/core/tests/search/outbox.rs::a_killed_worker_loses_nothing", "crates/core/tests/search/outbox.rs::failing_jobs_back_off_and_end_up_dead_after_ten_tries"]
@@ -1142,7 +735,7 @@ area = "search"
 title = "Search never shows a stranger a hit, a title, a snippet or a count: the index is pre-filtered by the containers the person can reach, then the owning domain re-verifies every hit; a revoked share, a trashed file or a removed member hides results in the very next request"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_every_kind", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/permissions.rs::a_shared_address_book_shows_its_contacts_and_nothing_else", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_the_file", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -1183,10 +776,10 @@ control = "Command palette and the full search page"
 [[feature]]
 id = "search.embeddings"
 area = "search"
-title = "Meaning search is optional and off by default: an embedder behind a trait, external endpoints only after an explicit, audited administrator confirmation, mail and chat excluded, vectors cached by content hash and model, halfvec and HNSW only when pgvector 0.8 or later exists"
+title = "Meaning search is optional and off by default: an embedder behind a trait, external endpoints only after an explicit, audited administrator confirmation, what apps store excluded, vectors cached by content hash and model, halfvec and HNSW only when pgvector 0.8 or later exists"
 status = "done"
 endpoints = ["GET /search/full", "GET /admin/search", "PUT /admin/search/settings"]
-tests = ["server/tests/search.rs::only_administrators_read_and_change_the_embedding_settings_and_remote_needs_confirmation", "crates/core/tests/search/vectors.rs::meaning_search_finds_what_words_do_not_and_respects_permissions", "crates/core/tests/search/vectors.rs::embeddings_are_cached_by_content_and_model_and_switched_off_means_no_semantic", "crates/core/tests/search/vectors.rs::a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks", "crates/embed/tests/client.rs::texts_go_to_the_local_url_with_the_key_and_come_back_in_order", "crates/embed/tests/client.rs::the_admin_endpoint_is_used_only_when_remote_is_on", "crates/embed/tests/client.rs::wrong_dimensions_and_unreachable_endpoints_are_refused", "crates/core/tests/search/embeddings.rs::embeddings_are_off_by_default_and_mail_and_chat_are_excluded", "crates/core/tests/search/embeddings.rs::a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited", "crates/core/tests/search/embeddings.rs::a_local_embedder_needs_no_confirmation", "server/resources/js/features/admin/search/SearchView.test.tsx::the search page keeps remote endpoints behind an explicit confirmation"]
+tests = ["server/tests/search.rs::only_administrators_read_and_change_the_embedding_settings_and_remote_needs_confirmation", "crates/core/tests/search/vectors.rs::meaning_search_finds_what_words_do_not_and_respects_permissions", "crates/core/tests/search/vectors.rs::embeddings_are_cached_by_content_and_model_and_switched_off_means_no_semantic", "crates/core/tests/search/vectors.rs::a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks", "crates/embed/tests/client.rs::texts_go_to_the_local_url_with_the_key_and_come_back_in_order", "crates/embed/tests/client.rs::the_admin_endpoint_is_used_only_when_remote_is_on", "crates/embed/tests/client.rs::wrong_dimensions_and_unreachable_endpoints_are_refused", "crates/core/tests/search/embeddings.rs::embeddings_are_off_by_default_and_what_apps_store_is_excluded", "crates/core/tests/search/embeddings.rs::a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited", "crates/core/tests/search/embeddings.rs::a_local_embedder_needs_no_confirmation", "server/resources/js/features/admin/search/SearchView.test.tsx::the search page keeps remote endpoints behind an explicit confirmation"]
 [feature.ui]
 route = "/admin/search"
 control = "Meaning search switch, endpoint confirmation and index backlog"
@@ -1194,10 +787,10 @@ control = "Meaning search switch, endpoint confirmation and index backlog"
 [[feature]]
 id = "iam.rules"
 area = "admin"
-title = "Rules that allow or deny actions for everyone, a user or a group, with a scope and a condition"
+title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/collections.rs::a_rule_can_take_writing_away_from_an_editor_and_the_explainer_says_so", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -1241,7 +834,7 @@ area = "admin"
 title = "Explain a decision, list who can do something, and list what a person can do, the same way the app decides"
 status = "done"
 endpoints = ["POST /admin/iam/check", "POST /admin/iam/who-can", "GET /admin/iam/users/{id}/access"]
-tests = ["crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets", "crates/core/tests/iam/explainer.rs::who_can_lists_exactly_the_people_the_real_checks_let_through", "crates/core/tests/iam/explainer.rs::what_can_shows_roles_and_the_actions_a_rule_took_away", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http"]
+tests = ["crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets", "crates/core/tests/iam/explainer.rs::who_can_lists_exactly_the_people_the_real_checks_let_through", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can this person do this? and Who can access this?"
@@ -1303,17 +896,6 @@ route = "/home"
 control = "Bell in the header"
 
 [[feature]]
-id = "search.mail-chat"
-area = "search"
-title = "Mail and unencrypted chat are searchable by their owners and members only: mail outside Drafts, Spam and Trash without quotes and signatures, chat only inside the spans in which the person was joined, edits applied, redactions removed, and a room that becomes encrypted purged from the index"
-status = "done"
-endpoints = ["GET /search/full"]
-tests = ["crates/core/tests/search/mail_chat.rs::mail_is_found_by_its_owner_only_and_drafts_trash_and_quotes_are_not_indexed", "crates/core/tests/search/mail_chat.rs::a_deleted_mail_is_hidden_at_once_and_unindexed_later", "crates/core/tests/search/mail_chat.rs::chat_follows_joined_history_visibility_and_leaving_hides_it", "crates/core/tests/search/mail_chat.rs::an_encrypted_room_is_purged_and_never_indexed_again", "crates/core/tests/search/mail_chat.rs::edits_replace_the_text_and_redactions_remove_it"]
-[feature.ui]
-route = "/home"
-control = "Command palette and the full search page"
-
-[[feature]]
 id = "search.full-page"
 area = "search"
 title = "Full search page with type facets, snippets with marks and paging, reached from the palette"
@@ -1336,17 +918,6 @@ route = "/files"
 control = "New button in the header lists folder and upload entries first"
 
 [[feature]]
-id = "mail.admin.addresses"
-area = "mail"
-title = "Administrators assign mail addresses and aliases to people, and each person sees their own addresses in the account settings"
-status = "done"
-endpoints = ["GET /admin/mail/addresses", "POST /admin/mail/addresses", "DELETE /admin/mail/addresses/{id}", "GET /account"]
-tests = ["server/tests/mail_addresses.rs::only_administrators_manage_addresses", "server/tests/mail_addresses.rs::each_person_sees_only_their_own_addresses_in_the_account_profile"]
-[feature.ui]
-route = "/admin/mail"
-control = "Addresses table with the add dialog, the person's menu entry in Users and the Mail addresses card in the account profile"
-
-[[feature]]
 id = "search.open-file-hit"
 area = "search"
 title = "A file hit opens its parent folder with the file selected and scrolled into view; the folder page starts at the entry when it is not on the first page"
@@ -1360,7 +931,7 @@ control = "File list, selected row"
 [[feature]]
 id = "search.rerank"
 area = "search"
-title = "An optional cross-encoder reranks the top 30 verified hits of the full search; off by default, switched on by the administrator, never adds a hit and skips mail and chat for remote endpoints unless allowed"
+title = "An optional cross-encoder reranks the top 30 verified hits of the full search; off by default, switched on by the administrator, never adds a hit and skips what apps store for remote endpoints unless allowed"
 status = "done"
 endpoints = ["GET /search/full"]
 tests = ["crates/core/tests/search/rerank.rs::the_reranker_reorders_the_top_hits_only_when_the_administrator_switched_it_on", "crates/core/tests/search/rerank.rs::reranking_never_adds_or_reveals_anything_and_instant_mode_skips_it", "crates/embed/tests/client.rs::scores_come_back_aligned_with_the_documents"]
@@ -1369,23 +940,12 @@ route = "/home"
 control = "Administration, Search, to be built"
 
 [[feature]]
-id = "chat.push-gateway"
-area = "chat"
-title = "Push notifications are delivered to registered http pushers by the server: ids and counts only, retried with backoff, rejected push keys removed, private and plain-http targets never called"
-status = "done"
-endpoints = []
-tests = ["server/tests/chat_push.rs::a_notification_is_posted_to_the_pusher_with_ids_and_counts_only", "server/tests/chat_push.rs::a_pushkey_the_gateway_rejects_is_removed", "server/tests/chat_push.rs::a_failing_gateway_is_retried_later_and_the_pusher_stays", "server/tests/chat_push.rs::local_addresses_are_never_called_and_plain_http_is_refused", "server/tests/chat_push.rs::people_without_a_pusher_cost_no_requests"]
-[feature.ui]
-route = "/account/apps"
-control = "Phones and Element receive notifications; the bell lists them in the app"
-
-[[feature]]
 id = "search.hit-targets"
 area = "search"
-title = "Hits of files, mail and chat carry an open target that is read only after the owning domain verified the hit: the file in its folder, the issue by project key, the mail thread in a mailbox of the person, the chat room"
+title = "Hits of files carry an open target that is read only after the owning domain verified the hit: the file in its folder"
 status = "done"
 endpoints = ["GET /search/instant"]
-tests = ["crates/core/tests/search/targets.rs::mail_hits_open_the_thread_in_a_mailbox_of_the_owner", "crates/core/tests/search/targets.rs::chat_hits_name_their_room_and_only_for_members", "server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing"]
 [feature.ui]
 route = "/home"
 control = "Search results, to be built"
@@ -1393,10 +953,10 @@ control = "Search results, to be built"
 [[feature]]
 id = "search.freshness"
 area = "search"
-title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files, pages, issues, events, contacts, mail and chat messages in small steps"
+title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files in small steps"
 status = "done"
 endpoints = ["GET /search/full", "POST /admin/search/backfill"]
-tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_walks_its_sources_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
+tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_queues_every_file_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
 [feature.ui]
 route = "/home"
 control = "Search results, to be built"
@@ -1458,24 +1018,13 @@ control = "Admin AI & MCP settings page"
 [[feature]]
 id = "shell.notification-preferences"
 area = "shell"
-title = "Choose per app whether it may notify you; new mail, file shares, chat mentions and direct messages and project notices reach the bell"
+title = "Choose per app whether it may notify you; file shares and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
-tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted"]
+tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "crates/platform/tests/suite/notifications.rs::a_person_switches_the_notifications_of_an_app_off_and_on_again", "crates/platform/tests/suite/notifications.rs::the_choice_survives_an_update_and_an_app_without_notices_is_not_listed", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person"]
 [feature.ui]
 route = "/account/notifications"
 control = "Notifications in the account menu"
-
-[[feature]]
-id = "chat.matrix-thumbnails"
-area = "chat"
-title = "Matrix clients get a small WebP thumbnail made by the sandboxed renderer, only for people who can see the media"
-status = "done"
-endpoints = []
-tests = ["server/tests/matrix_media.rs::the_matrix_thumbnail_is_a_small_webp_for_the_room_only"]
-[feature.ui]
-route = "/account/apps"
-control = "Image messages in Element"
 
 [[feature]]
 id = "ui.csp-nonce"
@@ -1535,7 +1084,7 @@ control = "Notifications"
 [[feature]]
 id = "account.export"
 area = "account"
-title = "Download a zip of your profile, settings, contacts and the list of your files, three times an hour"
+title = "Download a zip of your profile, settings and the list of your files, three times an hour"
 status = "done"
 endpoints = ["GET /account/export.zip"]
 tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited"]
@@ -1557,7 +1106,7 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, search queue, mail queue and LiveKit with plain explanations and a fix for each problem"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, search queue and outgoing messages with plain explanations and a fix for each problem"
 status = "done"
 endpoints = ["GET /admin/health"]
 tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
@@ -1601,24 +1150,13 @@ control = "Password policy, sessions and app token cards"
 [[feature]]
 id = "search.results-page"
 area = "search"
-title = "The search results page lists hits in dense rows with the title, place and date on one line and the snippet below, moves with j, k and the arrow keys, opens with Enter, and an empty result offers suggestions: search in every type, search without the filters, spelling, fewer words, operators; mail and chat hits name their mailbox or room"
+title = "The search results page lists hits in dense rows with the title, place and date on one line and the snippet below, moves with j, k and the arrow keys, opens with Enter, and an empty result offers suggestions: search in every type, search without the filters, spelling, fewer words, operators"
 status = "done"
 endpoints = ["GET /search/results"]
-tests = ["server/resources/js/features/search/route.test.ts::operators and date words are taken out of a query for the suggestion", "server/resources/js/features/search/route.test.ts::an empty result suggests widening the search first and plain hints always", "crates/core/tests/search/targets.rs::mail_hits_open_the_thread_in_a_mailbox_of_the_owner", "crates/core/tests/search/targets.rs::chat_hits_name_their_room_and_only_for_members"]
+tests = ["server/resources/js/features/search/route.test.ts::operators and date words are taken out of a query for the suggestion", "server/resources/js/features/search/route.test.ts::an empty result suggests widening the search first and plain hints always"]
 [feature.ui]
 route = "/search/results"
 control = "Result list and empty state"
-
-[[feature]]
-id = "mail.vacation.signing"
-area = "mail"
-title = "Unsigned mail that leaves the queue, such as vacation replies, is DKIM signed when its domain has a key"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_outbound.rs::queued_mail_from_inside_core_is_signed_with_the_domain_key_when_it_leaves"]
-[feature.ui]
-route = "/admin/mail"
-control = "DKIM key of the domain in the mail domains table"
 
 [[feature]]
 id = "iam.external-sharing"
@@ -1645,10 +1183,10 @@ control = "Rules list"
 [[feature]]
 id = "iam.coverage"
 area = "admin"
-title = "The explainer covers files and contacts and matches the real check"
+title = "The explainer covers files and matches the real check"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::address_book_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
+tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can X do Y on Z, Who can access Z"
@@ -1659,7 +1197,7 @@ area = "admin"
 title = "File listings show only the permissions the rules leave, without a check per entry"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/lens.rs::listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entry", "crates/core/tests/iam/coverage.rs::system_and_collection_scoped_rules_show_up_in_what_can_and_who_can"]
+tests = ["crates/core/tests/iam/lens.rs::listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entry", "crates/core/tests/iam/coverage.rs::a_rule_for_the_whole_cloud_shows_up_in_what_can"]
 [feature.ui]
 route = "/files"
 control = "Row menu and toolbar: buttons the rules forbid are hidden"
@@ -1667,35 +1205,13 @@ control = "Row menu and toolbar: buttons the rules forbid are hidden"
 [[feature]]
 id = "search.from-apps"
 area = "search"
-title = "Shift+Enter in the search box of Files, Wiki, Mail and Contacts opens the platform search with that type preset; projects keep their own issue query language"
+title = "Shift+Enter in the search box of Files and Wiki opens the platform search with that type preset; projects keep their own issue query language"
 status = "done"
 endpoints = ["GET /search/results"]
 tests = ["server/resources/js/features/search/route.test.ts::an app search box deep-links into the platform search with its type preset"]
 [feature.ui]
 route = "/search/results"
 control = "Shift+Enter in an app search box"
-
-[[feature]]
-id = "mail.relay"
-area = "mail"
-title = "Administrators send outgoing mail through a relay (Amazon SES, Brevo, a university relay) set on the mail admin page, with the password stored sealed, a test that checks connection, TLS and sign-in and can send a test message, and removal back to direct delivery; MAIL_RELAY_* is the fallback when nothing is set there"
-status = "done"
-endpoints = ["PUT /admin/mail/relay", "DELETE /admin/mail/relay", "POST /admin/mail/relay/test"]
-tests = ["crates/mail/tests/smtp/smtp_smarthost.rs::mail_to_any_domain_goes_through_the_relay_over_starttls_with_the_login", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_on_port_465_is_spoken_to_over_tls_from_the_start", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_without_starttls_never_gets_the_login_and_the_mail_waits", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_with_an_untrusted_certificate_gets_neither_login_nor_mail", "crates/mail/tests/smtp/smtp_smarthost.rs::the_probe_signs_in_over_tls_and_sends_nothing", "crates/mail/tests/smtp/smtp_smarthost.rs::the_probe_says_why_a_relay_without_starttls_is_refused", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_stored_by_the_administrator_is_used_with_its_sealed_password", "server/tests/mail_relay_admin.rs::only_administrators_change_the_relay", "server/tests/mail_relay_admin.rs::the_password_is_stored_sealed_and_never_shown", "server/tests/mail_relay_admin.rs::a_new_username_needs_its_password_and_an_empty_one_drops_the_login", "server/tests/mail_relay_admin.rs::the_test_reports_an_unreachable_relay_and_removing_it_returns_to_direct_delivery", "server/src/config/mail.rs::empty_relay_variables_mean_direct_delivery", "server/src/config/mail.rs::port_465_speaks_tls_at_once_and_other_ports_use_starttls", "server/src/config/mail.rs::a_half_given_login_is_refused", "server/resources/js/features/admin/mail/RelayCard.test.tsx::a stored relay shows its server, keeps the password hidden and offers test and removal"]
-[feature.ui]
-route = "/admin/mail"
-control = "Sending through a relay card: server, port, user name, password, test, remove"
-
-[[feature]]
-id = "mail.client-discovery"
-area = "mail"
-title = "Thunderbird and Outlook set up mail and contacts from the e-mail address and password alone, also when the domain's website runs elsewhere"
-status = "done"
-endpoints = ["GET /mail/config-v1.1.xml", "GET /.well-known/autoconfig/mail/config-v1.1.xml", "POST /autodiscover/autodiscover.xml", "POST /Autodiscover/Autodiscover.xml"]
-tests = ["server/tests/mail_discovery.rs::thunderbird_finds_mail_and_contacts_for_a_served_domain", "server/tests/mail_discovery.rs::thunderbird_reads_the_domain_from_the_autoconfig_host", "server/tests/mail_discovery.rs::domains_the_server_does_not_serve_get_nothing", "server/tests/mail_discovery.rs::outlook_gets_imap_and_smtp_for_the_address_it_asks_about", "server/tests/mail_discovery.rs::nothing_is_announced_while_the_mail_server_has_no_host_name"]
-[feature.ui]
-route = "/account/security"
-control = "App password used by the mail program"
 
 [[feature]]
 id = "admin.network-zones"
@@ -1742,12 +1258,11 @@ control = "Plugin store: registries that publish the packages"
 [[feature]]
 id = "files.sweep-unreachable"
 area = "files"
-title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, and erases deleted accounts when the shown period ends"
+title = "The storage sweep removes expired shares and the reshares made from them, sent messages after 30 days, stale text extracts, and erases deleted accounts when the shown period ends"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
-  "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
@@ -1881,7 +1396,7 @@ tests = [
   "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
   "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
   "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
-  "server/resources/js/remote/host/header.dom.test.tsx::actions stand at the right edge, behind everything the shell says itself",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons stand in the one bar, and the title with the rest in the content",
   "server/resources/js/remote/host/tables.dom.test.tsx::on a narrow screen the actions of a row are one button with a menu, a set one stays beside it",
   "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
   "server/resources/js/remote/host/lists.dom.test.tsx::the actions of the chosen row are marked to stay in sight, a set one stands apart",
@@ -2044,7 +1559,6 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "crates/platform/tests/suite/live.rs::a_change_of_an_address_book_reaches_only_who_still_has_it",
   "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
@@ -2208,25 +1722,13 @@ route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
-id = "platform.collections"
+id = "platform.undeclared-kind"
 area = "platform"
-title = "Plugins work with the address books of the signed-in person through the core: read, write without silent overwrite, share and hear about changes by sync clients"
+title = "An app that names a kind of thing it never declared gets an error that says what to do"
 status = "done"
 endpoints = []
 tests = [
-  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
-  "crates/platform/tests/suite/batches.rs::many_new_contacts_are_added_together_or_not_at_all",
-  "crates/platform/tests/suite/collections.rs::a_shared_address_book_is_read_until_the_share_is_revoked",
-  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
-  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
-  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
-  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
-  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
-  "crates/platform/tests/suite/news.rs::news_about_an_address_book_reaches_whoever_can_read_it_now",
-  "crates/platform/tests/suite/news.rs::a_disabled_person_is_told_nothing_about_an_address_book",
-  "crates/platform/tests/suite/news.rs::without_the_permission_for_address_books_nobody_is_told_about_them",
   "crates/platform/tests/suite/news.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
-  "crates/platform/tests/suite/news.rs::a_plugin_that_declares_address_books_itself_keeps_its_own_rules",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -2273,7 +1775,6 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
-  "crates/platform/tests/suite/news.rs::an_entry_about_an_address_book_is_found_by_whoever_can_read_it_and_nobody_else",
   "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]
@@ -2315,94 +1816,6 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission: Offer tools to assistants"
-
-[[feature]]
-id = "meet.matrixrtc"
-area = "calls"
-title = "Element X and Element Call use the same LiveKit through the rtc_foci entry of .well-known/matrix/client and a JWT service"
-status = "planned"
-endpoints = []
-tests = []
-[feature.ui]
-route = "/account/apps"
-control = "Element Call in the Matrix client"
-
-[[feature]]
-id = "platform.mail"
-area = "platform"
-title = "A plugin works with the mail of the signed in person: threads, drafts, sending, rules"
-status = "done"
-endpoints = []
-tests = [
-  "crates/mail/tests/outbox.rs::a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy",
-  "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
-  "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
-  "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
-  "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
-  "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
-
-[[feature]]
-id = "platform.mail-html"
-area = "platform"
-title = "Formatted mail is shown safely, pictures from the web only when allowed, and replies quote the original"
-status = "done"
-endpoints = ["GET /plugin-mail/{plugin}/{message}", "POST /plugin-mail/{plugin}/{message}/pictures", "GET /plugin-mail/{plugin}/{message}/pictures/{index}", "GET /plugin-mail/{plugin}/{message}/parts/{index}"]
-tests = [
-  "crates/core/src/capabilities/mail/display_tests.rs::scripts_handlers_and_script_addresses_leave_only_their_words",
-  "crates/core/src/capabilities/mail/display_tests.rs::tables_nested_a_thousand_deep_and_ten_megabytes_stay_bounded",
-  "crates/core/src/capabilities/mail/written_tests.rs::a_reply_quotes_the_original_without_its_scripts",
-  "crates/core/tests/mail/mail_pictures.rs::pictures_from_the_web_stay_off_until_the_person_allows_them",
-  "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
-  "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
-  "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
-  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
-
-[[feature]]
-id = "platform.chat"
-area = "platform"
-title = "A plugin works with the Matrix rooms of the signed in person: list, read, search, send, react, manage, files"
-status = "done"
-endpoints = []
-tests = [
-  "crates/matrix/tests/matrix_it/port.rs::a_room_reservation_left_by_a_crash_is_taken_over_after_a_minute",
-  "crates/matrix/tests/matrix_it/port.rs::mentions_and_invitations_name_each_person_and_refuse_a_stranger",
-  "crates/platform/tests/suite/chat.rs::a_room_is_listed_opened_read_searched_marked_and_reported_as_changed",
-  "crates/platform/tests/suite/chat.rs::a_room_of_others_stays_closed_and_writing_needs_the_chat_server",
-  "crates/matrix/tests/matrix_it/port.rs::messages_are_sent_once_edited_answered_reacted_to_and_redacted",
-  "crates/matrix/tests/matrix_it/port.rs::rooms_are_made_once_managed_and_closed_to_others",
-  "crates/matrix/tests/matrix_it/port.rs::a_file_goes_to_members_only_and_an_encrypted_room_takes_no_text",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
-
-[[feature]]
-id = "platform.calls"
-area = "platform"
-title = "A plugin opens the call of a room in the frame of the cloud, sees who is in it and never gets a token; a direct call rings"
-status = "done"
-endpoints = ["POST /plugin-calls/{plugin}", "DELETE /plugin-calls/{plugin}/{room}"]
-tests = [
-  "crates/platform/tests/suite/chat.rs::a_member_sees_who_is_in_a_call_and_can_leave_it",
-  "server/resources/js/remote/host/call/call.dom.test.tsx::opens the call of the shell and hears how it goes",
-  "server/resources/js/remote/host/call/store.test.ts::a page that comes back hears the call it left running, and the call goes on without it",
-  "server/tests/component_http/plugin_calls.rs::a_call_is_joined_from_an_approved_app_rings_once_and_loosens_only_its_pages",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
 
 [[feature]]
 id = "plugins.secrets"
@@ -2931,6 +2344,63 @@ route = "/apps/{plugin}"
 control = "DockWindow"
 
 [[feature]]
+id = "plugins.pages.last-words"
+area = "plugins"
+title = "The last words of somebody who leaves a shared text are kept in the room and reach the app, and an app can store the text now"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before leaving are in the text, and the app hears them once",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before a reload are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before the tab closes are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now answers with the last letter although its echo is still out",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
+  "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
+  "server/resources/js/http/changes.dom.test.tsx::a hidden tab gives what was typed a moment before it closes the stream",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
+  "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",
+  "server/resources/js/remote/host/editors.dom.test.tsx::what an app writes after an editor left waits for its last words, and nothing else does",
+  "server/resources/js/remote/host/editors.dom.test.tsx::an editor in a window that stays holds up nothing",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::the one through whom the app hears of last words has stored them",
+  "server/resources/js/ui/RichText/collab/lastWords.dom.test.tsx::somebody who leaves before the echo of the last letter still stores the text",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText with a session and useEditor"
+
+[[feature]]
+id = "plugins.pages.unsaved"
+area = "plugins"
+title = "A page of an app with something unsaved asks before a link, back, reload and closing"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before a link",
+  "server/resources/e2e-plugins/leaving.spec.ts::back asks, and goes back only when told",
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before the way back and the way forward",
+  "server/resources/e2e-plugins/leaving.spec.ts::nothing asks when the answer was sent",
+  "server/resources/js/remote/host/editors.dom.test.tsx::a letter the app has not answered yet counts as unsaved",
+  "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back returns to a page that asks, asks there, and goes on when told",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page unsaved"
+
+[[feature]]
+id = "plugins.pages.row-below"
+area = "plugins"
+title = "A row of an app has room below it for a question, and needs no second line for marks that are hidden"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a row whose marks are all hidden has one line, and what belongs to it stands below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem below"
+
+[[feature]]
 id = "plugins.pages.kept"
 area = "plugins"
 title = "A docked window of an app keeps running while the person is in another app: a small pill leads back and ends it"
@@ -2968,6 +2438,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
+  "server/resources/js/remote/host/standing.dom.test.tsx::the navigation of an app keeps its elements from page to page, the page itself does not",
   "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
   "server/resources/js/layouts/nav.dom.test.tsx::a wide side bar stays behind the menu button under 1024",
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
@@ -3193,10 +2664,38 @@ area = "plugins"
 title = "Buttons in the head of an app that do not fit go into a menu, the main button stays"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::the head of an app is one row at ${width}: its views give way before its name"]
+tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::a page has one bar at ${width}: its name is the heading, its buttons stay in the bar"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "AppHeader"
+
+[[feature]]
+id = "plugins.pages.one-bar"
+area = "plugins"
+title = "A page has one bar: its title is the heading of the content and stands in the bar once it has scrolled away, a filled page has it there from the start, and a page whose content brings its own title draws it once"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/PageHead.dom.test.tsx::the title stands in the bar once the heading has scrolled away",
+  "server/resources/js/remote/host/header.dom.test.tsx::the title of a filled page stands in the bar, and what is no button above the content",
+  "server/resources/js/remote/host/header.dom.test.tsx::a page whose content brings its own title draws it once",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons before a Spacer stay with the content on %s",
+  "server/resources/js/remote/host/column.dom.test.tsx::has the way back in the one bar of a phone, and the title once in the content: %s",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PageBar"
+
+[[feature]]
+id = "ui.dialog-from-menu"
+area = "ui"
+title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog"
 
 [[feature]]
 id = "plugins.pages.strip-tablet"
@@ -3255,17 +2754,6 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FilePicker"
-
-[[feature]]
-id = "plugins.pages.mail-lines"
-area = "plugins"
-title = "A message in a page of an app keeps the line breaks it was written with"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message stay breaks in paragraphs, headings and list entries"]
-[feature.ui]
-route = "/apps/{plugin}"
-control = "MailBody"
 
 [[feature]]
 id = "plugins.served-paths"
@@ -3328,7 +2816,7 @@ control = "Page of an installed app and the notification bell"
 [[feature]]
 id = "files.upload.broken-body"
 area = "files"
-title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web, plugins and chat, without an error in the log"
+title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web and plugins, without an error in the log"
 status = "done"
 endpoints = []
 tests = [
@@ -3410,3 +2898,74 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Callout that says the app needs an update"
+
+[[feature]]
+id = "plugins.pages.quick-presses"
+area = "plugins"
+title = "Of two entries of an app pressed at once the last one opens, however late the first answers, while changes run one after the other and none is lost"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/visits.test.ts::the last press to read a page wins at once and the answer before is thrown away",
+  "server/resources/js/remote/host/visits.test.ts::changes wait for each other and each runs once, in order",
+  "server/resources/e2e-plugins/presses.spec.ts::of two conversations pressed at once the last one opens, with ${slow} answering late",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.pages.notice-above-windows"
+area = "plugins"
+title = "A notice of an app, such as a call, lies above everything that sticks on the page and above the open windows of apps, and can be answered there"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+  "server/resources/e2e-plugins/presses.spec.ts::a call shows above an open window of an app on a phone and can be answered",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice at the top right"
+
+[[feature]]
+id = "admin.sending"
+area = "admin"
+title = "An administrator enters the mail server that messages go out through, with a sealed password, and tests it"
+status = "done"
+endpoints = ["GET /admin/sending", "PUT /admin/sending", "DELETE /admin/sending", "POST /admin/sending/test"]
+tests = [
+  "server/tests/sending.rs::only_administrators_reach_the_mail_server",
+  "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
+  "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
+  "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
+  "server/resources/js/features/admin/sending/SendingView.test.tsx::saving without a new password keeps the stored one, and the test sends the address",
+]
+[feature.ui]
+route = "/admin/sending"
+control = "Outgoing mail"
+
+[[feature]]
+id = "platform.sending"
+area = "platform"
+title = "Any plugin sends a message for the signed in person with attachments, a delay to undo and an answer per recipient, always encrypted on the way to the mail server"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/outgoing.rs::a_person_sends_under_the_confirmed_address_only",
+  "crates/platform/tests/suite/outgoing.rs::nothing_can_be_sent_before_a_server_is_set_up",
+  "crates/platform/tests/suite/outgoing.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
+  "crates/platform/tests/suite/outgoing.rs::an_app_learns_what_became_of_each_recipient",
+  "crates/platform/tests/suite/outgoing.rs::a_written_document_and_a_stored_file_travel_with_the_message",
+  "crates/core/tests/it/outgoing.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
+  "crates/core/tests/it/outgoing.rs::only_recipients_without_an_answer_are_tried_again",
+  "crates/core/tests/it/outgoing.rs::a_message_no_server_takes_fails_with_the_last_answer",
+  "crates/core/tests/it/outgoing.rs::a_disabled_person_sends_nothing",
+  "server/tests/sending.rs::a_due_message_goes_out_encrypted_and_each_recipient_gets_its_own_answer",
+  "server/tests/sending.rs::a_server_without_encryption_gets_neither_the_login_nor_the_message",
+  "server/tests/sending.rs::a_server_with_an_unknown_certificate_gets_nothing",
+  "server/tests/sending.rs::without_a_server_messages_wait",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"

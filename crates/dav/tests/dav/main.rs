@@ -3,12 +3,6 @@ mod auth;
 #[cfg(test)]
 mod body_limits;
 #[cfg(test)]
-mod carddav;
-#[cfg(test)]
-mod carddav_reports;
-#[cfg(test)]
-mod carddav_sharing;
-#[cfg(test)]
 mod checksum_trust;
 #[cfg(test)]
 mod chunking;

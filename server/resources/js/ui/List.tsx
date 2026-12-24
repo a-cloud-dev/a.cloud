@@ -36,6 +36,7 @@ type ItemProps = Content & {
   check?: ReactNode
   below?: ReactNode
   ends?: ReactNode
+  endsWide?: boolean
   oneLine?: boolean
   unread?: boolean
   selected?: boolean
@@ -51,6 +52,8 @@ const PHONE_LINES = 'truncate max-md:line-clamp-2 max-md:whitespace-normal'
 const ENDS = 'flex max-w-2/3 shrink-0 items-center overflow-hidden pr-3 whitespace-nowrap'
 const BESIDE = 'flex min-w-0 grow basis-0 items-center'
 const BELOW = '@max-lg/row:flex-col @max-lg/row:items-stretch @max-lg/row:pb-2'
+const ABOVE_QUESTION = 'basis-1/2'
+const WIDE_ONLY = '@max-lg/row:hidden'
 const SECOND_LINE = '@max-lg/row:h-6 @max-lg/row:max-w-full @max-lg/row:pr-0'
 const AS_HIGH_AS_OTHERS = '@max-lg/row:[[data-slot=list]:has([data-slot=item-ends])_&]:min-h-16'
 
@@ -71,15 +74,15 @@ function Body({ icon, leading, title, description, meta, unread, single }: Extra
 }
 
 export function Item(props: ItemProps) {
-  const { href, download, onClick, trailing, actions, below, ends, oneLine = false, unread, selected, className, itemKey, name = '' } = props
-  const stacks = Boolean(ends) && !oneLine
+  const { href, download, onClick, trailing, actions, below, ends, endsWide = false, oneLine = false, unread, selected, className, itemKey, name = '' } = props
+  const stacks = Boolean(ends) && !oneLine && !endsWide
   const single = oneLine || Boolean(ends)
   const inner = props.title === undefined ? props.children : <Body icon={props.icon} leading={props.leading} title={props.title} description={props.description} meta={props.meta} unread={unread} single={single} />
   const pressable = href !== undefined || onClick !== undefined
   const phone = useIsPhone()
   const fold = phone ? props.folded : undefined
   const row = useListRow(itemKey, name, pressable)
-  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && ends === null && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
+  const classes = cn('flex min-h-row min-w-0 grow basis-1/2 items-center gap-3 px-3 text-left text-sm text-foreground', single && 'min-w-0', stacks && '@max-lg/row:min-h-8', !stacks && !oneLine && (ends === null || endsWide) && AS_HIGH_AS_OTHERS, pressable && 'cursor-pointer no-underline outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-inset', unread && 'font-medium', className)
   const main = onClick ? (
     <button type="button" aria-current={selected ? 'true' : undefined} onClick={onClick} className={classes}>
       {inner}
@@ -104,9 +107,9 @@ export function Item(props: ItemProps) {
       {row?.check}
       {props.check ? <span className="flex shrink-0 pl-3">{props.check}</span> : null}
       {ends ? (
-        <span className={cn(BESIDE, stacks && BELOW)}>
+        <span className={cn(BESIDE, below && ABOVE_QUESTION, stacks && BELOW)}>
           <span className={cn('flex grow items-stretch', oneLine ? 'min-w-24' : 'min-w-40', stacks && '@max-lg/row:min-w-0')}>{main}</span>
-          <span data-slot="item-ends" className={cn(ENDS, stacks && SECOND_LINE, stacks && (props.leading ? '@max-lg/row:pl-[calc(var(--lead,1rem)+1.5rem)]' : '@max-lg/row:pl-3'))}>{ends}</span>
+          <span data-slot={endsWide ? 'item-ends-wide' : 'item-ends'} className={cn(ENDS, endsWide && WIDE_ONLY, stacks && SECOND_LINE, stacks && (props.leading ? '@max-lg/row:pl-[calc(var(--lead,1rem)+1.5rem)]' : '@max-lg/row:pl-3'))}>{ends}</span>
         </span>
       ) : main}
       <span className="ml-auto flex max-w-full min-w-0 items-center empty:hidden">
@@ -119,7 +122,7 @@ export function Item(props: ItemProps) {
           </span>
         ) : null}
       </span>
-      {below ? <div className="w-full border-t border-border">{below}</div> : null}
+      {below ? <div data-slot="item-below" className="w-full border-t border-border">{below}</div> : null}
     </li>
   )
 }

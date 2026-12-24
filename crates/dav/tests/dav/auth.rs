@@ -116,7 +116,7 @@ async fn options_advertises_dav_without_credentials(pool: PgPool) {
         .send_with(None, "OPTIONS", "/remote.php/dav/files/alice/", &[], "")
         .await;
     assert_eq!(reply.status, StatusCode::OK);
-    assert_eq!(reply.header("dav"), "1, 2, 3, addressbook, extended-mkcol");
+    assert_eq!(reply.header("dav"), "1, 2, 3");
     assert!(reply.header("allow").contains("PROPFIND"));
 }
 

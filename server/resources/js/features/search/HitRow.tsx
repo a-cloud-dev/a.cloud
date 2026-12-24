@@ -8,7 +8,7 @@ import { pieces } from './snippet'
 
 export function HitRow({ hit }: { hit: SearchHit }) {
   const format = useFormat()
-  const where = [hit.container, hit.path, hit.authorName].filter((part) => part !== null && part !== '').join(' · ')
+  const where = [hit.path, hit.authorName].filter((part) => part !== null && part !== '').join(' · ')
   return (
     <li className="flex items-center gap-1 pr-2 hover:bg-sidebar focus-within:bg-sidebar">
       <Link href={hit.open} data-hit className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-3 py-1.5 text-foreground no-underline outline-none focus-visible:bg-accent">

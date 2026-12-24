@@ -10,13 +10,28 @@ pub async fn expire_share(db: &PgPool, share_id: i64) -> Result<()> {
     Ok(())
 }
 
-pub async fn set_mail_finished_at(db: &PgPool, queue_id: i64, at: i64) -> Result<()> {
-    sqlx::query("UPDATE mail_queue SET finished_at = $2, dsn_needed = FALSE WHERE id = $1")
-        .bind(queue_id)
-        .bind(at)
-        .execute(db)
-        .await?;
-    Ok(())
+pub async fn queue_message(db: &PgPool, user_id: i64, recipients: &[&str]) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO outgoing_messages (user_id, plugin_id, key, subject, recipients, statuses,
+            details, content, send_at, created_at)
+         VALUES ($1, 'testing', md5(random()::text), 'Lunch', $2,
+            array_fill('pending'::text, ARRAY[cardinality($2)]),
+            array_fill(''::text, ARRAY[cardinality($2)]), $3, 1, 1) RETURNING id",
+    )
+    .bind(user_id)
+    .bind(recipients)
+    .bind(b"Subject: Lunch\n\nAt noon.\n.\n".as_slice())
+    .fetch_one(db)
+    .await?)
+}
+
+pub async fn message_statuses(db: &PgPool, id: i64) -> Result<(String, Vec<String>, Vec<String>)> {
+    Ok(
+        sqlx::query_as("SELECT state, statuses, details FROM outgoing_messages WHERE id = $1")
+            .bind(id)
+            .fetch_one(db)
+            .await?,
+    )
 }
 
 pub async fn set_deleted_at(db: &PgPool, user_id: i64, at: i64) -> Result<()> {
@@ -25,17 +40,6 @@ pub async fn set_deleted_at(db: &PgPool, user_id: i64, at: i64) -> Result<()> {
         .bind(at)
         .execute(db)
         .await?;
-    Ok(())
-}
-
-pub async fn unlink_mail(db: &PgPool, user_id: i64) -> Result<()> {
-    sqlx::query(
-        "DELETE FROM mail_mailbox_messages x USING mail_messages m \
-         WHERE m.id = x.message_id AND m.user_id = $1",
-    )
-    .bind(user_id)
-    .execute(db)
-    .await?;
     Ok(())
 }
 
@@ -50,15 +54,13 @@ pub async fn cache_extract(db: &PgPool, blob: &str, extracted_at: i64) -> Result
     Ok(())
 }
 
-pub async fn leftovers(db: &PgPool) -> Result<[i64; 5]> {
-    let (shares, queue, messages, threads, extracts) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM shares), (SELECT count(*) FROM mail_queue), \
-           (SELECT count(*) FROM mail_messages), (SELECT count(*) FROM mail_threads), \
-           (SELECT count(*) FROM search_extract_cache)",
+pub async fn leftovers(db: &PgPool) -> Result<[i64; 2]> {
+    let (shares, extracts) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM shares), (SELECT count(*) FROM search_extract_cache)",
     )
     .fetch_one(db)
     .await?;
-    Ok([shares, queue, messages, threads, extracts])
+    Ok([shares, extracts])
 }
 
 pub async fn refuse_deleting(db: &PgPool, table: &str, id: i64) -> Result<()> {

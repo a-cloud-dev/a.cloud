@@ -1,4 +1,4 @@
-import { AppHeader, Board, definePlugin, IconButton, NavAction, NavItem, NavSection, Page, Row, Select, SidePanel, Tabs, Text, useState, type IconName, type Mark, type Signal } from '@a-cloud/ui'
+import { AppHeader, Board, Button, Dialog, Menu, definePlugin, IconButton, NavAction, NavItem, NavSection, Page, Row, Select, SidePanel, Tabs, Text, useState, type IconName, type Mark, type Signal } from '@a-cloud/ui'
 
 type Issue = { key: string; column: string; type: 'story' | 'task' | 'bug'; person: string; title: string; priority: 'medium' | 'low' | 'lowest'; points: number; epic: string; label?: { name: string; signal: Signal } }
 type Props = { project: { name: string; colour: string }; sprint: string; issues: Issue[] }
@@ -56,6 +56,7 @@ function Harbour({ project, sprint, issues }: Props) {
   const [group, setGroup] = useState('none')
   const [starred, setStarred] = useState(false)
   const [open, setOpen] = useState('')
+  const [moving, setMoving] = useState(false)
   const people = [...new Set(issues.map((issue) => issue.person))]
   return (
     <Page title={project.name} settings="/settings">
@@ -74,6 +75,8 @@ function Harbour({ project, sprint, issues }: Props) {
       </NavSection>
       <AppHeader title={project.name} colour={project.colour}>
         <IconButton icon="star" label="Star" pressed={starred} onPress={() => setStarred(!starred)} />
+        <Button variant="filled" onPress={() => setOpen('HAR-1')}>Start sprint</Button>
+        <Menu label="Project" items={[{ id: 'move', label: 'Move project' }]} onChoose={() => setMoving(true)} />
         <Tabs label={project.name} active="Sprint board" items={TABS.map((tab) => ({ id: tab, label: tab, to: `/har/${tab.replace(' ', '-').toLowerCase()}` }))} />
       </AppHeader>
       <Row gap={2} align="end">
@@ -90,6 +93,7 @@ function Harbour({ project, sprint, issues }: Props) {
         onAdd={setOpen}
         onMove={(move) => setCards(cards.map((card) => (card.id === move.card ? { ...card, column: move.column, struck: move.column === 'done' } : card)))}
       />
+      <Dialog title="Move this project?" open={moving} onClose={() => setMoving(false)} />
       {open ? (
         <SidePanel label={open} onClose={() => setOpen('')}>
           <Text size="large">{cards.find((card) => card.id === open)?.title ?? open}</Text>

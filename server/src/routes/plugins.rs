@@ -3,11 +3,9 @@ use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature}
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    file_opening, plugin_api, plugin_calls, plugin_choices, plugin_drive, plugin_file_actions,
-    plugin_files, plugin_live, plugin_mail, plugin_pages, plugin_realm, plugin_surface,
-    plugin_watch,
+    file_opening, plugin_api, plugin_choices, plugin_drive, plugin_file_actions, plugin_files,
+    plugin_live, plugin_pages, plugin_realm, plugin_surface, plugin_watch,
 };
-use crate::http::middleware::ensure_calls;
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
 const MAX_SNAPSHOT_MEGABYTES: usize = 10;
@@ -25,47 +23,6 @@ pub fn stateless(route: &mut Router) {
 
 pub fn public(route: &mut Router) {
     route.get("/plugin-realm", plugin_realm::show);
-}
-
-fn mail(route: &mut Router) {
-    let throttle = || Throttle::per_minute(600).bucket("plugin-page");
-    route.get("/plugin-mail/{plugin}/{message}", plugin_mail::show);
-    route
-        .post(
-            "/plugin-mail/{plugin}/{message}/pictures",
-            plugin_mail::allow,
-        )
-        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
-    let fetches = || Throttle::per_minute(600).bucket("mail-pictures");
-    route
-        .get(
-            "/plugin-mail/{plugin}/{message}/pictures/{index}",
-            plugin_mail::picture,
-        )
-        .middleware(fetches());
-    route
-        .get(
-            "/plugin-mail/{plugin}/{message}/parts/{index}",
-            plugin_mail::part,
-        )
-        .middleware(fetches());
-}
-
-fn calls(route: &mut Router) {
-    let limits = || {
-        (
-            LimitBody::bytes(MAX_PLUGIN_BODY),
-            Throttle::per_minute(60).bucket("plugin-call"),
-        )
-    };
-    route.middleware(ensure_calls).group(|route| {
-        route
-            .post("/plugin-calls/{plugin}", plugin_calls::store)
-            .middleware(limits());
-        route
-            .delete("/plugin-calls/{plugin}/{room}", plugin_calls::destroy)
-            .middleware(limits());
-    });
 }
 
 fn pages(route: &mut Router) {
@@ -186,8 +143,6 @@ fn rooms(route: &mut Router) {
 
 pub fn authenticated(route: &mut Router) {
     pages(route);
-    mail(route);
-    calls(route);
 
     let throttle = || Throttle::per_minute(600).bucket("plugin-api");
     route

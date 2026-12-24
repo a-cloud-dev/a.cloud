@@ -4,7 +4,6 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::Result;
-use crate::http::handlers::admin_mail_addresses::views;
 use crate::support::Account;
 
 pub async fn show(
@@ -19,11 +18,5 @@ pub async fn show(
         can_edit_identity: cloud.identity.links.list(user).await?.is_empty(),
     };
 
-    let found = cloud.mail.addresses(Some(user)).await?;
-    let addresses = views(&cloud, &found).await?;
-
-    Ok(inertia::render(
-        "account/Profile",
-        props! { profile, addresses },
-    ))
+    Ok(inertia::render("account/Profile", props! { profile }))
 }

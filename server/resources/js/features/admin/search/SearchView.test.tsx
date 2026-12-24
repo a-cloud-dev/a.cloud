@@ -47,8 +47,8 @@ test('the search page keeps remote endpoints behind an explicit confirmation', a
   const dialog = renderToStaticMarkup(<RemoteConfirmation endpoint="https://api.example.org/v1" initial={startingKinds(OFF.embeddings)} busy={false} onConfirm={() => undefined} onCancel={() => undefined} />)
   expect(dialog).toContain('Data leaves this server')
   expect(dialog).toContain('https://api.example.org/v1')
-  expect(dialog).toContain('Also send mail and chat (sensitive)')
-  expect(dialog).not.toMatch(/aria-label="Mail"/)
+  expect(dialog).toContain('Also send what apps store (sensitive)')
+  expect(dialog).not.toMatch(/aria-label="Apps"/)
   expect(dialog).toMatch(/<button[^>]*disabled[^>]*>[^<]*Confirm and send/)
 
   const seen = serve({ ...OFF, embeddings: confirmed })

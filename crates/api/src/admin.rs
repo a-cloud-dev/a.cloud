@@ -97,8 +97,6 @@ pub struct SystemStats {
     #[ts(type = "number")]
     pub sessions: i64,
     #[ts(type = "number")]
-    pub mail_domains: i64,
-    #[ts(type = "number")]
     pub providers: i64,
     #[ts(type = "number")]
     pub events_today: i64,

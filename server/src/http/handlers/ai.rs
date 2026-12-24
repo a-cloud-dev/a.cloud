@@ -37,8 +37,6 @@ pub struct ContextInput {
     #[serde(default)]
     file_kind: Option<String>,
     #[serde(default)]
-    room_id: Option<String>,
-    #[serde(default)]
     thread_id: Option<i64>,
     #[serde(default)]
     page_id: Option<i64>,
@@ -90,7 +88,6 @@ fn to_chat_request(input: ChatInput) -> AiChatRequest {
             title: input.context.title,
             file_id: input.context.file_id,
             file_kind: input.context.file_kind,
-            room_id: input.context.room_id,
             thread_id: input.context.thread_id,
             page_id: input.context.page_id,
         },

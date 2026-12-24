@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { lastStep, watchSteps } from './historySteps'
 
 const MARK = 'acloudOverlay'
 
@@ -7,20 +8,57 @@ type Layer = { popped: boolean; close: () => void }
 const layers: Layer[] = []
 let ownSteps = 0
 
+export type BackGuard = { asks: (url: URL) => boolean; ask: (leave: () => void) => void }
+
+let guards: readonly BackGuard[] = []
+let returned = () => {}
+let isPassing = false
+
 const marked = (state: unknown): boolean => typeof state === 'object' && state !== null && MARK in state
+
+function returnAndAsk(guard: BackGuard): void {
+  const step = lastStep()
+  ownSteps += 1
+  returned = () =>
+    guard.ask(() => {
+      isPassing = true
+      history.go(step)
+    })
+  history.go(-step)
+}
+
+function cameBack(): void {
+  ownSteps -= 1
+  if (ownSteps > 0) return
+  const run = returned
+  returned = () => {}
+  run()
+}
 
 function onBack(event: PopStateEvent): void {
   const top = layers.at(-1)
+  const guard = guards.find(({ asks }) => asks(new URL(location.href)))
   if (ownSteps > 0) {
-    ownSteps -= 1
+    cameBack()
   } else if (top !== undefined && !marked(event.state)) {
     top.popped = true
     top.close()
-  } else return
+  } else if (isPassing || guard === undefined) {
+    isPassing = false
+    return
+  } else returnAndAsk(guard)
   event.stopImmediatePropagation()
 }
 
+export function askBeforeBack(guard: BackGuard): () => void {
+  guards = [...guards, guard]
+  return () => {
+    guards = guards.filter((other) => other !== guard)
+  }
+}
+
 export function watchBack(): void {
+  watchSteps()
   window.addEventListener('popstate', onBack)
 }
 

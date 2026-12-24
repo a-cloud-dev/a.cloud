@@ -1,5 +1,5 @@
 use super::outbox::{Job, Lane, Op};
-use super::{Kind, Search, kind};
+use super::{Kind, Search};
 use crate::Result;
 
 pub const FAST_BATCH: i64 = 200;
@@ -64,25 +64,14 @@ impl Search {
         match Kind::from_code(job.kind) {
             Some(found) if op == Op::Delete => self.drop_doc(found, id).await,
             Some(found) => self.run_kind(found, op, slow, id).await,
-            None => self.run_internal(job.kind, id).await,
+            None => Ok(()),
         }
     }
 
     async fn run_kind(&self, found: Kind, op: Op, slow: bool, id: i64) -> Result<()> {
         match found {
             Kind::File => self.run_file(op, slow, id).await,
-            Kind::Contact => self.index_contact(id).await,
-            Kind::Mail => self.index_mail(id).await,
-            Kind::Chat => self.index_chat(id).await,
             Kind::Person | Kind::Plugin => Ok(()),
-        }
-    }
-
-    async fn run_internal(&self, code: i16, id: i64) -> Result<()> {
-        match code {
-            kind::MAILBOX_JOB => self.expand_mailbox(id).await,
-            kind::ROOM_JOB => self.purge_room(id).await,
-            _ => Ok(()),
         }
     }
 

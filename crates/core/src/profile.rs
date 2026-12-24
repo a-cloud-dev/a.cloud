@@ -1,6 +1,4 @@
-use std::str::FromStr;
-
-use calcard::common::timezone::Tz;
+use jiff::tz::TimeZoneDatabase;
 use sqlx::PgPool;
 
 use std::time::Duration;
@@ -9,6 +7,12 @@ use crate::secret::unix_now;
 use crate::throttle::Throttle;
 use crate::users::Users;
 use crate::{Error, Result};
+
+fn is_time_zone(name: &str) -> bool {
+    TimeZoneDatabase::bundled()
+        .get(name)
+        .is_ok_and(|zone| zone.iana_name() == Some(name))
+}
 
 pub const MAX_AVATAR_BYTES: usize = 512 * 1024;
 
@@ -29,18 +33,6 @@ pub struct ExportedFile {
     pub is_dir: bool,
     pub size: i64,
     pub mtime: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExportedCollection {
-    pub name: String,
-    pub body: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Export {
-    pub files: Vec<ExportedFile>,
-    pub collections: Vec<ExportedCollection>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,29 +57,14 @@ impl Profiles {
         Ok(())
     }
 
-    pub async fn export(&self, user: i64) -> Result<Export> {
-        let files = sqlx::query_as(
+    pub async fn exported_files(&self, user: i64) -> Result<Vec<ExportedFile>> {
+        Ok(sqlx::query_as(
             "SELECT id, parent_id, name, is_dir, size, mtime FROM nodes
              WHERE owner_id = $1 AND parent_id IS NOT NULL AND trashed_at IS NULL ORDER BY id",
         )
         .bind(user)
         .fetch_all(&self.db)
-        .await?;
-        let rows: Vec<(String, String)> = sqlx::query_as(
-            "SELECT c.display_name, string_agg(o.data, E'\r\n' ORDER BY o.uri)
-             FROM dav_collections c JOIN dav_objects o ON o.collection_id = c.id
-             WHERE c.owner_id = $1 GROUP BY c.id, c.display_name ORDER BY c.id",
-        )
-        .bind(user)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(Export {
-            files,
-            collections: rows
-                .into_iter()
-                .map(|(name, body)| ExportedCollection { name, body })
-                .collect(),
-        })
+        .await?)
     }
 
     pub async fn time_zone(&self, user: i64) -> Result<String> {
@@ -102,7 +79,7 @@ impl Profiles {
 
     pub async fn set_time_zone(&self, user: i64, zone: &str) -> Result<()> {
         let zone = zone.trim();
-        if !zone.is_empty() && (zone.len() > 64 || Tz::from_str(zone).is_err()) {
+        if !zone.is_empty() && (zone.len() > 64 || !is_time_zone(zone)) {
             return Err(Error::invalid("timeZone", "unknown time zone"));
         }
         let changed = sqlx::query("UPDATE users SET time_zone = $2 WHERE id = $1 AND NOT is_team")

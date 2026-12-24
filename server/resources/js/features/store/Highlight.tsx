@@ -1,7 +1,7 @@
 import type { StoreCardView } from '@/types/api'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
-import { PageTitle } from '@/ui/AppHeader'
+import { PageTitle } from '@/ui/PageHead'
 import { Card } from '@/ui/Card'
 import { Picture } from '@/ui/Picture'
 import { cn } from '@/ui/cn'

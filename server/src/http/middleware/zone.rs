@@ -12,10 +12,9 @@ use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};
 
 use crate::config::ClusterConfig;
 
-const PATH_APPS: [(&str, &str); 6] = [
+const PATH_APPS: [(&str, &str); 5] = [
     ("/files", "files"),
     ("/versions", "files"),
-    ("/_matrix", "chat"),
     ("/ai", "ai"),
     ("/admin", "admin"),
     ("/store", "admin"),

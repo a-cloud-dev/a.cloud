@@ -2,8 +2,6 @@ mod audit;
 mod authorization;
 mod blobs;
 mod channel;
-mod chat;
-mod collections;
 mod directory;
 mod drive;
 mod finding;
@@ -14,8 +12,8 @@ mod identity;
 mod indexing;
 mod live;
 mod log;
-mod mail;
 mod notices;
+mod outgoing;
 mod reservations;
 mod rights_changes;
 mod secret_admin;
@@ -40,17 +38,6 @@ pub use channel::{
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
     RoomEvent, RoomNotice,
 };
-pub use chat::{Addressed, Performed};
-pub use chat::{
-    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCaller, ChatChanges, ChatContent,
-    ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage, ChatNotify,
-    ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings, ChatTimeline,
-    NewChat, PORT_DEVICE,
-};
-pub use collections::{
-    CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage, Fetched,
-    Filter, Key, Operation, Page, ShareGrantee, StoredObject, Written,
-};
 pub use directory::{Party, PartyRef};
 pub use drive::{
     DefaultFor, FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, LiveOpener, OpenDefault,
@@ -64,13 +51,10 @@ pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
-pub use mail::{
-    MailAction, MailAddressee, MailAddresses, MailAttachment, MailChanges, MailDisplay, MailDraft,
-    MailHeader, MailIdentity, MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource,
-    MailThread, MailVacation, MailView, Marks, Selection, SendRequest, Submitted, ThreadChange,
-    ThreadPage,
-};
 pub use notices::Notice;
+pub use outgoing::{
+    MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
+};
 pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
@@ -108,6 +92,26 @@ impl From<sqlx::Error> for CapabilityError {
     }
 }
 
+impl From<crate::Error> for CapabilityError {
+    fn from(error: crate::Error) -> Self {
+        use crate::Error;
+        match error {
+            Error::NotFound => Self::NotFound,
+            Error::Forbidden | Error::Unauthorized => Self::Denied,
+            Error::Changed => Self::Conflict("changed".into()),
+            Error::AlreadyExists(name) => Self::Conflict(format!("{name} already exists")),
+            Error::Invalid { field, reason } => Self::Invalid(format!("{field}: {reason}")),
+            Error::QuotaExceeded => Self::Limit("the quota is used up".into()),
+            error @ (Error::Locked | Error::ParentMissing) => Self::Conflict(error.to_string()),
+            error @ (Error::TeamFolderFull(_) | Error::Throttled) => Self::Limit(error.to_string()),
+            other => {
+                tracing::error!(error = %other, "a platform capability failed in the core");
+                Self::Unavailable
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Principal {
     User(i64),
@@ -129,30 +133,21 @@ pub struct Capabilities {
     db: PgPool,
     reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
-    mail: Option<crate::mail::Mail>,
-    chat: Option<chat::ChatPort>,
-    has_calls: bool,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
-    dav: collections::Dav,
     public_url: std::sync::Arc<str>,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        let dav = collections::Dav::new(&db);
         Self {
             db,
             reservations: reservations::Reservations::default(),
             blobs: None,
-            mail: None,
-            chat: None,
-            has_calls: false,
             vault: None,
             files: None,
             painter: None,
-            dav,
             public_url: "".into(),
         }
     }
@@ -160,13 +155,6 @@ impl Capabilities {
     pub fn with_public_url(self, url: &str) -> Self {
         Self {
             public_url: url.trim_end_matches('/').into(),
-            ..self
-        }
-    }
-
-    pub fn with_calls(self, is_on: bool) -> Self {
-        Self {
-            has_calls: is_on,
             ..self
         }
     }

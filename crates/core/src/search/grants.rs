@@ -10,15 +10,7 @@ SELECT (2::bigint << 56) | s.node_id FROM shares s
  WHERE (s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
    AND (s.expires_at IS NULL OR s.expires_at > $2)
 UNION ALL
-SELECT (5::bigint << 56) | c.id FROM dav_collections c WHERE c.owner_id = $1
-UNION ALL
-SELECT (5::bigint << 56) | s.collection_id FROM dav_shares s
- WHERE s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
-UNION ALL
 SELECT (9::bigint << 56) | $1
-UNION ALL
-SELECT (10::bigint << 56) | search_room_key(m.room_id) FROM chat_memberships m
- WHERE m.user_id = $1 AND m.membership = 'join'
 UNION ALL
 SELECT (6::bigint << 56)";
 

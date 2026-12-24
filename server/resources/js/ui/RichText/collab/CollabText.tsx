@@ -11,7 +11,9 @@ import type { CollabJoin } from './room'
 import type { CollabState } from './session'
 
 export type CollabTextProps = Omit<RichTextProps, 'onChange' | 'onCheck'> & {
+  place: string
   join: CollabJoin
+  attach: (flush: LiveText['flush']) => () => void
   newName: () => string
   onSave: (value: RichTextProps['value']) => void
 }
@@ -43,6 +45,7 @@ export function CollabText(props: CollabTextProps) {
   })
   useWhileMounted(() => {
     const created = createLiveText({
+      place: latest.current.place,
       join: latest.current.join,
       value: () => latest.current.value,
       labels: () => latest.current.labels,
@@ -52,7 +55,11 @@ export function CollabText(props: CollabTextProps) {
     })
     created.collab.start()
     setLive(created)
-    return created.stop
+    const detach = latest.current.attach(created.flush)
+    return () => {
+      detach()
+      created.stop()
+    }
   })
   return live ? <Shared {...props} live={live} /> : <RichText {...props} readOnly />
 }

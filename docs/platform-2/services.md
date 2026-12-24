@@ -4,12 +4,12 @@ Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live`, `directory
 
 | Interface | Serves | Decisions |
 | --- | --- | --- |
-| `http` ingress, second version | Uploads, downloads, public pages | Bodies above 256 KiB arrive as a blob. Public routes are named in the manifest and approved; their calls are anonymous, limited and never reach files, mail or other personal data |
+| `http` ingress, second version | Uploads, downloads, public pages | Bodies above 256 KiB arrive as a blob. Public routes are named in the manifest and approved; their calls are anonymous, limited and never reach files or other personal data |
 | `blobs` | Attachments, imports, large values | A reference is valid only for the plugin and call that obtained it, or while the plugin keeps it. Keeping counts, so backup and quota cover blobs of every plugin |
 | `files` | Attach from and save to Drive | Always with the rights of the current user |
 | `events` | Search, reminders, repair after downtime | Durable. An event published inside a transaction exists only if it commits. Delivered at least once, in order per subject, with a cursor per subscriber. Carries ids, never content |
 | `jobs` | Imports, reminders, feeds | Schedules in the manifest, one runner across all nodes, retries, service identity |
-| `notifications` | Bell and mail | The core applies the recipient's settings. A plugin may notify only people who can see the resource |
+| `notifications` | Bell | The core applies the recipient's settings. A plugin may notify only people who can see the resource |
 | `search` | Entries of plugins | Hits are checked against live rights before they are shown |
 | `live` | Open pages | Says that something changed, never what |
 | `http` client | Feeds, integrations | Hosts named in the grant. Private networks are refused after name resolution and on every redirect |
@@ -24,7 +24,7 @@ Contributions to the shell, such as navigation, widgets, search links and tools 
 An app may answer a path of the server itself (`acloud:serve`), with every method.
 
 - The manifest names each path under `[[serves]]` with a name an administrator reads. Each is approved on its own, none by default.
-- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken, address books included until they leave the core; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
+- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
 - A path is decoded and normalised once. `..`, empty parts and encoded slashes reach no app.
 - Sign-in is by app password only, never the account password, with the throttle of the server. Cookies and browser sessions count nothing. The app sees neither `Authorization` nor cookies. Rights, zones and audit are those of any call.
 - `Destination` reaches the app only for this server and inside the same claimed path.
@@ -33,8 +33,8 @@ An app may answer a path of the server itself (`acloud:serve`), with every metho
 - Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a kept blob. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive and at least 16 KiB of it every 10 seconds. With half of the 32 places taken, one person gets 4.
 - A client that leaves releases its upload at once. Uploads still arriving count against what may wait.
 - A request without sign-in is answered from a table of the served paths that is at most 3 seconds old; with sign-in the table is read anew.
-- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name, `{email}` only a confirmed address, without which the property is left out. `[dav] compliance` adds words to the `DAV` header.
+- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name in a path. `mailto:{email}` is the confirmed address and is left out for a person without one, `principal:principals/users/{account}` is the own account and always there. A property without any address left is left out. `[dav] compliance` adds words to the `DAV` header.
 
 ## Combinations
 
-Reading all mail and sending to the internet are each reasonable and together a way to copy a company's mail. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.
+Reading all files and sending to the internet are each reasonable and together a way to copy a company's files. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.

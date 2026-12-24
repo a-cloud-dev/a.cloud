@@ -1,6 +1,6 @@
 use super::{
-    ITEMS_READ, ITEMS_WRITE, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE,
-    RoleDef, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
+    MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE, RoleDef, SHARE_FEDERATED,
+    SHARE_LINK,
 };
 use crate::iam::model::Ladder;
 
@@ -18,73 +18,6 @@ pub static ROLES: &[RoleDef] = &[
         level: 2,
         summary: "An administrator of the whole cloud",
         actions: &[SHARE_LINK, SHARE_FEDERATED, MANAGE],
-    },
-    RoleDef {
-        ladder: Ladder::Chat,
-        name: "member",
-        level: 1,
-        summary: "Read and write in a room",
-        actions: &["chat.room.read", "chat.room.send"],
-    },
-    RoleDef {
-        ladder: Ladder::Chat,
-        name: "moderator",
-        level: 2,
-        summary: "Also moderate the room",
-        actions: &["chat.room.read", "chat.room.send", "chat.room.moderate"],
-    },
-    RoleDef {
-        ladder: Ladder::Mail,
-        name: "reader",
-        level: 1,
-        summary: "Read a mailbox",
-        actions: &["mail.mailbox.read"],
-    },
-    RoleDef {
-        ladder: Ladder::Mail,
-        name: "sender",
-        level: 2,
-        summary: "Also send mail",
-        actions: &["mail.mailbox.read", "mail.mailbox.send"],
-    },
-    RoleDef {
-        ladder: Ladder::Mail,
-        name: "owner",
-        level: 3,
-        summary: "Also change the mailbox",
-        actions: &[
-            "mail.mailbox.read",
-            "mail.mailbox.send",
-            "mail.mailbox.manage",
-        ],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "view",
-        level: 1,
-        summary: "Reads everything",
-        actions: &[ITEMS_READ],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "edit",
-        level: 2,
-        summary: "Reads and changes items",
-        actions: &[ITEMS_READ, ITEMS_WRITE],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "manage",
-        level: 3,
-        summary: "Also shares and configures",
-        actions: &[ITEMS_READ, ITEMS_WRITE, SHARING_MANAGE],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "owner",
-        level: 4,
-        summary: "The owner",
-        actions: &[ITEMS_READ, ITEMS_WRITE, SHARING_MANAGE],
     },
     RoleDef {
         ladder: Ladder::Files,

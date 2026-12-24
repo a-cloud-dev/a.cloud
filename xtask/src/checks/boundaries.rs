@@ -16,10 +16,6 @@ const SQL_VERBS: &[&str] = &[
     "ALTER TABLE ",
     "DROP TABLE ",
 ];
-const UNLISTED_ALLOWED: &[(&str, &str)] = &[(
-    "crates/mail/fuzz",
-    "cargo-fuzz harness with a workspace of its own; it only depends on crates/mail",
-)];
 const BEFORE_A_ROOT_PATH: &[&str] = &[
     "as", "break", "dyn", "else", "for", "if", "impl", "in", "match", "mut", "pub", "return",
     "use", "where",
@@ -222,11 +218,7 @@ fn check_unlisted(repo: &Repo, rows: &[Row], findings: &mut Findings) -> Result<
         let Some(dir) = manifest.strip_suffix("/Cargo.toml") else {
             continue;
         };
-        if !dir.is_empty()
-            && !is_vendored(&manifest)
-            && rows.iter().all(|r| r.dir != dir)
-            && UNLISTED_ALLOWED.iter().all(|(allowed, _)| *allowed != dir)
-        {
+        if !dir.is_empty() && !is_vendored(&manifest) && rows.iter().all(|r| r.dir != dir) {
             findings.push(Violation::new(
                 &manifest,
                 1,

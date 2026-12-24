@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use crate::config::CallsConfig;
 use acloud_core::Cloud;
 use acloud_core::capabilities::sql::{SecretVault, SqlHost, SqlLimits, VaultError};
-use acloud_core::capabilities::{Capabilities, CapabilityError, ChatServer};
+use acloud_core::capabilities::{Capabilities, CapabilityError};
 use acloud_core::plugins::ArtifactRef;
 use acloud_platform::Platform;
 
@@ -48,12 +47,9 @@ pub(crate) struct SchemaFailure {
 }
 
 impl Services {
-    pub(super) async fn start(cloud: &Cloud, chat: Arc<dyn ChatServer>) -> Result<Self, String> {
+    pub(super) async fn start(cloud: &Cloud) -> Result<Self, String> {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
-            .with_mail(cloud.mail.clone())
-            .with_chat(cloud.chat.clone(), Some(chat))
-            .with_calls(laravel::config().section::<CallsConfig>().enabled())
             .with_vault(Arc::new(AppKeyVault))
             .with_public_url(&laravel::config().app.url)
             .with_files(cloud.files.clone())

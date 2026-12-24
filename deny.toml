@@ -3,9 +3,6 @@ all-features = true
 
 [advisories]
 ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained and has no drop-in successor for calcard, mail-auth and imap-codec, which take chrono types in their API" },
-    { id = "RUSTSEC-2023-0071", reason = "rsa timing side channel (Marvin), reached only through mail-auth for DKIM signing with keys the operator provides; no fixed release exists" },
-    { id = "RUSTSEC-2026-0192", reason = "ttf-parser is unmaintained; lopdf (through pdf-extract) depends on it, and the wiki PDF export reads only the fonts we ship with it, never an uploaded font; move to skrifa once lopdf does" },
 ]
 
 [licenses]

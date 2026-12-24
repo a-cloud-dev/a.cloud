@@ -1,11 +1,11 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
-import { liveRooms } from '@/http/liveRooms'
+import { isRefused, liveRooms } from '@/http/liveRooms'
 import { useCreated } from '@/ui/hooks/useCreated'
 import { CollabText, type CollabTextProps } from '@/ui/RichText/collab/CollabText'
 import type { CollabJoin } from '@/ui/RichText/collab/room'
 import type { Session } from './session.ts'
 
-export type SharedTextProps = Omit<CollabTextProps, 'join' | 'newName' | 'onSave' | 'value'> & {
+export type SharedTextProps = Omit<CollabTextProps, 'place' | 'join' | 'attach' | 'newName' | 'onSave' | 'value'> & {
   session: Session
   id: number
   node: PropsOf<'RichText'>
@@ -16,8 +16,18 @@ export default function SharedText({ session, id, node, events, ...props }: Shar
   const room = node.session
   const join = useCreated<CollabJoin>(() => (listener) => {
     const digest = `${session.plugin.digest}.${session.plugin.assets ?? ''}`
-    return liveRooms.join({ plugin: session.plugin.id, digest, kind: room?.kind ?? '', id: room?.id ?? '' }, listener)
+    const joined = liveRooms.join({ plugin: session.plugin.id, digest, kind: room?.kind ?? '', id: room?.id ?? '' }, listener)
+    const snapshot = (version: number, data: string) =>
+      joined.snapshot(version, data).then(
+        () => true,
+        (failure: unknown) => {
+          if (isRefused(failure)) return false
+          throw failure
+        },
+      )
+    return { ...joined, snapshot }
   })
+  const place = `${session.plugin.id}/${room?.kind ?? ''}/${room?.id ?? ''}`
   const save = events.includes('save') ? 'save' : 'change'
-  return <CollabText {...props} value={node.value} join={join} newName={() => crypto.randomUUID()} onSave={(value) => void session.emit(id, save, value)} />
+  return <CollabText {...props} value={node.value} place={place} join={join} attach={(flush) => session.editor(id, flush)} newName={() => crypto.randomUUID()} onSave={(value) => void session.emit(id, save, value)} />
 }

@@ -1,8 +1,9 @@
-import type { FileBarPlainAction, FileBarPlainItem, FileBarValue } from '@a-cloud/ui/filebar'
+import type { FileBarPlainItem, FileBarValue } from '@a-cloud/ui/filebar'
 import { display } from '../hooks/hotkeys'
 import { isApplePlatform } from '../hooks/platform'
 import type { MenuEntry } from '../Menu'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
+import type { BarAction } from './state'
 
 type Values = ReadonlyMap<string, FileBarValue>
 type Press = (id: string) => void
@@ -25,10 +26,10 @@ export function itemEntries(items: readonly FileBarPlainItem[], values: Values, 
   })
 }
 
-export function foldedEntries(actions: readonly FileBarPlainAction[], values: Values, press: Press): MenuEntry[] {
+export function foldedEntries(actions: readonly BarAction[], values: Values, press: Press): MenuEntry[] {
   return actions.map((action) => {
     const { disabled, pressed, count } = values.get(action.id) ?? {}
-    const face = { id: action.id, label: count ? `${action.label}, ${count}` : action.label, icon: PLUGIN_ICON_GLYPHS[action.icon], disabled }
+    const face = { id: action.id, label: count ? `${action.label}, ${count}` : action.label, icon: action.icon && PLUGIN_ICON_GLYPHS[action.icon], danger: action.variant === 'danger', disabled }
     if (action.items) return { ...face, submenu: itemEntries(action.items, values, press) }
     return { ...face, checked: pressed, shortcut: shownKeys(action.keys), onSelect: () => press(action.id) }
   })
