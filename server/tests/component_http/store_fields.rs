@@ -127,3 +127,13 @@ async fn an_event_of_a_field_is_offered_from_the_connected_app() {
     let (status, body) = world.take(MIDDLE, request).await;
     assert_eq!(status, 302, "{body}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_with_a_badge_is_installed() {
+    let (world, _shelf) = stocked(&[release(TAIL, "1.0.0", Fixture::Badge)]).await;
+
+    let offer = world.offer(TAIL).await;
+
+    assert!(offer["blocked"].is_null(), "{offer}");
+    world.take_offer(TAIL).await;
+}

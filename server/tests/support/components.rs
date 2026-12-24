@@ -52,6 +52,7 @@ pub(crate) enum Fixture {
     BrokenScanner,
     Served,
     Hooked,
+    Badge,
 }
 
 impl Fixture {
@@ -74,6 +75,7 @@ impl Fixture {
             Self::BrokenScanner => ("broken-scanner", "scanner,broken"),
             Self::Served => ("served", "served"),
             Self::Hooked => ("hooked", "hooked"),
+            Self::Badge => ("badge", "badge"),
         }
     }
 

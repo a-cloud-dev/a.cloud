@@ -1,3 +1,5 @@
+#[cfg(feature = "badge")]
+mod badge;
 #[cfg(feature = "front")]
 mod front;
 #[cfg(feature = "middle")]
