@@ -9,8 +9,8 @@ use super::model::PluginArtwork;
 pub const INSTALLED_ARTWORK: &str = "plugin";
 
 pub fn release_day(unix: i64) -> String {
-    chrono::DateTime::from_timestamp(unix, 0)
-        .map(|moment| moment.format("%Y-%m-%d").to_string())
+    jiff::Timestamp::from_second(unix)
+        .map(|moment| moment.strftime("%Y-%m-%d").to_string())
         .unwrap_or_default()
 }
 

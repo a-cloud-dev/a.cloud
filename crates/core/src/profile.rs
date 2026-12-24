@@ -1,6 +1,4 @@
-use std::str::FromStr;
-
-use chrono_tz::Tz;
+use jiff::tz::TimeZoneDatabase;
 use sqlx::PgPool;
 
 use std::time::Duration;
@@ -9,6 +7,12 @@ use crate::secret::unix_now;
 use crate::throttle::Throttle;
 use crate::users::Users;
 use crate::{Error, Result};
+
+fn is_time_zone(name: &str) -> bool {
+    TimeZoneDatabase::bundled()
+        .get(name)
+        .is_ok_and(|zone| zone.iana_name() == Some(name))
+}
 
 pub const MAX_AVATAR_BYTES: usize = 512 * 1024;
 
@@ -75,7 +79,7 @@ impl Profiles {
 
     pub async fn set_time_zone(&self, user: i64, zone: &str) -> Result<()> {
         let zone = zone.trim();
-        if !zone.is_empty() && (zone.len() > 64 || Tz::from_str(zone).is_err()) {
+        if !zone.is_empty() && (zone.len() > 64 || !is_time_zone(zone)) {
             return Err(Error::invalid("timeZone", "unknown time zone"));
         }
         let changed = sqlx::query("UPDATE users SET time_zone = $2 WHERE id = $1 AND NOT is_team")
