@@ -180,7 +180,7 @@ async fn answer(
     let (found, files, people) = tokio::join!(
         cloud.search.search_in_trust(&req, &snapshot, &trust),
         gated_part(can("files"), "files", files(&cloud, me, &query, limit)),
-        gated_part(can("contacts"), "people", people(&cloud, me, &query, limit)),
+        gated_part(can("people"), "people", people(&cloud, me, &query, limit)),
     );
     let mut answer = search_views::answer(&found?, |offset| offset.to_string());
     let mut late = std::mem::take(&mut answer.late);

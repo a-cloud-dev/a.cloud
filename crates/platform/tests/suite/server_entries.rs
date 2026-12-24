@@ -145,7 +145,7 @@ async fn the_audit_keeps_a_fingerprint_of_the_authority_and_not_the_authority() 
 #[tokio::test(flavor = "multi_thread")]
 async fn how_many_servers_a_need_takes_is_read_from_the_active_version() {
     let env = Env::new().await;
-    let mut wider = manifest(NOTES);
+    let mut wider = manifest();
     wider["servers"]["mirror"]["many"] = true.into();
     let newer = stage(&env.cloud, NOTES, "2.0.0", &wider).await.unwrap();
     let digest = blake3::hash(guest()).to_hex().to_string();

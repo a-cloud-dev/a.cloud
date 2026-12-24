@@ -26,7 +26,6 @@ pub struct SearchAnswer {
 #[serde(rename_all = "camelCase")]
 pub enum SearchKind {
     File,
-    Contact,
     Person,
     Plugin,
 }

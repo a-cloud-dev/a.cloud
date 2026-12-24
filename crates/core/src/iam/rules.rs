@@ -1,6 +1,6 @@
 use super::Iam;
 use super::catalogue::{self, MANAGE};
-use super::model::{Condition, Effect, Kind, Principal, Resource, Rule, RuleFields};
+use super::model::{Condition, Effect, Principal, Resource, Rule, RuleFields};
 use super::plugin;
 use crate::{Error, Result};
 
@@ -76,8 +76,11 @@ impl Iam {
                 .await?
         } else {
             let ladder = check_actions(&actions, fields.effect)?;
-            if let Some(scope) = fields.scope {
-                self.check_scope(scope, ladder).await?;
+            if fields.scope.is_some() {
+                return Err(Error::invalid(
+                    "scope",
+                    "only rules for the things of an app name one",
+                ));
             }
             ladder
         };
@@ -90,23 +93,6 @@ impl Iam {
             actions,
             ..fields.clone()
         })
-    }
-
-    async fn check_scope(&self, scope: Resource, ladder: super::model::Ladder) -> Result<()> {
-        let table = match scope.kind {
-            Kind::Collection => "dav_collections",
-            Kind::System | Kind::Node | Kind::Plugin => {
-                return Err(Error::invalid("scope", "use an address book"));
-            }
-        };
-        if scope.kind.ladder() != ladder {
-            return Err(Error::invalid("scope", "the scope belongs to another app"));
-        }
-        if self.exists(table, scope.id).await? {
-            Ok(())
-        } else {
-            Err(Error::invalid("scope", "the scope does not exist"))
-        }
     }
 
     async fn check_principal(&self, principal: Principal) -> Result<()> {

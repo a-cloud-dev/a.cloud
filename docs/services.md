@@ -6,7 +6,7 @@ One repository, one version, one release. A service that faces hostile input or 
 
 | Service | Contains | Required | How to run it |
 | --- | --- | --- | --- |
-| cloud | sign-in, files, search, store, administration, the web interface, WebDAV, CardDAV, MCP | yes | `deploy/compose.yml` |
+| cloud | sign-in, files, search, store, administration, the web interface, WebDAV, MCP | yes | `deploy/compose.yml` |
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |
 | db | PostgreSQL | yes | `deploy/compose.yml` |
 

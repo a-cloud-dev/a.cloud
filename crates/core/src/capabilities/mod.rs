@@ -2,7 +2,6 @@ mod audit;
 mod authorization;
 mod blobs;
 mod channel;
-mod collections;
 mod directory;
 mod drive;
 mod finding;
@@ -38,10 +37,6 @@ pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
     RoomEvent, RoomNotice,
-};
-pub use collections::{
-    CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage, Fetched,
-    Filter, Key, Operation, Page, ShareGrantee, StoredObject, Written,
 };
 pub use directory::{Party, PartyRef};
 pub use drive::{
@@ -97,6 +92,26 @@ impl From<sqlx::Error> for CapabilityError {
     }
 }
 
+impl From<crate::Error> for CapabilityError {
+    fn from(error: crate::Error) -> Self {
+        use crate::Error;
+        match error {
+            Error::NotFound => Self::NotFound,
+            Error::Forbidden | Error::Unauthorized => Self::Denied,
+            Error::Changed => Self::Conflict("changed".into()),
+            Error::AlreadyExists(name) => Self::Conflict(format!("{name} already exists")),
+            Error::Invalid { field, reason } => Self::Invalid(format!("{field}: {reason}")),
+            Error::QuotaExceeded => Self::Limit("the quota is used up".into()),
+            error @ (Error::Locked | Error::ParentMissing) => Self::Conflict(error.to_string()),
+            error @ (Error::TeamFolderFull(_) | Error::Throttled) => Self::Limit(error.to_string()),
+            other => {
+                tracing::error!(error = %other, "a platform capability failed in the core");
+                Self::Unavailable
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Principal {
     User(i64),
@@ -121,13 +136,11 @@ pub struct Capabilities {
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
-    dav: collections::Dav,
     public_url: std::sync::Arc<str>,
 }
 
 impl Capabilities {
     pub fn new(db: PgPool) -> Self {
-        let dav = collections::Dav::new(&db);
         Self {
             db,
             reservations: reservations::Reservations::default(),
@@ -135,7 +148,6 @@ impl Capabilities {
             vault: None,
             files: None,
             painter: None,
-            dav,
             public_url: "".into(),
         }
     }

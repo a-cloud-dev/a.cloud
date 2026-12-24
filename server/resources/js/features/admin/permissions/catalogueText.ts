@@ -3,9 +3,6 @@ import type { MessageKey, Translator } from '@/i18n'
 export const ACTION_SUMMARIES: Record<string, MessageKey | undefined> = {
   'files.share.link': 'iam.action.files.share.link',
   'iam.manage': 'iam.action.iam.manage',
-  'collections.items.read': 'iam.action.collections.items.read',
-  'collections.items.write': 'iam.action.collections.items.write',
-  'collections.sharing.manage': 'iam.action.collections.sharing.manage',
   'files.node.read': 'iam.action.files.node.read',
   'files.node.update': 'iam.action.files.node.update',
   'files.node.create': 'iam.action.files.node.create',
@@ -17,11 +14,6 @@ export const ACTION_SUMMARIES: Record<string, MessageKey | undefined> = {
 export const ROLE_SUMMARIES: Record<string, MessageKey | undefined> = {
   'site.user': 'iam.role.site.user',
   'site.admin': 'iam.role.site.admin',
-  'collections.busy': 'iam.role.collections.busy',
-  'collections.view': 'iam.role.collections.view',
-  'collections.edit': 'iam.role.collections.edit',
-  'collections.manage': 'iam.role.collections.manage',
-  'collections.owner': 'iam.role.collections.owner',
   'files.viewer': 'iam.role.files.viewer',
   'files.editor': 'iam.role.files.editor',
   'files.full': 'iam.role.files.full',

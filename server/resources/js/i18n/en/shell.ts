@@ -10,7 +10,6 @@ export const enShell = {
   'shell.palette.create': 'Create',
   'shell.palette.recent': 'Recent',
   'shell.kind.file': 'Files',
-  'shell.kind.contact': 'Contacts',
   'shell.kind.person': 'People',
   'shell.kind.plugin': 'Apps',
   'shell.palette.showAll': 'Show all results for “{q}”',

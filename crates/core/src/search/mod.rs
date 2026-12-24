@@ -4,7 +4,6 @@ pub mod embed;
 pub mod extract;
 mod fuse;
 mod grants;
-mod index_dav;
 mod index_files;
 mod kind;
 mod lanes;

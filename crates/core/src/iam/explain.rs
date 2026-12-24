@@ -138,21 +138,7 @@ impl Iam {
     }
 
     async fn resources_of(&self, user: i64) -> Result<Vec<Resource>> {
-        let collections: Vec<i64> = sqlx::query_scalar(
-            "SELECT id FROM dav_collections WHERE owner_id = $1
-             UNION
-             SELECT collection_id FROM dav_shares
-             WHERE user_id = $1 OR group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
-             ORDER BY 1",
-        )
-        .bind(user)
-        .fetch_all(&self.db)
-        .await?;
         let mut all = vec![Resource::SYSTEM];
-        all.extend(collections.into_iter().map(|id| Resource {
-            kind: Kind::Collection,
-            id,
-        }));
         all.extend(self.plugin_resources_of(user).await?);
         Ok(all)
     }
@@ -169,7 +155,6 @@ impl Iam {
         let sql = match resource.kind {
             Kind::System => return Ok("The whole cloud".to_owned()),
             Kind::Plugin => return self.plugin_label(resource.id).await,
-            Kind::Collection => "SELECT display_name FROM dav_collections WHERE id = $1",
             Kind::Node => "SELECT name FROM nodes WHERE id = $1",
         };
         let label: Option<String> = sqlx::query_scalar(sql)

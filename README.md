@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Your files and your team on your own server.</strong><br>
-  Open-source files and search, with a server for contacts. Built with Rust and PostgreSQL.
+  Open-source files, search and apps from a store. Built with Rust and PostgreSQL.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud) or mount files over WebDAV. Contacts sync over CardDAV. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud) or mount files over WebDAV. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
 
 **Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail, and no editors for documents, spreadsheets, presentations or PDFs. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages and editors.
 

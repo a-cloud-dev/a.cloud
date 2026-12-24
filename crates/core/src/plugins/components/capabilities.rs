@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 24] = [
+pub(super) const CAPABILITIES: [Capability; 23] = [
     declared(
         "serve",
         (
@@ -253,17 +253,6 @@ pub(super) const CAPABILITIES: [Capability; 24] = [
         (
             "Mit Dateien arbeiten, die du auswählst",
             "Nur was du auswählst und nur mit deinen eigenen Rechten",
-        ),
-    ),
-    declared(
-        "acloud:platform/collections",
-        (
-            "Work with your address books",
-            "Changes and shares contacts you may change",
-        ),
-        (
-            "Mit deinen Adressbüchern arbeiten",
-            "Ändert und teilt Kontakte, die du ändern darfst",
         ),
     ),
     declared(

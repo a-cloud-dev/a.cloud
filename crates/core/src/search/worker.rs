@@ -71,7 +71,6 @@ impl Search {
     async fn run_kind(&self, found: Kind, op: Op, slow: bool, id: i64) -> Result<()> {
         match found {
             Kind::File => self.run_file(op, slow, id).await,
-            Kind::Contact => self.index_contact(id).await,
             Kind::Person | Kind::Plugin => Ok(()),
         }
     }

@@ -24,7 +24,7 @@ Contributions to the shell, such as navigation, widgets, search links and tools 
 An app may answer a path of the server itself (`acloud:serve`), with every method.
 
 - The manifest names each path under `[[serves]]` with a name an administrator reads. Each is approved on its own, none by default.
-- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken, address books included until they leave the core; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
+- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
 - A path is decoded and normalised once. `..`, empty parts and encoded slashes reach no app.
 - Sign-in is by app password only, never the account password, with the throttle of the server. Cookies and browser sessions count nothing. The app sees neither `Authorization` nor cookies. Rights, zones and audit are those of any call.
 - `Destination` reaches the app only for this server and inside the same claimed path.
@@ -33,7 +33,7 @@ An app may answer a path of the server itself (`acloud:serve`), with every metho
 - Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a kept blob. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive and at least 16 KiB of it every 10 seconds. With half of the 32 places taken, one person gets 4.
 - A client that leaves releases its upload at once. Uploads still arriving count against what may wait.
 - A request without sign-in is answered from a table of the served paths that is at most 3 seconds old; with sign-in the table is read anew.
-- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name, `{email}` only a confirmed address, without which the property is left out. `[dav] compliance` adds words to the `DAV` header.
+- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name in a path. `mailto:{email}` is the confirmed address and is left out for a person without one, `principal:principals/users/{account}` is the own account and always there. A property without any address left is left out. `[dav] compliance` adds words to the `DAV` header.
 
 ## Combinations
 

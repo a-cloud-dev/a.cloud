@@ -631,17 +631,6 @@ route = "/account/agents"
 control = "Agent access form, access list, call list"
 
 [[feature]]
-id = "sync.contacts"
-area = "sync clients"
-title = "Sync contacts with phones and Thunderbird over CardDAV"
-status = "done"
-endpoints = ["PROPFIND /remote.php/dav/addressbooks/users/{user}", "PUT /remote.php/dav/addressbooks/users/{user}", "REPORT /remote.php/dav/addressbooks/users/{user}", "GET /.well-known/carddav"]
-tests = ["crates/dav/tests/dav/carddav.rs::contacts_are_stored_served_listed_and_guarded_by_etags", "crates/dav/tests/dav/carddav.rs::address_books_can_be_created_changed_and_removed", "crates/dav/tests/dav/carddav_reports.rs::address_books_can_be_searched", "crates/dav/tests/dav/carddav_reports.rs::sync_collection_reports_changes_and_deletions_since_a_token", "crates/dav/tests/dav/carddav_sharing.rs::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the client"
-
-[[feature]]
 id = "home.start"
 area = "account"
 title = "The start page Today: what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
@@ -721,7 +710,7 @@ control = "Rich text on the pages of an installed app, and the component gallery
 [[feature]]
 id = "search.index"
 area = "search"
-title = "A transactional outbox written in the same transaction as every file, event and contact change keeps one permission-aware search index current: coalesced jobs, workers that claim with SKIP LOCKED, retries with backoff, dead letters, and recovery of claims of killed workers"
+title = "A transactional outbox written in the same transaction as every change of a file, mail or chat message keeps one permission-aware search index current: coalesced jobs, workers that claim with SKIP LOCKED, retries with backoff, dead letters, and recovery of claims of killed workers"
 status = "done"
 endpoints = ["GET /search/full"]
 tests = ["crates/core/tests/search/outbox.rs::a_domain_write_and_its_outbox_row_commit_or_roll_back_together", "crates/core/tests/search/outbox.rs::a_burst_of_edits_is_one_job", "crates/core/tests/search/outbox.rs::the_index_matches_the_domain_after_creates_renames_moves_and_deletes", "crates/core/tests/search/outbox.rs::two_workers_never_claim_the_same_job", "crates/core/tests/search/outbox.rs::a_killed_worker_loses_nothing", "crates/core/tests/search/outbox.rs::failing_jobs_back_off_and_end_up_dead_after_ten_tries"]
@@ -746,7 +735,7 @@ area = "search"
 title = "Search never shows a stranger a hit, a title, a snippet or a count: the index is pre-filtered by the containers the person can reach, then the owning domain re-verifies every hit; a revoked share, a trashed file or a removed member hides results in the very next request"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_every_kind", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/permissions.rs::a_shared_address_book_shows_its_contacts_and_nothing_else", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_the_file", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -798,10 +787,10 @@ control = "Meaning search switch, endpoint confirmation and index backlog"
 [[feature]]
 id = "iam.rules"
 area = "admin"
-title = "Rules that allow or deny actions for everyone, a user or a group, with a scope and a condition"
+title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/collections.rs::a_rule_can_take_writing_away_from_an_editor_and_the_explainer_says_so", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -845,7 +834,7 @@ area = "admin"
 title = "Explain a decision, list who can do something, and list what a person can do, the same way the app decides"
 status = "done"
 endpoints = ["POST /admin/iam/check", "POST /admin/iam/who-can", "GET /admin/iam/users/{id}/access"]
-tests = ["crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets", "crates/core/tests/iam/explainer.rs::who_can_lists_exactly_the_people_the_real_checks_let_through", "crates/core/tests/iam/explainer.rs::what_can_shows_roles_and_the_actions_a_rule_took_away", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http"]
+tests = ["crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets", "crates/core/tests/iam/explainer.rs::who_can_lists_exactly_the_people_the_real_checks_let_through", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can this person do this? and Who can access this?"
@@ -964,7 +953,7 @@ control = "Search results, to be built"
 [[feature]]
 id = "search.freshness"
 area = "search"
-title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files and contacts in small steps"
+title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files in small steps"
 status = "done"
 endpoints = ["GET /search/full", "POST /admin/search/backfill"]
 tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_walks_its_sources_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
@@ -1095,7 +1084,7 @@ control = "Notifications"
 [[feature]]
 id = "account.export"
 area = "account"
-title = "Download a zip of your profile, settings, contacts and the list of your files, three times an hour"
+title = "Download a zip of your profile, settings and the list of your files, three times an hour"
 status = "done"
 endpoints = ["GET /account/export.zip"]
 tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited"]
@@ -1194,10 +1183,10 @@ control = "Rules list"
 [[feature]]
 id = "iam.coverage"
 area = "admin"
-title = "The explainer covers files and contacts and matches the real check"
+title = "The explainer covers files and matches the real check"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::address_book_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
+tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can X do Y on Z, Who can access Z"
@@ -1208,7 +1197,7 @@ area = "admin"
 title = "File listings show only the permissions the rules leave, without a check per entry"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/lens.rs::listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entry", "crates/core/tests/iam/coverage.rs::system_and_collection_scoped_rules_show_up_in_what_can_and_who_can"]
+tests = ["crates/core/tests/iam/lens.rs::listings_and_lookups_show_what_the_rules_leave_without_a_check_per_entry", "crates/core/tests/iam/coverage.rs::a_rule_for_the_whole_cloud_shows_up_in_what_can"]
 [feature.ui]
 route = "/files"
 control = "Row menu and toolbar: buttons the rules forbid are hidden"
@@ -1216,7 +1205,7 @@ control = "Row menu and toolbar: buttons the rules forbid are hidden"
 [[feature]]
 id = "search.from-apps"
 area = "search"
-title = "Shift+Enter in the search box of Files, Wiki and Contacts opens the platform search with that type preset; projects keep their own issue query language"
+title = "Shift+Enter in the search box of Files and Wiki opens the platform search with that type preset; projects keep their own issue query language"
 status = "done"
 endpoints = ["GET /search/results"]
 tests = ["server/resources/js/features/search/route.test.ts::an app search box deep-links into the platform search with its type preset"]
@@ -1570,7 +1559,6 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "crates/platform/tests/suite/live.rs::a_change_of_an_address_book_reaches_only_who_still_has_it",
   "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
@@ -1734,25 +1722,13 @@ route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
-id = "platform.collections"
+id = "platform.undeclared-kind"
 area = "platform"
-title = "Plugins work with the address books of the signed-in person through the core: read, write without silent overwrite, share and hear about changes by sync clients"
+title = "An app that names a kind of thing it never declared gets an error that says what to do"
 status = "done"
 endpoints = []
 tests = [
-  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
-  "crates/platform/tests/suite/batches.rs::many_new_contacts_are_added_together_or_not_at_all",
-  "crates/platform/tests/suite/collections.rs::a_shared_address_book_is_read_until_the_share_is_revoked",
-  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
-  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
-  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
-  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
-  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
-  "crates/platform/tests/suite/news.rs::news_about_an_address_book_reaches_whoever_can_read_it_now",
-  "crates/platform/tests/suite/news.rs::a_disabled_person_is_told_nothing_about_an_address_book",
-  "crates/platform/tests/suite/news.rs::without_the_permission_for_address_books_nobody_is_told_about_them",
   "crates/platform/tests/suite/news.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
-  "crates/platform/tests/suite/news.rs::a_plugin_that_declares_address_books_itself_keeps_its_own_rules",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -1799,7 +1775,6 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
-  "crates/platform/tests/suite/news.rs::an_entry_about_an_address_book_is_found_by_whoever_can_read_it_and_nobody_else",
   "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]

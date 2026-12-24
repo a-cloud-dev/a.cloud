@@ -31,12 +31,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "release",
         ],
     ),
-    (
-        "collections",
-        &[
-            "apply", "create", "delete", "grant", "leave", "revoke", "update",
-        ],
-    ),
     ("events", &["publish"]),
     ("files", &["create", "replace", "set-preview"]),
     ("jobs", &["cancel", "enqueue"]),

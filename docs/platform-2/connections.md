@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Call | I need an answer now | Built |
 | Event | Something happened, whoever cares may react | Built, declared and typed events in progress |
-| Port | Mail and address books, whoever provides them | Draft in `interfaces/ports` |
+| Port | Work that several apps can provide, whoever provides it | Draft in `interfaces/ports` |
 | Platform services | Rights, people, search, notifications, live updates, files, jobs | Built except files; see [services.md](services.md) |
 | Action | Offer something to do with a thing of another app | To design |
 | Slot | Show a part of one app inside a page of another | To design |

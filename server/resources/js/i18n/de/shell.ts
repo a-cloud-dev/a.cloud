@@ -11,7 +11,6 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.palette.create': 'Erstellen',
   'shell.palette.recent': 'Zuletzt',
   'shell.kind.file': 'Dateien',
-  'shell.kind.contact': 'Kontakte',
   'shell.kind.person': 'Personen',
   'shell.kind.plugin': 'Apps',
   'shell.palette.showAll': 'Alle Ergebnisse für „{q}“ anzeigen',

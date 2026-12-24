@@ -77,9 +77,6 @@ const CORE_WELL_KNOWN: [&str; 7] = [
     "webfinger",
 ];
 
-const SERVED_BY_THE_CORE_FOR_NOW: [&str; 2] =
-    ["/.well-known/carddav", "/remote.php/dav/addressbooks"];
-
 #[must_use]
 pub fn normalise(path: &str) -> Option<String> {
     let rest = path.strip_prefix('/')?;
@@ -121,10 +118,7 @@ pub fn may_claim(plugin: &str, claim: &str) -> bool {
         return false;
     };
     let segments: Vec<&str> = segments.split('/').collect();
-    let is_held = SERVED_BY_THE_CORE_FOR_NOW
-        .iter()
-        .any(|held| covers(held, claim));
-    if is_held || claim.len() > MAX_PATH || !segments.iter().all(|one| is_plain(one)) {
+    if claim.len() > MAX_PATH || !segments.iter().all(|one| is_plain(one)) {
         return false;
     }
     match segments.as_slice() {
@@ -214,16 +208,14 @@ mod tests {
     }
 
     #[test]
-    fn contacts_stay_with_the_core_while_it_serves_them_and_calendars_do_not() {
+    fn apps_answer_calendars_and_address_books() {
         for claim in [
+            "/.well-known/caldav",
             "/.well-known/carddav",
-            "/remote.php/dav/addressbooks",
             "/remote.php/dav/addressbooks/users",
+            "/remote.php/dav/calendars",
         ] {
-            assert!(!may_claim("contacts", claim), "{claim}");
-        }
-        for claim in ["/.well-known/caldav", "/remote.php/dav/calendars"] {
-            assert!(may_claim("calendar", claim), "{claim}");
+            assert!(may_claim("contacts", claim), "{claim}");
         }
     }
 

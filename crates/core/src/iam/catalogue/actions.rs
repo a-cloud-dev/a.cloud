@@ -1,6 +1,6 @@
 use super::{
-    ActionDef, ITEMS_READ, ITEMS_WRITE, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE,
-    NODE_UPDATE, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
+    ActionDef, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE,
+    SHARE_FEDERATED, SHARE_LINK,
 };
 use crate::iam::model::Ladder;
 
@@ -19,30 +19,6 @@ pub static ACTIONS: &[ActionDef] = &[
         area: "Admin",
         summary: "Edit rules and read the access explainer",
         grantable: false,
-        bit: 0,
-    },
-    ActionDef {
-        id: ITEMS_READ,
-        ladder: Ladder::Collections,
-        area: "Contacts",
-        summary: "See the contacts",
-        grantable: true,
-        bit: 0,
-    },
-    ActionDef {
-        id: ITEMS_WRITE,
-        ladder: Ladder::Collections,
-        area: "Contacts",
-        summary: "Create, change and delete contacts",
-        grantable: true,
-        bit: 0,
-    },
-    ActionDef {
-        id: SHARING_MANAGE,
-        ladder: Ladder::Collections,
-        area: "Contacts",
-        summary: "Share the address book and change its settings",
-        grantable: true,
         bit: 0,
     },
     ActionDef {

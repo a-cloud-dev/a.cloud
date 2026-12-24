@@ -22,7 +22,7 @@ pub(crate) async fn handle(State(dav): State<Arc<Dav>>, request: Request) -> Res
     }
 }
 
-const COMPLIANCE: [&str; 5] = ["1", "2", "3", "addressbook", "extended-mkcol"];
+const COMPLIANCE: [&str; 3] = ["1", "2", "3"];
 
 async fn compliance(dav: &Dav) -> Result<HeaderValue, DavError> {
     let declared = dav
@@ -89,7 +89,6 @@ async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
         Area::Files => file_methods(call, body).await,
         Area::Uploads => upload_methods(call, body).await,
         Area::Trash => trash_methods(call, body).await,
-        Area::AddressBooks => crate::books::methods(call, body).await,
     }
 }
 

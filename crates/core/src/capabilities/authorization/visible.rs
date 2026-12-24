@@ -7,10 +7,7 @@ use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invoc
 use crate::iam::plugin::{Granted, Key, PluginRules};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
-const KEPT_BY: &str = include_str!("../../../sql/plugins/kept_by.sql");
-const READERS: &str = include_str!("../../../sql/plugins/collection_readers.sql");
-
-const ADDRESS_BOOK: &str = "address-book";
+const DECLARED_BY: &str = include_str!("../../../sql/plugins/declared_by.sql");
 
 pub(crate) type Subject = (String, String);
 
@@ -21,12 +18,6 @@ struct Seen {
     actions_of_kind: Value,
     #[sqlx(flatten)]
     granted: Granted,
-}
-
-#[derive(Default, sqlx::FromRow)]
-struct Kept {
-    is_declared: bool,
-    has_collections: bool,
 }
 
 pub(crate) struct Audience<'a> {
@@ -67,11 +58,7 @@ impl Audience<'_> {
         }
         for (kind, id) in subjects {
             let asked: Vec<i64> = remaining.iter().copied().collect();
-            let readers = self.readers_of_collection(db, (kind, id), &asked).await?;
-            remaining = match readers {
-                Some(readers) => readers,
-                None => self.holders(db, rules, (kind, id), &asked).await?,
-            };
+            remaining = self.holders(db, rules, (kind, id), &asked).await?;
         }
         Ok(remaining)
     }
@@ -83,44 +70,16 @@ impl Audience<'_> {
     ) -> Result<Option<String>, sqlx::Error> {
         let kinds: BTreeSet<&str> = subjects.iter().map(|(kind, _)| kind.as_str()).collect();
         for kind in kinds {
-            if kind != ADDRESS_BOOK && !self.kept(db, kind).await?.is_declared {
+            let is_declared: Option<bool> = sqlx::query_scalar(DECLARED_BY)
+                .bind(self.plugin)
+                .bind(kind)
+                .fetch_optional(db)
+                .await?;
+            if is_declared != Some(true) {
                 return Ok(Some(kind.to_owned()));
             }
         }
         Ok(None)
-    }
-
-    pub(super) async fn readers_of_collection(
-        &self,
-        db: &PgPool,
-        (kind, id): (&str, &str),
-        people: &[i64],
-    ) -> Result<Option<BTreeSet<i64>>, sqlx::Error> {
-        if kind != ADDRESS_BOOK {
-            return Ok(None);
-        }
-        let kept = self.kept(db, kind).await?;
-        if kept.is_declared {
-            return Ok(None);
-        }
-        let (true, Ok(number)) = (kept.has_collections, id.parse::<i64>()) else {
-            return Ok(Some(BTreeSet::new()));
-        };
-        let readers: Vec<i64> = sqlx::query_scalar(READERS)
-            .bind(number)
-            .bind(people)
-            .fetch_all(db)
-            .await?;
-        Ok(Some(readers.into_iter().collect()))
-    }
-
-    async fn kept(&self, db: &PgPool, kind: &str) -> Result<Kept, sqlx::Error> {
-        let kept = sqlx::query_as(KEPT_BY)
-            .bind(self.plugin)
-            .bind(kind)
-            .fetch_optional(db)
-            .await?;
-        Ok(kept.unwrap_or_default())
     }
 
     async fn holders(

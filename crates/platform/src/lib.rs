@@ -1,6 +1,5 @@
 mod access;
 mod blobs;
-mod collections;
 mod convert;
 mod directory;
 mod files;
@@ -13,9 +12,7 @@ mod search;
 mod secrets;
 mod servers;
 mod session;
-mod shown;
 mod sql;
-mod wanted;
 mod webhooks;
 mod work;
 
@@ -33,7 +30,7 @@ use async_trait::async_trait;
 pub use http::{Lookup, Outbound};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 21] = [
+pub const WIT: [(&str, &str); 20] = [
     ("types", include_str!("../wit/types.wit")),
     ("webhooks", include_str!("../wit/webhooks.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
@@ -57,7 +54,6 @@ pub const WIT: [(&str, &str); 21] = [
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
-    ("collections", include_str!("../wit/collections.wit")),
 ];
 
 #[derive(Debug, thiserror::Error)]

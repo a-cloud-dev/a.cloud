@@ -1,29 +1,25 @@
 use serde_json::json;
 
-use crate::harness::{HOSTS, INTERFACES, OTHER};
+use crate::harness::{HOSTS, INTERFACES};
 
-pub const SUBSCRIBED: [(&str, &str); 6] = [
+pub const SUBSCRIBED: [(&str, &str); 5] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
     ("notes", "page.saved"),
     ("platform", "person.removed"),
-    ("platform", "collection.changed"),
 ];
 
 pub const EXPORTS: [&str; 1] = ["acloud:platform/search-source@1.0.0"];
 
-pub fn manifest(plugin: &str) -> serde_json::Value {
+pub fn manifest() -> serde_json::Value {
     let scopes: Vec<String> = INTERFACES
         .iter()
         .map(|name| format!("acloud:platform/{name}"))
         .collect();
-    let mut resources = vec![json!({"kind": "page",
+    let resources = vec![json!({"kind": "page",
         "actions": ["share", "read", "write", "delete"], "roles": {"reader": ["read"]},
         "live": {"read": "read", "write": "write"}})];
-    if plugin == OTHER {
-        resources.push(json!({"kind": "address-book", "actions": ["share", "read"]}));
-    }
     json!({
         "capabilities": {"scopes": scopes, "http": HOSTS},
         "subscriptions": SUBSCRIBED.map(|(source, name)| json!({"source": source, "name": name})),
