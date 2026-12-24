@@ -2,6 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use acloud_core::Cloud;
+use acloud_core::capabilities::Capabilities;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
@@ -26,9 +27,11 @@ fn node(db: PgPool, data: &Path) -> Cloud {
 async fn a_node_that_listens_leaves_every_pool_connection_to_its_queries(db: PgPool) {
     let queries = single_connection(&db).await;
     let data = tempfile::tempdir().unwrap();
-    let cloud = node(queries, data.path());
+    let cloud = node(queries.clone(), data.path());
     let _news = cloud.plugin_changes.news().await.unwrap();
     let _rights = cloud.plugins.rights();
+    let capabilities = Capabilities::new(queries);
+    let _changes = capabilities.rights_changes().await.unwrap();
     tokio::time::sleep(HEARD_WITHIN).await;
 
     for _ in 0..ROUNDS {

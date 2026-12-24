@@ -57,7 +57,7 @@ impl Denial {
     pub fn provider_gone(reason: impl Into<String>) -> Self {
         Self {
             is_provider_gone: true,
-            ..Self::new(reason)
+            ..Self::unavailable(reason)
         }
     }
 }

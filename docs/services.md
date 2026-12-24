@@ -22,16 +22,14 @@ What one process of the cloud opens at most, however many apps and permanent par
 | --- | --- |
 | Requests and jobs | 12 (`DB_MAX_CONNECTIONS`) |
 | Sessions and the cache of the framework | 4 |
-| Listeners, always open: events, sign-in with access rules, rights of plugins, chat | 4 |
+| Listeners, always open: events, sign-in with access rules, rights of plugins, servers people enter in apps | 4 |
 | Migrations, stores of plugins, backup | 3 |
 | All plugins together | 8 |
 | **Together** | **31** |
 
 Everything but the listeners is closed after 30 to 60 seconds without use. A ninth plugin connection takes the place of the one that was unused the longest, so more apps do not mean more connections. One app has at most four of the eight.
 
-The process of the mail server opens its own `DB_MAX_CONNECTIONS` (8) and one more listener for IMAP.
-
-`max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for three replicas, or for one with the mail server and a lot of room. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
+`max_connections` of PostgreSQL has to be larger than the sum over all processes, plus a few for backups and `psql`. The image sets 100 (`PG_MAX_CONNECTIONS`), of which PostgreSQL keeps 3 for administrators: enough for three replicas. A full pool lets the next one wait and then answers "busy", a full PostgreSQL refuses new connections.
 
 A listener that loses its connection assumes that it missed something: it drops what it kept and reads again. Until it hears again, access rules are kept for two seconds at most.
 

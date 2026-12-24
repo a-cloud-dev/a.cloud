@@ -106,13 +106,13 @@ async fn a_taken_port_is_refused_with_the_name_of_the_other_app() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_port_of_the_server_itself_is_never_given_to_an_app() {
-    let mail = "[[ports]]\nname = \"talk\"\nport = 993\nencryption = \"always\"\n";
-    let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", mail)]).await;
+    let own = "[[ports]]\nname = \"talk\"\nport = 8000\nencryption = \"always\"\n";
+    let (world, _shelf) = stocked(&[part(SCANNER, "1.0.0", own)]).await;
 
     let offer = world.offer(SCANNER).await;
 
     let reason = offer["blocked"].as_str().expect("a reason");
-    assert_eq!(reason, "port 993 is already used by a.cloud");
+    assert_eq!(reason, "port 8000 is already used by a.cloud");
 }
 
 #[tokio::test(flavor = "multi_thread")]
