@@ -224,7 +224,7 @@ async fn a_mention_reaches_the_bell_unless_chat_is_muted(db: PgPool) {
     assert!(
         s.cloud
             .notifications
-            .list(ann, 10)
+            .list(ann, 10, None)
             .await
             .unwrap()
             .is_empty()
