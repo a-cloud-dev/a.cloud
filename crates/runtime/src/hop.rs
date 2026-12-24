@@ -185,6 +185,7 @@ async fn route<C: Crossing>(
         loaded,
         export: &provider.export,
         function: &recording.subject.request.function,
+        limits: &core.limits,
     };
     let child = frame.child(provider.plugin.clone(), provider.digest.clone());
     let (outcome, remaining) = core.run_guest(child, target, payload, fuel).await;

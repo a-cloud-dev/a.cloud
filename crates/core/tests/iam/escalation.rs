@@ -1,5 +1,5 @@
 use acloud_core::Error;
-use acloud_core::collections::{Kind, Role, home_uri};
+use acloud_core::collections::{Role, home_uri};
 use acloud_core::iam::{Principal, Resource};
 use sqlx::PgPool;
 
@@ -12,12 +12,12 @@ async fn only_site_administrators_edit_rules_and_read_the_explainer(db: PgPool) 
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     let made = crate::rule(&w.cloud, root, &crate::deny("x", &[WRITE])).await;
     let iam = &w.cloud.iam;
     assert!(
         matches!(iam.list_rules(ann).await, Err(Error::Forbidden)),
-        "even the owner of a calendar may not read rules"
+        "even the owner of an address book may not read rules"
     );
     let fields = crate::deny("mine", &[WRITE]);
     assert!(matches!(
@@ -88,13 +88,13 @@ async fn a_rule_cannot_reveal_what_no_grant_shows(db: PgPool) {
     let out = user(&w, "out").await;
     let ann_root = root_id(&w, ann).await;
     let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;
-    calendar(&w, ann).await;
-    let calendars = crate::allow(
-        "open calendars",
+    book(&w, ann).await;
+    let contacts = crate::allow(
+        "open contacts",
         &["collections.items.read", WRITE],
         Principal::User(out),
     );
-    crate::rule(&w.cloud, root, &calendars).await;
+    crate::rule(&w.cloud, root, &contacts).await;
     let files = crate::allow("open files", &["files.node.read"], Principal::User(out));
     crate::rule(&w.cloud, root, &files).await;
     assert!(matches!(shared(&w, out, "ann").await, Err(Error::NotFound)));
@@ -110,7 +110,7 @@ async fn an_allow_rule_widens_only_what_the_person_can_already_see(db: PgPool) {
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     share(&w, ann, ben, Role::View).await;
     assert_eq!(grants(&w, ben, "ann").await, [true, false, false]);
     let fields = crate::allow("ben edits", &[WRITE], Principal::User(ben));
@@ -119,13 +119,7 @@ async fn an_allow_rule_widens_only_what_the_person_can_already_see(db: PgPool) {
     let again = w
         .cloud
         .collections
-        .share_with_user(
-            ben,
-            Kind::Calendar,
-            &home_uri("personal", "ann"),
-            ben,
-            Role::Manage,
-        )
+        .share_with_user(ben, &home_uri("contacts", "ann"), ben, Role::Manage)
         .await;
     assert!(again.is_err());
 }
@@ -137,7 +131,7 @@ async fn deny_beats_allow_and_group_rules_reach_only_members(db: PgPool) {
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
     let cy = user(&w, "cy").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     for who in [ben, cy] {
         share(&w, ann, who, Role::View).await;
     }

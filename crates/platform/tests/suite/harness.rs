@@ -5,12 +5,12 @@ use std::time::Duration;
 use acloud_core::capabilities::sql::{Migration, SqlHost, SqlLimits};
 use acloud_core::capabilities::{Capabilities, FREE_INTERFACES};
 use acloud_core::plugins::{
-    Activation, ArtifactRef, ComponentArtifact, ComponentGrant, ComponentStaging,
-    ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
+    Activation, ArtifactRef, ComponentGrant, ComponentSubscription, Cutover,
+    DEFAULT_COMPONENT_SCOPE,
 };
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
-use acloud_core::{BlobStream, Cloud, CloudConfig};
+use acloud_core::{Cloud, CloudConfig};
 use acloud_platform::{Outbound, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
@@ -21,8 +21,9 @@ use bytes::Bytes;
 use tokio_util::sync::CancellationToken;
 
 use crate::guest::guest;
-use crate::manifest::{EXPORTS, SUBSCRIBED, manifest};
+use crate::manifest::{SUBSCRIBED, manifest};
 use crate::roles::DropRoles;
+use crate::staging::stage;
 pub use crate::vault::TestVault;
 
 pub const SCOPE: &str = DEFAULT_COMPONENT_SCOPE;
@@ -54,10 +55,10 @@ pub const INTERFACES: [&str; 22] = [
     "mail-submission",
     "mail-delivery",
     "secrets",
+    "servers",
     "http-client",
     "files",
     "collections",
-    "scheduling",
 ];
 
 pub fn database_url() -> String {
@@ -142,41 +143,15 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
 }
 
 async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
-    let digest = blake3::hash(guest()).to_hex().to_string();
-    let stream: BlobStream = Box::pin(futures_util::stream::iter([Ok::<_, std::io::Error>(
-        Bytes::from_static(guest()),
-    )]));
-    let blob = cloud.blobs.store(stream, None).await.unwrap().hash;
-    let authority = format!("authority-{plugin}");
-    let plugins = &cloud.plugins;
-    plugins
-        .set_component_authority(&authority, true, None)
+    let artifact = stage(cloud, plugin, "1.0.0", &manifest(plugin))
         .await
         .unwrap();
-    let manifest = manifest(plugin);
-    plugins
-        .stage_component_artifact(&ComponentStaging {
-            artifact: ComponentArtifact {
-                plugin_id: plugin,
-                version: "1.0.0",
-                digest: &digest,
-                blob_hash: &blob,
-                authority: &authority,
-            },
-            manifest: &manifest,
-            imports: &[],
-            exports: &EXPORTS.map(str::to_owned),
-            migrations: &[],
-            registry_id: None,
-            actor: None,
-        })
-        .await
-        .unwrap();
-    plugins
+    cloud
+        .plugins
         .set_component_desired_enabled(plugin, true, None)
         .await
         .unwrap();
-    ArtifactRef::new(plugin, digest)
+    artifact
 }
 
 pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> ComponentSubscription {
@@ -191,7 +166,21 @@ pub fn subscription(artifact: &ArtifactRef, source: &str, name: &str) -> Compone
     }
 }
 
-async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
+async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef) {
+    let signing = ComponentGrant {
+        scope: SCOPE,
+        plugin: &artifact.plugin,
+        capability: "signing",
+        resource: Some("ticket_key"),
+    };
+    cloud
+        .plugins
+        .grant_component_capability(&signing, &artifact.digest, None)
+        .await
+        .unwrap();
+}
+
+pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
     let plugins = &cloud.plugins;
     for artifact in artifacts {
         for (source, name) in SUBSCRIBED {
@@ -229,6 +218,7 @@ async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
                 .await
                 .unwrap();
         }
+        grant_signing(cloud, artifact).await;
         for host in HOSTS.iter().filter(|host| !host.starts_with("ungranted")) {
             let grant = ComponentGrant {
                 scope: SCOPE,
@@ -353,6 +343,7 @@ impl Env {
         let budget = Budget {
             timeout,
             fuel: 2_000_000_000,
+            value_bytes: None,
         };
         let reply = self
             .runtime

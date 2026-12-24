@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use acloud_core::capabilities::{CapabilityError, NewSecret, SettingValue};
+use acloud_core::capabilities::{
+    ApprovedServer, Capabilities, CapabilityError, NewSecret, SettingValue,
+};
 use acloud_core::plugins::{ArtifactRef, DEFAULT_COMPONENT_SCOPE};
 use laravel::task;
 use tokio::sync::OwnedRwLockReadGuard;
@@ -110,6 +112,49 @@ impl Flight {
             .capabilities
             .administer_secret((DEFAULT_COMPONENT_SCOPE, plugin, name), new, operator)
             .await
+    }
+
+    pub(crate) async fn approve_server(
+        &self,
+        plugin: &str,
+        server: &ApprovedServer,
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .approve_server((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .await
+    }
+
+    pub(crate) async fn allow_in_network(
+        &self,
+        plugin: &str,
+        server: (&str, i32),
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .allow_in_network((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .await
+    }
+
+    pub(crate) async fn remove_server(
+        &self,
+        plugin: &str,
+        server: (&str, i32),
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine
+            .services
+            .capabilities
+            .remove_server((DEFAULT_COMPONENT_SCOPE, plugin), server, operator)
+            .await
+    }
+
+    pub(crate) fn capabilities(&self) -> &Capabilities {
+        &self.engine.services.capabilities
     }
 
     pub(crate) async fn status(&self) -> Result<Status, RuntimeFailure> {

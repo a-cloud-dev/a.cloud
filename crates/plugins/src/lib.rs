@@ -8,12 +8,13 @@ mod manifest_sections;
 pub mod package;
 pub mod registry;
 pub mod sdk;
+pub mod served;
 
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, valid_plugin_id};
 pub use manifest_sections::{
-    AppSection, CreatesSection, EventSection, JobSection, OpensSection, PeersSection,
-    SubscriptionSection, ToolAccess, ToolSection,
+    AppSection, CreatesSection, DavSection, EventSection, JobSection, OpensSection, PeersSection,
+    PrincipalProperty, ServeSection, SigningSection, SubscriptionSection, ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,

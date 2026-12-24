@@ -290,7 +290,7 @@ area = "admin"
 title = "An address counts only once an administrator entered or confirmed it or a sign-in service vouched for it; one a person sets for themself is kept, marked not confirmed, and nothing is found, delivered or signed in by it"
 status = "done"
 endpoints = ["POST /admin/users/{id}/email-confirmation"]
-tests = ["crates/core/tests/it/confirmed_address.rs::a_claimed_address_does_not_catch_the_first_sign_in_of_its_owner", "crates/core/tests/it/confirmed_address.rs::a_claimed_address_brings_no_invitation_to_the_claimer", "server/tests/admin_users.rs::an_administrator_confirms_an_address_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::only an unconfirmed address is marked and offers to confirm it"]
+tests = ["crates/core/tests/it/confirmed_address.rs::a_claimed_address_does_not_catch_the_first_sign_in_of_its_owner", "server/tests/admin_users.rs::an_administrator_confirms_an_address_in_one_step", "server/resources/js/features/admin/users/users.test.tsx::only an unconfirmed address is marked and offers to confirm it"]
 [feature.ui]
 route = "/admin/users"
 control = "Confirm address button under an unconfirmed address"
@@ -631,23 +631,12 @@ route = "/account/agents"
 control = "Agent access form, access list, call list"
 
 [[feature]]
-id = "sync.calendars"
-area = "sync clients"
-title = "Sync calendars with phones and Thunderbird over CalDAV"
-status = "done"
-endpoints = ["PROPFIND /remote.php/dav/calendars/{user}", "PUT /remote.php/dav/calendars/{user}", "REPORT /remote.php/dav/calendars/{user}", "MKCALENDAR /remote.php/dav/calendars/{user}", "GET /.well-known/caldav"]
-tests = ["crates/dav/tests/dav/caldav.rs::objects_are_stored_served_listed_and_guarded_by_etags", "crates/dav/tests/dav/caldav_reports.rs::sync_collection_reports_changes_and_deletions_since_a_token", "crates/dav/tests/dav/caldav_reports.rs::calendar_queries_find_events_in_a_range_including_recurrences"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the client"
-
-[[feature]]
 id = "sync.contacts"
 area = "sync clients"
 title = "Sync contacts with phones and Thunderbird over CardDAV"
 status = "done"
 endpoints = ["PROPFIND /remote.php/dav/addressbooks/users/{user}", "PUT /remote.php/dav/addressbooks/users/{user}", "REPORT /remote.php/dav/addressbooks/users/{user}", "GET /.well-known/carddav"]
-tests = ["crates/dav/tests/dav/caldav_reports.rs::address_books_store_search_and_sync_cards", "crates/dav/tests/dav/caldav.rs::calendars_can_be_created_changed_and_removed"]
+tests = ["crates/dav/tests/dav/carddav.rs::contacts_are_stored_served_listed_and_guarded_by_etags", "crates/dav/tests/dav/carddav.rs::address_books_can_be_created_changed_and_removed", "crates/dav/tests/dav/carddav_reports.rs::address_books_can_be_searched", "crates/dav/tests/dav/carddav_reports.rs::sync_collection_reports_changes_and_deletions_since_a_token", "crates/dav/tests/dav/carddav_sharing.rs::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"]
 [feature.ui]
 route = "/account/apps"
 control = "Connected apps list shows the client"
@@ -1153,7 +1142,7 @@ area = "search"
 title = "Search never shows a stranger a hit, a title, a snippet or a count: the index is pre-filtered by the containers the person can reach, then the owning domain re-verifies every hit; a revoked share, a trashed file or a removed member hides results in the very next request"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_every_kind", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/permissions.rs::shared_calendars_show_public_events_only", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing", "crates/core/tests/search/permissions.rs::a_stranger_never_sees_a_hit_title_snippet_or_count", "crates/core/tests/search/permissions.rs::the_owner_finds_every_kind", "crates/core/tests/search/permissions.rs::a_shared_folder_shows_its_files_and_nothing_else", "crates/core/tests/search/permissions.rs::a_shared_address_book_shows_its_contacts_and_nothing_else", "crates/core/tests/search/revocation.rs::an_unshared_folder_disappears_in_the_next_request_without_a_worker", "crates/core/tests/search/revocation.rs::a_trashed_file_is_hidden_before_the_index_catches_up", "crates/core/tests/search/revocation.rs::a_deleted_account_leaves_no_documents_behind"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -1208,7 +1197,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a scope and a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/collections.rs::a_rule_can_take_writing_away_from_a_calendar_editor_and_the_explainer_says_so", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/collections.rs::a_rule_can_take_writing_away_from_an_editor_and_the_explainer_says_so", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -1469,7 +1458,7 @@ control = "Admin AI & MCP settings page"
 [[feature]]
 id = "shell.notification-preferences"
 area = "shell"
-title = "Choose per app whether it may notify you; new mail, file shares, chat mentions and direct messages and calendar invitations and project notices reach the bell"
+title = "Choose per app whether it may notify you; new mail, file shares, chat mentions and direct messages and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
 tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient", "crates/core/tests/chat_it/push_media.rs::a_mention_reaches_the_bell_unless_chat_is_muted"]
@@ -1546,7 +1535,7 @@ control = "Notifications"
 [[feature]]
 id = "account.export"
 area = "account"
-title = "Download a zip of your profile, settings, contacts, calendars and the list of your files, three times an hour"
+title = "Download a zip of your profile, settings, contacts and the list of your files, three times an hour"
 status = "done"
 endpoints = ["GET /account/export.zip"]
 tests = ["server/tests/account_profile.rs::the_data_export_is_a_zip_for_the_signed_in_person_and_is_rate_limited"]
@@ -1656,10 +1645,10 @@ control = "Rules list"
 [[feature]]
 id = "iam.coverage"
 area = "admin"
-title = "The explainer covers files, calendars and contacts and matches the real check"
+title = "The explainer covers files and contacts and matches the real check"
 status = "done"
 endpoints = []
-tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::calendar_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
+tests = ["crates/core/tests/iam/coverage.rs::file_explanations_match_the_real_checks", "crates/core/tests/iam/coverage.rs::address_book_explanations_match_the_real_checks", "crates/core/tests/iam/explainer.rs::the_explanation_matches_what_each_person_really_gets"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Can X do Y on Z, Who can access Z"
@@ -1700,10 +1689,10 @@ control = "Sending through a relay card: server, port, user name, password, test
 [[feature]]
 id = "mail.client-discovery"
 area = "mail"
-title = "Thunderbird and Outlook set up mail, calendar and contacts from the e-mail address and password alone, also when the domain's website runs elsewhere"
+title = "Thunderbird and Outlook set up mail and contacts from the e-mail address and password alone, also when the domain's website runs elsewhere"
 status = "done"
 endpoints = ["GET /mail/config-v1.1.xml", "GET /.well-known/autoconfig/mail/config-v1.1.xml", "POST /autodiscover/autodiscover.xml", "POST /Autodiscover/Autodiscover.xml"]
-tests = ["server/tests/mail_discovery.rs::thunderbird_finds_mail_calendar_and_contacts_for_a_served_domain", "server/tests/mail_discovery.rs::thunderbird_reads_the_domain_from_the_autoconfig_host", "server/tests/mail_discovery.rs::domains_the_server_does_not_serve_get_nothing", "server/tests/mail_discovery.rs::outlook_gets_imap_and_smtp_for_the_address_it_asks_about", "server/tests/mail_discovery.rs::nothing_is_announced_while_the_mail_server_has_no_host_name"]
+tests = ["server/tests/mail_discovery.rs::thunderbird_finds_mail_and_contacts_for_a_served_domain", "server/tests/mail_discovery.rs::thunderbird_reads_the_domain_from_the_autoconfig_host", "server/tests/mail_discovery.rs::domains_the_server_does_not_serve_get_nothing", "server/tests/mail_discovery.rs::outlook_gets_imap_and_smtp_for_the_address_it_asks_about", "server/tests/mail_discovery.rs::nothing_is_announced_while_the_mail_server_has_no_host_name"]
 [feature.ui]
 route = "/account/security"
 control = "App password used by the mail program"
@@ -2055,7 +2044,7 @@ endpoints = [
 ]
 tests = [
   "crates/platform/tests/suite/live.rs::a_change_reaches_only_who_still_holds_a_right_on_the_thing",
-  "crates/platform/tests/suite/live.rs::a_change_of_a_calendar_reaches_only_who_still_has_it",
+  "crates/platform/tests/suite/live.rs::a_change_of_an_address_book_reaches_only_who_still_has_it",
   "server/resources/js/http/changes.dom.test.tsx::changes that arrive while a reload runs become one further reload",
   "server/resources/e2e/plugin-page.spec.ts::the page of an installed plugin shows its table and its form changes it",
 ]
@@ -2202,50 +2191,42 @@ route = "/store/apps/{id}"
 control = "Row of pictures under the name of the app"
 
 [[feature]]
-id = "platform.collections"
+id = "platform.directory-addresses"
 area = "platform"
-title = "Plugins work with the calendars and address books of the signed-in person through the core: read, write without silent overwrite, share, answer invitations and hear about changes by sync clients"
+title = "Plugins turn people into account names and find them by account name or confirmed address, only those the asking person may see"
 status = "done"
 endpoints = []
 tests = [
-  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
-  "crates/platform/tests/suite/batches.rs::many_new_events_are_added_together_or_not_at_all",
-  "crates/platform/tests/suite/batches.rs::only_events_added_quietly_invite_nobody",
-  "crates/platform/tests/suite/collections.rs::a_shared_calendar_hides_and_masks_and_revoking_ends_it_at_once",
-  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
-  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
-  "crates/platform/tests/suite/collections.rs::an_invitation_is_answered_and_the_organiser_sees_it",
-  "crates/platform/tests/suite/invitations.rs::a_guest_chosen_by_id_is_invited_and_the_organizer_sees_the_answer",
-  "crates/platform/tests/suite/invitations.rs::addresses_name_only_people_who_can_be_invited",
-  "crates/platform/tests/suite/invitations.rs::my_addresses_are_the_user_name_and_the_mail_address",
-  "crates/dav/tests/dav/caldav_scheduling.rs::people_named_by_the_server_are_invited_and_phones_read_the_answer",
-  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
-  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
-  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
+  "crates/platform/tests/suite/directory.rs::account_names_come_in_the_order_they_were_asked_for",
+  "crates/platform/tests/suite/directory.rs::people_are_found_by_account_name_and_confirmed_address_only",
+  "crates/platform/tests/suite/directory.rs::whom_the_directory_does_not_show_answers_like_nobody",
+  "crates/platform/tests/suite/directory.rs::a_confirmed_address_wins_over_an_account_name_that_looks_like_it",
+  "crates/platform/tests/suite/directory.rs::a_service_without_a_person_asks_the_directory_nothing",
 ]
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
 
 [[feature]]
-id = "platform.collection-alarms"
+id = "platform.collections"
 area = "platform"
-title = "A plugin that the administrator allowed reminds people of due calendar alarms, only those who may change the calendar"
+title = "Plugins work with the address books of the signed-in person through the core: read, write without silent overwrite, share and hear about changes by sync clients"
 status = "done"
 endpoints = []
 tests = [
-  "crates/platform/tests/suite/alarms.rs::a_due_alarm_reaches_the_handler_once",
-  "crates/platform/tests/suite/alarms.rs::only_people_who_may_change_the_calendar_are_reminded_and_private_stays_private",
-  "crates/platform/tests/suite/alarms.rs::a_waiting_alarm_is_dropped_for_whoever_lost_the_right_or_came_too_late",
-  "crates/platform/tests/suite/alarms.rs::an_alarm_missed_for_more_than_an_hour_is_never_raised",
-  "crates/platform/tests/suite/reminders.rs::a_reminder_arrives_in_the_bell_of_the_person_it_belongs_to_only",
-  "crates/platform/tests/suite/reminders.rs::news_about_a_calendar_reaches_whoever_can_read_it_now",
-  "crates/platform/tests/suite/reminders.rs::a_disabled_person_is_told_nothing_about_a_calendar",
-  "crates/platform/tests/suite/reminders.rs::without_the_permission_for_calendars_nobody_is_told_about_them",
-  "crates/platform/tests/suite/reminders.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
-  "crates/platform/tests/suite/reminders.rs::a_plugin_that_declares_calendars_itself_keeps_its_own_rules",
-  "crates/core/tests/component_activation/install.rs::reminders_are_subscribed_and_handled_together_or_not_at_all",
-  "server/tests/component_http/store_events.rs::an_app_with_reminders_is_installed_only_when_it_asks_for_them",
+  "crates/platform/tests/suite/collections.rs::a_stale_write_meets_a_conflict_after_a_sync_client_wrote",
+  "crates/platform/tests/suite/batches.rs::many_new_contacts_are_added_together_or_not_at_all",
+  "crates/platform/tests/suite/collections.rs::a_shared_address_book_is_read_until_the_share_is_revoked",
+  "crates/platform/tests/suite/collections.rs::contacts_are_listed_by_name_and_found_by_text_and_label",
+  "crates/platform/tests/suite/collections.rs::changes_since_a_token_name_what_was_written_and_removed",
+  "crates/platform/tests/suite/collections.rs::a_write_by_a_sync_client_is_announced_once_until_it_is_taken",
+  "crates/platform/tests/suite/collections.rs::a_person_makes_moves_and_removes_collections_of_their_own",
+  "crates/platform/tests/suite/collections.rs::a_plugin_without_a_signed_in_person_reads_nothing",
+  "crates/platform/tests/suite/news.rs::news_about_an_address_book_reaches_whoever_can_read_it_now",
+  "crates/platform/tests/suite/news.rs::a_disabled_person_is_told_nothing_about_an_address_book",
+  "crates/platform/tests/suite/news.rs::without_the_permission_for_address_books_nobody_is_told_about_them",
+  "crates/platform/tests/suite/news.rs::news_about_an_undeclared_kind_is_an_error_and_not_silence",
+  "crates/platform/tests/suite/news.rs::a_plugin_that_declares_address_books_itself_keeps_its_own_rules",
 ]
 [feature.ui]
 route = "/admin/store"
@@ -2292,7 +2273,7 @@ endpoints = []
 tests = [
   "crates/platform/tests/suite/finding.rs::a_plugin_finds_its_own_entries_by_word_and_by_the_start_of_a_title",
   "crates/platform/tests/suite/finding.rs::a_search_of_a_plugin_shows_only_what_the_person_may_see",
-  "crates/platform/tests/suite/reminders.rs::an_entry_about_a_calendar_is_found_by_whoever_can_read_it_and_nobody_else",
+  "crates/platform/tests/suite/news.rs::an_entry_about_an_address_book_is_found_by_whoever_can_read_it_and_nobody_else",
   "crates/platform/tests/suite/finding.rs::working_out_what_a_person_can_read_touches_a_few_rows_per_entry",
 ]
 [feature.ui]
@@ -2536,6 +2517,44 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Keys"
+
+[[feature]]
+id = "platform.own-servers"
+area = "platform"
+title = "An administrator enters the servers an app asks for; the app reaches only those, with keys bound to them"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-servers", "PUT /admin/plugins/{id}/component-servers/network", "DELETE /admin/plugins/{id}/component-servers", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_servers.rs::an_administrator_enters_one_server_and_removes_it_again",
+  "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
+  "server/tests/component_http/store_servers.rs::an_entry_shows_where_its_name_leads",
+  "server/tests/component_http/store_servers.rs::an_administrator_allows_an_entry_inside_the_network_and_its_authority_stays",
+  "crates/platform/tests/suite/server_entries.rs::a_server_entered_again_is_refused_and_keeps_its_authority",
+  "crates/platform/tests/suite/server_entries.rs::a_secret_is_bound_to_the_host_and_the_port_of_its_server",
+  "server/resources/js/features/store/AppServers.test.tsx::only a refused private address offers to allow it",
+  "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
+  "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Servers"
+
+[[feature]]
+id = "platform.webhooks"
+area = "platform"
+title = "An outside service reports to one installed app at a secret address; the platform checks size, rate, signature and repeats before the app runs"
+status = "done"
+endpoints = ["POST /hooks/{plugin}/{key}"]
+tests = [
+  "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
+  "server/tests/component_http/hook_limits.rs::closing_or_changing_a_hook_drops_what_waits_for_it",
+  "server/tests/component_http/hook_limits.rs::a_report_from_outside_the_zone_of_the_app_looks_like_an_unknown_key",
+  "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
+  "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permissions, Be told by other services"
 
 [[feature]]
 id = "platform.read-only-calls"
@@ -3039,6 +3058,61 @@ route = "/apps/{plugin}"
 control = "Surface"
 
 [[feature]]
+id = "plugins.pages.filebar"
+area = "plugins"
+title = "One bar for an open file: back, its type, name, saving state and the buttons of the app stand in the bar of a.cloud"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::the bar of a.cloud holds the open file and is itself again afterwards",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FileBar"
+
+[[feature]]
+id = "plugins.pages.search"
+area = "plugins"
+title = "One search field: a page of an app searches in the bar of a.cloud, everything else stays one entry away"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page.search"
+
+[[feature]]
+id = "shell.round-action"
+area = "shell"
+title = "On a phone the main action of a page is a round button above the bottom navigation, and lists keep room below their last row"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the main action is a round button that leaves the last row free"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
+id = "plugins.pages.linefield"
+area = "plugins"
+title = "The fields at the head of a letter are lines with a thin rule between"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::the head of a letter is one line each, close together"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField, PeopleField"
+
+[[feature]]
 id = "plugins.pages.ribbon"
 area = "plugins"
 title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"
@@ -3192,6 +3266,17 @@ tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message
 [feature.ui]
 route = "/apps/{plugin}"
 control = "MailBody"
+
+[[feature]]
+id = "plugins.served-paths"
+area = "plugins"
+title = "An app answers paths of the server for programs that sign in by app password, approved per path"
+status = "done"
+endpoints = []
+tests = ["server/tests/component_http/served.rs::only_an_app_password_opens_a_path_and_the_app_never_sees_it", "server/tests/component_http/served.rs::an_answer_cannot_act_in_a_browser", "server/tests/component_http/served.rs::a_path_has_one_app_and_the_core_keeps_its_own", "server/tests/component_http/served.rs::discovery_names_what_apps_declare"]
+[feature.ui]
+route = "/admin"
+control = "Permissions, Answer programs at a path"
 
 [[feature]]
 id = "plugins.pages.new-folder-in-picker"

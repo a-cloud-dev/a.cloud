@@ -7,12 +7,14 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-acloud-ical.workspace = true
 arc-swap = "1"
 bcrypt.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+hex = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
 tempfile.workspace = true
 mime_guess.workspace = true
 rand.workspace = true

@@ -24,6 +24,7 @@ pub(crate) async fn identity(
             };
             Ok(Some(record(vec![
                 ("id", string(actor.id)),
+                ("account", optional(actor.account.map(string))),
                 ("display-name", string(actor.display_name)),
                 ("language", optional(actor.language.map(string))),
                 ("time-zone", optional(actor.time_zone.map(string))),

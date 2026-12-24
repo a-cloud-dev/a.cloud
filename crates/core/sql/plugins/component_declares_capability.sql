@@ -5,6 +5,9 @@ SELECT EXISTS (
     WHERE a.plugin_id = $1 AND a.digest = $2
       AND COALESCE(
           CASE
+              WHEN $3 = 'serve' THEN
+                  a.manifest_json -> 'serves' @> jsonb_build_array(jsonb_build_object('path', $4::text))
+              WHEN $3 = 'signing' THEN a.manifest_json -> 'signing' ? $4
               WHEN $3 <> 'http' THEN a.manifest_json -> 'capabilities' -> 'scopes' ? $3
               WHEN $4 = '' THEN
                   jsonb_array_length(a.manifest_json -> 'capabilities' -> 'http') > 0

@@ -4,6 +4,7 @@ import { InputSuggestions } from './kit/InputSuggestions'
 import { Chips, type ChipTexts } from './peopleField/Chips'
 import type { PersonEntry } from './peopleField/entries'
 import { usePeople, type PeopleState } from './peopleField/usePeople'
+import { lineClass, lineLabelClass } from './lineField'
 import { cn } from './shadcn/utils'
 
 export type { PersonEntry }
@@ -15,6 +16,7 @@ export type PeopleFieldProps = Omit<PeopleState, 'announce'> & {
   error?: string
   disabled?: boolean
   autoFocus?: boolean
+  line?: boolean
   picture?: (person: PersonEntry) => string | undefined
   texts: ChipTexts & PeopleState['announce'] & { suggestions: string }
 }
@@ -34,7 +36,7 @@ function Suggestion({ person, picture }: { person: PersonEntry; picture: PeopleF
 }
 
 export function PeopleField(props: PeopleFieldProps) {
-  const { label, value, placeholder, hint, error, disabled = false, autoFocus, picture, texts } = props
+  const { label, value, placeholder, hint, error, disabled = false, autoFocus, line = false, picture, texts } = props
   const id = useId()
   const listId = `${id}-list`
   const note = `${id}-note`
@@ -56,11 +58,11 @@ export function PeopleField(props: PeopleFieldProps) {
     input.current?.focus()
   }
   return (
-    <div data-slot="people-field" onBlur={leave} className="flex w-full min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+    <div data-slot="people-field" data-line={line || undefined} onBlur={leave} className={cn('w-full min-w-0', line ? lineClass : 'flex flex-col gap-1', line && error && 'border-destructive')}>
+      <label htmlFor={id} className={line ? lineLabelClass : 'text-xs font-medium text-muted-foreground'}>
         {label}
       </label>
-      <div ref={setAnchor} onMouseDown={press} className={cn(BOX, error && 'border-destructive')}>
+      <div ref={setAnchor} onMouseDown={press} className={line ? 'flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5 text-base' : cn(BOX, error && 'border-destructive')}>
         <Chips people={value} nodesRef={chips} disabled={disabled} texts={texts} picture={picture} onRemove={people.remove} onEdit={people.edit} focusChip={people.focusChip} />
         <input
           ref={input}
@@ -82,11 +84,11 @@ export function PeopleField(props: PeopleFieldProps) {
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="h-6 min-w-16 flex-1 bg-transparent px-2 outline-none placeholder:text-subtle pointer-coarse:h-8"
+          className={cn('h-6 min-w-16 flex-1 bg-transparent outline-none placeholder:text-subtle pointer-coarse:h-8', (!line || value.length > 0) && 'px-2')}
         />
       </div>
       {message ? (
-        <p id={note} role={error ? 'alert' : undefined} className={cn('text-xs', error ? 'text-destructive' : 'text-muted-foreground')}>
+        <p id={note} role={error ? 'alert' : undefined} className={cn('text-xs', line && 'basis-full pb-2', error ? 'text-destructive' : 'text-muted-foreground')}>
           {message}
         </p>
       ) : null}

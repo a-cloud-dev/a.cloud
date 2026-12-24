@@ -153,12 +153,13 @@ impl Users {
         let known: Vec<(String, i64)> = sqlx::query_as("SELECT lower(name), id FROM groups")
             .fetch_all(&self.db)
             .await?;
-        let taken: HashSet<String> =
-            sqlx::query_scalar::<_, String>("SELECT lower(username) FROM users")
-                .fetch_all(&self.db)
-                .await?
-                .into_iter()
-                .collect();
+        let taken: HashSet<String> = sqlx::query_scalar::<_, String>(
+            "SELECT lower(username) FROM users UNION SELECT lower(email) FROM users WHERE email_confirmed",
+        )
+        .fetch_all(&self.db)
+        .await?
+        .into_iter()
+        .collect();
         let mut seen = HashSet::new();
         for row in rows.iter_mut() {
             if validate_username(&row.username).is_err() {

@@ -96,7 +96,7 @@ impl Iam {
         let table = match scope.kind {
             Kind::Collection => "dav_collections",
             Kind::System | Kind::Room | Kind::Mailbox | Kind::Node | Kind::Plugin => {
-                return Err(Error::invalid("scope", "use a calendar or address book"));
+                return Err(Error::invalid("scope", "use an address book"));
             }
         };
         if scope.kind.ladder() != ladder {

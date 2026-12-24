@@ -1,5 +1,5 @@
 use acloud_core::Error;
-use acloud_core::collections::{Access, Kind, Role, home_uri};
+use acloud_core::collections::{Access, NewCollection, Role, home_uri};
 use acloud_core::iam::{Kind as IamKind, Resource};
 
 pub use crate::common::*;
@@ -24,11 +24,11 @@ pub async fn group(w: &World, name: &str, members: &[i64]) -> i64 {
     group.id
 }
 
-pub async fn collection(w: &World, owner: i64, kind: Kind, uri: &str) -> Resource {
+async fn collection(w: &World, owner: i64, uri: &str) -> Resource {
     let found = w
         .cloud
         .collections
-        .access(owner, kind, uri)
+        .access(owner, uri)
         .await
         .expect("collection");
     Resource {
@@ -37,24 +37,34 @@ pub async fn collection(w: &World, owner: i64, kind: Kind, uri: &str) -> Resourc
     }
 }
 
-pub async fn calendar(w: &World, owner: i64) -> Resource {
-    collection(w, owner, Kind::Calendar, "personal").await
+pub async fn book(w: &World, owner: i64) -> Resource {
+    collection(w, owner, "contacts").await
+}
+
+pub async fn second_book(w: &World, owner: i64) -> Resource {
+    let new = NewCollection {
+        uri: "second".to_owned(),
+        ..NewCollection::default()
+    };
+    w.cloud
+        .collections
+        .create(owner, new)
+        .await
+        .expect("second book");
+    collection(w, owner, "second").await
 }
 
 pub async fn share(w: &World, owner: i64, with: i64, role: Role) {
     w.cloud
         .collections
-        .share_with_user(owner, Kind::Calendar, "personal", with, role)
+        .share_with_user(owner, "contacts", with, role)
         .await
         .expect("share");
 }
 
 pub async fn shared(w: &World, user: i64, owner_name: &str) -> Result<Access, Error> {
-    let home = home_uri("personal", owner_name);
-    w.cloud
-        .collections
-        .access(user, Kind::Calendar, &home)
-        .await
+    let home = home_uri("contacts", owner_name);
+    w.cloud.collections.access(user, &home).await
 }
 
 pub async fn grants(w: &World, user: i64, owner_name: &str) -> [bool; 3] {

@@ -55,6 +55,19 @@ pub async fn resolve_request_trust(
     Ok((snapshot, trust))
 }
 
+pub async fn is_restricted(request: &Request, plugin: &str) -> laravel::Result<bool> {
+    let cluster = laravel::config().section::<ClusterConfig>().clone();
+    let cloud = laravel::resolve::<Cloud>().await?;
+    let (snapshot, trust) = resolve_request_trust(request, &cloud, &cluster).await?;
+    Ok([TargetKind::App, TargetKind::Plugin]
+        .into_iter()
+        .any(|kind| {
+            decide(&snapshot, &trust, kind, plugin)
+                .restriction()
+                .is_some()
+        }))
+}
+
 pub fn access_context_view(snapshot: &ZoneSnapshot, trust: &TrustContext) -> AccessContextView {
     let mut apps = BTreeMap::new();
     for app in SUITE_APPS {

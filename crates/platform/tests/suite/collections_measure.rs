@@ -1,56 +1,34 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::capabilities::{Filter, Invocation, Principal};
-use acloud_core::collections::{Action, Kind, Op};
-use acloud_core::files::Condition;
+use acloud_core::capabilities::{Filter, Invocation, Key, Operation, Principal};
 
 use crate::harness::{Env, NOTES, SCOPE};
 
 const RUNS: usize = 20;
-const MONTH: (i64, i64) = (1_772_323_200, 1_775_001_600);
 
-fn put(collection: &str, uri: String, data: String) -> Op {
-    Op {
-        calendar: collection.to_owned(),
-        uri,
-        action: Action::Put {
-            data,
-            condition: Condition::None,
-        },
-    }
-}
-
-fn card(at: usize) -> Op {
-    let data = format!(
+fn card(at: usize) -> String {
+    format!(
         "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c{at}\r\nFN:Person {:05}\r\nCATEGORIES:group{}\r\nEMAIL:person{at}@example.org\r\nTEL:+49 30 {at:07}\r\nORG:Example {}\r\nEND:VCARD\r\n",
         (at * 7919) % 10_000,
         at % 12,
         at % 90
-    );
-    put("contacts", format!("c{at}.vcf"), data)
+    )
 }
 
-fn event(at: usize) -> Op {
-    let rule = if at.is_multiple_of(10) {
-        "RRULE:FREQ=WEEKLY\r\n"
-    } else {
-        ""
-    };
-    let day = 1 + at % 28;
-    let month = 1 + at % 12;
-    let data = format!(
-        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:e{at}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:2026{month:02}{day:02}T090000Z\r\nDTEND:2026{month:02}{day:02}T100000Z\r\n{rule}SUMMARY:Event {at}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
-    );
-    put("personal", format!("e{at}.ics"), data)
-}
-
-async fn seed(env: &Env, kind: Kind, count: usize, make: fn(usize) -> Op) {
-    env.cloud.collections.list(env.ada, kind).await.unwrap();
-    let all: Vec<Op> = (0..count).map(make).collect();
-    for chunk in all.chunks(500) {
-        env.cloud
-            .collections
-            .deliver(env.ada, kind, chunk)
+async fn seed(env: &Env, book: &str, count: usize) {
+    let all: Vec<Operation> = (0..count)
+        .map(|at| Operation::Put {
+            key: Key {
+                collection: book.to_owned(),
+                uid: format!("c{at}"),
+            },
+            data: card(at),
+            etag: None,
+        })
+        .collect();
+    for chunk in all.chunks(200) {
+        env.capabilities
+            .apply_operations(&person(env), chunk)
             .await
             .unwrap();
     }
@@ -119,24 +97,11 @@ async fn whole_list(env: &Env, book: &[String]) -> (Duration, usize, usize) {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "a measurement, run by hand"]
-async fn a_list_of_ten_thousand_contacts_and_a_month_of_events() {
+async fn a_list_of_ten_thousand_contacts() {
     let env = Env::new().await;
-    seed(&env, Kind::AddressBook, 10_000, card).await;
-    seed(&env, Kind::Calendar, 2_000, event).await;
-    let ids = |found: Vec<acloud_core::capabilities::CollectionView>| -> Vec<String> {
-        found.into_iter().map(|one| one.id).collect()
-    };
-    let by = person(&env);
-    let book = ids(env
-        .capabilities
-        .collections(&by, Kind::AddressBook)
-        .await
-        .unwrap());
-    let calendar = ids(env
-        .capabilities
-        .collections(&by, Kind::Calendar)
-        .await
-        .unwrap());
+    let found = env.capabilities.collections(&person(&env)).await.unwrap();
+    let book = [found[0].id.clone()];
+    seed(&env, &book[0], 10_000).await;
 
     for text in [None, Some("person 004"), Some("person1234@"), Some("zz")] {
         let (times, total) = timed_entries(&env, &book, text).await;
@@ -144,31 +109,4 @@ async fn a_list_of_ten_thousand_contacts_and_a_month_of_events() {
     }
     let (took, seen, calls) = whole_list(&env, &book).await;
     println!("all {seen} entries in {calls} calls: {took:?}");
-
-    let mut times = Vec::new();
-    let (mut objects, mut occurrences, mut calls) = (0, 0, 0);
-    for _ in 0..RUNS {
-        let started = Instant::now();
-        let mut after: Option<String> = None;
-        (objects, occurrences, calls) = (0, 0, 0);
-        loop {
-            let span = env
-                .capabilities
-                .between(&by, &calendar, MONTH, after.as_deref())
-                .await
-                .unwrap();
-            objects += span.objects.len();
-            occurrences += span.occurrences.len();
-            calls += 1;
-            after = span.next;
-            if after.is_none() {
-                break;
-            }
-        }
-        times.push(started.elapsed());
-    }
-    report(
-        &format!("month: {objects} objects, {occurrences} occurrences in {calls} calls"),
-        times,
-    );
 }

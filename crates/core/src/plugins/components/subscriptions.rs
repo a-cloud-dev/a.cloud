@@ -9,7 +9,7 @@ use super::generations::{bump_revision, lock_scope};
 use super::refusals::{ComponentRefusal, decide};
 use super::resolve::ArtifactRef;
 
-const PLATFORM_EVENTS: [(&str, &str, &str); 9] = [
+const PLATFORM_EVENTS: [(&str, &str, &str); 8] = [
     (
         "file.changed",
         "Learn when a file you gave it changes",
@@ -46,14 +46,9 @@ const PLATFORM_EVENTS: [(&str, &str, &str); 9] = [
         "Erfahren, wenn sich deine Chats ändern",
     ),
     (
-        "collection.alarm",
-        "Receives the reminders of all people",
-        "Empfängt die Erinnerungen aller Personen",
-    ),
-    (
         "collection.changed",
-        "Learn when a calendar or address book changes",
-        "Erfahren, wenn sich ein Kalender oder Adressbuch ändert",
+        "Learn when an address book changes",
+        "Erfahren, wenn sich ein Adressbuch ändert",
     ),
 ];
 

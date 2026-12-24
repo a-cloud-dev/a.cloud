@@ -1,6 +1,4 @@
 #[cfg(test)]
-mod alarms;
-#[cfg(test)]
 mod batches;
 #[cfg(test)]
 mod bench;
@@ -33,8 +31,6 @@ mod guest;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
-mod invitations;
-#[cfg(test)]
 mod languages;
 #[cfg(test)]
 mod lifetime;
@@ -56,17 +52,19 @@ mod migrations;
 #[cfg(test)]
 mod mine;
 #[cfg(test)]
+mod news;
+#[cfg(test)]
 mod notifications;
 #[cfg(test)]
 mod outbound;
+#[cfg(test)]
 mod pictures;
 #[cfg(test)]
 mod previews;
 #[cfg(test)]
 mod reading;
-mod recovery;
 #[cfg(test)]
-mod reminders;
+mod recovery;
 #[cfg(test)]
 mod roles;
 #[cfg(test)]
@@ -78,9 +76,17 @@ mod search;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]
+mod server_entries;
+#[cfg(test)]
+mod servers;
+#[cfg(test)]
 mod services;
 #[cfg(test)]
 mod shared;
+#[cfg(test)]
+mod signing;
+#[cfg(test)]
+mod staging;
 #[cfg(test)]
 mod steps;
 #[cfg(test)]
@@ -97,5 +103,7 @@ mod walls;
 mod watch;
 #[cfg(test)]
 mod web;
+#[cfg(test)]
+mod withdrawal;
 #[cfg(test)]
 mod work;

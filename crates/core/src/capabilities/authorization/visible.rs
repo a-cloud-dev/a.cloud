@@ -4,12 +4,13 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::capabilities::{Capabilities, CapabilityError, CapabilityResult, Invocation};
-use crate::collections::Kind;
 use crate::iam::plugin::{Granted, Key, PluginRules};
 
 const SEEN_BY: &str = include_str!("../../../sql/plugins/seen_by.sql");
 const KEPT_BY: &str = include_str!("../../../sql/plugins/kept_by.sql");
 const READERS: &str = include_str!("../../../sql/plugins/collection_readers.sql");
+
+const ADDRESS_BOOK: &str = "address-book";
 
 pub(crate) type Subject = (String, String);
 
@@ -26,14 +27,6 @@ struct Seen {
 struct Kept {
     is_declared: bool,
     has_collections: bool,
-}
-
-fn collection_kind(kind: &str) -> Option<Kind> {
-    match kind {
-        "calendar" => Some(Kind::Calendar),
-        "address-book" => Some(Kind::AddressBook),
-        _ => None,
-    }
 }
 
 pub(crate) struct Audience<'a> {
@@ -74,9 +67,7 @@ impl Audience<'_> {
         }
         for (kind, id) in subjects {
             let asked: Vec<i64> = remaining.iter().copied().collect();
-            let readers = self
-                .readers_of_collection(db, (kind, id), &asked, false)
-                .await?;
+            let readers = self.readers_of_collection(db, (kind, id), &asked).await?;
             remaining = match readers {
                 Some(readers) => readers,
                 None => self.holders(db, rules, (kind, id), &asked).await?,
@@ -92,7 +83,7 @@ impl Audience<'_> {
     ) -> Result<Option<String>, sqlx::Error> {
         let kinds: BTreeSet<&str> = subjects.iter().map(|(kind, _)| kind.as_str()).collect();
         for kind in kinds {
-            if collection_kind(kind).is_none() && !self.kept(db, kind).await?.is_declared {
+            if kind != ADDRESS_BOOK && !self.kept(db, kind).await?.is_declared {
                 return Ok(Some(kind.to_owned()));
             }
         }
@@ -104,11 +95,10 @@ impl Audience<'_> {
         db: &PgPool,
         (kind, id): (&str, &str),
         people: &[i64],
-        includes_busy: bool,
     ) -> Result<Option<BTreeSet<i64>>, sqlx::Error> {
-        let Some(collection) = collection_kind(kind) else {
+        if kind != ADDRESS_BOOK {
             return Ok(None);
-        };
+        }
         let kept = self.kept(db, kind).await?;
         if kept.is_declared {
             return Ok(None);
@@ -118,9 +108,7 @@ impl Audience<'_> {
         };
         let readers: Vec<i64> = sqlx::query_scalar(READERS)
             .bind(number)
-            .bind(collection.as_str())
             .bind(people)
-            .bind(includes_busy)
             .fetch_all(db)
             .await?;
         Ok(Some(readers.into_iter().collect()))

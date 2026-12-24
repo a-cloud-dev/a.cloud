@@ -2,6 +2,8 @@ use sqlx::PgPool;
 
 use crate::Result;
 
+pub(crate) const MAX_DAYS: i64 = 36_500;
+
 #[derive(Clone)]
 pub struct Settings {
     db: PgPool,
@@ -34,10 +36,11 @@ impl Settings {
 
     pub async fn get_days(&self, key: &str, default: i64) -> Result<i64> {
         let stored = self.get(key).await?;
-        Ok(stored
-            .and_then(|text| text.trim().parse::<i64>().ok())
-            .filter(|days| *days >= 1)
-            .unwrap_or(default))
+        Ok(stored.map_or(default, |text| {
+            let days = text.trim().parse::<i64>().ok();
+            days.filter(|days| (1..=MAX_DAYS).contains(days))
+                .unwrap_or(MAX_DAYS)
+        }))
     }
 
     pub async fn set(&self, key: &str, value: &str) -> Result<()> {
@@ -51,4 +54,19 @@ impl Settings {
         .await?;
         Ok(())
     }
+}
+
+pub(crate) fn link_expiry_days(stored: Option<&str>) -> i64 {
+    stored.map_or(0, |text| {
+        let days = text.parse::<i64>().ok();
+        days.filter(|days| (0..=3650).contains(days)).unwrap_or(1)
+    })
+}
+
+pub(crate) fn link_needs_password(stored: Option<&str>) -> bool {
+    stored.is_some_and(|text| text != "false")
+}
+
+pub(crate) fn links_are_enabled(stored: Option<&str>) -> bool {
+    stored.is_none_or(|text| text == "true")
 }

@@ -1,8 +1,9 @@
 mod auth;
-mod cal;
+mod books;
 mod chunking;
 mod conditions;
 mod date;
+mod declared;
 mod dispatch;
 mod error;
 mod files_row;
@@ -38,6 +39,7 @@ use acloud_core::Cloud;
 use axum::Router;
 use axum::routing::any;
 
+pub use declared::{Claimed, Discovery};
 pub use instance::instance_id;
 
 #[derive(Clone, Debug)]
@@ -63,10 +65,16 @@ async fn well_known() -> axum::response::Response {
 }
 
 pub fn router(cloud: Cloud) -> Router {
-    let dav = Arc::new(state::Dav::new(cloud));
-    let discovery = Router::new()
-        .route("/.well-known/caldav", any(well_known))
-        .route("/.well-known/carddav", any(well_known));
+    mounted(state::Dav::new(cloud))
+}
+
+pub fn router_with(cloud: Cloud, discovery: Arc<dyn Discovery>) -> Router {
+    mounted(state::Dav::new(cloud).discovering(discovery))
+}
+
+fn mounted(dav: state::Dav) -> Router {
+    let dav = Arc::new(dav);
+    let discovery = Router::new().route("/.well-known/carddav", any(well_known));
     MOUNTS
         .iter()
         .fold(Router::new(), |router, mount| {

@@ -1,15 +1,9 @@
 use acloud_core::Error;
-use acloud_core::collections::{CollectionPatch, Kind, NewCollection};
+use acloud_core::collections::{CollectionPatch, NewCollection};
 use acloud_core::files::Condition;
 use sqlx::PgPool;
 
 use crate::common::{user, world};
-
-pub(crate) fn event(uid: &str, start: &str, extra: &str) -> String {
-    format!(
-        "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{start}\r\nDTEND:{start}\r\nSUMMARY:Meeting {uid}\r\n{extra}END:VEVENT\r\nEND:VCALENDAR\r\n"
-    )
-}
 
 pub(crate) fn card(uid: &str, name: &str, email: &str) -> String {
     format!(
@@ -18,36 +12,14 @@ pub(crate) fn card(uid: &str, name: &str, email: &str) -> String {
 }
 
 #[sqlx::test]
-async fn everybody_gets_one_default_calendar_and_address_book(db: PgPool) {
+async fn everybody_gets_one_default_address_book(db: PgPool) {
     let world = world(db);
     let alice = user(&world, "alice").await;
-    let calendars = world
-        .cloud
-        .collections
-        .list(alice, Kind::Calendar)
-        .await
-        .unwrap();
-    assert_eq!(calendars.len(), 1);
-    assert!(calendars[0].is_default && calendars[0].uri == "personal");
-    assert_eq!(calendars[0].components, ["VEVENT", "VTODO", "VJOURNAL"]);
-    let books = world
-        .cloud
-        .collections
-        .list(alice, Kind::AddressBook)
-        .await
-        .unwrap();
+    let api = &world.cloud.collections;
+    let books = api.list(alice).await.unwrap();
     assert!(books.len() == 1 && books[0].is_default && books[0].uri == "contacts");
-    assert_eq!(
-        world
-            .cloud
-            .collections
-            .list(alice, Kind::Calendar)
-            .await
-            .unwrap()
-            .len(),
-        1,
-        "listing again adds nothing"
-    );
+    let again = api.list(alice).await.unwrap();
+    assert_eq!(again.len(), 1, "listing again adds nothing");
 }
 
 #[sqlx::test]
@@ -61,13 +33,10 @@ async fn collections_can_be_created_changed_and_deleted_but_the_default_stays(db
         color: "#112233".into(),
         ..NewCollection::default()
     };
-    let created = api
-        .create(alice, Kind::Calendar, work.clone())
-        .await
-        .unwrap();
+    let created = api.create(alice, work.clone()).await.unwrap();
     assert!(!created.is_default && created.color == "#112233");
     assert!(matches!(
-        api.create(alice, Kind::Calendar, work).await,
+        api.create(alice, work).await,
         Err(Error::AlreadyExists(_))
     ));
     let patch = CollectionPatch {
@@ -75,19 +44,16 @@ async fn collections_can_be_created_changed_and_deleted_but_the_default_stays(db
         ..CollectionPatch::default()
     };
     assert_eq!(
-        api.update(alice, Kind::Calendar, "work", patch)
-            .await
-            .unwrap()
-            .display_name,
+        api.update(alice, "work", patch).await.unwrap().display_name,
         "Job"
     );
     assert!(matches!(
-        api.delete(alice, Kind::Calendar, "personal").await,
+        api.delete(alice, "contacts").await,
         Err(Error::Forbidden)
     ));
-    api.delete(alice, Kind::Calendar, "work").await.unwrap();
+    api.delete(alice, "work").await.unwrap();
     assert!(matches!(
-        api.find(alice, Kind::Calendar, "work").await,
+        api.find(alice, "work").await,
         Err(Error::NotFound)
     ));
     let bad = NewCollection {
@@ -95,7 +61,7 @@ async fn collections_can_be_created_changed_and_deleted_but_the_default_stays(db
         ..NewCollection::default()
     };
     assert!(matches!(
-        api.create(alice, Kind::Calendar, bad).await,
+        api.create(alice, bad).await,
         Err(Error::Invalid { .. })
     ));
 }
@@ -110,14 +76,14 @@ async fn the_number_of_collections_is_limited(db: PgPool) {
             uri: format!("c{index}"),
             ..NewCollection::default()
         };
-        api.create(alice, Kind::Calendar, new).await.unwrap();
+        api.create(alice, new).await.unwrap();
     }
     let one_more = NewCollection {
         uri: "overflow".into(),
         ..NewCollection::default()
     };
     assert!(matches!(
-        api.create(alice, Kind::Calendar, one_more).await,
+        api.create(alice, one_more).await,
         Err(Error::QuotaExceeded)
     ));
 }
@@ -127,48 +93,32 @@ async fn objects_follow_etags_conditions_and_unique_uids(db: PgPool) {
     let world = world(db);
     let alice = user(&world, "alice").await;
     let api = &world.cloud.collections;
-    let data = event("u1", "20260310T090000Z", "");
+    let data = card("u1", "Ada", "ada@example.org");
     let first = api
-        .put(
-            alice,
-            Kind::Calendar,
-            "personal",
-            "u1.ics",
-            &data,
-            Condition::MustNotExist,
-        )
+        .put(alice, "contacts", "u1.vcf", &data, Condition::MustNotExist)
         .await
         .unwrap();
-    assert!(first.is_created && first.object.component == "VEVENT" && first.object.uid == "u1");
+    assert!(first.is_created && first.object.uid == "u1");
     let again = api
-        .put(
-            alice,
-            Kind::Calendar,
-            "personal",
-            "u1.ics",
-            &data,
-            Condition::MustNotExist,
-        )
+        .put(alice, "contacts", "u1.vcf", &data, Condition::MustNotExist)
         .await;
     assert!(matches!(again, Err(Error::Changed)));
     let stale = api
         .put(
             alice,
-            Kind::Calendar,
-            "personal",
-            "u1.ics",
+            "contacts",
+            "u1.vcf",
             &data,
             Condition::EtagIs("stale".into()),
         )
         .await;
     assert!(matches!(stale, Err(Error::Changed)));
-    let updated = event("u1", "20260311T090000Z", "");
+    let updated = card("u1", "Ada Lovelace", "ada@example.org");
     let second = api
         .put(
             alice,
-            Kind::Calendar,
-            "personal",
-            "u1.ics",
+            "contacts",
+            "u1.vcf",
             &updated,
             Condition::EtagIs(first.object.etag.clone()),
         )
@@ -176,46 +126,24 @@ async fn objects_follow_etags_conditions_and_unique_uids(db: PgPool) {
         .unwrap();
     assert!(!second.is_created && second.object.etag != first.object.etag);
     let clash = api
-        .put(
-            alice,
-            Kind::Calendar,
-            "personal",
-            "other.ics",
-            &data,
-            Condition::None,
-        )
+        .put(alice, "contacts", "other.vcf", &data, Condition::None)
         .await;
     assert!(
         matches!(clash, Err(Error::AlreadyExists(_))),
-        "one UID per calendar"
+        "one UID per address book"
     );
-    let wrong_kind = api
-        .put(
-            alice,
-            Kind::AddressBook,
-            "contacts",
-            "x.vcf",
-            &data,
-            Condition::None,
-        )
+    let calendar = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n";
+    let no_card = api
+        .put(alice, "contacts", "x.vcf", calendar, Condition::None)
         .await;
-    assert!(matches!(wrong_kind, Err(Error::Invalid { .. })));
-    let removal = api
-        .remove(alice, Kind::Calendar, "personal", "u1.ics", Some("stale"))
-        .await;
+    assert!(matches!(no_card, Err(Error::Invalid { .. })));
+    let removal = api.remove(alice, "contacts", "u1.vcf", Some("stale")).await;
     assert!(matches!(removal, Err(Error::Changed)));
-    api.remove(
-        alice,
-        Kind::Calendar,
-        "personal",
-        "u1.ics",
-        Some(&second.object.etag),
-    )
-    .await
-    .unwrap();
+    api.remove(alice, "contacts", "u1.vcf", Some(&second.object.etag))
+        .await
+        .unwrap();
     assert!(matches!(
-        api.object(alice, Kind::Calendar, "personal", "u1.ics")
-            .await,
+        api.object(alice, "contacts", "u1.vcf").await,
         Err(Error::NotFound)
     ));
 }
@@ -226,37 +154,25 @@ async fn other_people_cannot_see_or_touch_anything(db: PgPool) {
     let alice = user(&world, "alice").await;
     let mallory = user(&world, "mallory").await;
     let api = &world.cloud.collections;
-    let data = event("secret", "20260310T090000Z", "");
-    api.put(
-        alice,
-        Kind::Calendar,
-        "personal",
-        "s.ics",
-        &data,
-        Condition::None,
-    )
-    .await
-    .unwrap();
-    api.list(mallory, Kind::Calendar).await.unwrap();
+    let data = card("secret", "Ada", "ada@example.org");
+    api.put(alice, "contacts", "s.vcf", &data, Condition::None)
+        .await
+        .unwrap();
+    api.list(mallory).await.unwrap();
     assert!(matches!(
-        api.object(mallory, Kind::Calendar, "personal", "s.ics")
-            .await,
+        api.object(mallory, "contacts", "s.vcf").await,
         Err(Error::NotFound)
     ));
     assert_eq!(
-        api.heads(mallory, Kind::Calendar, "personal")
-            .await
-            .unwrap()
-            .len(),
+        api.heads(mallory, "contacts").await.unwrap().len(),
         0,
-        "her own empty calendar has the same name"
+        "her own empty address book has the same name"
     );
     let overwrite = api
         .put(
             mallory,
-            Kind::Calendar,
-            "personal",
-            "s.ics",
+            "contacts",
+            "s.vcf",
             &data.replace("secret", "mine"),
             Condition::None,
         )
@@ -264,19 +180,15 @@ async fn other_people_cannot_see_or_touch_anything(db: PgPool) {
         .unwrap();
     assert!(overwrite.is_created, "her object, not alice's");
     assert_eq!(
-        api.object(alice, Kind::Calendar, "personal", "s.ics")
-            .await
-            .unwrap()
-            .uid,
+        api.object(alice, "contacts", "s.vcf").await.unwrap().uid,
         "secret"
     );
     assert!(matches!(
-        api.find(alice, Kind::Calendar, "nope").await,
+        api.find(alice, "nope").await,
         Err(Error::NotFound)
     ));
     assert!(matches!(
-        api.remove(mallory, Kind::Calendar, "personal", "ghost.ics", None)
-            .await,
+        api.remove(mallory, "contacts", "ghost.vcf", None).await,
         Err(Error::NotFound)
     ));
 }

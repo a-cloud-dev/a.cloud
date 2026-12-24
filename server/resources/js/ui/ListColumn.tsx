@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ROUND_ACTION_ROOM } from './RoundAction'
 import { cn } from './shadcn/utils'
 import { ResizablePane } from './ResizablePane'
 
@@ -25,7 +26,7 @@ export function ListColumn({ label, storageKey, actions, full, hidden, children 
         <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
         {actions}
       </header>
-      <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [&>*]:shrink-0 [&_[data-slot=item-text]]:basis-24">
+      <div className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [&>*]:shrink-0 [&_[data-slot=item-text]]:basis-24', ROUND_ACTION_ROOM)}>
         {children}
       </div>
     </ResizablePane>

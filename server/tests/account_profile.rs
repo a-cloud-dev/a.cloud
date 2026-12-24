@@ -147,7 +147,7 @@ async fn switched_off_apps_stay_out_of_the_notification_feed(app: Application) {
         .push(
             mia.user.id,
             NewNotification {
-                app: "calendar",
+                app: "chat",
                 kind: "invite",
                 title: "Planning",
                 details: BTreeMap::new(),
@@ -159,17 +159,17 @@ async fn switched_off_apps_stay_out_of_the_notification_feed(app: Application) {
     let before = app::support::notification_feed::feed(&cloud, mia.user.id, "en")
         .await
         .expect("feed");
-    assert!(before.items.iter().any(|item| item.app == "calendar"));
+    assert!(before.items.iter().any(|item| item.app == "chat"));
 
     app.put("/account/notifications")
         .acting_as(&mia)
-        .json(json!({"app": "calendar", "enabled": false}))
+        .json(json!({"app": "chat", "enabled": false}))
         .await
         .assert_redirect();
     let after = app::support::notification_feed::feed(&cloud, mia.user.id, "en")
         .await
         .expect("feed");
-    assert!(after.items.iter().all(|item| item.app != "calendar"));
+    assert!(after.items.iter().all(|item| item.app != "chat"));
     rejected(
         &app.put("/account/notifications")
             .acting_as(&mia)

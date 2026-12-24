@@ -1,5 +1,5 @@
 use acloud_core::capabilities::{CollectionDetails, Filter, Key, Operation, ShareGrantee};
-use acloud_core::collections::{Kind, Role};
+use acloud_core::collections::Role;
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{field, list, malformed, optional_text, text};
@@ -7,14 +7,6 @@ use crate::convert::{field, list, malformed, optional_text, text};
 fn named(value: &Val) -> Result<&str, Fault> {
     match value {
         Val::Enum(name) => Ok(name),
-        _ => Err(malformed()),
-    }
-}
-
-pub(crate) fn kind(value: &Val) -> Result<Kind, Fault> {
-    match named(value)? {
-        "calendar" => Ok(Kind::Calendar),
-        "address-book" => Ok(Kind::AddressBook),
         _ => Err(malformed()),
     }
 }
@@ -32,7 +24,6 @@ pub(crate) fn details(value: &Val) -> Result<CollectionDetails, Fault> {
         name: one("name")?,
         description: one("description")?,
         color: one("color")?,
-        timezone: one("timezone")?,
     })
 }
 

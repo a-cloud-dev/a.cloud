@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES, OTHER};
 
-pub const SUBSCRIBED: [(&str, &str); 9] = [
+pub const SUBSCRIBED: [(&str, &str); 8] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
@@ -11,13 +11,9 @@ pub const SUBSCRIBED: [(&str, &str); 9] = [
     ("platform", "mail.changed"),
     ("platform", "chat.changed"),
     ("platform", "collection.changed"),
-    ("platform", "collection.alarm"),
 ];
 
-pub const EXPORTS: [&str; 2] = [
-    "acloud:platform/search-source@1.0.0",
-    "acloud:platform/alarm-handler@1.0.0",
-];
+pub const EXPORTS: [&str; 1] = ["acloud:platform/search-source@1.0.0"];
 
 pub fn manifest(plugin: &str) -> serde_json::Value {
     let scopes: Vec<String> = INTERFACES
@@ -28,7 +24,7 @@ pub fn manifest(plugin: &str) -> serde_json::Value {
         "actions": ["share", "read", "write", "delete"], "roles": {"reader": ["read"]},
         "live": {"read": "read", "write": "write"}})];
     if plugin == OTHER {
-        resources.push(json!({"kind": "calendar", "actions": ["share", "read"]}));
+        resources.push(json!({"kind": "address-book", "actions": ["share", "read"]}));
     }
     json!({
         "capabilities": {"scopes": scopes, "http": HOSTS},
@@ -40,6 +36,10 @@ pub fn manifest(plugin: &str) -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": resources,
+        "secrets": {"key": "Key of the server"},
+        "signing": {"ticket_key": {"why": {"en": "Signs tickets"}}},
+        "servers": {"requests": {"why": {"en": "Sends your web requests"}, "many": true},
+            "mirror": {"why": {"en": "Keeps one copy"}}},
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

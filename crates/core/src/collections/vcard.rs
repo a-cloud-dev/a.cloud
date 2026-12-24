@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 
 use calcard::vcard::{VCard, VCardProperty, VCardValue};
 
-use super::ical::{MAX_CATEGORIES, MAX_TITLE};
+use super::MAX_OBJECT_BYTES;
 use crate::{Error, Result};
 
 const MAX_SEARCH_TEXT: usize = 2048;
+const MAX_TITLE: usize = 200;
+const MAX_CATEGORIES: usize = 50;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Extracted {
@@ -46,6 +48,9 @@ pub fn values_of(data: &str, property: &str) -> Vec<String> {
 }
 
 pub fn extract(data: &str) -> Result<Extracted> {
+    if data.len() > MAX_OBJECT_BYTES {
+        return Err(Error::invalid("data", "the object is too large"));
+    }
     let card = parse(data)?;
     let uid = card
         .entries

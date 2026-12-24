@@ -1,11 +1,14 @@
-use acloud_core::capabilities::CapabilityError;
+use std::net::IpAddr;
+
+use acloud_core::capabilities::{ApprovedServer, CapabilityError, Secret};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
-use reqwest::{Method, Response, StatusCode, Url};
+use reqwest::{Client, Method, Response, StatusCode, Url};
 use url::Host;
 
 use super::outbound::Refused;
 use super::request::{Body, HeaderText, MAX_BODY, Request};
+use super::servers::Right;
 use super::{Exchange, Gateway};
 
 const MAX_REDIRECTS: usize = 5;
@@ -13,9 +16,16 @@ const CHUNK: u32 = 1024 * 1024;
 
 type Outcome<T> = Result<T, CapabilityError>;
 
+struct Route {
+    client: Client,
+    permits: fn(IpAddr) -> bool,
+    server: Option<ApprovedServer>,
+}
+
 struct Target {
     url: Url,
     host: String,
+    port: u16,
 }
 
 fn invalid(reason: &str) -> CapabilityError {
@@ -34,39 +44,81 @@ impl Gateway {
             return Err(CapabilityError::Denied);
         };
         let host = host.to_owned();
-        if url.port_or_known_default() != Some(self.outbound.port) {
+        let Some(port) = url.port_or_known_default() else {
+            return Err(CapabilityError::Denied);
+        };
+        Ok(Target { url, host, port })
+    }
+
+    async fn route(&self, exchange: &Exchange<'_>, target: &Target) -> Outcome<Route> {
+        let seen = self.servers.changes();
+        let server = exchange
+            .capabilities
+            .server_at(exchange.invocation, &target.host, target.port)
+            .await?;
+        if let Some(server) = server {
+            let capabilities = exchange.capabilities;
+            let client = self
+                .servers
+                .client_of(capabilities, &self.outbound, (&server, seen), target.port)
+                .await?;
+            return Ok(Route {
+                client,
+                permits: self.outbound.permitted(server.in_network),
+                server: Some(server),
+            });
+        }
+        if target.port != self.outbound.port {
             return Err(CapabilityError::Denied);
         }
-        Ok(Target { url, host })
+        exchange
+            .capabilities
+            .require_host(exchange.invocation, &target.host)
+            .await?;
+        Ok(Route {
+            client: self.client.clone(),
+            permits: self.outbound.permits,
+            server: None,
+        })
     }
 
     async fn headers(
         &self,
         exchange: &Exchange<'_>,
-        host: &str,
+        (host, is_entered): (&str, bool),
         wanted: &[(reqwest::header::HeaderName, HeaderText)],
     ) -> Outcome<HeaderMap> {
         let mut headers = HeaderMap::new();
         for (name, content) in wanted {
-            let (name_of_secret, prefix) = match content {
+            let (secret, prefix) = match content {
                 HeaderText::Plain(plain) => {
                     let value = HeaderValue::from_str(plain).map_err(|_| invalid("header"))?;
                     headers.append(name, value);
                     continue;
                 }
-                HeaderText::Secret(secret) => (secret, ""),
-                HeaderText::Bearer(secret) => (secret, "Bearer "),
+                HeaderText::Secret(of) => (self.kept(exchange, of, host).await?, ""),
+                HeaderText::Bearer(of) => (self.kept(exchange, of, host).await?, "Bearer "),
+                HeaderText::Signed { name, claims } => {
+                    let pass = exchange
+                        .capabilities
+                        .signed_for(exchange.invocation, (name, claims), (host, is_entered))
+                        .await?;
+                    (pass, "Bearer ")
+                }
             };
-            let secret = exchange
-                .capabilities
-                .secret_for_host(exchange.invocation, name_of_secret, host)
-                .await?;
             let mut value = HeaderValue::from_str(&format!("{prefix}{}", secret.reveal()))
                 .map_err(|_| invalid("this secret cannot be a header"))?;
             value.set_sensitive(true);
             headers.append(name, value);
         }
         Ok(headers)
+    }
+
+    async fn kept(&self, exchange: &Exchange<'_>, name: &str, host: &str) -> Outcome<Secret> {
+        exchange
+            .capabilities
+            .secret_for_host(exchange.invocation, name, host)
+            .await
     }
 
     async fn payload(&self, exchange: &Exchange<'_>, body: &Body) -> Outcome<Vec<u8>> {
@@ -100,31 +152,41 @@ impl Gateway {
         target: &Target,
         request: &Request,
         body: &[u8],
-    ) -> Outcome<Response> {
+    ) -> Outcome<(Response, Option<ApprovedServer>)> {
         self.admit(exchange.invocation, exchange.used)?;
-        exchange
-            .capabilities
-            .require_host(exchange.invocation, &target.host)
-            .await?;
-        let headers = self
-            .headers(exchange, &target.host, &request.headers)
-            .await?;
-        let mut outgoing = self
+        let route = self.route(exchange, target).await?;
+        let authority = route
+            .server
+            .as_ref()
+            .map_or_else(|| target.host.clone(), ApprovedServer::authority);
+        let to = (authority.as_str(), route.server.is_some());
+        let headers = self.headers(exchange, to, &request.headers).await?;
+        let mut outgoing = route
             .client
             .request(request.method.clone(), target.url.clone())
             .headers(headers);
         if !body.is_empty() {
             outgoing = outgoing.body(body.to_vec());
         }
-        let response = outgoing
-            .send()
-            .await
-            .map_err(|error| failed(&target.host, &error))?;
+        let right = Right {
+            capabilities: exchange.capabilities,
+            invocation: exchange.invocation,
+            server: route.server.as_ref(),
+        };
+        let response = self
+            .servers
+            .while_allowed(right, async {
+                outgoing
+                    .send()
+                    .await
+                    .map_err(|error| failed(&target.host, &error))
+            })
+            .await?;
         let is_allowed = response
             .remote_addr()
-            .is_some_and(|address| (self.outbound.permits)(address.ip()));
+            .is_some_and(|address| (route.permits)(address.ip()));
         if is_allowed {
-            Ok(response)
+            Ok((response, route.server))
         } else {
             Err(CapabilityError::Denied)
         }
@@ -135,12 +197,14 @@ impl Gateway {
         let mut target = self.target(first)?;
         let mut body = self.payload(exchange, &request.body).await?;
         for _ in 0..=MAX_REDIRECTS {
-            let response = self.hop(exchange, &target, &request, &body).await?;
+            let (response, server) = self.hop(exchange, &target, &request, &body).await?;
             let Some(next) = redirected(&response, &target.url)? else {
-                return self.answer(exchange, &target.url, response).await;
+                return self
+                    .answer(exchange, &target.url, response, server.as_ref())
+                    .await;
             };
             let next = self.target(next)?;
-            if next.host != target.host {
+            if (&next.host, next.port) != (&target.host, target.port) {
                 request.headers.retain(|(name, content)| {
                     matches!(content, HeaderText::Plain(_))
                         && name != AUTHORIZATION

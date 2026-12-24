@@ -136,6 +136,7 @@ async fn read_source(env: &Env, delivery: &Delivery) {
     let budget = Budget {
         timeout: Duration::from_secs(20),
         fuel: 2_000_000_000,
+        value_bytes: None,
     };
     let reply = env
         .runtime

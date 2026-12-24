@@ -245,7 +245,7 @@ async fn admit(
     .bind(artifact.version)
     .bind(staging.manifest)
     .bind(staging.registry_id)
-    .execute(tx)
+    .execute(&mut *tx)
     .await?;
     Ok(())
 }

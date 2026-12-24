@@ -15,7 +15,6 @@ use crate::{app_key, routes, services};
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
-const ALARM_TICK_SECONDS: u64 = 30;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 
 pub fn configure() -> ApplicationBuilder {
@@ -32,6 +31,7 @@ pub fn configure() -> ApplicationBuilder {
                 .web(routes::web::routes)
                 .routes(routes::nextcloud::routes)
                 .routes(routes::discovery::routes)
+                .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
                 .routes(routes::rtc::routes)
@@ -65,13 +65,6 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
     ticks
         .every(seconds(1), crate::console::plugin_work)
         .name("plugin-work")
-        .when(|host| matches!(host, Host::Command(_)));
-    ticks
-        .every(
-            seconds(ALARM_TICK_SECONDS),
-            crate::console::collection_alarms,
-        )
-        .name("collection-alarms")
         .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     let cluster = config.section::<ClusterConfig>();

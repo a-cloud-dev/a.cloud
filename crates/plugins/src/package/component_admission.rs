@@ -8,6 +8,7 @@ mod assets;
 mod component_sections;
 mod openers;
 mod page;
+mod serves;
 mod tools;
 
 pub use assets::asset_media_type;
@@ -93,6 +94,7 @@ pub fn verify_component_package(
     require_reachable_floor(&manifest, &migrations)?;
     require_sound_resources(&manifest.resources)?;
     component_sections::require_sound(&manifest)?;
+    serves::require_sound(&manifest)?;
     let page = page::page(&files)?;
     require_surface_scope(&manifest, page.as_ref())?;
     tools::admit(&mut manifest, &files)?;

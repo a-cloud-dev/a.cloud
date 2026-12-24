@@ -78,14 +78,14 @@ async fn renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_o
 }
 
 #[sqlx::test]
-async fn file_event_and_contact_edits_and_deletes_follow_within_one_cycle(db: PgPool) {
+async fn file_and_contact_edits_and_deletes_follow_within_one_cycle(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let document = page(&w, alice, "Zebratitel", "altinhalt").await;
-    put_event(&w, alice, "e1", "Quasarevent", "").await;
+    put_card(&w, alice, "e1", "Quasarkontakt").await;
     put_card(&w, alice, "c1", "Pinguinkontakt").await;
     index(&w).await;
-    for word in ["Zebratitel", "altinhalt", "Quasarevent", "Pinguinkontakt"] {
+    for word in ["Zebratitel", "altinhalt", "Quasarkontakt", "Pinguinkontakt"] {
         assert_eq!(hits(&find(&w, alice, word).await).len(), 1, "{word}");
     }
     let root = root_id(&w, alice).await;
@@ -103,16 +103,16 @@ async fn file_event_and_contact_edits_and_deletes_follow_within_one_cycle(db: Pg
         .await
         .unwrap();
     file(&w, alice, root, "Mangotitel.md", "neuinhalt").await;
-    put_event(&w, alice, "e1", "Tundraevent", "").await;
-    sqlx::query("DELETE FROM dav_objects WHERE component = 'VCARD'")
+    put_card(&w, alice, "e1", "Tundrakontakt").await;
+    sqlx::query("DELETE FROM dav_objects WHERE uid = 'c1'")
         .execute(&w.db)
         .await
         .unwrap();
     index(&w).await;
     assert!(hits(&find(&w, alice, "Zebratitel").await).is_empty());
     assert_eq!(hits(&find(&w, alice, "neuinhalt").await).len(), 1);
-    assert!(hits(&find(&w, alice, "Quasarevent").await).is_empty());
-    assert_eq!(hits(&find(&w, alice, "Tundraevent").await).len(), 1);
+    assert!(hits(&find(&w, alice, "Quasarkontakt").await).is_empty());
+    assert_eq!(hits(&find(&w, alice, "Tundrakontakt").await).len(), 1);
     assert!(hits(&find(&w, alice, "Pinguinkontakt").await).is_empty());
 }
 
@@ -123,7 +123,7 @@ async fn the_backfill_queues_existing_data_once_and_the_worker_indexes_it(db: Pg
     let root = root_id(&w, alice).await;
     file(&w, alice, root, "alpha.txt", "alphaword").await;
     page(&w, alice, "Giraffentitel", "text").await;
-    put_event(&w, alice, "b1", "Kamelentermin", "").await;
+    put_card(&w, alice, "b1", "Kamelenkontakt").await;
     sqlx::query("DELETE FROM search_outbox")
         .execute(&w.db)
         .await
@@ -143,7 +143,7 @@ async fn the_backfill_queues_existing_data_once_and_the_worker_indexes_it(db: Pg
             .unwrap();
     assert!(pending <= first);
     index(&w).await;
-    for word in ["alphaword", "Giraffentitel", "Kamelentermin"] {
+    for word in ["alphaword", "Giraffentitel", "Kamelenkontakt"] {
         assert_eq!(hits(&find(&w, alice, word).await).len(), 1, "{word}");
     }
 }

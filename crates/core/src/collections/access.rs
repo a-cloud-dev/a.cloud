@@ -1,5 +1,5 @@
-use super::roles::{Grants, Role, Target, split_home_uri};
-use super::{Collection, Collections, Kind};
+use super::roles::{Grants, Role, split_home_uri};
+use super::{Collection, Collections};
 use crate::iam::catalogue::{ITEMS_READ, ITEMS_WRITE, SHARING_MANAGE};
 use crate::iam::{Held, Kind as IamKind, Ladder, Resource};
 use crate::{Error, Result};
@@ -36,9 +36,9 @@ impl Collections {
         self.role_on(collection.id, user).await
     }
 
-    pub async fn access(&self, actor: i64, kind: Kind, home: &str) -> Result<Access> {
+    pub async fn access(&self, actor: i64, home: &str) -> Result<Access> {
         let Some((uri, owner_name)) = split_home_uri(home) else {
-            let collection = self.find(actor, kind, home).await?;
+            let collection = self.find(actor, home).await?;
             let grants = self.grants(actor, collection.id, Role::Owner).await?;
             return Ok(Access {
                 owner_id: actor,
@@ -55,14 +55,11 @@ impl Collections {
         .fetch_optional(self.pool())
         .await?;
         let owner = owner.filter(|id| *id != actor).ok_or(Error::NotFound)?;
-        let collection = self.find(owner, kind, uri).await?;
+        let collection = self.find(owner, uri).await?;
         let role = self
             .role_on(collection.id, actor)
             .await?
             .ok_or(Error::NotFound)?;
-        if kind == Kind::AddressBook && role == Role::Busy {
-            return Err(Error::NotFound);
-        }
         let grants = self.grants(actor, collection.id, role).await?;
         Ok(Access {
             owner_id: owner,
@@ -92,19 +89,6 @@ impl Collections {
             details: allowed(0),
             write: allowed(1),
             manage: allowed(2),
-        })
-    }
-
-    pub async fn target(&self, user: i64, kind: Kind, home: &str) -> Result<Target> {
-        let access = self.access(user, kind, home).await?;
-        let owner_name = split_home_uri(home).map(|(_, name)| name.to_owned());
-        Ok(Target {
-            owner: access.owner_id,
-            owner_name,
-            uri: access.collection.uri,
-            role: access.role,
-            grants: access.grants,
-            home: home.to_owned(),
         })
     }
 }

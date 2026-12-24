@@ -18,7 +18,18 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 25] = [
+pub(super) const CAPABILITIES: [Capability; 28] = [
+    declared(
+        "serve",
+        (
+            "Answer programs at {host}",
+            "Calendar, sync and other programs talk to it there with an app password",
+        ),
+        (
+            "Programmen unter {host} antworten",
+            "Kalender-, Abgleich- und andere Programme sprechen es dort mit einem App-Passwort an",
+        ),
+    ),
     declared(
         "http",
         (
@@ -234,6 +245,39 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         ),
     ),
     declared(
+        "signing",
+        (
+            "Sign passes with the key \"{host}\"",
+            "It can create passes that the holder of this key accepts",
+        ),
+        (
+            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
+            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
+        ),
+    ),
+    declared(
+        "acloud:platform/webhooks",
+        (
+            "Be told by other services",
+            "Gives out secret addresses on which other services report to it. If you limit the app to a network zone, those services must be inside it",
+        ),
+        (
+            "Von anderen Diensten benachrichtigt werden",
+            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden. Ist die App auf eine Netzwerkzone beschränkt, müssen diese Dienste darin liegen",
+        ),
+    ),
+    declared(
+        "acloud:platform/servers",
+        (
+            "Connect to your own servers",
+            "Only the servers an administrator has entered for it",
+        ),
+        (
+            "Mit euren eigenen Servern verbinden",
+            "Nur mit den Servern, die ein Administrator dafür eingetragen hat",
+        ),
+    ),
+    declared(
         "acloud:platform/http-client",
         (
             "Send and fetch data over the internet",
@@ -258,23 +302,12 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
     declared(
         "acloud:platform/collections",
         (
-            "Work with your calendars and address books",
-            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
+            "Work with your address books",
+            "Changes and shares contacts you may change",
         ),
         (
-            "Mit deinen Kalendern und Adressbüchern arbeiten",
-            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
-        ),
-    ),
-    declared(
-        "acloud:platform/scheduling",
-        (
-            "Answer invitations and find free times",
-            "Sees when people you share with are busy",
-        ),
-        (
-            "Einladungen beantworten und freie Zeiten finden",
-            "Sieht, wann Personen mit geteilten Kalendern belegt sind",
+            "Mit deinen Adressbüchern arbeiten",
+            "Ändert und teilt Kontakte, die du ändern darfst",
         ),
     ),
     declared(

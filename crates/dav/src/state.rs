@@ -6,6 +6,7 @@ use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use tokio::sync::OnceCell;
 
+use crate::declared::Discovery;
 use crate::error::DavError;
 use crate::ifheader::IfHeader;
 use crate::instance::instance_id;
@@ -14,6 +15,7 @@ use crate::path::Route;
 pub(crate) struct Dav {
     pub cloud: Cloud,
     instance: OnceCell<String>,
+    pub discovery: Option<Arc<dyn Discovery>>,
 }
 
 impl Dav {
@@ -21,6 +23,14 @@ impl Dav {
         Self {
             cloud,
             instance: OnceCell::new(),
+            discovery: None,
+        }
+    }
+
+    pub(crate) fn discovering(self, discovery: Arc<dyn Discovery>) -> Self {
+        Self {
+            discovery: Some(discovery),
+            ..self
         }
     }
 

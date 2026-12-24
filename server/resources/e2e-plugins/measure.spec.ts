@@ -197,3 +197,38 @@ for (const count of [300, 1000]) {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 }
+
+type Measured = { told: [number, number][]; delays: number[] }
+
+test('typing in a surface to the painted bar of its file', async ({ page }, info) => {
+  const until: number[] = []
+  const delays = { told: Array<number>(), quiet: Array<number>() }
+  for (const kind of ['told', 'quiet', 'told', 'quiet', 'told', 'quiet'] as const) {
+    await page.goto(`/apps/easel/letter${kind === 'quiet' ? '?quiet=1' : ''}`)
+    const inside = page.frameLocator('iframe[title="Letter"]')
+    await inside.getByRole('textbox').click()
+    await page.evaluate(() => {
+      const seen: { [count: string]: number } = {}
+      Object.assign(window, { seen })
+      const bar = document.querySelector('[data-slot="file-bar"]')
+      const look = () => {
+        const count = [...(bar?.querySelectorAll('button') ?? [])].map((button) => button.textContent ?? '').find((text) => /^\d+$/.test(text))
+        if (count === undefined || seen[count] !== undefined) return
+        seen[count] = Number.NaN
+        requestAnimationFrame(() => setTimeout(() => (seen[count] = performance.timeOrigin + performance.now()), 0))
+      }
+      if (bar) new MutationObserver(look).observe(bar, { childList: true, subtree: true, characterData: true })
+    })
+    await page.keyboard.type('a letter of sixty characters is typed here without one pause', { delay: 40 })
+    await page.waitForTimeout(300)
+    const measured = await inside.locator('body').evaluate<Measured, HTMLElement>('globalThis.measured')
+    const seen = await page.evaluate<Record<string, number>>('window.seen')
+    delays[kind].push(...measured.delays)
+    const first = new Map([...measured.told].reverse())
+    until.push(...[...first].flatMap(([count, at]) => (seen[count] === undefined ? [] : [seen[count] - at])))
+  }
+  print(info.project.name, 'state change in the surface to painted bar', until)
+  print(info.project.name, 'key to paint in the surface, bar follows', delays.told)
+  print(info.project.name, 'key to paint in the surface, bar quiet', delays.quiet)
+  expect(until.length).toBeGreaterThan(100)
+})

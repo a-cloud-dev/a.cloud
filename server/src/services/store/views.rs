@@ -8,6 +8,7 @@ use acloud_core::capabilities::FREE_INTERFACES;
 use acloud_core::plugins::capability_sentence;
 use acloud_plugins::PluginManifest;
 use acloud_plugins::listing::{Highlightable, highlight, localized};
+use acloud_plugins::served::SERVE_CAPABILITY;
 
 use super::catalog::{App, Catalog};
 
@@ -77,7 +78,43 @@ pub(crate) fn releases(app: &App, language: &str) -> Vec<StoreReleaseView> {
 }
 
 pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
-    permissions_of(&manifest.capabilities.scopes, &manifest.capabilities.http)
+    let signing = manifest.signing.keys().map(|name| StorePermission {
+        capability: "signing".to_owned(),
+        resource: Some(name.clone()),
+    });
+    let served = manifest.serves.iter().map(|serve| StorePermission {
+        capability: SERVE_CAPABILITY.to_owned(),
+        resource: Some(serve.path.clone()),
+    });
+    let mut all = permissions_of(&manifest.capabilities.scopes, &manifest.capabilities.http);
+    all.extend(signing);
+    all.extend(served);
+    all
+}
+
+pub(crate) fn explain(
+    views: &mut [StorePermissionView],
+    manifest: &PluginManifest,
+    language: &str,
+) {
+    for view in views
+        .iter_mut()
+        .filter(|view| view.permission.capability == "signing")
+    {
+        let name = view.permission.resource.as_deref().unwrap_or_default();
+        let why = manifest.signing.get(name).and_then(|section| {
+            let said = section.why.get(language);
+            said.or_else(|| section.why.get("en"))
+        });
+        if let Some(why) = why {
+            let says = if language == "de" {
+                "Die App schreibt"
+            } else {
+                "The app says"
+            };
+            view.hint = format!("{}. {says}: {why}", view.hint);
+        }
+    }
 }
 
 fn permissions_of(scopes: &[String], hosts: &[String]) -> BTreeSet<StorePermission> {

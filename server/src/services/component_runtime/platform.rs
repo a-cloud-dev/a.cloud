@@ -55,6 +55,7 @@ impl Services {
             .with_chat(cloud.chat.clone(), Some(chat))
             .with_calls(laravel::config().section::<CallsConfig>().enabled())
             .with_vault(Arc::new(AppKeyVault))
+            .with_public_url(&laravel::config().app.url)
             .with_files(cloud.files.clone())
             .with_preview_painter(Arc::new(ChildPainter::default()));
         let sql = SqlHost::new(

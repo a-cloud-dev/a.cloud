@@ -10,8 +10,6 @@ mod tail;
 mod caller;
 #[cfg(feature = "hang")]
 mod hang;
-#[cfg(feature = "reminder")]
-mod reminder;
 #[cfg(feature = "vault")]
 mod vault;
 #[cfg(feature = "gallery")]
@@ -26,3 +24,7 @@ mod relay;
 mod asker;
 #[cfg(feature = "diary")]
 mod diary;
+#[cfg(feature = "served")]
+mod served;
+#[cfg(feature = "hooked")]
+mod hooked;

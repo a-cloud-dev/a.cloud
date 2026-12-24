@@ -134,18 +134,8 @@ fn archive(
     zip.write_all(serde_json::Value::Array(files).to_string().as_bytes())
         .map_err(|e| failed(&e))?;
     for (index, collection) in export.collections.iter().enumerate() {
-        let extension = if collection.kind == "calendar" {
-            "ics"
-        } else {
-            "vcf"
-        };
-        let folder = if collection.kind == "calendar" {
-            "calendars"
-        } else {
-            "contacts"
-        };
         zip.start_file(
-            format!("{folder}/{}-{index}.{extension}", slug(&collection.name)),
+            format!("contacts/{}-{index}.vcf", slug(&collection.name)),
             options,
         )
         .map_err(|e| failed(&e))?;
@@ -224,7 +214,7 @@ pub async fn destroy(
             .ok_or_else(|| Failure::invalid("password", "required"))?;
         match cloud
             .users
-            .verify_password(&user.username, password.as_str())
+            .verify_password_of(user.id, password.as_str())
             .await
         {
             Ok(_) => {}

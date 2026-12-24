@@ -11,6 +11,7 @@ interface identity {
 
     record actor {
         id: string,
+        account: option<string>,
         display-name: string,
         language: option<string>,
         time-zone: option<string>,

@@ -8,6 +8,7 @@ mod directory;
 mod drive;
 mod finding;
 mod grant;
+mod hooks;
 mod hosts;
 mod identity;
 mod indexing;
@@ -15,10 +16,16 @@ mod live;
 mod log;
 mod mail;
 mod notices;
+mod reservations;
+mod rights_changes;
 mod secret_admin;
 mod secrets;
+mod server_admin;
+mod servers;
 mod settings;
+mod signing;
 pub mod sql;
+mod staged;
 mod transaction;
 mod uploads;
 mod work;
@@ -27,7 +34,7 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomGuard,
     RoomRight, RoomRights, Watcher,
 };
-pub use blobs::{BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob};
+pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
@@ -41,9 +48,8 @@ pub use chat::{
     NewChat, PORT_DEVICE,
 };
 pub use collections::{
-    Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
-    Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
-    Written,
+    CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage, Fetched,
+    Filter, Key, Operation, Page, ShareGrantee, StoredObject, Written,
 };
 pub use directory::{Party, PartyRef};
 pub use drive::{
@@ -52,6 +58,7 @@ pub use drive::{
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
+pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
@@ -64,12 +71,15 @@ pub use mail::{
     ThreadPage,
 };
 pub use notices::Notice;
+pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
+pub use servers::ApprovedServer;
 pub use settings::{SettingValue, declared_settings};
+pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Alarm, Claim, Delivery, NewJob, Work};
+pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 
@@ -117,6 +127,7 @@ pub struct Invocation {
 #[derive(Clone)]
 pub struct Capabilities {
     db: PgPool,
+    reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     mail: Option<crate::mail::Mail>,
     chat: Option<chat::ChatPort>,
@@ -125,6 +136,7 @@ pub struct Capabilities {
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
     dav: collections::Dav,
+    public_url: std::sync::Arc<str>,
 }
 
 impl Capabilities {
@@ -132,6 +144,7 @@ impl Capabilities {
         let dav = collections::Dav::new(&db);
         Self {
             db,
+            reservations: reservations::Reservations::default(),
             blobs: None,
             mail: None,
             chat: None,
@@ -140,6 +153,14 @@ impl Capabilities {
             files: None,
             painter: None,
             dav,
+            public_url: "".into(),
+        }
+    }
+
+    pub fn with_public_url(self, url: &str) -> Self {
+        Self {
+            public_url: url.trim_end_matches('/').into(),
+            ..self
         }
     }
 

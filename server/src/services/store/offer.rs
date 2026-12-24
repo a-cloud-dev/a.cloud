@@ -15,7 +15,7 @@ use super::catalog::{Offered, manifest_of};
 use super::events;
 use super::package::Package;
 use super::turned_off;
-use super::views::{declared, described};
+use super::views::{declared, described, explain};
 
 pub(crate) struct Wiring<'a> {
     pub(crate) plugin: &'a str,
@@ -62,6 +62,7 @@ pub(crate) async fn offer(
     let before = installed.and_then(manifest_of).map(|m| declared(&m));
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
+    explain(&mut permissions, &package.manifest, language);
     let refused = cloud
         .plugins
         .component_refusals(DEFAULT_COMPONENT_SCOPE)

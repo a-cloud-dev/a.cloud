@@ -28,9 +28,8 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/core/src/teams/write.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
-| calendar, contacts | Collection role busy < view < edit < manage < owner | `crates/core/src/collections/roles.rs` | iam (`collections.items.read`, `collections.items.write`, `collections.sharing.manage`) through `Access.grants` and `Target.grants`; listings and DAV still read the role |
-| calendar, contacts | Sharing: who may grant what | `crates/core/src/collections/sharing.rs` | iam for the right to manage; the hierarchy between roles (nobody grants more than they hold) stays as the ceiling |
-| calendar | Masked events refuse writing, scheduling guard | `crates/core/src/calendar/service.rs` | open |
+| contacts | Collection role view < edit < manage < owner | `crates/core/src/collections/roles.rs` | iam (`collections.items.read`, `collections.items.write`, `collections.sharing.manage`) through `Access.grants` and `Target.grants`; listings and DAV still read the role |
+| contacts | Sharing: who may grant what | `crates/core/src/collections/sharing.rs` | iam for the right to manage; the hierarchy between roles (nobody grants more than they hold) stays as the ceiling |
 | contacts | Address book owner only | `crates/core/src/collections` | open |
 | chat | Room membership view and power levels | `crates/core/src/chat/room.rs`, `chat/state.rs` | open: Matrix owns it; the actions are in the catalogue for the explainer only |
 | mail | Mailbox access per account | `crates/mail` | actions and roles in the catalogue (`mail.mailbox.*`) |
@@ -46,7 +45,7 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | Kind | App | Notes |
 | --- | --- | --- |
 | `system` | site | The whole cloud. Holds site-wide actions such as creating links and managing rules |
-| `collection` | calendars, contacts | One calendar or address book (`dav_collections.id`) |
+| `collection` | contacts | One address book (`dav_collections.id`) |
 | `node` | files | One file or folder. A rule applies to the app, not to one node |
 | `room`, `mailbox` | chat, mail | Reserved; the app resolves the grant itself and passes it with `require_held` |
 | `plugin` | plugins | A resource of a kind that a plugin declares in its manifest |
