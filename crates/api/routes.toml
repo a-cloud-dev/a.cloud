@@ -7,7 +7,7 @@
 "GET /apps/{plugin}/watch/{viewer}/{about}" = { returns = "server sent events: {only} names the props of the open page to load again after a change, checked for the viewer at each change; at a signed address that ends after an hour", access = "session", caller = "the watching prop of a plugin page" }
 "POST /apps/{plugin}/live/{kind}/{id}/join" = { input = "LiveJoinRequest", output = "{member}; the joined message follows on the page stream", access = "session", caller = "a live room of the page of an installed app" }
 "POST /apps/{plugin}/live/{kind}/{id}/ops" = { input = "LiveOpsRequest", output = "{outcome: stored|behind|full, version}", access = "session", caller = "a live room of the page of an installed app" }
-"POST /apps/{plugin}/live/{kind}/{id}/presence" = { input = "LivePresenceRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
+"POST /apps/{plugin}/live/{kind}/{id}/presence" = { input = "LivePresenceRequest; without a state it is only a sign of life, the answer to an ask message on the page stream", output = "204, or 410 when the seat is gone", access = "session", caller = "a live room of the page of an installed app" }
 "POST /apps/{plugin}/live/{kind}/{id}/signal" = { input = "LiveSignalRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }
 "POST /apps/{plugin}/live/{kind}/{id}/snapshot" = { input = "LiveSnapshotRequest", output = "204, or 409 when the version is not newer", access = "session", caller = "a live room of the page of an installed app" }
 "POST /apps/{plugin}/live/{kind}/{id}/leave" = { input = "LiveLeaveRequest", output = "204", access = "session", caller = "a live room of the page of an installed app" }

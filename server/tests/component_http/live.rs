@@ -23,7 +23,7 @@ const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\n\
     [[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
-const PATIENCE: Duration = Duration::from_secs(20);
+const PATIENCE: Duration = Duration::from_secs(30);
 const PROMISED: Duration = Duration::from_secs(2);
 
 pub(super) struct Editing {
@@ -201,10 +201,14 @@ impl Page {
     }
 
     pub(super) async fn message(&mut self, kind: &str) -> Value {
+        self.any(&[kind]).await
+    }
+
+    pub(super) async fn any(&mut self, kinds: &[&str]) -> Value {
         loop {
             let block = self.block().await;
             let found: Value = serde_json::from_str(&data_of(&block)).unwrap_or_default();
-            if found["t"] == kind {
+            if kinds.iter().any(|kind| found["t"] == *kind) {
                 return found;
             }
         }

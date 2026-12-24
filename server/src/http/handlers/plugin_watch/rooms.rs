@@ -13,7 +13,8 @@ use tokio::time::Instant;
 
 use crate::services::component_runtime::ComponentRuntime;
 
-const TOUCH_EVERY_SWEEPS: u32 = 10;
+const KEEP_EVERY_SWEEPS: u32 = 10;
+const ASK_EVERY_SWEEPS: u32 = 20;
 const CHECK_UNASKED_EVERY_SWEEPS: u32 = 10;
 
 pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
@@ -126,6 +127,19 @@ impl Line<'_> {
     async fn rights(&self, room: &Room, write: bool) -> bool {
         let room = reference(room);
         self.send(LiveMessage::Rights { room, write }).await
+    }
+
+    async fn keeps_alone(&self, held: &Held) -> bool {
+        let Ok(roster) = self.rooms.roster(&held.room).await else {
+            return false;
+        };
+        let is_alone = roster.iter().all(|other| other.member == held.member);
+        is_alone && self.rooms.seen(&held.member).await.unwrap_or_default()
+    }
+
+    async fn ask(&self, room: &Room) -> bool {
+        let room = reference(room);
+        self.send(LiveMessage::Ask { room }).await
     }
 
     async fn dismiss(&self, mut held: Held, reason: LiveClosed) -> bool {
@@ -298,8 +312,8 @@ impl Rooms {
         if self.held.is_empty() {
             return true;
         }
-        if self.due.sweeps.is_multiple_of(TOUCH_EVERY_SWEEPS) {
-            self.touch(line).await;
+        if self.due.sweeps.is_multiple_of(KEEP_EVERY_SWEEPS) && !self.keep(line).await {
+            return false;
         }
         !is_due || self.check(line).await
     }
@@ -327,13 +341,17 @@ impl Rooms {
         true
     }
 
-    async fn touch(&self, line: &Line<'_>) {
-        if let Err(error) = line.rooms.touch(&self.stream).await {
-            tracing::warn!(%error, "members could not be kept");
+    async fn keep(&self, line: &Line<'_>) -> bool {
+        let is_asking = self.due.sweeps.is_multiple_of(ASK_EVERY_SWEEPS);
+        for held in &self.held {
+            if !line.keeps_alone(held).await && is_asking && !line.ask(&held.room).await {
+                return false;
+            }
         }
         if let Err(error) = line.rooms.expire().await {
             tracing::warn!(%error, "members of a lost connection could not be dropped");
         }
+        true
     }
 
     pub(super) async fn end(&self, cloud: &Cloud) {

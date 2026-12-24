@@ -16,10 +16,12 @@ export const roomMessage = v.variant('t', [
   v.object({ t: v.literal('presence'), room, members: v.array(member) }),
   v.object({ t: v.literal('signal'), room, from: v.string(), data: v.string() }),
   v.object({ t: v.literal('rights'), room, write: v.boolean() }),
+  v.object({ t: v.literal('ask'), room }),
   v.object({ t: v.literal('closed'), room, reason: v.picklist(['revoked', 'updated', 'reverted']) }),
 ])
 
-export type RoomMessage = v.InferOutput<typeof roomMessage>
+type Heard = v.InferOutput<typeof roomMessage>
+export type RoomMessage = Exclude<Heard, { t: 'ask' }>
 export type Listener = (message: RoomMessage) => void
 export type Post = (url: string, body: Record<string, unknown>) => Promise<unknown>
 export type Beacon = (url: string, body: Record<string, unknown>) => void
@@ -38,8 +40,11 @@ type Held = { name: RoomName; listen: Listener; id: string | null; member: Promi
 const appended = v.object({ outcome: v.picklist(['stored', 'behind', 'full']), version: v.number() })
 
 const CONFLICT = 409
+const GONE = 410
 
-export const isRefused = (failure: unknown): boolean => failure instanceof HttpResponseError && failure.response.status === CONFLICT
+const hasStatus = (failure: unknown, status: number): boolean => failure instanceof HttpResponseError && failure.response.status === status
+
+export const isRefused = (failure: unknown): boolean => hasStatus(failure, CONFLICT)
 
 const inertiaPost: Post = async (url, data) => {
   const response = await http.getClient().request({ method: 'post', url, data, headers: { Accept: 'application/json' } })
@@ -85,6 +90,16 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
 
   const to = async (entry: Held, action: string, body: Record<string, unknown>) =>
     post(address(entry.name, action), { ...body, member: await entry.member })
+
+  const answer = async (entry: Held) => {
+    const { id } = entry
+    if (id === null) return
+    try {
+      await post(address(entry.name, 'presence'), { member: id })
+    } catch (failure) {
+      if (hasStatus(failure, GONE) && entry.id === id && seats.has(entry)) await enter(entry)
+    }
+  }
 
   const join = (name: RoomName, listen: Listener): Joined => {
     const entry = held(name, listen)
@@ -156,7 +171,9 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
       const read = v.safeParse(roomMessage, data)
       if (!read.success) return false
       const entry = rooms.get(keyOf(read.output.room))
-      if (entry) take(entry, read.output)
+      if (!entry) return true
+      if (read.output.t === 'ask') void answer(entry).catch(() => undefined)
+      else take(entry, read.output)
       return true
     },
   }
