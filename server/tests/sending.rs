@@ -345,9 +345,7 @@ async fn without_a_server_messages_wait(app: Application) {
         .await
         .expect("queue");
 
-    app.tick("outgoing-messages")
-        .await
-        .expect("the tick runs");
+    app.tick("outgoing-messages").await.expect("the tick runs");
 
     let (state, ..) = aging::message_statuses(&cloud.db, id).await.expect("state");
     assert_eq!(state, "waiting");
