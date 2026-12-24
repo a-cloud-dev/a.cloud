@@ -1,4 +1,4 @@
-use chrono::{DateTime, Datelike, Duration, NaiveDate};
+use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
 use serde::Serialize;
 
 use super::Kind;
@@ -68,32 +68,26 @@ fn day_start(timestamp: i64) -> i64 {
     timestamp - timestamp.rem_euclid(DAY)
 }
 
-fn midnight(date: NaiveDate) -> i64 {
-    date.and_hms_opt(0, 0, 0)
-        .map_or(0, |moment| moment.and_utc().timestamp())
+fn midnight(date: Date) -> i64 {
+    date.to_zoned_datetime(TimeZone::UTC)
+        .map_or(0, |moment| moment.timestamp().as_second())
 }
 
 fn parse_date(value: &str) -> Option<i64> {
-    NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
-        .ok()
-        .map(midnight)
+    Date::strptime("%Y-%m-%d", value.trim()).ok().map(midnight)
 }
 
-fn today_of(now: i64) -> NaiveDate {
-    DateTime::from_timestamp(now, 0).map_or(NaiveDate::MIN, |moment| moment.date_naive())
-}
-
-fn first_of_month(date: NaiveDate, back: u32) -> NaiveDate {
-    let mut month = date.with_day(1).unwrap_or(date);
-    for _ in 0..back {
-        month = (month - Duration::days(1)).with_day(1).unwrap_or(month);
-    }
-    month
+fn today_of(now: i64) -> Date {
+    Timestamp::from_second(now).map_or(Date::MIN, |moment| {
+        moment.to_zoned_datetime(TimeZone::UTC).date()
+    })
 }
 
 fn date_phrase(words: &[String], now: i64) -> Option<(usize, i64, i64, &'static str)> {
     let today = today_of(now);
-    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
+    let monday = today.saturating_sub(today.weekday().to_monday_zero_offset().days());
+    let month = today.first_of_month();
+    let month_before = month.saturating_sub(1.month());
     let lower: Vec<String> = words.iter().take(2).map(|w| w.to_lowercase()).collect();
     let pair = (
         lower.first().map(String::as_str),
@@ -101,16 +95,8 @@ fn date_phrase(words: &[String], now: i64) -> Option<(usize, i64, i64, &'static 
     );
     let this_week = (midnight(monday), midnight(monday) + 7 * DAY, "diese Woche");
     let last_week = (midnight(monday) - 7 * DAY, midnight(monday), "letzte Woche");
-    let this_month = (
-        midnight(first_of_month(today, 0)),
-        midnight(first_of_month(today, 0)) + 31 * DAY,
-        "dieser Monat",
-    );
-    let last_month = (
-        midnight(first_of_month(today, 1)),
-        midnight(first_of_month(today, 0)),
-        "letzter Monat",
-    );
+    let this_month = (midnight(month), midnight(month) + 31 * DAY, "dieser Monat");
+    let last_month = (midnight(month_before), midnight(month), "letzter Monat");
     let day = (day_start(now), day_start(now) + DAY, "heute");
     let yesterday = (day_start(now) - DAY, day_start(now), "gestern");
     let (used, (from, to, label)) = match pair {

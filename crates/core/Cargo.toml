@@ -26,8 +26,7 @@ thiserror.workspace = true
 tokio.workspace = true
 unicode-normalization = "0.1"
 tracing.workspace = true
-chrono = { version = "0.4.46", default-features = false, features = ["std"] }
-chrono-tz = { version = "0.10.4", default-features = false }
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 base64.workspace = true
 mail-builder = "2.0"
 mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761" }
