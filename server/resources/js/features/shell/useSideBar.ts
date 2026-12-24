@@ -5,8 +5,8 @@ import type { BottomItem } from './BottomNav'
 type Given = { declared?: NavMode; planned?: readonly NavTab[]; suite?: readonly BottomItem[]; wide: boolean; phone: boolean; collapsed: boolean }
 
 export function useSideBar({ declared, planned = [], suite, wide, phone, collapsed }: Given) {
-  const { nav } = useAppBar()
-  const mode = nav?.mode ?? declared ?? 'side'
+  const { nav, file } = useAppBar()
+  const mode = file ? 'none' : nav?.mode ?? declared ?? 'side'
   const column = mode !== 'none' && !(mode === 'bare' && planned.length === 0)
   const strip = !phone && mode === 'strip'
   useStripShown(strip && !collapsed)

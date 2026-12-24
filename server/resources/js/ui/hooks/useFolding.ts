@@ -3,6 +3,7 @@ import { useElementSize } from './useElementSize'
 
 const TITLE_MIN = 96
 const ROUNDING = 1
+const REMEMBERED = 12
 
 const crowded = (row: HTMLElement) => {
   const title = row.querySelector<HTMLElement>('[data-slot="header-title"]')
@@ -13,11 +14,11 @@ const crowded = (row: HTMLElement) => {
 export function useFolding(ref: RefObject<HTMLElement | null>, most: number, content: string): number {
   const { width } = useElementSize(ref)
   const at = `${width}|${content}`
-  const [fit, setFit] = useState({ at, folded: 0 })
-  const folded = fit.at === at ? fit.folded : 0
+  const [fits, setFits] = useState<ReadonlyMap<string, number>>(new Map())
+  const folded = fits.get(at) ?? 0
   useLayoutEffect(() => {
     const row = ref.current
-    if (row && folded <= most && crowded(row)) setFit({ at, folded: folded + 1 })
+    if (row && folded <= most && crowded(row)) setFits((known) => new Map([...known].slice(-REMEMBERED)).set(at, folded + 1))
   }, [ref, at, folded, most])
   return folded
 }

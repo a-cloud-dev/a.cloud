@@ -3,7 +3,8 @@ import { ChevronUpIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'l
 import { IconButton } from './Button'
 import { useBackCloses } from './hooks/useBackCloses'
 import { useDockFocus } from './hooks/useDockFocus'
-import { useMediaQuery } from './hooks/useMediaQuery'
+import { useIsSmall } from './hooks/useMediaQuery'
+import { LINES_TOUCH } from './lineField'
 import { cn } from './shadcn/utils'
 
 export type DockSize = 'small' | 'normal' | 'large'
@@ -22,8 +23,6 @@ type Props = {
   footer?: ReactNode
   children: ReactNode
 }
-
-const FILLS_PHONE = '(max-width: 767px)'
 
 const FRAME = 'pointer-events-auto flex min-h-0 flex-col overflow-hidden border border-border bg-popover text-popover-foreground shadow-lg outline-none md:rounded-t-lg'
 
@@ -61,7 +60,7 @@ export function DockWindow(props: Props) {
   const body = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLButtonElement>(null)
   const small = size === 'small'
-  const phone = useMediaQuery(FILLS_PHONE)
+  const phone = useIsSmall()
   const onFocus = useDockFocus({ frame, body, title: titleRef }, small, takesFocus)
   useBackCloses(!away && phone && !small, () => onSize('small'))
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -73,7 +72,7 @@ export function DockWindow(props: Props) {
   return (
     <div ref={frame} role="dialog" aria-label={title} tabIndex={-1} data-slot="dock-window" data-size={size} data-away={away || undefined} onKeyDown={onKeyDown} className={cn(FRAME, SIZES[size], away && '!hidden')}>
       <Header {...props} titleRef={titleRef} />
-      <div ref={body} data-slot="dock-body" hidden={small} onFocus={onFocus} className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0 [&>button]:self-start', small && 'hidden')}>
+      <div ref={body} data-slot="dock-body" hidden={small} onFocus={onFocus} className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0 [&>button]:self-start', LINES_TOUCH, small && 'hidden')}>
         {children}
       </div>
       {footer ? (

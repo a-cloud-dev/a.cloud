@@ -24,3 +24,5 @@ mod keeper;
 mod relay;
 #[cfg(feature = "served")]
 mod served;
+#[cfg(feature = "hooked")]
+mod hooked;

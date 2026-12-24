@@ -1,6 +1,9 @@
 import type { enCore } from '../en/core'
 
 export const deCore: Record<keyof typeof enCore, string> = {
+  'plugin.preparing.title': 'Wird vorbereitet',
+  'plugin.preparing.unnamed': 'Die App',
+  'plugin.preparing.body': '{name} öffnet sich gleich von selbst.',
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
   'plugin.file.actions': 'Dateiaktionen',
@@ -45,6 +48,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'plugin.upload.refused': 'Diese Datei passt hier nicht',
   'plugin.table.selectAll': 'Alle Zeilen auswählen',
   'plugin.table.select': '{name} auswählen',
+  'plugin.table.actions': 'Aktionen',
   'plugin.table.range': '{from}–{to} von {total}',
   'plugin.table.previous': 'Vorherige Seite',
   'plugin.table.next': 'Nächste Seite',
@@ -272,6 +276,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: weniger',
   'ribbon.increase': '{label}: mehr',
+  'shell.search.everywhereFor': 'Überall nach „{q}“ suchen',
   'shell.search.everywhere': 'Überall suchen',
   'shell.side': 'Seitenleiste',
   'app.settingsOf': 'Einstellungen: {app}',

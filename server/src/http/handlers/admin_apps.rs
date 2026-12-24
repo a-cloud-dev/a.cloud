@@ -6,18 +6,21 @@ use acloud_core::plugins::{
 };
 use acloud_plugins::PluginManifest;
 use axum::http::HeaderMap;
+use laravel::http::Response;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::validation::Valid;
 
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
+use crate::http::handlers::admin_app_servers as servers;
 use crate::http::handlers::admin_component_views as component_views;
+use crate::http::handlers::installing;
 use crate::http::handlers::store_install::{
     EdgeInput, PermissionInput, permission_set, same_edges,
 };
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::{AppInstall, Code, ComponentRuntime};
+use crate::services::component_runtime::{AppInstall, Asked, Code, ComponentRuntime, Outcome};
 use crate::services::store::catalog::{self, App};
 use crate::services::store::{events, offer, turned_off, views};
 use crate::support::Account;
@@ -42,7 +45,9 @@ pub struct VersionInput {
     turn_on: bool,
 }
 
-pub async fn show(
+pub(crate) async fn show(
+    Authenticated(person): Authenticated<Account>,
+    runtime: Inject<ComponentRuntime>,
     Params(id): Params<String>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
@@ -63,9 +68,13 @@ pub async fn show(
         .await?;
     let mut permissions = views::described(permissions_of(entry, &record), &found.language);
     turned_off::mark(&refused, &id, &mut permissions);
+    if let Some(manifest) = catalog::manifest_of(&record) {
+        views::explain(&mut permissions, &manifest, &found.language);
+    }
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
-    let (secrets, secret_hosts) = keys::listed(&cloud, &record).await?;
+    let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
+    let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
@@ -77,13 +86,15 @@ pub async fn show(
         versions,
         secrets,
         secret_hosts,
+        servers,
         opens,
         revision: cloud
             .plugins
             .component_revision(DEFAULT_COMPONENT_SCOPE)
             .await?,
     };
-    Ok(inertia::render("admin/App", props! { app }))
+    let installations = installing::shown(&runtime, person.user.id);
+    Ok(inertia::render("admin/App", props! { app, installations }))
 }
 
 fn permissions_of(entry: &App, record: &InstalledPlugin) -> Vec<StorePermission> {
@@ -189,10 +200,11 @@ pub async fn remove(
 pub(crate) async fn set_version(
     Authenticated(operator): Authenticated<Account>,
     Params(id): Params<String>,
+    headers: HeaderMap,
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
     Valid(input): Valid<VersionInput>,
-) -> Result<Redirect> {
+) -> Result<Response> {
     let record = installed(&cloud, &id).await?;
     let row = cloud
         .plugins
@@ -211,24 +223,38 @@ pub(crate) async fn set_version(
             "confirm what this version may do and use",
         )));
     }
+    let actor = operator.user.id;
     let mut request = earlier(
         &cloud,
         &record,
         row,
         connected,
-        operator.user.id,
+        actor,
         input.expected_revision,
     )
     .await?;
     request.turn_on = input.turn_on;
-    runtime
+    let asked = Asked {
+        app: id,
+        name: catalog::name_of(&record),
+        actor,
+        key: format!(
+            "version {} {} {}",
+            input.digest, input.expected_revision, input.turn_on
+        ),
+    };
+    let flight = runtime
         .flight()
         .await
-        .map_err(component_views::runtime_failure)?
-        .install(request)
-        .await
         .map_err(component_views::runtime_failure)?;
-    Ok(Redirect::back())
+    installing::prepared(&runtime, &headers, asked, async move {
+        flight
+            .install(request)
+            .await
+            .map(|_| Outcome::Installed)
+            .map_err(|error| component_views::runtime_failure(error).into())
+    })
+    .await
 }
 
 async fn earlier(

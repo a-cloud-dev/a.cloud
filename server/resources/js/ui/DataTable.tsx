@@ -39,6 +39,7 @@ type Props<R extends { id: string }> = {
   onPress?: (row: R) => void
   actions?: (row: R, narrow: boolean) => ReactNode
   narrowActions?: number
+  actionsLabel?: string
   selection?: Selection<R>
   paging?: Paging
   entry?: ReactNode
@@ -53,7 +54,7 @@ const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
-function Head<R extends { id: string }>({ columns, rows, actions, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
+function Head<R extends { id: string }>({ columns, rows, actions, actionsLabel, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
   const chosen = new Set(selection?.selected)
   const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
   return (
@@ -73,7 +74,7 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection, nar
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
           </TableHead>
         ))}
-        {actions ? <ActionHead width={actionsWidth} narrow={narrow} /> : null}
+        {actions ? <ActionHead width={actionsWidth} narrow={narrow} label={actionsLabel} /> : null}
       </tr>
     </TableHeader>
   )

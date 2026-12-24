@@ -1,4 +1,4 @@
-import type { FormEvent, InputHTMLAttributes, KeyboardEvent, FocusEvent, Ref } from 'react'
+import type { FormEvent, InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
 import { IconButton } from '../Button'
 import { cn } from '../shadcn/utils'
 import { SearchIcon, XIcon } from 'lucide-react'
@@ -14,6 +14,7 @@ type Props = {
   inputProps?: InputHTMLAttributes<HTMLInputElement>
   squareBottom?: boolean
   maxWidth?: number | string
+  trailing?: ReactNode
   onChange?: (text: string) => void
   onClear?: () => void
   onSubmit?: () => void
@@ -21,7 +22,7 @@ type Props = {
   onFocus?: (event: FocusEvent<HTMLInputElement>) => void
 }
 
-export function SearchField({ label, placeholder, clearLabel, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
+export function SearchField({ label, placeholder, clearLabel, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, trailing, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
   return (
     <form
       role="search"
@@ -54,6 +55,7 @@ export function SearchField({ label, placeholder, clearLabel, value, defaultValu
         {...inputProps}
       />
       {value && onClear && clearLabel ? <IconButton small icon={XIcon} label={clearLabel} onClick={onClear} /> : null}
+      {trailing}
     </form>
   )
 }

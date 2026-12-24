@@ -245,6 +245,39 @@ pub struct AdminSecretView {
     pub name: String,
     pub label: String,
     pub sent_to: Option<String>,
+    pub is_signing: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminServerView {
+    pub host: String,
+    pub port: u16,
+    pub in_network: bool,
+    pub has_own_authority: bool,
+    pub addresses: Vec<String>,
+    pub reach: AdminServerReach,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "kebab-case")]
+pub enum AdminServerReach {
+    Internet,
+    OwnNetwork,
+    Never,
+    Unresolved,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminServerNeedView {
+    pub name: String,
+    pub why: String,
+    pub many: bool,
+    pub entries: Vec<AdminServerView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -260,13 +293,44 @@ pub struct AdminAppView {
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,
+    pub servers: Vec<AdminServerNeedView>,
     pub opens: Vec<crate::AdminOpenerView>,
     #[ts(type = "number")]
     pub revision: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum InstallationState {
+    Preparing,
+    Installed,
+    Changed,
+    Refused,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct InstallationView {
+    pub id: String,
+    pub name: String,
+    pub state: InstallationState,
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct StorePreparingView {
+    pub preparing: bool,
+    pub message: String,
+}
+
 pub fn export_store_types(config: &Config) -> Result<(), ExportError> {
     StorePageView::export_all(config)?;
+    InstallationView::export_all(config)?;
+    StorePreparingView::export_all(config)?;
     StoreAppView::export_all(config)?;
     InstallAppRequest::export_all(config)?;
     AppVersionRequest::export_all(config)?;

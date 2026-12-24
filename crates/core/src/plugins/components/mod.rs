@@ -19,6 +19,7 @@ mod refusals;
 mod resolve;
 mod served_table;
 mod serving;
+mod staging_checks;
 mod subscriptions;
 mod switches;
 mod tools;

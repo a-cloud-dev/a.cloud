@@ -32,9 +32,11 @@ axum.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 brotli = "8"
+flate2 = "1"
 futures-util.workspace = true
 rlimit = "0.11"
 tokio-io-timeout = "1"
+hyper = "1"
 hyper-util = { version = "0.1", features = ["server-auto", "server-graceful", "tokio", "service"] }
 base64.workspace = true
 http-body-util.workspace = true
@@ -80,6 +82,7 @@ reqwest = { version = "0.13", default-features = false, features = ["cookies", "
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 hex = "0.4"
+hmac = "0.12"
 wat = "1"
 wit-component = "=0.254.2"
 anyhow = "1"
@@ -95,6 +98,9 @@ name = "ai"
 
 [[test]]
 name = "generated_types"
+
+[[test]]
+name = "idle"
 
 [[test]]
 name = "m3_extensions_ai"

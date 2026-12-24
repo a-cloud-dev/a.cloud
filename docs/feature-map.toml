@@ -1889,6 +1889,9 @@ title = "Pages of apps show tables with sorting, choosing, paging and a thousand
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
+  "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
+  "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
   "server/resources/js/remote/host/header.dom.test.tsx::actions stand at the right edge, behind everything the shell says itself",
   "server/resources/js/remote/host/tables.dom.test.tsx::on a narrow screen the actions of a row are one button with a menu, a set one stays beside it",
   "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
@@ -2498,6 +2501,7 @@ status = "done"
 endpoints = ["GET /files/suggest"]
 tests = [
   "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+  "server/tests/files.rs::a_picker_shows_the_last_used_ones_and_refuses_what_it_does_not_know",
   "server/resources/js/remote/host/files.dom.test.tsx::the page narrows what can be picked, and asking for changes leaves the person to decide",
 ]
 [feature.ui]
@@ -2532,6 +2536,44 @@ tests = [
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Keys"
+
+[[feature]]
+id = "platform.own-servers"
+area = "platform"
+title = "An administrator enters the servers an app asks for; the app reaches only those, with keys bound to them"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-servers", "PUT /admin/plugins/{id}/component-servers/network", "DELETE /admin/plugins/{id}/component-servers", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_servers.rs::an_administrator_enters_one_server_and_removes_it_again",
+  "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
+  "server/tests/component_http/store_servers.rs::an_entry_shows_where_its_name_leads",
+  "server/tests/component_http/store_servers.rs::an_administrator_allows_an_entry_inside_the_network_and_its_authority_stays",
+  "crates/platform/tests/suite/server_entries.rs::a_server_entered_again_is_refused_and_keeps_its_authority",
+  "crates/platform/tests/suite/server_entries.rs::a_secret_is_bound_to_the_host_and_the_port_of_its_server",
+  "server/resources/js/features/store/AppServers.test.tsx::only a refused private address offers to allow it",
+  "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
+  "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Servers"
+
+[[feature]]
+id = "platform.webhooks"
+area = "platform"
+title = "An outside service reports to one installed app at a secret address; the platform checks size, rate, signature and repeats before the app runs"
+status = "done"
+endpoints = ["POST /hooks/{plugin}/{key}"]
+tests = [
+  "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
+  "server/tests/component_http/hook_limits.rs::closing_or_changing_a_hook_drops_what_waits_for_it",
+  "server/tests/component_http/hook_limits.rs::a_report_from_outside_the_zone_of_the_app_looks_like_an_unknown_key",
+  "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
+  "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permissions, Be told by other services"
 
 [[feature]]
 id = "platform.read-only-calls"
@@ -3035,6 +3077,61 @@ route = "/apps/{plugin}"
 control = "Surface"
 
 [[feature]]
+id = "plugins.pages.filebar"
+area = "plugins"
+title = "One bar for an open file: back, its type, name, saving state and the buttons of the app stand in the bar of a.cloud"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::the bar of a.cloud holds the open file and is itself again afterwards",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FileBar"
+
+[[feature]]
+id = "plugins.pages.search"
+area = "plugins"
+title = "One search field: a page of an app searches in the bar of a.cloud, everything else stays one entry away"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page.search"
+
+[[feature]]
+id = "shell.round-action"
+area = "shell"
+title = "On a phone the main action of a page is a round button above the bottom navigation, and lists keep room below their last row"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the main action is a round button that leaves the last row free"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
+id = "plugins.pages.linefield"
+area = "plugins"
+title = "The fields at the head of a letter are lines with a thin rule between"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::the head of a letter is one line each, close together"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField, PeopleField"
+
+[[feature]]
 id = "plugins.pages.ribbon"
 area = "plugins"
 title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"
@@ -3215,3 +3312,28 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FilePicker"
+
+[[feature]]
+id = "plugins.slow-install"
+area = "plugins"
+title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_slow.rs::an_installation_goes_on_when_the_client_goes_away",
+  "server/tests/component_http/store_slow.rs::the_same_installation_asked_for_again_joins_the_running_one",
+  "server/tests/component_http/store_slow.rs::a_caller_that_does_not_wait_is_told_and_can_wait_later",
+  "server/tests/component_http/store_slow.rs::the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed",
+  "server/tests/component_http/store_slow.rs::a_refusal_waits_for_the_admin_who_asked_until_it_was_shown",
+  "server/tests/component_http/store_slow.rs::an_admin_who_loses_the_right_meanwhile_installs_nothing",
+  "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
+  "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
+  "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
+  "server/tests/idle.rs::a_silent_client_is_cut",
+  "server/tests/idle.rs::an_http2_client_that_accepts_no_answer_is_cut",
+  "server/resources/js/features/store/Installations.dom.test.tsx::an app in preparation shows progress without a number",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::an app that is not ready says so and asks again on its own",
+]
+[feature.ui]
+route = "/store"
+control = "Callout over the store that says what is being prepared and how it ended"

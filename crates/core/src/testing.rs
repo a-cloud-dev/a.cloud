@@ -8,6 +8,8 @@ pub mod settings;
 use sqlx::{Connection, PgConnection};
 
 pub mod aging;
+pub mod holds;
+pub mod hooks;
 
 use crate::Result;
 use crate::secret::{random_token, unix_now};
@@ -160,6 +162,15 @@ pub async fn reserve_room_key(
         .execute(db)
         .await?;
     Ok(())
+}
+
+pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> {
+    let mut connection = PgConnection::connect(url).await?;
+    sqlx::query("BEGIN").execute(&mut connection).await?;
+    sqlx::query(&format!("LOCK TABLE {table} IN ACCESS EXCLUSIVE MODE"))
+        .execute(&mut connection)
+        .await?;
+    Ok(connection)
 }
 
 #[cfg(test)]

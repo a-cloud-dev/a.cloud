@@ -1,7 +1,9 @@
+mod held;
 mod outbound;
 mod request;
 mod respond;
 mod send;
+mod servers;
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
@@ -25,6 +27,8 @@ pub(crate) struct Gateway {
     outbound: Outbound,
     client: Client,
     windows: Mutex<Windows>,
+    servers: servers::Servers,
+    held: held::Held,
 }
 
 impl Gateway {
@@ -33,6 +37,8 @@ impl Gateway {
             client: outbound.client()?,
             outbound,
             windows: Mutex::default(),
+            servers: servers::Servers::default(),
+            held: held::Held::default(),
         })
     }
 

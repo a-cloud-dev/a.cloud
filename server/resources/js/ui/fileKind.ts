@@ -1,3 +1,4 @@
+import type { FileType } from '@a-cloud/ui/filebar'
 import type { LucideIcon } from './Icon'
 import type { Signal } from './theme/signal'
 import { CodeIcon, FileArchiveIcon, FileAudioIcon, FileIcon, FileTextIcon, FileTypeIcon, FilmIcon, FolderIcon, ImageIcon, PresentationIcon, SheetIcon } from 'lucide-react'
@@ -49,6 +50,19 @@ const BY_EXTENSION: Record<string, FileKind> = {
   txt: 'text',
   md: 'text',
   log: 'text',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  svg: 'image',
+  heic: 'image',
+  mp4: 'video',
+  mov: 'video',
+  webm: 'video',
+  mp3: 'audio',
+  wav: 'audio',
+  m4a: 'audio',
 }
 
 export function extensionOf(name: string): string {
@@ -97,3 +111,5 @@ export const KIND_SIGNAL: Record<FileKind, Signal> = {
   text: 'gray',
   file: 'gray',
 }
+
+export const FILE_TYPE_KIND: Record<FileType, FileKind> = { document: 'doc', spreadsheet: 'sheet', presentation: 'slides', pdf: 'pdf', picture: 'image', file: 'file' }

@@ -1,4 +1,5 @@
 mod address;
+mod idle;
 mod listener;
 mod served;
 
@@ -111,14 +112,19 @@ pub async fn serve(
         listener::next_connection(&listener, &permits, shutdown.as_mut()).await?
     {
         let service = match make.call(peer).await {
-            Ok(service) => TowerToHyperService::new(service),
+            Ok(service) => service,
             Err(never) => match never {},
         };
+        let gate = idle::Gate::default();
         let _ = stream.set_nodelay(true);
         let builder = connection_builder(options.header_timeout);
         let connection = builder.serve_connection_with_upgrades(
-            TokioIo::new(with_idle_timeout(stream, options.idle_timeout)),
-            service,
+            TokioIo::new(idle::IdleReads::new(
+                with_write_timeout(stream, options.idle_timeout),
+                gate.clone(),
+                options.idle_timeout,
+            )),
+            TowerToHyperService::new(idle::watched(gate, service)),
         );
         let watched = graceful.watch(connection.into_owned());
         tokio::spawn(async move {
@@ -174,12 +180,11 @@ fn connection_builder(header_timeout: std::time::Duration) -> Builder<TokioExecu
     builder
 }
 
-fn with_idle_timeout(
+fn with_write_timeout(
     stream: tokio::net::TcpStream,
     idle: std::time::Duration,
 ) -> std::pin::Pin<Box<tokio_io_timeout::TimeoutStream<tokio::net::TcpStream>>> {
     let mut stream = tokio_io_timeout::TimeoutStream::new(stream);
-    stream.set_read_timeout(Some(idle));
     stream.set_write_timeout(Some(idle));
 
     Box::pin(stream)

@@ -8,8 +8,12 @@ WITH due AS (
         ON m.scope = s.scope AND m.generation = s.active_generation AND m.plugin_id = w.plugin_id
     LEFT JOIN unnest($5::text[], $6::bigint[]) AS busy (plugin_id, running)
         ON busy.plugin_id = w.plugin_id
-    WHERE w.scope = $1 AND w.kind IN ('event', 'job', 'source') AND w.failed_at IS NULL
+    WHERE w.scope = $1 AND w.kind IN ('event', 'job', 'source', 'webhook') AND w.failed_at IS NULL
       AND w.run_at <= $2 AND (w.claimed_until IS NULL OR w.claimed_until < $2)
+      AND (w.kind <> 'webhook' OR EXISTS (
+          SELECT 1 FROM plugin_component_grants g
+          WHERE (g.scope, g.plugin_id, g.capability, g.resource)
+              = (w.scope, w.plugin_id, 'acloud:platform/webhooks', '')))
       AND (w.kind <> 'event' OR EXISTS (
           SELECT 1 FROM plugin_component_subscriptions a
           WHERE (a.scope, a.consumer, a.consumer_digest, a.source, a.name)

@@ -186,6 +186,24 @@ fn component_routes(route: &mut Router) {
         .middleware(LimitBody::bytes(8 * 1024));
     route
         .put(
+            "/plugins/{id}/component-servers",
+            crate::http::handlers::admin_component_servers::approve,
+        )
+        .middleware(LimitBody::bytes(96 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-servers/network",
+            crate::http::handlers::admin_component_servers::allow,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .delete(
+            "/plugins/{id}/component-servers",
+            crate::http::handlers::admin_component_servers::remove,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put(
             "/plugins/{id}/component-secrets",
             crate::http::handlers::admin_component_settings::keep_secret,
         )

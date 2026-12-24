@@ -10,6 +10,10 @@ use axum::response::Response;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
+use crate::http::handlers::installing;
+use crate::services::component_runtime::ComponentRuntime;
+use crate::support::Account;
+
 use crate::http::{Failure, Result};
 use crate::services::store::catalog::{self, App};
 use crate::services::store::{offer, package, views};
@@ -30,6 +34,8 @@ pub(crate) struct AppQuery {
 }
 
 pub(crate) async fn index(
+    Authenticated(person): Authenticated<Account>,
+    runtime: Inject<ComponentRuntime>,
     Query(query): Query<StoreQuery>,
     headers: HeaderMap,
     cloud: Inject<Cloud>,
@@ -46,10 +52,16 @@ pub(crate) async fn index(
     };
     let found = catalog::load_for(&cloud, &headers).await?;
     let view = views::page(&found, filter, &release_day(unix_now()));
-    Ok(inertia::render("store/Store", props! { view }))
+    let installations = installing::shown(&runtime, person.user.id);
+    Ok(inertia::render(
+        "store/Store",
+        props! { view, installations },
+    ))
 }
 
 pub(crate) async fn show(
+    Authenticated(person): Authenticated<Account>,
+    runtime: Inject<ComponentRuntime>,
     Params(id): Params<String>,
     Query(query): Query<AppQuery>,
     headers: HeaderMap,
@@ -70,7 +82,9 @@ pub(crate) async fn show(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let card = views::card(app, language);
-    let wants_offer = query.install.is_some() && card.state != StoreAppState::Installed;
+    let installations = installing::shown(&runtime, person.user.id);
+    let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
+    let wants_offer = is_wanted && card.state != StoreAppState::Installed;
     let offer = if wants_offer {
         offer_for(&cloud, &client, app, language).await?
     } else {
@@ -94,7 +108,7 @@ pub(crate) async fn show(
         offer,
         card,
     };
-    Ok(inertia::render("store/App", props! { app }))
+    Ok(inertia::render("store/App", props! { app, installations }))
 }
 
 async fn offer_for(

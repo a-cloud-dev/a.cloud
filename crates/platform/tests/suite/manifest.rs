@@ -40,6 +40,10 @@ pub fn manifest(plugin: &str) -> serde_json::Value {
             "de": "{title} ist für dich freigegeben"}},
         "jobs": [{"name": "digest"}, {"name": "hourly", "every": "1h"}],
         "resources": resources,
+        "secrets": {"key": "Key of the server"},
+        "signing": {"ticket_key": {"why": {"en": "Signs tickets"}}},
+        "servers": {"requests": {"why": {"en": "Sends your web requests"}, "many": true},
+            "mirror": {"why": {"en": "Keeps one copy"}}},
         "config": {"instance": {
             "limit": {"type": "integer", "default": "5"},
             "label": {"type": "text"},

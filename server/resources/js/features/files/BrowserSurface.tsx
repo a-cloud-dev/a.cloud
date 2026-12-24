@@ -8,6 +8,7 @@ import { useIsCoarsePointer } from '@/ui/hooks/useMediaQuery'
 import { useMarquee } from '@/ui/hooks/useMarquee'
 import { entryIdsInBox, gridColumns, useRevealEntry } from '@/ui/hooks/gridMeasure'
 import { cn } from '@/ui/cn'
+import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 import { EntryTable } from './EntryTable'
 import { EntryTiles } from './EntryTiles'
 import type { EntryBinding } from './binding'
@@ -135,7 +136,7 @@ export function BrowserSurface(props: Props) {
         ref={scrollRef}
         onKeyDown={onKeyDown}
         data-drop={surfaceDrop.isOver || undefined}
-        className={cn('scroll-thin relative min-h-0 flex-1 touch-pan-y overflow-auto select-none', surfaceDrop.isOver && 'bg-selected/50 outline-2 -outline-offset-6 outline-primary outline-dashed')}
+        className={cn('scroll-thin relative min-h-0 flex-1 touch-pan-y overflow-auto select-none', ROUND_ACTION_ROOM, surfaceDrop.isOver && 'bg-selected/50 outline-2 -outline-offset-6 outline-primary outline-dashed')}
         {...marquee.handlers}
         {...surfaceDrop.bind}
       >

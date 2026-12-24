@@ -1,0 +1,119 @@
+use std::time::{Duration, Instant};
+
+use acloud_core::plugins::ComponentGrant;
+use acloud_core::{Cloud, CloudConfig};
+
+use crate::drive::MAIN;
+use crate::harness::{Env, NOTES, SCOPE};
+use crate::servers::{approve, entry, get, inside};
+use crate::web::{OWN, Web};
+
+const PROMPT: Duration = Duration::from_secs(4);
+
+#[derive(Debug, Clone, Copy)]
+enum Withdrawal {
+    Right,
+    Entry,
+    App,
+}
+
+async fn elsewhere(env: &Env, dir: &tempfile::TempDir) -> Cloud {
+    Cloud::open(&CloudConfig {
+        database_url: env.database.clone(),
+        data: dir.path().to_path_buf(),
+        max_connections: 3,
+    })
+    .await
+    .unwrap()
+}
+
+async fn withdraw(env: &Env, other: &Cloud, what: Withdrawal, port: u16) {
+    match what {
+        Withdrawal::Right => {
+            let grant = ComponentGrant {
+                scope: SCOPE,
+                plugin: NOTES,
+                capability: "acloud:platform/servers",
+                resource: None,
+            };
+            other
+                .plugins
+                .revoke_component_capability(&grant, None)
+                .await
+                .unwrap();
+        }
+        Withdrawal::Entry => env
+            .capabilities
+            .remove_server((MAIN, NOTES), (OWN, i32::from(port)), env.ada)
+            .await
+            .unwrap(),
+        Withdrawal::App => other
+            .plugins
+            .set_component_desired_enabled(NOTES, false, None)
+            .await
+            .unwrap(),
+    }
+}
+
+async fn ready(web: &Web) -> (Env, tempfile::TempDir) {
+    let env = Env::with_outbound(inside(web)).await;
+    approve(&env, &entry(web, OWN, true)).await;
+    (env, tempfile::tempdir().unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_the_right_an_entered_server_is_not_reached() {
+    let web = Web::start().await;
+    let (env, dir) = ready(&web).await;
+    let other = elsewhere(&env, &dir).await;
+    let before = get(&env, &web.url(OWN, "/"), &[]).await;
+
+    withdraw(&env, &other, Withdrawal::Right, web.port).await;
+    let after = get(&env, &web.url(OWN, "/"), &[]).await;
+
+    assert_eq!(
+        [before.as_str(), after.as_str()],
+        ["ok:200|hello", "err:denied:"]
+    );
+    assert_eq!(web.seen().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn withdrawing_ends_an_answer_that_is_still_arriving() {
+    for what in [Withdrawal::Right, Withdrawal::Entry, Withdrawal::App] {
+        let web = Web::start().await;
+        let (env, dir) = ready(&web).await;
+        let other = elsewhere(&env, &dir).await;
+        let url = web.url(OWN, "/drip");
+        let started = Instant::now();
+
+        let (line, ()) = tokio::join!(get(&env, &url, &[]), async {
+            while web.seen().is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            withdraw(&env, &other, what, web.port).await;
+        });
+
+        assert_eq!(line, "err:denied:", "{what:?}");
+        assert!(started.elapsed() < PROMPT, "{what:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn withdrawing_closes_the_connection_that_was_kept() {
+    let web = Web::start().await;
+    let (env, dir) = ready(&web).await;
+    let other = elsewhere(&env, &dir).await;
+    let line = get(&env, &web.url(OWN, "/stay"), &[]).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let kept = web.dropped();
+
+    withdraw(&env, &other, Withdrawal::Right, web.port).await;
+    let started = Instant::now();
+    while web.dropped() == 0 && started.elapsed() < PROMPT {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    assert_eq!(line, "ok:200|hello");
+    assert_eq!([kept, web.dropped()], [0, 1]);
+}

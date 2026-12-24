@@ -4,6 +4,7 @@ import { Button, IconButton } from '@/ui/Button'
 import { useAppBar, type AppPrimary } from '@/ui/hooks/appBar'
 import { useContributedNewEntries } from '@/ui/hooks/newEntries'
 import { Menu, type MenuEntry } from '@/ui/Menu'
+import { RoundAction } from '@/ui/RoundAction'
 import { SplitAction } from '@/ui/SplitAction'
 
 type Creating = { primary: AppPrimary | null; entries: MenuEntry[] }
@@ -14,20 +15,38 @@ function useCreating(): Creating {
   return { primary, entries: contributed.filter((entry) => entry.kind !== 'separator') }
 }
 
-export function CreateMenu({ compact = false }: { compact?: boolean }) {
+const allOf = ({ primary, entries }: Creating): MenuEntry[] => (primary ? [{ id: 'primary', label: primary.label, icon: primary.icon, disabled: primary.disabled, onSelect: primary.run }, ...entries] : entries)
+
+export function CreateMenu() {
   const t = useT()
-  const { primary, entries } = useCreating()
-  const all: MenuEntry[] = primary ? [{ id: 'primary', label: primary.label, icon: primary.icon, disabled: primary.disabled, onSelect: primary.run }, ...entries] : entries
+  const all = allOf(useCreating())
   if (all.length === 0) return null
-  const trigger = compact ? (
-    <IconButton icon={PlusIcon} label={t('shell.new')} />
-  ) : (
-    <Button variant="filled" icon={PlusIcon}>
-      {t('shell.new')}
-    </Button>
+  return (
+    <Menu
+      align="end"
+      entries={all}
+      trigger={
+        <Button variant="filled" icon={PlusIcon}>
+          {t('shell.new')}
+        </Button>
+      }
+    />
   )
-  return <Menu align="end" entries={all} trigger={trigger} />
 }
+
+const CORNER = 'absolute right-4 bottom-4 z-10'
+
+export function RoundCreate() {
+  const t = useT()
+  const creating = useCreating()
+  const { primary, entries } = creating
+  const all = allOf(creating)
+  if (all.length === 0) return null
+  if (primary && entries.length === 0) return <RoundAction icon={primary.icon} label={primary.label} disabled={primary.disabled} onClick={primary.run} className={CORNER} />
+  return <Menu align="end" entries={all} trigger={<RoundAction icon={PlusIcon} label={t('shell.new')} className={CORNER} />} />
+}
+
+export const useHasCreate = (): boolean => allOf(useCreating()).length > 0
 
 function StripCreate({ primary, entries }: Creating) {
   const t = useT()

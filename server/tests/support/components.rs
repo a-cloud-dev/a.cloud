@@ -19,6 +19,7 @@ pub(crate) enum Fixture {
     Keeper,
     Relay,
     Served,
+    Hooked,
 }
 
 impl Fixture {
@@ -39,6 +40,7 @@ impl Fixture {
             Self::Keeper => ("keeper", "keeper"),
             Self::Relay => ("relay", "relay"),
             Self::Served => ("served", "served"),
+            Self::Hooked => ("hooked", "hooked"),
         }
     }
 }

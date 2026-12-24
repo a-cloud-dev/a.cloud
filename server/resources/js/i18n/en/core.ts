@@ -1,4 +1,7 @@
 export const enCore = {
+  'plugin.preparing.title': 'Getting ready',
+  'plugin.preparing.unnamed': 'The app',
+  'plugin.preparing.body': '{name} opens by itself in a moment.',
   'plugin.failed.title': 'This app page stopped',
   'plugin.failed.body': '{name} did something that is not allowed, stopped answering or could not be loaded.',
   'plugin.file.actions': 'File actions',
@@ -43,6 +46,7 @@ export const enCore = {
   'plugin.upload.refused': 'Not a file that belongs here',
   'plugin.table.selectAll': 'Select all rows',
   'plugin.table.select': 'Select {name}',
+  'plugin.table.actions': 'Actions',
   'plugin.table.range': '{from}–{to} of {total}',
   'plugin.table.previous': 'Previous page',
   'plugin.table.next': 'Next page',
@@ -270,6 +274,7 @@ export const enCore = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: less',
   'ribbon.increase': '{label}: more',
+  'shell.search.everywhereFor': 'Search everywhere for “{q}”',
   'shell.search.everywhere': 'Search everywhere',
   'shell.side': 'Side bar',
   'app.settingsOf': '{app} settings',

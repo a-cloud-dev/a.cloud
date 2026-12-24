@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react'
+import { LINES_TOUCH } from './lineField'
 import { cn } from './shadcn/utils'
 
 export type Gap = 0 | 1 | 2 | 3 | 4 | 6
 
 const GAP: Record<Gap, string> = { 0: 'gap-0', 1: 'gap-1', 2: 'gap-2', 3: 'gap-3', 4: 'gap-4', 6: 'gap-6' }
+
+export const formClass = cn('flex w-full max-w-xl flex-col items-start gap-3', LINES_TOUCH)
 
 const COLUMN_EDGE = '[&>[data-edge=text]]:-ml-3 [&>[data-edge=compact]]:-ml-2 [&>[data-edge=icon]]:-ml-[7px] [&>[data-edge=small-icon]]:-ml-1.5'
 const LINE_EDGE = '[&>[data-edge=text]:first-child]:-ml-3 [&>[data-edge=compact]:first-child]:-ml-2 [&>[data-edge=icon]:first-child]:-ml-[7px] [&>[data-edge=small-icon]:first-child]:-ml-1.5'
@@ -31,7 +34,7 @@ export function Stack({ children, gap = 2, columns, aside }: StackProps) {
     )
   }
   return (
-    <div data-slot="stack" className={cn('flex w-full min-w-0 flex-col items-stretch [&>button]:self-start', COLUMN_EDGE, GAP[gap])}>
+    <div data-slot="stack" className={cn('flex w-full min-w-0 flex-col items-stretch [&>button]:self-start', COLUMN_EDGE, GAP[gap], LINES_TOUCH)}>
       {children}
     </div>
   )

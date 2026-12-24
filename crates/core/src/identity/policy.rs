@@ -75,10 +75,9 @@ impl TwoFactorPolicy {
 impl Policy {
     pub async fn two_factor(&self) -> Result<TwoFactorPolicy> {
         let stored = self.settings.get(POLICY_KEY).await?;
-        Ok(stored
-            .as_deref()
-            .and_then(TwoFactorPolicy::parse)
-            .unwrap_or(TwoFactorPolicy::Optional))
+        Ok(stored.map_or(TwoFactorPolicy::Optional, |text| {
+            TwoFactorPolicy::parse(&text).unwrap_or(TwoFactorPolicy::All)
+        }))
     }
 
     pub async fn set_two_factor(&self, policy: TwoFactorPolicy) -> Result<()> {
@@ -104,7 +103,7 @@ impl Policy {
         Ok(sqlx::query_scalar(
             "SELECT COALESCE(NOT (EXISTS (SELECT FROM user_security WHERE user_id = $1 AND totp_confirmed_at IS NOT NULL)
                                 OR EXISTS (SELECT FROM passkeys WHERE user_id = $1))
-                    AND ((SELECT value FROM settings WHERE key = $2) = 'all'
+                    AND (COALESCE((SELECT value FROM settings WHERE key = $2) NOT IN ('off', 'optional', 'admins'), FALSE)
                          OR ((SELECT value FROM settings WHERE key = $2) = 'admins'
                              AND (SELECT is_admin FROM users WHERE id = $1))), FALSE)",
         )
@@ -119,7 +118,7 @@ pub(crate) async fn second_factor_applies(db: &PgPool, user_id: i64) -> Result<b
     Ok(sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM user_security WHERE user_id = $1 AND totp_confirmed_at IS NOT NULL)
              OR EXISTS (SELECT FROM passkeys WHERE user_id = $1)
-             OR COALESCE((SELECT value FROM settings WHERE key = $2) = 'all', FALSE)
+             OR COALESCE((SELECT value FROM settings WHERE key = $2) NOT IN ('off', 'optional', 'admins'), FALSE)
              OR COALESCE((SELECT value FROM settings WHERE key = $2) = 'admins'
                  AND (SELECT is_admin FROM users WHERE id = $1), FALSE)",
     )

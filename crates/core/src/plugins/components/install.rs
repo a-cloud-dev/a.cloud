@@ -3,7 +3,9 @@ use sqlx::PgConnection;
 use super::super::Plugins;
 use super::super::artwork::replace_app_artwork;
 use super::super::model::PluginArtwork;
-use super::activation::{Activation, ComponentPlan, Cutover, Switch, apply, lock_expected};
+use super::activation::{
+    Activation, ComponentPlan, Cutover, Switch, apply, lock_expected, require_still_admin,
+};
 use super::approvals::approve_on;
 use super::artifacts::{ComponentStaging, set_desired_on, stage_on};
 use super::check_scope;
@@ -155,6 +157,7 @@ impl Plugins {
         let actor = install.staging.actor;
         let mut tx = crate::transactions::begin(&self.db).await?;
         let state = lock_expected(&mut tx, install.scope, install.expected_revision).await?;
+        require_still_admin(&mut tx, actor).await?;
         let is_on = stays_on(&mut tx, install).await?;
         admit(&mut tx, &install.staging).await?;
         set_desired_on(&mut tx, install.staging.artifact.plugin_id, is_on, actor).await?;

@@ -112,17 +112,13 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     let manifest = json!({"capabilities": {
         "scopes": KNOWN_CAPABILITIES.iter().chain(&["vendor:unheard"]).collect::<Vec<_>>(),
         "http": ["api.example.test"],
-    }, "serves": [{"path": "/app"}]});
+    }, "signing": {"ticket_key": {}}, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
         world
             .plugins
-            .grant_component_capability(
-                &grant(capability, (capability == "serve").then_some("/app")),
-                &app.digest,
-                None,
-            )
+            .grant_component_capability(&grant(capability, named(capability)), &app.digest, None)
             .await?;
     }
     let unknown = world
@@ -144,4 +140,12 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     assert!(!allowed(&world, 1, "vendor:unheard", None).await?);
     assert!(allowed(&world, 1, "acloud:platform/config", None).await?);
     Ok(())
+}
+
+fn named(capability: &str) -> Option<&'static str> {
+    match capability {
+        "serve" => Some("/app"),
+        "signing" => Some("ticket_key"),
+        _ => None,
+    }
 }

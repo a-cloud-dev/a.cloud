@@ -75,9 +75,17 @@ mod search;
 #[cfg(test)]
 mod secrets;
 #[cfg(test)]
+mod server_entries;
+#[cfg(test)]
+mod servers;
+#[cfg(test)]
 mod services;
 #[cfg(test)]
 mod shared;
+#[cfg(test)]
+mod signing;
+#[cfg(test)]
+mod staging;
 #[cfg(test)]
 mod steps;
 #[cfg(test)]
@@ -94,5 +102,7 @@ mod walls;
 mod watch;
 #[cfg(test)]
 mod web;
+#[cfg(test)]
+mod withdrawal;
 #[cfg(test)]
 mod work;

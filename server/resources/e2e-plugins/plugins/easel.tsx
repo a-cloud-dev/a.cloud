@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, definePlugin, DockWindow, Page, Surface, Text, useShared, useSurface } from '@a-cloud/ui'
+import { Button, definePlugin, DockWindow, FileBar, Page, Surface, Text, useShared, useSurface, useVisit } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -72,4 +72,43 @@ function Tea() {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Timer }, windows: Tea })
+type Written = { dirty: boolean; canUndo: boolean; canRedo: boolean; words: number }
+
+const UNTOUCHED: Written = { dirty: false, canUndo: false, canRedo: false, words: 0 }
+
+function Letter({ quiet }: { quiet: boolean }) {
+  const editor = useSurface()
+  const visit = useVisit()
+  const [name, setName] = useState('Letter to Lea.docx')
+  const [ruler, setRuler] = useState(false)
+  const [state, setState] = useState(UNTOUCHED)
+  const act = (id: string) => (id === 'ruler' ? setRuler(!ruler) : editor.send('run', id))
+  return (
+    <Page title={name}>
+      <FileBar
+        title={name}
+        icon="document"
+        back={{ label: 'All drawings' }}
+        status={state.dirty ? { text: 'Saving', icon: 'refresh' } : { text: 'Saved', icon: 'accept' }}
+        start={[
+          { id: 'undo', label: 'Undo', icon: 'undo', keys: 'mod+z', disabled: !state.canUndo },
+          { id: 'redo', label: 'Redo', icon: 'redo', keys: 'mod+shift+z', disabled: !state.canRedo },
+        ]}
+        end={[
+          { id: 'print', label: 'Print', icon: 'print', keys: 'mod+p' },
+          { id: 'comments', label: 'Comments', icon: 'comment', count: state.words },
+          { id: 'share', label: 'Share', icon: 'share', main: true },
+          { id: 'more', label: 'More for this letter', icon: 'more', items: [{ id: 'ruler', label: 'Ruler', checked: ruler }, { id: 'clear', label: 'Clear the letter', icon: 'trash', danger: true, separator: true }] },
+        ]}
+        search={{ placeholder: 'Search in this letter and everywhere', commands: [{ id: 'date', label: 'Insert the date', icon: 'calendar' }] }}
+        onAction={act}
+        onSearch={(text) => editor.send('find', text)}
+        onRename={setName}
+        onBack={() => (state.dirty ? editor.send('saveAndLeave') : visit('get', '/'))}
+      />
+      <Surface name="letter" label="Letter" surface={editor} height="fill" autoFocus data={{ quiet }} onMessage={({ type, data }) => (type === 'state' ? setState({ ...UNTOUCHED, ...Object(data) }) : type === 'left' ? visit('get', '/') : undefined)} />
+    </Page>
+  )
+}
+
+definePlugin({ views: { Easel, Whole, Timer, Letter }, windows: Tea })

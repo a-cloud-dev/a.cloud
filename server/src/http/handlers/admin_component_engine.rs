@@ -280,8 +280,20 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(host.to_owned()),
             }),
         )
+        .chain(signing(manifest))
         .chain(served(manifest))
         .collect()
+}
+
+fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    let keys = manifest.get("signing").and_then(Value::as_object);
+    keys.into_iter()
+        .flatten()
+        .map(|(name, _)| ComponentRequestView {
+            supported: is_known_capability("signing"),
+            capability: "signing".to_owned(),
+            resource: Some(name.clone()),
+        })
 }
 
 fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {

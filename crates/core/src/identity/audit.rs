@@ -4,6 +4,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::Result;
 use crate::secret::unix_now;
+use crate::settings::MAX_DAYS;
 use crate::settings::Settings;
 
 const RETENTION_KEY: &str = "audit_retention_days";
@@ -108,16 +109,16 @@ impl Audit {
     }
 
     pub async fn retention_days(&self) -> Result<i64> {
-        Ok(self
-            .settings
-            .get(RETENTION_KEY)
-            .await?
-            .and_then(|value| value.parse().ok())
-            .unwrap_or(DEFAULT_RETENTION_DAYS))
+        let stored = self.settings.get(RETENTION_KEY).await?;
+        Ok(stored.map_or(DEFAULT_RETENTION_DAYS, |text| {
+            let days = text.parse().ok();
+            days.filter(|days| (0..=MAX_DAYS).contains(days))
+                .unwrap_or(0)
+        }))
     }
 
     pub async fn set_retention_days(&self, days: i64) -> Result<()> {
-        if !(0..=36_500).contains(&days) {
+        if !(0..=MAX_DAYS).contains(&days) {
             return Err(crate::Error::invalid(
                 "retentionDays",
                 "use 0 to keep everything, or 1 to 36500 days",
