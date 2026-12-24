@@ -72,6 +72,24 @@ test('the one search finds in the file and runs its commands', async ({ page }) 
   await expect(letter(page)).toBeFocused()
 })
 
+test('a search opened again at once keeps what is typed, also when the answers arrive', async ({ page }) => {
+  const faults: string[] = []
+  page.on('pageerror', (fault) => faults.push(fault.message))
+  await page.goto(LETTER)
+  await expect(letter(page)).toBeFocused()
+  await openSearch(page)
+  await page.keyboard.press('Escape')
+  await openSearch(page)
+  const answered = page.waitForResponse(/\/search\?q=date/)
+  await page.keyboard.type('date')
+  await answered
+  await page.waitForTimeout(1200)
+  await expect(page.getByRole('combobox')).toBeFocused()
+  await expect(page.getByRole('combobox')).toHaveValue('date')
+  await expect(letter(page)).toHaveText('')
+  expect(faults).toEqual([])
+})
+
 test('back waits until the work is saved, then the bar is that of a.cloud again', async ({ page }) => {
   await page.goto(LETTER)
   await letter(page).click()
