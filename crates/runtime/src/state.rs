@@ -28,6 +28,10 @@ pub(crate) struct Core {
     live_stores: AtomicUsize,
 }
 
+pub(crate) fn too_many_parts() -> Error {
+    Error::Unavailable("too many plugins with connections are running".into())
+}
+
 impl Core {
     pub(crate) fn new(
         limits: Limits,
@@ -67,15 +71,17 @@ impl Core {
     pub(crate) fn seat(self: &Arc<Self>, store: Arc<str>, room: Arc<Room>) -> Result<Seated> {
         let mut rooms = self.rooms();
         if rooms.len() >= self.limits.max_permanent_parts {
-            return Err(Error::Unavailable(
-                "too many plugins with connections are running".into(),
-            ));
+            return Err(too_many_parts());
         }
         rooms.insert(store.clone(), room);
         Ok(Seated {
             core: self.clone(),
             store,
         })
+    }
+
+    pub(crate) fn has_free_seat(&self) -> bool {
+        self.rooms().len() < self.limits.max_permanent_parts
     }
 
     fn rooms(&self) -> MutexGuard<'_, HashMap<Arc<str>, Arc<Room>>> {

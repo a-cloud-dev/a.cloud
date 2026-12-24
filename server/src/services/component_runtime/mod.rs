@@ -2,6 +2,7 @@ use std::{future::Future, sync::Arc};
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::ChatServer;
+use acloud_core::health::Check;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
@@ -16,6 +17,7 @@ mod install;
 mod page;
 mod page_files;
 mod page_wire;
+mod parts;
 mod platform;
 mod tools;
 mod wire;
@@ -88,6 +90,19 @@ impl ComponentRuntime {
         }
     }
 
+    pub(crate) async fn keep_parts(&self, app: &Application) {
+        if let State::Running(engine) = &*self.0.lock().await {
+            engine.parts.keep(engine, app);
+        }
+    }
+
+    pub(crate) async fn parts_check(&self) -> Option<Check> {
+        match &*self.0.lock().await {
+            State::Running(engine) => engine.parts.check(),
+            _ => None,
+        }
+    }
+
     pub(crate) async fn stop(&self) -> laravel::Result<()> {
         let mut result = {
             let _drained = self.1.write().await;
@@ -124,7 +139,10 @@ impl ComponentRuntime {
         serve_and_drain: impl Future<Output = laravel::Result<T>>,
     ) -> laravel::Result<T> {
         let outcome = match self.boot_and_start(app).await {
-            Ok(()) => serve_and_drain.await,
+            Ok(()) => {
+                self.keep_parts(app).await;
+                serve_and_drain.await
+            }
             Err(error) => Err(error),
         };
         match (outcome, self.stop().await) {

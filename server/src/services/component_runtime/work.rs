@@ -87,7 +87,7 @@ fn outcome(results: &[Val]) -> Result<Option<Val>, String> {
     }
 }
 
-async fn contained<T>(work: impl Future<Output = T>) -> Result<T, String> {
+pub(super) async fn contained<T>(work: impl Future<Output = T>) -> Result<T, String> {
     AssertUnwindSafe(work)
         .catch_unwind()
         .await
@@ -138,7 +138,7 @@ impl Engine {
             .map_err(|error| error.to_string())
     }
 
-    async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
+    pub(super) async fn current_lease(&self) -> Result<Lease, RuntimeFailure> {
         let active = self.active_number().await?;
         match self.leased(active) {
             Some(lease) => Ok(lease),

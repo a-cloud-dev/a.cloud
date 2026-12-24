@@ -88,3 +88,13 @@ async fn an_address_that_is_not_allowed_reaches_nothing() {
     house.service.review().await.unwrap();
     assert!(known.is_closed_within(SOON).await);
 }
+
+#[tokio::test]
+async fn a_step_the_server_loses_is_answered_too() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+
+    assert_eq!(client.ask("step lost").await, "refused this step failed");
+
+    assert_eq!(client.ask("step upper on").await, "step ON");
+}

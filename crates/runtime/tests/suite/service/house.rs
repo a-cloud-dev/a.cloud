@@ -49,6 +49,7 @@ impl ServiceHost for TestHost {
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 Ok(input)
             }
+            "lost" => panic!("the step is lost"),
             _ => Err(format!("no step is called {name}")),
         }
     }
@@ -133,13 +134,29 @@ fn port(name: &str, is_secure: bool) -> ServicePort {
     }
 }
 
+fn spec(
+    limits: ServiceLimits,
+    host: &Arc<TestHost>,
+    certificate: &Arc<TestCertificate>,
+) -> ServiceSpec {
+    ServiceSpec {
+        ports: vec![port("plain", false), port("closed", true)],
+        limits,
+        host: host.clone(),
+        certificates: certificate.clone(),
+    }
+}
+
 impl House {
     pub async fn open(limits: ServiceLimits) -> Self {
         Self::of(guest::part(), limits).await
     }
 
     pub async fn of(part: &[u8], limits: ServiceLimits) -> Self {
-        let world = World::default().await;
+        Self::within(World::default().await, part, limits).await
+    }
+
+    pub async fn within(world: Arc<World>, part: &[u8], limits: ServiceLimits) -> Self {
         world.prepare("one", &[("shop", part)], &[]).await.unwrap();
         let certificate = Arc::new(TestCertificate::new());
         let host = Arc::new(TestHost {
@@ -147,12 +164,7 @@ impl House {
             is_closed_house: AtomicBool::new(false),
             sign_ins: Semaphore::new(100),
         });
-        let spec = ServiceSpec {
-            ports: vec![port("plain", false), port("closed", true)],
-            limits,
-            host: host.clone(),
-            certificates: certificate.clone(),
-        };
+        let spec = spec(limits, &host, &certificate);
         let service = world
             .runtime
             .start_service(&GenerationId::new("one"), &PluginId::new("shop"), spec)
@@ -178,6 +190,14 @@ impl House {
         self.world
             .runtime
             .replace_service(&self.service, &generation, &plugin, next)
+            .await
+    }
+
+    pub async fn one_more(&self) -> acloud_runtime::Result<Service> {
+        let spec = spec(ServiceLimits::default(), &self.host, &self.certificate);
+        self.world
+            .runtime
+            .start_service(&GenerationId::new("one"), &PluginId::new("shop"), spec)
             .await
     }
 

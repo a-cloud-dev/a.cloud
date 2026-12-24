@@ -10,7 +10,7 @@ use super::{
 use crate::state::Core;
 
 pub(crate) const CONNECTIONS: &str = "acloud:service/connections@1.0.0";
-pub(crate) const PART: &str = "acloud:service/part@1.0.0";
+pub const PART: &str = "acloud:service/part@1.0.0";
 pub const STEPS: &str = "acloud:service/steps@1.0.0";
 pub(crate) const RUN: &str = "run";
 

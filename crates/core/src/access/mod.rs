@@ -79,6 +79,10 @@ impl Access {
         Ok(fresh)
     }
 
+    pub async fn current(&self) -> Result<ZoneSnapshot> {
+        self.load_snapshot().await
+    }
+
     pub fn invalidate(&self) {
         if let Ok(mut guard) = self.cache.write() {
             *guard = None;

@@ -40,6 +40,13 @@ pub fn configure_with_component_runtime() -> ApplicationBuilder {
     })
 }
 
+pub async fn keep_plugin_parts(app: &Application) {
+    app.resolve::<crate::services::component_runtime::ComponentRuntime>()
+        .await
+        .keep_parts(app)
+        .await;
+}
+
 pub async fn stop_component_runtime(app: &Application) -> laravel::Result<()> {
     app.resolve::<crate::services::component_runtime::ComponentRuntime>()
         .await

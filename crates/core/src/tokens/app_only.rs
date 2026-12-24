@@ -35,6 +35,17 @@ impl Tokens {
         .await?)
     }
 
+    pub async fn withdrawn_app_tokens(&self, token_ids: &[i64]) -> Result<Vec<i64>> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM unnest($1::bigint[]) AS id WHERE NOT EXISTS (
+                 SELECT 1 FROM app_tokens t JOIN users u ON u.id = t.user_id
+                 WHERE t.id = id.id AND NOT u.is_disabled)",
+        )
+        .bind(token_ids)
+        .fetch_all(&self.db)
+        .await?)
+    }
+
     async fn claim_token(
         &self,
         login: &str,

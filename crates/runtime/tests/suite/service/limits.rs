@@ -1,9 +1,13 @@
 use std::time::Duration;
 
-use acloud_runtime::{ServiceLimits, ServiceState};
+use acloud_runtime::{Limits, Service, ServiceLimits, ServiceState};
 use tokio::io::AsyncWriteExt;
 
-use super::house::{Client, House, PATIENCE};
+use super::{
+    guest,
+    house::{Client, House, PATIENCE},
+};
+use crate::world::World;
 
 const KIB: usize = 1024;
 
@@ -210,4 +214,32 @@ async fn a_client_that_does_not_read_leaves_room_for_the_others() {
     assert_eq!(reader.take(2_000_000).await.len(), 2_000_000);
     let waiting = house.service.load().waiting_out;
     assert!(waiting > 0 && waiting <= 64 * KIB, "{waiting}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_part_too_many_says_why_it_waits_and_begins_when_another_ends() {
+    let world = World::new(Limits {
+        max_permanent_parts: 1,
+        ..Limits::default()
+    })
+    .await;
+    let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+
+    let late = house.one_more().await.unwrap();
+
+    let reason = "too many plugins with connections are running";
+    let waits = |state: &ServiceState| matches!(state, ServiceState::Pausing { reason: said, .. } if said.contains(reason));
+    settled(&late, waits).await;
+    assert_eq!(house.enter().await.ask("echo same").await, "same");
+    house.service.stop().await;
+    settled(&late, |state| *state == ServiceState::Running).await;
+}
+
+async fn settled(service: &Service, what: impl Fn(&ServiceState) -> bool) {
+    let found = async {
+        while !what(&service.state()) {
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, found).await.unwrap();
 }

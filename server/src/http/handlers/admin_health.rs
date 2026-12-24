@@ -7,6 +7,7 @@ use laravel::prelude::*;
 
 use crate::config::{CallsConfig, CloudConfig};
 use crate::http::Result;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::health as probes;
 
 fn view(check: &Check) -> HealthCheckView {
@@ -28,10 +29,11 @@ fn view(check: &Check) -> HealthCheckView {
     }
 }
 
-pub async fn show(
+pub(crate) async fn show(
     cloud: Inject<Cloud>,
     cloud_config: Section<CloudConfig>,
     calls: Section<CallsConfig>,
+    runtime: Inject<ComponentRuntime>,
 ) -> Result<Page> {
     let mut found = health::checks(&cloud, &cloud_config.data_dir).await;
     found.push(binary("renderer", acloud_render::child_program()));
@@ -39,6 +41,7 @@ pub async fn show(
     if let Some(livekit) = calls.livekit() {
         found.push(probes::reachable("livekit", livekit.url).await);
     }
+    found.extend(runtime.parts_check().await);
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 

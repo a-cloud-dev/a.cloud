@@ -1,11 +1,25 @@
 use std::collections::HashMap;
 
+#[cfg(not(feature = "scanner"))]
 wit_bindgen::generate!({
     path: ["../../../../crates/runtime/wit", "wit-service"],
     world: "vendor:scanners/part@1.0.0",
     generate_all,
 });
 
+#[cfg(feature = "scanner")]
+wit_bindgen::generate!({
+    path: [
+        "../../../../crates/platform/wit",
+        "../../../../crates/runtime/wit",
+        "wit-scanner",
+    ],
+    world: "vendor:scanner/app@1.0.0",
+    generate_all,
+});
+
+#[cfg(feature = "scanner")]
+use self::acloud::platform::{identity, sql};
 use self::acloud::service::connections::{self as server, Event};
 
 const MIB: usize = 1024 * 1024;
@@ -31,6 +45,52 @@ impl exports::acloud::service::part::Guest for Part {
             }
         }
     }
+}
+
+#[cfg(feature = "scanner")]
+impl exports::acloud::service::steps::Guest for Part {
+    fn run(name: String, input: Vec<u8>) -> Result<Vec<u8>, String> {
+        let title = String::from_utf8_lossy(&input).into_owned();
+        match name.as_str() {
+            "who" => identity::current()
+                .map(|actor| format!("{:?} {}", actor.kind, actor.display_name))
+                .map_err(|error| format!("{error:?}")),
+            "add" => store(title),
+            "list" => listed(),
+            "fail" => Err("told to fail".to_owned()),
+            "loop" => loop {
+                std::hint::black_box(&title);
+            },
+            _ => Err(format!("no step is called {name}")),
+        }
+        .map(String::into_bytes)
+    }
+}
+
+#[cfg(feature = "scanner")]
+fn store(title: String) -> Result<String, String> {
+    sql::execute(include_str!("../sql/add.sql"), &[sql::Value::Text(title)])
+        .map(|_| "kept".to_owned())
+        .map_err(|error| format!("{error:?}"))
+}
+
+#[cfg(feature = "scanner")]
+fn listed() -> Result<String, String> {
+    let found = sql::query(include_str!("../sql/list.sql"), &[]);
+    let rows = found.map_err(|error| format!("{error:?}"))?.rows;
+    let titles: Vec<&str> = rows
+        .iter()
+        .filter_map(|row| match row.first() {
+            Some(sql::Value::Text(title)) => Some(title.as_str()),
+            _ => None,
+        })
+        .collect();
+    Ok(titles.join(","))
+}
+
+#[cfg(not(feature = "scanner"))]
+fn listed() -> Result<String, String> {
+    Err("no database".to_owned())
 }
 
 fn say(connection: u64, text: &str) {
@@ -168,6 +228,7 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             }
         }
         "die" => panic!("told to die"),
+        "reach" => say(connection, &format!("{:?}", listed())),
         "bye" => server::close(connection),
         _ => say(connection, "what?"),
     }

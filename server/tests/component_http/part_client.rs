@@ -1,0 +1,209 @@
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use acloud_mail::tls::opportunistic_connector;
+use laravel::Application;
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::net::TcpStream;
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::World;
+
+pub const SCANNER: &str = "scanner";
+pub const PATIENCE: Duration = Duration::from_secs(20);
+pub const WITHDRAWN: Duration = Duration::from_secs(3);
+pub const FIRST: &str = "127.0.0.1";
+pub const SECOND: &str = "::1";
+const LOOK: Duration = Duration::from_millis(50);
+const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
+
+trait Wire: AsyncRead + AsyncWrite + Send + Unpin {}
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> Wire for T {}
+
+pub struct Client(BufReader<Box<dyn Wire>>);
+
+impl Client {
+    pub async fn plain(host: &str, port: u16) -> Option<Self> {
+        let stream = TcpStream::connect((host, port)).await.ok()?;
+        Self::greeted(Box::new(stream)).await
+    }
+
+    pub async fn secure(host: &str, port: u16) -> Option<Self> {
+        let stream = TcpStream::connect((host, port)).await.ok()?;
+        let name = "localhost".try_into().expect("a name");
+        let connector = opportunistic_connector().expect("connector");
+        Self::greeted(Box::new(connector.connect(name, stream).await.ok()?)).await
+    }
+
+    async fn greeted(wire: Box<dyn Wire>) -> Option<Self> {
+        let mut client = Self(BufReader::new(wire));
+        let hello = client.hear().await?;
+        assert!(hello.starts_with("hello "), "{hello}");
+        Some(client)
+    }
+
+    pub async fn say(&mut self, line: &str) {
+        let line = format!("{line}\n");
+        self.0.write_all(line.as_bytes()).await.expect("write");
+        self.0.flush().await.expect("flush");
+    }
+
+    pub async fn hear(&mut self) -> Option<String> {
+        let mut line = String::new();
+        let read = tokio::time::timeout(PATIENCE, self.0.read_line(&mut line))
+            .await
+            .expect("an answer in time");
+        matches!(read, Ok(length) if length > 0).then(|| line.trim_end().to_owned())
+    }
+
+    pub async fn ask(&mut self, line: &str) -> String {
+        self.say(line).await;
+        self.hear().await.expect("an open connection")
+    }
+
+    pub async fn is_closed_within(&mut self, patience: Duration) -> bool {
+        tokio::time::timeout(patience, self.hear())
+            .await
+            .is_ok_and(|heard| heard.is_none())
+    }
+}
+
+pub struct Site {
+    pub world: World,
+    pub shelf: Shelf,
+    pub port: u16,
+    pub encryption: &'static str,
+    files: TempDir,
+}
+
+pub fn free_port() -> u16 {
+    let taken = TcpListener::bind((FIRST, 0)).expect("bind");
+    taken.local_addr().expect("address").port()
+}
+
+pub fn section(port: u16, encryption: &str) -> &'static str {
+    format!("[[ports]]\nname = \"talk\"\nport = {port}\nencryption = \"{encryption}\"\n").leak()
+}
+
+fn certified(files: &TempDir) -> [PathBuf; 2] {
+    let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).expect("made");
+    let paths = ["cert.pem", "key.pem"].map(|name| files.path().join(name));
+    std::fs::write(&paths[0], made.cert.pem()).expect("certificate");
+    std::fs::write(&paths[1], made.signing_key.serialize_pem()).expect("key");
+    paths
+}
+
+impl Site {
+    pub async fn open(encryption: &'static str) -> Self {
+        Self::hosted(encryption, true).await
+    }
+
+    pub async fn hosted(encryption: &'static str, has_certificate: bool) -> Self {
+        let files = TempDir::new().expect("folder");
+        let paths = certified(&files);
+        let mut envs = vec![("PLUGIN_PORTS_HOST", FIRST)];
+        if has_certificate {
+            envs.push(("PLUGIN_TLS_CERT", paths[0].to_str().expect("path")));
+            envs.push(("PLUGIN_TLS_KEY", paths[1].to_str().expect("path")));
+        }
+        let site = Self {
+            world: World::configured(&envs).await,
+            shelf: Shelf::open().await,
+            port: free_port(),
+            encryption,
+            files,
+        };
+        site.shelf
+            .publish(&[site.release("1.0.0", Fixture::Scanner)]);
+        site.world.subscribe(&site.shelf).await;
+        site.world.take_offer(SCANNER).await;
+        app::testing::keep_plugin_parts(&site.world.app).await;
+        site
+    }
+
+    pub fn release(&self, version: &'static str, fixture: Fixture) -> Release {
+        let mut made = release(SCANNER, version, fixture);
+        made.scopes = r#""acloud:platform/sql", "acloud:platform/identity""#;
+        made.sections = section(self.port, self.encryption);
+        made.assets
+            .push(("migrations/0001_notes.sql", SCHEMA.to_vec()));
+        made
+    }
+
+    pub async fn second_node(&self) -> Application {
+        let paths = ["cert.pem", "key.pem"].map(|name| self.files.path().join(name));
+        let envs = [
+            ("PLUGIN_PORTS_HOST", SECOND),
+            ("PLUGIN_TLS_CERT", paths[0].to_str().expect("path")),
+            ("PLUGIN_TLS_KEY", paths[1].to_str().expect("path")),
+        ];
+        let node = self.world.database.node(&envs).await;
+        app::testing::keep_plugin_parts(&node).await;
+        node
+    }
+
+    pub async fn connect(&self, host: &str) -> Client {
+        let opened = async {
+            loop {
+                let found = match self.encryption {
+                    "always" => Client::secure(host, self.port).await,
+                    _ => Client::plain(host, self.port).await,
+                };
+                if let Some(client) = found {
+                    return client;
+                }
+                tokio::time::sleep(LOOK).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, opened)
+            .await
+            .expect("the port opens")
+    }
+
+    pub async fn is_shut(&self, host: &str) -> bool {
+        TcpStream::connect((host, self.port)).await.is_err()
+    }
+
+    pub async fn send(&self, method: &str, path: &str, body: Value) {
+        let (status, body) = self.world.admin_send(method, path, body).await;
+        assert!(matches!(status, 200 | 302), "{status} {body}");
+    }
+
+    pub async fn switch(&self, is_on: bool) {
+        let path = format!("/admin/apps/{SCANNER}/enabled");
+        self.send("PUT", &path, json!({ "enabled": is_on })).await;
+    }
+
+    pub async fn health(&self) -> Value {
+        let checks = self
+            .world
+            .page("/admin/health", "admin/Health", "checks")
+            .await;
+        checks
+            .as_array()
+            .expect("checks")
+            .iter()
+            .find(|check| check["id"] == "connections")
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub async fn health_until(&self, status: &str) -> Value {
+        let found = async {
+            loop {
+                let check = self.health().await;
+                if check["status"] == status {
+                    return check;
+                }
+                tokio::time::sleep(LOOK).await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, found)
+            .await
+            .expect("the health page says so")
+    }
+}

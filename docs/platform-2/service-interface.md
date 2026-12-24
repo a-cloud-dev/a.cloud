@@ -1,6 +1,6 @@
 # A new field without a change to the core
 
-Status: the manifest part is built and marked **exists**. The permanently running part is being built in `crates/runtime/src/service`: the server holds the connections, the part gets only events.
+Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). Not built yet: the SDK for it, `tell` across nodes, other numbers for the limits, looking up DNS records and connections to other servers.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
@@ -95,9 +95,9 @@ mod scanners {
 
 **Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
 
-**Encryption.** The server does it with its own certificate; no plugin sees a private key. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
+**Encryption.** The server does it with its own certificate; no plugin sees a private key (`PLUGIN_TLS_CERT` and `PLUGIN_TLS_KEY`; a renewed file is read by itself). Without a certificate a port with `"always"` or `"later"` stays shut and the health page says so. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port asks again, and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port asks again, and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
 
 | Limit, per node | Value | What happens |
 | --- | --- | --- |
@@ -123,28 +123,28 @@ A connection has said who it is after `sign_in`, or when the plugin calls `ident
 - `let person = connection.sign_in(name, password).await?` accepts app passwords only, never an account password. The server counts failed attempts per name and address. The plugin gets a handle, not a token.
 - `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
 - When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
-- What remains: one part holds the connections of many people. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
+- What remains: one part holds the connections of many people, and an app password typed into a connection passes through the plugin. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
 
 ### Update, switching off, several nodes
 
 - **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. If the new part is not ready, the old one stays.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
-- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the page of the plugin says why. Ten minutes without a failure start the count again.
+- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Switching the app off and on starts it again. Ten minutes without a failure start the count again.
 
 ### How a second node hears of a switch
 
 Checked in the code on 2026-12-23. Today a node finds out about a new version when somebody calls: `Flight::lease` compares the active number before every call. A quiet part would never find out, so it needs a notice of its own.
 
-The way for it exists. Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of that lease will also announce each new revision inside the process, and that the lease is lost. The supervisor of the permanent parts listens to it and compares what runs with what should run.
+Every node already follows the channel `acloud_plugin_rights`, asks for the revision every 500 ms even without a notice, and trusts what it holds for 3 s at most (`fast-calls.md`). The keeper of the permanent parts looks at that revision in memory every 250 ms. When it changed, it compares what runs with what should run and asks about every open connection again (**exists**).
 
 | What the node hears | What it does |
 | --- | --- |
 | Another version is active | Loads it, starts the new part, closes the old one as in an update |
 | It cannot load the new version | Ends the old part, opens no port, shows the reason, tries again after 30 s like today |
 | Plugin off, port or right taken away, access of a person withdrawn, account disabled | Closes the connections concerned at once |
-| App password deleted | The same. Deleting one must raise the revision, which it does not today |
-| Lease lost | Accepts nothing new, refuses steps, closes signed-in connections; the others stay and hear `Missed` afterwards |
+| App password deleted, zone changed | The same |
+| Lease lost | Asks the database directly instead. If it does not answer for 3 s, every connection closes and the ports shut until it answers again |
 
 Two versions side by side:
 
@@ -152,7 +152,7 @@ Two versions side by side:
 - The tables change shortly **before** the switch is saved, because the migration runs first. In that moment the old version works on the new tables, on every node.
 - Both are true for every function of a plugin today and not new with the permanent part. Therefore the same rule holds: a migration must leave the version before it working. An update whose migration removes or tightens something the running version uses is refused (**exists**, `capabilities.md`).
 
-Test with two nodes on one database: a quiet connection on the second node, then a switch, a switched-off plugin, a deleted app password and a cut notification channel. Each must close it within 3 s, without a call.
+Tested with two nodes on one database and quiet connections on both: a switched-off and a removed app, a withdrawn port, a deleted app password, a disabled account and a closed zone each close them within 3 s, without a call (**exists**).
 
 ### Better than today
 

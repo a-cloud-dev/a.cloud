@@ -15,8 +15,10 @@ impl Room {
         let room = self.clone();
         tokio::spawn(async move {
             let _turn = room.running_sign_ins.clone().acquire_owned().await.ok();
-            let found = room.host.sign_in(&name, &password, guest.address).await;
-            let person = match found {
+            let host = room.host.clone();
+            let address = guest.address;
+            let asked = tokio::spawn(async move { host.sign_in(&name, &password, address).await });
+            let person = match asked.await.ok().flatten() {
                 Some(person) => room.welcome(line, person).await,
                 None => None,
             };

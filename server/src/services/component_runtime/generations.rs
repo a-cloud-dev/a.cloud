@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
@@ -6,7 +6,7 @@ use acloud_core::plugins::{
     Activation, ArtifactRef, ComponentError, Cutover, DEFAULT_COMPONENT_SCOPE, Generation, Graph,
     Rollback,
 };
-use acloud_runtime::{Artifact, Digest, Edge, GenerationId, GenerationSpec, PluginId};
+use acloud_runtime::{Artifact, Digest, Edge, GenerationId, GenerationSpec, PART, PluginId};
 use bytes::Bytes;
 use tokio::io::AsyncReadExt;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
@@ -43,6 +43,8 @@ pub(super) struct Serving {
     pub(super) id: GenerationId,
     pub(super) http_plugins: HashSet<String>,
     pub(super) page_plugins: HashSet<String>,
+    pub(super) permanent: HashSet<String>,
+    pub(super) digests: HashMap<String, String>,
     users: TaskTracker,
 }
 
@@ -104,9 +106,13 @@ impl Engine {
             + 1;
         let graph = self.intended(&switch).await?;
         let prepared = self.prepare(number, &graph, None).await?;
-        if let Err(error) = self.services.upgrade(&graph.order).await {
+        let ready = match self.services.upgrade(&graph.order).await {
+            Ok(()) => self.try_new_parts(&prepared).await,
+            Err(error) => Err(error.into()),
+        };
+        if let Err(error) = ready {
             self.retire(Arc::new(prepared));
-            return Err(error.into());
+            return Err(error);
         }
         let outcome = self.commit(&switch).await;
         match outcome {
@@ -226,11 +232,18 @@ impl Engine {
         };
         let http_plugins = exporting(HANDLER_INTERFACE);
         let page_plugins = exporting(PAGE_INTERFACE);
+        let permanent = exporting(PART);
         Ok(Serving {
             number,
             id,
             http_plugins,
             page_plugins,
+            permanent,
+            digests: graph
+                .order
+                .iter()
+                .map(|member| (member.plugin.clone(), member.digest.clone()))
+                .collect(),
             users: TaskTracker::new(),
         })
     }

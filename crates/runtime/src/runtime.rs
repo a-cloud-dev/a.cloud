@@ -25,7 +25,7 @@ use crate::{
     platform::PlatformProvider,
     pool::{Lease, Loaded, Pool, Probe},
     recording::Recording,
-    service::{PART, Replacement, Service, ServiceSpec},
+    service::{PART, Replacement, Service, ServiceLimits, ServiceSpec},
     shape::incompatible,
     state::Core,
     types::{Caller, Digest, GenerationId, PluginId},
@@ -284,6 +284,16 @@ impl Runtime {
     ) -> Result<()> {
         let loaded = self.part(generation, plugin)?;
         service.replace(loaded, next).await
+    }
+
+    pub async fn try_service(
+        &self,
+        generation: &GenerationId,
+        plugin: &PluginId,
+        limits: ServiceLimits,
+    ) -> Result<()> {
+        let loaded = self.part(generation, plugin)?;
+        Service::begins(self.core.clone(), loaded, limits).await
     }
 
     fn part(&self, generation: &GenerationId, plugin: &PluginId) -> Result<Arc<Loaded>> {

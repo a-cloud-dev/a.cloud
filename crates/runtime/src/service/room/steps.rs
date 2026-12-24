@@ -7,6 +7,7 @@ use crate::service::{
     limits::ServiceLimits,
 };
 
+const FAILED: &str = "this step failed";
 const NOBODY: &str = "nobody is signed in on this connection";
 
 impl Room {
@@ -24,7 +25,9 @@ impl Room {
         let room = self.clone();
         tokio::spawn(async move {
             let turn = room.running_steps.clone().acquire_owned().await.ok();
-            let answer = room.host.step(&name, input, by.as_ref()).await;
+            let host = room.host.clone();
+            let ran = tokio::spawn(async move { host.step(&name, input, by.as_ref()).await });
+            let answer = ran.await.unwrap_or_else(|_| Err(FAILED.to_owned()));
             let mut state = room.state();
             state.held_bytes = state.held_bytes.saturating_sub(bytes);
             state.events.push_back(Queued {

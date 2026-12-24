@@ -39,7 +39,7 @@ pub use platform::{
 };
 pub use runtime::{Budget, Call, Reply, Runtime, Stats};
 pub use service::{
-    Certificates, Guest, Person, Replacement, STEPS, Service, ServiceHost, ServiceLimits,
+    Certificates, Guest, PART, Person, Replacement, STEPS, Service, ServiceHost, ServiceLimits,
     ServiceLoad, ServicePort, ServiceSpec, ServiceState,
 };
 pub use shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature};

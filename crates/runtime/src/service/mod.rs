@@ -16,7 +16,7 @@ use std::{
 use async_trait::async_trait;
 use tokio::{net::TcpListener, sync::watch};
 use tokio_rustls::rustls::ServerConfig;
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use crate::{
     error::{Error, Result},
@@ -25,8 +25,8 @@ use crate::{
 };
 
 pub use limits::ServiceLimits;
-pub use link::STEPS;
-pub(crate) use link::{CONNECTIONS, PART, link};
+pub(crate) use link::{CONNECTIONS, link};
+pub use link::{PART, STEPS};
 use part::{Part, Rooms};
 pub(crate) use room::Room;
 pub use supervise::ServiceState;
@@ -56,6 +56,28 @@ pub trait ServiceHost: Send + Sync + 'static {
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person>;
 
     async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String>;
+}
+
+struct NoHost;
+
+#[async_trait]
+impl ServiceHost for NoHost {
+    async fn step(
+        &self,
+        _name: &str,
+        _input: Vec<u8>,
+        _by: Option<&Guest>,
+    ) -> std::result::Result<Vec<u8>, String> {
+        Err("this part is only being tried".to_owned())
+    }
+
+    async fn sign_in(&self, _name: &str, _password: &str, _address: IpAddr) -> Option<Person> {
+        None
+    }
+
+    async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String> {
+        Ok(guests.iter().map(|guest| guest.connection).collect())
+    }
 }
 
 pub trait Certificates: Send + Sync + 'static {
@@ -94,6 +116,7 @@ pub struct Service {
     addresses: Vec<SocketAddr>,
     parts: Mutex<Vec<Arc<Part>>>,
     doors: watch::Sender<Rooms>,
+    opened: TaskTracker,
     stop: CancellationToken,
 }
 
@@ -118,6 +141,7 @@ impl Service {
         let part = Part::start(core.clone(), loaded, spec.host, spec.limits);
         let doors = watch::Sender::new(part.rooms.clone());
         let stop = CancellationToken::new();
+        let opened = TaskTracker::new();
         for (listener, port) in listeners {
             let door = door::Door {
                 listener,
@@ -125,13 +149,14 @@ impl Service {
                 rooms: doors.subscribe(),
                 stop: stop.clone(),
             };
-            tokio::spawn(door.serve());
+            opened.spawn(door.serve());
         }
         Ok(Self {
             core,
             addresses,
             parts: Mutex::new(vec![part]),
             doors,
+            opened,
             stop,
         })
     }
@@ -179,9 +204,10 @@ impl Service {
     pub(crate) async fn replace(&self, loaded: Arc<Loaded>, next: Replacement) -> Result<()> {
         let part = Part::start(self.core.clone(), loaded, next.host, next.limits);
         part.becomes_ready().await?;
-        self.doors.send_replace(part.rooms.clone());
-        let old: Vec<Arc<Part>> = self.parts().iter().cloned().collect();
-        self.parts().push(part);
+        let Some(old) = self.take_over(&part) else {
+            part.end().await;
+            return Err(Error::Cancelled);
+        };
         for part in &old {
             part.drain(next.grace).await;
         }
@@ -190,12 +216,39 @@ impl Service {
         Ok(())
     }
 
+    fn take_over(&self, part: &Arc<Part>) -> Option<Vec<Arc<Part>>> {
+        let mut parts = self.parts();
+        if self.stop.is_cancelled() {
+            return None;
+        }
+        let old = parts.clone();
+        parts.push(part.clone());
+        self.doors.send_replace(part.rooms.clone());
+        Some(old)
+    }
+
+    pub(crate) async fn begins(
+        core: Arc<Core>,
+        loaded: Arc<Loaded>,
+        limits: ServiceLimits,
+    ) -> Result<()> {
+        if !core.has_free_seat() {
+            return Err(crate::state::too_many_parts());
+        }
+        let part = Part::start(core, loaded, Arc::new(NoHost), limits);
+        let begun = part.becomes_ready().await;
+        part.end().await;
+        begun.map_err(|error| Error::Incompatible(error.to_string()))
+    }
+
     pub async fn stop(&self) {
         self.stop.cancel();
         let parts = std::mem::take(&mut *self.parts());
         for part in parts {
             part.end().await;
         }
+        self.opened.close();
+        self.opened.wait().await;
     }
 
     fn rooms(&self) -> Vec<Arc<Room>> {

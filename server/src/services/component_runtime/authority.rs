@@ -18,6 +18,10 @@ impl CoreAuthority {
             rights: cloud.plugins.rights(),
         }
     }
+
+    pub(super) fn revision(&self) -> Option<i64> {
+        self.rights.leased_revision()
+    }
 }
 
 #[async_trait]

@@ -11,6 +11,7 @@ use super::authority::CoreAuthority;
 use super::failure::RuntimeFailure;
 use super::generations::{Lease, Refusal, Serving};
 use super::page_wire::{self, PageVisit};
+use super::parts::Parts;
 use super::platform::Services;
 use super::wire::{self, HttpReply, HttpRequest};
 use crate::support::plugin_page::PageAnswer;
@@ -39,6 +40,7 @@ pub(super) struct Engine {
     pub(super) refusal: Mutex<Option<Refusal>>,
     pub(super) sequence: AtomicU64,
     pub(super) retiring: TaskTracker,
+    pub(super) parts: Parts,
     pub(super) running: tokio::sync::Mutex<std::collections::BTreeMap<String, i64>>,
 }
 
@@ -63,6 +65,7 @@ impl Engine {
             Runtime::start_with_platform(limits(), authority.clone(), audit.clone(), platform)
                 .await
                 .map_err(|error| laravel::Error::new(500, error))?;
+        let parts = Parts::new(&cloud).await?;
         Ok(Self {
             runtime: Arc::new(runtime),
             cloud,
@@ -75,6 +78,7 @@ impl Engine {
             refusal: Mutex::default(),
             sequence: AtomicU64::default(),
             retiring: TaskTracker::new(),
+            parts,
             running: tokio::sync::Mutex::default(),
         })
     }
@@ -167,6 +171,7 @@ impl Engine {
     }
 
     pub(super) async fn shutdown(self: Arc<Self>) -> Result<(), String> {
+        self.parts.end().await;
         self.retiring.close();
         self.retiring.wait().await;
         let engine = Arc::into_inner(self).ok_or("component engine is still in use")?;

@@ -53,6 +53,12 @@ impl Database {
         }
     }
 
+    pub async fn node(&self, envs: &[(&str, &str)]) -> Application {
+        let app = application(self.url.clone(), self.data.path(), envs);
+        app.boot().await.expect("boot");
+        app
+    }
+
     pub fn unreachable() -> Self {
         Self {
             url: "postgres://acloud@127.0.0.1:1/absent".to_owned(),

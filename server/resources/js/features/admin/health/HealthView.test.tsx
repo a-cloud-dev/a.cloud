@@ -18,4 +18,13 @@ describe('the health page', () => {
     expect(html).toContain('2 checks need attention')
     expect(html.match(/How to fix/g)).toHaveLength(2)
   })
+
+  it('says in plain words which app cannot be reached and why', () => {
+    const reason = 'scanner: too many plugins with connections are running'
+    const down: HealthCheckView = { id: 'connections', status: 'error', facts: [{ key: 'apps', value: '33' }, { key: 'error', value: reason }] }
+    const html = renderToStaticMarkup(<HealthView checks={[down]} />)
+    expect(html).toContain('Connections to apps')
+    expect(html).toContain(reason)
+    expect(html).toContain('Switch the app off and on again')
+  })
 })
