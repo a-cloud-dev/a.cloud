@@ -1,6 +1,7 @@
 mod address;
 mod idle;
 mod listener;
+mod served;
 
 use acloud_core::Cloud;
 use axum::Router;
@@ -67,7 +68,8 @@ pub fn router_beside(app: &Application, cloud: &Cloud, chat: &acloud_matrix::Mat
     let cluster = app.config().section::<ClusterConfig>();
     let mut combined = Router::new();
     if cluster.has_any_role(&["dav", "files"]) {
-        combined = combined.merge(acloud_dav::router(cloud.clone()));
+        let discovery = served::Served::new(app, cloud);
+        combined = combined.merge(acloud_dav::router_with(cloud.clone(), discovery));
     }
     if cluster.has_any_role(&["mcp", "ai"]) {
         combined = combined.merge(agent_routes(app, cloud, &app_url));
@@ -75,8 +77,12 @@ pub fn router_beside(app: &Application, cloud: &Cloud, chat: &acloud_matrix::Mat
     if cluster.has_any_role(&["chat", "matrix"]) {
         combined = combined.merge(acloud_matrix::router_beside(chat, matrix));
     }
+    let mut combined = combined.fallback_service(app.clone().into_router());
+    if cluster.has_any_role(&["dav", "files"]) {
+        let doors = served::Served::new(app, cloud);
+        combined = combined.layer(from_fn_with_state(doors, served::answer));
+    }
     combined
-        .fallback_service(app.clone().into_router())
         .layer(from_fn_with_state(proxies, address::stamp_client_address))
         .layer(axum::middleware::from_fn(fill_host_header))
 }

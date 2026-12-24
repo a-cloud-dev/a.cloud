@@ -298,6 +298,7 @@ dependencies = [
  "hex",
  "image",
  "jsonschema",
+ "percent-encoding",
  "quick-xml",
  "reqwest",
  "serde",

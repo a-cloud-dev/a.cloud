@@ -62,6 +62,15 @@ pub(crate) enum Known {
     ScheduleDefaultCalendarUrl,
 }
 
+impl Known {
+    pub(crate) fn identity(self) -> Option<(&'static str, &'static str)> {
+        TABLE
+            .iter()
+            .find(|entry| entry.known == self)
+            .map(|entry| (entry.ns, entry.local))
+    }
+}
+
 pub(crate) struct Entry {
     pub(crate) known: Known,
     pub(crate) ns: &'static str,

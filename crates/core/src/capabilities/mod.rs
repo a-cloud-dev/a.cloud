@@ -16,6 +16,7 @@ mod live;
 mod log;
 mod mail;
 mod notices;
+mod reservations;
 mod rights_changes;
 mod secret_admin;
 mod secrets;
@@ -24,6 +25,7 @@ mod servers;
 mod settings;
 mod signing;
 pub mod sql;
+mod staged;
 mod transaction;
 mod uploads;
 mod work;
@@ -32,7 +34,7 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomGuard,
     RoomRight, RoomRights, Watcher,
 };
-pub use blobs::{BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob};
+pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
@@ -75,6 +77,7 @@ pub use secret_admin::NewSecret;
 pub use secrets::Secret;
 pub use servers::ApprovedServer;
 pub use settings::{SettingValue, declared_settings};
+pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
 pub use work::{Alarm, Claim, Delivery, NewJob, Work};
@@ -125,6 +128,7 @@ pub struct Invocation {
 #[derive(Clone)]
 pub struct Capabilities {
     db: PgPool,
+    reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     mail: Option<crate::mail::Mail>,
     chat: Option<chat::ChatPort>,
@@ -141,6 +145,7 @@ impl Capabilities {
         let dav = collections::Dav::new(&db);
         Self {
             db,
+            reservations: reservations::Reservations::default(),
             blobs: None,
             mail: None,
             chat: None,

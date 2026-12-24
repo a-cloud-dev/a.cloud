@@ -18,6 +18,7 @@ mod page;
 mod page_files;
 mod page_wire;
 mod platform;
+mod serve;
 mod tools;
 mod wire;
 mod work;
@@ -32,6 +33,7 @@ pub(crate) use install::{AppInstall, Code};
 pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
+pub(crate) use serve::{Answer, Content, ServedReply, ServedRequest};
 pub(crate) use tools::ToolFailure;
 pub(crate) use wire::{HttpReply, HttpRequest};
 

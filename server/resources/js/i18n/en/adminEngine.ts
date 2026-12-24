@@ -89,6 +89,7 @@ export const enAdminEngine = {
   'admin.engine.error.unsaved': 'The change was not saved.',
   'admin.engine.error.dismiss': 'Dismiss',
   'admin.engine.cap.http': 'Send requests to {resource}',
+  'admin.engine.cap.serve': 'Answer programs at {resource}',
   'admin.engine.cap.serviceIdentity': 'Act on its own, without a signed-in user',
   'admin.engine.cap.signing': 'Sign passes with a key',
   'admin.engine.cap.platformWebhooks': 'Be told by other services',

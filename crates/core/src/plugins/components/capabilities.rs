@@ -18,7 +18,18 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 28] = [
+pub(super) const CAPABILITIES: [Capability; 29] = [
+    declared(
+        "serve",
+        (
+            "Answer programs at {host}",
+            "Calendar, sync and other programs talk to it there with an app password",
+        ),
+        (
+            "Programmen unter {host} antworten",
+            "Kalender-, Abgleich- und andere Programme sprechen es dort mit einem App-Passwort an",
+        ),
+    ),
     declared(
         "http",
         (

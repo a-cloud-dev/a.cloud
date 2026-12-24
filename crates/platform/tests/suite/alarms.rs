@@ -89,6 +89,7 @@ async fn handled(env: &Env, alarm: &Alarm) -> String {
     let budget = Budget {
         timeout: std::time::Duration::from_secs(30),
         fuel: 2_000_000_000,
+        value_bytes: None,
     };
     let reply = env
         .runtime

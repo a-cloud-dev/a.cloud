@@ -281,6 +281,7 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
             }),
         )
         .chain(signing(manifest))
+        .chain(served(manifest))
         .collect()
 }
 
@@ -292,6 +293,20 @@ fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
             supported: is_known_capability("signing"),
             capability: "signing".to_owned(),
             resource: Some(name.clone()),
+        })
+}
+
+fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    manifest
+        .get("serves")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|serve| serve.get("path").and_then(Value::as_str))
+        .map(|path| ComponentRequestView {
+            supported: is_known_capability("serve"),
+            capability: "serve".to_owned(),
+            resource: Some(path.to_owned()),
         })
 }
 

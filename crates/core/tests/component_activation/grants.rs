@@ -112,7 +112,7 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     let manifest = json!({"capabilities": {
         "scopes": KNOWN_CAPABILITIES.iter().chain(&["vendor:unheard"]).collect::<Vec<_>>(),
         "http": ["api.example.test"],
-    }, "signing": {"ticket_key": {}}});
+    }, "signing": {"ticket_key": {}}, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
@@ -143,5 +143,9 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
 }
 
 fn named(capability: &str) -> Option<&'static str> {
-    (capability == "signing").then_some("ticket_key")
+    match capability {
+        "serve" => Some("/app"),
+        "signing" => Some("ticket_key"),
+        _ => None,
+    }
 }

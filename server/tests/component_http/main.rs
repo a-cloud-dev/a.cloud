@@ -21,6 +21,7 @@ mod plugin_calls;
 mod plugin_mail;
 mod rules;
 mod sdk;
+mod served;
 mod store;
 mod store_drive;
 mod store_events;

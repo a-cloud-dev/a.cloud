@@ -3287,6 +3287,17 @@ route = "/apps/{plugin}"
 control = "MailBody"
 
 [[feature]]
+id = "plugins.served-paths"
+area = "plugins"
+title = "An app answers paths of the server for programs that sign in by app password, approved per path"
+status = "done"
+endpoints = []
+tests = ["server/tests/component_http/served.rs::only_an_app_password_opens_a_path_and_the_app_never_sees_it", "server/tests/component_http/served.rs::an_answer_cannot_act_in_a_browser", "server/tests/component_http/served.rs::a_path_has_one_app_and_the_core_keeps_its_own", "server/tests/component_http/served.rs::discovery_names_what_apps_declare"]
+[feature.ui]
+route = "/admin"
+control = "Permissions, Answer programs at a path"
+
+[[feature]]
 id = "plugins.pages.new-folder-in-picker"
 area = "plugins"
 title = "The folder picker of an app makes a new folder in My files and gives the app exactly that folder in one step, never one that was there before"
