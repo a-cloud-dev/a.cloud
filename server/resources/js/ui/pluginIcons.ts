@@ -17,6 +17,7 @@ import {
   UserPlusIcon,
   TriangleAlertIcon,
   CloudOffIcon,
+  UndoDotIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from './Icon'
@@ -181,6 +182,7 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   share: UserPlusIcon,
   warning: TriangleAlertIcon,
   offline: CloudOffIcon,
+  restore: UndoDotIcon,
 }
 
 export const pluginGlyph = (name: string): LucideIcon | undefined => Object.entries(PLUGIN_ICON_GLYPHS).find(([known]) => known === name)?.[1]

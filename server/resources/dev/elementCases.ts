@@ -34,6 +34,18 @@ export const CASES: Record<string, Case> = {
       [41, 'ListItem', { title: 'A row without marks' }, [], []],
     ],
   },
+  hidden: {
+    children: [2],
+    wires: [
+      [2, 'List', { label: 'Pages' }, [], [10, 11]],
+      ...['Pier', 'Quay'].map((title, at): WireNode => [10 + at, 'ListItem', { title, trailing: [tag('harbour', 'blue', true), tag('open', 'amber', true)] }, ['press'], at === 0 ? [20] : []]),
+      [20, 'Callout', { tone: 'warning', title: 'Delete Pier for good?' }, [], []],
+    ],
+  },
+  block: {
+    children: [2],
+    wires: [[2, 'RichText', { label: 'Page', value: { type: 'doc', content: [{ type: 'appBlock', attrs: { key: 'pages' } }, { type: 'appBlock', attrs: { key: 'none' } }] }, blocks: [{ key: 'pages', label: 'Pages', links: [{ title: 'Tide tables', to: '/pages/3', note: 'changed today' }] }, { key: 'none', label: 'Tasks', empty: 'No tasks yet' }] }, [], []]],
+  },
   facts: {
     children: [2],
     wires: [[2, 'Section', { title: 'Contact', hint: 'How to reach her', facts: ['mira@example.org', '+43 660 0000000', 'Harbour master', 'Northern office'].map((label) => tag(label, 'blue')) }, [], []]],

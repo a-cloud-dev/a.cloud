@@ -9,10 +9,13 @@ const again = v.object({ only: v.array(v.string()) })
 type Later = (run: () => void, ms: number) => () => void
 
 const RETRY_MS = 5000
+const LAST_WORDS_MS = 5000
 
 export function follow(address: () => Watching | null | undefined, load: Reload, later: Later, rooms: LiveRooms): () => void {
   let source: EventSource | null = null
+  let name: string | null = null
   let cancelRetry = () => {}
+  let cancelClose = () => {}
   let waiting: Set<string> | 'all' | null = null
   let isLoading = false
   let isDone = false
@@ -40,7 +43,8 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     source?.close()
     source = null
     cancelRetry()
-    rooms.disconnected()
+    rooms.disconnected(name)
+    name = null
   }
   const open = () => {
     const found = address()
@@ -49,7 +53,9 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     const opened = new EventSource(found.url)
     source = opened
     opened.addEventListener('hello', (event: MessageEvent<unknown>) => {
-      if (typeof event.data === 'string') rooms.connected(event.data)
+      if (typeof event.data !== 'string' || (isDone && rooms.isConnected() && name === null)) return
+      name = event.data
+      rooms.connected(name)
     })
     opened.onmessage = (event: MessageEvent<unknown>) => hear(event.data)
     opened.onerror = () => {
@@ -61,7 +67,12 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     }
   }
   const seen = () => {
-    if (document.hidden) return close()
+    cancelClose()
+    if (document.hidden && !rooms.wanted()) return close()
+    if (document.hidden) {
+      cancelClose = later(close, LAST_WORDS_MS)
+      return
+    }
     if (address()?.watches) void load(null).finally(open)
     else open()
   }
@@ -70,7 +81,8 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
   open()
   return () => {
     isDone = true
+    cancelClose()
     document.removeEventListener('visibilitychange', seen)
-    close()
+    rooms.whenLeft(close)
   }
 }

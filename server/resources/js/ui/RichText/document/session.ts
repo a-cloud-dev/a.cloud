@@ -77,8 +77,7 @@ export class RichTextSession {
     this.handlers.change(this.value())
   }
 
-  value(): DocNode | null {
-    const doc = this.rich?.engine.getState().doc
+  value(doc = this.rich?.engine.getState().doc): DocNode | null {
     return !doc || isEmptyDocument(doc) ? null : serializeNode(doc)
   }
 

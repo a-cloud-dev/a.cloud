@@ -1,16 +1,28 @@
 import { useT } from '@/i18n'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { usePage } from '@inertiajs/react'
 import { useLeaveGuard } from '@/ui/hooks/useLeaveGuard'
+import { useUnsavedPage } from '@/ui/hooks/useUnsavedPage'
+import type { Session } from './session.ts'
 
 type Props = { asks: (url: URL) => boolean; name?: string; onDiscard: () => void }
 
-export function LeaveGuard({ asks, name, onDiscard }: Props) {
+function Question({ name, onLeave, onStay }: { name?: string; onLeave: () => void; onStay: () => void }) {
   const t = useT()
+  return <ConfirmDialog title={t('plugin.dock.leave.title')} description={name === undefined ? t('plugin.dock.leave.kept') : t('plugin.dock.leave.body', { name })} confirmLabel={t('plugin.dock.leave.confirm')} cancelLabel={t('common.cancel')} onConfirm={onLeave} onCancel={onStay} />
+}
+
+export function LeaveGuard({ asks, name, onDiscard }: Props) {
   const { asked, stay, leave } = useLeaveGuard(asks)
   if (!asked) return null
   const discard = () => {
     leave()
     onDiscard()
   }
-  return <ConfirmDialog title={t('plugin.dock.leave.title')} description={name === undefined ? t('plugin.dock.leave.kept') : t('plugin.dock.leave.body', { name })} confirmLabel={t('plugin.dock.leave.confirm')} cancelLabel={t('common.cancel')} onConfirm={discard} onCancel={stay} />
+  return <Question name={name} onLeave={discard} onStay={stay} />
+}
+
+export function PageGuard({ session, unsaved }: { session: Session; unsaved: boolean }) {
+  const { asked, stay, leave } = useUnsavedPage(usePage().url, () => unsaved || session.typing())
+  return asked ? <Question name={session.plugin.name} onLeave={leave} onStay={stay} /> : null
 }

@@ -149,3 +149,86 @@ test('a batch that got no answer is sent again under its name, a new one under a
 
   expect(names).toEqual(['batch1', 'batch1', 'batch2'])
 })
+
+test('words sent while the page closes go out at once under the name of the member', () => {
+  const beacons: [string, object][] = []
+  const rooms = createLiveRooms(async () => ({}), () => 'batch', (url, body) => beacons.push([url, body]))
+  const room = rooms.join({ plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }, () => {})
+  room.hurry(0, ['a'], 'last')
+  rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member: 'me', version: 0, write: true, snapshot: null, ops: [] })
+
+  room.hurry(3, ['a'], 'last')
+
+  expect(beacons).toEqual([['/apps/gallery/live/file/7/ops', { after: 3, batch: 'last', ops: ['a'], member: 'me' }]])
+})
+
+test('a seat whose person is already back leaves for itself only', async () => {
+  const left: unknown[] = []
+  const rooms = createLiveRooms(async (url, body) => (url.endsWith('/leave') ? left.push(body.member) : {}), () => 'batch')
+  const name = { plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }
+  const joined = (member: string) => rooms.receive({ t: 'joined', room: { kind: 'file', id: '7' }, member, version: 0, write: true, snapshot: null, ops: [] })
+  const first = rooms.join(name, () => {})
+  joined('first')
+  rooms.join(name, () => {})
+  joined('second')
+
+  first.leave()
+
+  await vi.waitFor(() => expect(left).toEqual(['first']))
+  expect(rooms.wanted()).toBe(true)
+})
+
+const gallery = { plugin: 'gallery', digest: 'code', kind: 'file', id: '7' }
+const joined = (member: string) => ({ t: 'joined', room: { kind: 'file', id: '7' }, member, version: 0, write: true, snapshot: null, ops: [] })
+
+test('the stream stays open for somebody who leaves the page and still sends', async () => {
+  const sent: string[] = []
+  const rooms = createLiveRooms(async (url) => sent.push(url.split('/').at(-1) ?? ''), () => 'batch')
+  const stop = follow(() => watching('/watch/room', false), async () => undefined, later, rooms)
+  const room = rooms.join(gallery, () => {})
+  const [source] = FakeSource.opened
+  source?.hello('first')
+  source?.hear(joined('me'))
+
+  stop()
+  expect(source?.isClosed).toBe(false)
+
+  room.leave()
+  await vi.waitFor(() => expect(source?.isClosed).toBe(true))
+  expect(sent.at(-1)).toBe('leave')
+})
+
+test('a stream that ends late does not take the seats of the next page', async () => {
+  const sent: unknown[] = []
+  const rooms = createLiveRooms(async (url, body) => (url.endsWith('/join') ? sent.push(body.stream) : {}), () => 'batch')
+  const stop = follow(() => watching('/watch/old', false), async () => undefined, later, rooms)
+  const leaving = rooms.join(gallery, () => {})
+  const [old] = FakeSource.opened
+  old?.hello('old')
+  old?.hear(joined('me'))
+  stop()
+  const end = follow(() => watching('/watch/new', false), async () => undefined, later, rooms)
+  FakeSource.opened[1]?.hello('new')
+
+  leaving.leave()
+  await vi.waitFor(() => expect(old?.isClosed).toBe(true))
+  rooms.join(gallery, () => {})
+
+  expect(sent).toEqual(['old', 'new', 'new'])
+  end()
+})
+
+test('a hidden tab gives what was typed a moment before it closes the stream', async () => {
+  const rooms = noRooms()
+  const end = follow(() => watching('/watch/room', false), async () => undefined, later, rooms)
+  rooms.join(gallery, () => {})
+  const [source] = FakeSource.opened
+
+  tab(true)
+  expect(source?.isClosed).toBe(false)
+  pending.forEach((run) => run())
+  expect(source?.isClosed).toBe(true)
+  end()
+  tab(false)
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+})

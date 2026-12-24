@@ -79,6 +79,10 @@
   color: var(--primary);
 }
 
+.root :global(.ProseMirror) :is(.tocItem, .childItem) {
+  color: color-mix(in oklab, var(--primary) 80%, var(--rt-ink));
+}
+
 .root :global(.ProseMirror) img {
   max-width: 100%;
   height: auto;
@@ -162,8 +166,8 @@
 
 .tocItem, .childItem { text-decoration: none; cursor: pointer; font-size: 14px; }
 .tocItem:hover, .childItem:hover { text-decoration: underline; }
-.blockNote { margin-left: 8px; font-size: 12px; opacity: 0.65; }
-.blockEmpty { font-size: 14px; opacity: 0.65; }
+.blockNote { margin-left: 8px; font-size: 12px; color: var(--rt-muted); }
+.blockEmpty { font-size: 14px; color: var(--rt-muted); }
 .tocLevel2 { padding-left: 16px; }
 .tocLevel3 { padding-left: 32px; }
 

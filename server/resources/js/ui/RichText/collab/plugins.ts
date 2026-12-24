@@ -1,5 +1,5 @@
-import type { Node as PmNode } from 'prosemirror-model'
-import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin } from 'y-prosemirror'
+import type { Node as PmNode, Schema } from 'prosemirror-model'
+import { prosemirrorToYXmlFragment, redoCommand, undoCommand, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror'
 import * as Y from 'yjs'
 import { keepOwnPlace } from './ownPlace'
 import type { Presence } from './presence'
@@ -19,4 +19,10 @@ export function seedUpdate(content: PmNode): Uint8Array {
   const doc = new Y.Doc()
   prosemirrorToYXmlFragment(content, doc.getXmlFragment(BODY))
   return Y.encodeStateAsUpdate(doc)
+}
+
+export function contentOf(shared: Y.Doc, schema: Schema): PmNode {
+  const copy = new Y.Doc()
+  Y.applyUpdate(copy, Y.encodeStateAsUpdate(shared))
+  return yXmlFragmentToProseMirrorRootNode(copy.getXmlFragment(BODY), schema)
 }

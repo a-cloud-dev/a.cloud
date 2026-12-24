@@ -27,7 +27,8 @@ describe('a page filled by its content', () => {
     const view = await draw([content], {}, { title: 'Calendar', lead: 'All of it', fill: true })
 
     expect(view.container.querySelector('header')).toBeNull()
-    expect(view.container.textContent).toBe('The month')
+    expect(view.container.querySelector('h1.sr-only')?.textContent).toBe('Calendar')
+    expect(view.container.querySelector('[data-slot=page-body]')?.textContent).toBe('The month')
     expect(view.container.querySelector('[data-slot="page"]')?.getAttribute('data-fill')).toBe('true')
   })
 

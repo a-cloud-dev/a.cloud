@@ -23,6 +23,8 @@ if (typeof document !== 'undefined') {
   )
 }
 
+const opened = (): Element[] => [...document.querySelectorAll('[role="dialog"]:not([data-slot="dock-window"]), [role="menu"]')]
+
 export function isInFront(frame: Element): boolean {
   if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"], [data-away]')) return false
   return [...document.querySelectorAll('[role="dialog"]:not([data-slot="dock-window"])')].every((dialog) => dialog.contains(frame))
@@ -36,9 +38,10 @@ function takeFocus(frame: HTMLIFrameElement): boolean {
   return true
 }
 
-export function focusFrame(frame: HTMLIFrameElement, focused: () => void, tries = TRIES): void {
+export function focusFrame(frame: HTMLIFrameElement, focused: () => void, tries = TRIES, over = opened()): void {
+  if (opened().some((layer) => !over.includes(layer))) return
   if (takeFocus(frame)) focused()
-  else if (tries > 0) later(() => focusFrame(frame, focused, tries - 1), SETTLING_MS)
+  else if (tries > 0) later(() => focusFrame(frame, focused, tries - 1, over), SETTLING_MS)
 }
 
 export const wasClickedIn = (frame: Element): boolean =>

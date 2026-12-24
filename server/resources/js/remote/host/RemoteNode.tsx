@@ -135,7 +135,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
     case 'ListItem':
-      return <RemoteListItem session={session} id={id} node={node} files={files} />
+      return <RemoteListItem session={session} id={id} node={node} files={files} below={children} />
     case 'Stack':
       return (
         <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>

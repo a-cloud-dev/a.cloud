@@ -8,8 +8,10 @@ import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS } from '../limits.ts
 import { pluginUrl } from './path.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
+import { asOwnVisit } from '@/ui/hooks/ownVisits'
 import { later } from '@/ui/timers'
 import { createMoves } from './moves.ts'
+import { createEditors } from './editors.ts'
 import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
@@ -23,6 +25,8 @@ export type PluginRef = Told & { id: string; bundle: string; digest: string; log
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
 export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean }
 
+const WRITING: ReadonlySet<string> = new Set(['change', 'commit'])
+
 export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
   let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false }
@@ -30,7 +34,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let ready = false
   let booting = false
   let instance = 0
-  let sequence = 0
+  let [sequence, typed] = [0, 0]
   let shown: Shown | null = null
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
@@ -49,6 +53,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
   const emit = (node: number, name: string, detail: Json): number => {
     sequence += 1
+    if (WRITING.has(name)) typed = sequence
     visits.acted()
     post({ t: 'event', i: instance, node, name, detail, seq: sequence })
     return sequence
@@ -60,6 +65,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     set({})
   }
   const surfaces = createSurfaceRoutes()
+  const editors = createEditors()
 
   const set = (changes: Partial<State>) => {
     state = { ...state, ...changes }
@@ -94,7 +100,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const navigate = (url: string, { method, data, only, files, background }: Extract<GuestMessage, { t: 'visit' }>): Promise<Errors> =>
     new Promise((resolve) => {
       let errors: Errors = {}
-      router.visit(url, {
+      asOwnVisit(() => router.visit(url, {
         method,
         data,
         headers: headers(files),
@@ -107,7 +113,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
           errors = failures
         },
         onFinish: () => resolve(errors),
-      })
+      }))
     })
 
   const within = (times: number[], limit: number): number[] | null => {
@@ -194,6 +200,8 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       surfaces.send(message.node, message.type, message.data)
     } else if (message.t === 'surfaceFocus' && speaks(message)) {
       surfaces.focus(message.node)
+    } else if (message.t === 'flush' && speaks(message)) {
+      void editors.flush(message.node).then((answer) => post({ t: 'visited', i: message.i, id: message.id, ...answer }))
     }
   }
 
@@ -223,6 +231,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
+    editor: editors.attach,
     focusSurface: () => {
       for (const [id, node] of state.tree.nodes) if (node.type === 'Surface') return surfaces.focus(id)
     },
@@ -230,6 +239,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       isAway = away
     },
     sequence: () => sequence,
+    typing: () => typed > state.ack,
     narrowed: (next: boolean) => {
       if (next === narrow) return
       narrow = next

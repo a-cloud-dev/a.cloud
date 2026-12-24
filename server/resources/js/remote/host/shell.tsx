@@ -10,6 +10,8 @@ import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
 import { linkOf, targetOf } from './linkOf.ts'
 import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
+import { PageHeading } from '@/ui/PageHeading'
+import { PageGuard } from './leaving.tsx'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
@@ -64,6 +66,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
         {headed ?? (back ? <ColumnBar back={back} title={node.props.title} /> : null)}
+        {headed || fileBar.length > 0 ? null : <PageHeading title={node.props.title} />}
         <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', sole?.type !== 'Surface' && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
@@ -78,6 +81,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   return (
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
+      {node.props.unsaved === undefined ? null : <PageGuard session={session} unsaved={node.props.unsaved} />}
       <OpenedWith value={openedWith}>
       <div className="flex h-full min-h-0">
         <ColumnFrame node={column} column={of('ListColumn')}>

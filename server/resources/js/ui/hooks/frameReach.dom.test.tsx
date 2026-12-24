@@ -46,6 +46,35 @@ describe('focus from the page into a surface', () => {
     expect(document.activeElement).toBe(frame)
   })
 
+  test('gives up when something opens over the page while it waits', () => {
+    vi.useFakeTimers()
+    const frame = page('')
+    const focused = vi.fn()
+    field('formula').focus()
+    focusFrame(frame, focused)
+
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="palette"></div>')
+    vi.advanceTimersByTime(300)
+    document.getElementById('palette')?.remove()
+    enter('formula')
+    vi.runAllTimers()
+
+    expect(focused).not.toHaveBeenCalled()
+  })
+
+  test('waits for a dialog that was open and closes', () => {
+    vi.useFakeTimers()
+    const frame = page('')
+    const focused = vi.fn()
+    document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="closing"></div>')
+    focusFrame(frame, focused)
+
+    document.getElementById('closing')?.remove()
+    vi.runAllTimers()
+
+    expect(focused).toHaveBeenCalledOnce()
+  })
+
   test('is refused to a surface behind a dialog', () => {
     const frame = page('')
     expect(isInFront(frame)).toBe(true)

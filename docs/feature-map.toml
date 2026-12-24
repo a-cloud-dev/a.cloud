@@ -2912,6 +2912,59 @@ route = "/apps/{plugin}"
 control = "DockWindow"
 
 [[feature]]
+id = "plugins.pages.last-words"
+area = "plugins"
+title = "The last words of somebody who leaves a shared text are kept in the room and reach the app, and an app can store the text now"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before leaving are in the text, and the app hears them once",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before a reload are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before the tab closes are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now answers with the last letter although its echo is still out",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
+  "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
+  "server/resources/js/http/changes.dom.test.tsx::a hidden tab gives what was typed a moment before it closes the stream",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
+  "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText with a session and useEditor"
+
+[[feature]]
+id = "plugins.pages.unsaved"
+area = "plugins"
+title = "A page of an app with something unsaved asks before a link, back, reload and closing"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before a link",
+  "server/resources/e2e-plugins/leaving.spec.ts::back asks, and goes back only when told",
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before the way back and the way forward",
+  "server/resources/e2e-plugins/leaving.spec.ts::nothing asks when the answer was sent",
+  "server/resources/js/remote/host/editors.dom.test.tsx::a letter the app has not answered yet counts as unsaved",
+  "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back returns to a page that asks, asks there, and goes on when told",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page unsaved"
+
+[[feature]]
+id = "plugins.pages.row-below"
+area = "plugins"
+title = "A row of an app has room below it for a question, and needs no second line for marks that are hidden"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a row whose marks are all hidden has one line, and what belongs to it stands below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem below"
+
+[[feature]]
 id = "plugins.pages.kept"
 area = "plugins"
 title = "A docked window of an app keeps running while the person is in another app: a small pill leads back and ends it"
