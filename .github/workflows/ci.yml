@@ -111,6 +111,8 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm --dir server install --frozen-lockfile
+      - run: pnpm --dir server exec playwright install --with-deps chromium firefox
       - name: cargo xtask ci
         run: cargo xtask ci
 
