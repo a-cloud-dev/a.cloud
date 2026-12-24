@@ -13,7 +13,7 @@ const PLUGIN: &str = "page-probe";
 const HOME: &str = "/apps/page-probe";
 const ICON: &str = include_str!("../fixtures/page-probe/assets/icon.svg");
 
-async fn installed(package: Vec<u8>) -> (World, Shelf) {
+pub(super) async fn installed(package: Vec<u8>) -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish_packages(&[(format!("{PLUGIN}-0.1.0.acpkg"), package)]);
@@ -172,7 +172,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
     let apps = shown(&world, &world.member, HOME, "installedApps").await;
     assert_eq!(
         apps,
-        json!([{ "id": PLUGIN, "name": "Page probe", "logo": logo }])
+        json!([{ "id": PLUGIN, "name": "Page probe", "logo": logo, "apps": [] }])
     );
     let file = world.app.get(logo).acting_as(&world.member).await;
     file.assert_ok()

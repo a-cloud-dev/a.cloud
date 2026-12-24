@@ -11,7 +11,7 @@ export function SideColumn({ strip, create, nav }: { strip: boolean; create: boo
   if (strip) {
     return (
       <InStrip value>
-        <aside aria-label={t('shell.side')} data-nav="strip" data-tw className={`scroll-thin flex w-17 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-sidebar px-1 py-2 ${HIDDEN_BY_EDITOR}`}>
+        <aside aria-label={t('shell.side')} data-nav="strip" data-beside data-tw className={`scroll-thin flex w-17 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-sidebar px-1 py-2 ${HIDDEN_BY_EDITOR}`}>
           {create ? <SideCreate strip /> : null}
           {nav}
         </aside>
@@ -19,7 +19,7 @@ export function SideColumn({ strip, create, nav }: { strip: boolean; create: boo
     )
   }
   return (
-    <ResizablePane storageKey="sidenav" aria-label={t('shell.side')} side="left" defaultWidth={224} minWidth={180} maxWidth={380} data-tw data-nav="side" className={`border-r border-border bg-sidebar ${HIDDEN_BY_EDITOR}`}>
+    <ResizablePane storageKey="sidenav" aria-label={t('shell.side')} side="left" defaultWidth={224} minWidth={180} maxWidth={380} data-tw data-nav="side" data-beside className={`border-r border-border bg-sidebar ${HIDDEN_BY_EDITOR}`}>
       <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 pb-4">
         {create ? <SideCreate /> : null}
         {nav}

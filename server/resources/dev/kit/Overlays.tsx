@@ -64,7 +64,7 @@ export function Overlays() {
           <TextField label="Mail address" />
         </Dialog>
         <Drawer open={opened === 'drawer'} onOpenChange={close} title="Details" side="right"><p className="p-4 text-sm">Details on a narrow screen.</p></Drawer>
-        {opened === 'picker' ? <FileNodePicker title="Attach a file" placeholder="Search your files" emptyText="No matching files" search={async (query) => [{ id: 1, name: `${query}.pdf`, mime: 'application/pdf' }]} onPick={close} onClose={close} /> : null}
+        {opened === 'picker' ? <FileNodePicker title="Attach a file" placeholder="Search your files" emptyText="No matching files" nothingYet="No files yet" search={async (query) => [{ id: 1, name: `${query}.pdf`, mime: 'application/pdf' }]} onPick={close} onClose={close} /> : null}
       </Cell>
       <Cell title="Tooltip">
         <IconButton icon={StarIcon} label="Add to favourites" />

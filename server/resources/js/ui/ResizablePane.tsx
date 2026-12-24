@@ -17,6 +17,7 @@ export type ResizablePaneProps = {
   'data-testid'?: string
   'data-tw'?: boolean
   'data-nav'?: string
+  'data-beside'?: boolean
   onKeyDown?: KeyboardEventHandler<HTMLElement>
   children: ReactNode
 }
@@ -36,6 +37,7 @@ export function ResizablePane({
   'data-testid': testId,
   'data-tw': dataTw,
   'data-nav': dataNav,
+  'data-beside': dataBeside,
   onKeyDown,
   children,
 }: ResizablePaneProps) {
@@ -47,6 +49,7 @@ export function ResizablePane({
       data-testid={testId}
       data-tw={dataTw ? '' : undefined}
       data-nav={dataNav}
+      data-beside={dataBeside ? '' : undefined}
       className={cn('relative flex shrink-0 flex-col', className)}
       style={disabled ? undefined : { width }}
       onKeyDown={onKeyDown}

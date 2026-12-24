@@ -1,4 +1,4 @@
-use acloud_api::GivenFileView;
+use acloud_api::{FileEntry, GivenFileView};
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Capabilities, CapabilityError, FileGrant, Giving};
 use axum::Extension;
@@ -9,12 +9,20 @@ use laravel::prelude::*;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::support::Account;
+use crate::support::{Account, views};
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct Choice {
     node: i64,
+    write: bool,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewFolderChoice {
+    #[validate(required.message("required"), max_length(255).message("max_length::max"))]
+    name: String,
     write: bool,
 }
 
@@ -58,6 +66,29 @@ pub(crate) async fn store(
         .await
         .map_err(refused)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub(crate) async fn store_folder(
+    Authenticated(account): Authenticated<Account>,
+    Extension(zone): Extension<ResolvedZone>,
+    Params(plugin): Params<String>,
+    headers: HeaderMap,
+    cloud: Inject<Cloud>,
+    Valid(input): Valid<NewFolderChoice>,
+) -> Result<Json<FileEntry>> {
+    refuse_other_sites(&headers)?;
+    let caller = caller(&account, &zone);
+    let by = Giving {
+        scope: caller.scope.as_str(),
+        tenant: caller.tenant.as_str(),
+        plugin: &plugin,
+        person: account.user.id,
+    };
+    let folder = capabilities(&cloud)
+        .give_new_folder(by, &input.name, input.write)
+        .await
+        .map_err(refused)?;
+    Ok(Json(views::file_entry(&folder)))
 }
 
 pub(crate) async fn index(

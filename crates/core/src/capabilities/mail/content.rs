@@ -5,7 +5,7 @@ use super::{
     Capabilities, CapabilityError, CapabilityResult, Invocation, MailAddressee, MailHeader, number,
     numbers,
 };
-use crate::capabilities::{BlobUpload, CallBlobs, PluginBlob};
+use crate::capabilities::{CallBlobs, PluginBlob};
 
 const HEADERS: &str = include_str!("../../../sql/port/mail_headers_by_id.sql");
 const RAW: &str = "SELECT blob, size, subject FROM mail_messages WHERE user_id = $1 AND id = $2";
@@ -195,7 +195,7 @@ impl Capabilities {
         data: &[u8],
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
-        let mut upload = BlobUpload::start(name, media_type)?;
+        let mut upload = self.start_upload(name, media_type)?;
         upload.write(data).await?;
         self.finish_upload(invocation, upload, call).await
     }

@@ -108,8 +108,16 @@ test('a strip names every entry under its icon, with counts and dots, and no hea
   expect(link(side(), 'Calls')?.querySelector('[data-slot="nav-dot"]')).toBeNull()
 })
 
-test('between phone and 1024 nothing changes', async () => {
-  await open({ nav: 'strip', entries: ENTRIES }, 900)
+test.each([720, 900, 1023])('a strip stands at the side from the width where the bottom bar ends: %s', async (width) => {
+  await open({ nav: 'strip', entries: ENTRIES }, width)
+
+  expect(side()?.getAttribute('data-nav')).toBe('strip')
+  expect(link(side(), 'Teams')?.getAttribute('aria-label')).toBe('Teams, 3')
+  expect(bar()).toBeNull()
+})
+
+test('a wide side bar stays behind the menu button under 1024', async () => {
+  await open({ entries: ENTRIES }, 900)
 
   expect(side()).toBeNull()
   expect(bar()).toBeNull()

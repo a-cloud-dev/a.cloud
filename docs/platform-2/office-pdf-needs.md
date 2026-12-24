@@ -25,7 +25,7 @@ Open, edit and save work with what exists:
 | 5 | Fonts | host, every surface | M |
 | 6 | Larger uploads for PDF | host, one limit | S |
 | 7 | Print and export as PDF | plugin; a test decides about print | S |
-| 8 | Several apps in one plugin | host, manifest | M |
+| 8 | Several apps in one plugin | host, manifest | done |
 | 9 | Working together | host channel, merging in the plugin | L, later |
 | 10 | OCR and converters | plugin in the browser first; heavy jobs later | L, later |
 | 11 | Certificate signatures | host | L, later |
@@ -83,7 +83,7 @@ Files that nobody opened keep their icon. Later, if wanted: the render child tak
 | What | Today | Proposal |
 | --- | --- | --- |
 | Open a Drive file in a surface | no extra limit | stays |
-| Upload of a surface or page | 64 MiB, 256 MiB waiting | 256 MiB, 512 MiB waiting |
+| Upload of a surface or page | 256 MiB, 512 MiB waiting | done |
 | Asset, all assets, package | 32, 128, 64 MiB | stays; measure the engines first |
 
 64 MiB is enough for office files. Scanned PDFs are often larger. A surface has no threads (no `SharedArrayBuffer` in an opaque origin) and its memory is that of the browser, so engines draw only what is visible.
@@ -96,7 +96,7 @@ Files that nobody opened keep their icon. Later, if wanted: the render child tak
 
 ### 8. Apps in one plugin
 
-`[[apps]] id, names, icon, path` in the manifest: each gets its own entry in the launcher, the New menu and search. One install, one set of rights. Without it, Documents, Sheets and Slides are one entry with a navigation.
+`[[apps]] id, names, icon, path` in the manifest: each gets its own entry in the launcher, the New menu and search. One install, one set of rights. See `pages.md`.
 
 ### 9. Working together (after the first version)
 

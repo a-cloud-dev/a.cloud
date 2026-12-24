@@ -94,7 +94,7 @@ pub use identity::{
     export_identity_types,
 };
 pub use instance::{
-    DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
+    AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
     NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
     export_instance_types,
 };
@@ -118,8 +118,8 @@ pub use opening::{
     OpenerDefaultRequest, Openers, export_opening_types,
 };
 pub use plugins::{
-    ChooseFileRequest, CreateRegistryRequest, GivenFileView, PluginRegistryView, PluginStoreView,
-    export_plugin_types,
+    ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
+    PluginRegistryView, PluginStoreView, export_plugin_types,
 };
 pub use preferences::{Preferences, ThemeRequest, export_preference_types};
 pub use search::{

@@ -29,6 +29,7 @@ pub struct OpenerApp {
 pub struct OpenerCreate {
     pub extension: String,
     pub names: BTreeMap<String, String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -2,14 +2,15 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import type { Json } from '@a-cloud/ui/protocol'
 import type { Session } from './session.ts'
 
-type Found = NonNullable<PropsOf<'RichText'>['found']>
+type Rich = PropsOf<'RichText'>
+type Found = NonNullable<Rich['found']>
 export type Kind = Found['kind']
 type Hits = Found['hits']
 
 const QUERY_LENGTH = 500
 
-type Pages = NonNullable<PropsOf<'RichText'>['pages']>['hits']
-type Ask<Hit> = { event: string; detail: Json; read: (props: PropsOf<'RichText'>) => readonly Hit[] | undefined }
+type Pages = NonNullable<Rich['pages']>['hits']
+type Ask<Hit> = { event: string; detail: Json; read: (props: Rich) => readonly Hit[] | undefined }
 
 function asking(session: Session, id: number) {
   let abandon = (): void => undefined

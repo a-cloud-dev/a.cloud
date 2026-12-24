@@ -1,5 +1,6 @@
-use acloud_api::InstalledApp;
+use acloud_api::{AppEntry, InstalledApp};
 use acloud_core::plugins::{ComponentPageRef, LivePage};
+use acloud_plugins::AppSection;
 use acloud_plugins::package::PageManifest;
 use serde::Serialize;
 
@@ -119,11 +120,47 @@ pub fn app(page: LivePage, language: &str) -> Option<InstalledApp> {
     let logo = page
         .logo_digest
         .map(|digest| logo_address(&page.plugin, &digest));
+    let apps = entries(&page.plugin, page.apps, language);
     Some(InstalledApp {
         id: page.plugin,
         name: manifest.name.into(),
         logo,
+        apps,
     })
+}
+
+fn entries(plugin: &str, sections: serde_json::Value, language: &str) -> Vec<AppEntry> {
+    let sections = match serde_json::from_value::<Vec<AppSection>>(sections) {
+        Ok(sections) => sections,
+        Err(error) => {
+            tracing::error!(%error, plugin, "the apps of a plugin cannot be read");
+            return Vec::new();
+        }
+    };
+    sections
+        .into_iter()
+        .filter_map(|section| {
+            let mut names = section.names;
+            let name = names.remove(language).or_else(|| names.remove("en"))?;
+            Some(AppEntry {
+                href: address(plugin, &section.path)?,
+                id: section.id,
+                name,
+                icon: section.icon,
+            })
+        })
+        .collect()
+}
+
+pub fn app_at<'a>(apps: &'a [AppEntry], href: &str) -> Option<&'a AppEntry> {
+    let route = href.split(['?', '#']).next().unwrap_or_default();
+    apps.iter()
+        .filter(|app| {
+            route
+                .strip_prefix(&app.href)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+        .max_by_key(|app| app.href.len())
 }
 
 pub fn address(plugin: &str, path: &str) -> Option<String> {
@@ -168,6 +205,28 @@ mod tests {
             Some("/apps/notes?page=2")
         );
         assert_eq!(address("notes", "/3").as_deref(), Some("/apps/notes/3"));
+    }
+
+    #[test]
+    fn the_apps_of_a_plugin_are_named_in_the_language_and_found_by_their_path() {
+        let sections = serde_json::json!([
+            {"id": "all", "names": {"en": "Office"}, "icon": "app", "path": "/"},
+            {"id": "docs", "names": {"en": "Documents", "de": "Dokumente"}, "icon": "note", "path": "/docs"},
+        ]);
+        let apps = entries("office", sections, "de");
+
+        let names: Vec<&str> = apps.iter().map(|app| app.name.as_str()).collect();
+        assert_eq!(names, ["Office", "Dokumente"]);
+        for (path, expected) in [
+            ("/docs/7", "docs"),
+            ("/docs?open=7", "docs"),
+            ("/docsx", "all"),
+            ("/", "all"),
+        ] {
+            let href = address("office", path).unwrap_or_default();
+            let found = app_at(&apps, &href).map(|app| app.id.as_str());
+            assert_eq!(found, Some(expected), "{path}");
+        }
     }
 
     #[test]

@@ -69,13 +69,14 @@ async fn a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version() {
         .expect("a policy")
         .to_owned();
     assert!(
-        policy.starts_with("sandbox allow-scripts allow-modals; default-src 'none'"),
+        policy.starts_with("sandbox allow-scripts allow-modals allow-forms; default-src 'none'"),
         "{policy}"
     );
     assert!(
         policy.contains(&format!("{base}/ 'wasm-unsafe-eval'")),
         "{policy}"
     );
+    assert!(policy.contains("form-action 'none'"), "{policy}");
     assert!(!policy.contains("allow-same-origin"), "{policy}");
     assert!(shown.headers().get("set-cookie").is_none());
     assert!(shown.text().contains(&format!("{base}/editor.js")));

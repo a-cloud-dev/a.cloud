@@ -6,7 +6,7 @@ import { Menu, type MenuEntry } from '@/ui/Menu'
 import { StatusChip } from '@/ui/kit'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { openRow } from '@/ui/hooks/useListKeys'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { hasKey } from './mailModel'
 import { EllipsisVerticalIcon, KeyRoundIcon, ListChecksIcon, Trash2Icon } from 'lucide-react'
 
@@ -36,7 +36,7 @@ export function DomainsTable({ domains, onEnable, onAction }: Props) {
           <TableHead>{t('admin.mail.col.dkim')}</TableHead>
           <TableHead className="hidden md:table-cell">{t('admin.mail.col.added')}</TableHead>
           <TableHead>{t('admin.mail.col.enabled')}</TableHead>
-          <TableHead />
+          <ActionHead />
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -48,11 +48,11 @@ export function DomainsTable({ domains, onEnable, onAction }: Props) {
             <TableCell>
               <Switch checked={domain.isEnabled} label={t('admin.mail.enable', { name: domain.name })} onChange={(checked) => onEnable(domain, checked)} />
             </TableCell>
-            <TableCell className="w-12 text-right">
+            <ActionCell className="w-12 text-right">
               <div className={HOVER_ACTION}>
                 <Menu align="end" trigger={<IconButton icon={EllipsisVerticalIcon} label={t('admin.mail.actions', { name: domain.name })} />} entries={entries(domain)} />
               </div>
-            </TableCell>
+            </ActionCell>
           </TableRow>
         ))}
       </TableBody>

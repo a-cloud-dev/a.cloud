@@ -9,7 +9,7 @@ use crate::http::handlers::{
 use crate::http::middleware::ensure_calls;
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
-const MAX_UPLOAD_MEGABYTES: usize = 64;
+const MAX_UPLOAD_MEGABYTES: usize = 256;
 const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
 pub fn stateless(route: &mut Router) {
@@ -78,6 +78,12 @@ fn pages(route: &mut Router) {
     given_files(route);
     route
         .post("/apps/{plugin}/choices", plugin_choices::store)
+        .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
+    route
+        .post(
+            "/apps/{plugin}/choices/folders",
+            plugin_choices::store_folder,
+        )
         .middleware((LimitBody::bytes(MAX_PLUGIN_BODY), throttle()));
     route
         .post("/apps/{plugin}/uploads", plugin_files::upload)

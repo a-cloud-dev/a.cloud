@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Button, definePlugin, Page, Surface, Text, useSurface } from '@a-cloud/ui'
+import { useEffect, useState } from 'react'
+import { Button, definePlugin, DockWindow, Page, Surface, Text, useShared, useSurface } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -41,4 +41,35 @@ function Whole({ surface, sink, core }: Props) {
   )
 }
 
-definePlugin({ views: { Easel, Whole } })
+type Running = { sink: string; core: string }
+
+function Timer({ sink, core }: Props) {
+  const [, setRunning] = useShared<Running | null>('running', null)
+  return (
+    <Page title="Timer">
+      <Button onPress={() => setRunning({ sink, core })}>Start the tea timer</Button>
+    </Page>
+  )
+}
+
+function Seconds() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const ticking = setInterval(() => setSeconds((count) => count + 1), 1000)
+    return () => clearInterval(ticking)
+  }, [])
+  return <Text>{`Steeping for ${seconds} s`}</Text>
+}
+
+function Tea() {
+  const [running, setRunning] = useShared<Running | null>('running', null)
+  if (!running) return null
+  return (
+    <DockWindow title="Tea timer" keep={{ to: '/timer' }} onClose={() => setRunning(null)}>
+      <Seconds />
+      <Surface name="editor" label="Notes on the tea" height={240} data={{ title: 'The tea', ...running }} files={{ sample: 'sample' }} />
+    </DockWindow>
+  )
+}
+
+definePlugin({ views: { Easel, Whole, Timer }, windows: Tea })

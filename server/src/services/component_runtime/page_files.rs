@@ -15,6 +15,17 @@ pub(super) fn uploader<'a>(plugin: &'a str, caller: &'a Caller) -> Option<Upload
 }
 
 impl Flight {
+    pub(crate) fn start_upload(
+        &self,
+        name: &str,
+        media_type: &str,
+    ) -> CapabilityResult<BlobUpload> {
+        self.engine()
+            .services
+            .capabilities
+            .start_upload(name, media_type)
+    }
+
     pub(crate) async fn accept_upload(
         &self,
         plugin: &str,

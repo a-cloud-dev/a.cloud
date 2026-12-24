@@ -13,7 +13,7 @@ pub mod served;
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, valid_plugin_id};
 pub use manifest_sections::{
-    CreatesSection, DavSection, EventSection, JobSection, OpensSection, PeersSection,
+    AppSection, CreatesSection, DavSection, EventSection, JobSection, OpensSection, PeersSection,
     PrincipalProperty, ServeSection, SubscriptionSection, ToolAccess, ToolSection,
 };
 pub use package::{

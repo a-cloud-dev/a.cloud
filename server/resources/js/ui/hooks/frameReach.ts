@@ -5,6 +5,7 @@ const TYPED = 'input, textarea, select, [contenteditable="true"]'
 const SCOPE = '[role="dialog"], [data-slot="page"]'
 const SETTLING_MS = 250
 const TRIES = 3
+const SAVING_MS = 60_000
 
 let acted = 0
 let moved = 0
@@ -23,8 +24,8 @@ if (typeof document !== 'undefined') {
 }
 
 export function isInFront(frame: Element): boolean {
-  if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"]')) return false
-  return [...document.querySelectorAll('[role="dialog"]')].every((dialog) => dialog.contains(frame))
+  if (!frame.isConnected || frame.closest('[inert], [aria-hidden="true"], [data-away]')) return false
+  return [...document.querySelectorAll('[role="dialog"]:not([data-slot="dock-window"])')].every((dialog) => dialog.contains(frame))
 }
 
 function takeFocus(frame: HTMLIFrameElement): boolean {
@@ -52,10 +53,16 @@ function follow(href: string, set: (link: HTMLAnchorElement) => void): void {
 }
 
 export function openOutside(address: string): void {
-  if (!isOutside(address)) throw new Error('only https, mailto and tel addresses are opened')
+  if (!isOutside(address)) throw new Error('only https, mailto, tel and sms addresses are opened')
   follow(address, (link) => {
     if (address.toLowerCase().startsWith('https:')) link.target = '_blank'
   })
 }
 
 export const saveToDevice = (url: string): void => follow(url, (link) => (link.download = ''))
+
+export function saveBytes(bytes: Blob, name: string): void {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
+  follow(url, (link) => (link.download = name))
+  later(() => URL.revokeObjectURL(url), SAVING_MS)
+}
