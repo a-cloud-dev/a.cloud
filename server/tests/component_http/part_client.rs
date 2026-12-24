@@ -2,7 +2,6 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use acloud_mail::tls::opportunistic_connector;
 use laravel::Application;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -10,6 +9,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use tokio::net::TcpStream;
 
 use crate::component_http::fixtures::Fixture;
+use crate::component_http::part_tls::accepting_any_certificate;
 use crate::component_http::store_world::{Release, Shelf, release};
 use crate::component_http::world::World;
 
@@ -39,7 +39,7 @@ impl Client {
     pub async fn unasked(host: &str, port: u16) -> Option<Self> {
         let stream = TcpStream::connect((host, port)).await.ok()?;
         let name = "localhost".try_into().expect("a name");
-        let connector = opportunistic_connector().expect("connector");
+        let connector = accepting_any_certificate();
         let wire = connector.connect(name, stream).await.ok()?;
         Some(Self(BufReader::new(Box::new(wire))))
     }

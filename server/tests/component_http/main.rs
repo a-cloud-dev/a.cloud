@@ -17,6 +17,7 @@ mod live_guards;
 mod load;
 mod pages;
 mod part_client;
+mod part_tls;
 mod parts;
 mod parts_changes;
 mod parts_crowded;

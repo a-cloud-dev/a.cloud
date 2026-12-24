@@ -79,6 +79,8 @@ acloud-extract.workspace = true
 tower.workspace = true
 http-body-util.workspace = true
 rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 reqwest = { version = "0.13", default-features = false, features = ["cookies", "form", "json"] }
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
