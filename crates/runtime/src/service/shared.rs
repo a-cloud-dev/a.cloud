@@ -4,24 +4,64 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use tokio::sync::Semaphore;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use wash_runtime::engine::guest_memory::{GuestMemoryBudget, GuestMemoryMode};
 
 use crate::limits::Limits;
 
+const KEPT_SHARE: usize = 4;
+
 pub(crate) struct Shared {
-    pub(super) places: Arc<Semaphore>,
+    places: Arc<Semaphore>,
+    kept_places: Arc<Semaphore>,
+    people: Arc<PerNetwork>,
+    pub(crate) memory: Arc<GuestMemoryBudget>,
     pub(super) steps: Arc<Semaphore>,
     pub(super) strangers: Arc<PerNetwork>,
 }
 
 impl Shared {
     pub(crate) fn new(limits: &Limits) -> Self {
+        let kept = limits.max_part_connections / KEPT_SHARE;
         Self {
-            places: Arc::new(Semaphore::new(limits.max_part_connections)),
+            places: Arc::new(Semaphore::new(limits.max_part_connections - kept)),
+            kept_places: Arc::new(Semaphore::new(kept)),
+            people: Arc::default(),
+            memory: Arc::new(GuestMemoryBudget::new(
+                limits.max_part_memory_bytes as u64,
+                GuestMemoryMode::Enforce,
+            )),
             steps: Arc::new(Semaphore::new(limits.max_part_steps)),
             strangers: Arc::default(),
         }
     }
+
+    pub(super) fn place(&self, address: IpAddr) -> Option<Place> {
+        let open = self.places.clone().try_acquire_owned().ok();
+        let kept = || {
+            self.people
+                .has(address)
+                .then(|| self.kept_places.clone().try_acquire_owned().ok())
+                .flatten()
+        };
+        Some(Place {
+            permit: open.or_else(kept)?,
+            person: None,
+        })
+    }
+
+    pub(super) fn welcome(&self, place: &mut Place, address: IpAddr) {
+        place.person = self.people.enter(address, usize::MAX);
+        let is_open = Arc::ptr_eq(place.permit.semaphore(), &self.places);
+        if is_open && let Ok(kept) = self.kept_places.clone().try_acquire_owned() {
+            place.permit = kept;
+        }
+    }
+}
+
+pub(super) struct Place {
+    permit: OwnedSemaphorePermit,
+    person: Option<Counted>,
 }
 
 #[derive(Default)]
@@ -35,6 +75,10 @@ pub(super) struct Counted {
 impl PerNetwork {
     fn counts(&self) -> MutexGuard<'_, HashMap<IpAddr, usize>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn has(&self, address: IpAddr) -> bool {
+        self.counts().contains_key(&network(address))
     }
 
     pub(super) fn enter(self: &Arc<Self>, address: IpAddr, most: usize) -> Option<Counted> {
@@ -94,5 +138,25 @@ mod tests {
         assert!(enter("2001:db8::3").is_some());
         drop(second);
         assert!(all.counts().is_empty());
+    }
+
+    #[test]
+    fn strangers_never_take_the_places_kept_for_people() {
+        let shared = Shared::new(&Limits {
+            max_part_connections: 8,
+            ..Limits::default()
+        });
+        let [home, elsewhere] = ["192.0.2.1", "192.0.2.2"].map(|text| text.parse().unwrap());
+        let mut mine = shared.place(home).unwrap();
+        shared.welcome(&mut mine, home);
+
+        let strangers: Vec<Place> = std::iter::from_fn(|| shared.place(elsewhere)).collect();
+
+        assert_eq!(strangers.len(), 6);
+        let again = shared.place(home);
+        assert!(again.is_some());
+        assert!(shared.place(home).is_none());
+        drop((mine, again));
+        assert!(shared.place(home).is_none());
     }
 }

@@ -18,6 +18,8 @@ use crate::{
     state::Core,
 };
 
+const LOOK: Duration = Duration::from_millis(20);
+
 pub(super) type Rooms = watch::Receiver<Option<Arc<Room>>>;
 
 pub(super) struct Part {
@@ -74,17 +76,19 @@ impl Part {
         }
     }
 
-    pub(super) async fn drain(&self, grace: Duration) {
+    pub(super) async fn leave_bit_by_bit(&self, grace: Duration) {
         if let Some(room) = self.room() {
-            let lines = room.drain();
-            let pause = grace / u32::try_from(lines.len()).unwrap_or(u32::MAX).max(1);
-            for line in lines {
-                if room.load().connections == 0 {
-                    break;
-                }
-                tokio::time::sleep(pause).await;
-                room.cut(line);
-            }
+            let lines = room.begin_leaving(false);
+            let count = u32::try_from(lines.len()).unwrap_or(u32::MAX).max(1);
+            leave(&room, lines, grace / 2 / count, grace).await;
+        }
+        self.end().await;
+    }
+
+    pub(super) async fn leave_at_once(&self, grace: Duration) {
+        if let Some(room) = self.room() {
+            let lines = room.begin_leaving(true);
+            leave(&room, lines, Duration::ZERO, grace).await;
         }
         self.end().await;
     }
@@ -95,6 +99,22 @@ impl Part {
             let _ended = task.await;
         }
     }
+}
+
+async fn leave(room: &Room, lines: Vec<u64>, pause: Duration, grace: Duration) {
+    let leaving = async {
+        for line in lines {
+            if room.is_empty() {
+                return;
+            }
+            tokio::time::sleep(pause).await;
+            room.ask_to_leave(line);
+        }
+        while !room.is_empty() {
+            tokio::time::sleep(LOOK).await;
+        }
+    };
+    let _is_empty = tokio::time::timeout(grace, leaving).await;
 }
 
 impl Drop for Part {

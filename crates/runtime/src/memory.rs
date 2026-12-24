@@ -11,13 +11,15 @@ use wasmtime::{ResourceLimiter, Store, component::Resource};
 
 use crate::error::{Error, Result};
 
-struct BothBudgets {
+struct AllBudgets {
     store: StoreMemoryLimiter,
+    group: Option<StoreMemoryLimiter>,
     process: StoreMemoryLimiter,
     refused: Arc<AtomicBool>,
+    is_crowded: Arc<AtomicBool>,
 }
 
-impl BothBudgets {
+impl AllBudgets {
     fn note(&self, granted: bool) -> bool {
         if !granted {
             self.refused.store(true, Ordering::Relaxed);
@@ -26,15 +28,21 @@ impl BothBudgets {
     }
 }
 
-impl ResourceLimiter for BothBudgets {
+impl ResourceLimiter for AllBudgets {
     fn memory_growing(
         &mut self,
         current: usize,
         desired: usize,
         maximum: Option<usize>,
     ) -> wasmtime::Result<bool> {
-        let granted = self.store.memory_growing(current, desired, maximum)?
-            && self.process.memory_growing(current, desired, maximum)?;
+        let mut granted = self.store.memory_growing(current, desired, maximum)?;
+        if let Some(group) = self.group.as_mut().filter(|_| granted)
+            && !group.memory_growing(current, desired, maximum)?
+        {
+            self.is_crowded.store(true, Ordering::Relaxed);
+            return Ok(false);
+        }
+        granted = granted && self.process.memory_growing(current, desired, maximum)?;
         Ok(self.note(granted))
     }
 
@@ -48,43 +56,60 @@ impl ResourceLimiter for BothBudgets {
     }
 }
 
-pub(crate) struct MemoryRefusal(Arc<AtomicBool>);
+pub(crate) struct MemoryRefusal {
+    refused: Arc<AtomicBool>,
+    is_crowded: Arc<AtomicBool>,
+}
 
 impl MemoryRefusal {
     pub(crate) fn reset(&self) {
-        self.0.store(false, Ordering::Relaxed);
+        self.refused.store(false, Ordering::Relaxed);
     }
 
     pub(crate) fn happened(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.refused.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn is_crowded(&self) -> bool {
+        self.is_crowded.load(Ordering::Relaxed)
     }
 }
 
-pub(crate) fn limit(store: &mut Store<SharedCtx>, max_bytes: usize) -> Result<MemoryRefusal> {
+pub(crate) fn limit(
+    store: &mut Store<SharedCtx>,
+    max_bytes: usize,
+    group: Option<&Arc<GuestMemoryBudget>>,
+) -> Result<MemoryRefusal> {
     let own = Arc::new(GuestMemoryBudget::new(
         max_bytes as u64,
         GuestMemoryMode::Enforce,
     ));
     let refused = Arc::new(AtomicBool::new(false));
+    let is_crowded = Arc::new(AtomicBool::new(false));
     let data = store.data_mut();
     let process = std::mem::replace(&mut data.memory_limiter, own.limiter());
     let slot = data
         .table
-        .push(BothBudgets {
+        .push(AllBudgets {
             store: own.limiter(),
+            group: group.map(GuestMemoryBudget::limiter),
             process,
             refused: refused.clone(),
+            is_crowded: is_crowded.clone(),
         })
         .map_err(|error| Error::Unavailable(error.to_string()))?
         .rep();
     store.limiter(move |data: &mut SharedCtx| -> &mut dyn ResourceLimiter {
         match data
             .table
-            .get_mut(&Resource::<BothBudgets>::new_borrow(slot))
+            .get_mut(&Resource::<AllBudgets>::new_borrow(slot))
         {
             Ok(both) => both,
             Err(_) => &mut data.memory_limiter,
         }
     });
-    Ok(MemoryRefusal(refused))
+    Ok(MemoryRefusal {
+        refused,
+        is_crowded,
+    })
 }

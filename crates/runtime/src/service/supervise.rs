@@ -16,7 +16,7 @@ use crate::{
     error::{Error, Limit, Resource, Result},
     execute::classify,
     pool::Loaded,
-    state::{Core, too_many_parts},
+    state::Core,
 };
 
 const LOOK: Duration = Duration::from_millis(500);
@@ -54,9 +54,12 @@ impl Supervisor {
         let mut failures = 0;
         loop {
             let started = Instant::now();
-            let Some(reason) = self.once().await else {
-                self.wait_for_a_seat().await;
-                continue;
+            let reason = match self.once().await {
+                Ok(reason) => reason,
+                Err(crowded) => {
+                    self.wait_for_room(crowded).await;
+                    continue;
+                }
             };
             if started.elapsed() >= self.limits.steady {
                 failures = 0;
@@ -74,15 +77,16 @@ impl Supervisor {
         }
     }
 
-    async fn wait_for_a_seat(&self) {
+    async fn wait_for_room(&self, mut crowded: Error) {
         loop {
             self.leave(ServiceState::Pausing {
-                reason: too_many_parts().to_string(),
+                reason: plain(&crowded),
                 until: SystemTime::now() + LOOK,
             });
             tokio::time::sleep(LOOK).await;
-            if self.core.has_free_seat() {
-                return;
+            match self.core.room_for_a_part() {
+                Ok(()) => return,
+                Err(error) => crowded = error,
             }
         }
     }
@@ -94,7 +98,7 @@ impl Supervisor {
         self.state.send_replace(state);
     }
 
-    async fn once(&self) -> Option<String> {
+    async fn once(&self) -> Result<String> {
         let room = Room::new(
             self.limits.clone(),
             self.host.clone(),
@@ -106,8 +110,8 @@ impl Supervisor {
             () = overdue(&room) => Err(Error::Deadline),
         };
         room.end();
-        Some(match ended {
-            Err(Error::Overloaded(Limit::Parts)) => return None,
+        Ok(match ended {
+            Err(error @ Error::Overloaded(_)) => return Err(error),
             Ok(()) => "it ended by itself".to_owned(),
             Err(Error::Budget(Resource::Fuel) | Error::Deadline) => {
                 "it did not finish handling an event in time".to_owned()
@@ -125,6 +129,13 @@ impl Supervisor {
     }
 }
 
+fn plain(crowded: &Error) -> String {
+    match crowded {
+        Error::Overloaded(limit) => limit.to_string(),
+        error => error.to_string(),
+    }
+}
+
 async fn overdue(room: &Room) {
     while room.busy_for() < room.limits.event_time {
         tokio::time::sleep(LOOK.min(room.limits.event_time)).await;
@@ -133,7 +144,11 @@ async fn overdue(room: &Room) {
 
 impl Core {
     async fn permanent(self: &Arc<Self>, loaded: &Loaded, room: &Arc<Room>) -> Result<()> {
-        let mut guest = self.fresh_guest(loaded, room.limits.event_fuel).await?;
+        self.room_for_a_part()?;
+        let memory = Some(&self.shared.memory);
+        let mut guest = self
+            .guest_within(loaded, room.limits.event_fuel, memory)
+            .await?;
         let store = guest.store.data().active_ctx.store_id.clone();
         let _seated = self.seat(store, room.clone())?;
         let ran = async {
@@ -145,6 +160,11 @@ impl Core {
             run.call_async(&mut guest.store, &[], &mut []).await
         };
         let ended = ran.await;
-        ended.map_err(|error| classify(&error, guest.memory.happened()))
+        ended.map_err(|error| match classify(&error, guest.memory.happened()) {
+            Error::Budget(Resource::Memory) | Error::Trap(_) if guest.memory.is_crowded() => {
+                Error::Overloaded(Limit::PartMemory)
+            }
+            error => error,
+        })
     }
 }

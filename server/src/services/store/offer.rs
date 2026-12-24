@@ -7,6 +7,8 @@ use acloud_core::plugins::{
     is_port_capability,
 };
 
+use crate::config::own_ports;
+
 use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
 use super::events;
@@ -86,6 +88,13 @@ async fn taken_port(
         .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
         .filter_map(|view| view.permission.resource.as_deref());
     for port in ports {
+        if port.parse().is_ok_and(|port| own_ports().contains(&port)) {
+            let taken = ComponentError::PortTaken {
+                port: port.to_owned(),
+                app: "a.cloud".to_owned(),
+            };
+            return Ok(Some(taken.to_string()));
+        }
         if let Some(holder) = cloud.plugins.component_port_holder(port, plugin).await? {
             let taken = ComponentError::PortTaken {
                 port: port.to_owned(),

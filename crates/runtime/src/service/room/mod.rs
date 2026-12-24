@@ -23,7 +23,7 @@ use super::{
     Person, ServiceHost, ServiceLoad,
     event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
-    shared::{Counted, PerNetwork, Shared},
+    shared::{Counted, PerNetwork, Place, Shared},
 };
 
 const EVENTS_PER_WAIT: usize = 64;
@@ -34,6 +34,7 @@ struct Line {
     orders: mpsc::Sender<Order>,
     cut: CancellationToken,
     address: IpAddr,
+    place: Place,
     person: Option<Person>,
     stranger: Option<Counted>,
     is_secure: bool,
@@ -63,7 +64,8 @@ struct State {
     busy_since: Option<Instant>,
     sign_ins: usize,
     sign_ins_per_network: Arc<PerNetwork>,
-    is_draining: bool,
+    is_leaving: bool,
+    refuses_steps: bool,
     is_closed: bool,
 }
 
@@ -71,7 +73,6 @@ pub(super) struct Seat {
     pub(super) line: u64,
     pub(super) orders: mpsc::Receiver<Order>,
     pub(super) cut: CancellationToken,
-    pub(super) _place: OwnedSemaphorePermit,
 }
 
 pub(crate) struct Room {
@@ -115,13 +116,13 @@ impl Room {
     pub(super) fn seat(&self, address: IpAddr) -> Option<Seat> {
         let mut state = self.state();
         if state.is_closed
-            || state.is_draining
+            || state.is_leaving
             || state.events.len() >= self.limits.max_events_waiting / 2
             || state.lines.len() >= self.limits.max_connections
         {
             return None;
         }
-        let place = self.shared.places.clone().try_acquire_owned().ok()?;
+        let place = self.shared.place(address)?;
         let most = self.limits.max_unidentified_per_address;
         let stranger = self.shared.strangers.enter(address, most)?;
         state.last += 1;
@@ -134,6 +135,7 @@ impl Room {
                 orders: sender,
                 cut: cut.clone(),
                 address: address.to_canonical(),
+                place,
                 person: None,
                 stranger: Some(stranger),
                 is_secure: false,
@@ -147,12 +149,7 @@ impl Room {
                 names: BTreeSet::new(),
             },
         );
-        Some(Seat {
-            line,
-            orders,
-            cut,
-            _place: place,
-        })
+        Some(Seat { line, orders, cut })
     }
 
     pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
@@ -301,14 +298,23 @@ impl Room {
         }
     }
 
-    pub(super) fn drain(&self) -> Vec<u64> {
+    pub(super) fn begin_leaving(&self, takes_steps: bool) -> Vec<u64> {
         let mut state = self.state();
-        state.is_draining = true;
+        state.is_leaving = true;
+        state.refuses_steps = !takes_steps;
         let mut lines: Vec<u64> = state.lines.keys().copied().collect();
         lines.sort_unstable();
-        drop(state);
-        self.push(Event::Stopping);
         lines
+    }
+
+    pub(super) fn ask_to_leave(&self, line: u64) {
+        if self.state().lines.contains_key(&line) {
+            self.push(Event::Stopping(line));
+        }
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.state().lines.is_empty()
     }
 
     pub(super) fn cut(&self, line: u64) {

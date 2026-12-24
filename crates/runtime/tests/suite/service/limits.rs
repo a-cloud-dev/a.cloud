@@ -228,10 +228,35 @@ async fn one_part_too_many_says_why_it_waits_and_begins_when_another_ends() {
         ..ServiceLimits::default()
     };
     let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+    settled(&house.service, |state| *state == ServiceState::Running).await;
 
     let late = house.one_more(limits).await.unwrap();
 
     let reason = "too many plugins with connections are running";
+    let waits = |state: &ServiceState| matches!(state, ServiceState::Pausing { reason: said, .. } if said.contains(reason));
+    settled(&late, waits).await;
+    assert_eq!(house.enter().await.ask("echo same").await, "same");
+    house.service.stop().await;
+    settled(&late, |state| *state == ServiceState::Running).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_waits_while_the_memory_for_parts_is_used_and_says_so() {
+    let world = World::new(Limits {
+        max_part_memory_bytes: 2048 * KIB,
+        ..Limits::default()
+    })
+    .await;
+    let limits = ServiceLimits {
+        max_failures: 1,
+        ..ServiceLimits::default()
+    };
+    let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+    settled(&house.service, |state| *state == ServiceState::Running).await;
+
+    let late = house.one_more(limits).await.unwrap();
+
+    let reason = "use all the memory set aside for them";
     let waits = |state: &ServiceState| matches!(state, ServiceState::Pausing { reason: said, .. } if said.contains(reason));
     settled(&late, waits).await;
     assert_eq!(house.enter().await.ask("echo same").await, "same");

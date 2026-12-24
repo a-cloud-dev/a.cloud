@@ -69,7 +69,7 @@ impl State {
             .map(|line| self.signed_in(line).ok_or(NOBODY))
             .transpose();
         let begun = match by {
-            _ if self.is_draining => Err("this part is ending"),
+            _ if self.refuses_steps => Err("this part is ending"),
             _ if is_large => Err("this step is too large"),
             _ if is_full => Err("too many steps are waiting"),
             by => by.inspect(|_| self.held_bytes = held),

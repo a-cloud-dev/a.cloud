@@ -52,11 +52,9 @@ async fn a_part_itself_reaches_no_database() {
 
     client.say("reach").await;
 
-    let heard = client.hear().await;
-    assert!(
-        heard.as_deref().is_none_or(|text| text.starts_with("Err(")),
-        "{heard:?}"
-    );
+    let heard = client.hear().await.expect("the part goes on");
+    assert!(heard.contains("write a #[step] function"), "{heard}");
+    assert_eq!(client.ask("echo still here").await, "still here");
 }
 
 #[tokio::test(flavor = "multi_thread")]

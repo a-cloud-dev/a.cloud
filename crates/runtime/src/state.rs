@@ -13,10 +13,12 @@ use crate::{
     frame::Frame,
     gate::Gate,
     limits::Limits,
-    platform::PlatformProvider,
+    platform::{Fault, FaultKind, PlatformProvider},
     service::Room,
     service::Shared,
 };
+
+const NO_DATA: &str = "a connection has no data of its own: write a #[step] function and await it";
 
 pub(crate) struct Core {
     pub(crate) limits: Limits,
@@ -28,10 +30,6 @@ pub(crate) struct Core {
     rooms: Mutex<HashMap<Arc<str>, Arc<Room>>>,
     live_stores: AtomicUsize,
     pub(crate) shared: Arc<Shared>,
-}
-
-pub(crate) const fn too_many_parts() -> Error {
-    Error::Overloaded(Limit::Parts)
 }
 
 impl Core {
@@ -54,6 +52,11 @@ impl Core {
         }
     }
 
+    pub(crate) fn missing_frame(&self, store: &str) -> Option<Fault> {
+        let is_part = self.rooms().contains_key(store);
+        is_part.then(|| Fault::new(FaultKind::Invalid, NO_DATA))
+    }
+
     pub(crate) fn frame(&self, store: &str) -> Option<Arc<Frame>> {
         self.frames().get(store).cloned()
     }
@@ -74,7 +77,7 @@ impl Core {
     pub(crate) fn seat(self: &Arc<Self>, store: Arc<str>, room: Arc<Room>) -> Result<Seated> {
         let mut rooms = self.rooms();
         if rooms.len() >= self.limits.max_permanent_parts {
-            return Err(too_many_parts());
+            return Err(Error::Overloaded(Limit::Parts));
         }
         rooms.insert(store.clone(), room);
         Ok(Seated {
@@ -83,8 +86,16 @@ impl Core {
         })
     }
 
-    pub(crate) fn has_free_seat(&self) -> bool {
-        self.rooms().len() < self.limits.max_permanent_parts
+    pub(crate) fn room_for_a_part(&self) -> Result<()> {
+        if self.rooms().len() >= self.limits.max_permanent_parts {
+            return Err(Error::Overloaded(Limit::Parts));
+        }
+        let memory = &self.shared.memory;
+        let needed = memory.cap() / self.limits.max_permanent_parts.max(1) as u64;
+        if memory.in_use().saturating_add(needed) > memory.cap() {
+            return Err(Error::Overloaded(Limit::PartMemory));
+        }
+        Ok(())
     }
 
     fn rooms(&self) -> MutexGuard<'_, HashMap<Arc<str>, Arc<Room>>> {

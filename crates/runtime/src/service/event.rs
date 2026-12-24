@@ -66,7 +66,7 @@ pub(crate) enum Event {
     #[component(name = "signed-in")]
     SignedIn(Entry),
     #[component(name = "stopping")]
-    Stopping,
+    Stopping(u64),
 }
 
 impl Event {

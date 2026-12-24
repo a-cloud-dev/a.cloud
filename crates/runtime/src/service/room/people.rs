@@ -62,6 +62,7 @@ impl Room {
     async fn welcome(&self, line: u64, person: Person) -> Option<Person> {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.person = Some(person.clone());
+            self.shared.welcome(&mut found.place, found.address);
             found.stranger = None;
         }
         self.is_welcome(line).await.then_some(person)

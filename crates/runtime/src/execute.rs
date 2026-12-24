@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wash_runtime::engine::ctx::SharedCtx;
+use wash_runtime::engine::{ctx::SharedCtx, guest_memory::GuestMemoryBudget};
 use wasmtime::{Store, Trap, component::Val};
 use wasmtime_wasi::WasiCtxBuilder;
 
@@ -97,7 +97,16 @@ impl Core {
     }
 
     pub(crate) async fn fresh_guest(&self, loaded: &Loaded, fuel: u64) -> Result<Guest> {
-        let (store, memory) = self.fresh_store(loaded, fuel).await?;
+        self.guest_within(loaded, fuel, None).await
+    }
+
+    pub(crate) async fn guest_within(
+        &self,
+        loaded: &Loaded,
+        fuel: u64,
+        group: Option<&Arc<GuestMemoryBudget>>,
+    ) -> Result<Guest> {
+        let (store, memory) = self.fresh_store(loaded, fuel, group).await?;
         Ok(Guest {
             store,
             instance: None,
@@ -109,9 +118,10 @@ impl Core {
         &self,
         loaded: &Loaded,
         fuel: u64,
+        group: Option<&Arc<GuestMemoryBudget>>,
     ) -> Result<(Store<SharedCtx>, MemoryRefusal)> {
         let mut store = loaded.new_store().await?;
-        let memory = memory::limit(&mut store, self.limits.max_store_memory_bytes)?;
+        let memory = memory::limit(&mut store, self.limits.max_store_memory_bytes, group)?;
         let data = store.data_mut();
         data.active_ctx.ctx = WasiCtxBuilder::new().build();
         data.table

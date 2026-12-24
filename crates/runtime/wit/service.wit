@@ -43,7 +43,7 @@ interface connections {
         missed(u64),
         answered(outcome),
         signed-in(entry),
-        stopping,
+        stopping(u64),
     }
 
     wait: func(milliseconds: option<u32>) -> list<event>;

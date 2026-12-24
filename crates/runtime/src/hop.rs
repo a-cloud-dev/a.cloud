@@ -120,8 +120,12 @@ async fn attempt<C: Crossing>(
     import: Arc<Import>,
     carried: C,
 ) -> wasmtime::Result<Result<Reply<C>, Fault>> {
-    let Some(frame) = core.frame(&store.data().active_ctx.store_id) else {
-        return Err(wasmtime::format_err!("no invocation context"));
+    let id = &store.data().active_ctx.store_id;
+    let Some(frame) = core.frame(id) else {
+        let told = core.missing_frame(id).filter(|_| import.tells_failures);
+        return told
+            .map(Err)
+            .ok_or_else(|| wasmtime::format_err!("no invocation context"));
     };
     let request = frame.hop(&import.interface, &import.function);
     let hop = Hop {

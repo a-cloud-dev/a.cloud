@@ -160,3 +160,18 @@ async fn a_node_that_loses_the_database_closes_everything() {
     assert!(site.is_shut(SECOND).await);
     assert_eq!(one.ask("echo on").await, "on");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopping_server_lets_a_step_finish_and_closes_the_rest() {
+    let site = Site::open("none").await;
+    let mut client = site.connect(FIRST).await;
+    client.say("step add last").await;
+
+    app::testing::stop_component_runtime(&site.world.app)
+        .await
+        .expect("stopped");
+
+    assert_eq!(client.hear().await.as_deref(), Some("step kept"));
+    assert!(client.is_closed_within(WITHDRAWN).await);
+    assert!(site.is_shut(FIRST).await);
+}

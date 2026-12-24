@@ -40,7 +40,6 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
         line,
         mut orders,
         cut,
-        _place,
     } = seat;
     let peer = stream.peer_addr();
     let _delay = stream.set_nodelay(true);

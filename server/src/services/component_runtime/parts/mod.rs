@@ -22,13 +22,14 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::work::contained;
-use crate::config::{ClusterConfig, PortsConfig};
+use crate::config::{ClusterConfig, PortsConfig, own_ports};
 use certificate::Certificate;
 
 const LOOK: Duration = Duration::from_millis(250);
 const ASK: Duration = Duration::from_secs(2);
 const TRUSTED: Duration = Duration::from_secs(3);
 const RETRY: Duration = Duration::from_secs(30);
+const GRACE: Duration = Duration::from_secs(10);
 
 pub(super) type Ports = Vec<AllowedPort>;
 
@@ -48,6 +49,7 @@ struct Entry {
 pub(super) struct Parts {
     app: OnceLock<Application>,
     settings: PortsConfig,
+    own_ports: [u16; 6],
     fixed_zone: Option<String>,
     certificate: Arc<Certificate>,
     zones: Arc<ArcSwap<ZoneSnapshot>>,
@@ -72,6 +74,7 @@ impl Parts {
             certificate: Arc::new(Certificate::new(&settings)),
             app: OnceLock::new(),
             settings,
+            own_ports: own_ports(),
             fixed_zone: laravel::config()
                 .section::<ClusterConfig>()
                 .effective_zone(),
@@ -108,6 +111,8 @@ impl Parts {
         if let Some(keeper) = keeper {
             let _ended = keeper.await;
         }
+        let running = self.running();
+        join_all(running.iter().map(|service| service.finish(GRACE))).await;
         self.close_all().await;
         self.changes.close();
         self.changes.wait().await;
@@ -118,16 +123,18 @@ impl Parts {
         close(gone).await;
     }
 
-    async fn review(&self) -> Result<(), String> {
-        let running: Vec<Arc<Service>> = self
-            .entries()
+    fn running(&self) -> Vec<Arc<Service>> {
+        self.entries()
             .values()
             .filter_map(|entry| match &entry.phase {
                 Phase::Running(service) => Some(service.clone()),
                 Phase::Starting | Phase::Failed { .. } => None,
             })
-            .collect();
-        for service in running {
+            .collect()
+    }
+
+    async fn review(&self) -> Result<(), String> {
+        for service in self.running() {
             service.review().await?;
         }
         Ok(())

@@ -30,6 +30,8 @@ struct Talk {
     is_switching: bool,
     is_secure: bool,
     owed: usize,
+    is_leaving: bool,
+    is_staying: bool,
 }
 
 struct Part;
@@ -139,13 +141,26 @@ fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64,
                     Err(error) => format!("refused {error}"),
                 };
                 say(connection, &answer);
+                leave(connection, talks, steps);
             }
         }
         Event::SignedIn(entry) => {
             let person = entry.person.unwrap_or_else(|| "nobody".to_owned());
             say(entry.connection, &format!("you are {person}"));
         }
-        Event::Stopping => {}
+        Event::Stopping(connection) => {
+            if let Some(talk) = talks.get_mut(&connection) {
+                talk.is_leaving = !talk.is_staying;
+            }
+            leave(connection, talks, steps);
+        }
+    }
+}
+
+fn leave(connection: u64, talks: &HashMap<u64, Talk>, steps: &HashMap<u64, u64>) {
+    let is_leaving = talks.get(&connection).is_some_and(|talk| talk.is_leaving);
+    if is_leaving && !steps.values().any(|waiting| *waiting == connection) {
+        server::close(connection);
     }
 }
 
@@ -243,6 +258,10 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             }
             server::wait(Some(0));
         },
+        "stay" => {
+            talk.is_staying = true;
+            say(connection, "staying");
+        }
         "bye" => server::close(connection),
         _ => say(connection, "what?"),
     }

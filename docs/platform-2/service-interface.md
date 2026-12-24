@@ -95,9 +95,9 @@ mod scanners {
 
 **Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
 
-**Encryption.** The server does it with its own certificate; no plugin sees a private key (`PLUGIN_TLS_CERT` and `PLUGIN_TLS_KEY`; a renewed file is read by itself). Without a certificate a port with `"always"` or `"later"` stays shut and the health page says so. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
+**Encryption.** The server does it with its own certificate; no plugin sees a private key (`PLUGIN_TLS_CERT` and `PLUGIN_TLS_KEY`; a renewed file is read by itself). Without a certificate a port with `"always"` or `"later"` stays shut and the health page says so. `secure` in `#[port]` starts encrypted, `client.secure("OK, encrypt now\n").await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, also one of the server itself, does not open, and the health page says so.
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, does not open, and the health page says so. The ports of the server itself (its own and those of mail) are refused in the install dialog (**exists**).
 
 **Behind a proxy.** A proxy or load balancer that passes TCP on hides the address of the client: all clients then look like one, share the 20 places of one address and lie in the zone of the proxy. Publish the ports of plugins directly. The PROXY protocol is not supported; if it comes, then only from addresses an administrator entered as proxies.
 
@@ -106,7 +106,7 @@ mod scanners {
 | Connections of one plugin | 2,000 | Refused before the plugin sees it |
 | Connections of one address that have not said who they are, at all plugins together (IPv6: one /64) | 20 | Refused before the plugin sees it |
 | Silence before the first data, encryption included | 10 s | Closed before the plugin sees it |
-| Silence later | 30 min, shorter with `#[port(7400, quiet = "5m")]` | Closed |
+| Silence later | 30 min; the plugin waits shorter with `.within(..)` | Closed |
 | Line | 8 KiB, up to 1 MiB with `line_up_to` | Error to the plugin |
 | Data waiting to be sent | 64 KiB, at most 30 s | Closed |
 | Messages of `tell` waiting | 64 | Dropped, then `Missed` |
@@ -116,16 +116,17 @@ mod scanners {
 | Passwords being checked | 4 at a time, 200 waiting, 10 of them from one address | Refused |
 | Time until a connection has said who it is | 5 min | Closed |
 | Events waiting for the part | 32,768 | From half on nobody new comes in; a part that itself causes them is stopped |
-| Connections of all plugins | 8,000 | Refused before the plugin sees it |
+| Connections of all plugins | 8,000, a quarter of them only for people who are signed in and for further connections from their address | Refused before the plugin sees it |
 | Orders waiting for one connection | 1,024 | Closed |
 | Permanent parts of all plugins | 32 | The next one does not start and says why |
 | Memory of the part | 64 MiB | The part ends and starts again |
+| Memory really used by all parts together | 512 MiB of the 1 GiB for all plugins | The next part does not start, a part that needs more ends; both wait until there is room, and the health page says so |
 
 A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. It then no longer counts for its address, so an office behind one address is not locked out. A plugin that forgets the call stays at the stricter limits: its connections end after 5 minutes. A mail server that takes letters from strangers calls it as soon as a recipient is accepted. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
 
 ### Whose rights
 
-A line server with sign-in, complete. It is written against the SDK that comes next; the parts below it exist, the macros do not yet.
+A line server with sign-in, complete. It is the example of the guide of the SDK 0.86.0 ("A part that keeps running"), tested there word for word.
 
 ```rust
 use acloud::prelude::*;
@@ -168,15 +169,17 @@ mod notes {
 }
 ```
 
-- A step has no person, like a job. It may use the plugin's own tables and blobs, events, jobs, notifications, secrets and `fetch`, as far as granted. `me()` is an error, and so is everything that belongs to a person: files, calendars, address books, `allowed_to`.
+- A step has no person, like a job. It may use the plugin's own tables and blobs, events, jobs, notifications, secrets and `fetch`, as far as granted. `me()` answers the plugin itself with `is_service`; an error is everything that belongs to a person: files, calendars, address books, `allowed_to`.
 - `let person = connection.sign_in(name, password).await?` accepts only an app password the person made for this app, never the account password and never a password made for syncing or for another app (**exists**). All of them get the same plain answer. If somebody uses a real password of theirs that was made for something else, their security page says "Mail needs its own password" with a button to make one (**exists**). The server counts failed attempts per name and address. The plugin gets a handle, not a token.
+- A connection itself has no data: a call of the platform outside a step answers with an error that says to write a step, and the part goes on (**exists**).
 - `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
 - When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
 - What remains: one part holds the connections of many people, and the password typed into a connection passes through the plugin. One made for the app opens nothing else, but a person can still type in another one by mistake, and the plugin sees it before the server refuses it. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
 
 ### Update, switching off, several nodes
 
-- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
+- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are asked to end one after the other in the first 5 s and have until 10 s to finish, then they are cut; clients connect again (**exists**). A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
+- **Stopping the server.** Nobody new comes in, every connection is asked to end at once, and steps still run, for at most 10 s (**exists**). With the SDK, `line()` answers `None` when nothing was begun, so quiet connections end immediately.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
 - **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Waiting because too many parts are running is no failure: the part begins as soon as another ends (**exists**). Switching the app off and on starts it again. Ten minutes without a failure start the count again.

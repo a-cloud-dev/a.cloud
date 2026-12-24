@@ -15,6 +15,7 @@ mod pages;
 mod part_client;
 mod parts;
 mod parts_changes;
+mod parts_crowded;
 mod platform;
 mod plugin_calls;
 mod plugin_mail;

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use acloud_runtime::{ServiceLimits, ServiceState};
 use tokio::net::TcpStream;
@@ -52,4 +52,37 @@ async fn stopping_closes_every_connection_and_the_port() {
     assert_eq!(house.service.state(), ServiceState::Stopped);
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(TcpStream::connect(address).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_stops_lets_work_in_progress_finish() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut idle = house.enter().await;
+    let mut busy = house.enter().await;
+    busy.say("step slow kept").await;
+    assert_eq!(busy.ask("echo sent").await, "sent");
+    let began = Instant::now();
+
+    let visit = async {
+        assert!(idle.is_closed_within(Duration::from_millis(200)).await);
+        assert_eq!(busy.hear().await, "step kept");
+        assert!(busy.is_closed_within(PATIENCE).await);
+    };
+    tokio::join!(house.service.finish(PATIENCE), visit);
+
+    assert!(began.elapsed() < Duration::from_secs(5));
+    assert_eq!(house.service.state(), ServiceState::Stopped);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_that_does_not_leave_is_cut_when_the_time_is_up() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+    assert_eq!(client.ask("stay").await, "staying");
+    let began = Instant::now();
+
+    house.service.finish(Duration::from_millis(300)).await;
+
+    assert!(client.is_closed_within(PATIENCE).await);
+    assert!(began.elapsed() >= Duration::from_millis(300));
 }

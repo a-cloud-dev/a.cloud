@@ -15,7 +15,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use tokio::{net::TcpListener, sync::watch};
+use tokio::{net::TcpListener, sync::watch, time::Instant};
 use tokio_rustls::rustls::ServerConfig;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -211,7 +211,7 @@ impl Service {
             return Err(Error::Cancelled);
         };
         for part in &old {
-            part.drain(next.grace).await;
+            part.leave_bit_by_bit(next.grace).await;
         }
         self.parts()
             .retain(|part| !old.iter().any(|ended| Arc::ptr_eq(ended, part)));
@@ -234,13 +234,22 @@ impl Service {
         loaded: Arc<Loaded>,
         limits: ServiceLimits,
     ) -> Result<()> {
-        if !core.has_free_seat() {
-            return Err(crate::state::too_many_parts());
-        }
+        core.room_for_a_part()?;
         let part = Part::start(core, loaded, Arc::new(NoHost), limits);
         let begun = part.becomes_ready().await;
         part.end().await;
         begun.map_err(|error| Error::Incompatible(error.to_string()))
+    }
+
+    pub async fn finish(&self, grace: Duration) {
+        self.stop.cancel();
+        let until = Instant::now() + grace;
+        let parts = self.parts().clone();
+        for part in &parts {
+            let left = until.saturating_duration_since(Instant::now());
+            part.leave_at_once(left).await;
+        }
+        self.stop().await;
     }
 
     pub async fn stop(&self) {

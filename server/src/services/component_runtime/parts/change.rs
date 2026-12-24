@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use acloud_core::plugins::AllowedPort;
 use acloud_runtime::{
@@ -11,11 +11,10 @@ use acloud_runtime::{
 };
 
 use super::host::PartHost;
-use super::{Entry, Parts, Phase, Ports, RETRY, close};
+use super::{Entry, GRACE, Parts, Phase, Ports, RETRY, close};
 use crate::services::component_runtime::engine::Engine;
 use crate::services::component_runtime::generations::Lease;
 
-const GRACE: Duration = Duration::from_secs(10);
 const ALWAYS: &str = "always";
 const NEVER: &str = "none";
 const NO_CERTIFICATE: &str =
@@ -189,6 +188,11 @@ impl Engine {
         let is_encrypted = next.ports.iter().any(|port| port.encryption != NEVER);
         if is_encrypted && self.parts.certificate.current().is_none() {
             return Err(NO_CERTIFICATE.to_owned());
+        }
+        for port in &next.ports {
+            if u16::try_from(port.port).is_ok_and(|port| self.parts.own_ports.contains(&port)) {
+                return Err(format!("port {} is already used by a.cloud", port.port));
+            }
         }
         let host = &self.parts.settings.host;
         let address: IpAddr = host
