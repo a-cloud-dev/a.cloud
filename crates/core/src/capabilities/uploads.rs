@@ -93,6 +93,7 @@ impl Capabilities {
         let scope = (by.tenant, by.plugin);
         let stored = joined.record(&mut *tx, scope, Some(by.user)).await?;
         tx.commit().await?;
+        drop(joined);
         Ok(stored)
     }
 

@@ -4,7 +4,10 @@ use axum::body::{Body, HttpBody};
 use axum::http::StatusCode;
 use futures_util::StreamExt;
 
+use super::upload::Upload;
 use crate::services::component_runtime::{Content, Flight};
+
+pub(super) type Taken = (Content, Option<Upload>);
 
 const TEXT_BYTES: usize = 4 * 1024 * 1024;
 const RAW_BYTES: usize = 64 * 1024;
@@ -35,7 +38,7 @@ pub(super) async fn take(
     media_type: &str,
     plugin: &str,
     (flight, caller): (&Flight, &Caller),
-) -> Result<Content, StatusCode> {
+) -> Result<Taken, StatusCode> {
     if body.size_hint().lower() > MOST_BYTES {
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
@@ -64,7 +67,7 @@ pub(super) async fn take(
     let upload = match upload {
         Some(upload) => upload,
         None => match inline(held) {
-            Ok(content) => return Ok(content),
+            Ok(content) => return Ok((content, None)),
             Err(raw) => {
                 let mut started = start(flight, plugin, caller, media_type).await?;
                 started.write(&raw).await.map_err(failed)?;
@@ -72,11 +75,24 @@ pub(super) async fn take(
             }
         },
     };
-    let blob = flight
-        .accept_upload(plugin, caller, upload)
+    accept(flight.clone(), plugin.to_owned(), caller.clone(), upload).await
+}
+
+async fn accept(
+    flight: Flight,
+    plugin: String,
+    caller: Caller,
+    upload: BlobUpload,
+) -> Result<Taken, StatusCode> {
+    let accepting = tokio::spawn(async move {
+        let blob = flight.accept_upload(&plugin, &caller, upload).await?;
+        let held = Upload::held(&flight, &plugin, &caller, &blob.id);
+        Ok((Content::Blob(blob), Some(held)))
+    });
+    accepting
         .await
-        .map_err(failed)?;
-    Ok(Content::Blob(blob))
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .map_err(failed)
 }
 
 async fn start(

@@ -25,7 +25,6 @@ use base64::engine::general_purpose::STANDARD;
 use laravel::Application;
 
 use self::places::Places;
-use self::upload::Upload;
 use crate::config::ClusterConfig;
 use crate::services::component_runtime::{
     ComponentRuntime, Content, Flight, ServedReply, ServedRequest,
@@ -281,13 +280,9 @@ async fn relay(
         .find(|(name, _)| name == "content-type")
         .map_or("application/octet-stream", |(_, value)| value.as_str());
     let taking = body::take(body, media_type, plugin, (flight, &caller));
-    let content = tokio::time::timeout(BODY_DEADLINE, taking)
+    let (content, upload) = tokio::time::timeout(BODY_DEADLINE, taking)
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)??;
-    let upload = match &content {
-        Content::Blob(blob) => Some(Upload::held(flight, plugin, &caller, &blob.id)),
-        Content::Text(_) | Content::Bytes(_) => None,
-    };
     let asked = ServedRequest {
         body: content,
         ..asked

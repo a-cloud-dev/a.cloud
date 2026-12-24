@@ -31,8 +31,10 @@ impl Upload {
     }
 
     pub(super) async fn release(mut self) {
-        if let Some(held) = self.0.take() {
-            discard(held).await;
+        if let Some(held) = self.0.take()
+            && let Err(error) = tokio::spawn(discard(held)).await
+        {
+            tracing::warn!(%error, "cannot wait for a discarded upload");
         }
     }
 }

@@ -85,7 +85,7 @@ impl BlobUpload {
 
 impl Joined {
     pub(super) async fn record<'e>(
-        self,
+        &self,
         db: impl sqlx::PgExecutor<'e>,
         (tenant, plugin): (&str, &str),
         uploaded_by: Option<i64>,
@@ -105,8 +105,8 @@ impl Joined {
             .await?;
         Ok(PluginBlob {
             id,
-            name: self.name,
-            media_type: self.media_type,
+            name: self.name.clone(),
+            media_type: self.media_type.clone(),
             size: self.size,
         })
     }
