@@ -4,7 +4,6 @@ import { Head, router } from '@inertiajs/react'
 import { PlusIcon, XIcon } from 'lucide-react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
-import { ColumnBar } from '@/ui/ListColumn'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
@@ -12,6 +11,7 @@ import { linkOf, targetOf } from './linkOf.ts'
 import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useBackCloses } from '@/ui/hooks/useBackCloses'
 import { useAtFirstDraw, useUnasked } from '@/ui/hooks/useUnasked'
 import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
@@ -23,12 +23,13 @@ import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SidePane, useSidePane } from '@/ui/SidePane'
 import type { Session } from './session.ts'
-import { Filled } from './named.ts'
+import { Filled, OwnHeading } from './named.ts'
 import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
-import { ColumnFrame, ColumnWayBack, useColumnWayBack } from './listColumn.tsx'
+import { ColumnFrame, useColumnWayBack } from './listColumn.tsx'
+import { PageActions } from './pageActions.ts'
 import { From } from './header.tsx'
 import { PageSearch } from './pageSearch.tsx'
 import { LINES_TOUCH } from '@/ui/lineField'
@@ -54,7 +55,10 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const column = listed?.type === 'ListColumn' ? listed : undefined
   const back = useColumnWayBack(session, column)
-  const headed = header.length === 0 ? null : <ColumnWayBack value={back}>{header}</ColumnWayBack>
+  const phone = useIsPhone()
+  const isOwn = node.props.heading === 'content'
+  const isListed = phone && column !== undefined && column.props.open !== true
+  const headNode = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const fileBar = of('FileBar')
@@ -67,8 +71,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
-        {headed ?? (back ? <ColumnBar back={back} title={node.props.title} /> : null)}
-        {headed || fileBar.length > 0 ? null : <PageHeading title={node.props.title} />}
+        {header.length > 0 ? header : fileBar.length > 0 || isOwn ? null : <PageHeading title={node.props.title} />}
         <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', sole?.type !== 'Surface' && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
@@ -84,28 +87,33 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
       {node.props.unsaved === undefined ? null : <PageGuard session={session} unsaved={node.props.unsaved} />}
-      <OpenedWith value={openedWith}>
-      <div className="flex h-full min-h-0">
-        <ColumnFrame node={column} column={of('ListColumn')}>
-          {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
-          <div className="min-h-0 min-w-0 flex-1">
-          {fill ? filled : header.length === 0 ? (
-            <Page title={node.props.title} leading={back} actions={<From name={session.plugin.name} />}>
-              {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
-              {body}
-            </Page>
-          ) : (
-            <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
-              {headed}
-              <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>{body}</div>
+      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode?.type === 'AppHeader' ? headNode : undefined} title={fill && (header.length > 0 || back) ? (headNode?.type === 'AppHeader' ? headNode.props.title : node.props.title) : undefined} back={back} />}
+      <OwnHeading value={isOwn}>
+        <OpenedWith value={openedWith}>
+        <div className="flex h-full min-h-0">
+          <ColumnFrame node={column} column={of('ListColumn')}>
+            {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
+            <div className="min-h-0 min-w-0 flex-1">
+            {fill ? filled : header.length === 0 ? (
+              <Page title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
+                {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
+                {body}
+              </Page>
+            ) : (
+              <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
+                <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>
+                  {header}
+                  {body}
+                </div>
+              </div>
+            )}
             </div>
-          )}
-          </div>
-        </ColumnFrame>
-        {panels}
-        {fileBar.length > 0 ? fileBar : <PageSearch session={session} node={node} />}
-      </div>
-      </OpenedWith>
+          </ColumnFrame>
+          {panels}
+          {fileBar.length > 0 ? fileBar : <PageSearch session={session} node={node} />}
+        </div>
+        </OpenedWith>
+      </OwnHeading>
     </>
   )
 }

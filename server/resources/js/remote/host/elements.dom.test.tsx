@@ -104,8 +104,8 @@ describe('each element is drawn with the components of the app', () => {
   test('AppHeader takes the square of its thing and says whose page it is', async () => {
     const drawn = await draw([one('AppHeader', { title: 'Harbour app', colour: '#4f5bd5' })])
 
-    expect(drawn.querySelector('header h1')?.textContent).toBe('Harbour app')
-    expect(drawn.querySelector<HTMLElement>('header [data-slot="avatar"]')?.dataset.initials).toBe('H')
+    expect(drawn.querySelector('[data-slot="page-head"] h1')?.textContent).toBe('Harbour app')
+    expect(drawn.querySelector<HTMLElement>('[data-slot="page-head"] [data-slot="avatar"]')?.dataset.initials).toBe('H')
     expect(drawn.textContent).toContain('From Notes')
   })
 

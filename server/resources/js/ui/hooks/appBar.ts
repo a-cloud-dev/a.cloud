@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import type { IconName } from '@a-cloud/ui/marks'
-import type { OpenFile } from '../fileBar/state'
+import type { OpenFile, OpenPage } from '../fileBar/state'
 import type { LucideIcon } from '../Icon'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
@@ -9,9 +9,9 @@ export type NavMode = 'side' | 'strip' | 'none' | 'bare'
 export type NavTab = { href: string; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
 export type NavTold = { mode: NavMode; tabs: NavTab[] }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean; file: OpenFile | null; search: (() => boolean) | null; searching: boolean }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
 
-const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, search: null, searching: false }
+const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, page: null, passed: null, search: null, searching: false }
 let bar: Bar = EMPTY
 const listeners = new Set<() => void>()
 
@@ -88,6 +88,29 @@ export function useAppFile(file: OpenFile): void {
     publish({ file })
     return () => publish({ file: null })
   }, [file])
+}
+
+export function useAppPage(page: OpenPage | null): void {
+  const heldRef = useRef(page)
+  useLayoutEffect(() => {
+    heldRef.current = page
+  })
+  const { state, title, colour, back, end } = page ?? {}
+  const told = JSON.stringify(page && { title, colour, back: back?.label, end })
+  useLayoutEffect(() => {
+    if (!state) return
+    const { back: way, end: actions = [], title: name, colour: tint } = heldRef.current ?? {}
+    publish({ page: { state, title: name, colour: tint, end: actions, back: way && { label: way.label, go: () => heldRef.current?.back?.go() }, press: (id) => heldRef.current?.press(id) } })
+    return () => publish({ page: null })
+  }, [state, told])
+}
+
+export function useAppPassed(title: string | null): void {
+  useLayoutEffect(() => {
+    if (title === null) return
+    publish({ passed: title })
+    return () => publish({ passed: null })
+  }, [title])
 }
 
 function leadInto(input: HTMLInputElement | null): boolean {

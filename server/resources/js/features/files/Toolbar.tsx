@@ -21,7 +21,7 @@ export function Toolbar({ lead, layout, onLayout, sorting, onSort, panelOpen, on
   const t = useT()
   const sortLabels: Record<SortKey, string> = { name: t('files.col.name'), modified: t('files.col.modified'), size: t('files.col.size') }
   return (
-    <div className="flex min-h-toolbar flex-none items-center gap-2 border-b border-border px-4">
+    <div className="flex min-h-toolbar flex-none items-center gap-2 px-4 pt-2">
       <div className="min-w-0 flex-1">{lead}</div>
       <div className="flex items-center gap-2">
         {extra}
