@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { prosemirrorToYXmlFragment } from 'y-prosemirror'
 import * as Y from 'yjs'
+import { DOCUMENT_BYTES } from '@a-cloud/ui/protocol'
 import { validateDocument } from '../document/validate'
 import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
@@ -11,7 +12,7 @@ const EVIL = '100pt;position:fixed;top:0;left:0'
 const labels = richTextLabels((key) => key)
 const hostile = [EVIL, 'javascript:alert(1)']
 
-async function sharedWith(refused: string[] = []) {
+async function sharedWith() {
   const saved: (DocNode | null)[] = []
   let deliver: (doc: Y.Doc) => void = () => undefined
   const live = createLiveText({
@@ -31,7 +32,7 @@ async function sharedWith(refused: string[] = []) {
     value: () => null,
     labels: () => labels,
     onSave: (value) => saved.push(value),
-    onRefused: (problem) => refused.push(problem),
+    onRefused: () => undefined,
     newName: () => 'name',
   })
   live.collab.start()
@@ -41,7 +42,7 @@ async function sharedWith(refused: string[] = []) {
   const host = document.body.appendChild(document.createElement('div'))
   rich.engine.attach(host)
   await new Promise((resolve) => setTimeout(resolve, 10))
-  return { live, engine: rich.engine, host, saved, deliver: (doc: Y.Doc) => deliver(doc) }
+  return { live, editor, engine: rich.engine, host, saved, deliver: (doc: Y.Doc) => deliver(doc) }
 }
 
 function foreign(schema: ReturnType<Awaited<ReturnType<typeof sharedWith>>['engine']['getState']>['schema']): Y.Doc {
@@ -102,18 +103,21 @@ describe('what another person wrote into the shared text', () => {
     live.stop()
   })
 
-  test('that is too large is not saved and is said', async () => {
-    const refused: string[] = []
-    const { live, engine, saved, deliver } = await sharedWith(refused)
+  test('that is too long opens, says so, is not lost, and is saved once it is shorter', async () => {
+    const { live, editor, engine, saved, deliver } = await sharedWith()
     const doc = foreign(engine.getState().schema)
     const huge = new Y.XmlElement('paragraph')
-    huge.insert(0, [new Y.XmlText('x'.repeat(2_100_000))])
-    doc.getXmlFragment('body').push([huge])
+    huge.insert(0, [new Y.XmlText('x'.repeat(DOCUMENT_BYTES))])
+    doc.getXmlFragment('body').insert(0, [huge])
 
     deliver(doc)
-    await vi.waitFor(() => expect(refused).toEqual(['tooLarge']), { timeout: 15_000 })
-
+    await vi.waitFor(() => expect(editor.text.excess()).toBeGreaterThan(0), { timeout: 15_000 })
+    expect(await live.flush()).toMatchObject({ stored: false })
     expect(saved).toEqual([])
+
+    engine.getView()?.dispatch(engine.getState().tr.delete(1, 60_000))
+    expect(await live.flush()).toMatchObject({ stored: true })
+    expect(JSON.stringify(saved.at(-1))).toContain('cell words')
     live.stop()
   })
 })

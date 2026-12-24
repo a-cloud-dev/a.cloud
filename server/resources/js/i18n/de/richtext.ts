@@ -134,7 +134,9 @@ export const deRichtext: Record<keyof typeof enRichtext, string> = {
   'rt.attach.failed': 'Die Datei konnte nicht hochgeladen werden',
   'rt.editor': 'Text',
   'rt.invalid': 'Dieser Text kann nicht angezeigt werden.',
-  'rt.tooLarge': 'Dieser Text hat seine maximale Größe erreicht.',
+  'rt.tooLarge': 'Das passt nicht mehr in diesen Text. Er hat seine maximale Größe fast erreicht.',
+  'rt.nearlyFull': 'Dieser Text ist fast voll. Schreibe bald in einem neuen weiter.',
+  'rt.tooLong': 'Dieser Text ist etwa {n} Zeichen zu lang zum Speichern. Es geht nichts verloren: Kürze ihn oder kopiere einen Teil in einen neuen.',
   'rt.upload.type': 'Nur Bilder in den Formaten PNG, JPEG, GIF und WebP können eingefügt werden.',
   'rt.upload.size': 'Dieses Bild ist größer als 10 MB und kann nicht eingefügt werden.',
 }

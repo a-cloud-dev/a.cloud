@@ -135,6 +135,8 @@ export const RICH_TEXT_LABELS = [
   'editor',
   'invalid',
   'tooLarge',
+  'nearlyFull',
+  'tooLong',
   'upload.type',
   'upload.size',
 ] as const

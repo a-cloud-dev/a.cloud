@@ -1,6 +1,4 @@
-export const MAX_NODES = 20_000
 export const MAX_DEPTH = 32
-export const MAX_CHARACTERS = 1_000_000
 export const MAX_SPAN = 100
 export const MAX_LIST_ITEMS = 1_000
 export const MAX_TABLE_CELLS = 5_000

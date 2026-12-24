@@ -28,6 +28,8 @@ import { editingKeymaps, ownHistory, type History } from './keymap'
 import { computeOutline, sameOutline, type OutlineEntry } from './outline'
 import { computeToolbarState, sameToolbar, type ToolbarState } from './toolbarState'
 
+export const FROM_OUTSIDE = 'fromOutside'
+
 type Listener = () => void
 
 type EngineOptions = {
@@ -185,7 +187,7 @@ export class TextEngine {
   }
 
   replaceDocument(doc: PmNode): void {
-    this.apply(this.state.tr.replaceWith(0, this.state.doc.content.size, doc.content).setMeta('addToHistory', false), true)
+    this.apply(this.state.tr.replaceWith(0, this.state.doc.content.size, doc.content).setMeta('addToHistory', false).setMeta(FROM_OUTSIDE, true), true)
   }
 
   private sheetText(): string {
