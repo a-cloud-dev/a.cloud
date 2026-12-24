@@ -58,7 +58,6 @@ pub struct AiContext {
     #[ts(type = "number | null")]
     pub file_id: Option<i64>,
     pub file_kind: Option<String>,
-    pub room_id: Option<String>,
     #[ts(type = "number | null")]
     pub thread_id: Option<i64>,
     #[ts(type = "number | null")]

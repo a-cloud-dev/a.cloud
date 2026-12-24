@@ -143,7 +143,6 @@ pub const fn app_for_search_kind(kind: Kind) -> &'static str {
     match kind {
         Kind::File => "files",
         Kind::Mail => "mail",
-        Kind::Chat => "chat",
         Kind::Contact | Kind::Person => "contacts",
         Kind::Plugin => "plugins",
     }
@@ -213,7 +212,7 @@ mod tests {
         assert_eq!(trust.zone_id, "public");
         assert!(trust.bound_by_container);
         assert!(!decide(&snapshot, &trust, TargetKind::App, "files").is_allowed());
-        assert!(decide(&snapshot, &trust, TargetKind::App, "chat").is_allowed());
+        assert!(decide(&snapshot, &trust, TargetKind::App, "contacts").is_allowed());
         assert!(!allowed_search_kinds(&snapshot, &trust).contains(&Kind::File));
     }
 

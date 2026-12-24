@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 28] = [
+pub(super) const CAPABILITIES: [Capability; 26] = [
     declared(
         "serve",
         (
@@ -209,28 +209,6 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
         (
             "Ändern, wie deine E-Mails ankommen",
             "Regeln, Abwesenheitsantwort und Signatur",
-        ),
-    ),
-    declared(
-        "acloud:platform/chat",
-        (
-            "Chat as you",
-            "Reads your conversations, writes in them and manages your rooms",
-        ),
-        (
-            "In deinem Namen chatten",
-            "Liest deine Unterhaltungen, schreibt darin und verwaltet deine Räume",
-        ),
-    ),
-    declared(
-        "acloud:platform/calls",
-        (
-            "Start and join calls",
-            "Sees who is in a call of your rooms and lets you join with camera and microphone",
-        ),
-        (
-            "Anrufe starten und beitreten",
-            "Sieht, wer in deinen Räumen telefoniert, und lässt dich mit Kamera und Mikrofon beitreten",
         ),
     ),
     declared(

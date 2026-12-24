@@ -23,7 +23,7 @@ pools:
   public:
     enabled: true
     replicas: 2
-    roles: chat,plugins
+    roles: plugins
     zone: public
   vpn:
     enabled: true

@@ -156,7 +156,6 @@ export const enCore = {
   'theme.dark': 'Dark',
   'app.files': 'Files',
   'app.mail': 'Mail',
-  'app.chat': 'Chat',
   'app.admin': 'Admin',
   'app.store': 'App Store',
   'app.account': 'Account',

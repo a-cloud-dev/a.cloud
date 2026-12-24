@@ -18,8 +18,6 @@ world fixture {
     import acloud:platform/search@1.0.0;
     import acloud:platform/live@1.0.0;
     import acloud:platform/blobs@1.0.0;
-    import acloud:platform/chat@1.0.0;
-    import acloud:platform/calls@1.0.0;
     import acloud:platform/mail@1.0.0;
     import acloud:platform/mail-submission@1.0.0;
     import acloud:platform/mail-delivery@1.0.0;

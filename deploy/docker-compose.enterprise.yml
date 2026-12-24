@@ -28,7 +28,7 @@ services:
   web-public:
     <<: *hardening
     image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
-    command: ["serve", "--roles=chat,plugins", "--zone=public"]
+    command: ["serve", "--roles=plugins", "--zone=public"]
     depends_on:
       db:
         condition: service_healthy
@@ -38,7 +38,7 @@ services:
         condition: service_started
     environment:
       <<: *acloud-env
-      ACLOUD_ROLES: chat,plugins
+      ACLOUD_ROLES: plugins
       ACLOUD_ZONE: public
     ports:
       - "${PUBLIC_HTTP_BIND:-0.0.0.0}:8080:8080"

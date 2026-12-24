@@ -28,5 +28,5 @@ export function detectAiContext(url: string, props: unknown): AiContext {
   const fileKind = stringOf(pluginEditor.pluginId)
   const title = stringOf(pluginFile.name)
 
-  return { app: appFromPath(path), path, title, fileId, fileKind, roomId: null, threadId: null, pageId: null }
+  return { app: appFromPath(path), path, title, fileId, fileKind, threadId: null, pageId: null }
 }

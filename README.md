@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Your files and your team on your own server.</strong><br>
-  Open-source files and search, with servers for mail, contacts and chat. Built with Rust and PostgreSQL.
+  Open-source files and search, with servers for mail and contacts. Built with Rust and PostgreSQL.
 </p>
 
 <p align="center">
@@ -13,12 +13,12 @@
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). Contacts sync over CardDAV, and Matrix clients can sign in for chat. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). Contacts sync over CardDAV. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
 
 **Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail, and no editors for documents, spreadsheets, presentations or PDFs. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages and editors.
 
 > [!NOTE]
-> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Check [compatibility limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) for Matrix encryption and LiveKit calls.
+> a.cloud is pre-1.0. Try sample files and test your backups before moving a team. Read the [known limits](https://a-cloud-dev.github.io/a.cloud/docs.html#limits) first.
 
 ## Quick start
 

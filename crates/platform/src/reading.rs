@@ -15,21 +15,6 @@ const READING: &[(&str, &[&str])] = &[
         &["check", "my-actions", "grants", "accessible", "allowed"],
     ),
     ("blobs", &["get", "read"]),
-    ("calls", &["available", "active"]),
-    (
-        "chat",
-        &[
-            "rooms",
-            "summaries",
-            "open",
-            "read",
-            "events",
-            "find",
-            "changes-since",
-            "who-types",
-            "open-media",
-        ],
-    ),
     (
         "collections",
         &[

@@ -1,7 +1,5 @@
 mod access;
 mod blobs;
-mod calls;
-mod chat;
 mod collections;
 mod convert;
 mod directory;
@@ -37,10 +35,8 @@ pub use http::{Lookup, Outbound};
 pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 25] = [
+pub const WIT: [(&str, &str); 23] = [
     ("types", include_str!("../wit/types.wit")),
-    ("chat", include_str!("../wit/chat.wit")),
-    ("calls", include_str!("../wit/calls.wit")),
     ("webhooks", include_str!("../wit/webhooks.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),

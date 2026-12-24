@@ -12,7 +12,6 @@ describe('detectAiContext', () => {
       title: 'Pitch Deck 2027.pptx',
       fileId: 9003,
       fileKind: 'slides',
-      roomId: null,
       threadId: null,
       pageId: null,
     })

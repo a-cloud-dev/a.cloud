@@ -20,20 +20,6 @@ pub static ROLES: &[RoleDef] = &[
         actions: &[SHARE_LINK, SHARE_FEDERATED, MANAGE],
     },
     RoleDef {
-        ladder: Ladder::Chat,
-        name: "member",
-        level: 1,
-        summary: "Read and write in a room",
-        actions: &["chat.room.read", "chat.room.send"],
-    },
-    RoleDef {
-        ladder: Ladder::Chat,
-        name: "moderator",
-        level: 2,
-        summary: "Also moderate the room",
-        actions: &["chat.room.read", "chat.room.send", "chat.room.moderate"],
-    },
-    RoleDef {
         ladder: Ladder::Mail,
         name: "reader",
         level: 1,

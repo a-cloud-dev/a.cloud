@@ -19,10 +19,6 @@ pub enum Target {
         thread: i64,
         mailbox_name: String,
     },
-    Chat {
-        room: String,
-        room_name: Option<String>,
-    },
 }
 
 fn ids_of(verified: &[Fused], kind: Kind) -> Vec<i64> {
@@ -41,16 +37,13 @@ impl Search {
     ) -> Result<HashMap<(i16, i64), Target>> {
         let file_ids = ids_of(verified, Kind::File);
         let mail_ids = ids_of(verified, Kind::Mail);
-        let chat_ids = ids_of(verified, Kind::Chat);
-        let (files, mail, chat) = tokio::try_join!(
+        let (files, mail) = tokio::try_join!(
             self.file_targets(&file_ids),
             self.mail_targets(user, &mail_ids),
-            self.chat_targets(&chat_ids),
         )?;
-        let mut found = HashMap::with_capacity(files.len() + mail.len() + chat.len());
+        let mut found = HashMap::with_capacity(files.len() + mail.len());
         found.extend(files);
         found.extend(mail);
-        found.extend(chat);
         Ok(found)
     }
 
@@ -97,29 +90,6 @@ impl Search {
                         mailbox_name,
                     },
                 )
-            })
-            .collect())
-    }
-
-    async fn chat_targets(&self, ids: &[i64]) -> Result<Vec<((i16, i64), Target)>> {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let rows: Vec<(i64, String, Option<String>)> = sqlx::query_as(
-            "SELECT e.stream_pos, e.room_id,
-                    (SELECT n.content ->> 'name' FROM chat_current_state s
-                     JOIN chat_events n ON n.event_id = s.event_id
-                     WHERE s.room_id = e.room_id AND s.event_type = 'm.room.name' AND s.state_key = '')
-             FROM chat_events e WHERE e.stream_pos = ANY($1)",
-        )
-        .bind(ids)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|(id, room, room_name)| {
-                let room_name = room_name.filter(|name| !name.is_empty());
-                ((Kind::Chat.code(), id), Target::Chat { room, room_name })
             })
             .collect())
     }

@@ -367,7 +367,7 @@ async fn a_path_has_one_app_and_the_core_keeps_its_own() {
         ("build", "/build".to_owned(), "serves"),
         ("thief", "/remote.php/dav/addressbooks".to_owned(), "serves"),
         ("thief", "/.well-known/carddav".to_owned(), "serves"),
-        ("_matrix", "/_matrix".to_owned(), "serves"),
+        ("mcp", "/mcp".to_owned(), "serves"),
         ("thief", "/.well-known/webfinger".to_owned(), "serves"),
     ] {
         let sections = format!(

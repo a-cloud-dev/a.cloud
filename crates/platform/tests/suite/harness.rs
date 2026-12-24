@@ -36,7 +36,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 22] = [
+pub const INTERFACES: [&str; 20] = [
     "identity",
     "authorization",
     "sql",
@@ -49,8 +49,6 @@ pub const INTERFACES: [&str; 22] = [
     "search",
     "live",
     "blobs",
-    "calls",
-    "chat",
     "mail",
     "mail-submission",
     "mail-delivery",
@@ -259,8 +257,6 @@ impl Env {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
             .with_mail(cloud.mail.clone())
-            .with_chat(cloud.chat.clone(), None)
-            .with_calls(true)
             .with_files(cloud.files.clone())
             .with_vault(Arc::new(TestVault));
         let platform =

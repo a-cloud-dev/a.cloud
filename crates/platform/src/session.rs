@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use crate::{
     access,
     blobs::Blobs,
-    calls, chat, collections,
+    collections,
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
@@ -87,8 +87,6 @@ async fn messaging(
     (function, args): (&str, &[Val]),
 ) -> Result<Option<Val>, Fault> {
     match name {
-        "calls" => calls::call(capabilities, invocation, function, args).await,
-        "chat" => chat::call(capabilities, invocation, call, function, args).await,
         "mail" => mail::call(capabilities, invocation, call, function, args).await,
         "mail-submission" => mail::submission(capabilities, invocation, call, function, args).await,
         "mail-delivery" => mail::delivery(capabilities, invocation, function, args).await,
@@ -145,7 +143,7 @@ impl PlatformSession for Session {
             name @ ("identity" | "config" | "directory" | "collections" | "servers"
             | "webhooks") => shared(name, capabilities, invocation, (function, args)).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
-            name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
+            name @ ("mail" | "mail-submission" | "mail-delivery") => {
                 let call = self.blobs.of_call();
                 messaging(name, capabilities, invocation, call, (function, args)).await
             }

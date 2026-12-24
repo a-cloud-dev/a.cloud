@@ -7,7 +7,6 @@ pub mod backup;
 mod batches;
 mod blobs;
 pub mod capabilities;
-pub mod chat;
 mod client_body;
 pub use client_body::{BrokenBody, client_body};
 pub mod collections;
@@ -65,7 +64,6 @@ use properties::Properties;
 
 use agents::Agents;
 use backup::Backups;
-use chat::Chat;
 use collections::Collections;
 use files::Files;
 use groups::Groups;
@@ -90,7 +88,6 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Arc<Blobs>,
-    pub chat: Chat,
     pub collections: Collections,
     pub events: EventBus,
     pub files: Files,
@@ -224,7 +221,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
-        chat: Chat::new(db.clone(), Arc::clone(&blobs)),
         collections: Collections::new(db.clone(), iam.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),

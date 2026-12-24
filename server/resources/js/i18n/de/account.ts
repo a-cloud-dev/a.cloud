@@ -119,7 +119,7 @@ export const deAccount = {
   'account.nav.apps': 'Verbundene Apps',
   'account.nav.agents': 'Agenten',
   'account.agents.title': 'Zugang für Agenten',
-  'account.agents.lead': 'Ein Agent kann Dateien in den ausgewählten Ordnern lesen. Er kann auch andere Apps nach Daten durchsuchen, auf die du Zugriff hast, etwa E-Mails, Chats, Kontakte, Wiki-Seiten und Aufgaben.',
+  'account.agents.lead': 'Ein Agent kann Dateien in den ausgewählten Ordnern lesen. Er kann auch andere Apps nach Daten durchsuchen, auf die du Zugriff hast, etwa E-Mails, Kontakte, Wiki-Seiten und Aufgaben.',
   'account.agents.name': 'Name des Agenten',
   'account.agents.nameHint': 'Steht in der Liste der Aufrufe, nimm also den Namen des Werkzeugs, das du verbindest.',
   'account.agents.folders': 'Ordner, die er nutzen darf',
