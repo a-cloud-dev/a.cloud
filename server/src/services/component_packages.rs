@@ -34,6 +34,7 @@ pub(crate) async fn interfaces(
     .map_err(|error| StagingError::Refused(error.to_string()))?;
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
+    require_serve_export(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
 
@@ -82,6 +83,23 @@ fn require_tools_export(
     Err(refused(
         "acloud:platform/assistant-tools",
         "the manifest lists tools and the component does not export them",
+    ))
+}
+
+const SERVE: &str = "acloud:serve/handler@";
+
+fn require_serve_export(
+    shape: &ComponentShape,
+    manifest: &PluginManifest,
+) -> Result<(), StagingError> {
+    let exported = shape.exports.iter().any(|e| e.name.starts_with(SERVE));
+    let handles = manifest.serves.iter().any(|one| one.redirect.is_none());
+    if !handles || exported {
+        return Ok(());
+    }
+    Err(refused(
+        "acloud:serve/handler",
+        "the manifest lists paths and the component does not answer them",
     ))
 }
 

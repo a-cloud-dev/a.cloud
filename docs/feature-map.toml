@@ -2952,3 +2952,14 @@ tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message
 [feature.ui]
 route = "/apps/{plugin}"
 control = "MailBody"
+
+[[feature]]
+id = "plugins.served-paths"
+area = "plugins"
+title = "An app answers paths of the server for programs that sign in by app password, approved per path"
+status = "done"
+endpoints = []
+tests = ["server/tests/component_http/served.rs::only_an_app_password_opens_a_path_and_the_app_never_sees_it", "server/tests/component_http/served.rs::an_answer_cannot_act_in_a_browser", "server/tests/component_http/served.rs::a_path_has_one_app_and_the_core_keeps_its_own", "server/tests/component_http/served.rs::discovery_names_what_apps_declare"]
+[feature.ui]
+route = "/admin"
+control = "Permissions, Answer programs at a path"

@@ -112,13 +112,17 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     let manifest = json!({"capabilities": {
         "scopes": KNOWN_CAPABILITIES.iter().chain(&["vendor:unheard"]).collect::<Vec<_>>(),
         "http": ["api.example.test"],
-    }});
+    }, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
         world
             .plugins
-            .grant_component_capability(&grant(capability, None), &app.digest, None)
+            .grant_component_capability(
+                &grant(capability, (capability == "serve").then_some("/app")),
+                &app.digest,
+                None,
+            )
             .await?;
     }
     let unknown = world

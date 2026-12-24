@@ -15,8 +15,23 @@ Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live`, `directory
 | `http` client | Feeds, integrations | Hosts named in the grant. Private networks are refused after name resolution and on every redirect |
 | `secrets` | Keys for integrations | Can be set and used, never read back |
 | `directory` | Names of people and groups | See access.md |
+| `serve` | Programs that sign in by app password: WebDAV, sync, git | See below |
 
 Contributions to the shell, such as navigation, widgets, search links and tools for assistants, are declared in the manifest and answered by the plugin. The shell does not know who contributes.
+
+## Paths of the server
+
+An app may answer a path of the server itself (`acloud:serve`), with every method.
+
+- The manifest names each path under `[[serves]]` with a name an administrator reads. Each is approved on its own, none by default.
+- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
+- A path is decoded and normalised once. `..`, empty parts and encoded slashes reach no app.
+- Sign-in is by app password only, never the account password, with the throttle of the server. Cookies and browser sessions count nothing. The app sees neither `Authorization` nor cookies. Rights, zones and audit are those of any call.
+- `Destination` reaches the app only for this server and inside the same claimed path.
+- The server answers with `Content-Security-Policy: sandbox; default-src 'none'`, `nosniff` and `Cross-Origin-Resource-Policy: same-origin`, and passes only a short list of headers on. Script types become `application/octet-stream`. A browser that loads an address as script, style, worker or frame, or from another site, is refused. `Location` passes only when it is a path of the same app.
+- `redirect` forwards a path to the app's own path or to `/remote.php/dav/`, without sign-in.
+- Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a kept blob. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive.
+- Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name, `{email}` only a confirmed address, without which the property is left out. `[dav] compliance` adds words to the `DAV` header.
 
 ## Combinations
 

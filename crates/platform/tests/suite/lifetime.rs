@@ -92,6 +92,7 @@ async fn two_hundred_cancelled_calls_leave_no_connection_behind() {
         let budget = Budget {
             timeout: Duration::from_secs(10),
             fuel: 2_000_000_000,
+            value_bytes: None,
         };
         let call = env.invocation(NOTES, env.ada, "main", steps);
         let cancel = token.clone();

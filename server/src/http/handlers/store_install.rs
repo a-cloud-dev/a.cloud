@@ -288,7 +288,9 @@ fn refused(error: RuntimeFailure) -> Failure {
             Failure::invalid("plugin", format!("{field}: {reason}"))
         }
         RuntimeFailure::Component(
-            foreign @ (ComponentError::ForeignPublisher { .. } | ComponentError::AdmissionRefused),
+            foreign @ (ComponentError::ForeignPublisher { .. }
+            | ComponentError::AdmissionRefused
+            | ComponentError::Claimed { .. }),
         ) => Failure::invalid("plugin", foreign.to_string()),
         other => component_views::runtime_failure(other),
     }

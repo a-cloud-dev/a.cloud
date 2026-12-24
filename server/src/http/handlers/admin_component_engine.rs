@@ -280,7 +280,22 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(host.to_owned()),
             }),
         )
+        .chain(served(manifest))
         .collect()
+}
+
+fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    manifest
+        .get("serves")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|serve| serve.get("path").and_then(Value::as_str))
+        .map(|path| ComponentRequestView {
+            supported: is_known_capability("serve"),
+            capability: "serve".to_owned(),
+            resource: Some(path.to_owned()),
+        })
 }
 
 fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSourceView> {

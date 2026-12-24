@@ -353,6 +353,7 @@ impl Env {
         let budget = Budget {
             timeout,
             fuel: 2_000_000_000,
+            value_bytes: None,
         };
         let reply = self
             .runtime

@@ -115,6 +115,7 @@ impl Engine {
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,
             fuel: super::engine::limits().max_fuel,
+            value_bytes: None,
         };
         let reply = self
             .runtime

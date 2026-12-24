@@ -3,7 +3,7 @@ use acloud_runtime::{Caller, Identity};
 
 use super::flight::Flight;
 
-fn uploader<'a>(plugin: &'a str, caller: &'a Caller) -> Option<Uploader<'a>> {
+pub(super) fn uploader<'a>(plugin: &'a str, caller: &'a Caller) -> Option<Uploader<'a>> {
     let Identity::User(user) = &caller.identity else {
         return None;
     };

@@ -10,6 +10,7 @@ use crate::secret::unix_now;
 
 use super::super::Plugins;
 use super::audit::record;
+use super::claims::add_claims;
 use super::error::ComponentError;
 use super::interface::Interface;
 use super::resolve::{ComponentImport, MAX_COMPONENT_INTERFACES};
@@ -127,6 +128,7 @@ pub(super) async fn stage_on(
     }
     insert_interfaces(tx, staging).await?;
     insert_migrations(tx, staging).await?;
+    add_claims(tx, artifact.plugin_id, staging.manifest).await?;
     let details = json!({
         "version": artifact.version,
         "digest": artifact.digest,

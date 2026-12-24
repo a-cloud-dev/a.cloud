@@ -1,0 +1,84 @@
+use acloud_core::capabilities::{BlobUpload, CapabilityError};
+use acloud_runtime::Caller;
+use axum::body::{Body, HttpBody};
+use axum::http::StatusCode;
+use futures_util::StreamExt;
+
+use crate::services::component_runtime::{Content, Flight};
+
+const TEXT_BYTES: usize = 4 * 1024 * 1024;
+const RAW_BYTES: usize = 64 * 1024;
+const MOST_BYTES: u64 = 256 * 1024 * 1024;
+
+fn failed(error: CapabilityError) -> StatusCode {
+    match error {
+        CapabilityError::Limit(_) => StatusCode::PAYLOAD_TOO_LARGE,
+        CapabilityError::Invalid(_) => StatusCode::BAD_REQUEST,
+        CapabilityError::Denied => StatusCode::FORBIDDEN,
+        error => {
+            tracing::warn!(%error, "cannot take the body of a served request");
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    }
+}
+
+fn inline(bytes: Vec<u8>) -> Result<Content, Vec<u8>> {
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(Content::Text(text)),
+        Err(raw) if raw.as_bytes().len() <= RAW_BYTES => Ok(Content::Bytes(raw.into_bytes())),
+        Err(raw) => Err(raw.into_bytes()),
+    }
+}
+
+pub(super) async fn take(
+    body: Body,
+    media_type: &str,
+    plugin: &str,
+    (flight, caller): (&Flight, &Caller),
+) -> Result<Content, StatusCode> {
+    if body.size_hint().lower() > MOST_BYTES {
+        return Err(StatusCode::PAYLOAD_TOO_LARGE);
+    }
+    let mut stream = body.into_data_stream();
+    let mut held = Vec::new();
+    let mut upload: Option<BlobUpload> = None;
+    let mut size = 0_u64;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|_| StatusCode::BAD_REQUEST)?;
+        size = size.saturating_add(chunk.len() as u64);
+        if size > MOST_BYTES {
+            return Err(StatusCode::PAYLOAD_TOO_LARGE);
+        }
+        match &mut upload {
+            Some(upload) => upload.write(&chunk).await.map_err(failed)?,
+            None if held.len() + chunk.len() > TEXT_BYTES => {
+                let mut started = start(media_type)?;
+                started.write(&held).await.map_err(failed)?;
+                started.write(&chunk).await.map_err(failed)?;
+                held = Vec::new();
+                upload = Some(started);
+            }
+            None => held.extend_from_slice(&chunk),
+        }
+    }
+    let upload = match upload {
+        Some(upload) => upload,
+        None => match inline(held) {
+            Ok(content) => return Ok(content),
+            Err(raw) => {
+                let mut started = start(media_type)?;
+                started.write(&raw).await.map_err(failed)?;
+                started
+            }
+        },
+    };
+    let blob = flight
+        .accept_upload(plugin, caller, upload)
+        .await
+        .map_err(failed)?;
+    Ok(Content::Blob(blob))
+}
+
+fn start(media_type: &str) -> Result<BlobUpload, StatusCode> {
+    BlobUpload::start("body", media_type).map_err(failed)
+}

@@ -1,3 +1,4 @@
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
 use std::sync::Arc;
 
 use acloud_core::users::User;
@@ -21,14 +22,35 @@ pub(crate) async fn handle(State(dav): State<Arc<Dav>>, request: Request) -> Res
     }
 }
 
-fn options() -> Response {
+const COMPLIANCE: [&str; 6] = [
+    "1",
+    "2",
+    "3",
+    "calendar-access",
+    "addressbook",
+    "extended-mkcol",
+];
+
+async fn compliance(dav: &Dav) -> Result<HeaderValue, DavError> {
+    let declared = dav
+        .cloud
+        .plugins
+        .compliance_words(DEFAULT_COMPONENT_SCOPE)
+        .await?;
+    let added = declared
+        .iter()
+        .map(String::as_str)
+        .filter(|word| !COMPLIANCE.contains(word));
+    let words: Vec<&str> = COMPLIANCE.iter().copied().chain(added).collect();
+    Ok(HeaderValue::try_from(words.join(", "))
+        .unwrap_or_else(|_| HeaderValue::from_static("1, 2, 3")))
+}
+
+fn options(words: HeaderValue) -> Response {
     let mut response = Response::new(Body::empty());
     *response.status_mut() = StatusCode::OK;
     let headers = response.headers_mut();
-    headers.insert(
-        "dav",
-        HeaderValue::from_static("1, 2, 3, calendar-access, addressbook, extended-mkcol"),
-    );
+    headers.insert("dav", words);
     headers.insert(header::ALLOW, HeaderValue::from_static(ALLOWED_METHODS));
     headers.insert(MS_AUTHOR_VIA, HeaderValue::from_static("DAV"));
     headers.insert(header::CONTENT_LENGTH, HeaderValue::from_static("0"));
@@ -50,7 +72,7 @@ fn authorize(route: &Route, user: &User) -> Result<(), DavError> {
 async fn serve(dav: Arc<Dav>, request: Request) -> Result<Response, DavError> {
     let (parts, body) = request.into_parts();
     if parts.method == Method::OPTIONS {
-        return Ok(options());
+        return Ok(options(compliance(&dav).await?));
     }
     let user = auth::authenticate(&dav.cloud, &parts).await?;
     let route = Route::parse(parts.uri.path())?;

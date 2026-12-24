@@ -264,8 +264,15 @@ async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError
     } else {
         call.route.href()
     };
+    let claims = match &call.dav.discovery {
+        Some(discovery) if call.route.area == Area::Principals => {
+            discovery.claims(&call.user, &call.parts).await
+        }
+        _ => Vec::new(),
+    };
+    let declared = crate::declared::declared(&claims, &call.user);
     let kind = if call.route.area == Area::Principals {
-        Kind::Principal(&call.user.display_name)
+        Kind::Principal(&call.user.display_name, &declared)
     } else {
         Kind::Collection
     };

@@ -243,6 +243,7 @@ async fn a_handler_is_no_person_and_asks_only_about_its_own_resources() {
     let budget = acloud_runtime::Budget {
         timeout: Duration::from_secs(20),
         fuel: 2_000_000_000,
+        value_bytes: None,
     };
     let reply = env
         .runtime

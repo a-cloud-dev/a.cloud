@@ -19,6 +19,9 @@ const FORGET_OLD_USED: &str = "DELETE FROM plugin_blobs WHERE id IN (
 const KEPT_FILE: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND id = $3 AND is_kept";
 
+const DISCARD: &str = "DELETE FROM plugin_blobs
+    WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND id = $4 AND NOT is_kept";
+
 const MAX_PENDING_FILES: i64 = 40;
 const MAX_PENDING_BYTES: i64 = 256 * 1024 * 1024;
 
@@ -131,5 +134,16 @@ impl Capabilities {
             .bind(id)
             .fetch_optional(&self.db)
             .await?)
+    }
+
+    pub async fn discard_upload(&self, by: Uploader<'_>, id: &str) -> CapabilityResult<()> {
+        sqlx::query(DISCARD)
+            .bind(by.tenant)
+            .bind(by.plugin)
+            .bind(by.user)
+            .bind(id)
+            .execute(&self.db)
+            .await?;
+        Ok(())
     }
 }

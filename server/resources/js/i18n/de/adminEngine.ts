@@ -89,6 +89,7 @@ export const deAdminEngine = {
   'admin.engine.error.unsaved': 'Die Änderung wurde nicht gespeichert.',
   'admin.engine.error.dismiss': 'Ausblenden',
   'admin.engine.cap.http': 'Anfragen an {resource} senden',
+  'admin.engine.cap.serve': 'Programmen unter {resource} antworten',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.platformIdentity': 'Wissen, wer es benutzt',
   'admin.engine.cap.platformAuthorization': 'Seine Einträge mit Personen teilen',
