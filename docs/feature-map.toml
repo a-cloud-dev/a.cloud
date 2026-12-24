@@ -2547,6 +2547,26 @@ route = "/apps/{plugin}"
 control = "FileBar"
 
 [[feature]]
+id = "plugins.pages.typing"
+area = "plugins"
+title = "What a person types stays while the server answers late: an older value never replaces it, a newer one waits, and an editor that loads late takes neither the keyboard nor an open menu"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/late.spec.ts::fast words in ${name} stay although the server answers late",
+  "server/resources/e2e-plugins/late.spec.ts::words typed into ${name} again before the answer stay",
+  "server/resources/e2e-plugins/late.spec.ts::a search goes on while the last one is still on its way",
+  "server/resources/e2e-plugins/late.spec.ts::a tick stays while the server answers late",
+  "server/resources/js/remote/host/held.test.ts::let a newer value wait until everything is answered and the person pauses",
+  "server/resources/js/remote/host/fields.dom.test.tsx::a newer value waits until the person leaves the field",
+  "server/resources/e2e-plugins/filebar.spec.ts::a letter that loads late leaves an open menu open",
+  "server/resources/e2e-plugins/filebar.spec.ts::a letter that loads late takes nothing from a name being typed",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField"
+
+[[feature]]
 id = "plugins.pages.longtext"
 area = "plugins"
 title = "A long text always opens: shortly before its limit the editor says so, a paste that does not fit is refused with a sentence, and a text above the limit is shortened and saved"

@@ -95,6 +95,7 @@ export function createVisits({ start, answer, visiting, fail, now, later }: Deps
       } else changes = [...changes, visit]
       pump()
     },
+    isWaiting: () => current !== null || read !== null || changes.length > 0 || beside.length > 0,
     acted: () => {
       unasked = 0
     },

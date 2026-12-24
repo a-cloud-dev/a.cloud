@@ -5,7 +5,7 @@ export async function enter(page: Page): Promise<void> {
   await page.goto('/login')
   await page.getByLabel('Username or email').fill('anna')
   await page.getByLabel('Password', { exact: true }).fill('admin')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter')
   await expect(page).toHaveURL(/\/files/)
 }
 
