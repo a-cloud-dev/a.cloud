@@ -26,12 +26,14 @@ fn sections(paths: &[&str]) -> String {
     let serves: String = paths
         .iter()
         .map(|path| {
-            let redirect = if path.starts_with("/.well-known") {
+            let more = if path.starts_with("/.well-known") {
                 "redirect = \"/remote.php/dav/\"\n"
+            } else if *path == SYNC {
+                "post = true\n"
             } else {
                 ""
             };
-            format!("[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n{redirect}")
+            format!("[[serves]]\npath = \"{path}\"\nname = {{ en = \"Sync\" }}\n{more}")
         })
         .collect();
     format!(
@@ -293,6 +295,9 @@ async fn discovery_names_what_apps_declare() {
     );
     let options = doors.send("OPTIONS", SYNC, &[], Vec::new()).await;
     assert_eq!(options.header("dav"), "1, 3, served-sync");
+    assert!(options.header("allow").contains(" POST,"));
+    let withheld = doors.send("OPTIONS", WITHHELD, &[], Vec::new()).await;
+    assert!(!withheld.header("allow").contains("POST"));
     let core = doors
         .send("OPTIONS", "/remote.php/dav/", &[], Vec::new())
         .await;
