@@ -82,7 +82,7 @@ impl Supervisor {
         let room = Room::new(
             self.limits.clone(),
             self.host.clone(),
-            self.core.part_connections.clone(),
+            self.core.shared.clone(),
         );
         let ended = tokio::select! {
             ended = self.core.permanent(&self.loaded, &room) => ended,

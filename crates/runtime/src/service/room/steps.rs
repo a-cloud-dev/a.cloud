@@ -28,6 +28,7 @@ impl Room {
         tokio::spawn(async move {
             let turn = room.running_steps.clone().acquire_owned().await.ok();
             let answer = if room.state().may_run(by.as_ref()) {
+                let _place = room.shared.steps.clone().acquire_owned().await.ok();
                 let host = room.host.clone();
                 let ran = tokio::spawn(async move { host.step(&name, input, by.as_ref()).await });
                 ran.await.unwrap_or_else(|_| Err(FAILED.to_owned()))
@@ -49,7 +50,7 @@ impl Room {
 
 impl State {
     fn may_run(&self, by: Option<&Guest>) -> bool {
-        !self.is_closed && by.is_none_or(|guest| self.signed_in(guest.connection).is_some())
+        by.is_none_or(|guest| !self.is_closed && self.signed_in(guest.connection).is_some())
     }
 
     fn begin_step(

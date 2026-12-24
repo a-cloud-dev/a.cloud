@@ -40,7 +40,9 @@ export type Share = {
 
 export type Group = { id: number; name: string; members: Set<number> }
 
-export type AppToken = { id: number; userId: number; name: string; createdAt: number; lastUsedAt: number | null }
+export const PASSWORD_APPS = [{ id: 'mail', name: 'Mail' }]
+
+export type AppToken = { id: number; userId: number; name: string; createdAt: number; lastUsedAt: number | null; app: { id: string; name: string } | null }
 
 export type Store = {
   users: User[]
@@ -166,6 +168,6 @@ function seed(store: Store): void {
   store.nextId = 20_000
   store.nodes.get(2)?.starredBy.add(1)
   store.nodes.get(9)?.starredBy.add(1)
-  store.tokens.push({ id: 1, userId: 1, name: 'Laptop (desktop client)', createdAt: now() - 12 * DAY, lastUsedAt: now() - 3 * hour })
+  store.tokens.push({ id: 1, userId: 1, name: 'Laptop (desktop client)', createdAt: now() - 12 * DAY, lastUsedAt: now() - 3 * hour, app: null })
   store.flows.set('demo-flow', 'a.cloud Desktop on MacBook')
 }

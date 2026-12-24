@@ -86,7 +86,10 @@ fn every_section_the_sdk_writes_is_read() -> Result<(), Box<dyn Error>> {
     assert_eq!(manifest.capabilities.http, ["api.example.org"]);
     assert_eq!(manifest.subscriptions[0].name, "person.removed");
     assert_eq!(manifest.jobs.len(), 3);
-    assert_eq!((manifest.ports[0].name.as_str(), manifest.ports[0].port), ("talk", 7400));
+    assert_eq!(
+        (manifest.ports[0].name.as_str(), manifest.ports[0].port),
+        ("talk", 7400)
+    );
     assert_eq!(manifest.jobs[1].every.as_deref(), Some("15m"));
     assert_eq!(manifest.peers.optional, ["contacts"]);
     assert_eq!(manifest.secrets["api_key"], "Key of the service");

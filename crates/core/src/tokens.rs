@@ -13,6 +13,7 @@ use crate::{Error, Result};
 
 mod app_only;
 
+const ISSUE: &str = include_str!("../sql/tokens/issue_for_app.sql");
 const TOKEN_LENGTH: usize = 72;
 const FLOW_TOKEN_LENGTH: usize = 128;
 const MAX_NAME_LENGTH: usize = 120;
@@ -33,6 +34,7 @@ pub struct AppToken {
     pub created_at: i64,
     pub last_used_at: Option<i64>,
     pub last_ip: Option<String>,
+    pub plugin_id: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -103,8 +105,8 @@ impl Tokens {
         let place = format!("addr|{}", address_key(client));
         let sprayed = self.spray.reserve(&place).await?;
         let reservation = self.attempts.reserve_login(client, login).await?;
-        let (found, via_password) = match self.user_for_token(login, secret, client).await? {
-            Some(user) => (Ok(user), false),
+        let (found, via_password) = match self.claim(None, login, secret, client).await? {
+            Some(claimed) => (Ok(claimed.user), false),
             None => (self.password_user(login, secret).await, true),
         };
         let user = Arc::new(found?);
@@ -139,23 +141,30 @@ impl Tokens {
     }
 
     pub async fn issue(&self, user_id: i64, name: &str) -> Result<(AppToken, String)> {
+        self.issue_for(user_id, name, None).await
+    }
+
+    pub async fn issue_for(
+        &self,
+        user_id: i64,
+        name: &str,
+        app: Option<&str>,
+    ) -> Result<(AppToken, String)> {
         let secret = random_token(TOKEN_LENGTH);
-        let token = sqlx::query_as(
-            "INSERT INTO app_tokens (user_id, name, token_hash, created_at)
-             VALUES ($1, $2, $3, $4) RETURNING id, name, created_at, last_used_at, last_ip",
-        )
-        .bind(user_id)
-        .bind(name.chars().take(MAX_NAME_LENGTH).collect::<String>())
-        .bind(digest(&secret).as_slice())
-        .bind(unix_now())
-        .fetch_one(&self.db)
-        .await?;
+        let token = sqlx::query_as(ISSUE)
+            .bind(user_id)
+            .bind(name.chars().take(MAX_NAME_LENGTH).collect::<String>())
+            .bind(digest(&secret).as_slice())
+            .bind(unix_now())
+            .bind(app)
+            .fetch_one(&self.db)
+            .await?;
         Ok((token, secret))
     }
 
     pub async fn list(&self, user_id: i64) -> Result<Vec<AppToken>> {
         Ok(sqlx::query_as(
-            "SELECT id, name, created_at, last_used_at, last_ip FROM app_tokens
+            "SELECT id, name, created_at, last_used_at, last_ip, plugin_id FROM app_tokens
              WHERE user_id = $1 ORDER BY id DESC",
         )
         .bind(user_id)
@@ -287,29 +296,6 @@ impl Tokens {
             return Err(Error::Unauthorized);
         }
         Ok(user)
-    }
-
-    async fn user_for_token(
-        &self,
-        login: &str,
-        secret: &str,
-        client: &str,
-    ) -> Result<Option<User>> {
-        if secret.len() != TOKEN_LENGTH {
-            return Ok(None);
-        }
-        Ok(sqlx::query_as(
-            "UPDATE app_tokens SET last_used_at = $3, last_ip = $4 FROM users
-             WHERE token_hash = $1 AND users.id = user_id AND NOT is_disabled
-               AND (lower(username) = lower($2) OR (email_confirmed AND lower(email) = lower($2)))
-             RETURNING users.*",
-        )
-        .bind(digest(secret).as_slice())
-        .bind(login)
-        .bind(unix_now())
-        .bind(client.chars().take(64).collect::<String>())
-        .fetch_optional(&self.db)
-        .await?)
     }
 
     fn cached(&self, key: &[u8; 32]) -> Option<(Arc<User>, bool)> {

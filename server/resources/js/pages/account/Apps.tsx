@@ -1,16 +1,16 @@
 import { Head } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import type { AppTokenView } from '@/types/api'
+import type { AppPasswordTarget, AppTokenView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppsView } from '@/features/account'
 import { useT } from '@/i18n'
 
-export default function Apps({ tokens }: { tokens: AppTokenView[] }) {
+export default function Apps({ tokens, apps, chosen }: { tokens: AppTokenView[]; apps: AppPasswordTarget[]; chosen: string | null }) {
   const t = useT()
   return (
     <>
       <Head title={t('account.nav.apps')} />
-      <AppsView tokens={tokens} />
+      <AppsView tokens={tokens} apps={apps} chosen={chosen} />
     </>
   )
 }

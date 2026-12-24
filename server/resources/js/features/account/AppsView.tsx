@@ -1,6 +1,6 @@
 import { useReducer, useState } from 'react'
 import { router } from '@inertiajs/react'
-import type { AppTokenView } from '@/types/api'
+import type { AppPasswordTarget, AppTokenView } from '@/types/api'
 import { httpApi } from '@/http/client'
 import { useFormat, useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
@@ -10,22 +10,22 @@ import { Card } from '@/ui/Card'
 import { CopyField } from '@/ui/CopyField'
 import { InlineConfirm } from '@/ui/InlineConfirm'
 import { FieldRow } from '@/ui/FieldRow'
-import { TextField } from '@/ui/Fields'
+import { SelectField, TextField } from '@/ui/Fields'
 import { Item, List } from '@/ui/List'
 import { notify } from '@/ui/hooks/snackbar'
 import { AccountPage } from './AccountPage'
 import { appsReducer, initialApps } from './appsState'
 import { KeyRoundIcon, Trash2Icon } from 'lucide-react'
 
-export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
+export function AppsView({ tokens, apps, chosen }: { tokens: AppTokenView[]; apps: AppPasswordTarget[]; chosen: string | null }) {
   const t = useT()
   const format = useFormat()
   const [revoking, setRevoking] = useState<AppTokenView | null>(null)
-  const [state, dispatch] = useReducer(appsReducer, initialApps)
+  const [state, dispatch] = useReducer(appsReducer, { ...initialApps, app: chosen ?? '' })
   const create = () => {
     if (state.creating || state.name.trim() === '') return
     dispatch({ type: 'submit' })
-    httpApi.createToken({ name: state.name.trim() }).then(
+    httpApi.createToken({ name: state.name.trim(), app: state.app || null }).then(
       (created) => {
         dispatch({ type: 'created', token: created })
         router.reload({ only: ['tokens'] })
@@ -42,6 +42,19 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
             create()
           }}
         >
+          {apps.length > 0 ? (
+            <div className="mb-3 max-w-md">
+              <SelectField label={t('account.apps.for')} value={state.app} onChange={(event) => dispatch({ type: 'app', value: event.target.value })}>
+                <option value="">{t('account.apps.forSync')}</option>
+                {apps.map((app) => (
+                  <option key={app.id} value={app.id}>
+                    {app.name}
+                  </option>
+                ))}
+              </SelectField>
+              <p className="mt-1 text-xs text-muted-foreground">{t(state.app ? 'account.apps.forAppHint' : 'account.apps.forSyncHint')}</p>
+            </div>
+          ) : null}
           <FieldRow action={<Button type="submit" variant="filled" disabled={state.creating || state.name.trim() === ''}>
             {t('account.apps.create')}
           </Button>}>
@@ -65,7 +78,7 @@ export function AppsView({ tokens }: { tokens: AppTokenView[] }) {
                 key={token.id}
                 icon={KeyRoundIcon}
                 title={token.name}
-                description={`${t('account.apps.created', { date: format.date(token.createdAt) })} · ${token.lastUsedAt ? (token.lastIp ? t('account.apps.lastUsedFrom', { date: format.dateTime(token.lastUsedAt), ip: token.lastIp }) : t('account.apps.lastUsed', { date: format.dateTime(token.lastUsedAt) })) : t('account.apps.neverUsed')}`}
+                description={`${token.app ? `${t('account.apps.onlyFor', { app: token.app.name })} · ` : ''}${t('account.apps.created', { date: format.date(token.createdAt) })} · ${token.lastUsedAt ? (token.lastIp ? t('account.apps.lastUsedFrom', { date: format.dateTime(token.lastUsedAt), ip: token.lastIp }) : t('account.apps.lastUsed', { date: format.dateTime(token.lastUsedAt) })) : t('account.apps.neverUsed')}`}
                 actions={
                   <IconButton
                     icon={Trash2Icon}

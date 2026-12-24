@@ -97,12 +97,14 @@ mod scanners {
 
 **Encryption.** The server does it with its own certificate; no plugin sees a private key (`PLUGIN_TLS_CERT` and `PLUGIN_TLS_KEY`; a renewed file is read by itself). Without a certificate a port with `"always"` or `"later"` stays shut and the health page says so. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates, also when the update changes its encryption (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP. A port that is already in use, also one of the server itself, does not open, and the health page says so.
+
+**Behind a proxy.** A proxy or load balancer that passes TCP on hides the address of the client: all clients then look like one, share the 20 places of one address and lie in the zone of the proxy. Publish the ports of plugins directly. The PROXY protocol is not supported; if it comes, then only from addresses an administrator entered as proxies.
 
 | Limit, per node | Value | What happens |
 | --- | --- | --- |
 | Connections of one plugin | 2,000 | Refused before the plugin sees it |
-| Connections of one address that have not said who they are (IPv6: one /64) | 20 | Refused before the plugin sees it |
+| Connections of one address that have not said who they are, at all plugins together (IPv6: one /64) | 20 | Refused before the plugin sees it |
 | Silence before the first data, encryption included | 10 s | Closed before the plugin sees it |
 | Silence later | 30 min, shorter with `#[port(7400, quiet = "5m")]` | Closed |
 | Line | 8 KiB, up to 1 MiB with `line_up_to` | Error to the plugin |
@@ -110,8 +112,8 @@ mod scanners {
 | Messages of `tell` waiting | 64 | Dropped, then `Missed` |
 | Received data of all connections the part has not taken | 8 MiB | The server reads no further |
 | Data of all connections and steps waiting to leave | 16 MiB | The connection that asks for more is closed, the step is refused |
-| Steps | 8 at a time, 2,000 waiting, 1 MiB of input | Refused |
-| Passwords being checked | 4 at a time, 200 waiting | Refused |
+| Steps | 8 at a time (16 of all plugins together), 2,000 waiting, 1 MiB of input | Refused |
+| Passwords being checked | 4 at a time, 200 waiting, 10 of them from one address | Refused |
 | Time until a connection has said who it is | 5 min | Closed |
 | Events waiting for the part | 32,768 | From half on nobody new comes in; a part that itself causes them is stopped |
 | Connections of all plugins | 8,000 | Refused before the plugin sees it |
@@ -123,15 +125,58 @@ A connection has said who it is after `sign_in`, or when the plugin calls `ident
 
 ### Whose rights
 
+A line server with sign-in, complete. It is written against the SDK that comes next; the parts below it exist, the macros do not yet.
+
+```rust
+use acloud::prelude::*;
+
+#[derive(Table)]
+pub struct Note {
+    pub id: Id,
+    pub owner: String,
+    pub text: String,
+}
+
+#[acloud::service]
+mod notes {
+    use acloud::prelude::*;
+    use acloud::service::Connection;
+
+    use super::{NewNote, Note};
+
+    #[step]
+    fn keep(text: String) -> Result<()> {
+        let owner = me()?.id;
+        Note::insert(NewNote { owner, text }).map(|_| ())
+    }
+
+    #[port(7500, secure)]
+    async fn notes(mut client: Connection) -> Result<()> {
+        client.send("name and password\n").await?;
+        let line = client.line().await?.unwrap_or_default();
+        let (name, password) = line.split_once(' ').unwrap_or_default();
+        let Ok(person) = client.sign_in(name, password).await else {
+            return client.send("no\n").await;
+        };
+        client.send("welcome\n").await?;
+        while let Some(text) = client.line().await? {
+            keep(text).by(&person).await?;
+            client.send("kept\n").await?;
+        }
+        Ok(())
+    }
+}
+```
+
 - A step has no person, like a job. It may use the plugin's own tables and blobs, events, jobs, notifications, secrets and `fetch`, as far as granted. `me()` is an error, and so is everything that belongs to a person: files, calendars, address books, `allowed_to`.
-- `let person = connection.sign_in(name, password).await?` accepts app passwords only, never an account password. The server counts failed attempts per name and address. The plugin gets a handle, not a token.
+- `let person = connection.sign_in(name, password).await?` accepts only an app password the person made for this app, never the account password and never a password made for syncing or for another app (**exists**). All of them get the same plain answer. If somebody uses a real password of theirs that was made for something else, their security page says "Mail needs its own password" with a button to make one (**exists**). The server counts failed attempts per name and address. The plugin gets a handle, not a token.
 - `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
 - When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
-- What remains: one part holds the connections of many people, and an app password typed into a connection passes through the plugin. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
+- What remains: one part holds the connections of many people, and the password typed into a connection passes through the plugin. One made for the app opens nothing else, but a person can still type in another one by mistake, and the plugin sees it before the server refuses it. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
 
 ### Update, switching off, several nodes
 
-- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. If the new part is not ready, the old one stays.
+- **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
 - **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Switching the app off and on starts it again. Ten minutes without a failure start the count again.
@@ -227,7 +272,7 @@ text = { en = "Learn when mail changes", de = "..." }
 
 No transaction spans the core and a plugin. Quota and "is this person active" are asked directly before the write; the event `person.removed` and a sweep repair the rest. A blob crosses a call only if its owner offers it to the direct neighbour for this request (not built).
 
-What remains open to a bad plugin: it can use everything in its own field and every app password sent to it. A signature says who built it, not that it is harmless.
+What remains open to a bad plugin: it can use everything in its own field, and it sees every password somebody types into its port. A password made for the app opens only this app; one made for syncing opens the files, so the person should withdraw it if they typed it there. A signature says who built it, not that it is harmless.
 
 ## Time
 

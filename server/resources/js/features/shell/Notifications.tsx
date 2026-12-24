@@ -4,8 +4,8 @@ import type { NotificationItem } from '@/types/api'
 import { appLabel } from '@/apps/registry'
 import { useInstalledApps } from '@/apps/installed'
 import { call } from '@/http/client'
-import { useFormat, useT, type Translator } from '@/i18n'
-import { deviceLabel } from '@/i18n/device'
+import { useFormat, useLocale, useT, type Locale, type Translator } from '@/i18n'
+import { noticeText } from '@/i18n/notice'
 import { Button, IconButton } from '@/ui/Button'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { Popover } from '@/ui/Popover'
@@ -15,11 +15,9 @@ import { BellIcon, SettingsIcon } from 'lucide-react'
 const CALENDAR_KINDS = ['invite', 'update', 'cancel'] as const
 const REPLIES = ['accepted', 'declined', 'tentative'] as const
 
-function textOf(item: NotificationItem, t: Translator): string {
+function textOf(item: NotificationItem, t: Translator, locale: Locale): string {
   const { details } = item
-  if (item.app === 'account' && item.kind === 'new_device') {
-    return t('notices.newDevice', { device: deviceLabel(t, details.userAgent ?? '') ?? t('sessions.unknownDevice'), ip: details.address ?? '' })
-  }
+  if (item.app === 'account') return noticeText(t, locale, item.kind, details) ?? item.title
   if (item.app === 'files' && item.kind === 'shared') return t('shell.notifications.files.shared', { by: details.by ?? '', name: details.name ?? '' })
   if (item.app === 'chat' && item.kind === 'call') return t('shell.notifications.chat.call', { from: details.from ?? '' })
   if (item.app === 'mail' && item.kind === 'received') return t('shell.notifications.mail.received', { from: details.from ?? '', subject: details.subject ?? '' })
@@ -39,6 +37,7 @@ function groupsOf(items: readonly NotificationItem[]): [string, NotificationItem
 
 export function Notifications() {
   const t = useT()
+  const locale = useLocale()
   const format = useFormat()
   const installed = useInstalledApps()
   const [open, setOpen] = useState(false)
@@ -101,7 +100,7 @@ export function Notifications() {
                         className={cn('flex gap-3 px-3 py-2 text-sm text-foreground no-underline outline-none hover:bg-sidebar focus-visible:bg-accent', item.read && 'text-muted-foreground')}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm wrap-anywhere">{textOf(item, t)}</span>
+                          <span className="block text-sm wrap-anywhere">{textOf(item, t, locale)}</span>
                           <span className="block text-xs text-muted-foreground">{format.modified(item.at)}</span>
                         </span>
                         {item.read ? null : <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" />}

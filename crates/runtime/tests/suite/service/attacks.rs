@@ -169,3 +169,44 @@ async fn all_parts_together_hold_only_so_many_connections() {
     until_empty(&house).await;
     house.enter().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn all_parts_together_run_only_so_many_steps_at_a_time() {
+    let world = World::new(Limits {
+        max_part_steps: 1,
+        ..Limits::default()
+    })
+    .await;
+    let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+    let mut one = house.enter().await;
+    let mut other = house.enter().await;
+    one.say("step slow on").await;
+    until_asked(&house, "slow").await;
+
+    other.say("step upper on").await;
+    assert_eq!(other.ask("echo sent").await, "sent");
+
+    assert_eq!(asked(&house, "upper"), 0);
+    assert_eq!(one.hear().await, "step on");
+    assert_eq!(other.hear().await, "step ON");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_address_does_not_fill_the_queue_of_passwords() {
+    let house = House::open(ServiceLimits {
+        max_sign_ins_per_address: 1,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut anna = house.enter_encrypted().await;
+    let mut late = house.enter_encrypted().await;
+    let held = house.host.sign_ins.acquire_many(100).await.unwrap();
+    anna.say("login anna right").await;
+    until_asked(&house, "login anna").await;
+
+    assert_eq!(late.ask("login late right").await, "you are nobody");
+
+    drop(held);
+    assert_eq!(anna.hear().await, "you are anna");
+    assert_eq!(late.ask("login late right").await, "you are late");
+}

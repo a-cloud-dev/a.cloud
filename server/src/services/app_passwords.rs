@@ -1,0 +1,41 @@
+use std::collections::BTreeSet;
+
+use acloud_api::{AppPasswordTarget, AppTokenView};
+use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::tokens::AppToken;
+use acloud_core::{Cloud, Error};
+
+use crate::services::store::events::name_of;
+use crate::support::views;
+
+async fn target(cloud: &Cloud, id: &str, language: &str) -> Result<AppPasswordTarget, Error> {
+    Ok(AppPasswordTarget {
+        id: id.to_owned(),
+        name: name_of(cloud, id, None, language).await?,
+    })
+}
+
+pub(crate) async fn targets(
+    cloud: &Cloud,
+    language: &str,
+) -> Result<Vec<AppPasswordTarget>, Error> {
+    let ports = cloud.plugins.allowed_ports(DEFAULT_COMPONENT_SCOPE).await?;
+    let apps: BTreeSet<&str> = ports.iter().map(|port| port.plugin.as_str()).collect();
+    let mut found = Vec::with_capacity(apps.len());
+    for app in apps {
+        found.push(target(cloud, app, language).await?);
+    }
+    Ok(found)
+}
+
+pub(crate) async fn view(
+    cloud: &Cloud,
+    token: &AppToken,
+    language: &str,
+) -> Result<AppTokenView, Error> {
+    let app = match &token.plugin_id {
+        Some(id) => Some(target(cloud, id, language).await?),
+        None => None,
+    };
+    Ok(views::token(token, app))
+}

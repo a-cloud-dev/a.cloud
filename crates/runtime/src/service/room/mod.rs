@@ -23,6 +23,7 @@ use super::{
     Person, ServiceHost, ServiceLoad,
     event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
+    shared::{Shared, Stranger},
 };
 
 const EVENTS_PER_WAIT: usize = 64;
@@ -34,7 +35,7 @@ struct Line {
     cut: CancellationToken,
     address: IpAddr,
     person: Option<Person>,
-    is_identified: bool,
+    stranger: Option<Stranger>,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,
@@ -42,6 +43,7 @@ struct Line {
     waiting_out: usize,
     news: usize,
     has_missed: bool,
+    has_unread_sent: bool,
     names: BTreeSet<String>,
 }
 
@@ -79,26 +81,15 @@ pub(crate) struct Room {
     pub(super) in_bytes: Arc<Semaphore>,
     running_steps: Arc<Semaphore>,
     running_sign_ins: Arc<Semaphore>,
-    places: Arc<Semaphore>,
+    shared: Arc<Shared>,
     host: Arc<dyn ServiceHost>,
-}
-
-fn network(address: IpAddr) -> IpAddr {
-    match address.to_canonical() {
-        IpAddr::V6(v6) => {
-            let mut parts = v6.segments();
-            parts[4..].fill(0);
-            IpAddr::from(parts)
-        }
-        v4 => v4,
-    }
 }
 
 impl Room {
     pub(super) fn new(
         limits: ServiceLimits,
         host: Arc<dyn ServiceHost>,
-        places: Arc<Semaphore>,
+        shared: Arc<Shared>,
     ) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
@@ -110,7 +101,7 @@ impl Room {
             in_bytes: Arc::new(Semaphore::new(limits.part_in_bytes())),
             running_steps: Arc::new(Semaphore::new(limits.max_steps_running)),
             running_sign_ins: Arc::new(Semaphore::new(limits.max_sign_ins_running)),
-            places,
+            shared,
             host,
             limits,
         })
@@ -121,24 +112,17 @@ impl Room {
     }
 
     pub(super) fn seat(&self, address: IpAddr) -> Option<Seat> {
-        let peer = network(address);
         let mut state = self.state();
-        let strangers = || {
-            state
-                .lines
-                .values()
-                .filter(|line| !line.is_identified && network(line.address) == peer)
-                .count()
-        };
         if state.is_closed
             || state.is_draining
             || state.events.len() >= self.limits.max_events_waiting / 2
             || state.lines.len() >= self.limits.max_connections
-            || strangers() >= self.limits.max_unidentified_per_address
         {
             return None;
         }
-        let place = self.places.clone().try_acquire_owned().ok()?;
+        let place = self.shared.places.clone().try_acquire_owned().ok()?;
+        let most = self.limits.max_unidentified_per_address;
+        let stranger = self.shared.strangers.enter(address, most)?;
         state.last += 1;
         let line = state.last;
         let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
@@ -150,7 +134,7 @@ impl Room {
                 cut: cut.clone(),
                 address: address.to_canonical(),
                 person: None,
-                is_identified: false,
+                stranger: Some(stranger),
                 is_secure: false,
                 is_signing_in: false,
                 has_arrived: false,
@@ -158,6 +142,7 @@ impl Room {
                 waiting_out: 0,
                 news: 0,
                 has_missed: false,
+                has_unread_sent: false,
                 names: BTreeSet::new(),
             },
         );
@@ -299,7 +284,7 @@ impl Room {
 
     pub(crate) fn identified(&self, line: u64) {
         if let Some(found) = self.state().lines.get_mut(&line) {
-            found.is_identified = true;
+            found.stranger = None;
         }
     }
 
@@ -308,7 +293,7 @@ impl Room {
         let is_known = {
             let state = self.state();
             let found = state.lines.get(&line);
-            found.is_some_and(|line| line.is_identified)
+            found.is_some_and(|line| line.stranger.is_none())
         };
         if is_known {
             std::future::pending::<()>().await;
@@ -375,6 +360,11 @@ impl State {
             Event::Missed(line) => {
                 if let Some(line) = self.lines.get_mut(line) {
                     line.has_missed = false;
+                }
+            }
+            Event::Sent(line) => {
+                if let Some(line) = self.lines.get_mut(line) {
+                    line.has_unread_sent = false;
                 }
             }
             Event::Answered(_) => self.steps = self.steps.saturating_sub(1),

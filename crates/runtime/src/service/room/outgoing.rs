@@ -62,7 +62,7 @@ impl Room {
             state.held_bytes = state.held_bytes.saturating_sub(bytes);
             state.lines.get_mut(&line).is_some_and(|found| {
                 found.waiting_out = found.waiting_out.saturating_sub(bytes);
-                found.waiting_out == 0
+                found.waiting_out == 0 && !std::mem::replace(&mut found.has_unread_sent, true)
             })
         };
         if is_empty {

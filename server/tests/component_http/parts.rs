@@ -1,13 +1,22 @@
+use std::net::SocketAddr;
+
 use acloud_core::Cloud;
 use acloud_core::tokens::AppToken;
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::http::Request;
+use laravel::testing::prelude::*;
+use serde_json::json;
+use tower::ServiceExt;
 
 use crate::component_http::part_client::{Client, FIRST, SCANNER, SECOND, Site, WITHDRAWN};
+use crate::support::basic;
 
 async fn password(site: &Site) -> (AppToken, String) {
     let cloud = site.world.app.resolve::<Cloud>().await;
     cloud
         .tokens
-        .issue(site.world.member.user.id, "phone")
+        .issue_for(site.world.member.user.id, "phone", Some(SCANNER))
         .await
         .expect("an app password")
 }
@@ -129,13 +138,13 @@ async fn a_closed_zone_closes_connections_and_lets_nobody_in() {
     let mut one = site.connect(FIRST).await;
     let mut other = site.connect(SECOND).await;
 
-    let zones = serde_json::json!({"zones": [
+    let zones = json!({"zones": [
         {"id": "public", "label": "Public", "rank": 0, "cidrs": [], "proxyHeaderValue": "public"},
         {"id": "admin", "label": "Admin", "rank": 20, "cidrs": ["10.9.0.0/24"],
          "proxyHeaderValue": "admin"},
     ]});
     site.send("PUT", "/admin/network/zones", zones).await;
-    let policies = serde_json::json!({"policies": [{
+    let policies = json!({"policies": [{
         "targetKind": "plugin", "targetId": SCANNER, "minZoneId": "admin", "outsideUi": "lock",
         "maskMetadata": false, "allowCrossZoneWriteOnly": false,
     }]});
@@ -169,4 +178,84 @@ async fn no_step_runs_for_a_person_whose_app_password_was_just_deleted() {
             .is_none_or(|text| text.starts_with("refused")),
         "{heard:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else() {
+    let site = Site::open("always").await;
+    let cloud = site.world.app.resolve::<Cloud>().await;
+    let member = &site.world.member.user;
+    let (_, whole) = cloud
+        .tokens
+        .issue(member.id, "laptop")
+        .await
+        .expect("an app password");
+    let (_, own) = password(&site).await;
+    let mut client = site.connect(FIRST).await;
+
+    let wrong = client
+        .ask(&format!("login {} wrong", member.username))
+        .await;
+    let refused = client
+        .ask(&format!("login {} {whole}", member.username))
+        .await;
+
+    assert_eq!(refused, wrong);
+    signed_in(&site, FIRST, &own).await;
+    let router = app::http::server::router(&site.world.app, &cloud);
+    let home = format!("/remote.php/dav/files/{}/", member.username);
+    for (path, opened) in [(home.as_str(), 207), ("/ocs/v2.php/cloud/user", 200)] {
+        for (secret, status) in [(&whole, opened), (&own, 401)] {
+            let method = if opened == 207 { "PROPFIND" } else { "GET" };
+            let request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header("depth", "0")
+                .header("ocs-apirequest", "true")
+                .header("authorization", basic(&member.username, secret))
+                .extension(ConnectInfo(SocketAddr::from(([198, 51, 100, 5], 50_000))))
+                .body(Body::empty())
+                .expect("request");
+            let response = router.clone().oneshot(request).await.expect("response");
+            assert_eq!(response.status().as_u16(), status, "{path}");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_dialog_offers_the_apps_with_a_port_and_no_other() {
+    let site = Site::open("none").await;
+    let apps = site
+        .world
+        .page("/account/apps?for=scanner", "account/Apps", "apps")
+        .await;
+    let chosen = site
+        .world
+        .page("/account/apps?for=scanner", "account/Apps", "chosen")
+        .await;
+    assert_eq!(apps, json!([{"id": SCANNER, "name": "App scanner"}]));
+    assert_eq!(chosen, SCANNER);
+
+    for (app, status) in [(SCANNER, 201), ("notes", 422)] {
+        let response = site
+            .world
+            .app
+            .post("/account/apps")
+            .acting_as(&site.world.admin)
+            .with_session(json!({
+                "identity": { "confirmed": acloud_core::secret::unix_now() }
+            }))
+            .json(json!({ "name": "phone", "app": app }))
+            .await;
+        assert_eq!(response.status().as_u16(), status, "{}", response.text());
+        if status == 201 {
+            assert_eq!(response.json()["token"]["app"]["name"], "App scanner");
+        }
+    }
+    site.switch(false).await;
+    let apps = site
+        .world
+        .page("/account/apps", "account/Apps", "apps")
+        .await;
+    assert_eq!(apps, json!([]));
 }

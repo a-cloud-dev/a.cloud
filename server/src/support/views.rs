@@ -108,13 +108,14 @@ pub fn group(group: &Group) -> api::GroupView {
     }
 }
 
-pub fn token(token: &AppToken) -> api::AppTokenView {
+pub fn token(token: &AppToken, app: Option<api::AppPasswordTarget>) -> api::AppTokenView {
     api::AppTokenView {
         id: token.id,
         name: token.name.clone(),
         created_at: token.created_at,
         last_used_at: token.last_used_at,
         last_ip: token.last_ip.clone(),
+        app,
     }
 }
 

@@ -35,8 +35,8 @@ pub use access::{
     ZoneRestrictedError, ZoneSummary, export_access_types,
 };
 pub use account::{
-    AppTokenView, ChangePasswordRequest, CreateAppTokenRequest, CreatedAppToken, LoginFlowView,
-    LoginRequest, Me, Person, SetupRequest, SetupState, Usage,
+    AppPasswordTarget, AppTokenView, ChangePasswordRequest, CreateAppTokenRequest, CreatedAppToken,
+    LoginFlowView, LoginRequest, Me, Person, SetupRequest, SetupState, Usage,
 };
 pub use admin::{
     AdminUser, CreateGroupRequest, CreateUserRequest, GroupView, ResetPasswordRequest,

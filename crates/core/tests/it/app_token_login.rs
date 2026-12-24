@@ -101,3 +101,88 @@ async fn repeated_wrong_tokens_are_throttled(db: PgPool) {
     }
     assert!(throttled);
 }
+
+async fn install(db: &PgPool, id: &str) {
+    sqlx::query(
+        "INSERT INTO plugins (id, version, runtime, manifest_json, installed_at, updated_at)
+         VALUES ($1, '1.0.0', 'component',
+                 jsonb_build_object('name', $1, 'names', jsonb_build_object('de', 'Post')), 0, 0)",
+    )
+    .bind(id)
+    .execute(db)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test]
+async fn a_password_for_one_app_opens_only_that_app(db: PgPool) {
+    let w = world(db.clone());
+    let ann = user(&w, "ann").await;
+    install(&db, "mail").await;
+    install(&db, "chat").await;
+    let tokens = &w.cloud.tokens;
+    let (token, own) = tokens.issue_for(ann, "phone", Some("mail")).await.unwrap();
+    let (_, whole) = tokens.issue(ann, "laptop").await.unwrap();
+
+    let (found, id) = tokens
+        .authenticate_for_app("mail", "ann", &own, "10.0.0.1")
+        .await
+        .unwrap();
+    assert_eq!((found.id, id), (ann, token.id));
+    for refused in [
+        tokens
+            .authenticate_for_app("chat", "ann", &own, "10.0.0.1")
+            .await,
+        tokens
+            .authenticate_for_app("mail", "ann", &whole, "10.0.0.1")
+            .await,
+        tokens.authenticate_app_token("ann", &own, "10.0.0.1").await,
+    ] {
+        assert!(matches!(refused, Err(Error::Unauthorized)));
+    }
+    let dav = tokens.authenticate("ann", &own, "10.0.0.1").await;
+    assert!(matches!(dav, Err(Error::Unauthorized)));
+
+    sqlx::query("DELETE FROM plugins WHERE id = 'mail'")
+        .execute(&db)
+        .await
+        .unwrap();
+    assert_eq!(tokens.list(ann).await.unwrap().len(), 1);
+}
+
+#[sqlx::test]
+async fn a_password_for_something_else_is_noticed_once_until_the_app_has_its_own(db: PgPool) {
+    let w = world(db.clone());
+    let ann = user(&w, "ann").await;
+    install(&db, "mail").await;
+    let tokens = &w.cloud.tokens;
+    let notices = &w.cloud.identity.notices;
+    let (_, whole) = tokens.issue(ann, "laptop").await.unwrap();
+    let strange = "x".repeat(72);
+
+    for (login, secret) in [("ann", &strange), ("bob", &whole)] {
+        let refused = tokens
+            .authenticate_for_app("mail", login, secret, "10.0.0.1")
+            .await;
+        assert!(refused.is_err());
+    }
+    assert!(notices.list(ann, 10).await.unwrap().is_empty());
+
+    for _ in 0..2 {
+        let refused = tokens
+            .authenticate_for_app("mail", "ann", &whole, "10.0.0.1")
+            .await;
+        assert!(refused.is_err());
+    }
+    let found = notices.list(ann, 10).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].kind, "app_password_needed");
+    let details: serde_json::Value = serde_json::from_str(&found[0].message).unwrap();
+    assert_eq!(
+        details,
+        serde_json::json!({"app": "mail", "en": "mail", "de": "Post"})
+    );
+
+    tokens.issue_for(ann, "phone", Some("mail")).await.unwrap();
+    assert!(notices.list(ann, 10).await.unwrap().is_empty());
+}

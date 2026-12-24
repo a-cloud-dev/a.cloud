@@ -4,6 +4,8 @@ use super::{Room, State};
 use crate::service::{
     Guest, Person,
     event::{Entry, Event},
+    limits::ServiceLimits,
+    shared::network,
 };
 
 const MAX_NAME_BYTES: usize = 320;
@@ -14,10 +16,7 @@ impl Room {
         let is_sensible = (1..=MAX_NAME_BYTES).contains(&name.len())
             && (1..=MAX_PASSWORD_BYTES).contains(&password.len());
         let begun = is_sensible
-            .then(|| {
-                self.state()
-                    .begin_sign_in(line, self.limits.max_sign_ins_waiting)
-            })
+            .then(|| self.state().begin_sign_in(line, &self.limits))
             .flatten();
         let Some(guest) = begun else {
             self.signed_in(line, None);
@@ -62,7 +61,7 @@ impl Room {
     async fn welcome(&self, line: u64, person: Person) -> Option<Person> {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.person = Some(person.clone());
-            found.is_identified = true;
+            found.stranger = None;
         }
         self.is_welcome(line).await.then_some(person)
     }
@@ -107,8 +106,12 @@ impl State {
         self.guest(line).filter(|guest| guest.person.is_some())
     }
 
-    fn begin_sign_in(&mut self, line: u64, most: usize) -> Option<Guest> {
-        let is_full = self.sign_ins >= most;
+    fn begin_sign_in(&mut self, line: u64, limits: &ServiceLimits) -> Option<Guest> {
+        let peer = network(self.lines.get(&line)?.address);
+        let same = self.lines.values().filter(|one| one.is_signing_in);
+        let same = same.filter(|one| network(one.address) == peer).count();
+        let is_full =
+            self.sign_ins >= limits.max_sign_ins_waiting || same >= limits.max_sign_ins_per_address;
         let found = self.lines.get_mut(&line)?;
         if is_full || !found.is_secure || found.is_signing_in || found.person.is_some() {
             return None;

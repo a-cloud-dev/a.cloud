@@ -84,7 +84,9 @@ export type AiVisualKind = "chart" | "table" | "diagram" | "kpi_grid";
 
 export type ApiError = { code: string, message: string, field: string | null, };
 
-export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
+export type AppPasswordTarget = { id: string, name: string, };
+
+export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, app: AppPasswordTarget | null, };
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
 
@@ -148,7 +150,7 @@ export type ConnectedAppView = { id: number, name: string, createdAt: number, la
 
 export type CreateAgentTokenRequest = { name: string, write: boolean, folderIds: Array<number>, apps: Array<AgentAppInput>, days: number, };
 
-export type CreateAppTokenRequest = { name: string, };
+export type CreateAppTokenRequest = { name: string, app: string | null, };
 
 export type CreateFolderRequest = { parentId: number, name: string, };
 

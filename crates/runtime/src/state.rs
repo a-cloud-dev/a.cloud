@@ -6,8 +6,6 @@ use std::{
     },
 };
 
-use tokio::sync::Semaphore;
-
 use crate::{
     audit::AuditSink,
     auth::Authorizer,
@@ -17,6 +15,7 @@ use crate::{
     limits::Limits,
     platform::PlatformProvider,
     service::Room,
+    service::Shared,
 };
 
 pub(crate) struct Core {
@@ -28,7 +27,7 @@ pub(crate) struct Core {
     frames: Mutex<HashMap<Arc<str>, Arc<Frame>>>,
     rooms: Mutex<HashMap<Arc<str>, Arc<Room>>>,
     live_stores: AtomicUsize,
-    pub(crate) part_connections: Arc<Semaphore>,
+    pub(crate) shared: Arc<Shared>,
 }
 
 pub(crate) fn too_many_parts() -> Error {
@@ -44,7 +43,7 @@ impl Core {
     ) -> Self {
         Self {
             gate: Gate::new(limits.clone()),
-            part_connections: Arc::new(Semaphore::new(limits.max_part_connections)),
+            shared: Arc::new(Shared::new(&limits)),
             limits,
             authorizer,
             audit,

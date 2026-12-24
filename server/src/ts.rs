@@ -2,13 +2,13 @@ use std::path::Path;
 
 use acloud_api::{
     AdminUser, AgentAppChoice, AgentAppInput, AgentAppOption, AgentCallView, AgentFolderOption,
-    AgentTokenView, ApiError, AppTokenView, ChangePasswordRequest, CreateAgentTokenRequest,
-    CreateAppTokenRequest, CreateFolderRequest, CreateGroupRequest, CreateShareRequest,
-    CreateTeamFolderRequest, CreateUserRequest, CreatedAgentToken, CreatedAppToken, Crumb,
-    DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView, EntryPage, FileActivity,
-    FileComment, FileEntry, FileList, FileVersion, FilesHome, FolderView, GroupView, LoginFlowView,
-    LoginRequest, Me, NewFileComment, NewShareGrantee, PasswordUpdate, Person,
-    PublicPasswordRequest, PublicShare, RelocateRequest, ResetPasswordRequest, Role,
+    AgentTokenView, ApiError, AppPasswordTarget, AppTokenView, ChangePasswordRequest,
+    CreateAgentTokenRequest, CreateAppTokenRequest, CreateFolderRequest, CreateGroupRequest,
+    CreateShareRequest, CreateTeamFolderRequest, CreateUserRequest, CreatedAgentToken,
+    CreatedAppToken, Crumb, DeleteUserRequest, DeletedAccountView, DeletionMode, DeletionPlanView,
+    EntryPage, FileActivity, FileComment, FileEntry, FileList, FileVersion, FilesHome, FolderView,
+    GroupView, LoginFlowView, LoginRequest, Me, NewFileComment, NewShareGrantee, PasswordUpdate,
+    Person, PublicPasswordRequest, PublicShare, RelocateRequest, ResetPasswordRequest, Role,
     SetMembersRequest, SetTeamGroupRequest, SetupRequest, SetupState, ShareGrantee, ShareTargets,
     ShareView, StarRequest, SystemStats, TeamFolderView, TeamGroupView, TeamRole,
     UpdateShareRequest, UpdateTeamFolderRequest, UpdateUserRequest, Usage,
@@ -56,6 +56,7 @@ pub fn export_api_types(directory: &Path) -> Result<(), ExportError> {
     UpdateUserRequest::export_all(&config)?;
     ResetPasswordRequest::export_all(&config)?;
     ChangePasswordRequest::export_all(&config)?;
+    AppPasswordTarget::export_all(&config)?;
     AppTokenView::export_all(&config)?;
     CreateAppTokenRequest::export_all(&config)?;
     CreatedAppToken::export_all(&config)?;

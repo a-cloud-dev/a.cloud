@@ -64,8 +64,8 @@ async fn give_up(world: &World, plugin: &str) {
     assert_eq!(status, 302, "{body}");
 }
 
-async fn allow_again(world: &World, plugin: &str) -> (u16, String) {
-    let refusal = json!({"kind": "permission", "subject": "inbound", "object": "7400"});
+async fn allow_again(world: &World, plugin: &str, capability: &str) -> (u16, String) {
+    let refusal = json!({"kind": "permission", "subject": capability, "object": "7400"});
     let path = format!("/admin/apps/{plugin}/allow");
     world.admin_send("POST", &path, refusal).await
 }
@@ -114,7 +114,7 @@ async fn a_port_given_up_goes_to_the_next_app_and_does_not_come_back_by_itself()
     world.take_offer(PRINTER).await;
 
     assert!(may_listen(&world, PRINTER, "7400").await);
-    let (status, body) = allow_again(&world, SCANNER).await;
+    let (status, body) = allow_again(&world, SCANNER, "inbound").await;
     assert_eq!(status, 422, "{body}");
     assert!(body.contains("App printer"), "{body}");
     assert!(!may_listen(&world, SCANNER, "7400").await);
@@ -206,4 +206,26 @@ async fn a_port_has_one_owner_with_and_without_encryption() {
 
     let reason = offer["blocked"].as_str().expect("a reason");
     assert!(reason.contains("App scanner"), "{reason}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_port_turned_off_stays_off_when_an_update_changes_its_encryption() {
+    let (world, shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
+    world.take_offer(SCANNER).await;
+    give_up(&world, SCANNER).await;
+
+    shelf.publish(&[part(SCANNER, "2.0.0", OPEN)]);
+    world.sync().await;
+    let offer = world.offer(SCANNER).await;
+    assert_eq!(port_of(&offer, "7400")["isTurnedOff"], true, "{offer}");
+    world.take_offer(SCANNER).await;
+
+    let plugins = &world.app.resolve::<Cloud>().await.plugins;
+    let open = plugins.allowed_ports("default").await.expect("ports");
+    assert!(open.is_empty(), "{open:?}");
+
+    let (status, body) = allow_again(&world, SCANNER, "inbound-plain").await;
+    assert_eq!(status, 302, "{body}");
+    let open = plugins.allowed_ports("default").await.expect("ports");
+    assert_eq!(open.len(), 1);
 }

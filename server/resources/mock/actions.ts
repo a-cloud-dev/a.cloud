@@ -2,7 +2,7 @@ import { ancestors, folderView, personOf, roleOf, toEntry, visibleTo } from './e
 import { adminUser, me, publicFolder, suggest, userOf, type Session } from './pages.ts'
 import { iamApi, iamVisit } from './iam.ts'
 import { searchApi } from './search.ts'
-import { addNode, now, type Node, type Store, type User } from './store.ts'
+import { addNode, now, PASSWORD_APPS, type Node, type Store, type User } from './store.ts'
 
 export type Body = Record<string, unknown>
 export type ActionResult =
@@ -189,7 +189,7 @@ export function httpApi(store: Store, session: Session, method: string, path: st
   const search = searchApi(method, path, body)
   if (search) return json(search.body, search.status)
   if (path === '/account/apps' && method === 'POST') {
-    const created = { id: Math.max(0, ...store.tokens.map((token) => token.id)) + 1, userId: user.id, name: text(body.name), createdAt: now(), lastUsedAt: null, lastIp: null }
+    const created = { id: Math.max(0, ...store.tokens.map((token) => token.id)) + 1, userId: user.id, name: text(body.name), createdAt: now(), lastUsedAt: null, lastIp: null, app: PASSWORD_APPS.find((app) => app.id === text(body.app)) ?? null }
     store.tokens.push(created)
     return json({ token: created, secret: `acl-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 8)}` })
   }

@@ -3,7 +3,7 @@ import { searchProps } from './search.ts'
 import { folderView, rootOf, roleOf, toEntry, ancestors, visibleTo } from './entries.ts'
 import type { Crumb, EntryPage, FileEntry } from '../js/types/api.ts'
 import { homeOf as suiteHome } from './home.ts'
-import { createStore, nodeSize, type Node, type Store, type User } from './store.ts'
+import { createStore, PASSWORD_APPS, nodeSize, type Node, type Store, type User } from './store.ts'
 
 export type Session = { id: string; userId: number | null; unlocked: Set<string>; errors: Record<string, string>; flash: string | null }
 export type PageResult = { component: string; props: Record<string, unknown> } | { redirect: string } | { status: number; message: string }
@@ -143,11 +143,11 @@ function resolveAccountAdmin(store: Store, user: User, path: string, query: URLS
     case '/account':
       return { component: 'account/Profile', props: {} }
     case '/account/security':
-      return { component: 'account/Security', props: { security: { hasPassword: true, twoFactorPolicy: 'optional', mustEnroll: false, totpEnabled: true, recoveryRemaining: 8, passkeys: [{ id: 1, name: 'Laptop', createdAt: 1_760_000_000, lastUsedAt: 1_765_000_000 }], notices: [], identities: [], linkable: [] } } }
+      return { component: 'account/Security', props: { security: { hasPassword: true, twoFactorPolicy: 'optional', mustEnroll: false, totpEnabled: true, recoveryRemaining: 8, passkeys: [{ id: 1, name: 'Laptop', createdAt: 1_760_000_000, lastUsedAt: 1_765_000_000 }], notices: [{ id: 1, kind: 'app_password_needed', message: '', details: { app: 'mail', en: 'Mail', de: 'Mail' }, createdAt: 1_765_100_000, isRead: false }], identities: [], linkable: [] } } }
     case '/account/sessions':
       return { component: 'account/Sessions', props: { sessions: [{ id: 1, device: 'Chrome on Linux', ip: '10.0.0.4', method: 'password', createdAt: 1_765_000_000, lastSeenAt: 1_765_100_000, isCurrent: true }, { id: 2, device: 'Firefox on macOS', ip: '10.0.0.9', method: 'passkey', createdAt: 1_764_000_000, lastSeenAt: 1_764_500_000, isCurrent: false }], apps: [{ id: 1, name: 'Phone sync', createdAt: 1_763_000_000, lastUsedAt: 1_765_000_000, lastIp: '10.0.0.7' }] } }
     case '/account/apps':
-      return { component: 'account/Apps', props: { tokens: store.tokens.filter((token) => token.userId === user.id) } }
+      return { component: 'account/Apps', props: { tokens: store.tokens.filter((token) => token.userId === user.id), apps: PASSWORD_APPS, chosen: query.get('for') } }
     case '/admin': {
       const stored = [...store.nodes.values()].reduce((total, node) => total + nodeSize(node), 0)
       return { component: 'admin/Home', props: { stats: { users: store.users.length, files: store.nodes.size, storedBytes: stored, admins: store.users.filter((candidate) => candidate.isAdmin).length, groups: store.groups.length, teamFolders: 0, sessions: 1, mailDomains: 2, providers: 0, eventsToday: 12, failuresToday: 1, version: '0.1.0' } } }

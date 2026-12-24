@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 
 use super::super::Plugins;
 use super::interface::Interface;
+use super::ports::{is_port_capability, port_capability};
 
 const LOAD: &str =
     "SELECT plugin_id, kind, subject, object FROM plugin_component_refusals WHERE scope = $1";
@@ -35,12 +36,12 @@ impl ComponentRefusal {
     }
 
     pub(super) fn permission(plugin: &str, capability: &str, resource: Option<&str>) -> Self {
-        Self::new(
-            plugin,
-            "permission",
-            capability,
-            resource.unwrap_or_default(),
-        )
+        let subject = if is_port_capability(capability) {
+            port_capability(true)
+        } else {
+            capability
+        };
+        Self::new(plugin, "permission", subject, resource.unwrap_or_default())
     }
 
     pub(super) fn connection(consumer: &str, interface: &str, provider: &str) -> Self {

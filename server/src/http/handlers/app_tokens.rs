@@ -1,44 +1,76 @@
-use acloud_api::{AppTokenView, CreatedAppToken};
+use acloud_api::CreatedAppToken;
 use acloud_core::Cloud;
+use axum::http::HeaderMap;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
-use crate::http::Result;
+use crate::http::{Failure, Result};
 use crate::identity::confirm;
-use crate::support::{Account, views};
+use crate::services::app_passwords::{targets, view};
+use crate::services::store::language;
+use crate::support::Account;
 
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NewToken {
     #[validate(required.message("required"), max_length(120).message("max_length::max"))]
     name: String,
+    #[validate(max_length(120).message("max_length::max"))]
+    app: Option<String>,
+}
+
+#[laravel::query]
+pub struct Wanted {
+    #[serde(rename = "for")]
+    app: Option<String>,
 }
 
 pub async fn index(
     Authenticated(account): Authenticated<Account>,
+    Query(wanted): Query<Wanted>,
+    headers: HeaderMap,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let tokens: Vec<AppTokenView> = cloud
-        .tokens
-        .list(account.user.id)
-        .await?
-        .iter()
-        .map(views::token)
-        .collect();
+    let language = language::preferred(&headers, "en");
+    let mut tokens = Vec::new();
+    for token in cloud.tokens.list(account.user.id).await? {
+        tokens.push(view(&cloud, &token, &language).await?);
+    }
+    let apps = targets(&cloud, &language).await?;
+    let chosen = wanted
+        .app
+        .filter(|wanted| apps.iter().any(|app| app.id == *wanted));
 
-    Ok(inertia::render("account/Apps", props! { tokens }))
+    Ok(inertia::render(
+        "account/Apps",
+        props! { tokens, apps, chosen },
+    ))
 }
 
 pub async fn store(
     Authenticated(account): Authenticated<Account>,
     session: Session,
+    headers: HeaderMap,
     cloud: Inject<Cloud>,
     Valid(input): Valid<NewToken>,
 ) -> Result<Response> {
     confirm::require(&session)?;
-    let (token, secret) = cloud.tokens.issue(account.user.id, &input.name).await?;
+    let language = language::preferred(&headers, "en");
+    let app = input.app.filter(|app| !app.is_empty());
+    if let Some(app) = &app
+        && !targets(&cloud, &language)
+            .await?
+            .iter()
+            .any(|one| one.id == *app)
+    {
+        return Err(Failure::invalid("app", "this app takes no passwords"));
+    }
+    let (token, secret) = cloud
+        .tokens
+        .issue_for(account.user.id, &input.name, app.as_deref())
+        .await?;
     let created = CreatedAppToken {
-        token: views::token(&token),
+        token: view(&cloud, &token, &language).await?,
         secret,
     };
 

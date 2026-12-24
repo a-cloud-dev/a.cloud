@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react'
 import type { NoticeView } from '@/types/api'
-import { useFormat, useT } from '@/i18n'
-import { deviceLabel } from '@/i18n/device'
+import { useFormat, useLocale, useT } from '@/i18n'
+import { noticeText, OWN_PASSWORD } from '@/i18n/notice'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Item, List } from '@/ui/List'
@@ -9,6 +9,7 @@ import { CircleAlertIcon, InfoIcon } from 'lucide-react'
 
 export function NoticesCard({ notices }: { notices: NoticeView[] }) {
   const t = useT()
+  const locale = useLocale()
   const format = useFormat()
   if (notices.length === 0) return null
   const unread = notices.some((notice) => !notice.isRead)
@@ -29,8 +30,15 @@ export function NoticesCard({ notices }: { notices: NoticeView[] }) {
           <Item
             key={notice.id}
             icon={notice.isRead ? InfoIcon : CircleAlertIcon}
-            title={notice.kind === 'new_device' ? t('notices.newDevice', { device: deviceLabel(t, notice.details.userAgent ?? '') ?? t('sessions.unknownDevice'), ip: notice.details.address ?? '' }) : notice.message}
+            title={noticeText(t, locale, notice.kind, notice.details) ?? notice.message}
             description={format.dateTime(notice.createdAt)}
+            trailing={
+              notice.kind === OWN_PASSWORD ? (
+                <Button variant="text" compact onClick={() => router.visit(`/account/apps?for=${encodeURIComponent(notice.details.app ?? '')}`)}>
+                  {t('notices.ownPassword.make')}
+                </Button>
+              ) : undefined
+            }
           />
         ))}
       </List>

@@ -204,7 +204,9 @@ impl ServiceHost for PartHost {
         }
         let client = address.to_string();
         let tokens = &self.cloud.tokens;
-        let found = tokens.authenticate_app_token(name, password, &client).await;
+        let found = tokens
+            .authenticate_for_app(&self.plugin, name, password, &client)
+            .await;
         if !matches!(found, Err(Error::Throttled)) {
             self.record(name, address, &found).await;
         }

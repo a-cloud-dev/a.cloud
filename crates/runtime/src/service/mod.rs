@@ -5,6 +5,7 @@ mod limits;
 mod link;
 mod part;
 mod room;
+mod shared;
 mod supervise;
 
 use std::{
@@ -29,6 +30,7 @@ pub(crate) use link::{CONNECTIONS, link};
 pub use link::{PART, STEPS};
 use part::{Part, Rooms};
 pub(crate) use room::Room;
+pub(crate) use shared::Shared;
 pub use supervise::ServiceState;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

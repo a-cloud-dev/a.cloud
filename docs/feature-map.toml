@@ -56,13 +56,13 @@ control = "Change password form"
 [[feature]]
 id = "connected-apps"
 area = "account"
-title = "List, create and revoke app passwords, each showing when and from which address it was last used"
+title = "List, create and revoke app passwords, for everything that syncs or for one app, each showing when and from which address it was last used"
 status = "done"
 endpoints = ["GET /account/apps", "POST /account/apps", "DELETE /account/apps/{id}"]
-tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/dav/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it"]
+tests = ["server/tests/nextcloud.rs::app_passwords_are_revoked_by_the_client", "crates/dav/tests/dav/auth.rs::app_tokens_and_passwords_both_authenticate", "crates/core/tests/it/app_token_login.rs::using_a_token_records_only_the_address_and_only_its_owner_lists_it", "crates/core/tests/it/app_token_login.rs::a_password_for_one_app_opens_only_that_app", "crates/core/tests/it/app_token_login.rs::a_password_for_something_else_is_noticed_once_until_the_app_has_its_own", "server/tests/component_http/parts.rs::only_a_password_made_for_the_app_opens_its_port_and_it_opens_nothing_else", "server/tests/component_http/parts.rs::the_dialog_offers_the_apps_with_a_port_and_no_other"]
 [feature.ui]
 route = "/account/apps"
-control = "Connected apps list, Create app password, Revoke"
+control = "Connected apps list, New app password with For, Revoke; Security page, Notices, Create password"
 
 [[feature]]
 id = "sync.login-flow-v2"
@@ -2225,6 +2225,7 @@ tests = [
   "server/tests/component_http/store_ports.rs::no_port_is_allowed_without_its_number",
   "server/tests/component_http/store_ports.rs::an_update_that_gives_up_encryption_asks_again",
   "server/tests/component_http/store_ports.rs::a_port_has_one_owner_with_and_without_encryption",
+  "server/tests/component_http/store_ports.rs::a_port_turned_off_stays_off_when_an_update_changes_its_encryption",
 ]
 [feature.ui]
 route = "/store/apps/{id}"
