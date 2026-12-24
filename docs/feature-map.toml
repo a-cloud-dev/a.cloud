@@ -3385,3 +3385,14 @@ tests = ["server/tests/component_http/store_peers.rs::an_app_that_is_not_there_a
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Callout that says which app it works without"
+
+[[feature]]
+id = "plugins.pages-follow"
+area = "plugins"
+title = "An open page of a plugin loads again at once when what it shows changed, and a burst of changes loads it only a few times"
+status = "done"
+endpoints = ["GET /apps/{plugin}/watch/{viewer}/{about}"]
+tests = ["server/tests/component_http/live_news.rs::a_change_is_on_the_page_at_once_and_a_burst_loads_it_a_few_times"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app"
