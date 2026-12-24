@@ -8,6 +8,7 @@ use crate::iam::{Condition, Effect, Iam, Resource, RuleFields};
 use crate::identity::{Audit, NewAuditEvent, Outcome};
 use crate::secret::unix_now;
 use crate::settings::Settings;
+use crate::settings::{link_expiry_days, link_needs_password, links_are_enabled};
 use crate::{Error, Result};
 
 pub const LANGUAGES: [&str; 2] = ["en", "de"];
@@ -100,19 +101,20 @@ impl Instance {
             async { settings_query.await.map_err(Error::from) },
             self.logo_version(),
         )?;
-        let value = |key: &str, default: &str| {
+        let kept = |key: &str| {
             stored
                 .iter()
                 .find(|(name, _)| name == key)
-                .map_or_else(|| default.to_owned(), |(_, found)| found.clone())
+                .map(|(_, found)| found.as_str())
         };
+        let value = |key: &str, default: &str| kept(key).unwrap_or(default).to_owned();
         let loaded = InstanceSettings {
             name: value(NAME, "a.cloud"),
             language: value(LANGUAGE, "en"),
             start_page: value(START_PAGE, "home"),
-            links_enabled: value(LINKS_ON, "true") != "false",
-            link_expiry_days: value(LINK_EXPIRY, "0").parse::<i64>().unwrap_or(0).max(0),
-            link_password_required: value(LINK_PASSWORD, "false") == "true",
+            links_enabled: links_are_enabled(kept(LINKS_ON)),
+            link_expiry_days: link_expiry_days(kept(LINK_EXPIRY)),
+            link_password_required: link_needs_password(kept(LINK_PASSWORD)),
             logo_version,
         };
         if let Ok(mut guard) = self.cache.write() {
