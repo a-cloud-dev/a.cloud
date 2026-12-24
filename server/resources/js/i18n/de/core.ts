@@ -273,6 +273,7 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: weniger',
   'ribbon.increase': '{label}: mehr',
+  'shell.search.everywhereFor': 'Überall nach „{q}“ suchen',
   'shell.search.everywhere': 'Überall suchen',
   'shell.side': 'Seitenleiste',
   'app.settingsOf': 'Einstellungen: {app}',

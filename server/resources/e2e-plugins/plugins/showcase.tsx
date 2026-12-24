@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Board, Button, Checkbox, definePlugin, Dialog, FileField, FileLink, Form, Hotkey, Image, List, ListItem, Page, Popover, Section, Select, TextField, useCall, useForm, useRemember, useVisit, WhenVisible } from '@a-cloud/ui'
+import { Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Page, PeopleField, Popover, Section, Select, Text, TextField, useCall, useForm, useRemember, useShared, useVisit, WhenVisible, type Person } from '@a-cloud/ui'
 
 type Card = { id: string; column: string; title: string; meta?: string }
 type Column = { id: string; title: string }
@@ -91,4 +91,49 @@ function Parts({ comments, received }: { comments?: string[]; received: string[]
   )
 }
 
-definePlugin({ views: { Board: BoardView, Editor, Parts } })
+type Letter = { id: number; from: string; subject: string }
+
+function Inbox({ query, letters }: { query: string; letters: Letter[] }) {
+  const visit = useVisit()
+  const [, setWriting] = useShared('writing', false)
+  const [filtering, setFiltering] = useState(false)
+  const [typed, setTyped] = useState('')
+  return (
+    <Page
+      title={query ? `Found for ${query}` : 'Inbox'}
+      lead={typed ? `Heard ${typed}` : undefined}
+      search={{ placeholder: 'Search letters', value: query, filter: 'Filter letters', commands: [{ id: 'write', label: 'Write a letter', icon: 'edit', keys: 'c' }] }}
+      onSearch={(text) => void visit('get', '/inbox', text ? { q: text } : {})}
+      onSearchChange={setTyped}
+      onFilter={() => setFiltering(true)}
+      onCommand={() => setWriting(true)}
+    >
+      <NavAction label="Write a letter" icon="edit" onPress={() => setWriting(true)} />
+      <List label="Letters">
+        {letters.map((letter) => (
+          <ListItem key={letter.id} title={letter.from} description={letter.subject} />
+        ))}
+      </List>
+      <Dialog title="Filter letters" open={filtering} onClose={() => setFiltering(false)}>
+        <Text>From, to and date</Text>
+      </Dialog>
+    </Page>
+  )
+}
+
+function Writing() {
+  const [writing, setWriting] = useShared('writing', false)
+  const [to, setTo] = useState<Person[]>([])
+  const [subject, setSubject] = useState('')
+  const [text, setText] = useState('')
+  if (!writing) return null
+  return (
+    <DockWindow title="New letter" onClose={() => setWriting(false)}>
+      <PeopleField variant="line" label="To" value={to} onChange={setTo} autoFocus />
+      <TextField variant="line" label="Subject" value={subject} onChange={setSubject} />
+      <TextField label="Text" multiline value={text} onChange={setText} />
+    </DockWindow>
+  )
+}
+
+definePlugin({ views: { Board: BoardView, Editor, Inbox, Parts }, windows: Writing })

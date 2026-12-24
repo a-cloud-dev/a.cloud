@@ -271,6 +271,7 @@ export const enCore = {
   'ribbon.size': '{columns} × {rows}',
   'ribbon.decrease': '{label}: less',
   'ribbon.increase': '{label}: more',
+  'shell.search.everywhereFor': 'Search everywhere for “{q}”',
   'shell.search.everywhere': 'Search everywhere',
   'shell.side': 'Side bar',
   'app.settingsOf': '{app} settings',

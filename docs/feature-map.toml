@@ -3055,6 +3055,44 @@ route = "/apps/{plugin}"
 control = "FileBar"
 
 [[feature]]
+id = "plugins.pages.search"
+area = "plugins"
+title = "One search field: a page of an app searches in the bar of a.cloud, everything else stays one entry away"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page.search"
+
+[[feature]]
+id = "shell.round-action"
+area = "shell"
+title = "On a phone the main action of a page is a round button above the bottom navigation, and lists keep room below their last row"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the main action is a round button that leaves the last row free"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
+id = "plugins.pages.linefield"
+area = "plugins"
+title = "The fields at the head of a letter are lines with a thin rule between"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::the head of a letter is one line each, close together"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField, PeopleField"
+
+[[feature]]
 id = "plugins.pages.ribbon"
 area = "plugins"
 title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"

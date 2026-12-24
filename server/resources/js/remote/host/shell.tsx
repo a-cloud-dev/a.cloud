@@ -28,6 +28,9 @@ import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
 import { ColumnFrame, ColumnWayBack, useColumnWayBack } from './listColumn.tsx'
 import { From } from './header.tsx'
+import { PageSearch } from './pageSearch.tsx'
+import { LINES_TOUCH } from '@/ui/lineField'
+import { ROUND_ACTION_ROOM } from '@/ui/RoundAction'
 
 type Of<K extends TreeNode['type']> = Extract<TreeNode, { type: K }>
 type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; children?: ReactNode }
@@ -61,14 +64,14 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">
         {headed ?? (back ? <ColumnBar back={back} title={node.props.title} /> : null)}
-        <div data-slot="page-body" className="scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0">
+        <div data-slot="page-body" className={cn('scroll-thin flex min-h-0 min-w-0 flex-1 flex-col overflow-auto [&>*]:shrink-0', sole?.type !== 'Surface' && ROUND_ACTION_ROOM)}>
           {rest}
         </div>
       </div>
     </Filled>
   )
   const body = (
-    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', LINES_TOUCH, node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
       {rest}
     </div>
   )
@@ -88,13 +91,13 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
           ) : (
             <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
               {headed}
-              <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6">{body}</div>
+              <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>{body}</div>
             </div>
           )}
           </div>
         </ColumnFrame>
         {panels}
-        {fileBar}
+        {fileBar.length > 0 ? fileBar : <PageSearch session={session} node={node} />}
       </div>
       </OpenedWith>
     </>
@@ -198,7 +201,7 @@ function ShownPanel({ session, node, pane, close, children }: Shown) {
         {sectionButtons(session, node.id, node.props.actions, node.events)}
         {close ? <IconButton icon={XIcon} label={t('common.close')} onClick={close} /> : null}
       </header>
-      <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start">{children}</div>
+      <div className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 [&>*]:shrink-0 [&>button]:self-start', LINES_TOUCH)}>{children}</div>
     </SidePane>
   )
 }
