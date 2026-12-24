@@ -155,4 +155,18 @@ async fn an_app_that_does_not_fit_is_refused_by_name() {
         answer.contains("diary: acloud:platform/live@1.0.0#read"),
         "{answer}"
     );
+    let body = json!({
+        "artifacts": [{ "plugin": "diary", "digest": digest }],
+        "expectedRevision": world.revision().await,
+    });
+    let response = world
+        .app
+        .post("/admin/plugins/components/activate")
+        .acting_as(&world.admin)
+        .header("x-acloud-zone", "admin")
+        .header("x-inertia", "true")
+        .json(body)
+        .header("accept", "text/html, application/xhtml+xml")
+        .await;
+    response.assert_invalid(&["generation", "needsUpdate"]);
 }

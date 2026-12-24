@@ -18,6 +18,10 @@ pub enum Error {
     Absent,
     #[error("incompatible: {0}")]
     Incompatible(String),
+    #[error("incompatible: {0}")]
+    Outdated(String),
+    #[error("incompatible: {plugin}: {reason}")]
+    NeedsUpdate { plugin: String, reason: String },
     #[error("cancelled")]
     Cancelled,
     #[error("platform call refused: {0}")]

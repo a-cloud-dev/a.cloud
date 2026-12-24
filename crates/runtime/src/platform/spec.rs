@@ -4,8 +4,8 @@ use wasmtime::component::types::Type;
 use wit_parser::{Handle, InterfaceId, Resolve, SourceMap, Type as Wit, TypeDefKind};
 
 use crate::{
-    error::Result,
-    shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature, incompatible},
+    error::{Error, Result},
+    shape::{ComponentShape, InterfaceKind, InterfaceShape, Signature},
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -311,7 +311,7 @@ fn check_import(import: &InterfaceShape, offered: &[PlatformInterface]) -> Resul
         .iter()
         .find(|interface| interface.name == import.name)
         .ok_or_else(|| {
-            incompatible(format!(
+            Error::Outdated(format!(
                 "{}: the platform does not offer this interface",
                 import.name
             ))
@@ -321,7 +321,7 @@ fn check_import(import: &InterfaceShape, offered: &[PlatformInterface]) -> Resul
         .iter()
         .find(|(name, signature)| !found.matches(name, signature));
     match differing {
-        Some((name, _)) => Err(incompatible(format!(
+        Some((name, _)) => Err(Error::Outdated(format!(
             "{}#{name}: signature differs from the platform",
             import.name
         ))),

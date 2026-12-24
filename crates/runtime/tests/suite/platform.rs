@@ -282,8 +282,9 @@ async fn an_import_must_match_what_the_platform_offers() {
         })
         .await;
 
-    let Err(Error::Incompatible(reason)) = outcome else {
+    let Err(Error::NeedsUpdate { plugin, reason }) = outcome else {
         panic!("{outcome:?}");
     };
+    assert_eq!(plugin, "c");
     assert!(reason.contains("sql@1.0.0#begin"), "{reason}");
 }

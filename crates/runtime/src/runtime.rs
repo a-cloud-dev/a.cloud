@@ -137,15 +137,14 @@ impl Runtime {
         for artifact in spec.artifacts {
             let lease = match self.pool.acquire(&artifact.digest, artifact.bytes).await {
                 Ok(lease) => lease,
-                Err(Error::Incompatible(_)) if spec.kept.contains(&artifact.plugin) => {
+                Err(Error::Incompatible(_) | Error::Outdated(_))
+                    if spec.kept.contains(&artifact.plugin) =>
+                {
                     left_out.insert(artifact.plugin.clone());
                     prepared.push(PreparedPlugin::left_out(artifact.plugin, artifact.digest));
                     continue;
                 }
-                Err(Error::Incompatible(reason)) => {
-                    return Err(incompatible(format!("{}: {reason}", artifact.plugin)));
-                }
-                Err(error) => return Err(error),
+                Err(error) => return Err(refused(&artifact.plugin, error)),
             };
             prepared.push(PreparedPlugin {
                 plugin: artifact.plugin.clone(),
@@ -353,6 +352,17 @@ impl Runtime {
         self.generations
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn refused(plugin: &PluginId, error: Error) -> Error {
+    match error {
+        Error::Outdated(reason) => Error::NeedsUpdate {
+            plugin: plugin.as_str().to_owned(),
+            reason,
+        },
+        Error::Incompatible(reason) => incompatible(format!("{plugin}: {reason}")),
+        other => other,
     }
 }
 

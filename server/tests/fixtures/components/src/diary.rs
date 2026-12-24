@@ -12,7 +12,7 @@ wit_bindgen::generate!({
     generate_all,
 });
 
-#[cfg(feature = "dated")]
+#[cfg(all(feature = "dated", not(feature = "reshaped")))]
 fn ask_for_a_room(day: &str) {
     use crate::diary::acloud::platform::live;
 
@@ -23,7 +23,7 @@ fn ask_for_a_room(day: &str) {
     drop(live::read(&about));
 }
 
-#[cfg(not(feature = "dated"))]
+#[cfg(not(any(feature = "dated", feature = "reshaped")))]
 fn ask_for_a_room(_: &str) {}
 
 struct Diary;

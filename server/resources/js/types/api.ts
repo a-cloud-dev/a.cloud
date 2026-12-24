@@ -488,6 +488,8 @@ export type StoreConnectionView = { name: string, edge: ComponentEdgeView, isNew
 
 export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, turnsOn: boolean, blocked: string | null, };
 
+export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
+
 export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
 
 export type StorePermission = { capability: string, resource: string | null, };
