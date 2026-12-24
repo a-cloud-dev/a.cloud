@@ -25,6 +25,7 @@ pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
     app.singleton(async |app| build_cloud(&app).await);
     app.singleton(async |_| Ok(Avatars::new()));
+    app.singleton(async |_| Ok(acloud_platform::Outward::default()));
     app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))

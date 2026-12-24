@@ -4,6 +4,7 @@ use wash_runtime::engine::ctx::SharedCtx;
 use wasmtime::{StoreContextMut, component::LinkerInstance};
 
 use super::{
+    LookupKind, Target, Trust,
     event::Event,
     room::{Room, cost},
 };
@@ -58,6 +59,7 @@ pub(crate) fn link(
     core: &Weak<Core>,
 ) -> wasmtime::Result<()> {
     wait(linker, core)?;
+    outward(linker, core)?;
     let weak = core.clone();
     linker.func_wrap("receive", move |mut store: Store<'_>, (line,): (u64,)| {
         paid(&weak, &mut store, 0)?.receive(line);
@@ -114,6 +116,34 @@ pub(crate) fn link(
         move |mut store: Store<'_>, (name, input, by): (String, Vec<u8>, Option<u64>)| {
             let room = paid(&weak, &mut store, name.len().saturating_add(input.len()))?;
             Ok((room.step(name, input, by),))
+        },
+    )
+}
+
+type Destination = (String, String, u16, Option<Trust>);
+
+fn outward(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
+    let weak = core.clone();
+    linker.func_wrap(
+        "connect",
+        move |mut store: Store<'_>, (name, host, port, encrypted): Destination| {
+            let room = paid(&weak, &mut store, name.len().saturating_add(host.len()))?;
+            Ok((room.connect(Target { name, host, port }, encrypted),))
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "encrypt",
+        move |mut store: Store<'_>, (line, trust): (u64, Trust)| {
+            paid(&weak, &mut store, 0)?.encrypt(line, trust);
+            Ok(())
+        },
+    )?;
+    let weak = core.clone();
+    linker.func_wrap(
+        "look-up",
+        move |mut store: Store<'_>, (kind, name): (LookupKind, String)| {
+            Ok((paid(&weak, &mut store, name.len())?.look_up(kind, name),))
         },
     )
 }

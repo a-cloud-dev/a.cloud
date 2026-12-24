@@ -10,6 +10,7 @@ mod http;
 mod live;
 mod mail;
 mod notifications;
+mod outward;
 mod pictures;
 mod reading;
 mod search;
@@ -18,6 +19,8 @@ mod servers;
 mod session;
 mod shown;
 mod sql;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod wanted;
 mod webhooks;
 mod work;
@@ -34,7 +37,9 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
+pub use outward::Outward;
 pub use pictures::{Picture, PictureError, Pictures, sniffed};
+pub use rustls::ClientConfig;
 pub use search::entry_page;
 
 pub const WIT: [(&str, &str); 25] = [

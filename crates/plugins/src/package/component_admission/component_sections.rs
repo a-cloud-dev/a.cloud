@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
 use crate::manifest_sections::{
-    JobSection, PortSection, ServerSection, SigningSection, SubscriptionSection, WebhookSection,
+    ConnectSection, Hosts, JobSection, PortSection, ServerSection, SigningSection,
+    SubscriptionSection, WebhookSection,
 };
 
 use super::provided_sections::{are_events, are_provided, is_field_interface};
@@ -37,10 +38,7 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
         are_jobs(&manifest.jobs),
         "jobs need unique names and at most one of every = \"15m\" or daily = \"03:00\"",
     )?;
-    require(
-        are_ports(&manifest.ports),
-        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption",
-    )?;
+    require_reach(manifest)?;
     require(
         are_peers(&manifest.id, &manifest.peers.optional),
         "peers.optional lists other plugins or interfaces",
@@ -72,6 +70,24 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_notifications(&manifest.notifications),
         "notifications need English and the same gaps in every language",
+    )
+}
+
+fn require_reach(manifest: &PluginManifest) -> Result<()> {
+    require(
+        are_ports(&manifest.ports),
+        "ports need a unique name of a-z 0-9 _ -, a unique port from 1 to 65535 and an encryption",
+    )?;
+    require(
+        are_connects(&manifest.connects),
+        "connects need a name of a-z 0-9 _ -, ports from 1 to 65535, hosts = \"any\" or a list such as [\"*.example.org\"], and why in English",
+    )?;
+    require(
+        manifest
+            .lookups
+            .as_ref()
+            .is_none_or(|one| are_translations(&one.why)),
+        "lookups need why in English",
     )
 }
 
@@ -151,6 +167,31 @@ fn are_ports(found: &[PortSection]) -> bool {
         && found
             .iter()
             .all(|one| is_word(&one.name, 40, b"_-") && one.port > 0)
+}
+
+fn is_reach(hosts: &Hosts) -> bool {
+    match hosts {
+        Hosts::Any(_) => true,
+        Hosts::These(found) => {
+            (1..=MAX_HOSTS).contains(&found.len())
+                && are_distinct(found.iter())
+                && found
+                    .iter()
+                    .all(|host| is_host(host.strip_prefix("*.").unwrap_or(host)))
+        }
+    }
+}
+
+fn are_connects(found: &BTreeMap<String, ConnectSection>) -> bool {
+    found.len() <= MAX_PORTS
+        && found.iter().all(|(name, one)| {
+            is_word(name, 40, b"_-")
+                && (1..=MAX_PORTS).contains(&one.ports.len())
+                && are_distinct(one.ports.iter())
+                && !one.ports.contains(&0)
+                && is_reach(&one.hosts)
+                && are_translations(&one.why)
+        })
 }
 
 fn are_peers(own: &str, found: &[String]) -> bool {

@@ -115,7 +115,10 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     }, "ports": [
         {"name": "closed", "port": "7400", "encryption": "always"},
         {"name": "open", "port": "7401", "encryption": "later"},
-    ], "signing": {"ticket_key": {}}, "serves": [{"path": "/app"}]});
+    ], "signing": {"ticket_key": {}}, "lookups": {}, "connects": {
+        "delivery": {"ports": [25], "hosts": "any"},
+        "relay": {"ports": [465], "hosts": ["*.example.test"]},
+    }, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
@@ -185,6 +188,8 @@ fn named(capability: &str) -> Option<&'static str> {
     match capability {
         "serve" => Some("/app"),
         "signing" => Some("ticket_key"),
+        "outbound-any" => Some("25"),
+        "outbound" => Some("*.example.test:465"),
         _ => None,
     }
 }

@@ -109,6 +109,21 @@ fn every_section_the_sdk_writes_is_read() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn servers_an_app_connects_to_are_read() -> Result<(), Box<dyn Error>> {
+    let admitted = admit(&with(
+        "[lookups]\nwhy = { en = \"Finds servers\" }\n\
+         [connects.delivery]\nports = [25]\nhosts = \"any\"\nwhy = { en = \"Sends\" }\n\
+         [connects.relay]\nports = [465, 587]\nhosts = [\"*.example.org\"]\nwhy = { en = \"Sends\" }\n",
+    ))??;
+    let written = serde_json::to_value(admitted.manifest())?;
+
+    assert_eq!(written["connects"]["delivery"]["hosts"], "any");
+    assert_eq!(written["connects"]["relay"]["hosts"][0], "*.example.org");
+    assert!(written["lookups"].is_object());
+    Ok(())
+}
+
+#[test]
 fn unknown_sections_and_keys_are_refused() -> Result<(), Box<dyn Error>> {
     for extra in [
         "[webhooks]\nurl = \"x\"\n",
@@ -146,6 +161,15 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
          [[ports]]\nname = \"b\"\nport = 7400\nencryption = \"always\"\n",
         "[[ports]]\nname = \"a\"\nport = 7400\nencryption = \"none\"\n\
          [[ports]]\nname = \"a\"\nport = 7401\nencryption = \"none\"\n",
+        "[lookups]\nwhy = { de = \"Sucht\" }\n",
+        "[connects.out]\nports = []\nhosts = \"any\"\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [0]\nhosts = \"any\"\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25, 25]\nhosts = \"any\"\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25]\nhosts = \"all\"\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25]\nhosts = []\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25]\nhosts = [\"*\"]\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25]\nhosts = [\"a.*.org\"]\nwhy = { en = \"Sends\" }\n",
+        "[connects.out]\nports = [25]\nhosts = \"any\"\n",
         "[peers]\noptional = [\"projects\"]\n",
         "[peers]\nlistens = [\"projects\"]\n",
         "[[subscriptions]]\nsource = \"contacts\"\nname = \"b\"\n",

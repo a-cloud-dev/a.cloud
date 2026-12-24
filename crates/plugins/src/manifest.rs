@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::error::{PluginError, Result};
 use crate::listing::Listing;
 use crate::manifest_sections::{
-    AppSection, CreatesSection, DavSection, EventSection, JobSection, OpensSection, PeersSection,
-    PortSection, ProvidesSection, ServeSection, ServerSection, SigningSection, SubscriptionSection,
-    ToolSection, WebhookSection,
+    AppSection, ConnectSection, CreatesSection, DavSection, EventSection, JobSection,
+    LookupsSection, OpensSection, PeersSection, PortSection, ProvidesSection, ServeSection,
+    ServerSection, SigningSection, SubscriptionSection, ToolSection, WebhookSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +149,10 @@ pub struct PluginManifest {
     pub jobs: Vec<JobSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<PortSection>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub connects: BTreeMap<String, ConnectSection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookups: Option<LookupsSection>,
     #[serde(default)]
     pub peers: PeersSection,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -252,7 +256,7 @@ impl PluginManifest {
     }
 }
 
-const KEYS: [&str; 40] = [
+const KEYS: [&str; 42] = [
     "apps",
     "dav",
     "serves",
@@ -261,6 +265,7 @@ const KEYS: [&str; 40] = [
     "category",
     "changelog",
     "config",
+    "connects",
     "contributes",
     "creates",
     "database",
@@ -271,6 +276,7 @@ const KEYS: [&str; 40] = [
     "icon",
     "id",
     "jobs",
+    "lookups",
     "min_acloud",
     "name",
     "names",

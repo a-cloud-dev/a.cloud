@@ -1,12 +1,15 @@
 mod carry;
+mod dial;
 mod door;
 mod event;
 mod limits;
 mod link;
+mod outward;
 mod part;
 mod room;
 mod shared;
 mod supervise;
+mod unproven;
 
 use std::{
     net::{IpAddr, SocketAddr},
@@ -16,7 +19,7 @@ use std::{
 
 use async_trait::async_trait;
 use tokio::{net::TcpListener, sync::watch, time::Instant};
-use tokio_rustls::rustls::ServerConfig;
+use tokio_rustls::rustls::{ClientConfig, ServerConfig};
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 use crate::{
@@ -28,6 +31,9 @@ use crate::{
 pub use limits::ServiceLimits;
 pub(crate) use link::{CONNECTIONS, link};
 pub use link::{PART, STEPS};
+pub use outward::{
+    Exchange, Failure, Finding, KeyRecord, LookupKind, Records, Route, Target, Trust,
+};
 use part::{Part, Rooms};
 pub(crate) use room::Room;
 pub(crate) use shared::Shared;
@@ -44,6 +50,7 @@ pub struct Guest {
     pub connection: u64,
     pub address: IpAddr,
     pub person: Option<Person>,
+    pub target: Option<Arc<Target>>,
 }
 
 #[async_trait]
@@ -58,6 +65,16 @@ pub trait ServiceHost: Send + Sync + 'static {
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person>;
 
     async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String>;
+
+    async fn route(&self, target: &Target) -> std::result::Result<Route, Failure>;
+
+    fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String>;
+
+    async fn look_up(
+        &self,
+        kind: LookupKind,
+        name: &str,
+    ) -> std::result::Result<Option<Finding>, Failure>;
 }
 
 struct NoHost;
@@ -79,6 +96,22 @@ impl ServiceHost for NoHost {
 
     async fn unwelcome(&self, guests: &[Guest]) -> std::result::Result<Vec<u64>, String> {
         Ok(guests.iter().map(|guest| guest.connection).collect())
+    }
+
+    async fn route(&self, _target: &Target) -> std::result::Result<Route, Failure> {
+        Err(Failure::Denied)
+    }
+
+    fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String> {
+        Err("this part is only being tried".to_owned())
+    }
+
+    async fn look_up(
+        &self,
+        _kind: LookupKind,
+        _name: &str,
+    ) -> std::result::Result<Option<Finding>, Failure> {
+        Err(Failure::Denied)
     }
 }
 

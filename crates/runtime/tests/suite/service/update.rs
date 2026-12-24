@@ -34,9 +34,10 @@ async fn an_update_keeps_the_port_open_and_closes_old_connections_bit_by_bit() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_update_that_does_not_begin_leaves_the_old_part_running() {
+    let broken = guest::broken_part();
     let house = House::open(ServiceLimits::default()).await;
     let mut client = house.enter().await;
-    let refused = house.replace(guest::broken_part(), Duration::ZERO).await;
+    let refused = house.replace(broken, Duration::ZERO).await;
     assert!(refused.is_err());
     assert_eq!(client.ask("echo still").await, "still");
     assert_eq!(house.enter().await.ask("echo new").await, "new");

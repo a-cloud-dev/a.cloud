@@ -1,20 +1,24 @@
-use std::{io, sync::Arc};
+use std::{io, sync::Arc, time::Duration};
 
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     net::TcpStream,
-    sync::{OwnedSemaphorePermit, Semaphore},
+    sync::{OwnedSemaphorePermit, Semaphore, mpsc::Receiver},
     time::Instant,
 };
-use tokio_rustls::TlsAcceptor;
+use tokio_rustls::{TlsAcceptor, TlsConnector, rustls::pki_types::ServerName};
+use tokio_util::sync::CancellationToken;
 
 use super::{
-    Certificates,
+    Certificates, Trust,
     limits::CHUNK,
     room::{Order, Room, Seat},
 };
 
-trait Wire: AsyncRead + AsyncWrite + Unpin + Send {}
+#[cfg(target_os = "linux")]
+const UNSENT_BYTES: u32 = 64 * 1024;
+
+pub(super) trait Wire: AsyncRead + AsyncWrite + Unpin + Send {}
 
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Wire for T {}
 
@@ -24,9 +28,14 @@ pub(super) struct Port {
     pub(super) certificates: Arc<dyn Certificates>,
 }
 
-struct Carrier<'a> {
+pub(super) enum Side<'a> {
+    Door(&'a Port),
+    Outward { server_name: String },
+}
+
+pub(super) struct Carrier<'a> {
     room: &'a Room,
-    port: &'a Port,
+    side: Side<'a>,
     line: u64,
     wire: Box<dyn Wire>,
     pending: Option<Vec<u8>>,
@@ -42,32 +51,26 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
         cut,
     } = seat;
     let peer = stream.peer_addr();
-    let _delay = stream.set_nodelay(true);
-    let mut carrier = Carrier {
-        room: &room,
-        port: &port,
-        line,
-        wire: Box::new(stream),
-        pending: None,
-        wants_data: false,
-        has_heard: false,
-        first_until: None,
-    };
+    let mut carrier = Carrier::new(&room, Side::Door(&port), line, stream);
     let work = async {
         if !room.is_welcome(line).await {
             return Err(io::Error::other("not allowed from here"));
         }
         if port.is_secure {
-            carrier.encrypt().await?;
+            carrier.accept_encryption().await?;
         }
         room.arrived(line, &port.name, peer?.ip(), port.is_secure);
-        loop {
-            let order = carrier.next_order(&mut orders).await?;
-            if !carrier.follow(order).await? {
-                return Ok(());
-            }
-        }
+        carrier.follow_all(&mut orders).await
     };
+    until_it_ends(&room, line, &cut, work).await;
+}
+
+pub(super) async fn until_it_ends(
+    room: &Room,
+    line: u64,
+    cut: &CancellationToken,
+    work: impl Future<Output = io::Result<()>>,
+) {
     let ended: io::Result<()> = tokio::select! {
         biased;
         () = cut.cancelled() => Err(io::Error::other("closed by the server")),
@@ -78,20 +81,46 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
     room.left(line, reason);
 }
 
-impl Carrier<'_> {
-    async fn next_order(
-        &mut self,
-        orders: &mut tokio::sync::mpsc::Receiver<Order>,
-    ) -> io::Result<Order> {
+impl<'a> Carrier<'a> {
+    pub(super) fn new(room: &'a Room, side: Side<'a>, line: u64, stream: TcpStream) -> Self {
+        let _delay = stream.set_nodelay(true);
+        keep_little_in_the_kernel(&stream);
+        Self {
+            room,
+            side,
+            line,
+            wire: Box::new(stream),
+            pending: None,
+            wants_data: false,
+            has_heard: false,
+            first_until: None,
+        }
+    }
+
+    pub(super) async fn follow_all(&mut self, orders: &mut Receiver<Order>) -> io::Result<()> {
         loop {
-            let now = Instant::now();
-            let until = if self.has_heard {
-                now + self.room.limits.quiet
-            } else {
-                *self
-                    .first_until
-                    .get_or_insert(now + self.room.limits.first_data)
-            };
+            let order = self.next_order(orders).await?;
+            if !self.follow(order).await? {
+                return Ok(());
+            }
+        }
+    }
+
+    fn patience(&mut self) -> Instant {
+        let now = Instant::now();
+        let limits = &self.room.limits;
+        if matches!(self.side, Side::Outward { .. }) {
+            return now + limits.outward_quiet;
+        }
+        if self.has_heard {
+            return now + limits.quiet;
+        }
+        *self.first_until.get_or_insert(now + limits.first_data)
+    }
+
+    async fn next_order(&mut self, orders: &mut Receiver<Order>) -> io::Result<Order> {
+        loop {
+            let until = self.patience();
             tokio::select! {
                 biased;
                 order = orders.recv() => {
@@ -104,6 +133,9 @@ impl Carrier<'_> {
                         self.room.received(self.line, bytes, room?);
                     }
                 }
+                () = tokio::time::sleep_until(until), if self.is_idle() => {
+                    return Err(io::Error::other("quiet for too long"));
+                }
                 read = tokio::time::timeout_at(until, read(&mut self.wire)), if self.wants_data => {
                     self.pending =
                         Some(read.map_err(|_| io::Error::other("quiet for too long"))??);
@@ -114,6 +146,10 @@ impl Carrier<'_> {
         }
     }
 
+    fn is_idle(&self) -> bool {
+        matches!(self.side, Side::Outward { .. }) && !self.wants_data
+    }
+
     async fn follow(&mut self, order: Order) -> io::Result<bool> {
         match order {
             Order::Receive => self.wants_data = true,
@@ -122,7 +158,13 @@ impl Carrier<'_> {
                 self.wants_data = false;
                 self.pending = None;
                 self.write(&last).await?;
-                self.encrypt().await?;
+                self.accept_encryption().await?;
+                self.room.secured(self.line);
+            }
+            Order::Encrypt(trust) => {
+                self.wants_data = false;
+                self.pending = None;
+                self.ask_for_encryption(trust).await?;
                 self.room.secured(self.line);
             }
             Order::Close => {
@@ -149,21 +191,61 @@ impl Carrier<'_> {
         Ok(())
     }
 
-    async fn encrypt(&mut self) -> io::Result<()> {
-        let config = self
-            .port
+    async fn accept_encryption(&mut self) -> io::Result<()> {
+        let Side::Door(port) = &self.side else {
+            return Err(io::Error::other("the other side encrypts this connection"));
+        };
+        let config = port
             .certificates
             .current()
             .ok_or_else(|| io::Error::other("the server has no certificate"))?;
-        let plain = std::mem::replace(&mut self.wire, Box::new(tokio::io::empty()));
-        let shaking = TlsAcceptor::from(config).accept(plain);
-        let secured = tokio::time::timeout(self.room.limits.handshake, shaking)
-            .await
-            .map_err(|_| io::Error::other("the encryption did not start in time"))??;
+        let plain = self.take_wire();
+        let secured = in_time(
+            self.room.limits.handshake,
+            TlsAcceptor::from(config).accept(plain),
+        )
+        .await?;
         self.wire = Box::new(secured);
         Ok(())
     }
+
+    pub(super) async fn ask_for_encryption(&mut self, trust: Trust) -> io::Result<()> {
+        let Side::Outward { server_name } = &self.side else {
+            return Err(io::Error::other("this side encrypts the connection"));
+        };
+        let name = ServerName::try_from(server_name.clone()).map_err(io::Error::other)?;
+        let config = self.room.encryption(trust).map_err(io::Error::other)?;
+        let plain = self.take_wire();
+        let secured = in_time(
+            self.room.limits.handshake,
+            TlsConnector::from(config).connect(name, plain),
+        )
+        .await?;
+        self.wire = Box::new(secured);
+        Ok(())
+    }
+
+    fn take_wire(&mut self) -> Box<dyn Wire> {
+        std::mem::replace(&mut self.wire, Box::new(tokio::io::empty()))
+    }
 }
+
+async fn in_time<T>(
+    longest: Duration,
+    shaking: impl Future<Output = io::Result<T>>,
+) -> io::Result<T> {
+    tokio::time::timeout(longest, shaking)
+        .await
+        .map_err(|_| io::Error::other("the encryption did not start in time"))?
+}
+
+#[cfg(target_os = "linux")]
+fn keep_little_in_the_kernel(stream: &TcpStream) {
+    let _unchanged = socket2::SockRef::from(stream).set_tcp_notsent_lowat(UNSENT_BYTES);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn keep_little_in_the_kernel(_stream: &TcpStream) {}
 
 async fn reserve(
     in_bytes: &Arc<Semaphore>,

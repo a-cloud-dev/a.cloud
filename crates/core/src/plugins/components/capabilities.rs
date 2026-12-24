@@ -1,3 +1,4 @@
+use super::outgoing::{ANYWHERE, LOOKUPS, SOMEWHERE};
 use super::ports::PORT_CAPABILITIES;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
@@ -20,7 +21,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 30] = [
+pub(super) const CAPABILITIES: [Capability; 33] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -41,6 +42,39 @@ pub(super) const CAPABILITIES: [Capability; 30] = [
         (
             "Verbindungen von außen auf Port {port} annehmen, auch unverschlüsselt",
             "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen, und andere auf dem Weg können mitlesen",
+        ),
+    ),
+    declared(
+        ANYWHERE,
+        (
+            "Connect to any server on the internet on port {port}",
+            "It chooses the servers itself. Your own network stays out of its reach",
+        ),
+        (
+            "Mit jedem Server im Internet auf Port {port} verbinden",
+            "Die App wählt die Server selbst. Dein eigenes Netz bleibt für sie unerreichbar",
+        ),
+    ),
+    declared(
+        SOMEWHERE,
+        (
+            "Connect to {host} on port {port}",
+            "Only there, and never to anything in your own network",
+        ),
+        (
+            "Mit {host} auf Port {port} verbinden",
+            "Nur dorthin und nie zu etwas in deinem eigenen Netz",
+        ),
+    ),
+    declared(
+        LOOKUPS,
+        (
+            "Look up names on the internet",
+            "For example to find the server of an address. The names it asks for can be seen by others",
+        ),
+        (
+            "Namen im Internet nachschlagen",
+            "Zum Beispiel um den Server einer Adresse zu finden. Welche Namen sie nachschlägt, können andere sehen",
         ),
     ),
     declared(

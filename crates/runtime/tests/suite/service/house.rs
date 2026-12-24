@@ -1,6 +1,6 @@
 use std::{
-    collections::HashSet,
-    net::IpAddr,
+    collections::{HashMap, HashSet},
+    net::{IpAddr, SocketAddr},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -32,6 +32,8 @@ pub struct TestHost {
     pub is_closed_house: AtomicBool,
     pub sign_ins: Semaphore,
     pub asked: Mutex<Vec<String>>,
+    pub routes: Mutex<HashMap<String, Vec<SocketAddr>>>,
+    trusted: Arc<ClientConfig>,
 }
 
 #[async_trait]
@@ -71,6 +73,10 @@ impl ServiceHost for TestHost {
         let is_gone = |guest: &&Guest| {
             is_closed
                 || guest
+                    .target
+                    .as_ref()
+                    .is_some_and(|target| !self.leads_to(&target.host))
+                || guest
                     .person
                     .as_ref()
                     .is_some_and(|p| gone.contains(&p.proof))
@@ -81,10 +87,53 @@ impl ServiceHost for TestHost {
             .map(|g| g.connection)
             .collect())
     }
+
+    async fn route(&self, target: &Target) -> std::result::Result<Route, Failure> {
+        assert_ne!(target.host, "lost.test", "the route is lost");
+        let routes = self.routes.lock().unwrap();
+        let addresses = routes.get(&target.host).ok_or(Failure::Denied)?;
+        Ok(Route {
+            addresses: addresses.clone(),
+            server_name: target.host.clone(),
+        })
+    }
+
+    fn trusted(&self) -> std::result::Result<Arc<ClientConfig>, String> {
+        Ok(self.trusted.clone())
+    }
+
+    async fn look_up(
+        &self,
+        _: LookupKind,
+        name: &str,
+    ) -> std::result::Result<Option<Finding>, Failure> {
+        match name {
+            "example.test" => Ok(Some(Finding {
+                records: Records::Names(vec!["192.0.2.7".to_owned()]),
+                ttl: 60,
+                is_authentic: false,
+            })),
+            "slow.test" => std::future::pending().await,
+            "lost.test" => panic!("the lookup is lost"),
+            "broken.test" => Err(Failure::Unavailable("no server answers".to_owned())),
+            _ => Ok(None),
+        }
+    }
+}
+
+impl TestHost {
+    fn leads_to(&self, host: &str) -> bool {
+        self.routes.lock().unwrap().contains_key(host)
+    }
+
+    pub fn leads(&self, host: &str, addresses: &[SocketAddr]) {
+        let mut routes = self.routes.lock().unwrap();
+        routes.insert(host.to_owned(), addresses.to_vec());
+    }
 }
 
 pub struct TestCertificate {
-    server: Arc<ServerConfig>,
+    pub server: Arc<ServerConfig>,
     pub client: Arc<ClientConfig>,
 }
 
@@ -167,6 +216,8 @@ impl House {
             is_closed_house: AtomicBool::new(false),
             sign_ins: Semaphore::new(100),
             asked: Mutex::default(),
+            routes: Mutex::default(),
+            trusted: certificate.client.clone(),
         });
         let spec = spec(limits, &host, &certificate);
         let service = world

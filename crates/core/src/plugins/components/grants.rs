@@ -9,6 +9,7 @@ use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
+use super::outgoing::SOMEWHERE;
 use super::ports::{require_free_port, taken_back_with};
 use super::refusals::{ComponentRefusal, decide};
 
@@ -49,10 +50,15 @@ pub fn capability_sentence(
             "This server has no description for it",
         ),
     };
+    let whole = resource.unwrap_or_default();
+    let (host, port) = match whole.rsplit_once(':') {
+        Some(parts) if capability == SOMEWHERE => parts,
+        _ => (whole, whole),
+    };
     CapabilitySentence {
         title: title
-            .replace("{host}", resource.unwrap_or_default())
-            .replace("{port}", resource.unwrap_or_default())
+            .replace("{host}", host)
+            .replace("{port}", port)
             .replace("{name}", capability),
         hint: hint.to_owned(),
     }

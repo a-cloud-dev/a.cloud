@@ -22,6 +22,7 @@ mod parts;
 mod parts_changes;
 mod parts_crowded;
 mod parts_news;
+mod parts_outgoing;
 mod platform;
 mod plugin_calls;
 mod plugin_mail;

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use acloud_api::{
     StoreAppState, StoreCardView, StorePageView, StorePermission, StorePermissionView,
@@ -11,6 +11,7 @@ use acloud_plugins::served::SERVE_CAPABILITY;
 use acloud_plugins::{PluginManifest, PortEncryption, PortSection};
 
 use super::catalog::{App, Catalog};
+use super::outgoing;
 
 pub(crate) struct Filter {
     pub(crate) section: StoreSection,
@@ -93,6 +94,10 @@ pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
     );
     all.extend(signing);
     all.extend(served);
+    all.extend(outgoing::permissions(
+        &manifest.connects,
+        manifest.lookups.as_ref(),
+    ));
     all
 }
 
@@ -101,16 +106,9 @@ pub(crate) fn explain(
     manifest: &PluginManifest,
     language: &str,
 ) {
-    for view in views
-        .iter_mut()
-        .filter(|view| view.permission.capability == "signing")
-    {
-        let name = view.permission.resource.as_deref().unwrap_or_default();
-        let why = manifest.signing.get(name).and_then(|section| {
-            let said = section.why.get(language);
-            said.or_else(|| section.why.get("en"))
-        });
-        if let Some(why) = why {
+    for view in views {
+        let why = reason(manifest, &view.permission);
+        if let Some(why) = why.and_then(|said| said.get(language).or_else(|| said.get("en"))) {
             let says = if language == "de" {
                 "Die App schreibt"
             } else {
@@ -119,6 +117,17 @@ pub(crate) fn explain(
             view.hint = format!("{}. {says}: {why}", view.hint);
         }
     }
+}
+
+fn reason<'a>(
+    manifest: &'a PluginManifest,
+    permission: &StorePermission,
+) -> Option<&'a BTreeMap<String, String>> {
+    if permission.capability == "signing" {
+        let name = permission.resource.as_deref().unwrap_or_default();
+        return manifest.signing.get(name).map(|section| &section.why);
+    }
+    outgoing::reason(&manifest.connects, manifest.lookups.as_ref(), permission)
 }
 
 fn permissions_of(
@@ -171,7 +180,12 @@ pub(crate) fn app_permissions(app: &App) -> Vec<StorePermission> {
     let found = match (&app.offered, app.manifest()) {
         (Some(offered), _) => {
             let entry = &offered.entry;
-            permissions_of(&entry.scopes, &entry.http_hosts, &entry.ports)
+            let mut all = permissions_of(&entry.scopes, &entry.http_hosts, &entry.ports);
+            all.extend(outgoing::permissions(
+                &entry.connects,
+                entry.lookups.as_ref(),
+            ));
+            all
         }
         (None, Some(manifest)) => declared(&manifest),
         (None, None) => BTreeSet::new(),

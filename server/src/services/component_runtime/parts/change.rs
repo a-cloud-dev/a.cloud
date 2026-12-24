@@ -264,6 +264,7 @@ impl Engine {
             zones: self.parts.zones.clone(),
             fixed_zone: self.parts.fixed_zone.clone(),
             app: self.parts.app.get().cloned(),
+            outward: self.parts.outward.get().cloned(),
             plugin: next.plugin.clone(),
             digest: digest(&next.ports).to_owned(),
         })

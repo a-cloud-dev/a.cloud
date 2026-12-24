@@ -33,6 +33,62 @@ interface connections {
         person: option<string>,
     }
 
+    enum trust {
+        any,
+        verified,
+    }
+
+    variant failure {
+        denied,
+        invalid,
+        missing,
+        limit,
+        unavailable(string),
+    }
+
+    record opening {
+        connection: u64,
+        peer: result<string, failure>,
+    }
+
+    enum lookup-kind {
+        addresses,
+        mx,
+        txt,
+        ptr,
+        tlsa,
+    }
+
+    record exchange {
+        preference: u16,
+        host: string,
+    }
+
+    record key-record {
+        usage: u8,
+        selector: u8,
+        matching: u8,
+        data: list<u8>,
+    }
+
+    variant records {
+        names(list<string>),
+        exchanges(list<exchange>),
+        no-exchange,
+        keys(list<key-record>),
+    }
+
+    record finding {
+        records: records,
+        ttl: u32,
+        is-authentic: bool,
+    }
+
+    record findings {
+        lookup: u64,
+        answer: result<option<finding>, failure>,
+    }
+
     variant event {
         arrived(arrival),
         received(chunk),
@@ -44,12 +100,17 @@ interface connections {
         answered(outcome),
         signed-in(entry),
         stopping(u64),
+        opened(opening),
+        found(findings),
     }
 
     wait: func(milliseconds: option<u32>) -> list<event>;
     receive: func(connection: u64);
     send: func(connection: u64, bytes: list<u8>);
     secure: func(connection: u64, last: list<u8>);
+    connect: func(name: string, host: string, port: u16, encrypted: option<trust>) -> u64;
+    encrypt: func(connection: u64, trust: trust);
+    look-up: func(kind: lookup-kind, name: string) -> u64;
     close: func(connection: u64);
     listen: func(connection: u64, name: string) -> bool;
     identified: func(connection: u64);

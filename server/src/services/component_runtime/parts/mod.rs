@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use acloud_core::Cloud;
 use acloud_core::access::ZoneSnapshot;
 use acloud_core::plugins::{AllowedPort, DEFAULT_COMPONENT_SCOPE};
+use acloud_platform::Outward;
 use acloud_runtime::{Error, PluginId, Service, ServiceLimits};
 use arc_swap::ArcSwap;
 use futures_util::future::join_all;
@@ -49,6 +50,7 @@ struct Entry {
 
 pub(super) struct Parts {
     app: OnceLock<Application>,
+    outward: OnceLock<Arc<Outward>>,
     settings: PortsConfig,
     own_ports: [u16; 6],
     fixed_zone: Option<String>,
@@ -74,6 +76,7 @@ impl Parts {
         Ok(Self {
             certificate: Arc::new(Certificate::new(&settings)),
             app: OnceLock::new(),
+            outward: OnceLock::new(),
             settings,
             own_ports: own_ports(),
             fixed_zone: laravel::config()
@@ -93,10 +96,11 @@ impl Parts {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn keep(&self, engine: &Arc<Engine>, app: &Application) {
+    pub(super) fn keep(&self, engine: &Arc<Engine>, app: &Application, outward: Arc<Outward>) {
         let mut keeper = self.keeper.lock().unwrap_or_else(PoisonError::into_inner);
         if keeper.is_none() {
             self.app.get_or_init(|| app.clone());
+            self.outward.get_or_init(|| outward);
             let following = follow(Arc::downgrade(engine), self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
             *keeper = Some(tokio::spawn(async {

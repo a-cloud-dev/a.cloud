@@ -1,5 +1,7 @@
 use wasmtime::component::{ComponentType, Lift, Lower};
 
+use super::outward::{Failure, Finding};
+
 #[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
 #[component(record)]
 pub(crate) struct Arrival {
@@ -45,6 +47,20 @@ pub(crate) struct Entry {
 }
 
 #[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
+#[component(record)]
+pub(crate) struct Opening {
+    pub(crate) connection: u64,
+    pub(crate) peer: Result<String, Failure>,
+}
+
+#[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
+#[component(record)]
+pub(crate) struct Findings {
+    pub(crate) lookup: u64,
+    pub(crate) answer: Result<Option<Finding>, Failure>,
+}
+
+#[derive(ComponentType, Lift, Lower, Clone, Debug, PartialEq, Eq)]
 #[component(variant)]
 pub(crate) enum Event {
     #[component(name = "arrived")]
@@ -67,6 +83,10 @@ pub(crate) enum Event {
     SignedIn(Entry),
     #[component(name = "stopping")]
     Stopping(u64),
+    #[component(name = "opened")]
+    Opened(Opening),
+    #[component(name = "found")]
+    Found(Findings),
 }
 
 impl Event {

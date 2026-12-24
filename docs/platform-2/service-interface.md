@@ -1,6 +1,6 @@
 # A new field without a change to the core
 
-Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). The SDK has it since 0.87.0. Not built yet: other numbers for the limits, looking up DNS records and connections to other servers.
+Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). The SDK has it since 0.87.0. Connections to other servers and lookups of names exist too (below). Not built yet: other numbers for the limits, work without a visitor.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
@@ -175,6 +175,27 @@ mod notes {
 - `take(code).by(&person).await` runs the step for this person, and `me()` answers. The server asks before **every** such step whether the app password, the person and their access to the plugin are still valid. If it cannot ask, the answer is no.
 - When one of them is withdrawn, the server closes the connection by itself, also a quiet one, on every node. A handle is worthless after its connection is closed.
 - What remains: one part holds the connections of many people, and the password typed into a connection passes through the plugin. One made for the app opens nothing else, but a person can still type in another one by mistake, and the plugin sees it before the server refuses it. A mistake in the plugin can use the handle of another connection of the same plugin. The server cannot see that; each handle still reaches only what its person may do.
+
+### Connections to other servers and names (**exists**)
+
+A permanent part opens connections as well, for example to deliver letters. The part never resolves a name and never holds a socket.
+
+```toml
+[connects.delivery]
+ports = [25]
+hosts = "any"
+why = { en = "Delivers letters", de = "Stellt Briefe zu" }
+
+[lookups]
+why = { en = "Finds the server of a recipient", de = "Findet den Server eines Empfängers" }
+```
+
+- **Rights.** One per port for "any server" and one per port and pattern for named hosts, off until the administrator allows them: "Connect to any server on the internet on port 25". Asking for more asks again. Looking up names is a right of its own, because a name can carry data out. The rights are asked for at each connection and lookup, nothing is remembered. A withdrawn right, switching off and removal close open connections on every node.
+- **Addresses.** The server looks the name up once, drops every address that is not public (own network, this machine, link-local, metadata, also written as IPv6) and connects to one of the rest. There is no second lookup in between that could answer differently. Refused before any lookup: addresses instead of names, names without a dot, `.local`, `.internal`, `.localhost`, `.home.arpa`, `.onion` and names that are not ASCII. Addresses of the own network are left out of the answers of a lookup; `127.0.0.x` is shown, because block lists answer with it, and is still never connected to.
+- **Encryption.** The server does it, from the start or later on the same connection. `Any` takes every certificate, `Verified` only a valid one for the name that was connected to. A failed switch ends the connection.
+- **Answers.** "No such record" is an answer, "nobody could say" is an error to try again. Each answer says how long it holds. Servers for letters come by preference, equal ones in a new order each time, and a domain that takes no letters says so.
+- **Limits per plugin and node.** 100 connections, 10 to one address, 30 s to connect, 10 minutes of silence; 100 lookups at once, 10 s each. The connections count within the 8,000 of all plugins.
+- **Missing.** Answers are not checked for DNSSEC, `is_authentic` is always false, so DANE is not possible yet: it also needs a trust in a given key. For MTA-STS the plugin reads the policy itself over 443 with `Verified`, because `[fetch]` knows only fixed hosts. A relay in the own network, entered by the administrator, belongs to `[servers]` and is not built.
 
 ### Update, switching off, several nodes
 

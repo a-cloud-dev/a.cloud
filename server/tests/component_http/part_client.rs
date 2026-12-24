@@ -81,6 +81,7 @@ pub struct Site {
     pub shelf: Shelf,
     pub port: u16,
     pub encryption: &'static str,
+    more: &'static str,
     files: TempDir,
 }
 
@@ -106,7 +107,15 @@ impl Site {
         Self::hosted(encryption, true).await
     }
 
+    pub async fn reaching(more: &'static str) -> Self {
+        Self::built("none", true, more).await
+    }
+
     pub async fn hosted(encryption: &'static str, has_certificate: bool) -> Self {
+        Self::built(encryption, has_certificate, "").await
+    }
+
+    async fn built(encryption: &'static str, has_certificate: bool, more: &'static str) -> Self {
         let files = TempDir::new().expect("folder");
         let paths = certified(&files);
         let mut envs = vec![("PLUGIN_PORTS_HOST", FIRST)];
@@ -119,6 +128,7 @@ impl Site {
             shelf: Shelf::open().await,
             port: free_port(),
             encryption,
+            more,
             files,
         };
         site.shelf
@@ -133,7 +143,7 @@ impl Site {
         let mut made = release(SCANNER, version, fixture);
         made.scopes =
             r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#;
-        made.sections = section(self.port, self.encryption);
+        made.sections = format!("{}{}", section(self.port, self.encryption), self.more).leak();
         made.assets
             .push(("migrations/0001_notes.sql", SCHEMA.to_vec()));
         made

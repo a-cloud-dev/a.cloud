@@ -1,3 +1,5 @@
+mod outward;
+
 use std::collections::HashMap;
 
 #[cfg(not(feature = "scanner"))]
@@ -113,7 +115,11 @@ fn say(connection: u64, text: &str) {
 }
 
 fn handle(event: Event, talks: &mut HashMap<u64, Talk>, steps: &mut HashMap<u64, u64>) {
+    let Some(event) = outward::heard(event) else {
+        return;
+    };
     match event {
+        Event::Opened(_) | Event::Found(_) => {}
         Event::Arrived(new) => {
             talks.insert(new.connection, Talk::default());
             say(
@@ -276,6 +282,7 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
             say(connection, "staying");
         }
         "bye" => server::close(connection),
+        _ if outward::obeyed(connection, word, rest) => {}
         _ => say(connection, "what?"),
     }
 }

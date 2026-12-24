@@ -3,6 +3,7 @@ use std::{future::Future, sync::Arc};
 use acloud_core::Cloud;
 use acloud_core::capabilities::ChatServer;
 use acloud_core::health::Check;
+use acloud_platform::Outward;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
@@ -104,7 +105,8 @@ impl ComponentRuntime {
 
     pub(crate) async fn keep_parts(&self, app: &Application) {
         if let State::Running(engine) = &*self.0.lock().await {
-            engine.parts.keep(engine, app);
+            let outward = app.resolve::<Outward>().await;
+            engine.parts.keep(engine, app, outward.into());
         }
     }
 

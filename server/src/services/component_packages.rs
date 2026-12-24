@@ -37,6 +37,7 @@ pub(crate) async fn interfaces(
     require_listed_platform_imports(&shape, manifest)?;
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
+    require_part(&shape, manifest)?;
     require_described(&shape, manifest)?;
     require_serve_export(&shape, manifest)?;
     Ok(declared(&shape, manifest))
@@ -87,6 +88,18 @@ fn require_tools_export(
     Err(refused(
         "acloud:platform/assistant-tools",
         "the manifest lists tools and the component does not export them",
+    ))
+}
+
+fn require_part(shape: &ComponentShape, manifest: &PluginManifest) -> Result<(), StagingError> {
+    let mut found = shape.exports.iter().chain(&shape.imports);
+    let is_permanent = found.any(|one| one.kind == InterfaceKind::Service);
+    if is_permanent || (manifest.connects.is_empty() && manifest.lookups.is_none()) {
+        return Ok(());
+    }
+    Err(refused(
+        "acloud:service/part",
+        "the manifest lists [connects] or [lookups] and the component has no permanent part",
     ))
 }
 

@@ -6,12 +6,13 @@ use std::time::Duration;
 
 use acloud_core::access::{TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust};
 use acloud_core::identity::{NewAuditEvent, Outcome};
-use acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
+use acloud_core::plugins::{AllowedOutgoing, DEFAULT_COMPONENT_SCOPE};
 use acloud_core::users::User;
 use acloud_core::{Cloud, Error};
+use acloud_platform::{ClientConfig, Outward};
 use acloud_runtime::{
-    Budget, Call, Caller, Guest, Identity, Person, PluginId, STEPS, Scope, ServiceHost, TenantId,
-    Val, Zone,
+    Budget, Call, Caller, Failure, Finding, Guest, Identity, LookupKind, Person, PluginId, Route,
+    STEPS, Scope, ServiceHost, Target, TenantId, Val, Zone,
 };
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
@@ -32,6 +33,7 @@ const ENDING: &str = "this part is ending";
 pub(super) struct PartHost {
     pub(super) engine: Weak<Engine>,
     pub(super) app: Option<Application>,
+    pub(super) outward: Option<Arc<Outward>>,
     pub(super) cloud: Cloud,
     pub(super) zones: Arc<ArcSwap<ZoneSnapshot>>,
     pub(super) fixed_zone: Option<String>,
@@ -45,6 +47,11 @@ fn is_malformed(name: &str, password: &str) -> bool {
         || name.len() > LONGEST_NAME
         || password.len() > LONGEST_PASSWORD
         || name.chars().any(char::is_control)
+}
+
+fn unknown(error: Error) -> Failure {
+    tracing::error!(%error, "the rights of an app to connect cannot be read");
+    Failure::Unavailable("the server cannot check this right now".to_owned())
 }
 
 fn bytes(value: &Val) -> Option<Vec<u8>> {
@@ -107,6 +114,18 @@ impl PartHost {
             identity,
             read_only: false,
         }
+    }
+
+    async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
+        let plugins = &self.cloud.plugins;
+        plugins
+            .allowed_outgoing(DEFAULT_COMPONENT_SCOPE, &self.plugin)
+            .await
+    }
+
+    fn outward(&self) -> Result<&Outward, Failure> {
+        let outward = self.outward.as_deref();
+        outward.ok_or_else(|| Failure::Unavailable(ENDING.to_owned()))
     }
 
     async fn run(
@@ -230,7 +249,15 @@ impl ServiceHost for PartHost {
             let found = tokens.withdrawn_app_tokens(&proofs).await;
             found.map_err(|error| error.to_string())?
         };
+        let outgoing = if guests.iter().any(|guest| guest.target.is_some()) {
+            self.outgoing().await.map_err(|error| error.to_string())?
+        } else {
+            AllowedOutgoing::default()
+        };
         let is_unwelcome = |guest: &&Guest| {
+            if let Some(target) = &guest.target {
+                return !outgoing.may_connect(&target.name, &target.host, target.port);
+            }
             let person = guest.person.as_ref();
             person.is_some_and(|person| withdrawn.contains(&person.proof))
                 || !self.is_reachable_from(&zones, guest.address)
@@ -240,5 +267,24 @@ impl ServiceHost for PartHost {
             .filter(is_unwelcome)
             .map(|guest| guest.connection)
             .collect())
+    }
+
+    async fn route(&self, target: &Target) -> Result<Route, Failure> {
+        let allowed = self.outgoing().await.map_err(unknown)?;
+        if !allowed.may_connect(&target.name, &target.host, target.port) {
+            return Err(Failure::Denied);
+        }
+        self.outward()?.route(&target.host, target.port).await
+    }
+
+    fn trusted(&self) -> Result<Arc<ClientConfig>, String> {
+        self.outward.as_ref().ok_or(ENDING)?.trusted()
+    }
+
+    async fn look_up(&self, kind: LookupKind, name: &str) -> Result<Option<Finding>, Failure> {
+        if !self.outgoing().await.map_err(unknown)?.may_look_up() {
+            return Err(Failure::Denied);
+        }
+        self.outward()?.look_up(kind, name).await
     }
 }

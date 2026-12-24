@@ -2234,6 +2234,45 @@ route = "/store/apps/{id}"
 control = "Install dialog with the permissions of the app"
 
 [[feature]]
+id = "plugins.outgoing"
+area = "plugins"
+title = "An app that connects to servers on the internet or looks up names says where to and why, the administrator allows each port and the lookups on their own, the network of the server is never reached, and a withdrawn permission ends open connections"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/parts_outgoing.rs::an_app_finds_a_server_and_talks_to_it",
+  "server/tests/component_http/parts_outgoing.rs::an_app_reaches_only_the_port_the_name_and_the_servers_it_was_allowed",
+  "server/tests/component_http/parts_outgoing.rs::a_withdrawn_right_ends_what_is_open_on_every_node_and_opens_nothing_more",
+  "server/tests/component_http/parts_outgoing.rs::looking_up_names_is_a_right_of_its_own",
+  "server/tests/component_http/parts_outgoing.rs::an_app_asks_in_plain_words_and_again_when_it_wants_more",
+  "server/tests/component_http/parts_outgoing.rs::only_a_permanent_part_connects",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_connects_talks_and_hangs_up",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_hears_that_the_other_side_is_gone",
+  "crates/runtime/tests/suite/service/outward.rs::a_connection_switches_to_encryption_and_drops_what_came_before",
+  "crates/runtime/tests/suite/service/outward.rs::a_certificate_for_another_name_is_taken_only_when_any_will_do",
+  "crates/runtime/tests/suite/service/outward.rs::a_switch_that_fails_ends_the_connection",
+  "crates/runtime/tests/suite/service/outward.rs::what_is_not_allowed_is_never_reached",
+  "crates/runtime/tests/suite/service/outward.rs::the_next_address_is_tried_when_the_first_refuses",
+  "crates/runtime/tests/suite/service/outward.rs::a_withdrawn_right_closes_what_is_open",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_reaches_only_so_many_servers_at_once",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_opens_no_more_than_its_whole_share",
+  "crates/runtime/tests/suite/service/outward.rs::a_server_that_stays_silent_is_given_up",
+  "crates/runtime/tests/suite/service/outward.rs::a_lookup_tells_nothing_there_from_not_known",
+  "crates/runtime/tests/suite/service/outward.rs::a_route_the_server_loses_is_answered_too",
+  "crates/platform/tests/suite/outward.rs::servers_for_mail_come_by_preference_and_equal_ones_in_any_order",
+  "crates/platform/tests/suite/outward.rs::a_domain_that_takes_no_mail_says_so",
+  "crates/platform/tests/suite/outward.rs::nothing_there_is_not_the_same_as_no_answer",
+  "crates/platform/tests/suite/outward.rs::texts_keys_and_names_of_addresses_are_read",
+  "crates/platform/tests/suite/outward.rs::addresses_of_the_inside_are_never_shown_or_reached",
+  "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
+  "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
+  "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",
+]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Install dialog with the permissions of the app"
+
+[[feature]]
 id = "plugins.store-turned-off"
 area = "plugins"
 title = "What an administrator turned off for an app (a permission, a connection, an event) stays off through updates, is shown on its page and can be allowed again"

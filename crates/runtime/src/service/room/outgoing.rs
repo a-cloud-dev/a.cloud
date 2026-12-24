@@ -1,5 +1,5 @@
 use super::Room;
-use crate::service::event::Event;
+use crate::service::{Trust, event::Event};
 
 const ORDER_BYTES: usize = 64;
 
@@ -7,6 +7,7 @@ pub(crate) enum Order {
     Receive,
     Send(Vec<u8>),
     Secure(Vec<u8>),
+    Encrypt(Trust),
     Close,
 }
 
@@ -25,6 +26,12 @@ impl Room {
         let begins = self.state().begin_switch(line);
         if begins && self.admit(line, last.len()) {
             self.order(line, Order::Secure(last));
+        }
+    }
+
+    pub(crate) fn encrypt(&self, line: u64, trust: Trust) {
+        if self.state().begin_switch(line) {
+            self.order(line, Order::Encrypt(trust));
         }
     }
 

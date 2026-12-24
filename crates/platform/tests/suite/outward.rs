@@ -1,0 +1,181 @@
+use std::collections::BTreeSet;
+use std::net::{IpAddr, SocketAddr};
+
+use acloud_platform::Outward;
+use acloud_platform::testing::rdata::tlsa::{CertUsage, Matching, Selector};
+use acloud_platform::testing::rdata::{A, AAAA, MX, PTR, TLSA, TXT};
+use acloud_platform::testing::{Name, RData, RecordType, TTL, resolver_of};
+use acloud_runtime::{Failure, Finding, LookupKind, Records};
+
+fn name(text: &str) -> Name {
+    Name::from_ascii(text).unwrap()
+}
+
+fn exchange(preference: u16, host: &str) -> RData {
+    RData::MX(MX::new(preference, name(host)))
+}
+
+fn a(text: &str) -> RData {
+    RData::A(A(text.parse().unwrap()))
+}
+
+fn aaaa(text: &str) -> RData {
+    RData::AAAA(AAAA(text.parse().unwrap()))
+}
+
+fn zone(asked: &str, kind: RecordType) -> Vec<RData> {
+    match (asked, kind) {
+        ("mail.test.", RecordType::MX) => vec![
+            exchange(20, "Later.Mail.Test."),
+            exchange(10, "one.mail.test."),
+            exchange(10, "two.mail.test."),
+        ],
+        ("odd.test.", RecordType::MX) => vec![exchange(0, "."), exchange(5, "mx.odd.test.")],
+        ("silent.test.", RecordType::MX) => vec![exchange(0, ".")],
+        ("mail.test.", RecordType::TXT) => {
+            let parts: [&[u8]; 2] = [b"v=spf1 ", b"-all"];
+            vec![RData::TXT(TXT::try_new(parts.into_iter()).expect("a text"))]
+        }
+        ("_25._tcp.mail.test.", RecordType::TLSA) => vec![RData::TLSA(TLSA::new(
+            CertUsage::DaneEe,
+            Selector::Spki,
+            Matching::Sha256,
+            vec![7; 32],
+        ))],
+        ("8.8.8.8.in-addr.arpa.", RecordType::PTR) => vec![RData::PTR(PTR(name("dns.test.")))],
+        ("mail.test.", RecordType::A) => vec![a("1.1.1.1"), a("10.0.0.5")],
+        ("mail.test.", RecordType::AAAA) => vec![aaaa("2606:4700::1111"), aaaa("::ffff:10.0.0.6")],
+        ("inside.test.", RecordType::A) => vec![a("10.0.0.5"), a("169.254.169.254")],
+        ("inside.test.", RecordType::AAAA) => vec![aaaa("::1"), aaaa("fd00:ec2::254")],
+        ("listed.test.", RecordType::A) => vec![a("127.0.0.2")],
+        ("half.test.", RecordType::A) => vec![a("1.1.1.1")],
+        _ => Vec::new(),
+    }
+}
+
+fn answers(asked: &str, kind: RecordType) -> Option<Vec<RData>> {
+    match (asked, kind) {
+        ("broken.test.", _) | ("torn.test.", RecordType::AAAA) => None,
+        _ => Some(zone(asked, kind)),
+    }
+}
+
+async fn outward() -> Outward {
+    Outward::new(resolver_of(answers).await, acloud_core::net::is_public)
+}
+
+async fn found(kind: LookupKind, asked: &str) -> Finding {
+    let answer = outward().await.look_up(kind, asked).await;
+    answer.unwrap().unwrap()
+}
+
+fn hosts(records: &Records) -> Vec<&str> {
+    let Records::Exchanges(found) = records else {
+        panic!("{records:?}");
+    };
+    found.iter().map(|one| one.host.as_str()).collect()
+}
+
+#[tokio::test]
+async fn servers_for_mail_come_by_preference_and_equal_ones_in_any_order() {
+    let outward = outward().await;
+    let mut first = BTreeSet::new();
+    for _ in 0..64 {
+        let answer = outward.look_up(LookupKind::Mx, "MAIL.test").await;
+        let answer = answer.unwrap().unwrap();
+        assert!((1..=TTL).contains(&answer.ttl));
+        assert!(!answer.is_authentic);
+        let order = hosts(&answer.records);
+        assert_eq!(order[2], "later.mail.test");
+        first.insert(order[0].to_owned());
+    }
+    assert_eq!(first.len(), 2);
+}
+
+#[tokio::test]
+async fn a_domain_that_takes_no_mail_says_so() {
+    let answer = found(LookupKind::Mx, "silent.test").await;
+    assert_eq!(answer.records, Records::NoExchange);
+    let odd = found(LookupKind::Mx, "odd.test").await;
+    assert_eq!(hosts(&odd.records), ["mx.odd.test"]);
+}
+
+#[tokio::test]
+async fn nothing_there_is_not_the_same_as_no_answer() {
+    let outward = outward().await;
+    let kinds = [LookupKind::Mx, LookupKind::Txt, LookupKind::Addresses];
+    for kind in kinds {
+        assert_eq!(outward.look_up(kind, "nothing.test").await, Ok(None));
+        let broken = outward.look_up(kind, "broken.test").await;
+        assert!(matches!(broken, Err(Failure::Unavailable(_))), "{broken:?}");
+    }
+    let half = outward.look_up(LookupKind::Addresses, "torn.test").await;
+    assert!(matches!(half, Err(Failure::Unavailable(_))), "{half:?}");
+}
+
+#[tokio::test]
+async fn texts_keys_and_names_of_addresses_are_read() {
+    let text = found(LookupKind::Txt, "mail.test").await;
+    assert_eq!(text.records, Records::Names(vec!["v=spf1 -all".to_owned()]));
+    let name = found(LookupKind::Ptr, "8.8.8.8").await;
+    assert_eq!(name.records, Records::Names(vec!["dns.test".to_owned()]));
+    let Records::Keys(keys) = found(LookupKind::Tlsa, "_25._tcp.mail.test").await.records else {
+        panic!("no keys");
+    };
+    let key = &keys[0];
+    assert_eq!((key.usage, key.selector, key.matching), (3, 1, 1));
+    assert_eq!(key.data, [7; 32]);
+}
+
+#[tokio::test]
+async fn addresses_of_the_inside_are_never_shown_or_reached() {
+    let outward = outward().await;
+    let shown = found(LookupKind::Addresses, "mail.test").await;
+    let expected = ["1.1.1.1", "2606:4700::1111"].map(str::to_owned);
+    assert_eq!(shown.records, Records::Names(expected.to_vec()));
+    let hidden = outward.look_up(LookupKind::Addresses, "inside.test").await;
+    assert_eq!(hidden, Ok(None));
+
+    let route = outward.route("Mail.Test.", 25).await.unwrap();
+
+    let expected = ["1.1.1.1:25", "[2606:4700::1111]:25"];
+    let expected = expected.map(|text| text.parse::<SocketAddr>().unwrap());
+    assert_eq!(route.addresses, expected);
+    assert_eq!(route.server_name, "mail.test");
+    let inside = outward.route("inside.test", 25).await;
+    assert!(matches!(inside, Err(Failure::Denied)));
+    let own = outward.look_up(LookupKind::Ptr, "10.0.0.5").await;
+    assert_eq!(own, Err(Failure::Denied));
+    let mapped = outward.look_up(LookupKind::Ptr, "::ffff:10.0.0.5").await;
+    assert_eq!(mapped, Err(Failure::Denied));
+}
+
+#[tokio::test]
+async fn a_block_list_answers_with_an_address_of_this_machine() {
+    let answer = found(LookupKind::Addresses, "listed.test").await;
+    assert_eq!(answer.records, Records::Names(vec!["127.0.0.2".to_owned()]));
+    let reached = outward().await.route("listed.test", 25).await;
+    assert!(matches!(reached, Err(Failure::Denied)));
+}
+
+#[tokio::test]
+async fn a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target() {
+    let outward = outward().await;
+    let outcome = async |host: &str, port| outward.route(host, port).await.err();
+    assert_eq!(outcome("nothing.test", 25).await, Some(Failure::Missing));
+    assert_eq!(outcome("half.test", 0).await, Some(Failure::Invalid));
+    for host in ["127.0.0.1", "[::1]", "db", "db.local", "_x.half.test"] {
+        assert_eq!(outcome(host, 25).await, Some(Failure::Invalid), "{host}");
+    }
+    let broken = outcome("broken.test", 25).await;
+    assert!(matches!(broken, Some(Failure::Unavailable(_))));
+    assert!(outward.route("half.test", 25).await.is_ok());
+}
+
+#[tokio::test]
+async fn the_address_is_judged_by_the_rule_it_was_given() {
+    let own: fn(IpAddr) -> bool = |address| address.is_loopback();
+    let outward = Outward::new(resolver_of(answers).await, own);
+    let route = outward.route("listed.test", 25).await.unwrap();
+    assert_eq!(route.addresses, ["127.0.0.2:25".parse().unwrap()]);
+}

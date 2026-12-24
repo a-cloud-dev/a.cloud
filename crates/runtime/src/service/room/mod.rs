@@ -1,5 +1,6 @@
 mod news;
 mod outgoing;
+mod outward;
 mod people;
 mod steps;
 
@@ -20,7 +21,7 @@ pub(crate) use outgoing::Order;
 pub(crate) use outgoing::cost;
 
 use super::{
-    Person, ServiceHost, ServiceLoad,
+    Person, ServiceHost, ServiceLoad, Target,
     event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
     shared::{Counted, PerNetwork, Place, Shared},
@@ -37,6 +38,8 @@ struct Line {
     place: Place,
     person: Option<Person>,
     stranger: Option<Counted>,
+    target: Option<Arc<Target>>,
+    counted: Option<Counted>,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,
@@ -63,6 +66,8 @@ struct State {
     last: u64,
     busy_since: Option<Instant>,
     sign_ins: usize,
+    lookups: usize,
+    outward_per_network: Arc<PerNetwork>,
     sign_ins_per_network: Arc<PerNetwork>,
     is_leaving: bool,
     refuses_steps: bool,
@@ -125,31 +130,7 @@ impl Room {
         let place = self.shared.place(address)?;
         let most = self.limits.max_unidentified_per_address;
         let stranger = self.shared.strangers.enter(address, most)?;
-        state.last += 1;
-        let line = state.last;
-        let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
-        let cut = CancellationToken::new();
-        state.lines.insert(
-            line,
-            Line {
-                orders: sender,
-                cut: cut.clone(),
-                address: address.to_canonical(),
-                place,
-                person: None,
-                stranger: Some(stranger),
-                is_secure: false,
-                is_signing_in: false,
-                has_arrived: false,
-                is_switching: false,
-                waiting_out: 0,
-                news: 0,
-                has_missed: false,
-                has_unread_sent: false,
-                names: BTreeSet::new(),
-            },
-        );
-        Some(Seat { line, orders, cut })
+        Some(state.take_seat(address, place, Some(stranger)))
     }
 
     pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
@@ -302,7 +283,8 @@ impl Room {
         let mut state = self.state();
         state.is_leaving = true;
         state.refuses_steps = !takes_steps;
-        let mut lines: Vec<u64> = state.lines.keys().copied().collect();
+        let visitors = state.lines.iter().filter(|(_, line)| line.target.is_none());
+        let mut lines: Vec<u64> = visitors.map(|(id, _)| *id).collect();
         lines.sort_unstable();
         lines
     }
@@ -344,6 +326,36 @@ impl Room {
 }
 
 impl State {
+    fn take_seat(&mut self, address: IpAddr, place: Place, stranger: Option<Counted>) -> Seat {
+        self.last += 1;
+        let line = self.last;
+        let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
+        let cut = CancellationToken::new();
+        self.lines.insert(
+            line,
+            Line {
+                orders: sender,
+                cut: cut.clone(),
+                address: address.to_canonical(),
+                place,
+                person: None,
+                stranger,
+                target: None,
+                counted: None,
+                is_secure: false,
+                is_signing_in: false,
+                has_arrived: false,
+                is_switching: false,
+                waiting_out: 0,
+                news: 0,
+                has_missed: false,
+                has_unread_sent: false,
+                names: BTreeSet::new(),
+            },
+        );
+        Seat { line, orders, cut }
+    }
+
     fn begin_switch(&mut self, line: u64) -> bool {
         let Some(found) = self.lines.get_mut(&line) else {
             return false;
@@ -374,6 +386,7 @@ impl State {
                     line.has_unread_sent = false;
                 }
             }
+            Event::Found(_) => self.lookups = self.lookups.saturating_sub(1),
             Event::Answered(_) => self.steps = self.steps.saturating_sub(1),
             _ => {}
         }

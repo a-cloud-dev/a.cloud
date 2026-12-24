@@ -9,6 +9,9 @@ SELECT EXISTS (
                   SELECT 1 FROM jsonb_array_elements(a.manifest_json -> 'ports') p
                   WHERE p ->> 'port' = $4
                     AND (p ->> 'encryption' = 'always') = ($3 = 'inbound'))
+              WHEN $3 IN ('outbound', 'outbound-any', 'lookups') THEN EXISTS (
+                  SELECT 1 FROM plugin_outgoing(a.manifest_json) o
+                  WHERE (o.capability, o.resource) = ($3, $4))
               WHEN $3 = 'serve' THEN
                   a.manifest_json -> 'serves' @> jsonb_build_array(jsonb_build_object('path', $4::text))
               WHEN $3 = 'signing' THEN a.manifest_json -> 'signing' ? $4

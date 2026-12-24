@@ -1,9 +1,12 @@
-import { BadgeCheckIcon, BellIcon, BellRingIcon, BookUserIcon, BotIcon, ClockIcon, CloudIcon, ContactIcon, DatabaseIcon, EthernetPortIcon, FolderIcon, GlobeIcon, KeyRoundIcon, LinkIcon, ListFilterIcon, type LucideIcon, MailIcon, MessageSquareIcon, PaperclipIcon, PenToolIcon, PhoneIcon, RefreshCwIcon, SearchIcon, SendIcon, ServerIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon } from 'lucide-react'
+import { ArrowUpRightIcon, BadgeCheckIcon, BellIcon, BellRingIcon, BookOpenIcon, BookUserIcon, BotIcon, ClockIcon, CloudIcon, ContactIcon, DatabaseIcon, EthernetPortIcon, FolderIcon, GlobeIcon, KeyRoundIcon, LinkIcon, ListFilterIcon, type LucideIcon, MailIcon, MessageSquareIcon, PaperclipIcon, PenToolIcon, PhoneIcon, RefreshCwIcon, SearchIcon, SendIcon, ServerIcon, ShieldQuestionIcon, SlidersHorizontalIcon, UsersIcon } from 'lucide-react'
 
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   http: GlobeIcon,
   inbound: EthernetPortIcon,
   'inbound-plain': EthernetPortIcon,
+  outbound: ArrowUpRightIcon,
+  'outbound-any': ArrowUpRightIcon,
+  lookups: BookOpenIcon,
   serve: ServerIcon,
   'service-identity': BadgeCheckIcon,
   'acloud:platform/identity': UsersIcon,

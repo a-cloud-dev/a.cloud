@@ -11,11 +11,13 @@ use acloud_core::plugins::{
     MAX_COMPONENT_NODES, PluginRegistry, component_interface_offers, is_known_capability,
     port_capability,
 };
+use acloud_plugins::LookupsSection;
 use serde_json::Value;
 
 use crate::http::handlers::admin_component_views as views;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, PendingMigration, RuntimeFailure};
+use crate::services::store::outgoing::permissions;
 
 const KEY_HEX_LENGTH: usize = 64;
 
@@ -288,6 +290,7 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(port.to_string()),
             }),
         )
+        .chain(outgoing(manifest))
         .chain(signing(manifest))
         .chain(served(manifest))
         .collect()
@@ -300,6 +303,21 @@ fn ports(manifest: &Value) -> impl Iterator<Item = (u64, &'static str)> {
         let is_encrypted = one.get("encryption").is_some_and(|kind| kind == "always");
         Some((port, port_capability(is_encrypted)))
     })
+}
+
+fn outgoing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    let connects = manifest.get("connects").cloned();
+    let connects = connects.and_then(|found| serde_json::from_value(found).ok());
+    let lookups = manifest.get("lookups").cloned();
+    let lookups: Option<LookupsSection> =
+        lookups.and_then(|found| serde_json::from_value(found).ok());
+    permissions(&connects.unwrap_or_default(), lookups.as_ref())
+        .into_iter()
+        .map(|asked| ComponentRequestView {
+            supported: is_known_capability(&asked.capability),
+            capability: asked.capability,
+            resource: asked.resource,
+        })
 }
 
 fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {

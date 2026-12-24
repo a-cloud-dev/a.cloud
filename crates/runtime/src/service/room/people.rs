@@ -101,6 +101,7 @@ impl State {
             connection: line,
             address: found.address,
             person: found.person.clone(),
+            target: found.target.clone(),
         })
     }
 
@@ -111,7 +112,12 @@ impl State {
     fn begin_sign_in(&mut self, line: u64, limits: &ServiceLimits) -> Option<(Guest, Counted)> {
         let is_full = self.sign_ins >= limits.max_sign_ins_waiting;
         let found = self.lines.get_mut(&line)?;
-        if is_full || !found.is_secure || found.is_signing_in || found.person.is_some() {
+        if is_full
+            || found.target.is_some()
+            || !found.is_secure
+            || found.is_signing_in
+            || found.person.is_some()
+        {
             return None;
         }
         let most = limits.max_sign_ins_per_address;

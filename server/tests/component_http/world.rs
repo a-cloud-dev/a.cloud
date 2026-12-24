@@ -16,6 +16,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 
 use crate::component_http::fixtures::{self, Fixture};
+use crate::component_http::parts_outgoing::outward;
 use crate::support;
 
 pub const FRONT: &str = "chain-front";
@@ -101,6 +102,7 @@ fn application(url: String, data: &Path, extra: &[(&str, &str)]) -> Application 
         .with_envs(extra.iter().copied())
         .with_services(move |services| {
             services.singleton(move |container| open_cloud(container, url.clone()));
+            services.singleton(async |_| Ok(outward().await));
         })
         .create()
 }

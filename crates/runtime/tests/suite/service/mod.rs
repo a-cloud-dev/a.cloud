@@ -6,6 +6,7 @@ mod guest;
 mod house;
 mod limits;
 mod news;
+mod outward;
 mod people;
 mod update;
 

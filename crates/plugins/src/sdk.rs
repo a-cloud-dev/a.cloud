@@ -135,6 +135,8 @@ pub fn build_signed_registry_index(
             scopes: manifest.capabilities.scopes,
             http_hosts: manifest.capabilities.http,
             ports: manifest.ports.clone(),
+            connects: manifest.connects,
+            lookups: manifest.lookups,
             icon_url: None,
             artwork: artwork::from_files(&manifest.listing, admitted.files())?,
             listing: manifest.listing,
