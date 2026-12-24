@@ -28,6 +28,9 @@ const BIG_BYTES: usize = 32 * 1024 * 1024;
 const PARTIAL_BODY: usize = 2 * 1024;
 const MEMORY_CAP_KB: u64 = 900 * 1024;
 const QUICK: Duration = Duration::from_secs(3);
+const IDLE_LIMIT: Duration = Duration::from_secs(8);
+const LONG_SILENCE: Duration = Duration::from_secs(45);
+const TIME_TO_DRAIN: Duration = Duration::from_secs(40);
 
 fn resident_kb(pid: u32) -> u64 {
     let output = std::process::Command::new("ps")
@@ -152,6 +155,27 @@ async fn stays_responsive(server: &mut Running, authorization: &str, calm: Durat
     }
 }
 
+async fn was_cut_off(mut socket: TcpStream) -> bool {
+    let started = Instant::now();
+    let mut left = 0;
+    let mut buffer = vec![0_u8; 64 * 1024];
+    while let Ok(Ok(taken @ 1..)) =
+        tokio::time::timeout_at((started + TIME_TO_DRAIN).into(), socket.read(&mut buffer)).await
+    {
+        left += taken;
+    }
+    left < BIG_BYTES && started.elapsed() < TIME_TO_DRAIN
+}
+
+async fn still_served(sockets: Vec<TcpStream>) -> usize {
+    let mut endings = tokio::task::JoinSet::new();
+    for socket in sockets {
+        endings.spawn(was_cut_off(socket));
+    }
+    let endings = endings.join_all().await;
+    endings.iter().filter(|was_cut_off| !**was_cut_off).count()
+}
+
 async fn calm_latency(server: &mut Running, authorization: &str) -> Duration {
     probe(server, authorization, "calm")
         .await
@@ -169,7 +193,7 @@ async fn calm_latency(server: &mut Running, authorization: &str) -> Duration {
 async fn stalled_transfers_neither_exhaust_threads_nor_memory_and_end_after_the_idle_timeout() {
     let _ = rlimit::increase_nofile_limit(65_536);
     let mut server = Running::start_with(&[
-        ("SERVER_IDLE_TIMEOUT", "8".to_owned()),
+        ("SERVER_IDLE_TIMEOUT", IDLE_LIMIT.as_secs().to_string()),
         ("DB_MAX_CONNECTIONS", "12".to_owned()),
         ("TRANSFERS_PER_ACCOUNT", "5000".to_owned()),
         ("TRANSFERS_PER_ADDRESS", "5000".to_owned()),
@@ -179,7 +203,7 @@ async fn stalled_transfers_neither_exhaust_threads_nor_memory_and_end_after_the_
     let baseline = resident_kb(server.child.id());
     let calm = calm_latency(&mut server, &authorization).await;
 
-    let mut sockets = open_stalled(server.port, &authorization).await;
+    let sockets = open_stalled(server.port, &authorization).await;
     tokio::time::sleep(Duration::from_secs(2)).await;
 
     let loaded = resident_kb(server.child.id());
@@ -192,18 +216,8 @@ async fn stalled_transfers_neither_exhaust_threads_nor_memory_and_end_after_the_
         baseline / 1024
     );
 
-    let deadline = Instant::now() + Duration::from_secs(40);
-    let mut open = sockets.len();
-    while open > 0 && Instant::now() < deadline {
-        open = 0;
-        for socket in &mut sockets {
-            let mut buffer = vec![0_u8; 64 * 1024];
-            match tokio::time::timeout(Duration::from_millis(20), socket.read(&mut buffer)).await {
-                Ok(Ok(0) | Err(_)) => {}
-                _ => open += 1,
-            }
-        }
-    }
+    tokio::time::sleep(LONG_SILENCE).await;
+    let open = still_served(sockets).await;
     assert_eq!(
         open, 0,
         "{open} stalled connections were still open after the idle timeout"

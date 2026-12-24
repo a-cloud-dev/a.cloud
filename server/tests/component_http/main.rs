@@ -30,6 +30,7 @@ mod store_new_folder;
 mod store_open;
 mod store_refusals;
 mod store_security;
+mod store_slow;
 mod store_switched_off;
 mod store_world;
 mod surface;

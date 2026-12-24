@@ -1,8 +1,8 @@
 import { Head } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import type { StoreCardView, StorePageView } from '@/types/api'
+import type { InstallationView, StoreCardView, StorePageView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppShelf, category, categoryHref, Highlight } from '@/features/store/light'
+import { AppShelf, category, categoryHref, Highlight, Installations } from '@/features/store/light'
 import { useT, type Translator } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
@@ -36,7 +36,7 @@ function Shelves({ view }: { view: StorePageView }) {
   )
 }
 
-export default function Store({ view }: { view: StorePageView }) {
+export default function Store({ view, installations }: { view: StorePageView; installations: InstallationView[] }) {
   const t = useT()
   const isFront = view.section === 'discover' && view.category === null && view.query === ''
   const phone = useIsPhone()
@@ -47,6 +47,7 @@ export default function Store({ view }: { view: StorePageView }) {
       <Head title={`${title} - ${t('store.title')}`} />
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-6 md:py-4">
         {view.unreachable.length === 0 ? null : <Callout tone="warning">{t('store.unreachable', { names: view.unreachable.join(', ') })}</Callout>}
+        <Installations list={installations} />
         {view.highlight ? <Highlight card={view.highlight} level={headed ? 'h2' : 'h1'} /> : null}
         {view.apps.length === 0 ? <Empty title={t(view.section === 'updates' ? 'store.emptyUpdates' : 'store.empty')} /> : isFront ? <Shelves view={view} /> : <AppShelf cards={view.apps} />}
       </div>

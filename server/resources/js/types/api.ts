@@ -274,6 +274,10 @@ export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, }
 
 export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
+export type InstallationState = "preparing" | "installed" | "changed" | "refused";
+
+export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, };
+
 export type InstalledApp = { id: string, name: string, logo: string | null, apps: Array<AppEntry>, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, };
@@ -509,6 +513,8 @@ export type StorePermission = { capability: string, resource: string | null, };
 export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, isTurnedOff: boolean, };
 
 export type StorePictureView = { url: string, alt: string, };
+
+export type StorePreparingView = { preparing: boolean, message: string, };
 
 export type StoreRefusal = { kind: StoreRefusalKind, subject: string, object: string, };
 

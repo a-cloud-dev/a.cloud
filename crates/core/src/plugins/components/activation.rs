@@ -84,6 +84,7 @@ impl Plugins {
         check_scope(activation.scope)?;
         let mut tx = self.db.begin().await?;
         let state = lock_expected(&mut tx, activation.scope, activation.expected_revision).await?;
+        require_still_admin(&mut tx, activation.actor).await?;
         let switch = Switch {
             state,
             activation: *activation,
@@ -101,6 +102,7 @@ impl Plugins {
         check_scope(rollback.scope)?;
         let mut tx = self.db.begin().await?;
         let state = lock_expected(&mut tx, rollback.scope, rollback.expected_revision).await?;
+        require_still_admin(&mut tx, rollback.actor).await?;
         let (_, target) = load_graph(&mut tx, rollback.scope, rollback.generation)
             .await?
             .ok_or(ComponentError::UnknownGeneration {
@@ -175,6 +177,25 @@ pub(super) async fn apply(
     insert_generation(tx, &generation, &found, activation.actor).await?;
     point_at(tx, &generation, activation).await?;
     Ok(generation)
+}
+
+pub(super) async fn require_still_admin(
+    tx: &mut PgConnection,
+    actor: Option<i64>,
+) -> Result<(), ComponentError> {
+    let Some(actor) = actor else {
+        return Ok(());
+    };
+    let found: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM users WHERE id = $1 AND is_admin AND NOT is_disabled FOR SHARE",
+    )
+    .bind(actor)
+    .fetch_optional(tx)
+    .await
+    .map_err(crate::Error::from)?;
+    found
+        .map(drop)
+        .ok_or(ComponentError::Core(crate::Error::Forbidden))
 }
 
 fn require_every_edge(target: &Graph, resolved: &Graph) -> Result<(), ResolveError> {
