@@ -42,6 +42,10 @@ router.on('before', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
+router.on('finish', (event) => {
+  if (event.detail.visit.method !== 'get') router.flushAll()
+})
+
 router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
