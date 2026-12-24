@@ -454,7 +454,7 @@ export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: num
 
 export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, container: string | null, };
 
-export type SearchKind = "file" | "mail" | "chat" | "event" | "contact" | "person" | "plugin";
+export type SearchKind = "file" | "mail" | "chat" | "contact" | "person" | "plugin";
 
 export type SearchKindCount = { kind: SearchKind, count: number, };
 

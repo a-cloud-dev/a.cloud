@@ -33,7 +33,6 @@ pub struct ExportedFile {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExportedCollection {
-    pub kind: String,
     pub name: String,
     pub body: String,
 }
@@ -74,10 +73,10 @@ impl Profiles {
         .bind(user)
         .fetch_all(&self.db)
         .await?;
-        let rows: Vec<(String, String, String)> = sqlx::query_as(
-            "SELECT c.kind, c.display_name, string_agg(o.data, E'\r\n' ORDER BY o.uri)
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT c.display_name, string_agg(o.data, E'\r\n' ORDER BY o.uri)
              FROM dav_collections c JOIN dav_objects o ON o.collection_id = c.id
-             WHERE c.owner_id = $1 GROUP BY c.id, c.kind, c.display_name ORDER BY c.id",
+             WHERE c.owner_id = $1 GROUP BY c.id, c.display_name ORDER BY c.id",
         )
         .bind(user)
         .fetch_all(&self.db)
@@ -86,7 +85,7 @@ impl Profiles {
             files,
             collections: rows
                 .into_iter()
-                .map(|(kind, name, body)| ExportedCollection { kind, name, body })
+                .map(|(name, body)| ExportedCollection { name, body })
                 .collect(),
         })
     }

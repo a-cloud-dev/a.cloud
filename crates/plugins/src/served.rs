@@ -83,12 +83,8 @@ const CORE_WELL_KNOWN: [&str; 8] = [
     "webfinger",
 ];
 
-const SERVED_BY_THE_CORE_FOR_NOW: [&str; 4] = [
-    "/.well-known/caldav",
-    "/.well-known/carddav",
-    "/remote.php/dav/addressbooks",
-    "/remote.php/dav/calendars",
-];
+const SERVED_BY_THE_CORE_FOR_NOW: [&str; 2] =
+    ["/.well-known/carddav", "/remote.php/dav/addressbooks"];
 
 #[must_use]
 pub fn normalise(path: &str) -> Option<String> {
@@ -224,16 +220,16 @@ mod tests {
     }
 
     #[test]
-    fn calendars_and_contacts_stay_with_the_core_while_it_serves_them() {
+    fn contacts_stay_with_the_core_while_it_serves_them_and_calendars_do_not() {
         for claim in [
-            "/.well-known/caldav",
             "/.well-known/carddav",
             "/remote.php/dav/addressbooks",
             "/remote.php/dav/addressbooks/users",
-            "/remote.php/dav/calendars",
-            "/remote.php/dav/calendars/alice",
         ] {
-            assert!(!may_claim("calendar", claim), "{claim}");
+            assert!(!may_claim("contacts", claim), "{claim}");
+        }
+        for claim in ["/.well-known/caldav", "/remote.php/dav/calendars"] {
+            assert!(may_claim("calendar", claim), "{claim}");
         }
     }
 

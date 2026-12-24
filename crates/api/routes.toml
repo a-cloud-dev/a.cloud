@@ -275,7 +275,7 @@ instance = "InstanceInfo"
 "GET /store/artwork/{sha256}" = { returns = "a stored picture or video of an app under a sandboxing policy, with byte ranges", access = "admin", caller = "images and video of the store pages" }
 "POST /account/avatar" = { input = "raw body, at most 512 kilobytes; png, jpeg or webp", output = "204; the picture is cropped square and stored as a 256 pixel png; only the signed-in person", access = "session" }
 "GET /avatars/{id}" = { output = "image/png; any signed-in person; private, revalidated; 404 when the person has no picture", access = "session" }
-"GET /account/export.zip" = { output = "a zip download of the profile, settings, contacts, calendars and the list of files; the signed-in person only; three per hour", access = "session" }
+"GET /account/export.zip" = { output = "a zip download of the profile, settings, contacts and the list of files; the signed-in person only; three per hour", access = "session" }
 "GET /admin/audit/export" = { output = "a csv file of the audit events that match the filters, at most 100000 rows; admin only and audited as admin.audit.export; ?actor=&action=&object=&outcome=&q=&from=&to=", access = "admin" }
 "POST /admin/settings/logo" = { input = "raw body, at most 256 kilobytes; png, jpeg or webp (never svg)", output = "204; re-encoded as png", access = "admin" }
 "GET /instance/logo" = { output = "image/png; public, so the login page can show it; 404 without a logo", access = "public" }
@@ -355,7 +355,7 @@ instance = "InstanceInfo"
 "GET /index.php/ocs/v1.php/apps/notifications/api/v1/notifications" = { behaviour = "always empty" }
 "GET /index.php/ocs/v2.php/apps/notifications/api/v1/notifications" = { behaviour = "always empty" }
 "GET /.well-known/webfinger" = { behaviour = "answers 404" }
-"GET /mail/config-v1.1.xml" = { behaviour = "Thunderbird autoconfig for an enabled mail domain, from ?emailaddress= or the autoconfig.<domain> host: IMAP 993 and SMTP 465 over TLS, CalDAV and CardDAV; 404 for other domains or without MAIL_HOSTNAME" }
+"GET /mail/config-v1.1.xml" = { behaviour = "Thunderbird autoconfig for an enabled mail domain, from ?emailaddress= or the autoconfig.<domain> host: IMAP 993 and SMTP 465 over TLS, CardDAV; 404 for other domains or without MAIL_HOSTNAME" }
 "GET /.well-known/autoconfig/mail/config-v1.1.xml" = { behaviour = "same as GET /mail/config-v1.1.xml" }
 "POST /autodiscover/autodiscover.xml" = { behaviour = "Outlook autodiscover (POX) for the EMailAddress of the request: IMAP 993 and SMTP 465 over TLS; 400 without an address, 404 for other domains" }
 "POST /Autodiscover/Autodiscover.xml" = { behaviour = "same as POST /autodiscover/autodiscover.xml" }

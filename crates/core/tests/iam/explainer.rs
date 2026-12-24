@@ -1,4 +1,4 @@
-use acloud_core::collections::{Kind, Role};
+use acloud_core::collections::Role;
 use acloud_core::iam::Principal;
 use sqlx::PgPool;
 
@@ -15,10 +15,9 @@ async fn the_explanation_matches_what_each_person_really_gets(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     let mut people = Vec::new();
     for (name, role) in [
-        ("bea", Role::Busy),
         ("vic", Role::View),
         ("ed", Role::Edit),
         ("ada", Role::Manage),
@@ -30,7 +29,7 @@ async fn the_explanation_matches_what_each_person_really_gets(db: PgPool) {
     people.push(("stranger", user(&w, "stranger").await));
     let deny = crate::deny("No writing", &["collections.items.write"]);
     let mut deny = crate::scoped(deny, resource);
-    deny.principal = Some(Principal::User(people[2].1));
+    deny.principal = Some(Principal::User(people[1].1));
     crate::rule(&w.cloud, root, &deny).await;
     for (name, id) in people {
         let really = grants(&w, id, "ann").await;
@@ -53,7 +52,7 @@ async fn who_can_lists_exactly_the_people_the_real_checks_let_through(db: PgPool
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
     let cy = user(&w, "cy").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     share(&w, ann, ben, Role::Edit).await;
     share(&w, ann, cy, Role::View).await;
     let team = group(&w, "core", &[cy]).await;
@@ -80,12 +79,12 @@ async fn what_can_shows_roles_and_the_actions_a_rule_took_away(db: PgPool) {
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let managed = calendar(&w, ann).await;
-    let viewed = collection(&w, ann, Kind::AddressBook, "contacts").await;
+    let managed = book(&w, ann).await;
+    let viewed = second_book(&w, ann).await;
     share(&w, ann, ben, Role::Manage).await;
     w.cloud
         .collections
-        .share_with_user(ann, Kind::AddressBook, "contacts", ben, Role::View)
+        .share_with_user(ann, "second", ben, Role::View)
         .await
         .expect("share");
     let manage = "collections.sharing.manage";

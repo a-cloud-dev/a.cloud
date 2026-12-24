@@ -1,4 +1,4 @@
-use acloud_core::collections::{Kind, Role};
+use acloud_core::collections::Role;
 use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
 use sqlx::PgPool;
@@ -60,13 +60,13 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn calendar_explanations_match_the_real_checks(db: PgPool) {
+async fn address_book_explanations_match_the_real_checks(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let reader = user(&w, "reader").await;
     let writer = user(&w, "writer").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     share(&w, ann, reader, Role::View).await;
     share(&w, ann, writer, Role::Edit).await;
     for (who, may_write) in [(reader, false), (writer, true)] {
@@ -86,8 +86,8 @@ async fn system_and_collection_scoped_rules_show_up_in_what_can_and_who_can(db: 
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let one = calendar(&w, ann).await;
-    let two = collection(&w, ann, Kind::AddressBook, "contacts").await;
+    let one = book(&w, ann).await;
+    let two = second_book(&w, ann).await;
     let write = "collections.items.write";
     let scoped = crate::scoped(crate::deny("No writing in one", &[write]), one);
     crate::rule(&w.cloud, root, &scoped).await;

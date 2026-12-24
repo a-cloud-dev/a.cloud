@@ -6,10 +6,10 @@ The programs sign in with an **app password** from the account's security page (
 
 ## What the programs get
 
-| | Mail in | Mail out | Calendar and contacts |
+| | Mail in | Mail out | Contacts |
 | --- | --- | --- | --- |
-| Thunderbird | IMAP, `MAIL_HOSTNAME`:993, TLS | SMTP, `MAIL_HOSTNAME`:465, TLS | CalDAV and CardDAV at `APP_URL/remote.php/dav/` |
-| Outlook (classic) | IMAP, 993, TLS | SMTP, 465, TLS | none (Outlook has no CalDAV) |
+| Thunderbird | IMAP, `MAIL_HOSTNAME`:993, TLS | SMTP, `MAIL_HOSTNAME`:465, TLS | CardDAV at `APP_URL/remote.php/dav/` |
+| Outlook (classic) | IMAP, 993, TLS | SMTP, 465, TLS | none (Outlook has no CardDAV) |
 
 The login is the full e-mail address. The ports 587 and 143 (STARTTLS) still work but are not announced.
 
@@ -20,8 +20,6 @@ Addresses like `henry@example.de` are the usual case, and `example.de` is often 
 ```
 autoconfig.example.de.    CNAME  cloud.example.de.
 autodiscover.example.de.  CNAME  cloud.example.de.
-_caldavs._tcp.example.de.   SRV  0 1 443 cloud.example.de.
-_caldavs._tcp.example.de.   TXT  "path=/remote.php/dav/"
 _carddavs._tcp.example.de.  SRV  0 1 443 cloud.example.de.
 _carddavs._tcp.example.de.  TXT  "path=/remote.php/dav/"
 ```
@@ -36,9 +34,9 @@ Let's Encrypt then issues the certificate for all three. The MX, SPF, DKIM and D
 
 ## How each program looks
 
-- **Thunderbird** asks `https://autoconfig.example.de/mail/config-v1.1.xml?emailaddress=…` first, then `https://example.de/.well-known/autoconfig/mail/config-v1.1.xml`. a.cloud answers both; only the first needs no change on the website. Newer versions take the calendar and address book from the same answer, older ones find them through the `_caldavs` and `_carddavs` entries.
+- **Thunderbird** asks `https://autoconfig.example.de/mail/config-v1.1.xml?emailaddress=…` first, then `https://example.de/.well-known/autoconfig/mail/config-v1.1.xml`. a.cloud answers both; only the first needs no change on the website. Newer versions take the address book from the same answer, older ones find it through the `_carddavs` entry.
 - **Outlook** (classic, Windows) posts to `https://autodiscover.example.de/autodiscover/autodiscover.xml`, after it has tried `https://example.de/autodiscover/autodiscover.xml`. The new Outlook and Outlook for Mac look IMAP accounts up through Microsoft's own service and may ask for the servers by hand; they are in the table above.
-- **Apple Mail, iOS and Android** have no such lookup for own domains; enter the servers from the table by hand. Calendar and contacts are found through the `_caldavs` and `_carddavs` entries.
+- **Apple Mail, iOS and Android** have no such lookup for own domains; enter the servers from the table by hand. Contacts are found through the `_carddavs` entry.
 
 ## Sending from a home connection
 

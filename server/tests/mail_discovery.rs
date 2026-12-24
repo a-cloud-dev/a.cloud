@@ -25,7 +25,7 @@ async fn serve_domain(app: &Application, name: &str) -> i64 {
 }
 
 #[laravel::test(app = mail_app)]
-async fn thunderbird_finds_mail_calendar_and_contacts_for_a_served_domain(app: Application) {
+async fn thunderbird_finds_mail_and_contacts_for_a_served_domain(app: Application) {
     serve_domain(&app, "here.example").await;
     for path in [
         "/mail/config-v1.1.xml?emailaddress=henry@here.example",

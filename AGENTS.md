@@ -4,9 +4,8 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 
 | Path | Owns | May depend on |
 | --- | --- | --- |
-| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | `ical` |
+| `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | nothing of ours |
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
-| `crates/ical` | Reading and writing iCalendar and vCard: the lossless property tree and the contact fields read from it. Pure functions on text with fixed limits, also built for `wasm32-wasip2`. No HTTP, no database, no clock. | nothing of ours |
 | `crates/dav` | WebDAV under `/remote.php` | `core` |
 | `crates/render` | Thumbnails of PDF and text in a sandboxed child process: the renderer binary and the code that runs it | `sandbox` |
 | `crates/runtime` | Plugin engine on embedded wasmCloud: one workload per component digest, the broker that binds business imports, limits and leases. No HTTP ingress, no database | nothing of ours |
@@ -30,7 +29,7 @@ Rules are enforced by `cargo xtask verify`, not by this file. If a correction is
 
 - No code comments. Make the code say it, or fix the cause.
 - SQL lives only in `crates/core`.
-- Application logic in a.cloud only shrinks: code of mail, chat, calls, calendar and contacts belongs in a provider or plugin, and the line numbers in `docs/app-logic.toml` only go down.
+- Application logic in a.cloud only shrinks: code of mail, chat, calls and contacts belongs in a provider or plugin, and the line numbers in `docs/app-logic.toml` only go down.
 - The frontend is part of the Laravel app. Pages get their data as Inertia props, changes are Inertia visits. No separate single page app, client router or server-state cache.
 - The interface is a strict, dense professional tool: 32 px controls, 36 px rows, 14 px base text (13 secondary, 12 labels, titles at most 20/600), a 4 px grid, radii 4 (chips), 6 (controls, cards) and 8 px (menus, dialogs) instead of pills, neutral white and grey surfaces with 1 px dividers instead of tinted fills, colour only as a signal on status, type, priority, labels, avatars and app icons, one accent for actions, focus and selection, no illustrations. Every control is a shadcn/Radix primitive from `ui/` (`ui/shadcn` and the components built on it). Styling only through Tailwind classes on the theme tokens in `server/resources/css/tokens.css`: no arbitrary values (`h-[13px]`, `bg-[#hex]`, `rounded-[…]`) in features, no inline `borderRadius` (ESLint and `cargo xtask verify` check it). Material UI is being phased out: new code does not import it. Page header, padding and width come from `ui/Page`.
 - Features use the components of `server/resources/js/ui`. Menus, popovers, dialogs, buttons, fields and pickers exist there once, for every app and plugin. Something missing is added there, not built locally.

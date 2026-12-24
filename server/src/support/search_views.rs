@@ -11,7 +11,6 @@ pub const fn kind(kind: Kind) -> SearchKind {
         Kind::File => SearchKind::File,
         Kind::Mail => SearchKind::Mail,
         Kind::Chat => SearchKind::Chat,
-        Kind::Event => SearchKind::Event,
         Kind::Contact => SearchKind::Contact,
         Kind::Person => SearchKind::Person,
         Kind::Plugin => SearchKind::Plugin,
@@ -154,13 +153,7 @@ mod tests {
 
     #[test]
     fn a_hit_without_a_page_opens_the_results() {
-        for kind in [
-            Kind::Person,
-            Kind::Contact,
-            Kind::Mail,
-            Kind::Chat,
-            Kind::Event,
-        ] {
+        for kind in [Kind::Person, Kind::Contact, Kind::Mail, Kind::Chat] {
             assert_eq!(
                 open(&found(kind, "Anna Weber")),
                 "/search/results?q=Anna%20Weber"

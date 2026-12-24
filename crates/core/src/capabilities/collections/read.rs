@@ -3,7 +3,6 @@ use super::{
     Capabilities, CapabilityError, CapabilityResult, CollectionView, Held, Invocation, Key,
     MAX_ROWS, StoredObject, holder, numbers,
 };
-use crate::collections::{Kind, Role};
 
 const ENTRIES: &str = include_str!("../../../sql/port/entries.sql");
 const CATEGORIES: &str = include_str!("../../../sql/port/categories.sql");
@@ -41,21 +40,6 @@ pub struct Fetched {
     pub rest: Vec<Key>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Occurring {
-    pub key: Key,
-    pub start: i64,
-    pub end: i64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Span {
-    pub objects: Vec<StoredObject>,
-    pub occurrences: Vec<Occurring>,
-    pub truncated: Vec<Key>,
-    pub next: Option<String>,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CollectionChanges {
     pub changed: Vec<StoredObject>,
@@ -91,29 +75,21 @@ fn pattern(text: &str) -> CapabilityResult<String> {
     Ok(format!("%{escaped}%"))
 }
 
-fn listed(all: &[Held]) -> (Vec<i64>, Vec<i64>) {
-    let ids = all
-        .iter()
+fn listed(all: &[Held]) -> Vec<i64> {
+    all.iter()
         .filter(|held| held.sees_details())
         .map(|held| held.collection.id)
-        .collect();
-    let own = all
-        .iter()
-        .filter(|held| held.role == Role::Owner)
-        .map(|held| held.collection.id)
-        .collect();
-    (ids, own)
+        .collect()
 }
 
 impl Capabilities {
     pub async fn collections(
         &self,
         invocation: &Invocation,
-        kind: Kind,
     ) -> CapabilityResult<Vec<CollectionView>> {
         let actor = self.require_user(invocation).await?;
-        self.dav.collections.ensure_default(actor, kind).await?;
-        let found = self.visible(actor, None, Some(kind)).await?;
+        self.dav.collections.ensure_default(actor).await?;
+        let found = self.visible(actor, None).await?;
         Ok(found.iter().map(Held::view).collect())
     }
 
@@ -127,7 +103,7 @@ impl Capabilities {
     ) -> CapabilityResult<EntryPage> {
         let actor = self.require_user(invocation).await?;
         let all = self.held_all(actor, &numbers(collections)?).await?;
-        let (ids, own) = listed(&all);
+        let ids = listed(&all);
         let text = filter.text.as_deref().map(str::trim);
         let text = text.filter(|text| !text.is_empty()).map(pattern);
         let after = after
@@ -140,7 +116,6 @@ impl Capabilities {
         let limit = limit.clamp(1, MAX_ROWS * 4) as usize;
         let mut rows: Vec<EntryRow> = sqlx::query_as(ENTRIES)
             .bind(&ids)
-            .bind(&own)
             .bind(text.transpose()?)
             .bind(&filter.category)
             .bind(after_sort)
@@ -179,10 +154,9 @@ impl Capabilities {
     ) -> CapabilityResult<Vec<(String, u32)>> {
         let actor = self.require_user(invocation).await?;
         let all = self.held_all(actor, &numbers(collections)?).await?;
-        let (ids, own) = listed(&all);
+        let ids = listed(&all);
         let rows: Vec<(String, i64)> = sqlx::query_as(CATEGORIES)
             .bind(&ids)
-            .bind(&own)
             .fetch_all(&self.db)
             .await?;
         Ok(rows

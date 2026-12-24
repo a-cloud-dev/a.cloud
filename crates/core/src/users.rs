@@ -292,6 +292,15 @@ pub(crate) async fn insert(tx: &mut PgConnection, new: &NewUser, password: &str)
         "" => &new.username,
         name => name,
     };
+    let is_held: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1))",
+    )
+    .bind(&new.username)
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_held {
+        return Err(Error::AlreadyExists(new.username.clone()));
+    }
     let user: User = sqlx::query_as(
         "INSERT INTO users (username, display_name, email, password, is_admin, quota_bytes, created_at, email_confirmed)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $3::text IS NOT NULL) RETURNING *",

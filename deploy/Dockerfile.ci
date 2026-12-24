@@ -37,7 +37,9 @@ incoming=$(mktemp -d)
 tar -x -C "$incoming"
 (cd "$incoming" && find . ! -type d) | sed 's|^\./||' | LC_ALL=C sort > /tmp/manifest
 if [ -f .manifest ]; then
-    LC_ALL=C comm -23 .manifest /tmp/manifest | tr '\n' '\0' | xargs -0 -r rm -f --
+    LC_ALL=C comm -23 .manifest /tmp/manifest | tr '\n' '\0' > /tmp/gone
+    xargs -0 -r rm -f -- < /tmp/gone
+    xargs -0 -r dirname -z -- < /tmp/gone | grep -zvx '\.' | sort -zu | xargs -0 -r rmdir --parents --ignore-fail-on-non-empty --
 fi
 rsync --recursive --links --perms --checksum "$incoming/" ./
 rm -rf "$incoming" .git

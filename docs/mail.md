@@ -8,7 +8,7 @@ Decision of the owner, 2026-12-16: an own mail server bundled in the suite, guid
 - `crates/mail`: the protocols. Receiving SMTP, submission, IMAP, later JMAP and Sieve.
 - `server`: the Laravel Rust app. Accounts, sessions, app passwords, second factor, limits, audit and administration.
 - The framework serves HTTP. SMTP and IMAP are own TCP protocols, so a console command of the same app (`acloud mail:serve`) listens for them, as its own process and container with few rights.
-- One calendar and one address book: invitations from mail go into our calendar, recipients come from our contacts.
+- One address book: recipients come from our contacts. Invitations in mail stay attachments; the Calendar plugin handles them.
 
 ## The framework's mail support
 
@@ -33,13 +33,13 @@ Code taken from Stalwart itself is AGPL-3.0-only and would bind a.cloud to exact
 
 ## Goal: one account, everything in sync
 
-A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. There is exactly one calendar, one address book and one task list per person, in our core. Mail never gets its own copy of them.
+A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. There is exactly one address book per person, in our core, and one calendar with tasks, in the Calendar plugin. Mail never gets its own copy of them.
 
 | Data | Where it lives | Protocols today | Missing |
 | --- | --- | --- | --- |
-| Calendar | `crates/core/src/calendar`, `collections` | CalDAV, invitations between accounts, free and busy | invitations by mail (iMIP) |
+| Calendar | the Calendar plugin | none | CalDAV, invitations by mail (iMIP) |
 | Contacts | `crates/core/src/collections` | CardDAV, shared address books | people one has written to |
-| Tasks | stored as VTODO in calendar collections | CalDAV | reminders, "task from this message" |
+| Tasks | the Calendar plugin | none | CalDAV, reminders, "task from this message" |
 | Mail | `crates/core/src/mail` | SMTP, submission, IMAP | JMAP, Sieve |
 | Chat and calls | `docs/chat.md` | Matrix, LiveKit as optional service | |
 
@@ -67,7 +67,7 @@ Recommendation: 1 with the first release, then a trial for 2, and 3 only if Outl
 ## How it joins the rest
 
 - **Sign-in**: the accounts of a.cloud, including people who come through an identity provider. Mail programs use app passwords. No second password store, no LDAP.
-- **Calendar**: invitations from mail go into our calendar with the scheduling code in `crates/core/src/calendar/schedule`; do not write a second one.
+- **Calendar**: an invitation stays an attachment of the message. Reading and answering it is the work of the Calendar plugin, through the general mail parts.
 - **Contacts**: recipients come from own and shared address books and the directory.
 - **Files, tasks, chat, video**: attachments from files, tasks from messages and meeting links are wishes for the mail plugin and are not built.
 - **Search**: mail is part of the platform search.

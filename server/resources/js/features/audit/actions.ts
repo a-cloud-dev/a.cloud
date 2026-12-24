@@ -26,10 +26,6 @@ export const AUDIT_ACTIONS = [
   'address_book.share',
   'address_book.unshare',
   'contacts.import',
-  'calendar.create',
-  'calendar.delete',
-  'calendar.share',
-  'calendar.unshare',
   'sso.provider.create',
   'sso.provider.update',
   'sso.provider.delete',
@@ -129,7 +125,6 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 export const AUDIT_APPS = [
   { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,plugin.connection.' },
   { id: 'files', prefixes: 'share.' },
-  { id: 'calendar', prefixes: 'calendar.' },
   { id: 'contacts', prefixes: 'address_book.,contacts.' },
   { id: 'chat', prefixes: 'chat.' },
   { id: 'mail', prefixes: 'mail.' },

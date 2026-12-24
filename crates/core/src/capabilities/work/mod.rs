@@ -1,7 +1,7 @@
 mod delivery;
 mod schedule;
 
-pub use delivery::{Alarm, Claim, Delivery, Work};
+pub use delivery::{Claim, Delivery, Work};
 
 use serde::Serialize;
 use serde_json::{Value, json};

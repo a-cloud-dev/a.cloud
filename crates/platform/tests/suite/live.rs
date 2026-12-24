@@ -95,9 +95,9 @@ async fn a_plugin_reaches_a_live_document_with_the_rights_of_the_person() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_change_of_a_calendar_reaches_only_who_still_has_it() {
+async fn a_change_of_an_address_book_reaches_only_who_still_has_it() {
     let env = Env::new().await;
-    let calendar = env.own("calendar").await;
+    let book = env.own_book(env.ada).await;
     let may = async |user: i64| {
         let watcher = Watcher {
             tenant: "main",
@@ -105,18 +105,18 @@ async fn a_change_of_a_calendar_reaches_only_who_still_has_it() {
             user,
         };
         let subject = LiveSubject {
-            kind: "calendar".to_owned(),
-            id: calendar.clone(),
+            kind: "address-book".to_owned(),
+            id: book.clone(),
         };
         env.capabilities.may_watch(watcher, &subject).await.unwrap()
     };
     assert!(may(env.ada).await);
     assert!(!may(env.bob).await);
 
-    let share = env.give_bob(&calendar, "busy").await;
+    let share = env.give_bob(&book, "view").await;
     assert!(may(env.bob).await);
 
-    env.done(env.ada, &["revoke", &calendar, &share]).await;
+    env.done(env.ada, &["revoke", &book, &share]).await;
     assert!(!may(env.bob).await);
 }
 

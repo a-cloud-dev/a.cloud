@@ -149,7 +149,7 @@ paths = [
 ]
 
 [mail]
-lines = 19856
+lines = 19851
 paths = [
   "crates/api/src/mail*",
   "crates/core/migrations/*_mail*.sql",
@@ -174,38 +174,24 @@ paths = [
   "server/resources/js/ui/MailBody.tsx",
 ]
 
-[calendar]
-lines = 8294
+[contacts]
+lines = 4070
 paths = [
   "crates/core/migrations/*_calendar*.sql",
   "crates/core/migrations/0403_sharing_and_scheduling.sql",
   "crates/core/migrations/*_collection*.sql",
   "crates/core/sql/collections/",
   "crates/core/sql/plugins/collection_readers.sql",
-  "crates/core/sql/port/alarms/",
-  "crates/core/sql/schedule/",
   "crates/core/sql/sharing/of_collection.sql",
-  "crates/core/src/calendar/",
   "crates/core/src/capabilities/collections/",
   "crates/core/src/collections/",
   "crates/core/src/search/index_dav.rs",
-  "crates/dav/src/cal/",
-  "crates/ical/",
+  "crates/dav/src/books/",
   "crates/platform/src/collections.rs",
-  "crates/platform/src/scheduling.rs",
   "crates/platform/wit/collections.wit",
-  "crates/platform/wit/scheduling.wit",
-  "server/src/console/collection_alarms.rs",
-]
-
-[contacts]
-lines = 423
-paths = [
-  "crates/core/src/collections/vcard.rs",
-  "crates/ical/src/card.rs",
-  "crates/ical/src/contact.rs",
 ]
 
 [general]
+"crates/core/migrations/1190_calendar_leaves.sql" = "takes the calendar out; besides dropping it writes the two trigger functions anew that address books still need"
 "server/resources/js/http/pluginCall.ts" = "a page calls a function of its plugin"
 "server/resources/js/remote/host/calendar.tsx" = "the element that shows entries on days and hours, for any plugin that plans time"

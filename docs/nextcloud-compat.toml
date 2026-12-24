@@ -116,7 +116,7 @@ test = "crates/dav/tests/dav :: propfind::legacy_endpoint_uses_its_own_hrefs"
 behaviour = "/remote.php/dav/ and the principal answer minimal PROPFINDs including current-user-principal"
 upstream = "apps/dav/lib/Connector/Sabre/Principal.php"
 test = "crates/dav/tests/dav :: propfind::dav_root_and_principal_answer_minimally"
-differs = "Only resourcetype, displayname and principal URLs; no calendar or addressbook discovery"
+differs = "Only resourcetype, displayname and principal URLs; no addressbook discovery"
 
 [[dav]]
 behaviour = "oc:favorite is read and set by PROPPATCH (200 on set, 204 on remove) and filtered by REPORT oc:filter-files below the report target"
@@ -558,95 +558,78 @@ test = "crates/dav/tests/dav :: checksum_trust::an_assembled_upload_never_carrie
 differs = "Upstream stores the checksum header on the assembled file"
 
 [[dav]]
-behaviour = "/.well-known/caldav and /.well-known/carddav answer 301 to /remote.php/dav/"
-upstream = "apps/dav/lib/CalDAV/Plugin.php; .htaccess"
-test = "crates/dav/tests/dav :: caldav::well_known_urls_redirect_to_the_dav_root"
+behaviour = "/.well-known/carddav answers 301 to /remote.php/dav/"
+upstream = "apps/dav/lib/CardDAV/Plugin.php; .htaccess"
+test = "crates/dav/tests/dav :: carddav::the_well_known_url_redirects_to_the_dav_root"
 
 [[dav]]
-behaviour = "Principals list calendar-home-set (/remote.php/dav/calendars/{user}/), addressbook-home-set (/remote.php/dav/addressbooks/users/{user}/) and calendar-user-address-set; the homes list the collections at the same URLs as Nextcloud"
-upstream = "apps/dav/lib/CalDAV/CalendarHome.php; apps/dav/lib/CardDAV/AddressBookRoot.php; apps/dav/lib/CalDAV/Plugin.php"
-test = "crates/dav/tests/dav :: caldav::a_client_can_discover_homes_and_the_default_collections"
-differs = "No inbox, outbox, trashbin, birthday or app calendars, no scheduling, no sharing, no subscriptions yet"
+behaviour = "Principals list addressbook-home-set (/remote.php/dav/addressbooks/users/{user}/); the home lists the address books at the same URLs as Nextcloud"
+upstream = "apps/dav/lib/CardDAV/AddressBookRoot.php"
+test = "crates/dav/tests/dav :: carddav::a_client_can_discover_the_home_and_the_default_address_book"
+differs = "Properties for calendars are listed only when an installed app declares them"
 
 [[dav]]
-behaviour = "Every user has a default calendar personal and a default address book contacts, created on first use; the default cannot be deleted"
-upstream = "apps/dav/lib/CalDAV/CalDavBackend.php (PERSONAL_CALENDAR_URI)"
-test = "crates/core/tests/it :: collections::everybody_gets_one_default_calendar_and_address_book"
+behaviour = "Every user has a default address book contacts, created on first use; it cannot be deleted"
+upstream = "apps/dav/lib/CardDAV/CardDavBackend.php"
+test = "crates/core/tests/it :: collections::everybody_gets_one_default_address_book"
 
 [[dav]]
-behaviour = "Calendars and address books can be created with MKCALENDAR or extended MKCOL, renamed and recoloured with PROPPATCH, and deleted; at most 100 per kind and user"
-upstream = "apps/dav/lib/CalDAV/Calendar.php; apps/dav/lib/CardDAV/AddressBook.php"
-test = "crates/dav/tests/dav :: caldav::calendars_can_be_created_changed_and_removed"
-differs = "Other properties than name, description, colour and time zone are refused with 403; no calendar-order, no transparency, no invitations"
+behaviour = "Address books can be created with extended MKCOL, renamed and recoloured with PROPPATCH, and deleted; at most 100 per user"
+upstream = "apps/dav/lib/CardDAV/AddressBook.php"
+test = "crates/dav/tests/dav :: carddav::address_books_can_be_created_changed_and_removed"
+differs = "Other properties than name, description and colour are refused with 403"
 
 [[dav]]
-behaviour = "Calendar objects and cards are stored as the original text with extracted uid, component, start and end; PUT answers 201 or 204 with an ETag, If-Match and If-None-Match: * are enforced with 412, GET serves the text with the ETag"
-upstream = "apps/dav/lib/CalDAV/CalDavBackend.php (createCalendarObject, updateCalendarObject); apps/dav/lib/CardDAV/CardDavBackend.php"
-test = "crates/dav/tests/dav :: caldav::objects_are_stored_served_listed_and_guarded_by_etags"
-differs = "Objects are limited to 1 MiB (413) and 50000 per collection"
+behaviour = "Cards are stored as the original text with extracted uid; PUT answers 201 or 204 with an ETag, If-Match and If-None-Match: * are enforced with 412, GET serves the text with the ETag"
+upstream = "apps/dav/lib/CardDAV/CardDavBackend.php"
+test = "crates/dav/tests/dav :: carddav::contacts_are_stored_served_listed_and_guarded_by_etags"
+differs = "Cards are limited to 1 MiB (413) and 50000 per address book"
 
 [[dav]]
-behaviour = "A second object with the same UID in one calendar is refused with 409 no-uid-conflict; invalid iCalendar or vCard is 400; an event does not fit into an address book"
-upstream = "apps/dav/lib/CalDAV/Plugin.php; apps/dav/lib/CardDAV/Plugin.php"
-test = "crates/dav/tests/dav :: caldav::bad_objects_and_clashing_uids_are_refused"
-differs = "The precondition elements valid-calendar-data and no-uid-conflict are named in the message, not in an XML precondition body"
+behaviour = "A second card with the same UID in one address book is refused with 409 no-uid-conflict; an invalid vCard is 400"
+upstream = "apps/dav/lib/CardDAV/Plugin.php"
+test = "crates/dav/tests/dav :: carddav::bad_contacts_and_clashing_uids_are_refused"
+differs = "The precondition elements valid-address-data and no-uid-conflict are named in the message, not in an XML precondition body"
 
 [[dav]]
 behaviour = "The ctag (getctag) and the sync token are http://sabre.io/ns/sync/N and change with every write and delete"
-upstream = "apps/dav/lib/CalDAV/Calendar.php; apps/dav/lib/CalDAV/CalDavBackend.php (getChangesForCalendar)"
-test = "crates/dav/tests/dav :: caldav::the_ctag_and_sync_token_move_with_every_change"
+upstream = "apps/dav/lib/CardDAV/AddressBook.php; apps/dav/lib/CardDAV/CardDavBackend.php (getChangesForAddressBook)"
+test = "crates/dav/tests/dav :: carddav::the_ctag_and_sync_token_move_with_every_change"
 differs = "The first token is 0, Sabre starts at 1"
 
 [[dav]]
-behaviour = "REPORT calendar-query filters by component and time range; recurring events are expanded within a limit, a hostile RRULE cannot burn CPU"
-upstream = "apps/dav/lib/CalDAV/CalDavBackend.php (calendarQuery)"
-test = "crates/dav/tests/dav :: caldav_reports::calendar_queries_find_events_in_a_range_including_recurrences"
-differs = "Only the component and time-range parts of the filter are evaluated; property and parameter filters return the candidates unfiltered; expansion is capped at 20000 occurrences per object and 200000 per query, beyond which objects are included"
-
-[[dav]]
-behaviour = "A hostile recurrence rule is stored and queried cheaply"
-upstream = "none (a.cloud limit)"
-test = "crates/dav/tests/dav :: caldav_reports::a_hostile_recurrence_rule_costs_little"
-differs = "a.cloud limit"
-
-[[dav]]
-behaviour = "REPORT calendar-multiget returns the objects named by href and 404 for the rest"
-upstream = "apps/dav/lib/CalDAV/Plugin.php (Sabre CalDAV multiget)"
-test = "crates/dav/tests/dav :: caldav_reports::multiget_returns_what_exists_and_404_for_the_rest"
+behaviour = "REPORT addressbook-multiget returns the cards named by href and 404 for the rest"
+upstream = "apps/dav/lib/CardDAV/Plugin.php (Sabre CardDAV multiget)"
+test = "crates/dav/tests/dav :: carddav_reports::multiget_returns_what_exists_and_404_for_the_rest"
 
 [[dav]]
 behaviour = "REPORT sync-collection (RFC 6578) returns changes and deletions since a token and the new token; an unknown token is 403 valid-sync-token"
-upstream = "apps/dav/lib/CalDAV/Plugin.php (Sabre sync plugin)"
-test = "crates/dav/tests/dav :: caldav_reports::sync_collection_reports_changes_and_deletions_since_a_token"
+upstream = "apps/dav/lib/CardDAV/Plugin.php (Sabre sync plugin)"
+test = "crates/dav/tests/dav :: carddav_reports::sync_collection_reports_changes_and_deletions_since_a_token"
 differs = "sync-level 1 only, the nresults limit is ignored and the answer is complete; the log is pruned hourly (30 days or the last 10000 changes per collection) and a token older than the pruned part is 403 valid-sync-token"
 
 [[dav]]
 behaviour = "REPORT addressbook-query (prop-filter with text-match, allof and anyof, limit) and addressbook-multiget; cards are served as text/vcard"
 upstream = "apps/dav/lib/CardDAV/Plugin.php; apps/dav/lib/CardDAV/CardDavBackend.php (searchPrincipalUri)"
-test = "crates/dav/tests/dav :: caldav_reports::address_books_store_search_and_sync_cards"
+test = "crates/dav/tests/dav :: carddav_reports::address_books_can_be_searched"
 differs = "Param-filters are ignored, vCard 3.0 and 4.0 are served as stored without conversion"
 
 [[dav]]
-behaviour = "Calendars and address books of other people are not reachable (404)"
+behaviour = "Address books of other people are not reachable (404)"
 upstream = "apps/dav/lib/DAV/Sharing/Plugin.php"
-test = "crates/dav/tests/dav :: caldav_reports::other_users_cannot_reach_a_calendar_or_address_book"
+test = "crates/dav/tests/dav :: carddav_reports::other_users_cannot_reach_an_address_book"
 differs = "Upstream answers 403 from its ACL plugin, a.cloud 404 as for files"
 
 [[dav]]
-behaviour = "COPY and MOVE of a calendar object or card to another collection of the same person, with Destination and Overwrite, answer 201 or 204 with the new ETag"
-upstream = "apps/dav/lib/CalDAV/CalendarObject.php (Sabre CalDAV move and copy)"
-test = "crates/dav/tests/dav :: caldav_reports::objects_can_be_copied_and_moved_between_the_calendars_of_one_person"
-differs = "Only objects, only within the caller's own calendars or own address books; a UID already present in the target is 409, Overwrite F on an existing target is 412, a target of another user or kind is 403; the new object gets a fresh ETag"
+behaviour = "COPY and MOVE of a card to another address book of the same person, with Destination and Overwrite, answer 201 or 204 with the new ETag"
+upstream = "apps/dav/lib/CardDAV/Card.php (Sabre move and copy)"
+test = "crates/dav/tests/dav :: carddav_reports::contacts_can_be_copied_and_moved_between_the_address_books_of_one_person"
+differs = "Only cards, only within the caller's own address books; a UID already present in the target is 409, Overwrite F on an existing target is 412, a target of another user is 403; the new object gets a fresh ETag"
 
 [[dav]]
-behaviour = "Time-range queries, ordering and limits are exact on the extracted columns and the stored text"
-upstream = "none"
-test = "crates/core/tests/it :: collections_queries::time_range_queries_use_the_index_and_expand_recurrences"
-
-[[dav]]
-behaviour = "Deleting a user deletes the calendars, address books, objects and change log"
-upstream = "apps/dav/lib/CalDAV/CalDavBackend.php (deleteAllSharesByUser)"
-test = "crates/core/tests/it :: collections_queries::deleting_a_user_removes_the_calendar_data"
+behaviour = "Deleting a user deletes the address books, cards and change log"
+upstream = "apps/dav/lib/CardDAV/CardDavBackend.php (deleteAllSharesByUser)"
+test = "crates/core/tests/it :: collections_queries::deleting_a_user_removes_the_contacts"
 
 [[dav]]
 behaviour = "Other people cannot see or change anybody's collections or objects, checked in the core"
@@ -733,25 +716,14 @@ test = "server/tests/team_folders.rs::capabilities_announce_group_folders"
 differs = "hasGroupFolders is always true instead of depending on the user"
 
 [[dav]]
-behaviour = "A calendar or address book shared with a person or a group appears in the sharee's home as {uri}_shared_by_{owner}, with the display name 'Name (Owner)', oc:owner-principal, oc:read-only and a current-user-privilege-set that follows the role; the owner sees oc:invite with every sharee and cs:allowed-sharing-modes"
-upstream = "apps/dav/lib/CalDAV/CalDavBackend.php (getCalendarsForUser, _shared_by_), apps/dav/lib/DAV/Sharing/Xml/Invite.php"
-test = "crates/dav/tests/dav :: caldav_sharing::a_shared_calendar_shows_up_for_the_sharee_with_the_right_privileges"
-differs = "Four roles instead of two: busy (free/busy only, not a collection over DAV), view (read-only), edit (read-write) and manage (also shares, at most up to edit); sharing is set in the web or through the api, the sharing POST of Sabre (share-resource) is not offered"
+behaviour = "An address book shared with a person or a group appears in the sharee's home as {uri}_shared_by_{owner}, with the display name 'Name (Owner)', oc:owner-principal, oc:read-only and a current-user-privilege-set that follows the role; the owner sees oc:invite with every sharee and cs:allowed-sharing-modes"
+upstream = "apps/dav/lib/CardDAV/CardDavBackend.php (getAddressBooksForUser, _shared_by_), apps/dav/lib/DAV/Sharing/Xml/Invite.php"
+test = "crates/dav/tests/dav :: carddav_sharing::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"
+differs = "Three roles instead of two: view (read-only), edit (read-write) and manage (also shares, at most up to edit); sharing is set in the web or through the api, the sharing POST of Sabre (share-resource) is not offered"
 
 [[dav]]
-behaviour = "In a shared calendar CLASS:PRIVATE events do not exist for the sharee and CLASS:CONFIDENTIAL events are served as busy time without details; DELETE of a shared calendar by the sharee only removes the share"
-upstream = "apps/dav/lib/CalDAV/Calendar.php (getChildren, delete, isShared, confidential objects)"
-test = "crates/dav/tests/dav :: caldav_sharing::a_shared_calendar_shows_up_for_the_sharee_with_the_right_privileges"
-differs = "Applies to every role, also to editors, who cannot change what they cannot see; COPY and MOVE to or from shared collections are refused"
+behaviour = "DELETE of a shared address book by the sharee only removes the share"
+upstream = "apps/dav/lib/CardDAV/AddressBook.php (delete, isShared)"
+test = "crates/dav/tests/dav :: carddav_sharing::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"
+differs = "COPY and MOVE to or from shared address books are refused"
 
-[[dav]]
-behaviour = "Saving an event whose ORGANIZER is the writer and that has ATTENDEEs with an account of this installation puts the event into their default calendar (needs-action) and a REQUEST into their schedule inbox; a changed attendee answer is written to the organiser's event with a REPLY in the inbox; deleting or removing sends CANCEL (STATUS:CANCELLED)"
-upstream = "apps/dav/lib/CalDAV/Schedule/Plugin.php, apps/dav/lib/CalDAV/Schedule/IMipPlugin.php"
-test = "crates/dav/tests/dav :: caldav_scheduling::saving_an_event_with_guests_schedules_and_answers_flow_back"
-differs = "Only between accounts of the same installation, matched by account e-mail or principal address; outsiders get SCHEDULE-STATUS=5.1 with X-ACLOUD-NOT-NOTIFIED=TRUE and no mail is sent yet; an invitation never overwrites an event of another organiser with the same UID; ATTENDEEs with SCHEDULE-AGENT=CLIENT or NONE are skipped; alarms stay personal"
-
-[[dav]]
-behaviour = "The schedule inbox lists the iTIP messages, the schedule outbox answers a POSTed free-busy REQUEST with a schedule-response per attendee (2.0 success, 3.8 no authority, 3.7 invalid user); principals announce schedule-inbox-URL, schedule-outbox-URL, schedule-default-calendar-URL and their mailto address"
-upstream = "apps/dav/lib/CalDAV/Schedule/Plugin.php (RFC 6638)"
-test = "crates/dav/tests/dav :: caldav_scheduling::forged_organisers_send_nothing_and_the_outbox_only_answers_free_busy"
-differs = "The outbox accepts free-busy requests only, events are scheduled by saving them; free/busy of a person is shown only for calendars shared with the asker (busy role or better), Nextcloud shows every account"

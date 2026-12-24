@@ -35,7 +35,7 @@ impl Ladder {
             Self::Site => "Site",
             Self::Chat => "Chat",
             Self::Mail => "Mail",
-            Self::Collections => "Calendars and contacts",
+            Self::Collections => "Contacts",
             Self::Files => "Files",
             Self::Plugins => "Plugins",
         }

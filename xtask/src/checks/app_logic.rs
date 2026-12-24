@@ -1,5 +1,6 @@
 mod base;
 mod migrations;
+mod ratchet;
 mod rules;
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,8 @@ use self::rules::{LIST, Rules};
 use crate::error::Result;
 use crate::repo::Repo;
 use crate::report::{Findings, Violation};
+
+type Counted<'a> = BTreeMap<&'a str, BTreeMap<String, usize>>;
 
 const ROOTS: &[&str] = &[
     "crates",
@@ -34,7 +37,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     let counted = count(repo, &rules, &mut findings)?;
     allowed(&rules, &counted, &mut findings);
     match bases {
-        Some(bases) => ratchet(&rules, &bases, &mut findings),
+        Some(bases) => ratchet::compare(repo, &rules, &counted, &bases, &mut findings),
         None => findings.skip("no git here: cannot see whether a number went up"),
     }
     Ok(findings)
@@ -61,12 +64,8 @@ fn general(rules: &Rules, findings: &mut Findings) {
     }
 }
 
-fn count<'a>(
-    repo: &Repo,
-    rules: &'a Rules,
-    findings: &mut Findings,
-) -> Result<BTreeMap<&'a str, usize>> {
-    let mut counted = BTreeMap::new();
+fn count<'a>(repo: &Repo, rules: &'a Rules, findings: &mut Findings) -> Result<Counted<'a>> {
+    let mut counted = Counted::new();
     let tables = migrations::tables(repo, rules)?;
     for root in ROOTS {
         for rel in repo.list(root, CODE)? {
@@ -78,7 +77,8 @@ fn count<'a>(
                 migration(repo, rules, &tables, &rel, findings)?;
             } else if let Some(field) = rules.field_of(&rel) {
                 let text = repo.read_text_or_skip(&rel)?.unwrap_or_default();
-                *counted.entry(field).or_default() += rules::lines_without_tests(&rel, &text);
+                let lines = rules::lines_without_tests(&rel, &text);
+                counted.entry(field).or_default().insert(rel, lines);
             } else if let Some(field) = rules::named_field(&rel)
                 && !rules.general.contains_key(&rel)
             {
@@ -100,7 +100,7 @@ fn migration(
         return Ok(());
     }
     let sql = repo.read(rel)?.unwrap_or_default();
-    if let Some(field) = migrations::growth(rules, tables, rel, &sql) {
+    if let Some(field) = migrations::growth(tables, rel, &sql) {
         let mut violation = unlisted(rel, field);
         violation.fix = format!(
             "{WHERE} A new migration for this field may only drop or hand over: DROP, DELETE, REVOKE, ALTER ... SET SCHEMA, ALTER ... OWNER."
@@ -121,9 +121,11 @@ fn unlisted(rel: &str, field: &str) -> Violation {
     )
 }
 
-fn allowed(rules: &Rules, counted: &BTreeMap<&str, usize>, findings: &mut Findings) {
+fn allowed(rules: &Rules, counted: &Counted, findings: &mut Findings) {
     for (name, field) in &rules.fields {
-        let found = counted.get(name.as_str()).copied().unwrap_or_default();
+        let found = counted
+            .get(name.as_str())
+            .map_or(0, |files| files.values().sum());
         let allowed = field.lines;
         if found > allowed {
             findings.push(Violation::new(
@@ -140,47 +142,5 @@ fn allowed(rules: &Rules, counted: &BTreeMap<&str, usize>, findings: &mut Findin
                 "a lower number keeps the lines that went away from coming back.",
             ));
         }
-    }
-}
-
-fn thawed(rules: &Rules, base: &Base) -> Option<String> {
-    let known = &base.rules.migrations.frozen;
-    if known.is_empty() {
-        return None;
-    }
-    let added = rules
-        .migrations
-        .frozen
-        .iter()
-        .find(|one| !known.contains(one))?;
-    let rev = &base.name;
-    Some(format!(
-        "`{added}` was added to the frozen migrations (compared with {rev})"
-    ))
-}
-
-fn ratchet(rules: &Rules, bases: &[Base], findings: &mut Findings) {
-    let mut problems = BTreeMap::new();
-    for base in bases {
-        if let Some(problem) = thawed(rules, base) {
-            problems.entry("migrations").or_insert(problem);
-        }
-        for (name, before) in &base.rules.fields {
-            let (from, rev) = (before.lines, &base.name);
-            let problem = match rules.fields.get(name) {
-                None => format!("{name} left the list (compared with {rev})"),
-                Some(now) if now.lines > from => {
-                    format!(
-                        "`lines` of {name} went up from {from} to {} (compared with {rev})",
-                        now.lines
-                    )
-                }
-                Some(_) => continue,
-            };
-            problems.entry(name.as_str()).or_insert(problem);
-        }
-    }
-    for problem in problems.into_values() {
-        findings.push(Violation::new(LIST, 1, problem, WHERE));
     }
 }

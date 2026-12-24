@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::write::{Operation, Writing, Written, uid_of, uri_for};
-use super::{Capabilities, CapabilityError, CapabilityResult, holder, number};
+use super::write::{Operation, Writing, Written, require_uid, uri_for};
+use super::{CapabilityResult, holder, number};
 use crate::collections::{Addition, add_in, are_new};
 
 fn additions(operations: &[Operation]) -> Option<(&str, Vec<(&str, &str)>)> {
@@ -23,46 +23,33 @@ fn additions(operations: &[Operation]) -> Option<(&str, Vec<(&str, &str)>)> {
     Some((collection, found))
 }
 
-impl Capabilities {
+impl Writing {
     pub(super) async fn add_together(
-        &self,
-        writing: &mut Writing<'_>,
+        &mut self,
         operations: &[Operation],
     ) -> CapabilityResult<bool> {
         let Some((collection, wanted)) = additions(operations) else {
             return Ok(false);
         };
-        let id = number(collection)?;
-        let kind = holder(&writing.all, id)?.kind();
+        let held = holder(&self.all, number(collection)?)?;
         let mut new = Vec::with_capacity(wanted.len());
         for (uid, data) in wanted {
-            if uid_of(data, kind)? != uid {
-                return Err(CapabilityError::Invalid(
-                    "the UID differs from the key".into(),
-                ));
-            }
+            require_uid(data, uid)?;
             new.push(Addition {
                 uid: uid.to_owned(),
-                uri: uri_for(uid, kind),
+                uri: uri_for(uid),
                 data: data.to_owned(),
             });
         }
-        let target = &holder(&writing.all, id)?.collection;
-        if !are_new(&mut writing.tx, target, &new).await? {
+        if !are_new(&mut self.tx, &held.collection, &new).await? {
             return Ok(false);
         }
-        for one in &mut new {
-            if let Some(text) = self.schedule(writing, id, None, Some(&one.data)).await? {
-                one.data = text;
-            }
-        }
-        let held = holder(&writing.all, id)?;
-        let etags = add_in(&mut writing.tx, &held.collection, kind, &new).await?;
-        let items = new.into_iter().zip(etags).map(|(one, etag)| Written {
+        let etags = add_in(&mut self.tx, &held.collection, &new).await?;
+        let written = new.into_iter().zip(etags).map(|(one, etag)| Written {
             key: held.key(one.uid),
             etag: Some(etag),
         });
-        writing.applied.items.extend(items);
+        self.written.extend(written);
         Ok(true)
     }
 }

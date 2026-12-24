@@ -18,9 +18,8 @@ const SOURCES: [Source; 4] = [
         select: "SELECT 1::smallint, id FROM nodes WHERE id > $1 AND parent_id IS NOT NULL ORDER BY id LIMIT $2",
     },
     Source {
-        kind: "calendar and contacts",
-        select: "SELECT (CASE component WHEN 'VEVENT' THEN 6 ELSE 7 END)::smallint, id FROM dav_objects
-                 WHERE id > $1 AND component IN ('VEVENT', 'VCARD') ORDER BY id LIMIT $2",
+        kind: "contacts",
+        select: "SELECT 7::smallint, id FROM dav_objects WHERE id > $1 ORDER BY id LIMIT $2",
     },
     Source {
         kind: "mail",
@@ -142,7 +141,7 @@ impl Search {
         }
         let total: i64 = sqlx::query_scalar(
             "SELECT (SELECT count(*) FROM nodes WHERE parent_id IS NOT NULL)
-                  + (SELECT count(*) FROM dav_objects WHERE component IN ('VEVENT', 'VCARD'))
+                  + (SELECT count(*) FROM dav_objects)
                   + (SELECT count(*) FROM mail_messages)
                   + (SELECT count(*) FROM chat_events WHERE event_type = 'm.room.message')",
         )

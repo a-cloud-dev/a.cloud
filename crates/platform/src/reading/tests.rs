@@ -53,14 +53,7 @@ const CHANGING: &[(&str, &[&str])] = &[
     (
         "collections",
         &[
-            "apply",
-            "apply-quietly",
-            "create",
-            "delete",
-            "grant",
-            "leave",
-            "revoke",
-            "update",
+            "apply", "create", "delete", "grant", "leave", "revoke", "update",
         ],
     ),
     ("events", &["publish"]),
@@ -87,7 +80,6 @@ const CHANGING: &[(&str, &[&str])] = &[
     ),
     ("mail-submission", &["cancel", "save-draft", "send"]),
     ("notifications", &["send", "withdraw"]),
-    ("scheduling", &["respond"]),
     ("search", &["put", "remove"]),
     ("secrets", &["remove", "set"]),
     ("sql", &["execute"]),

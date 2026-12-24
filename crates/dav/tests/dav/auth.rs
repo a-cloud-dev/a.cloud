@@ -116,10 +116,7 @@ async fn options_advertises_dav_without_credentials(pool: PgPool) {
         .send_with(None, "OPTIONS", "/remote.php/dav/files/alice/", &[], "")
         .await;
     assert_eq!(reply.status, StatusCode::OK);
-    assert_eq!(
-        reply.header("dav"),
-        "1, 2, 3, calendar-access, addressbook, extended-mkcol"
-    );
+    assert_eq!(reply.header("dav"), "1, 2, 3, addressbook, extended-mkcol");
     assert!(reply.header("allow").contains("PROPFIND"));
 }
 
@@ -138,7 +135,7 @@ async fn disabled_users_are_locked_out(pool: PgPool) {
     let update = acloud_core::users::UserUpdate {
         display_name: bob.display_name.clone(),
         email: None,
-        is_admin: false,
+        is_admin: true,
         is_disabled: true,
         quota_bytes: None,
     };

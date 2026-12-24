@@ -1,9 +1,7 @@
 use super::{
     Capabilities, CapabilityError, CapabilityResult, CollectionView, Held, Invocation, number,
 };
-use crate::collections::{
-    CollectionPatch, Grantee, Kind, NewCollection, Role, ShareEntry, home_uri,
-};
+use crate::collections::{CollectionPatch, Grantee, NewCollection, Role, ShareEntry, home_uri};
 use crate::secret::random_token;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -11,7 +9,6 @@ pub struct CollectionDetails {
     pub name: String,
     pub description: String,
     pub color: String,
-    pub timezone: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +59,6 @@ impl Capabilities {
     pub async fn create_collection(
         &self,
         invocation: &Invocation,
-        kind: Kind,
         details: CollectionDetails,
     ) -> CapabilityResult<CollectionView> {
         let actor = self.require_user(invocation).await?;
@@ -72,10 +68,8 @@ impl Capabilities {
             display_name: details.name,
             description: details.description,
             color: details.color,
-            timezone: details.timezone,
-            components: Vec::new(),
         };
-        let created = self.dav.collections.create(actor, kind, new).await?;
+        let created = self.dav.collections.create(actor, new).await?;
         let held = self.held_one(actor, &created.id.to_string()).await?;
         Ok(held.view())
     }
@@ -96,12 +90,11 @@ impl Capabilities {
             display_name: Some(details.name),
             description: Some(details.description),
             color: Some(details.color),
-            timezone: Some(details.timezone),
         };
         let owner = held.collection.owner_id;
         self.dav
             .collections
-            .update(owner, held.kind(), &held.collection.uri, patch)
+            .update(owner, &held.collection.uri, patch)
             .await?;
         Ok(self.held_one(actor, collection).await?.view())
     }
@@ -118,7 +111,7 @@ impl Capabilities {
         }
         self.dav
             .collections
-            .delete(actor, held.kind(), &held.collection.uri)
+            .delete(actor, &held.collection.uri)
             .await?;
         Ok(())
     }
@@ -133,7 +126,7 @@ impl Capabilities {
         let found = self
             .dav
             .collections
-            .shares_of(actor, held.kind(), &home(actor, &held))
+            .shares_of(actor, &home(actor, &held))
             .await?;
         Ok(found.into_iter().map(share).collect())
     }
@@ -147,16 +140,16 @@ impl Capabilities {
     ) -> CapabilityResult<CollectionShare> {
         let actor = self.require_user(invocation).await?;
         let held = self.held_one(actor, collection).await?;
-        let (collections, kind, home) = (&self.dav.collections, held.kind(), home(actor, &held));
+        let (collections, home) = (&self.dav.collections, home(actor, &held));
         let id = match grantee {
             ShareGrantee::User(user) => {
                 collections
-                    .share_with_user(actor, kind, &home, user, role)
+                    .share_with_user(actor, &home, user, role)
                     .await?
             }
             ShareGrantee::Group(group) => {
                 collections
-                    .share_with_group(actor, kind, &home, group, role)
+                    .share_with_group(actor, &home, group, role)
                     .await?
             }
         };
@@ -192,7 +185,7 @@ impl Capabilities {
         let held = self.held_one(actor, collection).await?;
         self.dav
             .collections
-            .leave(actor, held.kind(), &home(actor, &held))
+            .leave(actor, &home(actor, &held))
             .await?;
         Ok(())
     }

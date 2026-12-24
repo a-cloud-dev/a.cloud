@@ -31,14 +31,6 @@ fn mail_server(out: &mut String, tag: &str, kind: &str, host: &str, port: u16) {
     out.push_str(&format!("</{tag}>"));
 }
 
-fn dav_source(out: &mut String, tag: &str, kind: &str, url: &str) {
-    out.push_str(&format!("<{tag} type=\"{kind}\">"));
-    element(out, "username", "%EMAILADDRESS%");
-    element(out, "authentication", "http-basic");
-    element(out, "serverURL", url);
-    out.push_str(&format!("</{tag}>"));
-}
-
 pub fn thunderbird(found: &Discovery<'_>) -> String {
     let mut out =
         String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<clientConfig version=\"1.1\">");
@@ -66,8 +58,11 @@ pub fn thunderbird(found: &Discovery<'_>) -> String {
     escape(&mut out, found.help_url);
     out.push_str("\"><descr lang=\"en\">Sign in with an app password from your account's security page.</descr></documentation>");
     out.push_str("</emailProvider>");
-    dav_source(&mut out, "addressBook", "carddav", found.dav_url);
-    dav_source(&mut out, "calendar", "caldav", found.dav_url);
+    out.push_str("<addressBook type=\"carddav\">");
+    element(&mut out, "username", "%EMAILADDRESS%");
+    element(&mut out, "authentication", "http-basic");
+    element(&mut out, "serverURL", found.dav_url);
+    out.push_str("</addressBook>");
     out.push_str("</clientConfig>\n");
     out
 }
@@ -143,7 +138,7 @@ mod tests {
         assert!(xml.contains("<incomingServer type=\"imap\"><hostname>mail.example.de</hostname><port>993</port><socketType>SSL</socketType>"));
         assert!(xml.contains("<outgoingServer type=\"smtp\"><hostname>mail.example.de</hostname><port>465</port><socketType>SSL</socketType>"));
         assert!(xml.contains("<username>%EMAILADDRESS%</username>"));
-        assert!(xml.contains("<calendar type=\"caldav\"><username>%EMAILADDRESS%</username><authentication>http-basic</authentication><serverURL>https://cloud.example.de/remote.php/dav/</serverURL></calendar>"));
+        assert!(xml.contains("<addressBook type=\"carddav\"><username>%EMAILADDRESS%</username><authentication>http-basic</authentication><serverURL>https://cloud.example.de/remote.php/dav/</serverURL></addressBook>"));
         assert!(xml.contains("<displayName>a.cloud &amp; co</displayName>"));
     }
 

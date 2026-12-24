@@ -1,5 +1,5 @@
 use acloud_core::Error;
-use acloud_core::collections::{Kind, Role};
+use acloud_core::collections::Role;
 use acloud_core::iam::{Condition, Resource, RuleFields};
 use sqlx::PgPool;
 
@@ -26,8 +26,8 @@ async fn a_rule_can_name_a_lower_role_and_a_scope(db: PgPool) {
     let amy = user(&w, "amy").await;
     let editor = user(&w, "editor").await;
     let manager = user(&w, "manager").await;
-    let one = calendar(&w, ann).await;
-    calendar(&w, amy).await;
+    let one = book(&w, ann).await;
+    book(&w, amy).await;
     for owner in [ann, amy] {
         share(&w, owner, editor, Role::Edit).await;
     }
@@ -44,7 +44,7 @@ async fn a_rule_can_name_a_lower_role_and_a_scope(db: PgPool) {
     assert!(grants(&w, manager, "ann").await[1]);
     assert!(
         grants(&w, editor, "amy").await[1],
-        "the scope leaves the other calendar alone"
+        "the scope leaves the other address book alone"
     );
 }
 
@@ -53,8 +53,8 @@ async fn conditions_and_scopes_that_make_no_sense_are_refused(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let one = calendar(&w, ann).await;
-    let book = collection(&w, ann, Kind::AddressBook, "contacts").await;
+    let one = book(&w, ann).await;
+    let book = second_book(&w, ann).await;
     let gone = Resource {
         id: one.id + book.id + 1000,
         ..one
