@@ -29,21 +29,25 @@ pub struct Client(BufReader<Box<dyn Wire>>);
 impl Client {
     pub async fn plain(host: &str, port: u16) -> Option<Self> {
         let stream = TcpStream::connect((host, port)).await.ok()?;
-        Self::greeted(Box::new(stream)).await
+        Self(BufReader::new(Box::new(stream))).introduced().await
     }
 
     pub async fn secure(host: &str, port: u16) -> Option<Self> {
+        Self::unasked(host, port).await?.introduced().await
+    }
+
+    pub async fn unasked(host: &str, port: u16) -> Option<Self> {
         let stream = TcpStream::connect((host, port)).await.ok()?;
         let name = "localhost".try_into().expect("a name");
         let connector = opportunistic_connector().expect("connector");
-        Self::greeted(Box::new(connector.connect(name, stream).await.ok()?)).await
+        let wire = connector.connect(name, stream).await.ok()?;
+        Some(Self(BufReader::new(Box::new(wire))))
     }
 
-    async fn greeted(wire: Box<dyn Wire>) -> Option<Self> {
-        let mut client = Self(BufReader::new(wire));
-        let hello = client.hear().await?;
+    async fn introduced(mut self) -> Option<Self> {
+        let hello = self.hear().await?;
         assert!(hello.starts_with("hello "), "{hello}");
-        Some(client)
+        Some(self)
     }
 
     pub async fn say(&mut self, line: &str) {
@@ -89,7 +93,7 @@ pub fn section(port: u16, encryption: &str) -> &'static str {
     format!("[[ports]]\nname = \"talk\"\nport = {port}\nencryption = \"{encryption}\"\n").leak()
 }
 
-fn certified(files: &TempDir) -> [PathBuf; 2] {
+pub fn certified(files: &TempDir) -> [PathBuf; 2] {
     let made = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).expect("made");
     let paths = ["cert.pem", "key.pem"].map(|name| files.path().join(name));
     std::fs::write(&paths[0], made.cert.pem()).expect("certificate");

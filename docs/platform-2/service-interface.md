@@ -126,7 +126,7 @@ A connection has said who it is after `sign_in`, or when the plugin calls `ident
 
 ### Whose rights
 
-A line server with sign-in, complete. It is the example of the guide of the SDK 0.86.0 ("A part that keeps running"), tested there word for word.
+A line server with sign-in, complete. It is the example of the guide of the SDK 0.87.0 ("A part that keeps running"), tested there word for word.
 
 ```rust
 use acloud::prelude::*;
