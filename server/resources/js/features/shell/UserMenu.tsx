@@ -6,11 +6,13 @@ import { chooseTheme, useThemePreference, type ThemePreference } from '@/ui/hook
 import { Avatar, AvatarButton, avatarUrl } from '@/ui/Avatar'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { openOverlay } from './overlayState'
-import { ContrastIcon, GlobeIcon, KeyboardIcon, LogOutIcon, MoonIcon, SunIcon, UserCogIcon } from 'lucide-react'
+import { ContrastIcon, GlobeIcon, KeyboardIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon, UserCogIcon } from 'lucide-react'
 
 const NAMES: Record<Locale, string> = { en: 'English', de: 'Deutsch' }
 
-export function UserMenu({ me }: { me: Me }) {
+type Settings = { label: string; open: () => void }
+
+export function useAccountEntries(me: Me, settings?: Settings): MenuEntry[] {
   const t = useT()
   const locale = useLocale()
   const theme = useThemePreference()
@@ -19,8 +21,7 @@ export function UserMenu({ me }: { me: Me }) {
     { id: 'light', label: t('theme.light') },
     { id: 'dark', label: t('theme.dark') },
   ]
-  const label = t('user.menu', { name: me.displayName })
-  const entries: MenuEntry[] = [
+  return [
     {
       kind: 'node',
       id: 'who',
@@ -35,6 +36,7 @@ export function UserMenu({ me }: { me: Me }) {
       ),
     },
     { kind: 'separator', id: 'sep-who' },
+    ...(settings ? [{ id: 'settings', label: settings.label, icon: SettingsIcon, onSelect: settings.open }] : []),
     { id: 'account', label: t('user.manage'), icon: UserCogIcon, onSelect: () => router.visit('/account') },
     { id: 'language', label: t('shell.language'), icon: GlobeIcon, submenu: LOCALES.map((code) => ({ id: code, label: NAMES[code], checked: code === locale, onSelect: () => setLocale(code) })) },
     { id: 'theme', label: t('account.appearance.theme'), icon: theme === 'dark' ? MoonIcon : theme === 'light' ? SunIcon : ContrastIcon, submenu: themes.map((entry) => ({ id: entry.id, label: entry.label, checked: entry.id === theme, onSelect: () => chooseTheme(entry.id) })) },
@@ -42,5 +44,10 @@ export function UserMenu({ me }: { me: Me }) {
     { kind: 'separator', id: 'sep-out' },
     { id: 'signout', label: t('user.signOut'), icon: LogOutIcon, onSelect: () => router.post('/logout') },
   ]
+}
+
+export function UserMenu({ me, settings }: { me: Me; settings?: Settings }) {
+  const label = useT()('user.menu', { name: me.displayName })
+  const entries = useAccountEntries(me, settings)
   return <Menu align="end" entries={entries} trigger={<AvatarButton name={me.displayName} id={me.id} src={avatarUrl(me.id, me.avatarVersion)} label={label} className="ml-1" />} />
 }

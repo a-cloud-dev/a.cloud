@@ -4,6 +4,7 @@ import { FieldLabels } from './fieldLabels'
 import { useFieldCheck } from './hooks/useFieldCheck'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
+import { lineClass, lineLabelClass } from './lineField'
 import { Input as PlainInput, Textarea as PlainTextarea, inputClass } from './shadcn/input'
 import { Switch as SwitchBase } from './shadcn/switch'
 import { cn } from './shadcn/utils'
@@ -18,13 +19,14 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'colo
   helper?: string
   trailing?: ReactNode
   filled?: boolean
+  line?: boolean
 }
 
 export { FieldLabels }
 
 const labelClass = 'text-xs font-medium text-muted-foreground'
 
-export function TextField({ label, error, helper, trailing, filled, className, id, type: wanted, ...rest }: TextFieldProps) {
+export function TextField({ label, error, helper, trailing, filled, line = false, className, id, type: wanted, ...rest }: TextFieldProps) {
   const generated = useId()
   const inputId = id ?? generated
   const note = `${inputId}-note`
@@ -36,17 +38,17 @@ export function TextField({ label, error, helper, trailing, filled, className, i
   const wrong = error ?? check.fault
   const message = wrong ?? helper
   return (
-    <div data-slot="field" className={cn('flex w-full flex-col gap-1', className)}>
-      <label htmlFor={inputId} className={filled ? 'sr-only' : labelClass}>
+    <div data-slot="field" data-line={line || undefined} className={cn('w-full', line ? lineClass : 'flex flex-col gap-1', wrong && line && 'border-destructive', className)}>
+      <label htmlFor={inputId} className={filled ? 'sr-only' : line ? lineLabelClass : labelClass}>
         {label}
       </label>
-      <div className={cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', wrong && 'border-destructive')}>
+      <div className={line ? 'flex h-10 min-w-0 flex-1 items-center gap-1 text-base' : cn(inputClass, 'items-center gap-1 px-0 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25 has-[input:disabled]:bg-muted has-[input:disabled]:text-muted-foreground', wrong && 'border-destructive')}>
         <input
           id={inputId}
           type={type}
           aria-invalid={wrong ? true : undefined}
           aria-describedby={message ? note : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent px-3 outline-none placeholder:text-subtle"
+          className={cn('h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle', !line && 'px-3')}
           {...rest}
           onInvalid={check.onInvalid}
           onInput={check.onInput}
@@ -59,7 +61,7 @@ export function TextField({ label, error, helper, trailing, filled, className, i
         ) : null}
       </div>
       {message ? (
-        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', wrong ? 'text-destructive' : 'text-muted-foreground')}>
+        <p id={note} role={wrong ? 'alert' : undefined} className={cn('text-xs', line && 'basis-full pb-2', wrong ? 'text-destructive' : 'text-muted-foreground')}>
           {message}
         </p>
       ) : null}

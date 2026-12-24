@@ -8,6 +8,7 @@ import { notificationState } from '@/ui/hooks/browserNotifications'
 import { accessStateFor } from '@/ui/useAccess'
 import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
+import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
@@ -38,7 +39,7 @@ export function Overlays() {
       return keys ? [{ id: `go.${app.id}`, keys, label: t('shell.hotkeys.go', { app: t(app.label) }), group: navigation, run: () => router.visit(app.home) }] : []
     })
     return [
-      { id: 'palette', keys: 'mod+k', label: t('shell.hotkeys.palette'), group: general, global: true, run: () => openOverlay('palette') },
+      { id: 'palette', keys: 'mod+k', label: t('shell.hotkeys.palette'), group: general, global: true, run: openSearch },
       ...(props.aiEnabled === true ? [{ id: 'ai', keys: 'g a', label: t('shell.hotkeys.ai'), group: general, run: () => setAssistantOpen(!assistantOpen) }] : []),
       { id: 'help', keys: '?', label: t('shell.hotkeys.help'), group: general, run: () => openOverlay('help') },
       ...jumps,

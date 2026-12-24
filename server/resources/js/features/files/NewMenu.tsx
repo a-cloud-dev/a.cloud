@@ -2,7 +2,9 @@ import { useRef } from 'react'
 import { usePage } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useT } from '@/i18n'
+import { fileKind } from '@/ui/fileKind'
 import { FilePicker } from '@/ui/FilePicker'
+import { KindIcon } from '@/ui/FileTypeIcon'
 import { useContributeNewEntries } from '@/ui/hooks/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
 import { pluginGlyph } from '@/ui/pluginIcons'
@@ -17,6 +19,12 @@ export function newTarget(folder: FileEntry | undefined): { parentId: number | n
   return { parentId, canWrite: parentId !== null && folder?.canEdit !== false }
 }
 
+function creationIcon({ extension, icon }: { extension: string; icon: string | null }) {
+  const kind = fileKind('', `x.${extension}`, false)
+  if (kind !== 'file') return <KindIcon kind={kind} size={16} />
+  return (icon === null ? undefined : pluginGlyph(icon)) ?? FilePlusIcon
+}
+
 export function NewMenu() {
   const t = useT()
   const { props } = usePage<{ folder?: FileEntry }>()
@@ -28,7 +36,7 @@ export function NewMenu() {
   const creations: MenuEntry[] = offered.map(({ app, create, name }) => ({
     id: `new-${app.id}-${create.extension}`,
     label: offered.filter((other) => other.name === name).length > 1 ? `${name} (${app.name})` : name,
-    icon: (create.icon === null ? undefined : pluginGlyph(create.icon)) ?? FilePlusIcon,
+    icon: creationIcon(create),
     onSelect: () => (parentId === null ? undefined : createFile(parentId, app.id, create.extension, name)),
   }))
   const entries: MenuEntry[] = canWrite

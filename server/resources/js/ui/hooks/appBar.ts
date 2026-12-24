@@ -1,5 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import type { IconName } from '@a-cloud/ui/marks'
+import type { OpenFile } from '../fileBar/state'
 import type { LucideIcon } from '../Icon'
 
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
@@ -8,9 +9,9 @@ export type NavMode = 'side' | 'strip' | 'none' | 'bare'
 export type NavTab = { href: string; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
 export type NavTold = { mode: NavMode; tabs: NavTab[] }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean; file: OpenFile | null; search: (() => boolean) | null; searching: boolean }
 
-const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false }
+const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, search: null, searching: false }
 let bar: Bar = EMPTY
 const listeners = new Set<() => void>()
 
@@ -81,6 +82,31 @@ export function useStripShown(strip: boolean): void {
     return () => publish({ strip: false })
   }, [strip])
 }
+
+export function useAppFile(file: OpenFile): void {
+  useLayoutEffect(() => {
+    publish({ file })
+    return () => publish({ file: null })
+  }, [file])
+}
+
+function leadInto(input: HTMLInputElement | null): boolean {
+  if (input === null || input === document.activeElement) return false
+  if (input.checkVisibility()) input.focus()
+  else publish({ searching: true })
+  return true
+}
+
+export function useAppSearch(input: RefObject<HTMLInputElement | null>): void {
+  useEffect(() => {
+    publish({ search: () => leadInto(input.current) })
+    return () => publish({ search: null, searching: false })
+  }, [input])
+}
+
+export const leadToSearch = (): boolean => bar.search?.() ?? false
+
+export const endSearching = (): void => publish({ searching: false })
 
 export function useAppBar(): Bar {
   return useSyncExternalStore(

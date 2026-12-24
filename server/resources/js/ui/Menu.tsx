@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react'
 import { ContextMenu as ContextPrimitive, DropdownMenu as DropdownPrimitive } from 'radix-ui'
 import { keepMovedFocus, returnFocusInto } from './hooks/returnFocus'
+import { useFrameEntered } from './hooks/useFrameEntered'
 import { glyph, type LucideIcon } from './Icon'
 import { surfaceClass } from './shadcn/popover'
 import { cn } from './shadcn/utils'
@@ -141,6 +142,11 @@ export function Menu({ trigger, entries, align = 'start', side = 'bottom', open,
     setOwnOpen(next)
     onOpenChange?.(next)
   }
+  const leaveForFrame = () => {
+    leftOutside.current = true
+    change(false)
+  }
+  useFrameEntered(leaveForFrame, open ?? ownOpen)
   return (
     <DropdownPrimitive.Root open={open ?? ownOpen} onOpenChange={change} modal={false}>
       <DropdownPrimitive.Trigger asChild ref={triggerRef} data-slot="menu-trigger">

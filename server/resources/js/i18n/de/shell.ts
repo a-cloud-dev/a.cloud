@@ -4,6 +4,8 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.search': 'Suchen',
   'shell.palette.title': 'Befehlspalette',
   'shell.palette.placeholder': 'Suchen oder springen zu…',
+  'shell.palette.file': 'In dieser Datei',
+  'shell.palette.find': '„{q}“ in dieser Datei suchen',
   'shell.palette.empty': 'Keine Treffer',
   'shell.palette.go': 'Gehe zu',
   'shell.palette.create': 'Erstellen',

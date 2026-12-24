@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { PropsOf } from '@a-cloud/ui/contract'
 import type { FileEntry } from '@/types/api'
 import { VersionList } from '@/features/files'
@@ -33,14 +33,30 @@ export function RemoteFileActions({ session, props }: { session: Session; props:
 
 function Actions({ plugin, node, actions }: { plugin: string; node: number; actions: readonly Action[] }) {
   const t = useT()
+  const { offered, run, opened } = useGivenFile(plugin, node, actions)
+  if (offered.length === 0 && !opened) return null
+  return (
+    <>
+      <Menu
+        trigger={<Button variant="outlined">{t('plugin.file.actions')}</Button>}
+        entries={offered.map((action) => ({ id: action, label: t(KINDS[action].label), icon: KINDS[action].icon, onSelect: () => void run(action) }))}
+      />
+      {opened}
+    </>
+  )
+}
+
+export function useGivenFile(plugin: string, node: number | null, actions: readonly Action[]): { offered: Action[]; run: (action: Action) => Promise<void>; opened: ReactNode } {
+  const t = useT()
   const [opened, setOpened] = useState<Opened | null>(null)
   const [changes, setChanges] = useState(0)
-  const entry = useAsyncResult<FileEntry | null>(`${plugin}:${node}:${changes}`, () => httpApi.givenFile(plugin, node).catch(() => null), null, 0)
+  const look = () => (node === null ? Promise.resolve(null) : httpApi.givenFile(plugin, node).catch(() => null))
+  const entry = useAsyncResult<FileEntry | null>(node === null || actions.length === 0 ? null : `${plugin}:${node}:${changes}`, look, null, 0)
   const offered = entry ? [...new Set(actions)].filter((action) => KINDS[action].allowed(entry)) : []
   const again = () => setChanges((count) => count + 1)
 
   const run = async (action: Action) => {
-    const fresh = await httpApi.givenFile(plugin, node).catch(() => null)
+    const fresh = await look()
     if (!fresh || !KINDS[action].allowed(fresh)) {
       notifyError(t('plugin.file.gone'))
       return again()
@@ -52,27 +68,22 @@ function Actions({ plugin, node, actions }: { plugin: string; node: number; acti
     setOpened(null)
     again()
   }
-  const rename = (name: string) => httpApi.renameGivenFile(plugin, node, name).then(close, (failure: unknown) => failureText(t, failure))
-  const restore = (version: number, done: () => void) =>
-    void httpApi.restoreGivenVersion(plugin, node, version).then(done, (failure: unknown) => notifyError(failureText(t, failure)))
+  return { offered, run, opened: opened ? <Opened plugin={plugin} opened={opened} close={close} /> : null }
+}
 
-  if (offered.length === 0 && !opened) return null
+function Opened({ plugin, opened: { action, entry }, close }: { plugin: string; opened: Opened; close: () => void }) {
+  const t = useT()
+  if (action === 'share') return <ShareDialog entry={entry} onClose={close} />
+  const rename = (name: string) => httpApi.renameGivenFile(plugin, entry.id, name).then(close, (failure: unknown) => failureText(t, failure))
+  const restore = (version: number, done: () => void) =>
+    void httpApi.restoreGivenVersion(plugin, entry.id, version).then(done, (failure: unknown) => notifyError(failureText(t, failure)))
   return (
-    <>
-      <Menu
-        trigger={<Button variant="outlined">{t('plugin.file.actions')}</Button>}
-        entries={offered.map((action) => ({ id: action, label: t(KINDS[action].label), icon: KINDS[action].icon, onSelect: () => void run(action) }))}
-      />
-      {opened?.action === 'share' ? <ShareDialog entry={opened.entry} onClose={close} /> : null}
-      {opened && opened.action !== 'share' ? (
-        <Dialog open onOpenChange={(open) => !open && close()} title={opened.entry.name}>
-          {opened.action === 'versions' ? (
-            <VersionList entry={opened.entry} restore={restore} />
-          ) : (
-            <NameField label={t('files.rename.label')} initial={opened.entry.name} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={rename} onCancel={close} />
-          )}
-        </Dialog>
-      ) : null}
-    </>
+    <Dialog open onOpenChange={(open) => !open && close()} title={entry.name}>
+      {action === 'versions' ? (
+        <VersionList entry={entry} restore={restore} />
+      ) : (
+        <NameField label={t('files.rename.label')} initial={entry.name} saveLabel={t('common.save')} cancelLabel={t('common.cancel')} onSave={rename} onCancel={close} />
+      )}
+    </Dialog>
   )
 }
