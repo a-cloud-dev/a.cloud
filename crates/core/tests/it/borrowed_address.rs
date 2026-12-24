@@ -69,3 +69,17 @@ async fn an_address_signs_its_owner_in_and_nobody_who_took_it_as_a_name(db: PgPo
     assert!(cloud.users.verify_password_of(eve, EVES).await.is_ok());
     assert!(cloud.users.verify_password_of(eve, BENS).await.is_err());
 }
+
+#[sqlx::test]
+async fn nobody_takes_the_confirmed_address_of_somebody_as_a_name(db: PgPool) {
+    let cloud = world(db).cloud;
+    let ben = account("ben", Some(ADDRESS), BENS);
+    cloud.users.create(ben).await.unwrap();
+
+    let eve = account("Ben@Example.org", None, EVES);
+    let refused = cloud.users.create(eve).await;
+    assert!(matches!(refused, Err(Error::AlreadyExists(name)) if name == "Ben@Example.org"));
+
+    let own = account("carol@example.org", Some("carol@example.org"), EVES);
+    assert!(cloud.users.create(own).await.is_ok());
+}
