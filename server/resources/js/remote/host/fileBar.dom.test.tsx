@@ -62,7 +62,7 @@ const props: Json = {
   back: { label: 'All documents' },
   start: [{ id: 'undo', label: 'Undo', icon: 'undo', keys: 'mod+z' }],
   end: [
-    { id: 'print', label: 'Print', icon: 'print' },
+    { id: 'print', label: 'Print', icon: 'print', main: true },
     { id: 'share', label: 'Share', icon: 'share', cloud: 'share' },
   ],
 }
@@ -129,4 +129,5 @@ test('on a phone the buttons stand in one menu, with their state', async () => {
   await open()
   expect(button('Undo')).toBeUndefined()
   expect(button('More')).toBeDefined()
+  expect([button('Print')?.getAttribute('aria-label'), button('Print')?.textContent]).toEqual(['Print', ''])
 })
