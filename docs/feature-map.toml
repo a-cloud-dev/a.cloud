@@ -2922,3 +2922,17 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "plugins.pages.way-back"
+area = "plugins"
+title = "On a phone the bar leads from what is open in an app back to the list the app draws itself, by its arrow and by the back button of the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/column.dom.test.tsx::a page that draws its own list leads back from its header %s",
+  "server/resources/e2e-plugins/presses.spec.ts::${way} leads from what is open back to the list an app draws itself, on a phone only",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Arrow at the start of the bar"

@@ -34,6 +34,26 @@ for (const slow of ['Jonas', 'Mira'])
     }
   })
 
+for (const way of ['the arrow', 'the browser'])
+  test(`${way} leads from what is open back to the list an app draws itself, on a phone only`, async ({ page }) => {
+    await page.goto('/apps/showcase/talk/Lea')
+    const arrow = page.getByRole('button', { name: 'Back to Talks' })
+    await expect(page.getByText('Open: Lea')).toBeVisible()
+    await expect(arrow).toHaveCount(0)
+    await page.setViewportSize(PHONE)
+    await page.goto('/apps/showcase/talk/none')
+    await expect(page.getByText('Open: none')).toBeVisible()
+    await expect(arrow).toHaveCount(0)
+    await page.getByRole('main').getByText('Jonas', { exact: true }).click()
+    await expect(page.getByText('Open: Jonas')).toBeVisible()
+    await expect(arrow).toBeVisible()
+    if (way === 'the arrow') await arrow.click()
+    else await page.goBack()
+    await expect(page.getByText('Open: none')).toBeVisible()
+    await expect(page).toHaveURL(/\/talk\/none$/)
+    await expect(arrow).toHaveCount(0)
+  })
+
 test('a call shows above an open window of an app on a phone and can be answered', async ({ page }, info) => {
   await page.setViewportSize(PHONE)
   await page.goto('/apps/showcase/talk/Lea')
