@@ -20,7 +20,7 @@ pub async fn queue_message(db: &PgPool, user_id: i64, recipients: &[&str]) -> Re
     )
     .bind(user_id)
     .bind(recipients)
-    .bind("Subject: Lunch\n\nAt noon.\n.\n")
+    .bind(b"Subject: Lunch\n\nAt noon.\n.\n".as_slice())
     .fetch_one(db)
     .await?)
 }

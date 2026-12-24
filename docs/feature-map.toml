@@ -956,7 +956,7 @@ area = "search"
 title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files in small steps"
 status = "done"
 endpoints = ["GET /search/full", "POST /admin/search/backfill"]
-tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_walks_its_sources_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
+tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_queues_every_file_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
 [feature.ui]
 route = "/home"
 control = "Search results, to be built"
@@ -1021,7 +1021,7 @@ area = "shell"
 title = "Choose per app whether it may notify you; file shares and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
-tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person"]
+tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "crates/platform/tests/suite/notifications.rs::a_person_switches_the_notifications_of_an_app_off_and_on_again", "crates/platform/tests/suite/notifications.rs::the_choice_survives_an_update_and_an_app_without_notices_is_not_listed", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person"]
 [feature.ui]
 route = "/account/notifications"
 control = "Notifications in the account menu"

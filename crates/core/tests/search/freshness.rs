@@ -138,7 +138,7 @@ async fn the_backfill_queues_existing_data_once_and_the_worker_indexes_it(db: Pg
 }
 
 #[sqlx::test]
-async fn the_backfill_walks_its_sources_in_small_steps(db: PgPool) {
+async fn the_backfill_queues_every_file_in_small_steps(db: PgPool) {
     let w = world(db);
     let alice = user(&w, "alice").await;
     let root = root_id(&w, alice).await;
@@ -158,8 +158,7 @@ async fn the_backfill_walks_its_sources_in_small_steps(db: PgPool) {
         cursor = step.next;
         assert!(steps < 50);
     }
-    assert!(queued >= 5);
-    assert!(steps > 3);
+    assert_eq!((queued, steps), (5, 3));
 }
 
 #[sqlx::test]

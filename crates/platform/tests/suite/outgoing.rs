@@ -52,7 +52,7 @@ async fn a_person_sends_under_the_confirmed_address_only() {
         )
         .await;
 
-    assert_eq!(own[0], format!("ok:Ada|{ADA}|true"));
+    assert_eq!(own[0], format!("ok:Ada Lovelace|{ADA}|true"));
     assert_eq!(own[1], "err:denied:");
     assert!(own[2].starts_with("err:invalid:"), "{}", own[2]);
     assert_eq!(bob, ["ok:", "err:denied:"]);

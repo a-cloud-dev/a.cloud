@@ -11,7 +11,7 @@ use crate::support::{Account, notification_feed};
 pub struct ReadRequest {
     #[validate(max_length(40).message("max_length::max"))]
     id: Option<String>,
-    #[validate(max_length(24).message("max_length::max"))]
+    #[validate(max_length(64).message("max_length::max"))]
     app: Option<String>,
 }
 
