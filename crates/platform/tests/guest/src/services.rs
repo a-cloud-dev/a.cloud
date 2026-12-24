@@ -77,6 +77,8 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["seed", page, text] => live::seed(&subject("page", page), text)
             .map(|done| done.to_string())
             .map_err(errors!(live)),
+        ["seed-large", page, size, letter] => seed_large(page, size, letter),
+        ["read-large", page] => read_large(page),
         ["revert", page] => live::revert(&subject("page", page))
             .map(|done| done.to_string())
             .map_err(errors!(live)),
@@ -120,6 +122,40 @@ pub(crate) fn last() -> String {
 
 pub(crate) fn remember(id: &str) {
     LAST.with_borrow_mut(|last| id.clone_into(last));
+}
+
+const PIECE: usize = 256 * 1024;
+
+fn seed_large(page: &str, size: &str, letter: &str) -> Result<String, String> {
+    let held = |error: blobs::Error| format!("{error:?}");
+    let state = letter.repeat(size.parse().unwrap_or_default());
+    let upload = blobs::Upload::create("state", "text/plain").map_err(held)?;
+    for chunk in state.as_bytes().chunks(PIECE) {
+        upload.write(chunk).map_err(held)?;
+    }
+    let found = blobs::Upload::finish(upload).map_err(held)?;
+    live::seed_from(&subject("page", page), &found.id)
+        .map(|done| done.to_string())
+        .map_err(errors!(live))
+}
+
+fn read_large(page: &str) -> Result<String, String> {
+    let stored = live::read_stored(&subject("page", page)).map_err(errors!(live))?;
+    let inline = stored.document.snapshot.is_some();
+    let mut state = stored.document.snapshot.unwrap_or_default().into_bytes();
+    if let Some(large) = stored.large {
+        while (state.len() as u64) < large.size {
+            let piece = blobs::read(&large.id, state.len() as u64, PIECE as u32)
+                .map_err(|error| format!("{error:?}"))?;
+            if piece.is_empty() {
+                break;
+            }
+            state.extend(piece);
+        }
+    }
+    let first = state.first().map(|byte| char::from(*byte)).unwrap_or('-');
+    let is_uniform = state.iter().all(|byte| Some(byte) == state.first());
+    Ok(format!("{} {first} {is_uniform} {inline}", state.len()))
 }
 
 fn upload(name: &str, chunks: &[&str]) -> Result<String, blobs::Error> {
