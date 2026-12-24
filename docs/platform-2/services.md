@@ -24,7 +24,7 @@ Contributions to the shell, such as navigation, widgets, search links and tools 
 An app may answer a path of the server itself (`acloud:serve`), with every method.
 
 - The manifest names each path under `[[serves]]` with a name an administrator reads. Each is approved on its own, none by default.
-- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
+- An app can take `/{its id}`, `/remote.php/dav/{word}` and `/.well-known/{word}`. What the core serves cannot be taken, calendars and address books included until they leave the core; `cargo xtask verify` keeps that list equal to the routes. A path or a principal property another app holds is refused at install.
 - A path is decoded and normalised once. `..`, empty parts and encoded slashes reach no app.
 - Sign-in is by app password only, never the account password, with the throttle of the server. Cookies and browser sessions count nothing. The app sees neither `Authorization` nor cookies. Rights, zones and audit are those of any call.
 - `Destination` reaches the app only for this server and inside the same claimed path.

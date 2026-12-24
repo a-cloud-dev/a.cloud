@@ -167,7 +167,7 @@ mod tests {
         ] {
             let redirected = ServeSection {
                 redirect: Some(target.to_owned()),
-                ..serve("/.well-known/caldav")
+                ..serve("/.well-known/notes")
             };
             let found = is_serve(&manifest, &redirected, &PATHS);
             assert_eq!(found, is_allowed, "{target}");
