@@ -9,12 +9,14 @@ use crate::component_http::world::World;
 const SCANNER: &str = "scanner";
 const PRINTER: &str = "printer";
 const ONE: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"always\"\n";
+const OPEN: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"later\"\n";
 const TWO: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"always\"\n\
                    [[ports]]\nname = \"plain\"\nport = 7401\nencryption = \"later\"\n";
 
 fn part(id: &'static str, version: &'static str, sections: &'static str) -> Release {
     Release {
         sections,
+        scopes: r#""acloud:platform/sql", "acloud:platform/identity""#,
         ..release(id, version, Fixture::Scanner)
     }
 }
@@ -32,7 +34,11 @@ fn port_of<'a>(offer: &'a Value, port: &str) -> &'a Value {
         .as_array()
         .expect("permissions")
         .iter()
-        .find(|view| view["permission"] == json!({"capability": "inbound", "resource": port}))
+        .find(|view| {
+            let asked = view["permission"]["capability"].as_str();
+            asked.is_some_and(|name| name.starts_with("inbound"))
+                && view["permission"]["resource"] == port
+        })
         .expect("the port is asked for")
 }
 
@@ -171,4 +177,33 @@ async fn no_port_is_allowed_without_its_number() {
             "{resource:?}: {refused:?}"
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_gives_up_encryption_asks_again() {
+    let (world, shelf) = stocked(&[part(SCANNER, "1.0.0", ONE)]).await;
+    world.take_offer(SCANNER).await;
+
+    shelf.publish(&[part(SCANNER, "2.0.0", OPEN)]);
+    world.sync().await;
+    let offer = world.offer(SCANNER).await;
+
+    assert_eq!(offer["isAskingForMore"], true, "{offer}");
+    let asked = port_of(&offer, "7400");
+    assert_eq!(asked["isNew"], true);
+    let title = asked["title"].as_str().expect("a title");
+    assert!(title.ends_with("also without encryption"), "{title}");
+    assert_eq!(offer["blocked"], Value::Null);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_port_has_one_owner_with_and_without_encryption() {
+    let (world, _shelf) =
+        stocked(&[part(SCANNER, "1.0.0", ONE), part(PRINTER, "1.0.0", OPEN)]).await;
+    world.take_offer(SCANNER).await;
+
+    let offer = world.offer(PRINTER).await;
+
+    let reason = offer["blocked"].as_str().expect("a reason");
+    assert!(reason.contains("App scanner"), "{reason}");
 }

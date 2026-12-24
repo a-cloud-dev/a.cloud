@@ -11,7 +11,7 @@ use acloud_runtime::{
 };
 
 use super::host::PartHost;
-use super::{Entry, Phase, Ports, RETRY, close};
+use super::{Entry, Parts, Phase, Ports, RETRY, close};
 use crate::services::component_runtime::engine::Engine;
 use crate::services::component_runtime::generations::Lease;
 
@@ -44,10 +44,29 @@ struct Next {
     ports: Ports,
 }
 
+impl Parts {
+    fn is_wanted(&self, next: &Next) -> bool {
+        let entries = self.entries();
+        let entry = entries.get(&next.plugin);
+        entry.is_some_and(|entry| entry.serial == next.serial)
+    }
+}
+
 impl Engine {
     pub(super) async fn change_parts(self: &Arc<Self>, wanted: HashMap<String, Ports>) {
         let (gone, changes) = self.planned(wanted);
-        close(gone).await;
+        let engine = self.clone();
+        let changing = async move {
+            close(gone).await;
+            engine.start_changes(changes);
+        };
+        let done = tokio::spawn(self.parts.changes.track_future(changing)).await;
+        if let Err(error) = done {
+            tracing::error!(%error, "cannot change the permanent parts");
+        }
+    }
+
+    fn start_changes(self: &Arc<Self>, changes: Vec<Change>) {
         for change in changes {
             let engine = self.clone();
             let work = async move {
@@ -140,7 +159,9 @@ impl Engine {
             Err(reason) => {
                 tracing::error!(plugin = next.plugin, reason, "a permanent part starts anew");
                 service.stop().await;
-                self.begin(next).await;
+                if self.parts.is_wanted(&next) {
+                    self.begin(next).await;
+                }
             }
         }
     }

@@ -12,8 +12,8 @@ pub mod sdk;
 pub use error::{PluginError, Result};
 pub use manifest::{PluginManifest, unversioned, valid_plugin_id};
 pub use manifest_sections::{
-    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, ProvidesSection,
-    SubscriptionSection, ToolAccess, ToolSection,
+    CreatesSection, EventSection, JobSection, OpensSection, PeersSection, PortEncryption,
+    PortSection, ProvidesSection, SubscriptionSection, ToolAccess, ToolSection,
 };
 pub use package::{
     ComponentAdmission, PackageSignature, TOOLS_SCOPE, build_acpkg, check_tool_input,

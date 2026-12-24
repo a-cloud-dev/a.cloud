@@ -16,6 +16,10 @@ pub(crate) const RUN: &str = "run";
 
 type Store<'a> = StoreContextMut<'a, SharedCtx>;
 
+#[derive(Debug, thiserror::Error)]
+#[error("it asked for more than it takes")]
+struct Flooded;
+
 struct Seated {
     room: std::sync::Arc<Room>,
     call_fuel: u64,
@@ -40,6 +44,9 @@ fn paid(
     bytes: usize,
 ) -> wasmtime::Result<std::sync::Arc<Room>> {
     let seated = seated(core, store)?;
+    if seated.room.is_flooded() {
+        return Err(Flooded.into());
+    }
     let price = seated.call_fuel.saturating_add(cost(bytes));
     let left = store.get_fuel()?.checked_sub(price);
     store.set_fuel(left.ok_or(wasmtime::Trap::OutOfFuel)?)?;

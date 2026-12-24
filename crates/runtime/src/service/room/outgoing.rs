@@ -22,8 +22,8 @@ impl Room {
     }
 
     pub(crate) fn secure(&self, line: u64, last: Vec<u8>) {
-        self.state().begin_switch(line);
-        if self.admit(line, last.len()) {
+        let begins = self.state().begin_switch(line);
+        if begins && self.admit(line, last.len()) {
             self.order(line, Order::Secure(last));
         }
     }

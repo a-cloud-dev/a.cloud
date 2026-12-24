@@ -199,14 +199,15 @@ impl ServiceHost for PartHost {
     }
 
     async fn sign_in(&self, name: &str, password: &str, address: IpAddr) -> Option<Person> {
-        let found = if is_malformed(name, password) {
-            Err(Error::Unauthorized)
-        } else {
-            let client = address.to_string();
-            let tokens = &self.cloud.tokens;
-            tokens.authenticate_app_token(name, password, &client).await
-        };
-        self.record(name, address, &found).await;
+        if is_malformed(name, password) {
+            return None;
+        }
+        let client = address.to_string();
+        let tokens = &self.cloud.tokens;
+        let found = tokens.authenticate_app_token(name, password, &client).await;
+        if !matches!(found, Err(Error::Throttled)) {
+            self.record(name, address, &found).await;
+        }
         found.ok().map(|(user, proof)| Person {
             id: user.id.to_string().into(),
             proof,

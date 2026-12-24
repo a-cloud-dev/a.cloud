@@ -6,8 +6,9 @@ SELECT EXISTS (
       AND g.capability = $4 AND g.resource IN ('', $5)
       AND COALESCE(
           CASE WHEN $4 = 'http' THEN m.manifest_json -> 'capabilities' -> 'http' ? $5
-               WHEN $4 = 'inbound' THEN EXISTS (
+               WHEN $4 IN ('inbound', 'inbound-plain') THEN EXISTS (
                    SELECT 1 FROM jsonb_array_elements(m.manifest_json -> 'ports') p
-                   WHERE p ->> 'port' = $5)
+                   WHERE p ->> 'port' = $5
+                     AND (p ->> 'encryption' = 'always') = ($4 = 'inbound'))
                ELSE m.manifest_json -> 'capabilities' -> 'scopes' ? $4 END,
           false))

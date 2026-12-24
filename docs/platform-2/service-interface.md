@@ -97,7 +97,7 @@ mod scanners {
 
 **Encryption.** The server does it with its own certificate; no plugin sees a private key (`PLUGIN_TLS_CERT` and `PLUGIN_TLS_KEY`; a renewed file is read by itself). Without a certificate a port with `"always"` or `"later"` stays shut and the health page says so. `secure` in `#[port]` starts encrypted, `connection.secure().await?` switches later. The last plain answer ("OK, encrypt now") and the switch reach the server as one step, so a client may send its first encrypted bytes at once. Bytes that arrived before the switch are thrown away, so nobody can smuggle a command in front of it. The server stops handing them over the moment the plugin asks for the switch.
 
-**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port asks again, and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
+**Ports.** The SDK writes `[[ports]]` with `name`, `port` and `encryption` (`"always"`, `"later"` or `"none"`) into the manifest; ports and a permanent part belong together, one without the other is refused (**exists**). A port is an ordinary permission: the administrator reads "Accept connections from outside on port 7400" at the installation, an update that adds a port or gives up its encryption asks again (a port that does not always encrypt is asked for as "also without encryption"), and a port turned off stays off through updates (**exists**). A port has one owner: a second plugin is refused, naming the first, already in the install dialog; if the first gives it up, it does not come back by itself (**exists**). Choosing another outside port comes later. `PLUGIN_PORTS_HOST` names the address of the machine to listen on, normally all of them. In a container the port is added to the Compose file once. TCP only: the engine cannot publish UDP.
 
 | Limit, per node | Value | What happens |
 | --- | --- | --- |
@@ -110,12 +110,16 @@ mod scanners {
 | Messages of `tell` waiting | 64 | Dropped, then `Missed` |
 | Received data of all connections the part has not taken | 8 MiB | The server reads no further |
 | Data of all connections and steps waiting to leave | 16 MiB | The connection that asks for more is closed, the step is refused |
-| Steps | 16 at a time, 2,000 waiting | Refused |
+| Steps | 8 at a time, 2,000 waiting, 1 MiB of input | Refused |
+| Passwords being checked | 4 at a time, 200 waiting | Refused |
+| Time until a connection has said who it is | 5 min | Closed |
+| Events waiting for the part | 32,768 | From half on nobody new comes in; a part that itself causes them is stopped |
+| Connections of all plugins | 8,000 | Refused before the plugin sees it |
 | Orders waiting for one connection | 1,024 | Closed |
 | Permanent parts of all plugins | 32 | The next one does not start and says why |
 | Memory of the part | 64 MiB | The part ends and starts again |
 
-A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. It then no longer counts for its address, so an office behind one address is not locked out. A plugin that forgets the call stays at the stricter limit. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
+A connection has said who it is after `sign_in`, or when the plugin calls `identified()`. It then no longer counts for its address, so an office behind one address is not locked out. A plugin that forgets the call stays at the stricter limits: its connections end after 5 minutes. A mail server that takes letters from strangers calls it as soon as a recipient is accepted. The administrator can change the numbers at the port. The values are proposals; the measurement decides about the first and the last.
 
 ### Whose rights
 

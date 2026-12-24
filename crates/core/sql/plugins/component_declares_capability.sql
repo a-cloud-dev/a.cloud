@@ -5,9 +5,10 @@ SELECT EXISTS (
     WHERE a.plugin_id = $1 AND a.digest = $2
       AND COALESCE(
           CASE
-              WHEN $3 = 'inbound' THEN EXISTS (
+              WHEN $3 IN ('inbound', 'inbound-plain') THEN EXISTS (
                   SELECT 1 FROM jsonb_array_elements(a.manifest_json -> 'ports') p
-                  WHERE p ->> 'port' = $4)
+                  WHERE p ->> 'port' = $4
+                    AND (p ->> 'encryption' = 'always') = ($3 = 'inbound'))
               WHEN $3 <> 'http' THEN a.manifest_json -> 'capabilities' -> 'scopes' ? $3
               WHEN $4 = '' THEN
                   jsonb_array_length(a.manifest_json -> 'capabilities' -> 'http') > 0

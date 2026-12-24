@@ -6,27 +6,50 @@ use crate::service::{
     event::{Entry, Event},
 };
 
+const MAX_NAME_BYTES: usize = 320;
+const MAX_PASSWORD_BYTES: usize = 1_024;
+
 impl Room {
     pub(crate) fn sign_in(self: &Arc<Self>, line: u64, name: String, password: String) {
-        let Some(guest) = self.state().begin_sign_in(line) else {
+        let is_sensible = (1..=MAX_NAME_BYTES).contains(&name.len())
+            && (1..=MAX_PASSWORD_BYTES).contains(&password.len());
+        let begun = is_sensible
+            .then(|| {
+                self.state()
+                    .begin_sign_in(line, self.limits.max_sign_ins_waiting)
+            })
+            .flatten();
+        let Some(guest) = begun else {
             self.signed_in(line, None);
             return;
         };
         let room = self.clone();
         tokio::spawn(async move {
             let _turn = room.running_sign_ins.clone().acquire_owned().await.ok();
-            let host = room.host.clone();
-            let address = guest.address;
-            let asked = tokio::spawn(async move { host.sign_in(&name, &password, address).await });
-            let person = match asked.await.ok().flatten() {
-                Some(person) => room.welcome(line, person).await,
-                None => None,
-            };
-            if let Some(found) = room.state().lines.get_mut(&line) {
-                found.is_signing_in = false;
+            let person = room.recognised(guest, name, password).await;
+            {
+                let mut state = room.state();
+                state.sign_ins = state.sign_ins.saturating_sub(1);
+                if let Some(found) = state.lines.get_mut(&line) {
+                    found.is_signing_in = false;
+                }
             }
             room.signed_in(line, person);
         });
+    }
+
+    async fn recognised(&self, guest: Guest, name: String, password: String) -> Option<Person> {
+        let line = guest.connection;
+        if !self.state().lines.contains_key(&line) {
+            return None;
+        }
+        let host = self.host.clone();
+        let asked = tokio::spawn(async move {
+            let address = guest.address;
+            host.sign_in(&name, &password, address).await
+        });
+        let person = asked.await.ok().flatten()?;
+        self.welcome(line, person).await
     }
 
     fn signed_in(&self, line: u64, person: Option<Person>) {
@@ -84,12 +107,14 @@ impl State {
         self.guest(line).filter(|guest| guest.person.is_some())
     }
 
-    fn begin_sign_in(&mut self, line: u64) -> Option<Guest> {
+    fn begin_sign_in(&mut self, line: u64, most: usize) -> Option<Guest> {
+        let is_full = self.sign_ins >= most;
         let found = self.lines.get_mut(&line)?;
-        if !found.is_secure || found.is_signing_in || found.person.is_some() {
+        if is_full || !found.is_secure || found.is_signing_in || found.person.is_some() {
             return None;
         }
         found.is_signing_in = true;
+        self.sign_ins += 1;
         self.guest(line)
     }
 }

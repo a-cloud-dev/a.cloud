@@ -59,6 +59,7 @@ struct State {
     steps: usize,
     last: u64,
     busy_since: Option<Instant>,
+    sign_ins: usize,
     is_draining: bool,
     is_closed: bool,
 }
@@ -67,6 +68,7 @@ pub(super) struct Seat {
     pub(super) line: u64,
     pub(super) orders: mpsc::Receiver<Order>,
     pub(super) cut: CancellationToken,
+    pub(super) _place: OwnedSemaphorePermit,
 }
 
 pub(crate) struct Room {
@@ -77,6 +79,7 @@ pub(crate) struct Room {
     pub(super) in_bytes: Arc<Semaphore>,
     running_steps: Arc<Semaphore>,
     running_sign_ins: Arc<Semaphore>,
+    places: Arc<Semaphore>,
     host: Arc<dyn ServiceHost>,
 }
 
@@ -92,7 +95,11 @@ fn network(address: IpAddr) -> IpAddr {
 }
 
 impl Room {
-    pub(super) fn new(limits: ServiceLimits, host: Arc<dyn ServiceHost>) -> Arc<Self> {
+    pub(super) fn new(
+        limits: ServiceLimits,
+        host: Arc<dyn ServiceHost>,
+        places: Arc<Semaphore>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
                 busy_since: Some(Instant::now()),
@@ -103,6 +110,7 @@ impl Room {
             in_bytes: Arc::new(Semaphore::new(limits.part_in_bytes())),
             running_steps: Arc::new(Semaphore::new(limits.max_steps_running)),
             running_sign_ins: Arc::new(Semaphore::new(limits.max_sign_ins_running)),
+            places,
             host,
             limits,
         })
@@ -124,11 +132,13 @@ impl Room {
         };
         if state.is_closed
             || state.is_draining
+            || state.events.len() >= self.limits.max_events_waiting / 2
             || state.lines.len() >= self.limits.max_connections
             || strangers() >= self.limits.max_unidentified_per_address
         {
             return None;
         }
+        let place = self.places.clone().try_acquire_owned().ok()?;
         state.last += 1;
         let line = state.last;
         let (sender, orders) = mpsc::channel(ORDERS_PER_LINE);
@@ -151,7 +161,12 @@ impl Room {
                 names: BTreeSet::new(),
             },
         );
-        Some(Seat { line, orders, cut })
+        Some(Seat {
+            line,
+            orders,
+            cut,
+            _place: place,
+        })
     }
 
     pub(super) fn arrived(&self, line: u64, port: &str, peer: IpAddr, is_secure: bool) {
@@ -267,6 +282,10 @@ impl Room {
         ready
     }
 
+    pub(crate) fn is_flooded(&self) -> bool {
+        self.state().events.len() >= self.limits.max_events_waiting
+    }
+
     pub(super) async fn becomes_ready(&self) {
         let mut ready = self.ready.subscribe();
         let _open = ready.wait_for(|is_ready| *is_ready).await;
@@ -281,6 +300,18 @@ impl Room {
     pub(crate) fn identified(&self, line: u64) {
         if let Some(found) = self.state().lines.get_mut(&line) {
             found.is_identified = true;
+        }
+    }
+
+    pub(super) async fn stays_unknown(&self, line: u64) {
+        tokio::time::sleep(self.limits.introduction).await;
+        let is_known = {
+            let state = self.state();
+            let found = state.lines.get(&line);
+            found.is_some_and(|line| line.is_identified)
+        };
+        if is_known {
+            std::future::pending::<()>().await;
         }
     }
 
@@ -321,11 +352,17 @@ impl Room {
 }
 
 impl State {
-    fn begin_switch(&mut self, line: u64) {
-        if let Some(found) = self.lines.get_mut(&line) {
-            found.is_switching = true;
+    fn begin_switch(&mut self, line: u64) -> bool {
+        let Some(found) = self.lines.get_mut(&line) else {
+            return false;
+        };
+        if found.is_switching || found.is_secure {
+            found.cut.cancel();
+            return false;
         }
+        found.is_switching = true;
         self.events.retain(|queued| !queued.event.is_data_of(line));
+        true
     }
 
     fn delivered(&mut self, event: &Event) {

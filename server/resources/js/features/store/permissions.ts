@@ -3,6 +3,7 @@ import { BadgeCheckIcon, BellIcon, BellRingIcon, BookUserIcon, BotIcon, Calendar
 const ICONS: Readonly<Record<string, LucideIcon>> = {
   http: GlobeIcon,
   inbound: EthernetPortIcon,
+  'inbound-plain': EthernetPortIcon,
   'service-identity': BadgeCheckIcon,
   'acloud:platform/identity': UsersIcon,
   'acloud:platform/authorization': LinkIcon,

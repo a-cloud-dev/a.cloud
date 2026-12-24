@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 use acloud_api::{StoreConnectionView, StoreOfferView, StorePermission, StorePermissionView};
 use acloud_core::Cloud;
 use acloud_core::plugins::{
-    ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, PORT_CAPABILITY, is_known_capability,
+    ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
+    is_port_capability,
 };
 
 use super::catalog::{Offered, manifest_of};
@@ -82,7 +83,7 @@ async fn taken_port(
 ) -> Result<Option<String>, acloud_core::Error> {
     let ports = permissions
         .iter()
-        .filter(|view| !view.is_turned_off && view.permission.capability == PORT_CAPABILITY)
+        .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
         .filter_map(|view| view.permission.resource.as_deref());
     for port in ports {
         if let Some(holder) = cloud.plugins.component_port_holder(port, plugin).await? {

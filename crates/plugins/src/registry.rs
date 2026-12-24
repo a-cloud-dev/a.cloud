@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::artwork::Artwork;
 use crate::listing::Listing;
+use crate::manifest_sections::PortSection;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,7 +27,7 @@ pub struct RegistryPackageEntry {
     #[serde(default)]
     pub http_hosts: Vec<String>,
     #[serde(default)]
-    pub ports: Vec<u16>,
+    pub ports: Vec<PortSection>,
     #[serde(default)]
     pub icon_url: Option<String>,
     #[serde(flatten)]

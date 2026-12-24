@@ -89,6 +89,7 @@ export const deAdminEngine = {
   'admin.engine.error.unsaved': 'Die Änderung wurde nicht gespeichert.',
   'admin.engine.error.dismiss': 'Ausblenden',
   'admin.engine.cap.inbound': 'Verbindungen von außen auf Port {resource} annehmen',
+  'admin.engine.cap.inboundPlain': 'Verbindungen von außen auf Port {resource} annehmen, auch unverschlüsselt',
   'admin.engine.cap.http': 'Anfragen an {resource} senden',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.platformIdentity': 'Wissen, wer es benutzt',

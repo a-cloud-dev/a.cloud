@@ -1,4 +1,4 @@
-use super::ports::PORT_CAPABILITY;
+use super::ports::PORT_CAPABILITIES;
 
 pub const SERVICE_IDENTITY_CAPABILITY: &str = "service-identity";
 
@@ -20,9 +20,9 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 26] = [
+pub(super) const CAPABILITIES: [Capability; 27] = [
     declared(
-        PORT_CAPABILITY,
+        PORT_CAPABILITIES[0],
         (
             "Accept connections from outside on port {port}",
             "Devices and programs that reach your server can talk to this app there",
@@ -30,6 +30,17 @@ pub(super) const CAPABILITIES: [Capability; 26] = [
         (
             "Verbindungen von außen auf Port {port} annehmen",
             "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen",
+        ),
+    ),
+    declared(
+        PORT_CAPABILITIES[1],
+        (
+            "Accept connections from outside on port {port}, also without encryption",
+            "Devices and programs that reach your server can talk to this app there, and others on the way may read along",
+        ),
+        (
+            "Verbindungen von außen auf Port {port} annehmen, auch unverschlüsselt",
+            "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen, und andere auf dem Weg können mitlesen",
         ),
     ),
     declared(

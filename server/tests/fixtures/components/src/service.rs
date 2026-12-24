@@ -229,6 +229,20 @@ fn obey(connection: u64, talk: &mut Talk, line: &str, steps: &mut HashMap<u64, u
         }
         "die" => panic!("told to die"),
         "reach" => say(connection, &format!("{:?}", listed())),
+        "wide" => {
+            let name = "x".repeat(number());
+            steps.insert(server::step(&name, &[], None), connection);
+        }
+        "heavy" => {
+            let input = vec![b'x'; number()];
+            steps.insert(server::step("upper", &input, None), connection);
+        }
+        "flood" => loop {
+            for _ in 0..1000 {
+                server::sign_in(u64::MAX, "", "");
+            }
+            server::wait(Some(0));
+        },
         "bye" => server::close(connection),
         _ => say(connection, "what?"),
     }

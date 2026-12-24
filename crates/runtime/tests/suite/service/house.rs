@@ -31,6 +31,7 @@ pub struct TestHost {
     pub gone: Mutex<HashSet<i64>>,
     pub is_closed_house: AtomicBool,
     pub sign_ins: Semaphore,
+    pub asked: Mutex<Vec<String>>,
 }
 
 #[async_trait]
@@ -41,6 +42,7 @@ impl ServiceHost for TestHost {
         input: Vec<u8>,
         by: Option<&Guest>,
     ) -> std::result::Result<Vec<u8>, String> {
+        self.asked.lock().unwrap().push(name.to_owned());
         let person = by.and_then(|guest| guest.person.as_ref());
         match name {
             "who" => Ok(person.map_or("nobody", |found| &found.id).into()),
@@ -55,6 +57,7 @@ impl ServiceHost for TestHost {
     }
 
     async fn sign_in(&self, name: &str, password: &str, _: IpAddr) -> Option<Person> {
+        self.asked.lock().unwrap().push(format!("login {name}"));
         let _turn = self.sign_ins.acquire().await;
         (password == "right").then(|| Person {
             id: name.into(),
@@ -163,6 +166,7 @@ impl House {
             gone: Mutex::default(),
             is_closed_house: AtomicBool::new(false),
             sign_ins: Semaphore::new(100),
+            asked: Mutex::default(),
         });
         let spec = spec(limits, &host, &certificate);
         let service = world
@@ -280,6 +284,17 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Client<S> {
         let taken = tokio::time::timeout(PATIENCE, self.0.read_exact(&mut bytes)).await;
         taken.expect("too few bytes came").unwrap();
         bytes
+    }
+
+    pub async fn still_answers(&mut self, text: &str) -> bool {
+        let line = format!("{text}\n");
+        let mut answer = String::new();
+        self.0.write_all(line.as_bytes()).await.is_ok()
+            && self
+                .0
+                .read_line(&mut answer)
+                .await
+                .is_ok_and(|length| length > 0)
     }
 
     pub async fn is_closed_within(&mut self, time: Duration) -> bool {

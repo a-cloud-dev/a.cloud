@@ -7,13 +7,15 @@ use crate::service::{
     limits::ServiceLimits,
 };
 
+const MAX_NAME_BYTES: usize = 200;
 const FAILED: &str = "this step failed";
 const NOBODY: &str = "nobody is signed in on this connection";
 
 impl Room {
     pub(crate) fn step(self: &Arc<Self>, name: String, input: Vec<u8>, by: Option<u64>) -> u64 {
         let bytes = input.len();
-        let (step, begun) = self.state().begin_step(bytes, by, &self.limits);
+        let is_large = name.len() > MAX_NAME_BYTES || bytes > self.limits.max_step_bytes;
+        let (step, begun) = self.state().begin_step(bytes, by, is_large, &self.limits);
         let by = match begun {
             Ok(by) => by,
             Err(refusal) => {
@@ -25,9 +27,13 @@ impl Room {
         let room = self.clone();
         tokio::spawn(async move {
             let turn = room.running_steps.clone().acquire_owned().await.ok();
-            let host = room.host.clone();
-            let ran = tokio::spawn(async move { host.step(&name, input, by.as_ref()).await });
-            let answer = ran.await.unwrap_or_else(|_| Err(FAILED.to_owned()));
+            let answer = if room.state().may_run(by.as_ref()) {
+                let host = room.host.clone();
+                let ran = tokio::spawn(async move { host.step(&name, input, by.as_ref()).await });
+                ran.await.unwrap_or_else(|_| Err(FAILED.to_owned()))
+            } else {
+                Err(NOBODY.to_owned())
+            };
             let mut state = room.state();
             state.held_bytes = state.held_bytes.saturating_sub(bytes);
             state.events.push_back(Queued {
@@ -42,10 +48,15 @@ impl Room {
 }
 
 impl State {
+    fn may_run(&self, by: Option<&Guest>) -> bool {
+        !self.is_closed && by.is_none_or(|guest| self.signed_in(guest.connection).is_some())
+    }
+
     fn begin_step(
         &mut self,
         bytes: usize,
         by: Option<u64>,
+        is_large: bool,
         limits: &ServiceLimits,
     ) -> (u64, Result<Option<Guest>, &'static str>) {
         self.last += 1;
@@ -57,6 +68,7 @@ impl State {
             .transpose();
         let begun = match by {
             _ if self.is_draining => Err("this part is ending"),
+            _ if is_large => Err("this step is too large"),
             _ if is_full => Err("too many steps are waiting"),
             by => by.inspect(|_| self.held_bytes = held),
         };

@@ -2223,6 +2223,8 @@ tests = [
   "server/tests/component_http/store_ports.rs::an_update_that_adds_a_port_asks_again",
   "server/tests/component_http/store_ports.rs::a_permanent_part_and_its_ports_belong_together",
   "server/tests/component_http/store_ports.rs::no_port_is_allowed_without_its_number",
+  "server/tests/component_http/store_ports.rs::an_update_that_gives_up_encryption_asks_again",
+  "server/tests/component_http/store_ports.rs::a_port_has_one_owner_with_and_without_encryption",
 ]
 [feature.ui]
 route = "/store/apps/{id}"

@@ -1,5 +1,8 @@
 use super::{Queued, Room, State};
-use crate::service::event::{Event, News};
+use crate::service::{
+    event::{Event, News},
+    limits::ServiceLimits,
+};
 
 const MAX_NAME_BYTES: usize = 200;
 
@@ -29,7 +32,7 @@ impl Room {
             .copied()
             .collect();
         for line in lines {
-            state.tell(line, name, text, self.limits.max_news_waiting);
+            state.tell(line, name, text, &self.limits);
         }
         drop(state);
         self.wake.notify_one();
@@ -61,11 +64,12 @@ impl State {
         }
     }
 
-    fn tell(&mut self, line: u64, name: &str, text: &str, most: usize) {
+    fn tell(&mut self, line: u64, name: &str, text: &str, limits: &ServiceLimits) {
         let Some(found) = self.lines.get_mut(&line) else {
             return;
         };
-        if found.news >= most {
+        let is_long = self.events.len() >= limits.max_events_waiting / 2;
+        if is_long || found.news >= limits.max_news_waiting {
             self.miss(line);
             return;
         }

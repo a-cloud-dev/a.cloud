@@ -4,7 +4,21 @@ use super::super::Plugins;
 use super::error::ComponentError;
 use super::grants::ComponentGrant;
 
-pub const PORT_CAPABILITY: &str = "inbound";
+const ENCRYPTED: &str = "inbound";
+const PLAIN: &str = "inbound-plain";
+pub(super) const PORT_CAPABILITIES: [&str; 2] = [ENCRYPTED, PLAIN];
+
+pub const fn port_capability(is_always_encrypted: bool) -> &'static str {
+    if is_always_encrypted {
+        ENCRYPTED
+    } else {
+        PLAIN
+    }
+}
+
+pub fn is_port_capability(capability: &str) -> bool {
+    PORT_CAPABILITIES.contains(&capability)
+}
 
 const ALLOWED: &str = include_str!("../../../sql/plugins/component_allowed_ports.sql");
 const HOLDER: &str = include_str!("../../../sql/plugins/component_port_holder.sql");
@@ -25,10 +39,14 @@ pub(super) async fn require_free_port(
 ) -> Result<(), ComponentError> {
     let Some(port) = grant
         .resource
-        .filter(|_| grant.capability == PORT_CAPABILITY)
+        .filter(|_| is_port_capability(grant.capability))
     else {
         return Ok(());
     };
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('acloud_port ' || $1, 0))")
+        .bind(port)
+        .execute(&mut *tx)
+        .await?;
     let holder: Option<(String, String)> = sqlx::query_as(HOLDER)
         .bind(port)
         .bind(grant.plugin)

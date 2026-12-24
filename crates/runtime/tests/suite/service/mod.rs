@@ -1,4 +1,5 @@
 mod admission;
+mod attacks;
 mod encryption;
 mod failures;
 mod guest;

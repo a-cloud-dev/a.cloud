@@ -6,6 +6,7 @@ JOIN plugin_component_members m
   ON (m.scope, m.generation, m.plugin_id) = (l.scope, l.generation, l.plugin_id)
 CROSS JOIN LATERAL jsonb_array_elements(l.manifest_json -> 'ports') p
 JOIN plugin_component_grants g
-  ON (g.scope, g.plugin_id, g.capability, g.resource) = (m.scope, m.plugin_id, 'inbound', p ->> 'port')
+  ON (g.scope, g.plugin_id, g.capability, g.resource) = (m.scope, m.plugin_id,
+      CASE p ->> 'encryption' WHEN 'always' THEN 'inbound' ELSE 'inbound-plain' END, p ->> 'port')
 WHERE s.scope = $1
 ORDER BY 1, 5

@@ -27,7 +27,7 @@ async fn a_withdrawn_port_closes_on_every_node() {
     let _second = site.second_node().await;
     let mut clients = both(&site).await;
 
-    let grant = json!({"plugin": SCANNER, "capability": "inbound",
+    let grant = json!({"plugin": SCANNER, "capability": "inbound-plain",
         "resource": site.port.to_string(), "granted": false});
     site.send("PUT", "/admin/plugins/components/grants", grant)
         .await;

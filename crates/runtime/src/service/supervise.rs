@@ -79,7 +79,11 @@ impl Supervisor {
     }
 
     async fn once(&self) -> String {
-        let room = Room::new(self.limits.clone(), self.host.clone());
+        let room = Room::new(
+            self.limits.clone(),
+            self.host.clone(),
+            self.core.part_connections.clone(),
+        );
         let ended = tokio::select! {
             ended = self.core.permanent(&self.loaded, &room) => ended,
             never = self.open_when_ready(&room) => match never {},
