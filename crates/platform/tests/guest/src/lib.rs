@@ -32,7 +32,6 @@ macro_rules! errors {
 }
 
 mod chat;
-mod dav;
 mod drive;
 mod mail;
 mod remote;
@@ -377,7 +376,6 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| remote::secrets_step(&step))
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))
-                            .or_else(|| dav::synced(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

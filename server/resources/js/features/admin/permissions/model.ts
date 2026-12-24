@@ -20,7 +20,6 @@ export const APP_LABELS: Record<string, MessageKey | undefined> = {
   site: 'admin.permissions.app.site',
   chat: 'admin.permissions.app.chat',
   mail: 'admin.permissions.app.mail',
-  collections: 'admin.permissions.app.collections',
   files: 'admin.permissions.app.files',
 }
 

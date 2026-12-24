@@ -31,8 +31,7 @@ fn marked(mark: &str) -> Result<String, String> {
 }
 
 fn page(wanted: &mail::Query, after: Option<&str>, limit: &str) -> Result<String, String> {
-    let page =
-        mail::threads(wanted, after, limit.parse().unwrap_or(10)).map_err(errors!(types))?;
+    let page = mail::threads(wanted, after, limit.parse().unwrap_or(10)).map_err(errors!(types))?;
     let shown: Vec<String> = page
         .items
         .iter()

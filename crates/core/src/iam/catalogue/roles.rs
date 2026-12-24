@@ -1,6 +1,6 @@
 use super::{
-    ITEMS_READ, ITEMS_WRITE, MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE,
-    RoleDef, SHARE_FEDERATED, SHARE_LINK, SHARING_MANAGE,
+    MANAGE, NODE_CREATE, NODE_DELETE, NODE_READ, NODE_SHARE, NODE_UPDATE, RoleDef, SHARE_FEDERATED,
+    SHARE_LINK,
 };
 use crate::iam::model::Ladder;
 
@@ -57,34 +57,6 @@ pub static ROLES: &[RoleDef] = &[
             "mail.mailbox.send",
             "mail.mailbox.manage",
         ],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "view",
-        level: 1,
-        summary: "Reads everything",
-        actions: &[ITEMS_READ],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "edit",
-        level: 2,
-        summary: "Reads and changes items",
-        actions: &[ITEMS_READ, ITEMS_WRITE],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "manage",
-        level: 3,
-        summary: "Also shares and configures",
-        actions: &[ITEMS_READ, ITEMS_WRITE, SHARING_MANAGE],
-    },
-    RoleDef {
-        ladder: Ladder::Collections,
-        name: "owner",
-        level: 4,
-        summary: "The owner",
-        actions: &[ITEMS_READ, ITEMS_WRITE, SHARING_MANAGE],
     },
     RoleDef {
         ladder: Ladder::Files,

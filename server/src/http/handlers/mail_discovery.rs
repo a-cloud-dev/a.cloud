@@ -45,13 +45,11 @@ fn answer(
     render: impl FnOnce(&Discovery<'_>) -> String,
 ) -> Response {
     let url = laravel::config().app.url.trim_end_matches('/').to_owned();
-    let dav_url = format!("{url}/remote.php/dav/");
     let help_url = format!("{url}/account/security");
     xml(render(&Discovery {
         domain,
         product: &cloud_config.product_name,
         mail_host: &mail.hostname,
-        dav_url: &dav_url,
         help_url: &help_url,
     }))
 }

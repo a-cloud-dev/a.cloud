@@ -12,7 +12,6 @@ export const enShell = {
   'shell.kind.file': 'Files',
   'shell.kind.mail': 'Mail',
   'shell.kind.chat': 'Chat',
-  'shell.kind.contact': 'Contacts',
   'shell.kind.person': 'People',
   'shell.kind.plugin': 'Apps',
   'shell.palette.showAll': 'Show all results for “{q}”',

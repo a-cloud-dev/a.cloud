@@ -1,6 +1,4 @@
 #[cfg(test)]
-mod batches;
-#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;
@@ -8,12 +6,6 @@ mod blobs;
 mod capture;
 #[cfg(test)]
 mod chat;
-#[cfg(test)]
-mod collections;
-#[cfg(test)]
-mod collections_measure;
-#[cfg(test)]
-mod collections_review;
 #[cfg(test)]
 mod delegation;
 #[cfg(test)]

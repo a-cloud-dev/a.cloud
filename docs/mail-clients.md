@@ -6,12 +6,12 @@ The programs sign in with an **app password** from the account's security page (
 
 ## What the programs get
 
-| | Mail in | Mail out | Contacts |
-| --- | --- | --- | --- |
-| Thunderbird | IMAP, `MAIL_HOSTNAME`:993, TLS | SMTP, `MAIL_HOSTNAME`:465, TLS | CardDAV at `APP_URL/remote.php/dav/` |
-| Outlook (classic) | IMAP, 993, TLS | SMTP, 465, TLS | none (Outlook has no CardDAV) |
+| | Mail in | Mail out |
+| --- | --- | --- |
+| Thunderbird | IMAP, `MAIL_HOSTNAME`:993, TLS | SMTP, `MAIL_HOSTNAME`:465, TLS |
+| Outlook (classic) | IMAP, 993, TLS | SMTP, 465, TLS |
 
-The login is the full e-mail address. The ports 587 and 143 (STARTTLS) still work but are not announced.
+The login is the full e-mail address. The ports 587 and 143 (STARTTLS) still work but are not announced. Contacts come from the Contacts plugin over CardDAV, at `APP_URL/remote.php/dav/`.
 
 ## DNS when the website of the domain runs elsewhere
 
@@ -34,9 +34,9 @@ Let's Encrypt then issues the certificate for all three. The MX, SPF, DKIM and D
 
 ## How each program looks
 
-- **Thunderbird** asks `https://autoconfig.example.de/mail/config-v1.1.xml?emailaddress=…` first, then `https://example.de/.well-known/autoconfig/mail/config-v1.1.xml`. a.cloud answers both; only the first needs no change on the website. Newer versions take the address book from the same answer, older ones find it through the `_carddavs` entry.
+- **Thunderbird** asks `https://autoconfig.example.de/mail/config-v1.1.xml?emailaddress=…` first, then `https://example.de/.well-known/autoconfig/mail/config-v1.1.xml`. a.cloud answers both; only the first needs no change on the website. The answer names the mail servers only; an installed Contacts plugin is found through the `_carddavs` entry.
 - **Outlook** (classic, Windows) posts to `https://autodiscover.example.de/autodiscover/autodiscover.xml`, after it has tried `https://example.de/autodiscover/autodiscover.xml`. The new Outlook and Outlook for Mac look IMAP accounts up through Microsoft's own service and may ask for the servers by hand; they are in the table above.
-- **Apple Mail, iOS and Android** have no such lookup for own domains; enter the servers from the table by hand. Contacts are found through the `_carddavs` entry.
+- **Apple Mail, iOS and Android** have no such lookup for own domains; enter the servers from the table by hand. With the Contacts plugin installed, contacts are found through the `_carddavs` entry.
 
 ## Sending from a home connection
 

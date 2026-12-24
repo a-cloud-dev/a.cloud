@@ -113,7 +113,7 @@ fn suite_specs() -> Vec<Spec> {
             "search_suite",
             "files",
             READ,
-            "Search across files, mail, messages, events and contacts visible to the user.",
+            "Search across files, mail, messages and apps visible to the user.",
             json!({"query": {"type": "string"}, "kind": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 30}}),
             &["query"],
         ),

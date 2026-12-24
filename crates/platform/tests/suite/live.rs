@@ -93,29 +93,3 @@ async fn a_plugin_reaches_a_live_document_with_the_rights_of_the_person() {
     assert!(lines[4].starts_with("err:denied"), "{}", lines[4]);
     assert_eq!(lines[6], "ok:2:2::");
 }
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_change_of_an_address_book_reaches_only_who_still_has_it() {
-    let env = Env::new().await;
-    let book = env.own_book(env.ada).await;
-    let may = async |user: i64| {
-        let watcher = Watcher {
-            tenant: "main",
-            plugin: NOTES,
-            user,
-        };
-        let subject = LiveSubject {
-            kind: "address-book".to_owned(),
-            id: book.clone(),
-        };
-        env.capabilities.may_watch(watcher, &subject).await.unwrap()
-    };
-    assert!(may(env.ada).await);
-    assert!(!may(env.bob).await);
-
-    let share = env.give_bob(&book, "view").await;
-    assert!(may(env.bob).await);
-
-    env.done(env.ada, &["revoke", &book, &share]).await;
-    assert!(!may(env.bob).await);
-}

@@ -144,7 +144,7 @@ pub const fn app_for_search_kind(kind: Kind) -> &'static str {
         Kind::File => "files",
         Kind::Mail => "mail",
         Kind::Chat => "chat",
-        Kind::Contact | Kind::Person => "contacts",
+        Kind::Person => "people",
         Kind::Plugin => "plugins",
     }
 }

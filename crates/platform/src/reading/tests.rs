@@ -50,12 +50,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "set-typing",
         ],
     ),
-    (
-        "collections",
-        &[
-            "apply", "create", "delete", "grant", "leave", "revoke", "update",
-        ],
-    ),
     ("events", &["publish"]),
     ("files", &["create", "replace", "set-preview"]),
     ("jobs", &["cancel", "enqueue"]),

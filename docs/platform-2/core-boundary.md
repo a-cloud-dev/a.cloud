@@ -26,16 +26,16 @@ The core holds only what every plugin needs or what must not be left to a plugin
 
 ## Protocols and their data
 
-Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a contact with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
+Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a file with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
 
 | Protocol | Native side | Plugin |
 | --- | --- | --- |
-| WebDAV, CardDAV | In the core, because they share storage and rights with files. Requests, address books, cards, sync tokens, sharing of address books | Contacts: pages, views, import and export |
+| WebDAV | In the core, because it shares storage and rights with files. Requests, locks, sync tokens | Files: pages and views |
 | IMAP, SMTP | Mail service. Connections, mailboxes, delivery, submission, rules that run at delivery, domains and keys | Mail: pages, reading, writing, settings of rules |
 | Matrix, call signalling | Matrix service. The whole Matrix server with rooms and events, media tokens | Chat and Calls: pages, bell texts, meetings, guest lobby |
 | Office, PDF | Sandboxed child processes | Editors and document workflows |
 
-- No plugin is on the path of a protocol request. A client syncs as fast as today, and it keeps syncing while an app is off, being updated or not installed.
+- No plugin is on the path of a WebDAV, mail or Matrix request; calendars and address books are the exception, their plugins answer them. A client syncs as fast as today, and it keeps syncing while an app is off, being updated or not installed.
 - The store is the truth. A plugin writes through the port first and then its own tables. It learns of changes from durable events and repairs what it missed.
 - Switching an app off removes its pages. Each protocol has its own switch for administrators.
 - The native side feeds protocol data to search itself. The app only says how a hit is opened. Without the app the hit is not shown.
@@ -54,7 +54,7 @@ An earlier version of this page gave the data to the plugins. That would have pu
 - Without the service its port answers `unavailable`, and everything else works.
 - Transactions do not span core and service. A plugin writes through the port first and repairs from events.
 
-The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. The calendar has left: its plugin keeps the data and answers CalDAV itself. Contacts follow in the same way.
+The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. The calendar and the contacts have left: their plugins keep the data and answer CalDAV and CardDAV themselves.
 
 ## Leaves
 

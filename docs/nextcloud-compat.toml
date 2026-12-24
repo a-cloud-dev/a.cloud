@@ -558,21 +558,6 @@ test = "crates/dav/tests/dav :: checksum_trust::an_assembled_upload_never_carrie
 differs = "Upstream stores the checksum header on the assembled file"
 
 [[dav]]
-behaviour = "Every user has a default address book contacts, created on first use; it cannot be deleted"
-upstream = "apps/dav/lib/CardDAV/CardDavBackend.php"
-test = "crates/core/tests/it :: collections::everybody_gets_one_default_address_book"
-
-[[dav]]
-behaviour = "Deleting a user deletes the address books, cards and change log"
-upstream = "apps/dav/lib/CardDAV/CardDavBackend.php (deleteAllSharesByUser)"
-test = "crates/core/tests/it :: collections_queries::deleting_a_user_removes_the_contacts"
-
-[[dav]]
-behaviour = "Other people cannot see or change anybody's collections or objects, checked in the core"
-upstream = "none (a.cloud rule)"
-test = "crates/core/tests/it :: collections::other_people_cannot_see_or_touch_anything"
-
-[[dav]]
 behaviour = "SEARCH with d:basicsearch finds by display name literal or by favorite below the user's files"
 upstream = "apps/dav/lib/Connector/Sabre (search plugin lives in apps/dav/lib/Files/Search); conformance/CLIENT_ENDPOINTS.toml (search-dav)"
 test = "crates/dav/tests/dav :: client_contract::dav_search_finds_by_name_and_favorite"

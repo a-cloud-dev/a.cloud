@@ -36,7 +36,7 @@ pub const HOSTS: [&str; 4] = [
     "ungranted.example.test",
 ];
 pub const PROBE: &str = "zz:probe/probe@1.0.0";
-pub const INTERFACES: [&str; 22] = [
+pub const INTERFACES: [&str; 21] = [
     "identity",
     "authorization",
     "sql",
@@ -58,7 +58,6 @@ pub const INTERFACES: [&str; 22] = [
     "servers",
     "http-client",
     "files",
-    "collections",
 ];
 
 pub fn database_url() -> String {
@@ -143,9 +142,7 @@ pub async fn user(cloud: &Cloud, username: &str, display: &str, is_admin: bool) 
 }
 
 async fn install(cloud: &Cloud, plugin: &str) -> ArtifactRef {
-    let artifact = stage(cloud, plugin, "1.0.0", &manifest(plugin))
-        .await
-        .unwrap();
+    let artifact = stage(cloud, plugin, "1.0.0", &manifest()).await.unwrap();
     cloud
         .plugins
         .set_component_desired_enabled(plugin, true, None)
@@ -236,6 +233,21 @@ pub async fn activate(cloud: &Cloud, artifacts: &[ArtifactRef]) -> i64 {
 }
 
 impl Env {
+    pub async fn as_user(&self, user: i64, step: &[&str]) -> String {
+        let call = self.invocation(NOTES, user, "main", &[step]);
+        self.call(call, Duration::from_secs(30))
+            .await
+            .unwrap()
+            .remove(0)
+    }
+
+    pub async fn done(&self, user: i64, step: &[&str]) -> String {
+        let line = self.as_user(user, step).await;
+        line.strip_prefix("ok:")
+            .unwrap_or_else(|| panic!("{step:?} answered {line}"))
+            .to_owned()
+    }
+
     pub async fn new() -> Self {
         Self::with(SqlLimits::default(), Limits::default()).await
     }

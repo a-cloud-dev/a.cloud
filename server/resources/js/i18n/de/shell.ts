@@ -13,7 +13,6 @@ export const deShell: Record<keyof typeof enShell, string> = {
   'shell.kind.file': 'Dateien',
   'shell.kind.mail': 'E-Mail',
   'shell.kind.chat': 'Chat',
-  'shell.kind.contact': 'Kontakte',
   'shell.kind.person': 'Personen',
   'shell.kind.plugin': 'Apps',
   'shell.palette.showAll': 'Alle Ergebnisse für „{q}“ anzeigen',

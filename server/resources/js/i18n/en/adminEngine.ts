@@ -113,7 +113,6 @@ export const enAdminEngine = {
   'admin.engine.cap.platformSecrets': 'Keep passwords and access keys',
   'admin.engine.cap.platformFiles': 'Work with files you choose',
   'admin.engine.cap.platformHttpClient': 'Send and fetch data over the internet',
-  'admin.engine.cap.platformCollections': 'Work with address books',
   'admin.engine.cap.platformAssistantTools': 'Offer tools to assistants',
   'admin.engine.cap.surface': 'Draw its own view, which a browser cannot fully keep from contacting other servers',
   'admin.engine.cap.unknown': 'A permission this version of a.cloud does not describe',

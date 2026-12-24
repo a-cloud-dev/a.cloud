@@ -177,7 +177,7 @@ async fn only_an_administrator_enters_a_server_and_only_by_name() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_package_with_servers_and_without_the_right_is_refused() {
     let (_web, env) = in_my_network().await;
-    let mut manifest = crate::manifest::manifest(NOTES);
+    let mut manifest = crate::manifest::manifest();
     let scopes = manifest["capabilities"]["scopes"].as_array_mut().unwrap();
     scopes.retain(|scope| scope != "acloud:platform/servers");
 

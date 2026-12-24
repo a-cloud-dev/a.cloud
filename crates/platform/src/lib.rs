@@ -2,7 +2,6 @@ mod access;
 mod blobs;
 mod calls;
 mod chat;
-mod collections;
 mod convert;
 mod directory;
 mod files;
@@ -16,9 +15,7 @@ mod search;
 mod secrets;
 mod servers;
 mod session;
-mod shown;
 mod sql;
-mod wanted;
 mod webhooks;
 mod work;
 
@@ -37,7 +34,7 @@ pub use http::{Lookup, Outbound};
 pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 25] = [
+pub const WIT: [(&str, &str); 24] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
     ("calls", include_str!("../wit/calls.wit")),
@@ -65,7 +62,6 @@ pub const WIT: [(&str, &str); 25] = [
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
-    ("collections", include_str!("../wit/collections.wit")),
 ];
 
 #[derive(Debug, thiserror::Error)]

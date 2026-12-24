@@ -33,9 +33,6 @@ pub const NODE_UPDATE: &str = "files.node.update";
 pub const NODE_CREATE: &str = "files.node.create";
 pub const NODE_DELETE: &str = "files.node.delete";
 pub const NODE_SHARE: &str = "files.node.share";
-pub const ITEMS_READ: &str = "collections.items.read";
-pub const ITEMS_WRITE: &str = "collections.items.write";
-pub const SHARING_MANAGE: &str = "collections.sharing.manage";
 
 pub fn action(id: &str) -> Option<&'static ActionDef> {
     ACTIONS.iter().find(|action| action.id == id)

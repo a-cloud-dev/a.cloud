@@ -104,7 +104,7 @@ pub async fn avatar_show(
 fn archive(
     account: &Account,
     zone: &str,
-    export: &acloud_core::profile::Export,
+    files: &[acloud_core::profile::ExportedFile],
     preferences: &[(String, bool)],
 ) -> std::result::Result<Vec<u8>, laravel::Error> {
     let failed = |error: &dyn std::fmt::Display| laravel::Error::msg(error.to_string());
@@ -124,8 +124,7 @@ fn archive(
         .map_err(|e| failed(&e))?;
     zip.write_all(profile.to_string().as_bytes())
         .map_err(|e| failed(&e))?;
-    let files: Vec<_> = export
-        .files
+    let files: Vec<_> = files
         .iter()
         .map(|file| serde_json::json!({"id": file.id, "parentId": file.parent_id, "name": file.name, "isFolder": file.is_dir, "size": file.size, "modifiedAt": file.mtime}))
         .collect();
@@ -133,35 +132,7 @@ fn archive(
         .map_err(|e| failed(&e))?;
     zip.write_all(serde_json::Value::Array(files).to_string().as_bytes())
         .map_err(|e| failed(&e))?;
-    for (index, collection) in export.collections.iter().enumerate() {
-        zip.start_file(
-            format!("contacts/{}-{index}.vcf", slug(&collection.name)),
-            options,
-        )
-        .map_err(|e| failed(&e))?;
-        zip.write_all(collection.body.as_bytes())
-            .map_err(|e| failed(&e))?;
-    }
     Ok(zip.finish().map_err(|e| failed(&e))?.into_inner())
-}
-
-fn slug(name: &str) -> String {
-    let text: String = name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() {
-                c.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let trimmed = text.trim_matches('-');
-    if trimmed.is_empty() {
-        "collection".to_owned()
-    } else {
-        trimmed.chars().take(40).collect()
-    }
 }
 
 pub async fn export(
@@ -170,10 +141,10 @@ pub async fn export(
     request: Request,
 ) -> Result<Response> {
     cloud.profiles.allow_export(account.user.id)?;
-    let bundle = cloud.profiles.export(account.user.id).await?;
+    let files = cloud.profiles.exported_files(account.user.id).await?;
     let zone = cloud.profiles.time_zone(account.user.id).await?;
     let preferences = cloud.notifications.enabled_apps(account.user.id).await?;
-    let data = archive(&account, &zone, &bundle, &preferences)?;
+    let data = archive(&account, &zone, &files, &preferences)?;
     audit::record(
         &cloud,
         &Arrival::of(&request),

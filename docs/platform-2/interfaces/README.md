@@ -110,16 +110,6 @@ Missing until a plugin page can hold a call. Plugin code runs in a worker inside
 3. The frame of the plugin itself stays as it is. It needs neither the permissions nor `allow=` attributes, also with the sealed surfaces.
 4. Ringing: a push for an incoming call. Today only the event `chat.changed` and the notifications of messages exist.
 
-## Address books
-
-Built: `collections` in `crates/platform/wit`, in `acloud:platform`. The core stays the only store until the contacts leave it; CardDAV works with or without a plugin.
-
-- It acts for the signed-in person only. A job or an event handler gets `denied`.
-- A write names the `etag` it saw. A `put` without one means the object must not exist. Whoever wrote in between, a phone or another page, causes `conflict`; nothing is overwritten. One `apply` is one transaction of at most 200 operations. It does not belong to a `sql` transaction of the plugin.
-- `entries` is sorted by name and filtered by text or label; load the rows shown with `get`. A page holds at most 512 KiB of data; an object above 900 KiB comes with empty `data`.
-- `collection.changed` of source `platform` tells a subscriber that an address book or its shares changed, whoever wrote. It carries the subject `address-book` with its id and is coalesced while it waits. The handler calls `live.changed` so that open pages load again.
-- There is no undo in the port. A plugin writes the earlier data again with the new `etag`.
-
 ## People by account name and address
 
 `directory.accounts` names the accounts of up to 200 ids, `directory.by-address` finds people by confirmed address or account name. Both answer in the order asked. An unknown person and one the asking person may not see get the same empty answer. A confirmed address wins over an account name that looks like it.

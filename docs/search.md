@@ -1,6 +1,6 @@
 # Search: one box for everything
 
-One search over files and their content (office documents, PDFs), mail, chat (unencrypted rooms), contacts, people and the entries that plugins add, with optional meaning search. Sections 3 to 7 are the design of 2026-12-16 with its measurements.
+One search over files and their content (office documents, PDFs), mail, chat (unencrypted rooms), people and the entries that plugins add, with optional meaning search. Sections 3 to 7 are the design of 2026-12-16 with its measurements.
 
 Marks: **[V]** verified by reading a source or running something when this was designed, **[A]** assumption or knowledge not re-checked.
 
@@ -63,8 +63,8 @@ I first built the obvious design, `acl int4[]` per chunk with GIN, and measured 
 
 So permissions must not live in rows that carry vectors. Design:
 
-- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); for a mail message its mailbox; for a chat event its room; for a contact its address book; a plugin entry is its own document. A GIN index serves `locators && $granted`.
-- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; mail: own mailboxes and shared mailboxes; chat: joined rooms; contacts: owned and shared address books; team folders and groups resolve to folders and members here).
+- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); for a mail message its mailbox; for a chat event its room; a plugin entry is its own document. A GIN index serves `locators && $granted`.
+- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; mail: own mailboxes and shared mailboxes; chat: joined rooms; team folders and groups resolve to folders and members here).
 - Therefore **share, unshare, group membership and team-folder changes need no reindexing at all**: they change what `$granted` returns. Only a move of a file or folder between containers rewrites the locators of its chunks (rare, bounded by the moved subtree, done by the outbox).
 - A size sanity check: a person in 3,000 chat rooms sends a 3,000-element array; that is fine. Above a few tens of thousands the domain returns the complement shape (own plus public) and the verification step does the rest [A].
 - **Exceptions below container level** (files with their own link share, plugin entries) are indexed with a document locator `(kind, doc_id)` instead of the container locator, and found only through `$granted_docs` (the person's explicit document grants, small by nature). Changing a restriction rewrites that one document's chunks. Public and link markers: organisation-wide content carries the locator `ORG` which every signed-in person is granted; link shares are never searchable by the link holder (a link is not a person).
@@ -78,7 +78,6 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 | Files | owner home and each ancestor folder | existing `grants` CTE (`crates/core/src/files`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
 | Mail | mailbox | owner, plus members of a shared mailbox | never another user's folder; Spam, Trash and Drafts are not indexed |
 | Chat | room | joined rooms only (not invited), unencrypted only | events outside the spans in which the person could see them stay hidden; a room that becomes encrypted is purged |
-| Contacts | address book | owner and shared books | |
 | People | the directory | everybody signed in, minus disabled and team accounts | no vector; names by trigram |
 | Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the plugin |
 

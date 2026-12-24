@@ -113,7 +113,6 @@ export const deAdminEngine = {
   'admin.engine.cap.platformSecrets': 'Passwörter und Zugangsschlüssel aufbewahren',
   'admin.engine.cap.platformFiles': 'Mit Dateien arbeiten, die du auswählst',
   'admin.engine.cap.platformHttpClient': 'Daten über das Internet senden und holen',
-  'admin.engine.cap.platformCollections': 'Mit Adressbüchern arbeiten',
   'admin.engine.cap.platformAssistantTools': 'Assistenten Werkzeuge anbieten',
   'admin.engine.cap.surface': 'Eine eigene Ansicht zeichnen, die ein Browser nicht vollständig von anderen Servern fernhalten kann',
   'admin.engine.cap.unknown': 'Eine Berechtigung, die diese a.cloud-Version nicht beschreibt',

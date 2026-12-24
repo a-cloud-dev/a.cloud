@@ -7,7 +7,6 @@ pub struct Discovery<'a> {
     pub domain: &'a str,
     pub product: &'a str,
     pub mail_host: &'a str,
-    pub dav_url: &'a str,
     pub help_url: &'a str,
 }
 
@@ -58,11 +57,6 @@ pub fn thunderbird(found: &Discovery<'_>) -> String {
     escape(&mut out, found.help_url);
     out.push_str("\"><descr lang=\"en\">Sign in with an app password from your account's security page.</descr></documentation>");
     out.push_str("</emailProvider>");
-    out.push_str("<addressBook type=\"carddav\">");
-    element(&mut out, "username", "%EMAILADDRESS%");
-    element(&mut out, "authentication", "http-basic");
-    element(&mut out, "serverURL", found.dav_url);
-    out.push_str("</addressBook>");
     out.push_str("</clientConfig>\n");
     out
 }
@@ -128,17 +122,15 @@ mod tests {
         domain: "example.de",
         product: "a.cloud & co",
         mail_host: "mail.example.de",
-        dav_url: "https://cloud.example.de/remote.php/dav/",
         help_url: "https://cloud.example.de/account/security",
     };
 
     #[test]
-    fn thunderbird_gets_the_encrypted_ports_the_address_as_login_and_the_dav_url() {
+    fn thunderbird_gets_the_encrypted_ports_and_the_address_as_login() {
         let xml = thunderbird(&FOUND);
         assert!(xml.contains("<incomingServer type=\"imap\"><hostname>mail.example.de</hostname><port>993</port><socketType>SSL</socketType>"));
         assert!(xml.contains("<outgoingServer type=\"smtp\"><hostname>mail.example.de</hostname><port>465</port><socketType>SSL</socketType>"));
         assert!(xml.contains("<username>%EMAILADDRESS%</username>"));
-        assert!(xml.contains("<addressBook type=\"carddav\"><username>%EMAILADDRESS%</username><authentication>http-basic</authentication><serverURL>https://cloud.example.de/remote.php/dav/</serverURL></addressBook>"));
         assert!(xml.contains("<displayName>a.cloud &amp; co</displayName>"));
     }
 

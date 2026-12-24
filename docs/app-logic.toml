@@ -149,7 +149,7 @@ paths = [
 ]
 
 [mail]
-lines = 19852
+lines = 19844
 paths = [
   "crates/api/src/mail*",
   "crates/core/migrations/*_mail*.sql",
@@ -175,23 +175,15 @@ paths = [
 ]
 
 [contacts]
-lines = 4070
+lines = 0
 paths = [
   "crates/core/migrations/*_calendar*.sql",
   "crates/core/migrations/0403_sharing_and_scheduling.sql",
   "crates/core/migrations/*_collection*.sql",
-  "crates/core/sql/collections/",
-  "crates/core/sql/plugins/collection_readers.sql",
-  "crates/core/sql/sharing/of_collection.sql",
-  "crates/core/src/capabilities/collections/",
-  "crates/core/src/collections/",
-  "crates/core/src/search/index_dav.rs",
-  "crates/dav/src/books/",
-  "crates/platform/src/collections.rs",
-  "crates/platform/wit/collections.wit",
 ]
 
 [general]
 "crates/core/migrations/1190_calendar_leaves.sql" = "takes the calendar out; besides dropping it writes the two trigger functions anew that address books still need"
+"crates/core/migrations/1191_contacts_leave.sql" = "takes the address books out; besides dropping them it renames the network rule for finding people"
 "server/resources/js/http/pluginCall.ts" = "a page calls a function of its plugin"
 "server/resources/js/remote/host/calendar.tsx" = "the element that shows entries on days and hours, for any plugin that plans time"

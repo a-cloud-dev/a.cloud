@@ -8,7 +8,7 @@ Decision of the owner, 2026-12-16: an own mail server bundled in the suite, guid
 - `crates/mail`: the protocols. Receiving SMTP, submission, IMAP, later JMAP and Sieve.
 - `server`: the Laravel Rust app. Accounts, sessions, app passwords, second factor, limits, audit and administration.
 - The framework serves HTTP. SMTP and IMAP are own TCP protocols, so a console command of the same app (`acloud mail:serve`) listens for them, as its own process and container with few rights.
-- One address book: recipients come from our contacts. Invitations in mail stay attachments; the Calendar plugin handles them.
+- One address book: recipients come from the Contacts plugin. Invitations in mail stay attachments; the Calendar plugin handles them.
 
 ## The framework's mail support
 
@@ -33,12 +33,12 @@ Code taken from Stalwart itself is AGPL-3.0-only and would bind a.cloud to exact
 
 ## Goal: one account, everything in sync
 
-A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. There is exactly one address book per person, in our core, and one calendar with tasks, in the Calendar plugin. Mail never gets its own copy of them.
+A person adds one account to Outlook, Thunderbird, Apple or Android and gets mail, calendar, contacts and tasks. There is exactly one address book per person, in the Contacts plugin, and one calendar with tasks, in the Calendar plugin. Mail never gets its own copy of them.
 
 | Data | Where it lives | Protocols today | Missing |
 | --- | --- | --- | --- |
 | Calendar | the Calendar plugin | none | CalDAV, invitations by mail (iMIP) |
-| Contacts | `crates/core/src/collections` | CardDAV, shared address books | people one has written to |
+| Contacts | the Contacts plugin | none | CardDAV, people one has written to |
 | Tasks | the Calendar plugin | none | CalDAV, reminders, "task from this message" |
 | Mail | `crates/core/src/mail` | SMTP, submission, IMAP | JMAP, Sieve |
 | Chat and calls | `docs/chat.md` | Matrix, LiveKit as optional service | |
@@ -68,7 +68,7 @@ Recommendation: 1 with the first release, then a trial for 2, and 3 only if Outl
 
 - **Sign-in**: the accounts of a.cloud, including people who come through an identity provider. Mail programs use app passwords. No second password store, no LDAP.
 - **Calendar**: an invitation stays an attachment of the message. Reading and answering it is the work of the Calendar plugin, through the general mail parts.
-- **Contacts**: recipients come from own and shared address books and the directory.
+- **Contacts**: recipients come from the directory and, through the Contacts plugin, from own and shared address books.
 - **Files, tasks, chat, video**: attachments from files, tasks from messages and meeting links are wishes for the mail plugin and are not built.
 - **Search**: mail is part of the platform search.
 - **Notices**: the notices a.cloud sends itself use the mail support of the framework, see above.

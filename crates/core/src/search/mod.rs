@@ -5,7 +5,6 @@ pub mod extract;
 mod fuse;
 mod grants;
 mod index_chat;
-mod index_dav;
 mod index_files;
 mod index_mail;
 mod kind;

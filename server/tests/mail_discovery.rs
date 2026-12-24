@@ -25,7 +25,7 @@ async fn serve_domain(app: &Application, name: &str) -> i64 {
 }
 
 #[laravel::test(app = mail_app)]
-async fn thunderbird_finds_mail_and_contacts_for_a_served_domain(app: Application) {
+async fn thunderbird_finds_mail_for_a_served_domain(app: Application) {
     serve_domain(&app, "here.example").await;
     for path in [
         "/mail/config-v1.1.xml?emailaddress=henry@here.example",
@@ -45,10 +45,6 @@ async fn thunderbird_finds_mail_and_contacts_for_a_served_domain(app: Applicatio
             xml.contains(
                 "<hostname>mail.here.example</hostname><port>465</port><socketType>SSL</socketType>"
             ),
-            "{xml}"
-        );
-        assert!(
-            xml.contains("<serverURL>https://cloud.here.example/remote.php/dav/</serverURL>"),
             "{xml}"
         );
     }

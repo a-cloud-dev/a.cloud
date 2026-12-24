@@ -6,30 +6,19 @@ use crate::{Error, Result};
 #[derive(Clone, Copy, Debug)]
 pub struct Held {
     pub role: Option<&'static RoleDef>,
-    pub container: Option<Resource>,
     pub bits: Option<i32>,
 }
 
 impl Held {
     pub const NONE: Self = Self {
         role: None,
-        container: None,
         bits: None,
     };
-
-    pub fn at(ladder: Ladder, level: i32, container: Option<Resource>) -> Self {
-        Self {
-            role: catalogue::role_at(ladder, level),
-            container,
-            bits: None,
-        }
-    }
 
     pub fn site(is_admin: bool) -> Self {
         let level = if is_admin { 2 } else { 1 };
         Self {
             role: catalogue::role_at(Ladder::Site, level),
-            container: None,
             bits: None,
         }
     }
@@ -43,7 +32,6 @@ impl Held {
         };
         Self {
             role: catalogue::role_at(Ladder::Files, level),
-            container: None,
             bits: Some(bits),
         }
     }
@@ -64,10 +52,6 @@ impl Iam {
                 .fetch_optional(&self.db)
                 .await?;
                 Ok(Held::files(bits.unwrap_or(0)))
-            }
-            Kind::Collection => {
-                let level = crate::collections::level_of(&self.db, resource.id, user).await?;
-                Ok(Held::at(Ladder::Collections, level, None))
             }
             Kind::Room | Kind::Mailbox | Kind::Plugin => Err(Error::invalid(
                 "resource",
