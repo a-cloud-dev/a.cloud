@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::capabilities::{LiveChange, LiveSubject, Watcher, now_millis};
+use acloud_core::capabilities::{HeardNews, LiveChange, LiveSubject, Watcher, now_millis};
 use tokio::sync::broadcast::Receiver;
 
 use crate::harness::{Env, NOTES};
@@ -118,4 +118,41 @@ async fn a_change_of_a_calendar_reaches_only_who_still_has_it() {
 
     env.done(env.ada, &["revoke", &calendar, &share]).await;
     assert!(!may(env.bob).await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn news_leave_when_the_transaction_commits_and_not_when_it_is_undone() {
+    let env = Env::new().await;
+    let mut feed = env.cloud.plugin_changes.news().await.unwrap();
+
+    env.notes(&[&["begin"], &["tell", "inbox", "undone"], &["rollback"]])
+        .await;
+    env.notes(&[&["begin"], &["tell", "inbox", "kept"], &["commit"]])
+        .await;
+    let too_long = "\n".repeat(4096);
+    let lines = env
+        .notes(&[
+            &["tell", "inbox", &too_long],
+            &["tell", "", "x"],
+            &["tell", "inbox", "\0"],
+            &["tell", "inbox", "direct"],
+        ])
+        .await;
+
+    assert!(
+        lines[..3].iter().all(|line| !line.starts_with("ok")),
+        "{lines:?}"
+    );
+    assert!(lines[3].starts_with("ok"), "{lines:?}");
+    for text in ["kept", "direct"] {
+        let heard = tokio::time::timeout(Duration::from_secs(10), feed.next()).await;
+        let Some(HeardNews::Told(news)) = heard.expect("news in time") else {
+            unreachable!("news, not a lost connection");
+        };
+        assert_eq!(
+            (news.tenant.as_str(), news.plugin.as_str()),
+            ("main", NOTES)
+        );
+        assert_eq!((news.name.as_str(), news.text.as_str()), ("inbox", text));
+    }
 }

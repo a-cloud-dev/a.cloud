@@ -2215,6 +2215,9 @@ tests = [
   "server/tests/component_http/parts_changes.rs::a_node_that_loses_the_database_closes_everything",
   "server/tests/component_http/parts_changes.rs::a_stopping_server_lets_a_step_finish_and_closes_the_rest",
   "server/tests/component_http/parts_crowded.rs::an_app_is_installed_while_all_places_are_taken_and_waits_for_one",
+  "server/tests/component_http/parts_news.rs::a_step_tells_the_listening_connections_of_every_node",
+  "server/tests/component_http/parts_news.rs::a_step_that_fails_tells_nobody",
+  "server/tests/component_http/parts_news.rs::a_node_that_lost_its_notices_says_so_and_hears_again",
 ]
 [feature.ui]
 route = "/admin/health"

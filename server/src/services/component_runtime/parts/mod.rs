@@ -1,6 +1,7 @@
 mod certificate;
 mod change;
 mod host;
+mod news;
 mod trouble;
 
 use std::collections::HashMap;
@@ -97,7 +98,10 @@ impl Parts {
         if keeper.is_none() {
             self.app.get_or_init(|| app.clone());
             let following = follow(Arc::downgrade(engine), self.stop.clone());
-            *keeper = Some(tokio::spawn(following));
+            let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
+            *keeper = Some(tokio::spawn(async {
+                tokio::join!(following, hearing);
+            }));
         }
     }
 

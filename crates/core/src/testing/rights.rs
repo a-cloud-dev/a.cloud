@@ -19,11 +19,12 @@ pub async fn knows_node<'e>(db: impl PgExecutor<'e>, node: &str) -> Result<bool>
     )
 }
 
-pub async fn cut_channel(db: impl PgExecutor<'_>) -> Result<i64> {
+pub async fn cut_channel(db: impl PgExecutor<'_>, channel: &str) -> Result<i64> {
     Ok(sqlx::query_scalar(
         "SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
-         WHERE datname = current_database() AND query ILIKE 'LISTEN%acloud_plugin_rights%'",
+         WHERE datname = current_database() AND query ILIKE 'LISTEN%' || $1 || '%'",
     )
+    .bind(channel)
     .fetch_one(db)
     .await?)
 }

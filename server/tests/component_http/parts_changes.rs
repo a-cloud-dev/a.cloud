@@ -139,7 +139,9 @@ async fn a_cut_notice_channel_keeps_no_port_open() {
     let _second = site.second_node().await;
     let mut clients = both(&site).await;
     let cloud = site.world.app.resolve::<Cloud>().await;
-    let cut = cut_channel(&cloud.db).await.expect("cut");
+    let cut = cut_channel(&cloud.db, "acloud_plugin_rights")
+        .await
+        .expect("cut");
     assert!(cut >= 2, "{cut}");
 
     site.switch(false).await;

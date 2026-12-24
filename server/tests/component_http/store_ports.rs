@@ -16,7 +16,7 @@ const TWO: &str = "[[ports]]\nname = \"talk\"\nport = 7400\nencryption = \"alway
 fn part(id: &'static str, version: &'static str, sections: &'static str) -> Release {
     Release {
         sections,
-        scopes: r#""acloud:platform/sql", "acloud:platform/identity""#,
+        scopes: r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#,
         ..release(id, version, Fixture::Scanner)
     }
 }

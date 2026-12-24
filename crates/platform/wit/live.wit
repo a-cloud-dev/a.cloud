@@ -5,6 +5,10 @@ interface live {
 
     changed: func(about: subject) -> result<_, error>;
 
+    /// Tells the connections of the plugin that listen to this name, on every
+    /// node, once the changes are saved. At most 4 KiB. A hint, not a store.
+    tell: func(name: string, text: string) -> result<_, error>;
+
     record document {
         version: u64,
         snapshot: option<string>,

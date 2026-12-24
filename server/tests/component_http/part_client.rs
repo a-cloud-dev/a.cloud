@@ -131,7 +131,8 @@ impl Site {
 
     pub fn release(&self, version: &'static str, fixture: Fixture) -> Release {
         let mut made = release(SCANNER, version, fixture);
-        made.scopes = r#""acloud:platform/sql", "acloud:platform/identity""#;
+        made.scopes =
+            r#""acloud:platform/sql", "acloud:platform/identity", "acloud:platform/live""#;
         made.sections = section(self.port, self.encryption);
         made.assets
             .push(("migrations/0001_notes.sql", SCHEMA.to_vec()));

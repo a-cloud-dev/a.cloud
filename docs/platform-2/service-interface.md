@@ -1,6 +1,6 @@
 # A new field without a change to the core
 
-Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). Not built yet: the SDK for it, `tell` across nodes, other numbers for the limits, looking up DNS records and connections to other servers.
+Status: what is built is marked **exists**. The permanently running part exists in `crates/runtime/src/service` (the server holds the connections, the part gets only events) and in `server/src/services/component_runtime/parts` (which part runs, with which rights). The SDK has it since 0.87.0. Not built yet: other numbers for the limits, looking up DNS records and connections to other servers.
 
 A field such as mail has its own WIT package, `acloud:mail`, owned by the plugin that offers it. Every author uses the same SDK, store, approval and audit. The core gets only general pieces: running permanently and ports (here), webhooks and outside servers (`outside.md`), a schema and role per plugin (**exists**).
 
@@ -91,7 +91,7 @@ mod scanners {
 }
 ```
 
-**Telling connections.** A connection says what it listens to, up to 100 names. `tell` names one of them, leaves after the changes are saved, carries at most 4 KiB and reaches the connections on every node. It is a hint, not a store: a protocol that must lose nothing listens first, then reads the state with a step. If a node may have missed something, its connections hear `Missed` and read again.
+**Telling connections.** A connection says what it listens to, up to 100 names. `tell` names one of them, leaves after the changes are saved, carries at most 4 KiB and reaches the connections on every node. It is a hint, not a store: a protocol that must lose nothing listens first, then reads the state with a step. If a node may have missed something, its connections hear `Missed` and read again. In the interface it is `tell` of `acloud:platform/live`, so an app needs that permission (**exists**).
 
 **Bytes.** Beside `line()` there are `line_up_to(n)`, `bytes(n)` for an exact number, `within(time)` for a limit on any of them, and `send` for text and bytes. `send` waits until the other side has taken the data. What waits is bounded, so a slow reader slows only itself.
 

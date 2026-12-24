@@ -64,6 +64,9 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
         ["changed", page] => live::changed(&subject("page", page))
             .map(done)
             .map_err(errors!(live)),
+        ["tell", name, text] => live::tell(name, text)
+            .map(done)
+            .map_err(errors!(live)),
         ["mine", owner, kind, id] => mine(owner, kind, id),
         ["seek", query, limit] => find(query, None, limit),
         ["seek", query, limit, page] => find(query, Some(subject("page", page)), limit),

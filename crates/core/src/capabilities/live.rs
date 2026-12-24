@@ -63,6 +63,10 @@ impl PluginChanges {
         }
     }
 
+    pub(super) fn events(&self) -> &EventBus {
+        &self.events
+    }
+
     pub async fn listen(&self) -> crate::Result<()> {
         self.feed().await.map(|_| ())
     }

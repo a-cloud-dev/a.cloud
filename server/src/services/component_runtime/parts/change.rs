@@ -166,6 +166,10 @@ impl Engine {
     }
 
     async fn changed(&self, next: Next, phase: Phase) {
+        let begun = match &phase {
+            Phase::Running(service) => Some(service.clone()),
+            Phase::Starting | Phase::Failed { .. } => None,
+        };
         let left = {
             let mut entries = self.parts.entries();
             match entries.get_mut(&next.plugin) {
@@ -178,6 +182,9 @@ impl Engine {
                 _ => Some(phase),
             }
         };
+        if let Some(service) = begun {
+            service.missed();
+        }
         if let Some(Phase::Running(service)) = left {
             service.stop().await;
         }

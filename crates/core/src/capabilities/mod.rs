@@ -14,6 +14,7 @@ mod indexing;
 mod live;
 mod log;
 mod mail;
+mod news;
 mod notices;
 mod secret_admin;
 mod secrets;
@@ -63,6 +64,7 @@ pub use mail::{
     MailThread, MailVacation, MailView, Marks, Selection, SendRequest, Submitted, ThreadChange,
     ThreadPage,
 };
+pub use news::{HeardNews, NewsFeed, PluginNews};
 pub use notices::Notice;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;

@@ -18,6 +18,11 @@ pub(crate) async fn call(
                 .map(|()| None)
                 .map_err(fault)
         }
+        ("tell", [name, news]) => transaction
+            .tell(text(name)?, text(news)?)
+            .await
+            .map(|()| None)
+            .map_err(fault),
         ("read", [about]) => {
             let (kind, id) = subject(about)?;
             let found = transaction.live_document(&kind, &id).await;
