@@ -1,4 +1,4 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { TextSelection } from 'prosemirror-state'
 import { FilePicker } from '../../FilePicker'
 import { cn } from '../../cn'
@@ -28,6 +28,7 @@ type Props = {
   rich: RichEngine
   editable: boolean
   labels: RichTextLabels
+  notice?: ReactNode
   sources?: Partial<RichSources>
   feed?: MentionFeed
   compact?: boolean
@@ -43,7 +44,7 @@ async function fitted(file: File): Promise<{ width: number; height: number }> {
   return { width: Math.round(size.width * scale), height: Math.round(size.height * scale) }
 }
 
-export function RichEditor({ rich, editable, labels, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
+export function RichEditor({ rich, editable, labels, notice, sources = {}, feed, compact = false, accept, attach, onComment, blocks }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const { engine, triggers } = rich
   const openSession = useSessionGuard(engine, editable)
@@ -94,6 +95,7 @@ export function RichEditor({ rich, editable, labels, sources = {}, feed, compact
         {editable ? (
           <div className={cn('sticky z-10 mb-3 border-b border-border bg-background py-1', compact ? 'top-0' : 'top-toolbar')}>
             <Toolbar engine={engine} actions={actions} onLink={() => setDialog('link')} />
+            {notice}
           </div>
         ) : null}
         <div className="relative">

@@ -3,15 +3,21 @@ import { PageHead } from './PageHead'
 import { ROUND_ACTION_ROOM } from './RoundAction'
 import { cn } from './shadcn/utils'
 
-type Props = { title?: string; lead?: string; actions?: ReactNode; leading?: ReactNode; children: ReactNode }
+export function PageWidth({ readable, children }: { readable?: boolean; children: ReactNode }) {
+  return readable ? <div data-slot="page-width" className="mx-auto w-full max-w-3xl">{children}</div> : children
+}
 
-export function Page({ title, lead, actions, leading, children }: Props) {
+type Props = { readable?: boolean; title?: string; lead?: string; actions?: ReactNode; leading?: ReactNode; children: ReactNode }
+
+export function Page({ readable, title, lead, actions, leading, children }: Props) {
   return (
     <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
       <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>
-        {title ? <PageHead title={title} leading={leading} actions={actions} /> : null}
-        {lead ? <p className="mb-4 text-sm text-muted-foreground">{lead}</p> : null}
-        {children}
+        <PageWidth readable={readable}>
+          {title ? <PageHead title={title} leading={leading} actions={actions} /> : null}
+          {lead ? <p className="mb-4 text-sm text-muted-foreground">{lead}</p> : null}
+          {children}
+        </PageWidth>
       </div>
     </div>
   )

@@ -164,7 +164,7 @@ export const enAccount = {
   'account.security.submit': 'Change password',
   'account.security.changed': 'Password changed',
   'account.apps.title': 'Connected apps',
-  'account.apps.lead': 'Create an app password for sync clients and other apps instead of using your own password.',
+  'account.apps.lead': 'Contacts and calendars on your phone or in other programs need an app password. Your normal password does not work there.',
   'account.apps.new': 'New app password',
   'account.apps.for': 'For',
   'account.apps.forSync': 'Everything that syncs',

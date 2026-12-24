@@ -5,8 +5,9 @@ import { insertText } from '../commands/insert'
 import { insertToc } from '../blocks/blocks'
 import { richTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
-import { MAX_CHARACTERS } from './limits'
+import { DOCUMENT_BYTES } from '@a-cloud/ui/protocol'
 import { RichTextSession } from './session'
+import { bytesIn } from './size'
 
 const doc = (text: string): DocNode => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] })
 
@@ -63,17 +64,55 @@ test('a broken value from outside is named and the next good one is shown', () =
   const { session, shown } = open(doc('Old'))
   expect(session.receive({ type: 'doc', content: [{ type: 'script' }] })).toBe('invalid')
   expect(session.receive({ type: 'doc', content: [{ type: 'tableRow' }] })).toBe('invalid')
-  expect(session.receive(doc('x'.repeat(MAX_CHARACTERS + 1)))).toBe('tooLarge')
   expect(session.receive(doc('Good'))).toBeNull()
   expect(shown()).toBe('Good')
 })
 
-test('an edit beyond the limits is refused and named', () => {
-  const { engine, change, refuse, shown } = open(doc('x'.repeat(MAX_CHARACTERS)))
+const written = (text: string): DocNode => ({ type: 'doc', content: [{ type: 'paragraph', attrs: { id: 'n_123456789012', styleId: null, align: null, indent: null, spacing: null, list: null }, content: [{ type: 'text', text }] }] })
+const FRAME = bytesIn(written(''))
+const filled = (bytes: number): DocNode => written('x'.repeat(bytes - FRAME))
+
+test('the last byte that fits is taken, and the one after it is refused and named', () => {
+  const { session, engine, change, refuse } = open(filled(DOCUMENT_BYTES - 1))
+  expect(session.excess()).toBe(0)
   engine.exec(insertText('y'))
-  expect(shown()).toHaveLength(MAX_CHARACTERS)
+  expect(bytesIn(change.mock.calls[0]?.[0] ?? null)).toBe(DOCUMENT_BYTES)
+  expect(refuse).not.toHaveBeenCalled()
+
+  engine.exec(insertText('z'))
+  expect(refuse).toHaveBeenCalledWith('tooLarge')
+  expect(change).toHaveBeenCalledTimes(1)
+})
+
+test('a letter counts as many bytes as the server counts', () => {
+  const { engine, refuse } = open(filled(DOCUMENT_BYTES - 1))
+  engine.exec(insertText('ü'))
+  expect(refuse).toHaveBeenCalledWith('tooLarge')
+})
+
+test('a text above the limit opens, says how much is too much, is shortened and does not grow', () => {
+  const { session, engine, change, refuse } = open(filled(DOCUMENT_BYTES + 700_000))
+  const told = vi.fn<() => void>()
+  session.watch(told)
+  expect([session.problem, session.excess()]).toEqual([null, 700_000])
+
+  engine.exec(insertText('y'))
   expect(refuse).toHaveBeenCalledWith('tooLarge')
   expect(change).not.toHaveBeenCalled()
+
+  engine.exec((state, dispatch) => {
+    dispatch?.(state.tr.delete(1, 700_001))
+    return true
+  })
+  expect([session.excess(), told.mock.calls.length]).toEqual([0, 1])
+  expect(bytesIn(change.mock.calls[0]?.[0] ?? null)).toBe(DOCUMENT_BYTES)
+})
+
+test('a longer text from outside is shown, and one with room says nothing', () => {
+  const { session, shown } = open(doc('Old'))
+  expect(session.excess()).toBeNull()
+  expect(session.receive(filled(DOCUMENT_BYTES + 5))).toBeNull()
+  expect([shown().length, session.excess()]).toEqual([DOCUMENT_BYTES + 5 - FRAME, 5])
 })
 
 test('everything reported can be opened again', () => {

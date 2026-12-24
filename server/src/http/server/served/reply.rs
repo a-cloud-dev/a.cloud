@@ -1,14 +1,19 @@
 use acloud_core::Cloud;
 use acloud_runtime::{Caller, Error as Engine};
 use axum::body::Body;
-use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 
 use super::rules;
 use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
+use crate::services::store::language;
 
 const CHALLENGE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
 const RETRY_AFTER_SECONDS: &str = "60";
+const NEEDS_APP_PASSWORD: &str = "This needs an app password. Your normal password does not work here. \
+    Create one in a.cloud under Account, Connected apps.";
+const NEEDS_APP_PASSWORD_DE: &str = "Hier brauchst du ein App-Passwort. Dein normales Passwort \
+    funktioniert hier nicht. Erstelle eines in a.cloud unter Konto, Verbundene Apps.";
 
 fn locked_down(mut response: Response) -> Response {
     let headers = response.headers_mut();
@@ -42,6 +47,23 @@ pub(super) fn refused(status: StatusCode) -> Response {
             HeaderValue::from_static(RETRY_AFTER_SECONDS),
         );
     }
+    response
+}
+
+pub(super) fn not_entered(status: StatusCode, asked: &HeaderMap) -> Response {
+    let mut response = refused(status);
+    if status != StatusCode::UNAUTHORIZED {
+        return response;
+    }
+    let text = match language::preferred(asked, "en").as_str() {
+        "de" => NEEDS_APP_PASSWORD_DE,
+        _ => NEEDS_APP_PASSWORD,
+    };
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/plain; charset=utf-8"),
+    );
+    *response.body_mut() = Body::from(text);
     response
 }
 

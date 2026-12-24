@@ -4,6 +4,7 @@ import { later } from '../../timers'
 import { followLink } from '../../hooks/followLink'
 import { repairDocument } from '../document/repair'
 import { RichTextSession } from '../document/session'
+import { isTooLong } from '../document/size'
 import { validateDocument, type Problem } from '../document/validate'
 import type { RichTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
@@ -38,8 +39,8 @@ function seedOf(sources: LiveSources): Uint8Array {
 function handOn(sources: LiveSources, value: DocNode | null): void {
   if (value === null) return sources.onSave(null)
   const verdict = validateDocument(repairDocument(value))
-  if (verdict.ok) sources.onSave(verdict.doc)
-  else sources.onRefused(verdict.problem)
+  if (!verdict.ok) return sources.onRefused(verdict.problem)
+  if (!isTooLong(verdict.doc)) sources.onSave(verdict.doc)
 }
 
 const written = (value: DocNode | null): string => JSON.stringify(value === null ? null : repairDocument(value))
@@ -92,7 +93,11 @@ export function createLiveText(sources: LiveSources) {
     if (toCompare) compare()
     return editor
   }
-  const flush = async () => ({ stored: await collab.flush(), value: valueNow() })
+  const flush = async () => {
+    const isStored = await collab.flush()
+    const value = valueNow()
+    return { stored: isStored && !isTooLong(value), value }
+  }
   const stop = () => {
     cancel()
     collab.stop()

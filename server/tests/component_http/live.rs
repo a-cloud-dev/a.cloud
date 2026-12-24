@@ -10,7 +10,6 @@ use app::support::Account;
 use axum::body::{Body, BodyDataStream};
 use axum::http::Request;
 use bytes::Bytes;
-use futures_util::StreamExt;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -23,7 +22,6 @@ const PLUGIN: &str = "gallery";
 const PAGE: &str = r#"{"name":"Gallery","icon":"folder","nav":[]}"#;
 const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edit\"]\n\
     [[resources]]\nkind = \"draft\"\nactions = [\"share\"]\nlive = \"guarded\"\n";
-const PATIENCE: Duration = Duration::from_secs(20);
 const PROMISED: Duration = Duration::from_secs(2);
 
 pub(super) struct Editing {
@@ -37,14 +35,14 @@ pub(super) struct Editing {
 }
 
 pub(super) struct Page {
-    lines: BodyDataStream,
-    unread: String,
+    pub(super) lines: BodyDataStream,
+    pub(super) unread: String,
     pub(super) name: String,
 }
 
-fn gallery() -> Release {
-    let mut release = release(PLUGIN, "1.0.0", Fixture::Gallery);
-    release.scopes = r#""acloud:platform/files""#;
+fn gallery(fixture: Fixture, scopes: &'static str) -> Release {
+    let mut release = release(PLUGIN, "1.0.0", fixture);
+    release.scopes = scopes;
     release.sections = ROOMS;
     release.assets.push(("page/page.js", b"export {}".to_vec()));
     release.assets.push(("page/page.json", PAGE.into()));
@@ -66,17 +64,27 @@ async fn save(world: &World, account: &Account) -> i64 {
     written.expect("file").entry.node.id
 }
 
-async fn installed() -> (World, Shelf) {
+async fn installed(release: Release) -> (World, Shelf) {
     let world = World::new().await;
     let shelf = Shelf::open().await;
-    shelf.publish(&[gallery()]);
+    shelf.publish(&[release]);
     world.subscribe(&shelf).await;
     world.take_offer(PLUGIN).await;
     (world, shelf)
 }
 
 pub(super) async fn editing() -> Editing {
-    let (world, shelf) = installed().await;
+    let release = gallery(Fixture::Gallery, r#""acloud:platform/files""#);
+    editing_of(release).await
+}
+
+pub(super) async fn following() -> Editing {
+    let scopes = r#""acloud:platform/files", "acloud:platform/live""#;
+    editing_of(gallery(Fixture::NewsGallery, scopes)).await
+}
+
+async fn editing_of(release: Release) -> Editing {
+    let (world, shelf) = installed(release).await;
     let node = save(&world, &world.member).await;
     editing_file(world, shelf, node).await
 }
@@ -172,50 +180,6 @@ impl Editing {
         assert_eq!(status, 200, "{answer}");
         answer
     }
-}
-
-impl Page {
-    async fn block(&mut self) -> String {
-        loop {
-            if let Some(end) = self.unread.find("\n\n") {
-                let block = self.unread[..end].to_owned();
-                self.unread.drain(..end + 2);
-                return block;
-            }
-            let next = tokio::time::timeout(PATIENCE, self.lines.next()).await;
-            let bytes = next
-                .expect("in time")
-                .expect("an open stream")
-                .expect("bytes");
-            self.unread.push_str(&String::from_utf8_lossy(&bytes));
-        }
-    }
-
-    async fn event(&mut self, name: &str) -> String {
-        loop {
-            let block = self.block().await;
-            if block.lines().any(|line| line == format!("event: {name}")) {
-                return data_of(&block);
-            }
-        }
-    }
-
-    pub(super) async fn message(&mut self, kind: &str) -> Value {
-        loop {
-            let block = self.block().await;
-            let found: Value = serde_json::from_str(&data_of(&block)).unwrap_or_default();
-            if found["t"] == kind {
-                return found;
-            }
-        }
-    }
-}
-
-fn data_of(block: &str) -> String {
-    block
-        .lines()
-        .filter_map(|line| line.strip_prefix("data: "))
-        .collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -322,7 +286,7 @@ fn terms(permissions: Permissions) -> ShareTerms {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_share_turned_to_viewing_makes_the_room_read_only_and_back() {
-    let (world, shelf) = installed().await;
+    let (world, shelf) = installed(gallery(Fixture::Gallery, r#""acloud:platform/files""#)).await;
     let owner = world.admin.user.id;
     let node = save(&world, &world.admin).await;
     let cloud = world.app.resolve::<Cloud>().await;

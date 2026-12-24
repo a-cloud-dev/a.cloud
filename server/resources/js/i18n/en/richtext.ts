@@ -132,7 +132,9 @@ export const enRichtext = {
   'rt.attach.failed': 'The file could not be uploaded',
   'rt.editor': 'Text',
   'rt.invalid': 'This text cannot be shown.',
-  'rt.tooLarge': 'This text has reached its maximum size.',
+  'rt.tooLarge': 'That does not fit in this text. It has almost reached its maximum size.',
+  'rt.nearlyFull': 'This text is almost full. Continue in a new one soon.',
+  'rt.tooLong': 'This text is about {n} characters too long to be saved. Nothing is lost: shorten it, or copy a part into a new one.',
   'rt.upload.type': 'Only PNG, JPEG, GIF and WebP images can be inserted.',
   'rt.upload.size': 'This image is larger than 10 MB and cannot be inserted.',
 } as const

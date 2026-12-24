@@ -18,7 +18,7 @@ import { NAV_SLOT, useSlot } from '@/ui/hooks/slot'
 import { NavItem } from '@/ui/NavItem'
 import { NavSection } from '@/ui/kit/NavSection'
 import { TabLinks } from '@/ui/kit/TabLinks'
-import { Page } from '@/ui/Page'
+import { Page, PageWidth } from '@/ui/Page'
 import { Tabs } from '@/ui/Tabs'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SidePane, useSidePane } from '@/ui/SidePane'
@@ -56,6 +56,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const column = listed?.type === 'ListColumn' ? listed : undefined
   const phone = useIsPhone()
   const isOwn = node.props.heading === 'content'
+  const isReadable = node.props.width === 'readable'
   const isListed = phone && column !== undefined && column.props.open !== true
   const headed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
   const headNode = headed?.type === 'AppHeader' ? headed : undefined
@@ -80,7 +81,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
     </Filled>
   )
   const body = (
-    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', LINES_TOUCH, node.props.width === 'readable' && 'mx-auto w-full max-w-3xl')}>
+    <div data-slot="page-body" className={cn('flex min-w-0 flex-col gap-4 [&>button]:self-start', LINES_TOUCH)}>
       {rest}
     </div>
   )
@@ -96,15 +97,17 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
             {ribbon.length === 0 ? null : <div className="shrink-0 max-md:order-last">{ribbon}</div>}
             <div className="min-h-0 min-w-0 flex-1">
             {fill ? filled : header.length === 0 ? (
-              <Page title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
-                {node.props.lead ? <p className={cn('mb-4 text-sm text-muted-foreground', node.props.width === 'readable' && 'mx-auto max-w-3xl')}>{node.props.lead}</p> : null}
+              <Page readable={isReadable} title={isOwn ? undefined : node.props.title} actions={<From name={session.plugin.name} />}>
+                {node.props.lead ? <p className="mb-4 text-sm text-muted-foreground">{node.props.lead}</p> : null}
                 {body}
               </Page>
             ) : (
               <div data-slot="page" className="flex h-full min-h-0 flex-col text-foreground">
                 <div className={cn('scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6', ROUND_ACTION_ROOM)}>
-                  {header}
-                  {body}
+                  <PageWidth readable={isReadable}>
+                    {header}
+                    {body}
+                  </PageWidth>
                 </div>
               </div>
             )}

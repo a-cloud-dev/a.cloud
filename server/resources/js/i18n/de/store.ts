@@ -48,6 +48,7 @@ export const deStore = {
   'store.refused.package': '{name} konnte nicht installiert werden: Das Paket der App wird nicht angenommen.',
   'store.refused.data': '{name} konnte nicht installiert werden: Die Daten der App ließen sich nicht vorbereiten.',
   'store.refused.server': '{name} konnte nicht installiert werden: Die App passt nicht zu diesem a.cloud.',
+  'store.refused.outdated': '{name} konnte nicht installiert werden: Diese Version wurde für eine andere Version von a.cloud gemacht. Die App braucht ein Update.',
   'store.refused.rights': '{name} konnte nicht installiert werden: Die App verlangt Rechte, die dieses a.cloud nicht vergibt.',
   'store.refused.changed': '{name} konnte nicht installiert werden: Inzwischen hat sich etwas geändert. Bitte erneut versuchen.',
   'store.refused.unknown': '{name} konnte nicht installiert werden.',
