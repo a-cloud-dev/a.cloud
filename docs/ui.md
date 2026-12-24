@@ -66,6 +66,8 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `NavItem` | `href`, `icon`, `label`, `active`, `drop`, `prefetch`, `count`, `strong`, `trailing`; inside `InStrip` it draws itself as an icon with a word below |
 | | `NavSection` (new) | `title`, `action`, `children` |
 | | `ribbon/Ribbon` (new) | `wiring` (values, texts, command, preview), `label`, `tabs`, `file`; the commands of an editor, told as data |
+| | `fileBar/FileRow` (new) | `file` (icon, back, start, end, press and a store of title, status and values), `texts`, `phone`, `search`, `rest`, `children`; the row of the top bar while a file is open, told as data |
+| | `KindIcon` (new) | `kind`, `size`; the one icon of a type of file, in the top bar, Files, the New menu and search |
 | | `TabLinks` (new) | `tabs` (each an `id`, `label` and `href`), `active`, `label` |
 | | `Properties` and `Property` (new) | `Property` takes `label` and `children` |
 | | `Section` (new) | `title`, `hint`, `actions`, `children`, `className` |

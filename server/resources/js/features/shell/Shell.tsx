@@ -20,6 +20,7 @@ import { BottomNav, type BottomItem } from './BottomNav'
 import { BarEnd, SkipLink, TopBar } from './Header'
 import { BarActions } from './BarActions'
 import { BarSearch } from './BarSearch'
+import { FileBar } from './FileBar'
 import { Assistant } from './Assistant'
 import { SideCreate } from './CreateMenu'
 import { Overlays } from './Overlays'
@@ -49,7 +50,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
   const drawerOpen = openAt === url
   useLoadOnChange('nav-closer', () => setNavCloser(() => setOpenAt(null)))
   const navigating = useNavigating()
-  const { settings, filled } = useAppBar()
+  const { settings, filled, file } = useAppBar()
   const me = props.me
   const bar = useSideBar({ declared: side, planned, suite: bottomItems, wide, phone, collapsed })
   const sidebar = (
@@ -62,17 +63,23 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
     <div data-app={app.id} className="flex h-dvh flex-col bg-background text-foreground">
       <SkipLink />
       <TopBar busy={navigating}>
-        <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />
-        <InstanceMark />
-        {phone && !filled && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
-        {phone && !filled ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
-        {me ? <BarSearch>{search}</BarSearch> : null}
-        <BarEnd>
-          {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
-          {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
-          {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
-          {me ? <UserMenu me={me} /> : null}
-        </BarEnd>
+        {file ? (
+          <FileBar file={file} app={app} apps={apps} me={me} phone={phone} settings={settings} />
+        ) : (
+          <>
+            <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />
+            <InstanceMark />
+            {phone && !filled && app.id.startsWith('plugin:') ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : null}
+            {phone && !filled ? null : <Brand icon={app.icon} name={app.label} href={app.href} />}
+            {me ? <BarSearch>{search}</BarSearch> : null}
+            <BarEnd>
+              {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
+              {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
+              {me ? <AppSwitcher apps={apps} current={app.id} /> : null}
+              {me ? <UserMenu me={me} /> : null}
+            </BarEnd>
+          </>
+        )}
       </TopBar>
       <div className="group/body flex min-h-0 flex-1">
         {bar.column && !collapsed ? <SideColumn strip={bar.strip} create={Boolean(me) && canCreate} nav={nav} /> : null}
@@ -93,7 +100,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
         </main>
         {me ? <Assistant /> : null}
       </div>
-      {phone && bar.bottom ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}
+      {phone && bar.bottom && !file ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}
       {me ? <Overlays /> : null}
       {contribute}
     </div>

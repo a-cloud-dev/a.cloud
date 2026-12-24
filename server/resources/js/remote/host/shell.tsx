@@ -35,8 +35,8 @@ type Shell<K extends TreeNode['type']> = { session: Session; node: Of<K>; childr
 const OpenedWith = createContext<ReadonlyArray<number | string>>([])
 const PANEL = { default: 400, min: 320, max: 720 }
 const SQUARE_SIZE = 16
-const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon'])
-const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon']
+const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar'])
+const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 
 export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
@@ -51,9 +51,10 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const headed = header.length === 0 ? null : <ColumnWayBack value={back}>{header}</ColumnWayBack>
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
+  const fileBar = of('FileBar')
   const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
   const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
-  const fill = node.props.fill === true || (sole?.type === 'Surface' && sole.props.height === 'fill')
+  const fill = node.props.fill === true || fileBar.length > 0 || (sole?.type === 'Surface' && sole.props.height === 'fill')
   useAppFilled(fill)
   useAppNav(useNavTold(session, node.id))
   const filled = (
@@ -93,6 +94,7 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
           </div>
         </ColumnFrame>
         {panels}
+        {fileBar}
       </div>
       </OpenedWith>
     </>

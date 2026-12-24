@@ -12,6 +12,11 @@ import {
   ArrowDownIcon,
   RefreshCwIcon,
   PinIcon,
+  Undo2Icon,
+  Redo2Icon,
+  UserPlusIcon,
+  TriangleAlertIcon,
+  CloudOffIcon,
 } from 'lucide-react'
 import type { IconName } from '@a-cloud/ui/marks'
 import type { LucideIcon } from './Icon'
@@ -171,6 +176,11 @@ export const PLUGIN_ICON_GLYPHS: Record<IconName, LucideIcon> = {
   'arrow-down': ArrowDownIcon,
   refresh: RefreshCwIcon,
   pin: PinIcon,
+  undo: Undo2Icon,
+  redo: Redo2Icon,
+  share: UserPlusIcon,
+  warning: TriangleAlertIcon,
+  offline: CloudOffIcon,
 }
 
 export const pluginGlyph = (name: string): LucideIcon | undefined => Object.entries(PLUGIN_ICON_GLYPHS).find(([known]) => known === name)?.[1]
