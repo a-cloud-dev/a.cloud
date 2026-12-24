@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use acloud_core::capabilities::{BlobUpload, CapabilityError};
 use acloud_runtime::Caller;
 use axum::body::{Body, HttpBody};
 use axum::http::StatusCode;
 use futures_util::StreamExt;
+use tokio::time::Instant;
 
 use super::upload::Upload;
 use crate::services::component_runtime::{Content, Flight};
@@ -12,6 +15,39 @@ pub(super) type Taken = (Content, Option<Upload>);
 const TEXT_BYTES: usize = 4 * 1024 * 1024;
 const RAW_BYTES: usize = 64 * 1024;
 const MOST_BYTES: u64 = 256 * 1024 * 1024;
+
+const SLOWEST_BYTES: usize = 16 * 1024;
+const SLOWEST_WINDOW: Duration = Duration::from_secs(10);
+
+struct Pace {
+    due: Instant,
+    bytes: usize,
+}
+
+impl Pace {
+    fn begin() -> Self {
+        Self {
+            due: Instant::now() + SLOWEST_WINDOW,
+            bytes: 0,
+        }
+    }
+
+    async fn next<S: StreamExt + Unpin>(
+        &self,
+        stream: &mut S,
+    ) -> Result<Option<S::Item>, StatusCode> {
+        tokio::time::timeout_at(self.due, stream.next())
+            .await
+            .map_err(|_| StatusCode::REQUEST_TIMEOUT)
+    }
+
+    fn moved(&mut self, bytes: usize) {
+        self.bytes += bytes;
+        if self.bytes >= SLOWEST_BYTES {
+            *self = Self::begin();
+        }
+    }
+}
 
 fn failed(error: CapabilityError) -> StatusCode {
     match error {
@@ -46,8 +82,10 @@ pub(super) async fn take(
     let mut held = Vec::new();
     let mut upload: Option<BlobUpload> = None;
     let mut size = 0_u64;
-    while let Some(chunk) = stream.next().await {
+    let mut pace = Pace::begin();
+    while let Some(chunk) = pace.next(&mut stream).await? {
         let chunk = chunk.map_err(|_| StatusCode::BAD_REQUEST)?;
+        pace.moved(chunk.len());
         size = size.saturating_add(chunk.len() as u64);
         if size > MOST_BYTES {
             return Err(StatusCode::PAYLOAD_TOO_LARGE);

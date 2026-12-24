@@ -30,7 +30,7 @@ An app may answer a path of the server itself (`acloud:serve`), with every metho
 - `Destination` reaches the app only for this server and inside the same claimed path.
 - The server answers with `Content-Security-Policy: sandbox; default-src 'none'`, `nosniff` and `Cross-Origin-Resource-Policy: same-origin`, and passes only a short list of headers on. Script types become `application/octet-stream`. A browser that loads an address as script, style, worker or frame, or from another site, is refused. `Location` passes only when it is a path of the same app.
 - `redirect` forwards a path to the app's own path or to `/remote.php/dav/`, without sign-in.
-- Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a kept blob. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive.
+- Request bodies are as large as uploads. Above 4 MiB they arrive as a blob. An answer is at most 8 MiB, larger ones are a kept blob. One person has at most 8 requests to apps running at once, the server 32; a body has 10 minutes to arrive and at least 16 KiB of it every 10 seconds. With half of the 32 places taken, one person gets 4.
 - A client that leaves releases its upload at once. Uploads still arriving count against what may wait.
 - A request without sign-in is answered from a table of the served paths that is at most 3 seconds old; with sign-in the table is read anew.
 - Discovery stays with the core. The principal lists the properties apps declare under `[[dav.principal]]`, for people who may use the app; `{user}` is the user name, `{email}` only a confirmed address, without which the property is left out. `[dav] compliance` adds words to the `DAV` header.
