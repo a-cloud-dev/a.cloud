@@ -157,6 +157,7 @@ async fn harness(limits: Limits) -> Harness {
             }],
             unbound: Vec::new(),
             optional: Vec::new(),
+            kept: Vec::new(),
         })
         .await
         .unwrap();
@@ -277,6 +278,7 @@ async fn an_import_must_match_what_the_platform_offers() {
             edges: Vec::new(),
             unbound: Vec::new(),
             optional: Vec::new(),
+            kept: Vec::new(),
         })
         .await;
 

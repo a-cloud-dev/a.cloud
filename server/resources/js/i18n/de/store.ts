@@ -70,6 +70,7 @@ export const deStore = {
   'store.versions': 'Versionen',
   'store.opens': 'Öffnet Dateien',
   'store.opens.default': 'Standard-App für .{extension}-Dateien',
+  'store.needsUpdate': 'Läuft erst wieder nach einem Update. Die Daten bleiben erhalten.',
   'store.worksWithout': 'Läuft ohne {name}, bis beide auf dem neuesten Stand sind.',
   'store.keys': 'Schlüssel',
   'store.keys.intro': 'Passwörter und Zugangsschlüssel, die diese App braucht. Alles wird verschlüsselt gespeichert und nie wieder angezeigt, weder dir noch der App.',

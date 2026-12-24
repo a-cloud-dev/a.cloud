@@ -14,6 +14,7 @@ mod generations;
 mod headers;
 mod install;
 mod installations;
+mod members;
 mod page;
 mod page_files;
 mod page_wire;

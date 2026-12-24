@@ -291,6 +291,7 @@ pub struct AdminAppView {
     pub subscriptions: Vec<StoreSubscriptionView>,
     pub turned_off: Vec<StoreTurnedOff>,
     pub works_without: Vec<String>,
+    pub needs_update: bool,
     pub versions: Vec<AdminAppVersionView>,
     pub secrets: Vec<AdminSecretView>,
     pub secret_hosts: Vec<String>,

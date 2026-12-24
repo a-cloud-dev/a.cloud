@@ -143,6 +143,10 @@ impl Engine {
         (args, files): (Vec<Val>, Vec<String>),
         cancel: CancellationToken,
     ) -> Result<Vec<Val>, RuntimeFailure> {
+        if lease.serving.left_out.contains(plugin) {
+            let outdated = acloud_runtime::Error::Unavailable("needs an update".to_owned());
+            return Err(RuntimeFailure::Call(outdated));
+        }
         if !endpoint.exported {
             let target = format!("{}#{}", endpoint.interface, endpoint.function);
             let missing = acloud_runtime::Error::Unavailable(endpoint.missing.to_owned());

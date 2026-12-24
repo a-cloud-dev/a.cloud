@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
@@ -133,13 +133,26 @@ impl Runtime {
         let mut members = HashMap::new();
         let mut leases = Vec::new();
         let mut prepared = Vec::new();
+        let mut left_out = HashSet::new();
         for artifact in spec.artifacts {
-            let lease = self.pool.acquire(&artifact.digest, artifact.bytes).await?;
+            let lease = match self.pool.acquire(&artifact.digest, artifact.bytes).await {
+                Ok(lease) => lease,
+                Err(Error::Incompatible(_)) if spec.kept.contains(&artifact.plugin) => {
+                    left_out.insert(artifact.plugin.clone());
+                    prepared.push(PreparedPlugin::left_out(artifact.plugin, artifact.digest));
+                    continue;
+                }
+                Err(Error::Incompatible(reason)) => {
+                    return Err(incompatible(format!("{}: {reason}", artifact.plugin)));
+                }
+                Err(error) => return Err(error),
+            };
             prepared.push(PreparedPlugin {
                 plugin: artifact.plugin.clone(),
                 digest: artifact.digest.clone(),
                 shape: lease.loaded.shape.clone(),
                 works_without: Vec::new(),
+                is_left_out: false,
             });
             let member = Member {
                 digest: artifact.digest,
@@ -152,7 +165,7 @@ impl Runtime {
         }
         let data = Arc::new(GenerationData::link(
             spec.id.clone(),
-            members,
+            (members, left_out),
             spec.edges,
             &spec.unbound,
             &spec.optional,
