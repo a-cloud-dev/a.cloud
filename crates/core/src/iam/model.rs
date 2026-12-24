@@ -3,7 +3,6 @@ use crate::{Error, Result};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ladder {
     Site,
-    Chat,
     Mail,
     Collections,
     Files,
@@ -11,18 +10,11 @@ pub enum Ladder {
 }
 
 impl Ladder {
-    pub const ALL: [Self; 5] = [
-        Self::Site,
-        Self::Chat,
-        Self::Mail,
-        Self::Collections,
-        Self::Files,
-    ];
+    pub const ALL: [Self; 4] = [Self::Site, Self::Mail, Self::Collections, Self::Files];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Site => "site",
-            Self::Chat => "chat",
             Self::Mail => "mail",
             Self::Collections => "collections",
             Self::Files => "files",
@@ -33,7 +25,6 @@ impl Ladder {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Site => "Site",
-            Self::Chat => "Chat",
             Self::Mail => "Mail",
             Self::Collections => "Contacts",
             Self::Files => "Files",
@@ -49,7 +40,6 @@ impl Ladder {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     System,
-    Room,
     Mailbox,
     Collection,
     Node,
@@ -57,9 +47,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 5] = [
         Self::System,
-        Self::Room,
         Self::Mailbox,
         Self::Collection,
         Self::Node,
@@ -69,7 +58,6 @@ impl Kind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::System => "system",
-            Self::Room => "room",
             Self::Mailbox => "mailbox",
             Self::Collection => "collection",
             Self::Node => "node",
@@ -80,7 +68,6 @@ impl Kind {
     pub const fn ladder(self) -> Ladder {
         match self {
             Self::System => Ladder::Site,
-            Self::Room => Ladder::Chat,
             Self::Mailbox => Ladder::Mail,
             Self::Collection => Ladder::Collections,
             Self::Node => Ladder::Files,

@@ -60,7 +60,7 @@ export type AiConfirmResponse = { ok: boolean, tool: string, summary: string, im
 
 export type AiConfirmationPolicy = "write_only" | "always" | "never";
 
-export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, roomId: string | null, threadId: number | null, pageId: number | null, };
+export type AiContext = { app: string, path: string, title: string | null, fileId: number | null, fileKind: string | null, threadId: number | null, pageId: number | null, };
 
 export type AiEntityCard = { entityKind: string, id: string, title: string, subtitle: string | null, status: string | null, tone: string | null, href: string | null, meta: Array<AiMetaPair>, actions: Array<AiBlockAction>, };
 
@@ -101,10 +101,6 @@ export type AuditEventView = { id: number, at: number, actor: string, action: st
 export type AuditPage = { events: Array<AuditEventView>, hasMore: boolean, };
 
 export type AuditSettings = { retentionDays: number, };
-
-export type CallJoin = { url: string, token: string, identity: string, room: string, };
-
-export type CallStart = { room: string, to: string | null, };
 
 export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 
@@ -452,7 +448,7 @@ export type SearchGroup = { kind: SearchKind, hits: Array<SearchHit>, total: num
 
 export type SearchHit = { kind: SearchKind, id: number, title: string, path: string, snippet: SearchSnippet | null, authorId: number | null, authorName: string | null, modifiedAt: number, score: number, open: string, container: string | null, };
 
-export type SearchKind = "file" | "mail" | "chat" | "contact" | "person" | "plugin";
+export type SearchKind = "file" | "mail" | "contact" | "person" | "plugin";
 
 export type SearchKindCount = { kind: SearchKind, count: number, };
 

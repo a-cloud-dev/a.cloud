@@ -31,25 +31,6 @@ const CHANGING: &[(&str, &[&str])] = &[
             "release",
         ],
     ),
-    ("calls", &["leave"]),
-    (
-        "chat",
-        &[
-            "change-membership",
-            "create",
-            "edit",
-            "join",
-            "leave",
-            "mark-read",
-            "react",
-            "redact",
-            "send",
-            "set-notify",
-            "set-role",
-            "set-room",
-            "set-typing",
-        ],
-    ),
     (
         "collections",
         &[

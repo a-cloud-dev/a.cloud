@@ -58,7 +58,6 @@ export const APPS: readonly SuiteApp[] = [
 ]
 
 const NOTIFYING_ONLY: Record<string, MessageKey | undefined> = {
-  chat: 'app.chat',
   mail: 'app.mail',
 }
 

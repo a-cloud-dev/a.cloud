@@ -69,7 +69,7 @@ impl Iam {
                 let level = crate::collections::level_of(&self.db, resource.id, user).await?;
                 Ok(Held::at(Ladder::Collections, level, None))
             }
-            Kind::Room | Kind::Mailbox | Kind::Plugin => Err(Error::invalid(
+            Kind::Mailbox | Kind::Plugin => Err(Error::invalid(
                 "resource",
                 "this app supplies its grants itself and checks through require_held",
             )),

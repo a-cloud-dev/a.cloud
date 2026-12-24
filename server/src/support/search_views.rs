@@ -10,7 +10,6 @@ pub const fn kind(kind: Kind) -> SearchKind {
     match kind {
         Kind::File => SearchKind::File,
         Kind::Mail => SearchKind::Mail,
-        Kind::Chat => SearchKind::Chat,
         Kind::Contact => SearchKind::Contact,
         Kind::Person => SearchKind::Person,
         Kind::Plugin => SearchKind::Plugin,
@@ -44,7 +43,6 @@ fn open(hit: &Hit) -> String {
 fn container(hit: &Hit) -> Option<String> {
     match &hit.target {
         Target::Mail { mailbox_name, .. } => Some(mailbox_name.clone()),
-        Target::Chat { room_name, .. } => room_name.clone(),
         _ => None,
     }
 }
@@ -153,7 +151,7 @@ mod tests {
 
     #[test]
     fn a_hit_without_a_page_opens_the_results() {
-        for kind in [Kind::Person, Kind::Contact, Kind::Mail, Kind::Chat] {
+        for kind in [Kind::Person, Kind::Contact, Kind::Mail] {
             assert_eq!(
                 open(&found(kind, "Anna Weber")),
                 "/search/results?q=Anna%20Weber"

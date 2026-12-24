@@ -11,15 +11,12 @@ use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use serde_json::Value;
 
-use crate::config::CallsConfig;
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api::{caller, refuse_other_sites};
-use crate::http::handlers::plugin_calls::CALLS;
 use crate::http::handlers::plugin_files::{attached, links};
 use crate::http::handlers::plugin_watch::{self, Watching};
 use crate::http::handlers::store::serve_artwork;
 use crate::http::middleware::zone::ResolvedZone;
-use crate::http::middleware::{PageMedia, require_media};
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::{ComponentRuntime, Flight, PageVisit, RuntimeFailure};
 use crate::support::Account;
@@ -83,7 +80,6 @@ async fn visit(
     incoming: Incoming,
 ) -> Result<Response> {
     refuse_other_sites(&incoming.parts.headers)?;
-    let media = incoming.parts.extensions.get::<PageMedia>().cloned();
     let asked = asked(&incoming.parts.headers);
     let headers = incoming.parts.headers.clone();
     let mut request = page_visit(rest, incoming)?;
@@ -94,11 +90,6 @@ async fn visit(
     };
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
-    }
-    if laravel::config().section::<CallsConfig>().enabled()
-        && flight.person_using(plugin, &caller, CALLS).await.is_ok()
-    {
-        require_media(media.as_ref())?;
     }
     let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let drawn = now_millis();

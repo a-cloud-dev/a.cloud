@@ -2,7 +2,6 @@ mod audit;
 mod authorization;
 mod blobs;
 mod channel;
-mod chat;
 mod collections;
 mod directory;
 mod drive;
@@ -39,13 +38,6 @@ pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,
     RoomEvent, RoomNotice,
-};
-pub use chat::{Addressed, Performed};
-pub use chat::{
-    CALL_DEVICE, CALL_MEMBER, ChatAction, ChatCall, ChatCaller, ChatChanges, ChatContent,
-    ChatDetails, ChatDone, ChatEvent, ChatMember, ChatMembershipChange, ChatMessage, ChatNotify,
-    ChatPosition, ChatReaction, ChatRoom, ChatRoomPage, ChatServer, ChatSettings, ChatTimeline,
-    NewChat, PORT_DEVICE,
 };
 pub use collections::{
     CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage, Fetched,
@@ -130,8 +122,6 @@ pub struct Capabilities {
     reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     mail: Option<crate::mail::Mail>,
-    chat: Option<chat::ChatPort>,
-    has_calls: bool,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
@@ -147,8 +137,6 @@ impl Capabilities {
             reservations: reservations::Reservations::default(),
             blobs: None,
             mail: None,
-            chat: None,
-            has_calls: false,
             vault: None,
             files: None,
             painter: None,
@@ -160,13 +148,6 @@ impl Capabilities {
     pub fn with_public_url(self, url: &str) -> Self {
         Self {
             public_url: url.trim_end_matches('/').into(),
-            ..self
-        }
-    }
-
-    pub fn with_calls(self, is_on: bool) -> Self {
-        Self {
-            has_calls: is_on,
             ..self
         }
     }

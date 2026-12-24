@@ -22,7 +22,7 @@ const NODES: &str = "WITH RECURSIVE d AS (SELECT id, 0 AS depth FROM nodes WHERE
      SELECT n.* FROM nodes n JOIN d ON d.id = n.id ORDER BY d.depth, n.id";
 
 const BLOBS: &str = "SELECT blob FROM (SELECT blob FROM nodes WHERE blob IS NOT NULL \
-     UNION SELECT blob FROM versions UNION SELECT blob FROM chat_media UNION SELECT blob FROM mail_messages \
+     UNION SELECT blob FROM versions UNION SELECT blob FROM mail_messages \
      UNION SELECT blob FROM mail_queue UNION SELECT blob_hash FROM plugin_component_artifacts \
      UNION SELECT blob FROM plugin_blobs UNION SELECT blob_hash FROM plugin_artwork \
      UNION SELECT blob_hash FROM plugin_component_assets \

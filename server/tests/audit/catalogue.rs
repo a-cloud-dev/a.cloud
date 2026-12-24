@@ -55,7 +55,6 @@ fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
     for directory in [
         "crates/core/src",
         "crates/mail/src",
-        "crates/matrix/src",
         "crates/mcp/src",
         "server/src",
     ] {

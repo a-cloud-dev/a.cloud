@@ -11,7 +11,7 @@ SHARED_NAMES = frozenset({
     "rust-toolchain.toml", "package.json", "pnpm-lock.yaml", "package-lock.json",
     "yarn.lock", "bun.lock", "bun.lockb", ".npmrc", ".nvmrc",
 })
-APP_CRATES = frozenset({"dav", "mail", "matrix", "mcp", "embed", "extract", "render", "plugins"})
+APP_CRATES = frozenset({"dav", "mail", "mcp", "embed", "extract", "render", "plugins"})
 SHA = re.compile(r"[0-9a-f]{40}")
 
 

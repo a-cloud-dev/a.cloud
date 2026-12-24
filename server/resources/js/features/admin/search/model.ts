@@ -1,7 +1,7 @@
 import type { SearchEmbeddingSettings, SearchKind, UpdateSearchEmbeddings } from '@/types/api'
 
 export const SAFE_KINDS: readonly SearchKind[] = ['file', 'contact', 'person']
-export const SENSITIVE_KINDS: readonly SearchKind[] = ['mail', 'chat']
+export const SENSITIVE_KINDS: readonly SearchKind[] = ['mail']
 
 export type Draft = { enabled: boolean; remote: boolean; endpoint: string; model: string; rerank: boolean }
 

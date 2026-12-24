@@ -41,7 +41,6 @@ import { RichTextPart } from './rich.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
-import { RemoteCall } from './call/RemoteCall.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteFileActions } from './fileActions.tsx'
@@ -277,7 +276,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         </Suspense>
       )
     case 'CallRoom':
-      return <RemoteCall session={session} id={id} props={node.props} listens={listens} />
+      return null
     case 'PeopleField':
       return <RemotePeopleField session={session} id={id} props={node.props} events={node.events} />
     case 'NameField':

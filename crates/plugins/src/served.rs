@@ -6,8 +6,7 @@ pub const DAV_ROOT: &str = "/remote.php/dav";
 const MAX_PATH: usize = 2048;
 const MAX_SEGMENTS: usize = 64;
 
-pub const CORE_ROOTS: [&str; 55] = [
-    "_matrix",
+pub const CORE_ROOTS: [&str; 52] = [
     "account",
     "admin",
     "ai",
@@ -31,7 +30,6 @@ pub const CORE_ROOTS: [&str; 55] = [
     "instance",
     "invitations",
     "invite",
-    "livekit",
     "login",
     "logout",
     "mail",
@@ -41,7 +39,6 @@ pub const CORE_ROOTS: [&str; 55] = [
     "ocs",
     "permissions",
     "plugin-assets",
-    "plugin-calls",
     "plugin-mail",
     "plugin-realm",
     "plugin-surface",
@@ -72,9 +69,8 @@ const CORE_COLLECTIONS: [&str; 7] = [
     "uploads",
     "versions",
 ];
-const CORE_WELL_KNOWN: [&str; 8] = [
+const CORE_WELL_KNOWN: [&str; 7] = [
     "acme-challenge",
-    "matrix",
     "nodeinfo",
     "oauth-authorization-server",
     "oauth-protected-resource",

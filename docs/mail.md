@@ -41,7 +41,7 @@ A person adds one account to Outlook, Thunderbird, Apple or Android and gets mai
 | Contacts | `crates/core/src/collections` | CardDAV, shared address books | people one has written to |
 | Tasks | the Calendar plugin | none | CalDAV, reminders, "task from this message" |
 | Mail | `crates/core/src/mail` | SMTP, submission, IMAP | JMAP, Sieve |
-| Chat and calls | `docs/chat.md` | Matrix, LiveKit as optional service | |
+| Chat and calls | the Chat plugin | none | |
 
 ## Mail programs that must work
 
@@ -114,7 +114,7 @@ Wish for the mail plugin: looks and works like Gmail, in the one component syste
 - `crates/core/src/blobs.rs` for bodies, `jobs.rs` for the queue, `throttle.rs` for limits, `identity/audit.rs` for the trail, `backup` for backup: use them, do not build second ones.
 - Migrations carry the next free number; SQL only in core; every feature gets an entry in `docs/feature-map.toml` with its test.
 - `cargo xtask verify` must pass before every commit. Tests need a PostgreSQL in `DATABASE_URL`.
-- Work on a branch of its own. Others work on office documents, chat and sign-in at the same time: stay out of `crates/office`, `crates/matrix` and `identity/oauth`.
+- Work on a branch of its own. Others work on office documents and sign-in at the same time: stay out of `crates/office` and `identity/oauth`.
 - Never test against real mailboxes or strangers' servers; use generated mail and containers on the own machine.
 
 ## Ported from mox

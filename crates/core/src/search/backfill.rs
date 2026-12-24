@@ -12,7 +12,7 @@ struct Source {
     select: &'static str,
 }
 
-const SOURCES: [Source; 4] = [
+const SOURCES: [Source; 3] = [
     Source {
         kind: "files",
         select: "SELECT 1::smallint, id FROM nodes WHERE id > $1 AND parent_id IS NOT NULL ORDER BY id LIMIT $2",
@@ -24,11 +24,6 @@ const SOURCES: [Source; 4] = [
     Source {
         kind: "mail",
         select: "SELECT 4::smallint, id FROM mail_messages WHERE id > $1 ORDER BY id LIMIT $2",
-    },
-    Source {
-        kind: "chat",
-        select: "SELECT 5::smallint, stream_pos FROM chat_events
-                 WHERE stream_pos > $1 AND event_type = 'm.room.message' ORDER BY stream_pos LIMIT $2",
     },
 ];
 
@@ -142,8 +137,7 @@ impl Search {
         let total: i64 = sqlx::query_scalar(
             "SELECT (SELECT count(*) FROM nodes WHERE parent_id IS NOT NULL)
                   + (SELECT count(*) FROM dav_objects)
-                  + (SELECT count(*) FROM mail_messages)
-                  + (SELECT count(*) FROM chat_events WHERE event_type = 'm.room.message')",
+                  + (SELECT count(*) FROM mail_messages)",
         )
         .fetch_one(&self.db)
         .await?;

@@ -150,21 +150,6 @@ pub async fn restart_after_refused_finish(db: &sqlx::PgPool) -> Result<()> {
     Ok(())
 }
 
-pub async fn reserve_room_key(
-    db: &sqlx::PgPool,
-    user_id: i64,
-    key: &str,
-    seconds_ago: i64,
-) -> Result<()> {
-    sqlx::query("INSERT INTO chat_port_keys (user_id, key, created_at) VALUES ($1, $2, $3)")
-        .bind(user_id)
-        .bind(key)
-        .bind(unix_now() - seconds_ago)
-        .execute(db)
-        .await?;
-    Ok(())
-}
-
 pub async fn waiting_in_a_transaction(url: &str) -> Result<i64> {
     let mut connection = PgConnection::connect(url).await?;
     let count = sqlx::query_scalar(

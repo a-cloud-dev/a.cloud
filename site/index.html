@@ -115,7 +115,6 @@
 <tr><td>Calendars on phones, Thunderbird, Apple Calendar</td><td>CalDAV</td></tr>
 <tr><td>Contacts on phones, Apple Contacts</td><td>CardDAV</td></tr>
 <tr><td>Mail programs</td><td>IMAP and SMTP submission</td></tr>
-<tr><td>Matrix apps</td><td>Matrix client API</td></tr>
 <tr><td>Keycloak, Authentik and other sign-in services</td><td>OpenID Connect</td></tr>
 <tr><td>AI agents</td><td>Permission-scoped MCP tools for files, calendar, wiki and projects</td></tr></table></div></div></section>
 <section id="install"><div class="wrap"><div><span class="overline">Run a.cloud / v0.5.1</span>
@@ -125,7 +124,7 @@
 cd a.cloud
 deploy/setup.sh http://localhost:8080
 printf 'MAIL_HOSTNAME=localhost\nACLOUD_VERSION=0.5.1\n' &gt;&gt; deploy/.env
-docker compose -f deploy/compose.yml up -d</code></pre><small>Use sample files first. For public access, configure HTTPS and backups. Mail and LiveKit calls require additional setup.</small></div></div></section>
+docker compose -f deploy/compose.yml up -d</code></pre><small>Use sample files first. For public access, configure HTTPS and backups. Mail requires additional setup.</small></div></div></section>
 </main>
 <footer><div class="wrap"><a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">a.cloud</a><span>AGPL-3.0-or-later · Fictional demo data</span><a href="docs.html#limits">Known limits</a><a href="https://github.com/a-cloud-dev/a.cloud">GitHub ↗</a></div></footer>
 </body>

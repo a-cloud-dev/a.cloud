@@ -24,18 +24,6 @@ pub fn register(app: &mut Registrar) {
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });
     app.singleton(async |app| {
-        let config = acloud_matrix::MatrixConfig {
-            public_url: app.config().app.url.clone(),
-            rtc_focus_url: None,
-            push_allow_local: false,
-            thumbnailer: None,
-        };
-        Ok(acloud_matrix::Matrix::new(
-            (*app.resolve::<Cloud>().await?).clone(),
-            config,
-        ))
-    });
-    app.singleton(async |app| {
         let settings = app.config().section::<MailConfig>();
         let keys: acloud_mail::smtp::KeyOpener =
             std::sync::Arc::new(|sealed| crate::identity::vault::open(sealed).ok());

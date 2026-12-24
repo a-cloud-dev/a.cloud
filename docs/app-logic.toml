@@ -107,45 +107,16 @@ frozen = [
 ]
 
 [calls]
-lines = 2542
+lines = 0
 paths = [
-  "crates/api/src/calls.rs",
   "crates/core/migrations/*_call*.sql",
   "crates/core/migrations/1092_chat_calls.sql",
-  "crates/core/sql/port/chat_call*",
-  "crates/core/src/capabilities/chat/calls.rs",
-  "crates/core/src/chat/calls.rs",
-  "crates/platform/src/calls.rs",
-  "crates/platform/wit/calls.wit",
-  "server/src/config/calls.rs",
-  "server/src/http/handlers/call_events.rs",
-  "server/src/http/handlers/plugin_calls.rs",
-  "server/src/http/handlers/rtc_focus.rs",
-  "server/src/http/middleware/calls_enabled.rs",
-  "server/src/routes/rtc.rs",
-  "server/src/support/call_*",
-  "server/resources/js/http/calls.ts",
-  "server/resources/js/i18n/*/call.ts",
-  "server/resources/js/remote/host/call/",
-  "server/resources/js/ui/CallRoom.tsx",
-  "server/resources/js/ui/call/",
-  "server/resources/js/ui/hooks/liveSnapshot.ts",
-  "server/resources/js/ui/hooks/useCallTimer.ts",
-  "server/resources/js/ui/hooks/useLiveRoom.ts",
 ]
 
 [chat]
-lines = 13644
+lines = 0
 paths = [
   "crates/core/migrations/*_chat_*.sql",
-  "crates/core/sql/port/chat_*",
-  "crates/core/src/capabilities/chat/",
-  "crates/core/src/chat/",
-  "crates/core/src/search/index_chat.rs",
-  "crates/matrix/",
-  "crates/platform/src/chat/",
-  "crates/platform/wit/chat.wit",
-  "server/src/console/chat_upkeep.rs",
 ]
 
 [mail]
@@ -192,6 +163,7 @@ paths = [
 ]
 
 [general]
+"crates/core/migrations/1210_chat_and_calls_leave.sql" = "takes chat and calls out"
 "crates/core/migrations/1190_calendar_leaves.sql" = "takes the calendar out; besides dropping it writes the two trigger functions anew that address books still need"
 "server/resources/js/http/pluginCall.ts" = "a page calls a function of its plugin"
 "server/resources/js/remote/host/calendar.tsx" = "the element that shows entries on days and hours, for any plugin that plans time"

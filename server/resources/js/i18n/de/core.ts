@@ -158,7 +158,6 @@ export const deCore: Record<keyof typeof enCore, string> = {
   'theme.dark': 'Dunkel',
   'app.files': 'Dateien',
   'app.mail': 'Mail',
-  'app.chat': 'Chat',
   'app.admin': 'Admin',
   'app.store': 'App Store',
   'app.account': 'Konto',

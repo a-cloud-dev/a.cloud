@@ -27,7 +27,6 @@ pub struct SearchAnswer {
 pub enum SearchKind {
     File,
     Mail,
-    Chat,
     Contact,
     Person,
     Plugin,

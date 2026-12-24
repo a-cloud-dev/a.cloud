@@ -4,7 +4,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::foundation::Host;
 use laravel::inertia;
 
-use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
+use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::errors;
 use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
@@ -34,7 +34,6 @@ pub fn configure() -> ApplicationBuilder {
                 .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
-                .routes(routes::rtc::routes)
                 .health("/up");
         })
         .with_middleware(|middleware, config| {
@@ -72,12 +71,6 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         ticks
             .every(interval, crate::console::sweep)
             .name("sweep-storage")
-            .when(|host| matches!(host, Host::Command(_)));
-    }
-    if cluster.has_any_role(&["worker-chat", "chat"]) {
-        ticks
-            .every(seconds(60), crate::console::chat_upkeep)
-            .name("chat-upkeep")
             .when(|host| matches!(host, Host::Command(_)));
     }
     if cluster.has_any_role(&["worker-mail", "mail"]) {
@@ -137,7 +130,6 @@ async fn validate(container: &laravel::container::Container) -> laravel::Result<
     let config = container.config();
     let cloud = config.section::<CloudConfig>();
     let mut problems = cloud.problems(&config.app.url);
-    problems.extend(config.section::<CallsConfig>().problems());
     problems.extend(config.section::<ClusterConfig>().problems());
     if let Some(key) = &config.app.key {
         if let Err(error) = app_key::resolve(Some(key), &cloud.data_dir) {

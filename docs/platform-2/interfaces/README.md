@@ -43,19 +43,13 @@ Status: contract fixed for version 1.0.0. The built interfaces are in `crates/pl
 
 ## Ports to protocols
 
-Status: draft 0.1.0. A port is stable only after its second user. They live in `ports/` as packages of their own, so a change to one does not touch the others.
-
-| Package | What it opens |
-| --- | --- |
-| `acloud:media` | Rooms for voice, video and data without Matrix |
+A port is stable only after its second user.
 
 - A port writes through the same code as the protocol. ETag, sync token, UID and scheduling stay the task of the native side, the core or a [server service](../core-boundary.md), and a phone sees the change like any other.
 - All functions act for the current person with that person's rights.
-- Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
-- A page opens a call with the element `CallRoom room="…"`; the cloud asks for camera and microphone, joins and announces it. The plugin sees no ticket, address, key or media, only who is there. The policy that allows the media server applies to the pages of apps approved for `calls`; walking elsewhere with a call running keeps that document.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
 - Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only for a signed in person and is limited.
-- The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
+- The core publishes events and `live` changes with subjects of its own, such as `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
 ## Additions to interfaces that exist
 
@@ -80,35 +74,6 @@ Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. T
 - `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
 - `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
 - Labels are IMAP keywords: lower case, without spaces.
-
-## Chat
-
-Built: `chat` in `crates/platform/wit`. It replaces the draft `ports/matrix.wit`.
-
-- Only the signed in person. Reading checks membership and history visibility in the query, writing goes through the event rules, power levels, size and rate limits of the Matrix server, as for any Matrix client. Plugin writes use the virtual device `PORT`.
-- A plugin has no keys. Encrypted events have `is-encrypted` and no `content`, and `send` and `edit` in an encrypted room are a `conflict`. A room a plugin creates is not encrypted unless the server requires it.
-- `read` without a `thread` is the main timeline: messages and room changes, without thread answers, edits and reactions. Those are folded into their event (`content` is the newest edit, `replies`, `reactions`).
-- `content` is the Matrix event content as JSON. `formatted_body` in it is untrusted HTML: show `body`.
-- `find` looks at the newest 20000 events first and searches everything only when that does not fill the page. `send` takes up to 20 messages, each with a `key`; the same key in the same room answers with the first event. `create` has a key too, and a direct chat that exists is returned instead of a second one.
-- Files: a message with `file` content takes a blob as large as any upload (256 MiB), `open-media` returns a blob for the `mxc` address of an event the person can see.
-- The platform event `chat.changed` has the subject `person` and is coalesced; it covers events, memberships and read markers. `changes-since` then names the rooms. Typing is kept in memory only and raises no event: `who-types` and `open` read it.
-- Missing: presence (the server has none), thumbnails, sharing a file of Files into a room, spaces, pinned messages, link previews, forwarding.
-
-## Calls
-
-Built: `calls` in `crates/platform/wit`, for calls in Matrix rooms. A call of this port and a call of a Matrix client are the same LiveKit room. `acloud:media` (rooms without Matrix) is not built.
-
-- `active` names who is in the calls of rooms the person joined, from the `org.matrix.msc3401.call.member` state. Changes raise `chat.changed`.
-- `join` returns a ticket: one use, 60 seconds, only for the signed in person. `POST /calls` with `{ticket}` answers with the LiveKit address, the token and the room, announces the membership and writes the audit entry. The plugin sees none of it.
-- `leave` ends the memberships this way of joining announced, not those of other Matrix clients.
-- Rooms with encryption are refused: their media would need the keys of the person's devices.
-
-Missing until a plugin page can hold a call. Plugin code runs in a worker inside a sandboxed frame without network, and that frame's `permissions-policy` forbids camera and microphone, so a plugin cannot and must not open a call itself.
-
-1. A component `CallRoom` in the remote interface catalogue, drawn by the shell in its own document: it takes the ticket, calls `POST /calls`, connects with `livekit-client` and calls `leave` when it closes.
-2. The document that holds that component needs `camera=(self), microphone=(self), display-capture=(self)` and the LiveKit address in `connect-src`. `server/src/http/middleware/page_media.rs` does this for pages that ask for it. The shell is one document across visits, so either the app pages of a plugin with this grant are opened by a full page load, or every page of a person who has such a plugin carries the policy.
-3. The frame of the plugin itself stays as it is. It needs neither the permissions nor `allow=` attributes, also with the sealed surfaces.
-4. Ringing: a push for an incoming call. Today only the event `chat.changed` and the notifications of messages exist.
 
 ## Address books
 

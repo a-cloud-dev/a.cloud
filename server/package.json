@@ -61,7 +61,6 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "highlight.js": "^11.13.0",
-    "livekit-client": "^2.26.3",
     "lucide-react": "^1.93.0",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-dropcursor": "^1.8.4",

@@ -2,7 +2,6 @@ use acloud_core::mail::{AppendOptions, Role};
 use acloud_core::search::{Mode, Target};
 use sqlx::PgPool;
 
-use crate::chat_common as chat;
 use crate::kit::*;
 
 #[sqlx::test]
@@ -75,34 +74,4 @@ async fn mail_hits_open_the_thread_in_a_mailbox_of_the_owner(db: PgPool) {
             mailbox_name: mailbox_name.clone()
         }
     );
-}
-
-#[sqlx::test]
-async fn chat_hits_name_their_room_and_only_for_members(db: PgPool) {
-    let s = chat::setup(db).await;
-    let ann = chat::user(&s, "ann").await;
-    let carol = chat::user(&s, "carol").await;
-    let room = chat::create_room(&s, "t", ("ann", ann)).await;
-    chat::set_state(
-        &s,
-        &room,
-        "ann",
-        "m.room.name",
-        serde_json::json!({"name": "Planungsraum"}),
-    )
-    .await;
-    chat::say(&s, &room, "ann", "roomword hello there").await;
-    s.cloud.search.index_now().await.unwrap();
-    let ask = |user| request(user, "roomword", Mode::Full);
-    let mine = s.cloud.search.search(&ask(ann)).await.unwrap();
-    assert_eq!(
-        hits(&mine)[0].target,
-        Target::Chat {
-            room: room.clone(),
-            room_name: Some("Planungsraum".to_owned())
-        }
-    );
-    let theirs = s.cloud.search.search(&ask(carol)).await.unwrap();
-    assert!(hits(&theirs).is_empty());
-    assert!(!serde_json::to_string(&theirs).unwrap().contains(&room));
 }
