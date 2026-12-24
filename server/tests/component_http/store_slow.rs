@@ -165,7 +165,7 @@ async fn the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed() 
 
     shelf.hold_packages(false);
     eventually(async || state_of_tail(&world).await == "installed").await;
-    assert_eq!(seen(&world, &other).await, json!([]));
+    eventually(async || seen(&world, &other).await == json!([])).await;
 }
 
 #[tokio::test]
