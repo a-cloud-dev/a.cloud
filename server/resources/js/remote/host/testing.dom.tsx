@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import type { Json, WireNode } from '@a-cloud/ui/protocol'
 import { later } from '@/ui/timers'
+import { Navigation } from './navigation.tsx'
 import { RemoteNode } from './RemoteNode.tsx'
 import { createMoves } from './moves.ts'
 import { createSession, type Session } from './session.ts'
@@ -65,6 +66,7 @@ export async function draw(wires: WireNode[], files: Record<string, string> = {}
     root.render(
       <>
         <RemoteNode session={session} id={page ? 1 : 2} />
+        <Navigation session={session} />
         <Docked session={session} />
       </>,
     ),

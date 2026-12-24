@@ -2928,6 +2928,10 @@ tests = [
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
   "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",
+  "server/resources/js/remote/host/editors.dom.test.tsx::what an app writes after an editor left waits for its last words, and nothing else does",
+  "server/resources/js/remote/host/editors.dom.test.tsx::an editor in a window that stays holds up nothing",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::the one through whom the app hears of last words has stored them",
+  "server/resources/js/ui/RichText/collab/lastWords.dom.test.tsx::somebody who leaves before the echo of the last letter still stores the text",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -3002,6 +3006,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
+  "server/resources/js/remote/host/standing.dom.test.tsx::the navigation of an app keeps its elements from page to page, the page itself does not",
   "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
   "server/resources/js/layouts/nav.dom.test.tsx::a wide side bar stays behind the menu button under 1024",
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",

@@ -17,19 +17,20 @@ import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { unsavedIn } from './kept.ts'
+import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
 
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
 export type PluginRef = Told & { id: string; bundle: string; digest: string; logo?: string | null; assets?: string | null }
 export type Shown = { view: string; data: Json; errors: Errors; locale: string; files?: Record<string, string> }
-export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean }
+export type State = { tree: Tree; ack: number; failure: string | null; visiting: boolean; standing: boolean }
 
 const WRITING: ReadonlySet<string> = new Set(['change', 'commit'])
 
 export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const listeners = new Set<() => void>()
-  let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false }
+  let state: State = { tree: emptyTree, ack: 0, failure: null, visiting: false, standing: false }
   let realm: Realm | null = null
   let ready = false
   let booting = false
@@ -186,7 +187,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       mountRealm()
     } else if (message.t === 'commit' && message.i === instance) {
       try {
-        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: message.ack })
+        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: message.ack, standing: false })
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
@@ -249,10 +250,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       shown = next
       instance += 1
       moves.drop()
-      const tree = keptTree(state.tree)
+      const tree = standingTree(state.tree)
       surfaces.clear((node) => tree.nodes.has(node))
       editors.turn((node) => tree.nodes.has(node))
-      set({ tree, failure: null })
+      set({ tree, failure: null, standing: true })
       if (ready) mountRealm()
       else boot()
     },

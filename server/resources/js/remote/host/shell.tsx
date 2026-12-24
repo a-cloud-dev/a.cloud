@@ -43,7 +43,8 @@ const SQUARE_SIZE = 16
 const OUT_OF_FLOW: ReadonlySet<TreeNode['type'] | undefined> = new Set(['AppHeader', 'SidePanel', 'ListColumn', 'NavSection', 'NavItem', 'NavAction', 'Dialog', 'Hotkey', 'FilePicker', 'CommandPicker', 'Ribbon', 'FileBar'])
 const FRAMED: ReadonlyArray<TreeNode['type'] | undefined> = ['AppHeader', 'SidePanel', 'ListColumn', 'Ribbon', 'FileBar']
 
-export function PageFrame({ session, node, parts }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
+export function PageFrame({ session, node, parts: all }: { session: Session; node: Of<'Page'>; parts: ReadonlyArray<{ type: TreeNode['type'] | undefined; element: ReactNode }> }) {
+  const parts = all.filter((part) => part.type !== 'NavSection')
   const settings = node.props.settings === undefined ? null : session.link(node.props.settings)
   useAppSettings(settings === null ? null : () => router.visit(settings))
   const of = (type: TreeNode['type']) => parts.filter((part) => part.type === type).map((part) => part.element)
@@ -57,11 +58,12 @@ export function PageFrame({ session, node, parts }: { session: Session; node: Of
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const fileBar = of('FileBar')
-  const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(parts[index]?.type))
+  const inFlow = node.children.filter((child, index): child is number => typeof child === 'number' && !OUT_OF_FLOW.has(all[index]?.type))
   const sole = header.length === 0 && inFlow.length === 1 ? session.node(inFlow[0] ?? 0) : undefined
   const fill = node.props.fill === true || fileBar.length > 0 || (sole?.type === 'Surface' && sole.props.height === 'fill')
   useAppFilled(fill)
   useAppNav(useNavTold(session, node.id))
+  if (session.state().standing) return parts.map((part) => part.element)
   const filled = (
     <Filled value>
       <div data-slot="page" data-fill className="flex h-full min-h-0 flex-col text-foreground">

@@ -89,7 +89,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'NavSection':
       return (
         <NavSectionPart session={session} node={node}>
-          {children}
+          {node.children.map((child, index) => (typeof child === 'string' ? child : <RemoteNode key={`${index}:${session.node(child)?.type}`} session={session} id={child} />))}
         </NavSectionPart>
       )
     case 'NavItem':
