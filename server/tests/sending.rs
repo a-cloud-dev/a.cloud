@@ -345,7 +345,7 @@ async fn without_a_server_messages_wait(app: Application) {
         .await
         .expect("queue");
 
-    app.tick("send-outgoing-messages")
+    app.tick("outgoing-messages")
         .await
         .expect("the tick runs");
 
