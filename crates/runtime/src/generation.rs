@@ -188,10 +188,12 @@ fn check_edge(members: &HashMap<PluginId, Member>, edge: &Edge) -> Result<()> {
     Ok(())
 }
 
+type Import = (PluginId, String);
+
 fn check_complete(
     members: &HashMap<PluginId, Member>,
     edges: &HashMap<PluginId, HashMap<String, Edge>>,
-    (unbound, optional): (&[(PluginId, String)], &HashSet<(PluginId, String)>),
+    (unbound, optional): (&[Import], &HashSet<Import>),
 ) -> Result<()> {
     for (plugin, member) in members {
         let missing = member.loaded.shape.imports.iter().find(|import| {

@@ -283,6 +283,7 @@ impl Env {
                     .collect(),
                 edges: Vec::new(),
                 unbound: Vec::new(),
+                optional: Vec::new(),
             })
             .await
             .unwrap();
