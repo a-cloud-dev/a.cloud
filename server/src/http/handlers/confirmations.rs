@@ -48,7 +48,7 @@ pub async fn store(
             };
             let valid = cloud
                 .users
-                .verify_password(&user.username, password.as_str())
+                .verify_password_of(user.id, password.as_str())
                 .await
                 .is_ok();
             if valid {

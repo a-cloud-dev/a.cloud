@@ -3,11 +3,33 @@ use std::time::Duration;
 use sqlx::PgPool;
 
 use crate::secret::unix_now;
+use crate::users::person_named;
 use crate::{Error, Result};
 
 const CLEANUP_ONE_IN: u8 = 128;
 
-const RESERVE_LOGIN: &str = include_str!("../sql/accounts/reserve_login_attempt.sql");
+const RESERVE_LOGIN: &str = concat!(
+    "INSERT INTO login_attempts (key, attempts, started)
+VALUES (
+    $1 || '|' || COALESCE( ",
+    person_named!("$2"),
+    "::text,
+        'x:' || lower($2)
+    ),
+    1,
+    $3
+)
+ON CONFLICT (key) DO UPDATE SET
+    attempts = CASE
+        WHEN login_attempts.started <= $3 - $4 THEN 1
+        ELSE login_attempts.attempts + 1
+    END,
+    started = CASE
+        WHEN login_attempts.started <= $3 - $4 THEN $3
+        ELSE login_attempts.started
+    END
+RETURNING key, attempts"
+);
 
 const RESERVE_KEY: &str = include_str!("../sql/accounts/reserve_attempt.sql");
 

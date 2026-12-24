@@ -8,6 +8,7 @@ mod app_token_login;
 mod audit;
 mod autosave;
 mod backup;
+mod borrowed_address;
 mod calendar_invites;
 mod calendar_invites_more;
 mod calendar_invites_names;
