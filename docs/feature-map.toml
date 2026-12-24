@@ -2718,12 +2718,44 @@ tests = [
   "server/resources/js/ui/PageHead.dom.test.tsx::the title stands in the bar once the heading has scrolled away",
   "server/resources/js/remote/host/header.dom.test.tsx::the title of a filled page stands in the bar, and what is no button above the content",
   "server/resources/js/remote/host/header.dom.test.tsx::a page whose content brings its own title draws it once",
-  "server/resources/js/remote/host/header.dom.test.tsx::buttons before a Spacer stay with the content on %s",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons before a Spacer stand first in the bar of a filled page on %s",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons before a Spacer come before the title of a filled page, and stay with the title of any other",
   "server/resources/js/remote/host/column.dom.test.tsx::has the way back in the one bar of a phone, and the title once in the content: %s",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "PageBar"
+
+[[feature]]
+id = "plugins.pages.staying"
+area = "plugins"
+title = "An entry of the side bar can act and leave the page as it is, so can the gear, and every press of an entry closes the drawer"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/staying.dom.test.tsx::an entry that acts is a button, says whether it is on, and visits nothing",
+  "server/resources/js/remote/host/staying.dom.test.tsx::an entry with both acts on a press and leaves a new tab to the browser",
+  "server/resources/js/remote/host/staying.dom.test.tsx::the gear asks a page that wants to answer itself",
+  "server/resources/js/layouts/nav.dom.test.tsx::an entry that acts stands in the bottom bar and is pressed there",
+  "server/resources/js/layouts/nav.dom.test.tsx::the drawer closes on every press of an entry, also the open one",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
+id = "plugins.pages.room"
+area = "plugins"
+title = "A page that is one drawing area or one calendar uses the whole height, also below a header, and a calendar opens at the time of now outside working hours"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/room.dom.test.tsx::room for the round button in a filled page: %s",
+  "server/resources/js/ui/schedule/opening.test.ts::a day opens where now is %s",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Calendar"
 
 [[feature]]
 id = "ui.dialog-from-menu"

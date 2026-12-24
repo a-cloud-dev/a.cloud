@@ -1,24 +1,22 @@
 import { isValidElement, use, type ReactElement, type ReactNode } from 'react'
-import { Link } from '@inertiajs/react'
 import { Icon, type LucideIcon } from './Icon'
 import { documentLanguage } from './hooks/documentLanguage'
 import { Menu, type MenuEntry } from './Menu'
 import { NavBadge } from './NavBadge'
+import { NavTarget, type NavAim } from './NavTarget'
 import { NavWords } from './navStrip'
 import { cn } from './shadcn/utils'
 
-export type StripItemProps = {
-  href: string
+export type StripItemProps = NavAim & {
   icon: LucideIcon | ReactElement
   label: string
-  active: boolean
   count?: number | null
   strong?: boolean
   className?: string
 }
 
 export const stripClass =
-  'group/strip flex w-full min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 text-center text-[10px] leading-3 text-muted-foreground no-underline outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground'
+  'group/strip flex w-full min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 text-center text-[10px] leading-3 text-muted-foreground no-underline outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground'
 
 export function StripFace({ icon, label, count, strong, children }: Pick<StripItemProps, 'icon' | 'label' | 'count' | 'strong'> & { children?: ReactNode }) {
   return (
@@ -41,12 +39,12 @@ export function useNavName(label: string, count?: number | null, strong?: boolea
   return strong ? words.unread(label) : label
 }
 
-export function StripItem({ href, icon, label, active, count, strong, className }: StripItemProps) {
+export function StripItem({ href, onPress, pressed, icon, label, active, count, strong, className }: StripItemProps) {
   const name = useNavName(label, count, strong)
   return (
-    <Link href={href} aria-current={active ? 'page' : undefined} aria-label={name} title={label} data-slot="nav-item" className={cn(stripClass, className)}>
+    <NavTarget href={href} onPress={onPress} active={active} pressed={pressed} aria-label={name} title={label} data-slot="nav-item" className={cn(stripClass, className)}>
       <StripFace icon={icon} label={label} count={count} strong={strong} />
-    </Link>
+    </NavTarget>
   )
 }
 

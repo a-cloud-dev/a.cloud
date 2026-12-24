@@ -6,10 +6,11 @@ import type { LucideIcon } from '../Icon'
 export type AppPrimary = { label: string; icon: LucideIcon; disabled?: boolean; run: () => void }
 
 export type NavMode = 'side' | 'strip' | 'none' | 'bare'
-export type NavTab = { href: string; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
+export type NavTab = { href?: string; press?: number; pressed?: boolean; label: string; icon: IconName; colour?: string; active: boolean; count?: number; strong?: boolean }
 export type NavTold = { mode: NavMode; tabs: NavTab[] }
+type ShownNav = NavTold & { press: (id: number) => void }
 
-type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: NavTold | null; strip: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
+type Bar = { primary: AppPrimary | null; settings: (() => void) | null; filled: boolean; nav: ShownNav | null; strip: boolean; file: OpenFile | null; page: OpenPage | null; passed: string | null; search: (() => boolean) | null; searching: boolean }
 
 const EMPTY: Bar = { primary: null, settings: null, filled: false, nav: null, strip: false, file: null, page: null, passed: null, search: null, searching: false }
 let bar: Bar = EMPTY
@@ -67,10 +68,14 @@ export function useAppFilled(filled: boolean): void {
   }, [filled])
 }
 
-export function useAppNav(told: string): void {
+export function useAppNav(told: string, press: (id: number) => void): void {
+  const pressRef = useRef(press)
+  useEffect(() => {
+    pressRef.current = press
+  })
   useEffect(() => {
     const nav: NavTold = JSON.parse(told)
-    publish({ nav })
+    publish({ nav: { ...nav, press: (id) => pressRef.current(id) } })
     return () => publish({ nav: null })
   }, [told])
 }
@@ -95,12 +100,12 @@ export function useAppPage(page: OpenPage | null): void {
   useLayoutEffect(() => {
     heldRef.current = page
   })
-  const { state, title, colour, back, end } = page ?? {}
-  const told = JSON.stringify(page && { title, colour, back: back?.label, end })
+  const { state, title, colour, back, start, end } = page ?? {}
+  const told = JSON.stringify(page && { title, colour, back: back?.label, start, end })
   useLayoutEffect(() => {
     if (!state) return
-    const { back: way, end: actions = [], title: name, colour: tint } = heldRef.current ?? {}
-    publish({ page: { state, title: name, colour: tint, end: actions, back: way && { label: way.label, go: () => heldRef.current?.back?.go() }, press: (id) => heldRef.current?.press(id) } })
+    const { back: way, start: first, end: actions = [], title: name, colour: tint } = heldRef.current ?? {}
+    publish({ page: { state, title: name, colour: tint, start: first, end: actions, back: way && { label: way.label, go: () => heldRef.current?.back?.go() }, press: (id) => heldRef.current?.press(id) } })
     return () => publish({ page: null })
   }, [state, told])
 }

@@ -11,9 +11,10 @@ function told(session: Session, page: number): NavTold {
   const parts = nodes(node.children)
   const tabs = parts.filter((part) => part.type === 'NavSection').flatMap((section) => nodes(section.children)).flatMap((item): NavTab[] => {
     if (item.type !== 'NavItem') return []
-    const { label, to, icon, colour, active, count, strong } = item.props
-    const href = session.link(to)
-    return href === null ? [] : [{ href, label, icon: icon ?? 'list', colour, active: active ?? false, count, strong }]
+    const { label, to, icon, colour, active, pressed, count, strong } = item.props
+    const href = to === undefined ? undefined : (session.link(to) ?? undefined)
+    const press = item.events.includes('press') ? item.id : undefined
+    return href === undefined && press === undefined ? [] : [{ href, press, pressed, label, icon: icon ?? 'list', colour, active: active ?? false, count, strong }]
   })
   const bare = node.props.fill === true && !parts.some((part) => NAVIGATING.includes(part.type))
   return { mode: node.props.nav ?? (bare ? 'bare' : 'side'), tabs }
