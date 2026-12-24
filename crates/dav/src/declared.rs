@@ -31,17 +31,29 @@ fn href(template: &str, user: &User) -> Option<String> {
         return Some(template.replace("{email}", user.confirmed_email()?));
     }
     let name = encode_path("", std::slice::from_ref(&user.username));
-    Some(template.replace("{user}", name.trim_start_matches('/')))
+    Some(
+        template
+            .replace("{user}", &name)
+            .replace("{account}", &name),
+    )
 }
 
 fn element(claim: &PrincipalClaim, user: &User) -> Option<String> {
-    let hrefs = claim.hrefs.as_array()?;
+    let hrefs: Vec<String> = claim
+        .hrefs
+        .as_array()?
+        .iter()
+        .filter_map(|template| href(template.as_str()?, user))
+        .collect();
+    if hrefs.is_empty() {
+        return None;
+    }
     let mut out = format!("<{} xmlns=\"", claim.name);
     escape_into(&mut out, &claim.namespace);
     out.push_str("\">");
-    for template in hrefs {
+    for href in &hrefs {
         out.push_str("<d:href>");
-        escape_into(&mut out, &href(template.as_str()?, user)?);
+        escape_into(&mut out, href);
         out.push_str("</d:href>");
     }
     out.push_str(&format!("</{}>", claim.name));

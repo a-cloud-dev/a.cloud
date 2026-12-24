@@ -40,7 +40,7 @@ fn sections(paths: &[&str]) -> String {
          [[dav.principal]]\nnamespace = \"urn:example:served\"\nname = \"home-set\"\n\
          href = [\"{SYNC}/{{user}}/\"]\n\
          [[dav.principal]]\nnamespace = \"urn:example:served\"\nname = \"address-set\"\n\
-         href = [\"mailto:{{email}}\"]\n"
+         href = [\"mailto:{{email}}\", \"principal:principals/users/{{account}}\"]\n"
     )
 }
 
@@ -315,15 +315,19 @@ async fn discovery_names_what_apps_declare() {
         "<home-set xmlns=\"urn:example:served\"><d:href>{SYNC}/{}/</d:href></home-set>",
         doors.world.member.user.username
     );
+    let own_account = format!(
+        "<address-set xmlns=\"urn:example:served\"><d:href>principal:principals/users/{}</d:href></address-set>",
+        doors.world.member.user.username
+    );
     assert!(answered.body.contains(&home), "{}", answered.body);
-    assert!(!answered.body.contains("mailto:"), "{}", answered.body);
+    assert!(answered.body.contains(&own_account), "{}", answered.body);
 
     let id = doors.world.member.user.id;
     cloud.users.confirm_email(id).await.ok();
     let answered = doors
         .send("PROPFIND", &principal, &basic, ask.to_vec())
         .await;
-    assert!(!answered.body.contains("mailto:"), "{}", answered.body);
+    assert!(answered.body.contains(&own_account), "{}", answered.body);
 }
 
 #[tokio::test(flavor = "multi_thread")]

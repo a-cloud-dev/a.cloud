@@ -12,7 +12,7 @@ WHERE sc.scope = $1
     AND EXISTS (SELECT 1 FROM plugin_component_grants g
         WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id) AND g.capability = 'serve')
     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(p.value -> 'href') AS h(target)
-        WHERE NOT starts_with(h.target, 'mailto:')
+        WHERE h.target NOT IN ('mailto:{email}', 'principal:principals/users/{account}')
             AND NOT EXISTS (SELECT 1 FROM plugin_component_grants g
                 WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id) AND g.capability = 'serve'
                     AND starts_with(h.target, g.resource || '/')))
