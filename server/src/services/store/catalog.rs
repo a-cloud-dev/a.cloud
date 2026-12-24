@@ -185,3 +185,7 @@ fn offer_entry(
 fn artwork_url(file: &PluginArtwork) -> String {
     format!("/store/artwork/{}", file.sha256)
 }
+
+pub(crate) fn name_of(record: &InstalledPlugin) -> String {
+    manifest_of(record).map_or_else(|| record.id.clone(), |manifest| manifest.name)
+}

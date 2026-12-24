@@ -139,9 +139,7 @@ impl Engine {
         match (&app.code, first) {
             (Code::New(_), Some(staging)) => {
                 self.keep(app).await?;
-                if !self.cloud.plugins.stage_component_artifact(staging).await? {
-                    return Err(ComponentError::AdmissionRefused.into());
-                }
+                self.stage(staging).await?;
                 sql.prepare_release(&app.plugin, &app.digest)
                     .await
                     .map_err(schema)?;
@@ -155,6 +153,15 @@ impl Engine {
         }
         .map_err(schema)?;
         self.keep(app).await
+    }
+
+    async fn stage(&self, staging: &ComponentStaging<'_>) -> Result<(), RuntimeFailure> {
+        match self.cloud.plugins.stage_component_artifact(staging).await {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(ComponentError::AdmissionRefused.into()),
+            Err(ComponentError::Core(error)) if error.is_unique_violation() => Ok(()),
+            Err(error) => Err(error.into()),
+        }
     }
 
     async fn keep(&self, app: &AppInstall) -> Result<(), RuntimeFailure> {

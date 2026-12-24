@@ -1,6 +1,9 @@
 import type { enCore } from '../en/core'
 
 export const deCore: Record<keyof typeof enCore, string> = {
+  'plugin.preparing.title': 'Wird vorbereitet',
+  'plugin.preparing.unnamed': 'Die App',
+  'plugin.preparing.body': '{name} öffnet sich gleich von selbst.',
   'plugin.failed.title': 'Diese App-Seite wurde angehalten',
   'plugin.failed.body': '{name} hat etwas Unerlaubtes getan, antwortet nicht mehr oder konnte nicht geladen werden.',
   'plugin.file.actions': 'Dateiaktionen',

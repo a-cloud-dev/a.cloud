@@ -26,7 +26,7 @@ pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
 const SHARED_BY_EVERY_PROCESS: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 pub struct Database {
-    url: String,
+    pub url: String,
     data: TempDir,
 }
 
