@@ -2612,6 +2612,44 @@ route = "/admin/apps/{id}"
 control = "Keys"
 
 [[feature]]
+id = "platform.own-servers"
+area = "platform"
+title = "An administrator enters the servers an app asks for; the app reaches only those, with keys bound to them"
+status = "done"
+endpoints = ["PUT /admin/plugins/{id}/component-servers", "PUT /admin/plugins/{id}/component-servers/network", "DELETE /admin/plugins/{id}/component-servers", "GET /admin/apps/{id}"]
+tests = [
+  "server/tests/component_http/store_servers.rs::an_administrator_enters_one_server_and_removes_it_again",
+  "server/tests/component_http/store_servers.rs::only_an_administrator_enters_a_server_the_app_asks_for",
+  "server/tests/component_http/store_servers.rs::an_entry_shows_where_its_name_leads",
+  "server/tests/component_http/store_servers.rs::an_administrator_allows_an_entry_inside_the_network_and_its_authority_stays",
+  "crates/platform/tests/suite/server_entries.rs::a_server_entered_again_is_refused_and_keeps_its_authority",
+  "crates/platform/tests/suite/server_entries.rs::a_secret_is_bound_to_the_host_and_the_port_of_its_server",
+  "server/resources/js/features/store/AppServers.test.tsx::only a refused private address offers to allow it",
+  "crates/platform/tests/suite/servers.rs::a_server_of_the_own_network_is_reached_with_its_secret",
+  "crates/platform/tests/suite/servers.rs::the_tick_opens_only_the_entered_server",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Servers"
+
+[[feature]]
+id = "platform.webhooks"
+area = "platform"
+title = "An outside service reports to one installed app at a secret address; the platform checks size, rate, signature and repeats before the app runs"
+status = "done"
+endpoints = ["POST /hooks/{plugin}/{key}"]
+tests = [
+  "server/tests/component_http/hooks.rs::a_signed_report_reaches_the_handler_once",
+  "server/tests/component_http/hook_limits.rs::closing_or_changing_a_hook_drops_what_waits_for_it",
+  "server/tests/component_http/hook_limits.rs::a_report_from_outside_the_zone_of_the_app_looks_like_an_unknown_key",
+  "server/tests/component_http/hooks.rs::a_guessed_address_is_one_404_whatever_it_guesses",
+  "server/tests/component_http/hooks.rs::the_address_is_gone_when_the_app_may_no_longer",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Permissions, Be told by other services"
+
+[[feature]]
 id = "platform.read-only-calls"
 area = "platform"
 title = "A call that only reads is refused every change by the host"
@@ -3113,6 +3151,61 @@ route = "/apps/{plugin}"
 control = "Surface"
 
 [[feature]]
+id = "plugins.pages.filebar"
+area = "plugins"
+title = "One bar for an open file: back, its type, name, saving state and the buttons of the app stand in the bar of a.cloud"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::the bar of a.cloud holds the open file and is itself again afterwards",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::buttons, back and the name tell the page",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
+  "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FileBar"
+
+[[feature]]
+id = "plugins.pages.search"
+area = "plugins"
+title = "One search field: a page of an app searches in the bar of a.cloud, everything else stays one entry away"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/pagesearch.spec.ts::the bar searches in the app, and the address keeps the words",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::keys lead into the field, and everything else stays one step away",
+  "server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the search icon opens the field across the bar",
+  "server/resources/js/ui/toldText.test.ts::an answer to earlier words does not take away what was typed since",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page.search"
+
+[[feature]]
+id = "shell.round-action"
+area = "shell"
+title = "On a phone the main action of a page is a round button above the bottom navigation, and lists keep room below their last row"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::on a phone the main action is a round button that leaves the last row free"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavAction"
+
+[[feature]]
+id = "plugins.pages.linefield"
+area = "plugins"
+title = "The fields at the head of a letter are lines with a thin rule between"
+status = "done"
+endpoints = []
+tests = ["server/resources/e2e-plugins/pagesearch.spec.ts::the head of a letter is one line each, close together"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "TextField, PeopleField"
+
+[[feature]]
 id = "plugins.pages.ribbon"
 area = "plugins"
 title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"
@@ -3268,6 +3361,17 @@ route = "/apps/{plugin}"
 control = "MailBody"
 
 [[feature]]
+id = "plugins.served-paths"
+area = "plugins"
+title = "An app answers paths of the server for programs that sign in by app password, approved per path"
+status = "done"
+endpoints = []
+tests = ["server/tests/component_http/served.rs::only_an_app_password_opens_a_path_and_the_app_never_sees_it", "server/tests/component_http/served.rs::an_answer_cannot_act_in_a_browser", "server/tests/component_http/served.rs::a_path_has_one_app_and_the_core_keeps_its_own", "server/tests/component_http/served.rs::discovery_names_what_apps_declare"]
+[feature.ui]
+route = "/admin"
+control = "Permissions, Answer programs at a path"
+
+[[feature]]
 id = "plugins.pages.new-folder-in-picker"
 area = "plugins"
 title = "The folder picker of an app makes a new folder in My files and gives the app exactly that folder in one step, never one that was there before"
@@ -3282,6 +3386,51 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FilePicker"
+
+[[feature]]
+id = "shell.notifications.arrivals"
+area = "shell"
+title = "A new notification shows itself on an open page as a card with Open, once over all tabs, several as one, and in a hidden tab through the system only if the person allowed that"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::what was there at first is known, a new one is shown once with its text and can be opened",
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::two tabs show it once",
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::with that permission a hidden tab shows it through the system",
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+]
+[feature.ui]
+route = "/home"
+control = "Card at the top right"
+
+[[feature]]
+id = "plugins.reader-language"
+area = "plugins"
+title = "Apps speak the language of the person: they learn which one it is, and what they announce is read in the language of its reader"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/account_profile.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
+  "crates/platform/tests/suite/languages.rs::a_plugin_learns_the_language_of_the_person",
+  "crates/platform/tests/suite/languages.rs::a_notice_is_read_in_the_language_of_its_reader",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app and the notification bell"
+
+[[feature]]
+id = "files.upload.broken-body"
+area = "files"
+title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web, plugins and chat, without an error in the log"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
+]
+[feature.ui]
+route = "/files"
+control = "Upload"
 
 [[feature]]
 id = "plugins.slow-install"

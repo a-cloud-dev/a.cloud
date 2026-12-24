@@ -12,6 +12,7 @@ import { BarSearch } from './BarSearch'
 import { Assistant } from './Assistant'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
+import { PageMain } from '@/ui/PageMain'
 
 type Props = { apps: readonly SwitcherApp[]; bottomItems: readonly BottomItem[]; children: ReactNode }
 
@@ -33,9 +34,7 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
         </BarEnd>
       </TopBar>
       <div className="flex min-h-0 flex-1">
-        <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background outline-none">
-          {children}
-        </main>
+        <PageMain>{children}</PageMain>
         {me ? <Assistant /> : null}
       </div>
       {me ? <Overlays /> : null}

@@ -3,11 +3,12 @@ import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { Row, Spacer, Stack } from '@/ui/Stack'
+import { formClass, Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteDockWindow } from './dock.tsx'
 import { RibbonPart } from './ribbon.tsx'
+import { FileBarPart } from './fileBar.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
@@ -25,7 +26,6 @@ import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { linkOf } from './linkOf.ts'
 import { CopyButton } from './copy.tsx'
-import { ListColumnPart } from './listColumn.tsx'
 import { RemoteListItem } from './listItem.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
@@ -33,7 +33,7 @@ import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
 import { HeaderPart } from './header.tsx'
-import { ColumnSection } from './listColumn.tsx'
+import { ColumnSection, ListColumnPart } from './listColumn.tsx'
 import { IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
@@ -108,11 +108,13 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {children}
         </SidePanelPart>
       )
-    case 'Windows':
-      return null
     case 'Ribbon':
       return <RibbonPart session={session} node={node} />
+    case 'FileBar':
+      return <FileBarPart session={session} node={node} />
+    case 'Windows':
     case 'RibbonState':
+    case 'FileBarState':
       return null
     case 'DockWindow':
       return (
@@ -200,7 +202,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return (
         <form
           aria-label={node.props.label}
-          className="flex w-full max-w-xl flex-col items-start gap-3"
+          className={formClass}
           onSubmit={(event) => {
             event.preventDefault()
             if (session.uploads.count() === 0) press('submit')?.()
@@ -236,9 +238,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':
-      return (
-        <RichTextPart session={session} id={id} props={node.props} events={node.events} />
-      )
+      return <RichTextPart session={session} id={id} props={node.props} events={node.events} />
     case 'Board':
       return <BoardPart session={session} node={node} />
     case 'Table':

@@ -2,8 +2,7 @@ import { entryHref } from '@/features/files/light'
 import { Link } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
-import { Icon } from '@/ui/Icon'
-import { fileKind, KIND_ICON } from '@/ui/fileKind'
+import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Tile } from '@/ui/Tile'
 import { Thumbnail } from '@/ui/Thumbnail'
 
@@ -20,7 +19,7 @@ export function Continue({ entries }: { entries: FileEntry[] }) {
           <li key={entry.id}>
             <Tile href={entryHref(entry)} flush title={entry.name} description={format.modified(entry.modifiedAt)}>
               <span className="relative grid h-20 place-items-center overflow-hidden bg-muted text-muted-foreground">
-                {entry.hasThumbnail ? <Thumbnail src={`/files/${entry.id}/thumbnail`} loading="lazy" className="absolute inset-0" /> : <Icon icon={KIND_ICON[fileKind(entry.mime, entry.name, entry.isDir)]} size={24} />}
+                {entry.hasThumbnail ? <Thumbnail src={`/files/${entry.id}/thumbnail`} loading="lazy" className="absolute inset-0" /> : <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} />}
               </span>
             </Tile>
           </li>

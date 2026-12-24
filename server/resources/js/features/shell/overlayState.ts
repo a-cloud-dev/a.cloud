@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-type Overlay = 'palette' | 'help' | null
+type Overlay = 'palette' | 'help' | 'notifications' | null
 
 let current: Overlay = null
 const listeners = new Set<() => void>()

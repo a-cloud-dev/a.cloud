@@ -30,10 +30,14 @@ async fn account_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<Notif
         .collect())
 }
 
-async fn pushed_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<NotificationItem>> {
+async fn pushed_items(
+    cloud: &Cloud,
+    user_id: i64,
+    language: &str,
+) -> laravel::Result<Vec<NotificationItem>> {
     let notices = cloud
         .notifications
-        .list(user_id, PER_SOURCE)
+        .list(user_id, PER_SOURCE, Some(language))
         .await
         .map_err(failed)?;
     Ok(notices
@@ -51,7 +55,11 @@ async fn pushed_items(cloud: &Cloud, user_id: i64) -> laravel::Result<Vec<Notifi
         .collect())
 }
 
-pub async fn feed(cloud: &Cloud, user_id: i64) -> laravel::Result<NotificationFeed> {
+pub async fn feed(
+    cloud: &Cloud,
+    user_id: i64,
+    language: &str,
+) -> laravel::Result<NotificationFeed> {
     let muted = cloud
         .notifications
         .silenced_apps(user_id)
@@ -60,7 +68,7 @@ pub async fn feed(cloud: &Cloud, user_id: i64) -> laravel::Result<NotificationFe
     let count_all = muted.is_empty();
     let (account, pushed, account_unread, suite_unread) = tokio::try_join!(
         account_items(cloud, user_id),
-        pushed_items(cloud, user_id),
+        pushed_items(cloud, user_id, language),
         async {
             if count_all {
                 cloud.identity.notices.unread(user_id).await.map_err(failed)

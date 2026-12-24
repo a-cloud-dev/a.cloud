@@ -7,6 +7,7 @@ use wasmtime_wasi::WasiCtxBuilder;
 use crate::{
     error::{Error, Resource, Result},
     frame::Frame,
+    limits::Limits,
     memory::{self, MemoryRefusal},
     payload::{Entry, Payload},
     platform,
@@ -21,6 +22,7 @@ pub(crate) struct Target<'a> {
     pub(crate) loaded: &'a Loaded,
     pub(crate) export: &'a str,
     pub(crate) function: &'a str,
+    pub(crate) limits: &'a Limits,
 }
 
 impl Core {
@@ -92,7 +94,7 @@ impl Core {
         guest.instance = Some(instance);
         let entry = Entry { index, results };
         payload
-            .call(&mut guest.store, instance, entry, &self.limits)
+            .call(&mut guest.store, instance, entry, target.limits)
             .await
     }
 

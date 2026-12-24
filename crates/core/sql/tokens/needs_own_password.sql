@@ -10,7 +10,10 @@ FROM app_tokens t
 JOIN users u ON u.id = t.user_id
 CROSS JOIN plugins p
 WHERE t.token_hash = $1 AND NOT u.is_disabled AND p.id = $3
-  AND (lower(u.username) = lower($2) OR (u.email_confirmed AND lower(u.email) = lower($2)))
+  AND u.id = (
+      SELECT id FROM users
+      WHERE (email_confirmed AND lower(email) = lower($2)) OR lower(username) = lower($2)
+      ORDER BY (email_confirmed AND lower(email) = lower($2)) DESC NULLS LAST LIMIT 1)
   AND t.plugin_id IS DISTINCT FROM $3
   AND NOT EXISTS (
       SELECT 1 FROM notices n

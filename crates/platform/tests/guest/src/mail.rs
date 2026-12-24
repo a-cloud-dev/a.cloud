@@ -16,12 +16,23 @@ fn threads(step: &[&str]) -> Result<String, String> {
         unread: false,
         starred: false,
     };
-    let page = mail::threads(
-        &wanted,
-        optional(after).as_deref(),
-        limit.parse().unwrap_or(10),
-    )
-    .map_err(errors!(types))?;
+    page(&wanted, optional(after).as_deref(), limit)
+}
+
+fn marked(mark: &str) -> Result<String, String> {
+    let wanted = mail::Query {
+        mailbox: None,
+        text: String::new(),
+        label: mark.strip_prefix("label=").unwrap_or_default().to_owned(),
+        unread: mark == "unread",
+        starred: mark == "starred",
+    };
+    page(&wanted, None, "10")
+}
+
+fn page(wanted: &mail::Query, after: Option<&str>, limit: &str) -> Result<String, String> {
+    let page =
+        mail::threads(wanted, after, limit.parse().unwrap_or(10)).map_err(errors!(types))?;
     let shown: Vec<String> = page
         .items
         .iter()
@@ -171,6 +182,7 @@ pub(crate) fn mailing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["mailboxes"] => mailboxes(),
         ["threads", rest @ ..] => threads(rest),
+        ["marked", mark] => marked(mark),
         ["read", id] => read(id),
         ["changes", token] => changes(token),
         ["display", id] => display(id),

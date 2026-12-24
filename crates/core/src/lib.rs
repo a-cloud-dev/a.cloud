@@ -8,6 +8,8 @@ mod blobs;
 pub mod calendar;
 pub mod capabilities;
 pub mod chat;
+mod client_body;
+pub use client_body::{BrokenBody, client_body};
 pub mod collections;
 mod error;
 pub mod events;

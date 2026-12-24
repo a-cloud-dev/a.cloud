@@ -4,9 +4,13 @@
 mod fixtures;
 
 mod admin;
+#[cfg(test)]
+mod broken_upload;
 mod chain;
 mod export;
 mod generations;
+mod hook_limits;
+mod hooks;
 mod lifecycle;
 mod live;
 mod live_guards;
@@ -23,6 +27,7 @@ mod plugin_mail;
 mod rules;
 mod sdk;
 mod sdk_part;
+mod served;
 mod store;
 mod store_drive;
 mod store_events;
@@ -36,6 +41,8 @@ mod store_open;
 mod store_ports;
 mod store_refusals;
 mod store_security;
+mod store_servers;
+mod store_signing;
 mod store_slow;
 mod store_switched_off;
 mod store_world;

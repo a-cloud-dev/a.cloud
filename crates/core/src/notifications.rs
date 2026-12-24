@@ -103,13 +103,22 @@ impl Notifications {
         Ok(())
     }
 
-    pub async fn list(&self, user_id: i64, limit: i64) -> Result<Vec<Notification>> {
+    pub async fn list(
+        &self,
+        user_id: i64,
+        limit: i64,
+        language: Option<&str>,
+    ) -> Result<Vec<Notification>> {
         Ok(sqlx::query_as(
-            "SELECT id, app, kind, title, details, href, created_at, read_at FROM suite_notifications
+            "SELECT id, app, kind, COALESCE(titles ->> COALESCE($3, \
+                 (SELECT language FROM users WHERE users.id = $1)), title) AS title,
+                 details, href, created_at, read_at
+             FROM suite_notifications
              WHERE user_id = $1 ORDER BY id DESC LIMIT $2",
         )
         .bind(user_id)
         .bind(limit.clamp(1, MAX_LIST))
+        .bind(language)
         .fetch_all(&self.db)
         .await?)
     }

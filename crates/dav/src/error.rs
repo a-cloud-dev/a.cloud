@@ -71,6 +71,14 @@ impl DavError {
         Self::new(StatusCode::BAD_REQUEST, BAD_REQUEST, message)
     }
 
+    fn request_timeout() -> Self {
+        Self::new(
+            StatusCode::REQUEST_TIMEOUT,
+            BAD_REQUEST,
+            "The body stopped arriving",
+        )
+    }
+
     pub(crate) fn precondition_failed(message: impl Into<String>) -> Self {
         Self::new(StatusCode::PRECONDITION_FAILED, PRECONDITION, message)
     }
@@ -226,7 +234,7 @@ impl DavError {
 
 impl From<acloud_core::Error> for DavError {
     fn from(error: acloud_core::Error) -> Self {
-        use acloud_core::Error;
+        use acloud_core::{BrokenBody, Error};
         match error {
             Error::NotFound => Self::not_found(),
             Error::Forbidden => Self::forbidden("Permission denied"),
@@ -240,6 +248,8 @@ impl From<acloud_core::Error> for DavError {
             Error::Busy => Self::busy(),
             Error::Locked => Self::locked(),
             Error::Changed => Self::precondition_failed("The file was modified in the meantime"),
+            Error::Body(BrokenBody::TimedOut) => Self::request_timeout(),
+            Error::Body(BrokenBody::CutShort) => Self::bad_request("The body ended early"),
             other => Self::internal(&other),
         }
     }

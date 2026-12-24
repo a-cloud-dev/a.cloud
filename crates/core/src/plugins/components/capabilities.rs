@@ -20,7 +20,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 27] = [
+pub(super) const CAPABILITIES: [Capability; 31] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -41,6 +41,17 @@ pub(super) const CAPABILITIES: [Capability; 27] = [
         (
             "Verbindungen von außen auf Port {port} annehmen, auch unverschlüsselt",
             "Geräte und Programme, die deinen Server erreichen, können dort mit dieser App sprechen, und andere auf dem Weg können mitlesen",
+        ),
+    ),
+    declared(
+        "serve",
+        (
+            "Answer programs at {host}",
+            "Calendar, sync and other programs talk to it there with an app password",
+        ),
+        (
+            "Programmen unter {host} antworten",
+            "Kalender-, Abgleich- und andere Programme sprechen es dort mit einem App-Passwort an",
         ),
     ),
     declared(
@@ -255,6 +266,39 @@ pub(super) const CAPABILITIES: [Capability; 27] = [
         (
             "Passwörter und Zugangsschlüssel aufbewahren",
             "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "signing",
+        (
+            "Sign passes with the key \"{host}\"",
+            "It can create passes that the holder of this key accepts",
+        ),
+        (
+            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
+            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
+        ),
+    ),
+    declared(
+        "acloud:platform/webhooks",
+        (
+            "Be told by other services",
+            "Gives out secret addresses on which other services report to it. If you limit the app to a network zone, those services must be inside it",
+        ),
+        (
+            "Von anderen Diensten benachrichtigt werden",
+            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden. Ist die App auf eine Netzwerkzone beschränkt, müssen diese Dienste darin liegen",
+        ),
+    ),
+    declared(
+        "acloud:platform/servers",
+        (
+            "Connect to your own servers",
+            "Only the servers an administrator has entered for it",
+        ),
+        (
+            "Mit euren eigenen Servern verbinden",
+            "Nur mit den Servern, die ein Administrator dafür eingetragen hat",
         ),
     ),
     declared(

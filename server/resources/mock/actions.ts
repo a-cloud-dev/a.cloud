@@ -1,3 +1,4 @@
+import type { SearchAnswer } from '../js/types/api.ts'
 import { ancestors, folderView, personOf, roleOf, toEntry, visibleTo } from './entries.ts'
 import { adminUser, me, publicFolder, suggest, userOf, type Session } from './pages.ts'
 import { iamApi, iamVisit } from './iam.ts'
@@ -196,7 +197,8 @@ export function httpApi(store: Store, session: Session, method: string, path: st
   if (path === '/search') {
     const q = (query.get('q') ?? '').toLowerCase()
     const files = visibleTo(store, user).filter((node) => node.name.toLowerCase().includes(q)).slice(0, 5).map((node) => toEntry(store, user, node))
-    return json({ files, people: [], late: [] })
+    const answer: SearchAnswer = { files, people: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }
+    return json(answer)
   }
   if (path === '/files/suggest') return json(suggest(store, user, query.get('q') ?? ''))
   if (path === '/share-targets') {

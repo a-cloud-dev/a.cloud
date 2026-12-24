@@ -25,6 +25,7 @@ export function RemotePeopleField({ session, id, props, events }: Props) {
       suggestedOnly={props.suggestedOnly}
       disabled={props.disabled || !listens}
       autoFocus={props.autoFocus}
+      line={props.variant === 'line'}
       picture={(person) => fileAddress(files, person.file)}
       texts={{
         remove: (name) => t('plugin.people.remove', { name }),

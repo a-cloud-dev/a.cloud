@@ -59,6 +59,7 @@ async fn fuel_and_deadline_stop_a_spinning_guest() {
             Budget {
                 timeout: Duration::from_millis(200),
                 fuel: u64::MAX,
+                value_bytes: None,
             },
             CancellationToken::new(),
         )

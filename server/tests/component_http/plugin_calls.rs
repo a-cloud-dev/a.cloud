@@ -62,7 +62,7 @@ async fn join(world: &World, account: &Account, plugin: &str, room: &str) -> (u1
 
 async fn rung(world: &World, account: &Account) -> Vec<String> {
     let cloud = world.app.resolve::<Cloud>().await;
-    let list = cloud.notifications.list(account.user.id, 20).await;
+    let list = cloud.notifications.list(account.user.id, 20, None).await;
     let calls = list.expect("the bell").into_iter();
     calls
         .filter(|item| item.kind == "call")

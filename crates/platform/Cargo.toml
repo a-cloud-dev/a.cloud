@@ -18,6 +18,7 @@ url = "2"
 
 [dev-dependencies]
 acloud-core = { workspace = true, features = ["testing"] }
+base64.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

@@ -16,6 +16,7 @@ use super::generations::Lease;
 const EVENT_HANDLER: &str = "acloud:platform/event-handler@1.0.0";
 const ALARM_HANDLER: &str = "acloud:platform/alarm-handler@1.0.0";
 const JOB_HANDLER: &str = "acloud:platform/job-handler@1.0.0";
+const WEBHOOK_HANDLER: &str = "acloud:platform/webhook-handler@1.0.0";
 const SEARCH_SOURCE: &str = "acloud:platform/search-source@1.0.0";
 const SOURCE_PAGE: u32 = 100;
 const BACKGROUND_ZONE: &str = "internal";
@@ -67,6 +68,16 @@ fn argument(delivery: &Delivery) -> (&'static str, &'static str, Vec<Val>) {
             ]);
             (JOB_HANDLER, run)
         }
+        Work::Webhook { about, body } => {
+            let body = Val::List(body.iter().map(|byte| Val::U8(*byte)).collect());
+            let told = record([
+                ("name", text(&delivery.name)),
+                ("about", text(about)),
+                ("body", body),
+                ("attempt", Val::U32(delivery.attempt)),
+            ]);
+            (WEBHOOK_HANDLER, told)
+        }
         Work::Source { after } => {
             let after = Val::Option(after.as_deref().map(|found| Box::new(text(found))));
             let args = vec![after, Val::U32(SOURCE_PAGE)];
@@ -115,6 +126,7 @@ impl Engine {
         let budget = Budget {
             timeout: HANDLER_TIMEOUT,
             fuel: super::engine::limits().max_fuel,
+            value_bytes: None,
         };
         let reply = self
             .runtime

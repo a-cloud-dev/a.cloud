@@ -14,6 +14,22 @@ pub(super) struct Claimed {
     token_id: i64,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Opens<'a> {
+    Account,
+    App(&'a str),
+    AppOrAccount(&'a str),
+}
+
+impl<'a> Opens<'a> {
+    const fn app(self) -> Option<&'a str> {
+        match self {
+            Self::Account => None,
+            Self::App(app) | Self::AppOrAccount(app) => Some(app),
+        }
+    }
+}
+
 impl Tokens {
     pub async fn authenticate_app_token(
         &self,
@@ -21,7 +37,7 @@ impl Tokens {
         secret: &str,
         client: &str,
     ) -> Result<(User, i64)> {
-        self.enter(None, login, secret, client).await
+        self.enter(Opens::Account, login, secret, client).await
     }
 
     pub async fn authenticate_for_app(
@@ -31,12 +47,23 @@ impl Tokens {
         secret: &str,
         client: &str,
     ) -> Result<(User, i64)> {
-        self.enter(Some(app), login, secret, client).await
+        self.enter(Opens::App(app), login, secret, client).await
+    }
+
+    pub async fn authenticate_for_path_of(
+        &self,
+        app: &str,
+        login: &str,
+        secret: &str,
+        client: &str,
+    ) -> Result<(User, i64)> {
+        self.enter(Opens::AppOrAccount(app), login, secret, client)
+            .await
     }
 
     async fn enter(
         &self,
-        app: Option<&str>,
+        opens: Opens<'_>,
         login: &str,
         secret: &str,
         client: &str,
@@ -44,7 +71,7 @@ impl Tokens {
         let place = format!("addr|{}", address_key(client));
         let sprayed = self.spray.reserve(&place).await?;
         let reservation = self.attempts.reserve_login(client, login).await?;
-        let claimed = self.claim(app, login, secret, client).await?;
+        let claimed = self.claim(opens, login, secret, client).await?;
         let claimed = claimed.ok_or(Error::Unauthorized)?;
         self.attempts.refund(&reservation).await?;
         self.spray.release(&sprayed).await?;
@@ -75,7 +102,7 @@ impl Tokens {
 
     pub(super) async fn claim(
         &self,
-        app: Option<&str>,
+        opens: Opens<'_>,
         login: &str,
         secret: &str,
         client: &str,
@@ -89,10 +116,11 @@ impl Tokens {
             .bind(login)
             .bind(unix_now())
             .bind(client.chars().take(64).collect::<String>())
-            .bind(app)
+            .bind(opens.app())
+            .bind(matches!(opens, Opens::AppOrAccount(_)))
             .fetch_optional(&self.db)
             .await?;
-        if let (None, Some(app)) = (&claimed, app) {
+        if let (None, Some(app)) = (&claimed, opens.app()) {
             sqlx::query(NEEDS_OWN)
                 .bind(hash.as_slice())
                 .bind(login)

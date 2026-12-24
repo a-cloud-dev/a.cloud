@@ -16,11 +16,12 @@ pub(crate) struct HttpReply {
     pub(crate) body: Vec<u8>,
 }
 
+pub(super) fn header_value((name, value): (String, String)) -> Val {
+    record([("name", Val::String(name)), ("value", Val::String(value))])
+}
+
 pub(super) fn request_value(request: HttpRequest) -> Val {
-    let headers = request
-        .headers
-        .into_iter()
-        .map(|(name, value)| record([("name", Val::String(name)), ("value", Val::String(value))]));
+    let headers = request.headers.into_iter().map(header_value);
     record([
         ("method", Val::Enum(request.method.to_owned())),
         ("path", Val::String(request.path)),
@@ -64,18 +65,18 @@ pub(super) fn reply(results: Vec<Val>) -> Option<HttpReply> {
     })
 }
 
-fn field(fields: &mut impl Iterator<Item = (String, Val)>, wanted: &str) -> Option<Val> {
+pub(super) fn field(fields: &mut impl Iterator<Item = (String, Val)>, wanted: &str) -> Option<Val> {
     fields
         .next()
         .filter(|(name, _)| name == wanted)
         .map(|(_, value)| value)
 }
 
-fn record<const N: usize>(fields: [(&str, Val); N]) -> Val {
+pub(super) fn record<const N: usize>(fields: [(&str, Val); N]) -> Val {
     Val::Record(fields.map(|(name, value)| (name.to_owned(), value)).into())
 }
 
-fn header(value: Val) -> Option<(String, String)> {
+pub(super) fn header(value: Val) -> Option<(String, String)> {
     let Val::Record(fields) = value else {
         return None;
     };

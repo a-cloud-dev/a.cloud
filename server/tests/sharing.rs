@@ -136,7 +136,7 @@ async fn sharing_with_a_person_notifies_that_person(app: Application) {
 
     let seen = cloud
         .notifications
-        .list(bob.user.id, 10)
+        .list(bob.user.id, 10, None)
         .await
         .expect("bob");
     assert_eq!(seen.len(), 1);

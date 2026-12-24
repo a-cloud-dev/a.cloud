@@ -146,6 +146,9 @@ fn unsound_sections_are_refused() -> Result<(), Box<dyn Error>> {
         "[[events]]\nname = \"a\"\nsubject = \"item\"\ntext = { en = \"A.\" }\n\
          [[events]]\nname = \"a\"\nsubject = \"item\"\ntext = { en = \"B.\" }\n",
         "[secrets]\ntoken = \" \"\n",
+        "[signing.\"Only a colour\"]\nwhy = { en = \"Signs\" }\n",
+        "[signing.key]\nwhy = { de = \"Signiert\" }\n",
+        "[signing.key]\nwhy = { en = \" \" }\n",
         "[notifications.done]\nde = \"Fertig\"\n",
         "[notifications.done]\nen = \"{title} is done\"\nde = \"Fertig\"\n",
     ] {

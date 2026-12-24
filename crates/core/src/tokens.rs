@@ -105,7 +105,10 @@ impl Tokens {
         let place = format!("addr|{}", address_key(client));
         let sprayed = self.spray.reserve(&place).await?;
         let reservation = self.attempts.reserve_login(client, login).await?;
-        let (found, via_password) = match self.claim(None, login, secret, client).await? {
+        let (found, via_password) = match self
+            .claim(app_only::Opens::Account, login, secret, client)
+            .await?
+        {
             Some(claimed) => (Ok(claimed.user), false),
             None => (self.password_user(login, secret).await, true),
         };

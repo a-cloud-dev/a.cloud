@@ -1,4 +1,5 @@
 use acloud_api::FileEntry;
+use acloud_core::client_body;
 use acloud_core::files::{Condition, Put};
 use acloud_core::{Cloud, Error};
 use acloud_dav::ClientAddress;
@@ -53,7 +54,7 @@ pub async fn store(
     let blob = match cloud
         .files
         .blobs()
-        .store(body.into_data_stream(), limit)
+        .store(client_body(body.into_data_stream()), limit)
         .await
     {
         Ok(blob) => blob,

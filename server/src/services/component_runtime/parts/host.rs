@@ -138,6 +138,7 @@ impl PartHost {
         let budget = Budget {
             timeout: STEP_TIME,
             fuel: limits().max_fuel,
+            value_bytes: None,
         };
         let reply = engine
             .runtime

@@ -176,6 +176,7 @@ pub fn budget() -> Budget {
     Budget {
         timeout: Duration::from_secs(20),
         fuel: 500_000_000,
+        value_bytes: None,
     }
 }
 

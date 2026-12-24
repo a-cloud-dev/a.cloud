@@ -1,3 +1,4 @@
+use acloud_core::capabilities::MAX_UPLOAD_BYTES;
 use laravel::http::middleware::{LimitBody, Throttle, Timeout, ValidateSignature};
 use laravel::prelude::*;
 
@@ -9,7 +10,6 @@ use crate::http::handlers::{
 use crate::http::middleware::ensure_calls;
 
 const MAX_PLUGIN_BODY: usize = 256 * 1024;
-const MAX_UPLOAD_MEGABYTES: usize = 256;
 const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
 pub fn stateless(route: &mut Router) {
@@ -88,7 +88,7 @@ fn pages(route: &mut Router) {
     route
         .post("/apps/{plugin}/uploads", plugin_files::upload)
         .middleware((
-            LimitBody::megabytes(MAX_UPLOAD_MEGABYTES),
+            LimitBody::bytes(usize::try_from(MAX_UPLOAD_BYTES).unwrap_or(usize::MAX)),
             Timeout::none(),
             Throttle::per_minute(120).bucket("plugin-upload"),
         ));

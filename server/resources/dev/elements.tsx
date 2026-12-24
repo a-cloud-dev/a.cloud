@@ -2,6 +2,8 @@ import '../css/app.css'
 import { createRoot } from 'react-dom/client'
 import { applyCommit, emptyTree } from '@a-cloud/ui/check'
 import { setLocale } from '@/i18n'
+import { Notice } from '@/ui/Notice'
+import { PageMain } from '@/ui/PageMain'
 import { createMoves } from '@/remote/host/moves'
 import { RemoteNode } from '@/remote/host/RemoteNode'
 import { createSession, type Session } from '@/remote/host/session'
@@ -19,12 +21,21 @@ const emit = () => 0
 const state = { ...real.state(), tree }
 const session: Session = { ...real, state: () => state, moves: createMoves({ emit, subscribe, answered: () => 0, running: () => 0 }), node: (id) => tree.nodes.get(id), pageFiles: () => undefined, subscribe, emit }
 
+const drawn = shown.children.map((id) => <RemoteNode key={id} session={session} id={id} />)
+
+const calling = <Notice label="Incoming call" title="Mira Holt" text="is calling" actions={[{ id: 'accept', label: 'Accept', tone: 'primary' }]} onAction={() => undefined} closeLabel="Close" />
+
 const root = document.getElementById('app')
 if (root)
   createRoot(root).render(
-    <main className="flex min-w-0 flex-col gap-4 bg-background p-2 text-foreground">
-      {shown.children.map((id) => (
-        <RemoteNode key={id} session={session} id={id} />
-      ))}
-    </main>,
+    shown.notice ? (
+      <div className="flex h-screen flex-col bg-background text-foreground">
+        <PageMain>
+          <div className="flex h-full flex-col overflow-auto">{drawn}</div>
+        </PageMain>
+        {calling}
+      </div>
+    ) : (
+      <main className="flex min-w-0 flex-col gap-4 bg-background p-2 text-foreground">{drawn}</main>
+    ),
   )

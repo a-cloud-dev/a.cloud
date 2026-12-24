@@ -99,6 +99,7 @@ pub(super) fn component_failure(error: ComponentError) -> Failure {
             Failure::invalid("generation", unknown.to_string())
         }
         refused @ (ComponentError::NotDeclared
+        | ComponentError::Claimed { .. }
         | ComponentError::UnsupportedCapability { .. }
         | ComponentError::PortTaken { .. }) => Failure::invalid("capability", refused.to_string()),
         ComponentError::Core(error) => error.into(),

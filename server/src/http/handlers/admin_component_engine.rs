@@ -288,6 +288,8 @@ fn requests(manifest: &Value) -> Vec<ComponentRequestView> {
                 resource: Some(port.to_string()),
             }),
         )
+        .chain(signing(manifest))
+        .chain(served(manifest))
         .collect()
 }
 
@@ -298,6 +300,31 @@ fn ports(manifest: &Value) -> impl Iterator<Item = (u64, &'static str)> {
         let is_encrypted = one.get("encryption").is_some_and(|kind| kind == "always");
         Some((port, port_capability(is_encrypted)))
     })
+}
+
+fn signing(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    let keys = manifest.get("signing").and_then(Value::as_object);
+    keys.into_iter()
+        .flatten()
+        .map(|(name, _)| ComponentRequestView {
+            supported: is_known_capability("signing"),
+            capability: "signing".to_owned(),
+            resource: Some(name.clone()),
+        })
+}
+
+fn served(manifest: &Value) -> impl Iterator<Item = ComponentRequestView> {
+    manifest
+        .get("serves")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|serve| serve.get("path").and_then(Value::as_str))
+        .map(|path| ComponentRequestView {
+            supported: is_known_capability("serve"),
+            capability: "serve".to_owned(),
+            resource: Some(path.to_owned()),
+        })
 }
 
 fn sources(registries: &[PluginRegistry], trusted: &[String]) -> Vec<ComponentSourceView> {

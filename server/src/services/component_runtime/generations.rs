@@ -11,7 +11,7 @@ use bytes::Bytes;
 use tokio::io::AsyncReadExt;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
-use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE};
+use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 
 const RETRY_REFUSED_AFTER: Duration = Duration::from_secs(30);
@@ -45,6 +45,7 @@ pub(super) struct Serving {
     pub(super) page_plugins: HashSet<String>,
     pub(super) permanent: HashSet<String>,
     pub(super) digests: HashMap<String, String>,
+    pub(super) serve_plugins: HashSet<String>,
     users: TaskTracker,
 }
 
@@ -233,6 +234,7 @@ impl Engine {
         let http_plugins = exporting(HANDLER_INTERFACE);
         let page_plugins = exporting(PAGE_INTERFACE);
         let permanent = exporting(PART);
+        let serve_plugins = exporting(SERVE_INTERFACE);
         Ok(Serving {
             number,
             id,
@@ -244,6 +246,7 @@ impl Engine {
                 .iter()
                 .map(|member| (member.plugin.clone(), member.digest.clone()))
                 .collect(),
+            serve_plugins,
             users: TaskTracker::new(),
         })
     }

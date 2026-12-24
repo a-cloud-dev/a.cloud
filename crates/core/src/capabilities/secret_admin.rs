@@ -2,17 +2,24 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use serde_json::json;
+use sqlx::PgConnection;
 
 use super::audit::record;
 use super::settings::require_operator;
+use super::signing::long_enough;
 use super::{Capabilities, CapabilityError, CapabilityResult};
 use crate::plugins::Plugins;
 
 const SENT_TO: &str = "SELECT name, host FROM plugin_secrets
     WHERE tenant = $1 AND plugin_id = $2";
+const IS_SIGNING: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
+    WHERE plugin_id = $1 AND coalesce(manifest_json -> 'signing' ? $2, false))";
 const IS_DECLARED: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_artifacts
     WHERE plugin_id = $1 AND coalesce(manifest_json -> 'secrets' ? $2, false)
-      AND coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false))";
+      AND (coalesce(manifest_json -> 'capabilities' -> 'http' ? $3, false)
+        OR EXISTS (SELECT 1 FROM plugin_servers v
+            WHERE v.tenant = $4 AND v.plugin_id = $1
+              AND $3 = CASE v.port WHEN 443 THEN v.host ELSE v.host || ':' || v.port END)))";
 const KEEP: &str = "INSERT INTO plugin_secrets (tenant, plugin_id, name, sealed, host, updated_at)
     VALUES ($1, $2, $3, $4, $5, (extract(epoch FROM clock_timestamp()) * 1000000)::bigint)
     ON CONFLICT (tenant, plugin_id, name) DO UPDATE SET sealed = excluded.sealed,
@@ -54,6 +61,10 @@ impl Capabilities {
         operator: i64,
     ) -> CapabilityResult<()> {
         let sealed = match new {
+            Some(new) if new.host.is_empty() => {
+                long_enough(&new.value)?;
+                Some((self.seal_secret(&new.value)?, ""))
+            }
             Some(new) => Some((self.seal_secret(&new.value)?, new.host.as_str())),
             None => None,
         };
@@ -61,17 +72,7 @@ impl Capabilities {
         require_operator(&mut tx, operator).await?;
         let (action, host) = match sealed {
             Some((sealed, host)) => {
-                let is_declared: bool = sqlx::query_scalar(IS_DECLARED)
-                    .bind(plugin)
-                    .bind(name)
-                    .bind(host)
-                    .fetch_one(&mut *tx)
-                    .await?;
-                if !is_declared {
-                    return Err(CapabilityError::Invalid(
-                        "the app does not name this secret and address".into(),
-                    ));
-                }
+                require_declared(&mut tx, (tenant, plugin, name), host).await?;
                 sqlx::query(KEEP)
                     .bind(tenant)
                     .bind(plugin)
@@ -96,5 +97,34 @@ impl Capabilities {
         record(&mut tx, Some(operator), action, plugin, details).await?;
         tx.commit().await?;
         Ok(())
+    }
+}
+
+async fn require_declared(
+    tx: &mut PgConnection,
+    (tenant, plugin, name): (&str, &str, &str),
+    host: &str,
+) -> CapabilityResult<()> {
+    let is_declared: bool = if host.is_empty() {
+        sqlx::query_scalar(IS_SIGNING)
+            .bind(plugin)
+            .bind(name)
+            .fetch_one(&mut *tx)
+            .await?
+    } else {
+        sqlx::query_scalar(IS_DECLARED)
+            .bind(plugin)
+            .bind(name)
+            .bind(host)
+            .bind(tenant)
+            .fetch_one(&mut *tx)
+            .await?
+    };
+    if is_declared {
+        Ok(())
+    } else {
+        Err(CapabilityError::Invalid(
+            "the app does not name this secret and address".into(),
+        ))
     }
 }

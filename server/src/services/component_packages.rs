@@ -38,6 +38,7 @@ pub(crate) async fn interfaces(
     require_tools_export(&shape, manifest)?;
     require_ports(&shape, manifest)?;
     require_described(&shape, manifest)?;
+    require_serve_export(&shape, manifest)?;
     Ok(declared(&shape, manifest))
 }
 
@@ -100,13 +101,31 @@ fn require_ports(shape: &ComponentShape, manifest: &PluginManifest) -> Result<()
     Err(refused("acloud:service/part", reason))
 }
 
+const SERVE: &str = "acloud:serve/handler@";
+
+fn require_serve_export(
+    shape: &ComponentShape,
+    manifest: &PluginManifest,
+) -> Result<(), StagingError> {
+    let exported = shape.exports.iter().any(|e| e.name.starts_with(SERVE));
+    let handles = manifest.serves.iter().any(|one| one.redirect.is_none());
+    if !handles || exported {
+        return Ok(());
+    }
+    Err(refused(
+        "acloud:serve/handler",
+        "the manifest lists paths and the component does not answer them",
+    ))
+}
+
 pub(super) fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
-const CHECKED_HANDLERS: [&str; 3] = [
+const CHECKED_HANDLERS: [&str; 4] = [
     "acloud:platform/search-source@",
     "acloud:platform/alarm-handler@",
+    "acloud:platform/webhook-handler@",
     TOOLS,
 ];
 

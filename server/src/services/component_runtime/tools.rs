@@ -109,6 +109,7 @@ impl Flight {
             function: TOOLS_FUNCTION,
             missing: "no tools",
             exported: true,
+            value_bytes: None,
         };
         let args = vec![Val::String(name), Val::String(input)];
         let cancel = CancellationToken::new();

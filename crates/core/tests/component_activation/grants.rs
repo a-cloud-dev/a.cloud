@@ -115,14 +115,14 @@ async fn only_known_capabilities_can_be_granted_or_count(db: PgPool) -> TestResu
     }, "ports": [
         {"name": "closed", "port": "7400", "encryption": "always"},
         {"name": "open", "port": "7401", "encryption": "later"},
-    ]});
+    ], "signing": {"ticket_key": {}}, "serves": [{"path": "/app"}]});
     let app = world.stage(spec("app").manifest(manifest)).await?;
     world.activate(&[&app]).await?;
     for capability in KNOWN_CAPABILITIES {
         let resource = match capability {
             "inbound" => Some("7400"),
             "inbound-plain" => Some("7401"),
-            _ => None,
+            other => named(other),
         };
         world
             .plugins
@@ -179,4 +179,12 @@ async fn turning_a_port_off_takes_it_back_for_every_version(db: PgPool) -> TestR
         .await?;
     assert_eq!(left, 0);
     Ok(())
+}
+
+fn named(capability: &str) -> Option<&'static str> {
+    match capability {
+        "serve" => Some("/app"),
+        "signing" => Some("ticket_key"),
+        _ => None,
+    }
 }

@@ -140,6 +140,12 @@ async fn a_password_for_one_app_opens_only_that_app(db: PgPool) {
     ] {
         assert!(matches!(refused, Err(Error::Unauthorized)));
     }
+    let mut opened = Vec::new();
+    for (app, secret) in [("mail", &own), ("mail", &whole), ("chat", &own)] {
+        let path = tokens.authenticate_for_path_of(app, "ann", secret, "10.0.0.1");
+        opened.push(path.await.is_ok());
+    }
+    assert_eq!(opened, [true, true, false]);
     let dav = tokens.authenticate("ann", &own, "10.0.0.1").await;
     assert!(matches!(dav, Err(Error::Unauthorized)));
 

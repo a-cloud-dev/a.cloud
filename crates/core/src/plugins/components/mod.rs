@@ -4,6 +4,7 @@ mod artifacts;
 mod assets;
 mod audit;
 mod capabilities;
+mod claims;
 mod error;
 mod generations;
 mod grants;
@@ -17,7 +18,9 @@ mod page;
 mod ports;
 mod refusals;
 mod resolve;
+mod served_table;
 mod serving;
+mod staging_checks;
 mod subscriptions;
 mod switches;
 mod tools;
@@ -26,6 +29,7 @@ pub use activation::{Activation, ComponentPlan, Cutover, Rollback};
 pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
+pub use claims::{PrincipalClaim, ServedPath};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{
@@ -44,6 +48,8 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub(crate) use served_table::Loaded;
+pub use served_table::ServedTable;
 pub use tools::OfferingApp;
 
 pub use serving::{ComponentBlob, ComponentFailure};

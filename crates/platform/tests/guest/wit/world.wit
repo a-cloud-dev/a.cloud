@@ -24,6 +24,7 @@ world fixture {
     import acloud:platform/mail-submission@1.0.0;
     import acloud:platform/mail-delivery@1.0.0;
     import acloud:platform/secrets@1.0.0;
+    import acloud:platform/servers@1.0.0;
     import acloud:platform/http-client@1.0.0;
     import acloud:platform/files@1.0.0;
     import acloud:platform/collections@1.0.0;

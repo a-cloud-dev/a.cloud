@@ -1,0 +1,18 @@
+category = "productivity"
+icon = "assets/icon.svg"
+
+[names]
+en = "Notes sync"
+
+[summaries]
+en = "Keeps notes that other programs read and write."
+
+[descriptions]
+en = "Programs sign in with an app password and keep plain notes as files."
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-23"
+
+[changelog.entries]
+en = ["First version."]

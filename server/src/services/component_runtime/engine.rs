@@ -17,6 +17,7 @@ use super::wire::{self, HttpReply, HttpRequest};
 use crate::support::plugin_page::PageAnswer;
 
 pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
+pub(super) const SERVE_INTERFACE: &str = "acloud:serve/handler@1.0.0";
 pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
 pub(super) const HANDLER_FUNCTION: &str = "handle";
 const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
@@ -26,6 +27,7 @@ pub(super) struct Endpoint {
     pub(super) function: &'static str,
     pub(super) missing: &'static str,
     pub(super) exported: bool,
+    pub(super) value_bytes: Option<usize>,
 }
 
 pub(super) struct Engine {
@@ -104,6 +106,7 @@ impl Engine {
             function: HANDLER_FUNCTION,
             missing: "no HTTP endpoint",
             exported: lease.serving.http_plugins.contains(plugin),
+            value_bytes: None,
         };
         let args = vec![wire::request_value(request)];
         let results = self
@@ -125,6 +128,7 @@ impl Engine {
             function: HANDLER_FUNCTION,
             missing: "no page",
             exported: lease.serving.page_plugins.contains(plugin),
+            value_bytes: None,
         };
         let files = visit.files.iter().map(|file| file.id.clone()).collect();
         let args = vec![page_wire::visit_value(visit)];
@@ -161,6 +165,7 @@ impl Engine {
         let budget = Budget {
             timeout: CALL_TIMEOUT,
             fuel: limits().max_fuel,
+            value_bytes: endpoint.value_bytes,
         };
         let reply = self
             .runtime

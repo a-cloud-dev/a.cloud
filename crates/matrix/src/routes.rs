@@ -15,10 +15,6 @@ use crate::{
 
 const BODY_LIMIT: usize = 2 * 1024 * 1024;
 
-fn media_body_limit() -> usize {
-    usize::try_from(media::UPLOAD_LIMIT).unwrap_or(BODY_LIMIT)
-}
-
 fn routes_1() -> Router<Matrix> {
     Router::new()
         .route("/capabilities", get(discovery::capabilities))
@@ -211,14 +207,8 @@ fn serving(state: Matrix) -> Router {
             "/_matrix/client/unstable/org.matrix.msc4186/sync",
             post(sync::sliding_sync),
         )
-        .route(
-            "/_matrix/media/v3/upload",
-            post(media::upload).layer(DefaultBodyLimit::max(media_body_limit())),
-        )
-        .route(
-            "/_matrix/client/v1/media/upload",
-            post(media::upload).layer(DefaultBodyLimit::max(media_body_limit())),
-        )
+        .route("/_matrix/media/v3/upload", post(media::upload))
+        .route("/_matrix/client/v1/media/upload", post(media::upload))
         .route("/_matrix/media/v3/config", get(media::config))
         .route("/_matrix/client/v1/media/config", get(media::config))
         .route(

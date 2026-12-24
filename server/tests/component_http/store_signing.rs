@@ -1,0 +1,61 @@
+use serde_json::json;
+
+use crate::component_http::fixtures::Fixture;
+use crate::component_http::store_world::{Release, Shelf, release};
+use crate::component_http::world::World;
+
+const PLUGIN: &str = "chain-tail";
+const KEY: &str = "test-only-signing-key-of-32-bytes-or-more";
+const SIGNING: &str = "[signing.ticket_key]\nwhy = { en = \"Signs the tickets of calls\" }\n";
+
+fn version(version: &'static str, sections: &'static str) -> Release {
+    let mut release = release(PLUGIN, version, Fixture::Tail);
+    release.scopes = r#""acloud:platform/config", "acloud:platform/secrets""#;
+    release.sections = sections;
+    release
+}
+
+async fn keep(world: &World, name: &str, value: &str) -> (u16, String) {
+    let address = format!("/admin/plugins/{PLUGIN}/component-secrets");
+    let body = json!({ "name": name, "value": value, "host": "" });
+    world.admin_send("PUT", &address, body).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_update_that_adds_a_signing_key_asks_again_and_the_key_is_typed_once() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[version("1.0.0", "")]);
+    world.subscribe(&shelf).await;
+    world.take_offer(PLUGIN).await;
+    shelf.publish(&[version("2.0.0", SIGNING)]);
+    world.sync().await;
+
+    let offer = world.offer(PLUGIN).await;
+
+    assert_eq!(offer["isAskingForMore"], true, "{offer}");
+    let asked = &offer["permissions"][0];
+    assert_eq!(asked["permission"]["capability"], "signing", "{offer}");
+    assert_eq!(asked["permission"]["resource"], "ticket_key");
+    let hint = asked["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("passes that the holder"), "{hint}");
+    assert!(
+        hint.ends_with("The app says: Signs the tickets of calls"),
+        "{hint}"
+    );
+    assert_eq!(asked["isNew"], true);
+
+    world.take_offer(PLUGIN).await;
+    assert_eq!(keep(&world, "ticket_key", "too-short").await.0, 422);
+    assert_eq!(keep(&world, "other", KEY).await.0, 422);
+    let (status, body) = keep(&world, "ticket_key", KEY).await;
+    assert_eq!(status, 302, "{body}");
+    let page = format!("/admin/apps/{PLUGIN}");
+    let app = world.page(&page, "admin/App", "app").await;
+
+    let secret = &app["secrets"][0];
+    assert_eq!(secret["isSigning"], true, "{app}");
+    assert_eq!(secret["sentTo"], "");
+    assert_eq!(secret["label"], "Signs the tickets of calls");
+    assert!(!app.to_string().contains(KEY));
+}

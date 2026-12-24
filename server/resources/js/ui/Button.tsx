@@ -110,11 +110,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
 })
 
-type TipProps = { label: ReactNode; align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom' | 'left' | 'right'; children: ReactElement }
+type TipProps = { label: ReactNode; shortcut?: string; align?: 'start' | 'center' | 'end'; side?: 'top' | 'bottom' | 'left' | 'right'; children: ReactElement }
 
-export function Tip({ label, align = 'center', side = 'bottom', children }: TipProps) {
+export function Tip({ label, shortcut, align = 'center', side = 'bottom', children }: TipProps) {
   return (
-    <KitTooltip label={label} placement={side} align={align}>
+    <KitTooltip label={label} shortcut={shortcut} placement={side} align={align}>
       {children}
     </KitTooltip>
   )
@@ -123,6 +123,7 @@ export function Tip({ label, align = 'center', side = 'bottom', children }: TipP
 type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & {
   icon: LucideIcon
   label: string
+  shortcut?: string
   filled?: boolean
   small?: boolean
   tone?: keyof typeof ICON_TONES
@@ -134,28 +135,28 @@ type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'> & 
 
 const MOST_SHOWN = 99
 
-function Count({ of }: { of?: number }) {
+function Count({ of, small = false }: { of?: number; small?: boolean }) {
   if (!of) return null
   return (
-    <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums">
+    <span aria-hidden="true" className={cn('pointer-events-none absolute min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums', small ? '-top-1.5 -right-1.5' : 'top-0 left-4')}>
       {of > MOST_SHOWN ? `${MOST_SHOWN}+` : of}
     </span>
   )
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { icon, label, filled, small, tone = 'default', className, tipAlign = 'center', tip = true, dot, count, type = 'button', ...rest },
+  { icon, label, shortcut, filled, small, tone = 'default', className, tipAlign = 'center', tip = true, dot, count, type = 'button', ...rest },
   ref,
 ) {
   const button = (
     <Base ref={ref} data-edge={small ? 'small-icon' : 'icon'} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={count ? `${label}, ${count}` : label} className={cn(ICON_TONES[tone], (dot || count) && 'relative', className)} {...rest}>
       <Icon icon={icon} filled={filled} size={small ? 16 : 18} />
       {dot ? <span aria-hidden="true" data-slot="button-dot" className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
-      <Count of={count} />
+      <Count of={count} small={small} />
     </Base>
   )
   return tip ? (
-    <Tip label={label} align={tipAlign}>
+    <Tip label={label} shortcut={shortcut} align={tipAlign}>
       {button}
     </Tip>
   ) : (

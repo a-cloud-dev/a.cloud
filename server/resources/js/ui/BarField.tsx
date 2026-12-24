@@ -1,0 +1,99 @@
+import { useId, useState, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
+import { ListFilterIcon } from 'lucide-react'
+import { IconButton } from './Button'
+import { Icon, type LucideIcon } from './Icon'
+import { InputSuggestions } from './kit/InputSuggestions'
+import { SearchField } from './kit/SearchField'
+
+export type BarEntry = { id: string; label: string; icon?: LucideIcon; keys?: string; run: () => void }
+
+type Props = {
+  placeholder: string
+  texts: { clear: string; entries: string }
+  value: string
+  onChange: (text: string) => void
+  onEnter: (text: string) => void
+  onEverywhere: (text: string) => void
+  filter?: { label: string; press: () => void }
+  entries: readonly BarEntry[]
+  inputRef: Ref<HTMLInputElement>
+  autoFocus?: boolean
+}
+
+const CLOSED = { open: false, active: -1 }
+
+function EntryLine({ entry }: { entry: BarEntry }) {
+  return (
+    <>
+      <span className="inline-flex w-4 shrink-0 text-muted-foreground">{entry.icon ? <Icon icon={entry.icon} size={16} /> : null}</span>
+      <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+      {entry.keys ? <kbd className="font-sans text-xs text-muted-foreground max-md:hidden">{entry.keys}</kbd> : null}
+    </>
+  )
+}
+
+export function BarField({ placeholder, texts, value, onChange, onEnter, onEverywhere, filter, entries, inputRef, autoFocus }: Props) {
+  const id = useId()
+  const [anchor, setAnchor] = useState<HTMLDivElement | null>(null)
+  const [list, setList] = useState(CLOSED)
+  const shown = list.open ? entries : []
+  const chosen = shown[list.active]
+  const words = value.trim()
+
+  const run = (entry: BarEntry | undefined) => {
+    setList(CLOSED)
+    entry?.run()
+  }
+  const enter = (text: string) => {
+    setList(CLOSED)
+    onEnter(text)
+  }
+  const leave = (event: FocusEvent) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setList(CLOSED)
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape' && shown.length > 0) {
+      event.preventDefault()
+      return setList(CLOSED)
+    }
+    if (event.key === 'Enter' && event.shiftKey && words !== '') {
+      event.preventDefault()
+      setList(CLOSED)
+      return onEverywhere(words)
+    }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+    if (step === 0) return
+    event.preventDefault()
+    setList({ open: true, active: Math.min(entries.length - 1, Math.max(-1, list.active + step)) })
+  }
+
+  return (
+    <div ref={setAnchor} data-slot="bar-field" onBlur={leave} className="w-full min-w-0">
+      <SearchField
+        inputRef={inputRef}
+        label={placeholder}
+        placeholder={placeholder}
+        clearLabel={texts.clear}
+        value={value}
+        onChange={(text) => {
+          onChange(text)
+          setList({ open: true, active: -1 })
+        }}
+        onClear={() => enter('')}
+        onSubmit={() => (chosen ? run(chosen) : enter(words))}
+        onKeyDown={onKeyDown}
+        trailing={filter ? <IconButton small icon={ListFilterIcon} label={filter.label} onClick={filter.press} /> : undefined}
+        inputProps={{
+          autoFocus,
+          role: 'combobox',
+          'aria-expanded': shown.length > 0,
+          'aria-controls': shown.length > 0 ? id : undefined,
+          'aria-activedescendant': chosen ? `${id}-${list.active}` : undefined,
+          'aria-autocomplete': 'list',
+        }}
+      />
+      <InputSuggestions asWide anchor={shown.length > 0 ? anchor : null} id={id} label={texts.entries} active={list.active} onPick={(index) => run(shown[index])} options={shown.map((entry) => ({ id: entry.id, label: <EntryLine entry={entry} /> }))} />
+    </div>
+  )
+}

@@ -83,6 +83,7 @@ reqwest = { version = "0.13", default-features = false, features = ["cookies", "
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
 hex = "0.4"
+hmac = "0.12"
 wat = "1"
 wit-component = "=0.254.2"
 anyhow = "1"
@@ -110,3 +111,6 @@ name = "stall"
 
 [[test]]
 name = "suite"
+
+[[test]]
+name = "stalled_upload"

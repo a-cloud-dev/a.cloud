@@ -2,12 +2,14 @@ use crate::manifest_sections::{EventSection, ProvidesSection};
 
 use super::component_sections::{are_distinct, are_translations, is_word};
 
-const OF_THE_SERVER: [&str; 5] = [
+const OF_THE_SERVER: [&str; 7] = [
     "wasi:",
     "acloud:platform/",
     "acloud:broker/",
     "acloud:http/",
     "acloud:page/",
+    "acloud:serve/",
+    "acloud:service/",
 ];
 const MAX_NAME: usize = 64;
 

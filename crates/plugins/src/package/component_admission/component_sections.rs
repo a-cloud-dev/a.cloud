@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::error::{PluginError, Result};
 use crate::manifest::{PluginManifest, valid_plugin_id};
-use crate::manifest_sections::{JobSection, PortSection, SubscriptionSection};
+use crate::manifest_sections::{
+    JobSection, PortSection, ServerSection, SigningSection, SubscriptionSection, WebhookSection,
+};
 
 use super::provided_sections::{are_events, are_provided, is_field_interface};
 
@@ -54,6 +56,18 @@ pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     require(
         are_secrets(&manifest.secrets),
         "secrets need a name of a-z 0-9 _ - and a label",
+    )?;
+    require(
+        are_servers(&manifest.servers),
+        "servers need a name of a-z 0-9 _ - and why in English",
+    )?;
+    require(
+        are_signing(&manifest.signing),
+        "signing keys need a name of a-z 0-9 _ - and why in English",
+    )?;
+    require(
+        are_webhooks(&manifest.webhooks),
+        "webhooks need a title in English and a signature in a header",
     )?;
     require(
         are_notifications(&manifest.notifications),
@@ -164,6 +178,28 @@ fn are_secrets(found: &BTreeMap<String, String>) -> bool {
         && found
             .iter()
             .all(|(name, label)| is_word(name, 40, b"_-") && is_text(label))
+}
+
+fn are_servers(found: &BTreeMap<String, ServerSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(name, server)| is_word(name, 40, b"_-") && are_translations(&server.why))
+}
+
+fn are_signing(found: &BTreeMap<String, SigningSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found
+            .iter()
+            .all(|(name, key)| is_word(name, 40, b"_-") && are_translations(&key.why))
+}
+
+fn are_webhooks(found: &BTreeMap<String, WebhookSection>) -> bool {
+    found.len() <= MAX_ENTRIES
+        && found.iter().all(|(name, hook)| {
+            let header = hook.signature.header.to_ascii_lowercase();
+            is_word(name, 40, b"_-") && are_translations(&hook.title) && is_word(&header, 64, b"-")
+        })
 }
 
 fn gaps(text: &str) -> BTreeSet<&str> {

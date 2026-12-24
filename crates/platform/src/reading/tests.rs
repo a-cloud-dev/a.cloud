@@ -91,6 +91,7 @@ const CHANGING: &[(&str, &[&str])] = &[
     ("search", &["put", "remove"]),
     ("secrets", &["remove", "set"]),
     ("sql", &["execute"]),
+    ("webhooks", &["close", "open", "set-secret"]),
 ];
 
 fn every_function() -> BTreeSet<(String, String)> {

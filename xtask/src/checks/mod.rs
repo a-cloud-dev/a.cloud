@@ -5,6 +5,7 @@ mod comments;
 pub mod compat;
 mod contract;
 mod contract_types;
+mod core_roots;
 mod escapes;
 mod feature_map;
 mod hygiene;
@@ -53,6 +54,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "contract",
         run: contract::run,
+    },
+    Check {
+        name: "core-roots",
+        run: core_roots::run,
     },
     Check {
         name: "laravel",

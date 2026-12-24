@@ -107,7 +107,7 @@ async fn actor_of(account: Option<&Account>, cloud: &Cloud, basic_login: Option<
         return Actor::known(account.user.id, &account.user.username);
     }
     if let Some(login) = basic_login
-        && let Ok(user) = cloud.users.find_by_username(login).await
+        && let Ok(user) = cloud.users.find_by_login(login).await
     {
         return Actor::known(user.id, &user.username);
     }
