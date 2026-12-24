@@ -167,7 +167,8 @@ async fn a_node_that_loses_the_database_closes_everything() {
 async fn a_stopping_server_lets_a_step_finish_and_closes_the_rest() {
     let site = Site::open("none").await;
     let mut client = site.connect(FIRST).await;
-    client.say("step add last").await;
+    client.say("step add last\nversion").await;
+    assert_eq!(client.hear().await.as_deref(), Some("one"));
 
     app::testing::stop_component_runtime(&site.world.app)
         .await

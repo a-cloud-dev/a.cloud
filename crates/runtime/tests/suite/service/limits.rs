@@ -195,6 +195,18 @@ async fn until_connections(house: &House, wanted: usize) {
     assert!(settled.await.is_ok(), "{:?}", house.service.load());
 }
 
+async fn until_stuck(house: &House) {
+    let filled = tokio::time::timeout(PATIENCE, async {
+        let mut waits = 0;
+        while waits < 20 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            let is_waiting = house.service.load().waiting_out > 0;
+            waits = if is_waiting { waits + 1 } else { 0 };
+        }
+    });
+    assert!(filled.await.is_ok(), "{:?}", house.service.load());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_client_that_does_not_read_leaves_room_for_the_others() {
     let house = House::open(ServiceLimits {
@@ -204,6 +216,7 @@ async fn a_client_that_does_not_read_leaves_room_for_the_others() {
     .await;
     let mut stuck = house.enter().await;
     stuck.say("give 50000000").await;
+    until_stuck(&house).await;
     let mut greedy = house.enter().await;
     greedy.say("push 50000000").await;
     until_connections(&house, 1).await;
@@ -212,6 +225,7 @@ async fn a_client_that_does_not_read_leaves_room_for_the_others() {
     reader.say("give 2000000").await;
 
     assert_eq!(reader.take(2_000_000).await.len(), 2_000_000);
+    until_stuck(&house).await;
     let waiting = house.service.load().waiting_out;
     assert!(waiting > 0 && waiting <= 64 * KIB, "{waiting}");
 }
