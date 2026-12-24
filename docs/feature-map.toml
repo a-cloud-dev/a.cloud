@@ -3419,3 +3419,32 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Callout over the store that says what is being prepared and how it ended"
+
+[[feature]]
+id = "plugins.pages.quick-presses"
+area = "plugins"
+title = "Of two entries of an app pressed at once the last one opens, however late the first answers, while changes run one after the other and none is lost"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/visits.test.ts::the last press to read a page wins at once and the answer before is thrown away",
+  "server/resources/js/remote/host/visits.test.ts::changes wait for each other and each runs once, in order",
+  "server/resources/e2e-plugins/presses.spec.ts::of two conversations pressed at once the last one opens, with ${slow} answering late",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.pages.notice-above-windows"
+area = "plugins"
+title = "A notice of an app, such as a call, lies above everything that sticks on the page and above the open windows of apps, and can be answered there"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+  "server/resources/e2e-plugins/presses.spec.ts::a call shows above an open window of an app on a phone and can be answered",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice at the top right"

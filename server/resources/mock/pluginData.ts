@@ -52,6 +52,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
       return { view: 'Board', data: { columns: COLUMNS, cards: data.cards } }
     }
     if (route === '/inbox') return { view: 'Inbox', data: inbox(query.get('q') ?? '') }
+    if (route.startsWith('/talk/')) return { view: 'Talk', data: { open: route.slice('/talk/'.length), names: ['Lea', 'Jonas', 'Mira'] } }
     if (route === '/draft') return { view: 'Draft', data: { draft: data.draft } }
     if (route === '/answer') return { view: 'Answer', data: { answers: data.answers } }
     const note = data.notes.find((entry) => `/${entry.id}` === route)

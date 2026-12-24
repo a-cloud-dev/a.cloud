@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
+import { Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Notice, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
 
 type Card = { id: string; column: string; title: string; meta?: string }
 type Column = { id: string; title: string }
@@ -170,4 +170,23 @@ function Answer({ answers }: { answers: string[] }) {
   )
 }
 
-definePlugin({ views: { Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })
+function Talk({ open, names }: { open: string; names: string[] }) {
+  const visit = useVisit()
+  const [calling, setCalling] = useState(false)
+  const [, setWriting] = useShared('writing', false)
+  return (
+    <Page title="Talks">
+      <List label="Conversations">
+        {names.map((name) => (
+          <ListItem key={name} title={name} onPress={() => void visit('get', `/talk/${name}`)} />
+        ))}
+      </List>
+      <Text>{`Open: ${open}`}</Text>
+      <Button onPress={() => setWriting(true)}>Write</Button>
+      <Button onPress={() => void setTimeout(() => setCalling(true), 300)}>Wait for a call</Button>
+      {calling ? <Notice title="Mira Sand" text="is calling" actions={[{ id: 'take', label: 'Answer', tone: 'primary' }]} onAction={() => setCalling(false)} /> : null}
+    </Page>
+  )
+}
+
+definePlugin({ views: { Talk, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })
