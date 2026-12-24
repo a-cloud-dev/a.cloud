@@ -52,7 +52,6 @@ pub enum Work {
         subject_id: String,
         at: i64,
     },
-    Alarm(Alarm),
     Job {
         input: String,
     },
@@ -63,17 +62,6 @@ pub enum Work {
     Source {
         after: Option<String>,
     },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Alarm {
-    pub id: String,
-    pub person: String,
-    pub collection: String,
-    pub uid: String,
-    pub title: String,
-    pub start: i64,
-    pub fires: i64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -110,25 +98,9 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
-fn alarm(payload: &Value) -> Alarm {
-    let found = &payload["alarm"];
-    Alarm {
-        id: text(&payload["id"]),
-        person: text(&found["person"]),
-        collection: text(&payload["subject"]["id"]),
-        uid: text(&found["uid"]),
-        title: text(&found["title"]),
-        start: found["start"].as_i64().unwrap_or_default(),
-        fires: found["fires"].as_i64().unwrap_or_default(),
-    }
-}
-
 fn delivery(scope: &str, row: Claimed) -> Delivery {
     let payload = &row.payload;
-    let is_alarm = payload["source"] == "platform" && row.name == "collection.alarm";
-    let work = if row.kind == "event" && is_alarm {
-        Work::Alarm(alarm(payload))
-    } else if row.kind == "event" {
+    let work = if row.kind == "event" {
         Work::Event {
             id: text(&payload["id"]),
             source: text(&payload["source"]),
@@ -243,25 +215,17 @@ impl Capabilities {
             .iter()
             .map(|(plugin, count)| (plugin.as_str(), *count))
             .unzip();
-        loop {
-            let rows: Vec<Claimed> = sqlx::query_as(CLAIM)
-                .bind(scope)
-                .bind(claim.now)
-                .bind(claim.now + LEASE * MICROS)
-                .bind(claim.limit)
-                .bind(&plugins)
-                .bind(&running)
-                .bind(claim.per_plugin)
-                .fetch_all(&self.db)
-                .await?;
-            let is_empty = rows.is_empty();
-            let found = rows.into_iter().map(|row| delivery(scope, row)).collect();
-            let seconds = claim.now.div_euclid(MICROS);
-            let kept = self.keep_wanted_alarms(found, seconds).await?;
-            if is_empty || !kept.is_empty() {
-                return Ok(kept);
-            }
-        }
+        let rows: Vec<Claimed> = sqlx::query_as(CLAIM)
+            .bind(scope)
+            .bind(claim.now)
+            .bind(claim.now + LEASE * MICROS)
+            .bind(claim.limit)
+            .bind(&plugins)
+            .bind(&running)
+            .bind(claim.per_plugin)
+            .fetch_all(&self.db)
+            .await?;
+        Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())
     }
 
     pub async fn work_done(&self, delivery: &Delivery) -> CapabilityResult<()> {

@@ -48,9 +48,8 @@ pub use chat::{
     NewChat, PORT_DEVICE,
 };
 pub use collections::{
-    Applied, CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage,
-    Fetched, Filter, Key, Occurring, Operation, Page, ShareGrantee, Span, StoredObject, Waiting,
-    Written,
+    CollectionChanges, CollectionDetails, CollectionShare, CollectionView, EntryPage, Fetched,
+    Filter, Key, Operation, Page, ShareGrantee, StoredObject, Written,
 };
 pub use directory::{Party, PartyRef};
 pub use drive::{
@@ -80,7 +79,7 @@ pub use settings::{SettingValue, declared_settings};
 pub use staged::{BlobUpload, MAX_UPLOAD_BYTES};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
-pub use work::{Alarm, Claim, Delivery, NewJob, Work};
+pub use work::{Claim, Delivery, NewJob, Work};
 
 use sqlx::PgPool;
 

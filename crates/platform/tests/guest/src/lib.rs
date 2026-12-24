@@ -7,7 +7,7 @@ wit_bindgen::generate!({
 use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
-use self::exports::acloud::platform::{alarm_handler, event_handler, job_handler};
+use self::exports::acloud::platform::{event_handler, job_handler};
 use self::services::{finding, named, people, storing};
 
 struct Probe;
@@ -290,21 +290,6 @@ impl event_handler::Guest for Probe {
     }
 }
 
-impl alarm_handler::Guest for Probe {
-    fn handle(alarm: alarm_handler::Alarm) -> Result<(), String> {
-        Err(format!(
-            "{} {}/{} {} {} {} {}",
-            alarm.person,
-            alarm.key.collection,
-            alarm.key.uid,
-            alarm.title,
-            alarm.start,
-            alarm.about.kind,
-            alarm.about.id
-        ))
-    }
-}
-
 impl job_handler::Guest for Probe {
     fn handle(run: job_handler::Run) -> Result<(), String> {
         match run.input.split_once('/') {
@@ -336,6 +321,9 @@ fn other(step: &[&str]) -> Result<String, String> {
     match step {
         ["whoami"] => identity::current()
             .map(|actor| format!("{}|{}", actor.id, actor.display_name))
+            .map_err(errors!(identity)),
+        ["account"] => identity::current()
+            .map(|actor| actor.account.unwrap_or_default())
             .map_err(errors!(identity)),
         ["language"] => identity::current()
             .map(|actor| actor.language.unwrap_or_default())

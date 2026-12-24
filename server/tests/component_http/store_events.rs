@@ -12,7 +12,6 @@ use crate::support;
 const LISTENER: &str = "worker-listener";
 const SENDER: &str = "chain-tail";
 const REMOVALS: &str = "[[subscriptions]]\nsource = \"platform\"\nname = \"person.removed\"\n";
-const ALARMS: &str = "[[subscriptions]]\nsource = \"platform\"\nname = \"collection.alarm\"\n";
 const NOTES: &str = "[[subscriptions]]\nsource = \"chain-tail\"\nname = \"note.written\"\n\
     [peers]\noptional = [\"chain-tail\"]\n";
 const WRITES_NOTES: &str = "[[events]]\nname = \"note.written\"\nsubject = \"note\"\n\
@@ -255,25 +254,4 @@ async fn a_revoked_event_stays_off_through_an_update_until_allowed() {
     let (status, body) = world.admin_send("POST", &allow_path, refusal).await;
     assert_eq!(status, 302, "{body}");
     assert_hears_a_removal(&world, "heard", 1).await;
-}
-
-fn reminder(version: &'static str, sections: &'static str) -> Release {
-    Release {
-        scopes: "",
-        sections,
-        ..release("worker-reminder", version, Fixture::Reminder)
-    }
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
-async fn an_app_with_reminders_is_installed_only_when_it_asks_for_them() {
-    let (world, shelf) = stocked(&[reminder("1.0.0", "")]).await;
-    world.refuses("worker-reminder", "subscriptions").await;
-
-    shelf.publish(&[reminder("1.1.0", ALARMS)]);
-    world.sync().await;
-    let offer = world.offer("worker-reminder").await;
-    assert_eq!(only(&offer)["isAvailable"], true);
-    let (status, body) = world.take("worker-reminder", confirming(&offer)).await;
-    assert_eq!(status, 302, "{body}");
 }

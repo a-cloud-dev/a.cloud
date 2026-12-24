@@ -46,38 +46,15 @@ pub(crate) struct VirtualRow<'a> {
     pub name: &'a str,
     pub kind: Kind<'a>,
     pub principal_href: &'a str,
-    pub email: Option<&'a str>,
 }
 
 impl VirtualRow<'_> {
-    fn home_set(&self, out: &mut String, tag: &str, area: &str) {
-        out.push('<');
-        out.push_str(tag);
-        out.push_str("><d:href>/remote.php/dav/");
-        out.push_str(area);
-        out.push('/');
+    fn address_book_home(&self, out: &mut String) {
+        out.push_str("<card:addressbook-home-set><d:href>/remote.php/dav/addressbooks/users/");
         encode_segment(out, self.name);
-        out.push_str("/</d:href></");
-        out.push_str(tag);
-        out.push('>');
+        out.push_str("/</d:href></card:addressbook-home-set>");
     }
-}
 
-impl VirtualRow<'_> {
-    fn home_url(&self, out: &mut String, tag: &str, leaf: &str) {
-        out.push('<');
-        out.push_str(tag);
-        out.push_str("><d:href>/remote.php/dav/calendars/");
-        encode_segment(out, self.name);
-        out.push('/');
-        out.push_str(leaf);
-        out.push_str("</d:href></");
-        out.push_str(tag);
-        out.push('>');
-    }
-}
-
-impl VirtualRow<'_> {
     fn write_declared(&self, namespace: &str, name: &str, out: &mut String) -> bool {
         let Kind::Principal(_, declared) = self.kind else {
             return false;
@@ -108,32 +85,7 @@ impl Resource for VirtualRow<'_> {
                 text_element(out, "d:displayname", display);
             }
             (Known::DisplayName, Kind::Collection) => text_element(out, "d:displayname", self.name),
-            (Known::CalendarHomeSet, Kind::Principal(..)) => {
-                self.home_set(out, "cal:calendar-home-set", "calendars")
-            }
-            (Known::AddressbookHomeSet, Kind::Principal(..)) => {
-                self.home_set(out, "card:addressbook-home-set", "addressbooks/users");
-            }
-            (Known::CalendarUserAddressSet, Kind::Principal(..)) => {
-                out.push_str("<cal:calendar-user-address-set>");
-                if let Some(email) = self.email {
-                    out.push_str("<d:href>mailto:");
-                    escape_into(out, email);
-                    out.push_str("</d:href>");
-                }
-                out.push_str("<d:href>");
-                escape_into(out, self.principal_href);
-                out.push_str("</d:href></cal:calendar-user-address-set>");
-            }
-            (Known::ScheduleInboxUrl, Kind::Principal(..)) => {
-                self.home_url(out, "cal:schedule-inbox-URL", "inbox/")
-            }
-            (Known::ScheduleOutboxUrl, Kind::Principal(..)) => {
-                self.home_url(out, "cal:schedule-outbox-URL", "outbox/")
-            }
-            (Known::ScheduleDefaultCalendarUrl, Kind::Principal(..)) => {
-                self.home_url(out, "cal:schedule-default-calendar-URL", "personal/")
-            }
+            (Known::AddressbookHomeSet, Kind::Principal(..)) => self.address_book_home(out),
             (Known::CurrentUserPrincipal | Known::PrincipalUrl, _) => {
                 let tag = if prop == Known::PrincipalUrl {
                     "d:principal-URL"
@@ -237,7 +189,6 @@ mod tests {
             name: "alice",
             kind: Kind::Principal("Alice", &[]),
             principal_href: "/p/",
-            email: None,
         };
         assert!(
             render(&row, Known::ResourceType)

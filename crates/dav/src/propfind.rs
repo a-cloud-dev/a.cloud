@@ -110,9 +110,9 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
             let plan = Plan::new(kind, file_defaults(), minimal);
             trash::propfind(&call, depth, &plan).await
         }
-        Area::Calendars | Area::AddressBooks => {
-            let plan = Plan::new(kind, crate::cal::propfind::defaults(), minimal);
-            crate::cal::propfind::run(&call, depth, &plan).await
+        Area::AddressBooks => {
+            let plan = Plan::new(kind, crate::books::propfind::defaults(), minimal);
+            crate::books::propfind::run(&call, depth, &plan).await
         }
         Area::Root | Area::Principals => {
             let plan = Plan::new(kind, virtual_defaults(), minimal);
@@ -255,10 +255,7 @@ fn dead_of(dead: &HashMap<i64, Vec<DeadProperty>>, id: i64) -> &[DeadProperty] {
 
 async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError> {
     let instance = call.dav.instance().await?;
-    let principal_href = format!(
-        "/remote.php/dav/principals/users/{}/",
-        crate::path::encode_path("", std::slice::from_ref(&call.user.username))
-    );
+    let principal_href = crate::books::principal_href(&call.user.username);
     let href = if call.route.area == Area::Principals {
         principal_href.clone()
     } else {
@@ -281,7 +278,6 @@ async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError
         name: &call.user.username,
         kind,
         principal_href: &principal_href,
-        email: call.user.email.as_deref(),
     };
     let mut multistatus = plan.multistatus(Ctx::new(instance, None), 1);
     multistatus.push(&row);

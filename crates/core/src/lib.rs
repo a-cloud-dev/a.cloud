@@ -6,7 +6,6 @@ mod auth_events;
 pub mod backup;
 mod batches;
 mod blobs;
-pub mod calendar;
 pub mod capabilities;
 pub mod chat;
 mod client_body;
@@ -66,7 +65,6 @@ use properties::Properties;
 
 use agents::Agents;
 use backup::Backups;
-use calendar::Calendars;
 use chat::Chat;
 use collections::Collections;
 use files::Files;
@@ -92,7 +90,6 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Arc<Blobs>,
-    pub calendars: Calendars,
     pub chat: Chat,
     pub collections: Collections,
     pub events: EventBus,
@@ -227,7 +224,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
-        calendars: calendars_of(&db, &iam, &notifications),
         chat: Chat::new(db.clone(), Arc::clone(&blobs)),
         collections: Collections::new(db.clone(), iam.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
@@ -277,12 +273,5 @@ fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> ho
         files.clone(),
         identity.notices.clone(),
         users.clone(),
-    )
-}
-
-fn calendars_of(db: &PgPool, iam: &Iam, notifications: &notifications::Notifications) -> Calendars {
-    Calendars::new(
-        Collections::new(db.clone(), iam.clone()),
-        notifications.clone(),
     )
 }

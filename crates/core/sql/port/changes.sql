@@ -3,7 +3,7 @@ FROM (
     SELECT a.*, coalesce(sum(a.size) OVER (ORDER BY a.seq) - a.size, 0) AS before,
            count(*) OVER () AS found
     FROM (
-        SELECT x.uid AS changed_uid, x.seq, o.etag, o.component, o.data, o.class,
+        SELECT x.uid AS changed_uid, x.seq, o.etag, o.data,
                coalesce(o.size, 0)::bigint AS size
         FROM (
             SELECT DISTINCT ON (uri) uri, uid, seq

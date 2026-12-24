@@ -1,5 +1,5 @@
 mod auth;
-mod cal;
+mod books;
 mod chunking;
 mod conditions;
 mod date;
@@ -74,9 +74,7 @@ pub fn router_with(cloud: Cloud, discovery: Arc<dyn Discovery>) -> Router {
 
 fn mounted(dav: state::Dav) -> Router {
     let dav = Arc::new(dav);
-    let discovery = Router::new()
-        .route("/.well-known/caldav", any(well_known))
-        .route("/.well-known/carddav", any(well_known));
+    let discovery = Router::new().route("/.well-known/carddav", any(well_known));
     MOUNTS
         .iter()
         .fold(Router::new(), |router, mount| {

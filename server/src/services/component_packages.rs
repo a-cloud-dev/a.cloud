@@ -107,9 +107,8 @@ fn refused(interface: &str, reason: &str) -> StagingError {
     StagingError::Refused(format!("{interface}: {reason}"))
 }
 
-const CHECKED_HANDLERS: [&str; 4] = [
+const CHECKED_HANDLERS: [&str; 3] = [
     "acloud:platform/search-source@",
-    "acloud:platform/alarm-handler@",
     "acloud:platform/webhook-handler@",
     TOOLS,
 ];

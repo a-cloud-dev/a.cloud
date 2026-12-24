@@ -12,13 +12,12 @@ WITH held AS (
     SELECT r.tenant, r.plugin_id, r.kind, r.resource_id FROM plugin_resources r
     WHERE r.number = ANY($3)
 ), collections AS (
-    SELECT CASE c.kind WHEN 'addressbook' THEN 'address-book' ELSE c.kind END AS kind,
-        c.id::text AS resource_id
+    SELECT 'address-book' AS kind, c.id::text AS resource_id
     FROM dav_collections c
     WHERE c.owner_id = $1 OR c.id IN (
         SELECT s.collection_id FROM dav_shares s
-        WHERE s.role <> 'busy' AND (s.user_id = $1
-            OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)))
+        WHERE s.user_id = $1
+            OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
 ), wanted AS (
     SELECT e.id, e.tenant, e.plugin_id, one ->> 'kind' AS kind, one ->> 'id' AS resource_id,
         r.kind IS NOT NULL AS is_collection

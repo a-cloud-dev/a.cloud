@@ -1,4 +1,4 @@
-use crate::acloud::platform::{collections, scheduling};
+use crate::acloud::platform::collections;
 use crate::failed;
 
 fn optional(text: &str) -> Option<String> {
@@ -16,16 +16,8 @@ fn key(collection: &str, uid: &str) -> collections::ObjectKey {
     }
 }
 
-fn kind(text: &str) -> collections::Kind {
-    match text {
-        "address-book" => collections::Kind::AddressBook,
-        _ => collections::Kind::Calendar,
-    }
-}
-
 fn role(text: &str) -> collections::Role {
     match text {
-        "busy" => collections::Role::Busy,
         "edit" => collections::Role::Edit,
         "manage" => collections::Role::Manage,
         "owner" => collections::Role::Owner,
@@ -35,7 +27,6 @@ fn role(text: &str) -> collections::Role {
 
 fn role_name(role: collections::Role) -> &'static str {
     match role {
-        collections::Role::Busy => "busy",
         collections::Role::View => "view",
         collections::Role::Edit => "edit",
         collections::Role::Manage => "manage",
@@ -56,20 +47,16 @@ fn shown_key(key: &collections::ObjectKey) -> String {
     format!("{}/{}", key.collection, key.uid)
 }
 
-fn summary(data: &str) -> &str {
+fn full_name(data: &str) -> &str {
     data.lines()
-        .find_map(|line| {
-            line.strip_prefix("SUMMARY:")
-                .or_else(|| line.strip_prefix("FN:"))
-        })
+        .find_map(|line| line.strip_prefix("FN:"))
         .unwrap_or_default()
 }
 
 fn objects(found: &[collections::Object]) -> String {
-    let shown = found.iter().map(|object| {
-        let seen = if object.masked { "masked" } else { "full" };
-        format!("{}|{seen}|{}", object.key.uid, summary(&object.data))
-    });
+    let shown = found
+        .iter()
+        .map(|object| format!("{}|{}", object.key.uid, full_name(&object.data)));
     shown.collect::<Vec<_>>().join(",")
 }
 
@@ -84,8 +71,8 @@ fn collection(found: &collections::Collection) -> String {
     )
 }
 
-fn applied(done: collections::Applied) -> String {
-    let shown = done.items.iter().map(|written| {
+fn applied(done: Vec<collections::Written>) -> String {
+    let shown = done.iter().map(|written| {
         let etag = written.etag.as_deref().unwrap_or("-");
         format!("{}={etag}", shown_key(&written.key))
     });
@@ -103,7 +90,6 @@ fn details(name: &str) -> collections::Details {
         name: name.to_owned(),
         description: String::new(),
         color: "#336699".to_owned(),
-        timezone: "Europe/Berlin".to_owned(),
     }
 }
 
@@ -138,9 +124,6 @@ fn writing(step: &[&str]) -> Option<Result<String, String>> {
         ["add-all", id, all @ ..] => collections::apply(&additions(id, all))
             .map(applied)
             .map_err(errors!(collections)),
-        ["add-quietly", id, all @ ..] => collections::apply_quietly(&additions(id, all))
-            .map(applied)
-            .map_err(errors!(collections)),
         _ => return None,
     })
 }
@@ -148,10 +131,10 @@ fn writing(step: &[&str]) -> Option<Result<String, String>> {
 fn managing(step: &[&str]) -> Option<Result<String, String>> {
     let done = |()| String::new();
     Some(match step {
-        ["cols", of] => collections::all(kind(of))
+        ["cols"] => collections::all()
             .map(|found| found.iter().map(collection).collect::<Vec<_>>().join(","))
             .map_err(errors!(collections)),
-        ["mkcol", of, name] => collections::create(kind(of), &details(name))
+        ["mkcol", name] => collections::create(&details(name))
             .map(|made| made.id)
             .map_err(errors!(collections)),
         ["rename", id, name] => collections::update(id, &details(name))
@@ -238,22 +221,6 @@ fn reading(step: &[&str]) -> Option<Result<String, String>> {
                     .map_or_else(String::new, |object| line(&object.data, name))
             })
             .map_err(errors!(collections)),
-        ["between", in_ids, start, end] => {
-            let (start, end) = (
-                start.parse().unwrap_or_default(),
-                end.parse().unwrap_or_default(),
-            );
-            collections::between(&ids(in_ids), start, end, None)
-                .map(|span| {
-                    let times: Vec<String> = span
-                        .occurrences
-                        .iter()
-                        .map(|one| format!("{}@{}", one.key.uid, one.start))
-                        .collect();
-                    format!("{};{}", objects(&span.objects), times.join(","))
-                })
-                .map_err(errors!(collections))
-        }
         ["sync", id, since, limit] => {
             let limit = limit.parse().unwrap_or_default();
             collections::changes(id, optional(since).as_deref(), limit)
@@ -272,59 +239,9 @@ fn reading(step: &[&str]) -> Option<Result<String, String>> {
     })
 }
 
-fn planning(step: &[&str]) -> Option<Result<String, String>> {
-    Some(match step {
-        ["respond", id, uid, answer] => {
-            let response = match *answer {
-                "accepted" => scheduling::Response::Accepted,
-                "declined" => scheduling::Response::Declined,
-                _ => scheduling::Response::Tentative,
-            };
-            scheduling::respond(&key(id, uid), response)
-                .map(applied)
-                .map_err(errors!(scheduling))
-        }
-        ["invitations"] => scheduling::invitations(10)
-            .map(|found| {
-                let shown = found
-                    .iter()
-                    .map(|one| format!("{}|{}|{}", shown_key(&one.key), one.title, one.organizer));
-                shown.collect::<Vec<_>>().join(",")
-            })
-            .map_err(errors!(scheduling)),
-        ["addresses", people] => scheduling::addresses(&ids(people))
-            .map(|found| found.join(","))
-            .map_err(errors!(scheduling)),
-        ["my-addresses"] => scheduling::my_addresses()
-            .map(|found| found.join(","))
-            .map_err(errors!(scheduling)),
-        ["busy", person, start, end] => {
-            let (start, end) = (
-                start.parse().unwrap_or_default(),
-                end.parse().unwrap_or_default(),
-            );
-            scheduling::free_busy(&ids(person), start, end)
-                .map(|found| {
-                    let shown = found.iter().map(|one| {
-                        let spans: Vec<String> = one
-                            .spans
-                            .iter()
-                            .map(|span| format!("{}-{}", span.start, span.end))
-                            .collect();
-                        format!("{}|{}|{}", one.name, one.visible, spans.join("+"))
-                    });
-                    shown.collect::<Vec<_>>().join(",")
-                })
-                .map_err(errors!(scheduling))
-        }
-        _ => return None,
-    })
-}
-
 pub(crate) fn synced(step: &[&str]) -> Option<Result<String, String>> {
     writing(step)
         .or_else(|| managing(step))
         .or_else(|| entries(step))
         .or_else(|| reading(step))
-        .or_else(|| planning(step))
 }

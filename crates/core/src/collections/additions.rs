@@ -1,7 +1,7 @@
 use sqlx::{Postgres, Transaction};
 
-use super::prepared::{Prepared, prepare};
-use super::{Collection, Kind, MAX_OBJECTS};
+use super::vcard::{self, Extracted};
+use super::{Collection, MAX_OBJECTS};
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
 
@@ -47,20 +47,19 @@ async fn check_room(
     Ok(())
 }
 
-fn column<Value>(all: &[Prepared], pick: impl Fn(&Prepared) -> Value) -> Vec<Value> {
+fn column<Value>(all: &[Extracted], pick: impl Fn(&Extracted) -> Value) -> Vec<Value> {
     all.iter().map(pick).collect()
 }
 
 pub(crate) async fn add_in(
     tx: &mut Transaction<'_, Postgres>,
     collection: &Collection,
-    kind: Kind,
     additions: &[Addition],
 ) -> Result<Vec<String>> {
     check_room(tx, collection, additions.len()).await?;
     let all = additions
         .iter()
-        .map(|one| prepare(kind, &one.data))
+        .map(|one| vcard::extract(&one.data))
         .collect::<Result<Vec<_>>>()?;
     let etags: Vec<String> = additions.iter().map(|_| fresh_etag()).collect();
     let uris: Vec<&str> = additions.iter().map(|one| one.uri.as_str()).collect();
@@ -71,12 +70,7 @@ pub(crate) async fn add_in(
         .bind(column(&all, |one| one.uid.clone()))
         .bind(&etags)
         .bind(data)
-        .bind(column(&all, |one| one.component.clone()))
-        .bind(column(&all, |one| one.first_start))
-        .bind(column(&all, |one| one.last_end))
-        .bind(column(&all, |one| one.is_recurring))
         .bind(column(&all, |one| one.search_text.clone()))
-        .bind(column(&all, |one| one.class.clone()))
         .bind(column(&all, |one| one.title.clone()))
         .bind(column(&all, |one| {
             serde_json::json!(one.categories).to_string()

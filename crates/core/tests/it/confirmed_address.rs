@@ -57,30 +57,6 @@ async fn a_claimed_address_does_not_catch_the_first_sign_in_of_its_owner(db: PgP
 }
 
 #[sqlx::test]
-async fn a_claimed_address_brings_no_invitation_to_the_claimer(db: PgPool) {
-    let world = world(db);
-    claimer(&world).await;
-
-    let address = format!("mailto:{COLLEAGUE}");
-    let before = world
-        .cloud
-        .calendars
-        .user_for_address(&address)
-        .await
-        .unwrap();
-    assert!(before.is_none());
-
-    let owner = world.cloud.users.create(carol()).await.unwrap();
-    let after = world
-        .cloud
-        .calendars
-        .user_for_address(&address)
-        .await
-        .unwrap();
-    assert_eq!(after.map(|user| user.id), Some(owner.id));
-}
-
-#[sqlx::test]
 async fn a_claimed_address_signs_nobody_in(db: PgPool) {
     let world = world(db);
     claimer(&world).await;

@@ -21,7 +21,6 @@ pub(crate) enum Area {
     Files,
     Uploads,
     Trash,
-    Calendars,
     AddressBooks,
 }
 
@@ -129,7 +128,6 @@ impl Route {
             "files" => Area::Files,
             "uploads" => Area::Uploads,
             "trashbin" => Area::Trash,
-            "calendars" => Area::Calendars,
             "addressbooks" => Area::AddressBooks,
             _ => return Err(DavError::not_found()),
         };
@@ -265,17 +263,13 @@ mod tests {
     }
 
     #[test]
-    fn calendar_and_address_book_paths_follow_nextcloud() {
-        let calendar = parse("/remote.php/dav/calendars/bob/personal/event.ics");
-        assert_eq!(calendar.area, Area::Calendars);
-        assert_eq!(calendar.segments, ["personal", "event.ics"]);
-        assert_eq!(calendar.base, "/remote.php/dav/calendars/bob/");
+    fn address_book_paths_follow_nextcloud() {
         let book = parse("/remote.php/dav/addressbooks/users/bob/contacts/");
         assert_eq!(book.area, Area::AddressBooks);
         assert_eq!(book.segments, ["contacts"]);
         assert_eq!(book.base, "/remote.php/dav/addressbooks/users/bob/");
         assert!(Route::parse("/remote.php/dav/addressbooks/bob/contacts").is_err());
-        assert!(Route::parse("/remote.php/dav/calendars").is_err());
+        assert!(Route::parse("/remote.php/dav/calendars/bob/").is_err());
     }
 
     #[test]

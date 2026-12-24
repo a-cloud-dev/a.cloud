@@ -3,11 +3,9 @@ use sqlx::{Postgres, Transaction};
 use super::{
     Capabilities, CapabilityError, CapabilityResult, Held, Invocation, Key, holder, number,
 };
-use crate::calendar::Prepared;
-use crate::collections::{Collection, Kind, Object, remove_in, write_in};
+use crate::collections::{Collection, Object, remove_in, validate_uri, vcard, write_in};
 use crate::files::Condition;
 use crate::secret::random_token;
-use crate::users::User;
 
 const LOCK: &str = include_str!("../../../sql/port/lock.sql");
 const BY_UID: &str = include_str!("../../../sql/collections/object_by_uid.sql");
@@ -38,19 +36,10 @@ pub struct Written {
     pub etag: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Applied {
-    pub items: Vec<Written>,
-    pub not_notified: Vec<String>,
-}
-
-pub(super) struct Writing<'a> {
+pub(super) struct Writing {
     pub(super) tx: Transaction<'static, Postgres>,
     pub(super) all: Vec<Held>,
-    owners: &'a [User],
-    pub(super) applied: Applied,
-    scheduled: Vec<Prepared>,
-    invites: bool,
+    pub(super) written: Vec<Written>,
 }
 
 impl Operation {
@@ -73,37 +62,31 @@ fn changed() -> CapabilityError {
     CapabilityError::Conflict("changed".into())
 }
 
-fn file_name(uid: &str, kind: Kind) -> String {
+fn file_name(uid: &str) -> String {
     let base: String = uid
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
         .take(100)
         .collect();
-    let extension = match kind {
-        Kind::Calendar => "ics",
-        Kind::AddressBook => "vcf",
-    };
-    format!("{base}-{}.{extension}", random_token(6).to_lowercase())
+    format!("{base}-{}.vcf", random_token(6).to_lowercase())
 }
 
-pub(super) fn uri_for(uid: &str, kind: Kind) -> String {
-    let extension = match kind {
-        Kind::Calendar => "ics",
-        Kind::AddressBook => "vcf",
-    };
-    let wanted = format!("{uid}.{extension}");
-    if crate::collections::validate_uri(&wanted).is_ok() {
+pub(super) fn uri_for(uid: &str) -> String {
+    let wanted = format!("{uid}.vcf");
+    if validate_uri(&wanted).is_ok() {
         wanted
     } else {
-        file_name(uid, kind)
+        file_name(uid)
     }
 }
 
-pub(super) fn uid_of(data: &str, kind: Kind) -> CapabilityResult<String> {
-    Ok(match kind {
-        Kind::Calendar => crate::collections::ical::extract(data)?.uid,
-        Kind::AddressBook => crate::collections::vcard::extract(data)?.uid,
-    })
+pub(super) fn require_uid(data: &str, uid: &str) -> CapabilityResult<()> {
+    if vcard::extract(data)?.uid == uid {
+        return Ok(());
+    }
+    Err(CapabilityError::Invalid(
+        "the UID differs from the key".into(),
+    ))
 }
 
 async fn existing(
@@ -116,12 +99,10 @@ async fn existing(
         .bind(uid)
         .fetch_optional(&mut **tx)
         .await?;
-    match found {
-        Some(object) if held.shape(object.clone())?.is_none_or(|seen| seen.masked) => {
-            Err(CapabilityError::Denied)
-        }
-        other => Ok(other),
+    if found.is_some() && !held.sees_details() {
+        return Err(CapabilityError::Denied);
     }
+    Ok(found)
 }
 
 async fn current(
@@ -143,7 +124,6 @@ async fn free_name(
     collection: &Collection,
     wanted: String,
     uid: &str,
-    kind: Kind,
 ) -> CapabilityResult<String> {
     let taken: Option<Object> = sqlx::query_as(NAMED)
         .bind(collection.id)
@@ -151,7 +131,7 @@ async fn free_name(
         .fetch_optional(&mut **tx)
         .await?;
     Ok(match taken {
-        Some(_) => file_name(uid, kind),
+        Some(_) => file_name(uid),
         None => wanted,
     })
 }
@@ -173,222 +153,96 @@ impl Capabilities {
         }
     }
 
-    async fn owners(&self, all: &[Held]) -> CapabilityResult<Vec<User>> {
-        let mut owners: Vec<User> = Vec::new();
-        for held in all {
-            let id = held.collection.owner_id;
-            if owners.iter().all(|owner| owner.id != id) {
-                owners.push(self.dav.calendars.user_by_id(id).await?);
-            }
-        }
-        Ok(owners)
-    }
-
     pub async fn apply_operations(
         &self,
         invocation: &Invocation,
         operations: &[Operation],
-    ) -> CapabilityResult<Applied> {
-        self.write(invocation, operations, true).await
-    }
-
-    pub async fn apply_quietly(
-        &self,
-        invocation: &Invocation,
-        operations: &[Operation],
-    ) -> CapabilityResult<Applied> {
-        self.write(invocation, operations, false).await
-    }
-
-    async fn write(
-        &self,
-        invocation: &Invocation,
-        operations: &[Operation],
-        invites: bool,
-    ) -> CapabilityResult<Applied> {
+    ) -> CapabilityResult<Vec<Written>> {
         let actor = self.require_user(invocation).await?;
         if operations.len() > MAX_OPERATIONS {
             return Err(CapabilityError::Limit("at most 200 operations".into()));
         }
         let all = self.writable(actor, operations).await?;
-        let owners = self.owners(&all).await?;
         let ids: Vec<i64> = all.iter().map(|held| held.collection.id).collect();
         let mut tx = self.db.begin().await?;
         sqlx::query(LOCK).bind(&ids).execute(&mut *tx).await?;
         let mut writing = Writing {
             tx,
             all,
-            owners: &owners,
-            applied: Applied::default(),
-            scheduled: Vec::new(),
-            invites,
+            written: Vec::new(),
         };
-        if !self.add_together(&mut writing, operations).await? {
+        if !writing.add_together(operations).await? {
             for operation in operations {
-                self.operate(&mut writing, operation).await?;
+                writing.operate(operation).await?;
             }
         }
         writing.tx.commit().await?;
-        for prepared in &writing.scheduled {
-            self.dav.calendars.deliver(prepared).await;
-        }
-        Ok(writing.applied)
+        Ok(writing.written)
     }
+}
 
-    async fn operate(
-        &self,
-        writing: &mut Writing<'_>,
-        operation: &Operation,
-    ) -> CapabilityResult<()> {
+impl Writing {
+    async fn operate(&mut self, operation: &Operation) -> CapabilityResult<()> {
         match operation {
-            Operation::Put { key, data, etag } => {
-                self.put_one(writing, key, data, etag.as_deref()).await
+            Operation::Put { key, data, etag } => self.put(key, data, etag.as_deref()).await,
+            Operation::Remove { key, etag } => self.remove(key, etag).await,
+            Operation::Move { key, etag, target } => self.move_into(key, etag, target).await,
+        }
+    }
+
+    async fn put(&mut self, key: &Key, data: &str, etag: Option<&str>) -> CapabilityResult<()> {
+        require_uid(data, &key.uid)?;
+        let held = holder(&self.all, number(&key.collection)?)?;
+        let uri = match etag {
+            Some(etag) => current(&mut self.tx, held, &key.uid, etag).await?.uri,
+            None if existing(&mut self.tx, held, &key.uid).await?.is_some() => {
+                return Err(changed());
             }
-            Operation::Remove { key, etag } => self.remove_one(writing, key, etag).await,
-            Operation::Move { key, etag, target } => move_one(writing, key, etag, target).await,
-        }
-    }
-
-    pub(super) async fn schedule(
-        &self,
-        writing: &mut Writing<'_>,
-        collection: i64,
-        old: Option<&str>,
-        new: Option<&str>,
-    ) -> CapabilityResult<Option<String>> {
-        let held = holder(&writing.all, collection)?;
-        if held.kind() != Kind::Calendar || !writing.invites {
-            return Ok(None);
-        }
-        let owner = writing
-            .owners
-            .iter()
-            .find(|owner| owner.id == held.collection.owner_id)
-            .ok_or(CapabilityError::NotFound)?;
-        let prepared = self.dav.calendars.prepare(owner, old, new).await?;
-        let text = prepared.text.clone();
-        writing
-            .applied
-            .not_notified
-            .extend(prepared.not_notified.clone());
-        writing.scheduled.push(prepared);
-        Ok(text)
-    }
-
-    async fn put_one(
-        &self,
-        writing: &mut Writing<'_>,
-        key: &Key,
-        data: &str,
-        etag: Option<&str>,
-    ) -> CapabilityResult<()> {
-        let id = number(&key.collection)?;
-        let held = holder(&writing.all, id)?;
-        let kind = held.kind();
-        if uid_of(data, kind)? != key.uid {
-            return Err(CapabilityError::Invalid(
-                "the UID differs from the key".into(),
-            ));
-        }
-        let old = match etag {
-            Some(etag) => Some(current(&mut writing.tx, held, &key.uid, etag).await?),
-            None => match existing(&mut writing.tx, held, &key.uid).await? {
-                Some(_) => return Err(changed()),
-                None => None,
-            },
-        };
-        let text = self
-            .schedule(
-                writing,
-                id,
-                old.as_ref().map(|old| old.data.as_str()),
-                Some(data),
-            )
-            .await?;
-        let collection = &holder(&writing.all, id)?.collection;
-        let uri = match old {
-            Some(old) => old.uri,
             None => {
-                let wanted = uri_for(&key.uid, kind);
-                free_name(&mut writing.tx, collection, wanted, &key.uid, kind).await?
+                let wanted = uri_for(&key.uid);
+                free_name(&mut self.tx, &held.collection, wanted, &key.uid).await?
             }
         };
-        let data = text.as_deref().unwrap_or(data);
-        let (_, stored) = write_in(
-            &mut writing.tx,
-            collection,
-            kind,
-            &uri,
-            data,
-            &Condition::None,
-        )
-        .await?;
-        writing.applied.items.push(Written {
+        let tx = &mut self.tx;
+        let (_, stored) = write_in(tx, &held.collection, &uri, data, &Condition::None).await?;
+        self.written.push(Written {
             key: key.clone(),
             etag: Some(stored.etag),
         });
         Ok(())
     }
 
-    async fn remove_one(
-        &self,
-        writing: &mut Writing<'_>,
-        key: &Key,
-        etag: &str,
-    ) -> CapabilityResult<()> {
-        let id = number(&key.collection)?;
-        let held = holder(&writing.all, id)?;
-        let old = current(&mut writing.tx, held, &key.uid, etag).await?;
-        self.schedule(writing, id, Some(&old.data), None).await?;
-        let collection = &holder(&writing.all, id)?.collection;
-        remove_in(&mut writing.tx, collection, &old.uri, Some(etag)).await?;
-        writing.applied.items.push(Written {
+    async fn remove(&mut self, key: &Key, etag: &str) -> CapabilityResult<()> {
+        let held = holder(&self.all, number(&key.collection)?)?;
+        let old = current(&mut self.tx, held, &key.uid, etag).await?;
+        remove_in(&mut self.tx, &held.collection, &old.uri, Some(etag)).await?;
+        self.written.push(Written {
             key: key.clone(),
             etag: None,
         });
         Ok(())
     }
-}
 
-async fn move_one(
-    writing: &mut Writing<'_>,
-    key: &Key,
-    etag: &str,
-    target: &str,
-) -> CapabilityResult<()> {
-    let source = holder(&writing.all, number(&key.collection)?)?;
-    let into = holder(&writing.all, number(target)?)?;
-    let is_alike = source.kind() == into.kind()
-        && source.collection.owner_id == into.collection.owner_id
-        && source.collection.id != into.collection.id;
-    if !is_alike {
-        return Err(CapabilityError::Invalid(
-            "move between two collections of one kind and owner".into(),
-        ));
+    async fn move_into(&mut self, key: &Key, etag: &str, target: &str) -> CapabilityResult<()> {
+        let source = holder(&self.all, number(&key.collection)?)?;
+        let into = holder(&self.all, number(target)?)?;
+        if source.collection.owner_id != into.collection.owner_id
+            || source.collection.id == into.collection.id
+        {
+            return Err(CapabilityError::Invalid(
+                "move between two collections of one owner".into(),
+            ));
+        }
+        let old = current(&mut self.tx, source, &key.uid, etag).await?;
+        let uri = free_name(&mut self.tx, &into.collection, old.uri.clone(), &key.uid).await?;
+        remove_in(&mut self.tx, &source.collection, &old.uri, Some(etag)).await?;
+        let condition = Condition::MustNotExist;
+        let tx = &mut self.tx;
+        let (_, stored) = write_in(tx, &into.collection, &uri, &old.data, &condition).await?;
+        self.written.push(Written {
+            key: into.key(key.uid.clone()),
+            etag: Some(stored.etag),
+        });
+        Ok(())
     }
-    let old = current(&mut writing.tx, source, &key.uid, etag).await?;
-    let kind = into.kind();
-    let uri = free_name(
-        &mut writing.tx,
-        &into.collection,
-        old.uri.clone(),
-        &key.uid,
-        kind,
-    )
-    .await?;
-    remove_in(&mut writing.tx, &source.collection, &old.uri, Some(etag)).await?;
-    let (_, stored) = write_in(
-        &mut writing.tx,
-        &into.collection,
-        kind,
-        &uri,
-        &old.data,
-        &Condition::MustNotExist,
-    )
-    .await?;
-    writing.applied.items.push(Written {
-        key: into.key(key.uid.clone()),
-        etag: Some(stored.etag),
-    });
-    Ok(())
 }

@@ -36,7 +36,7 @@ pub fn tables(repo: &Repo, rules: &Rules) -> Result<Tables> {
     Ok(tables)
 }
 
-pub fn growth<'a>(rules: &'a Rules, tables: &Tables, rel: &str, sql: &str) -> Option<&'a str> {
+pub fn growth(tables: &Tables, rel: &str, sql: &str) -> Option<&'static str> {
     let sql = without_comments(sql);
     let identifiers: Vec<String> = identifiers(&sql)
         .filter(|word| !tables.general.contains(word))
@@ -45,18 +45,13 @@ pub fn growth<'a>(rules: &'a Rules, tables: &Tables, rel: &str, sql: &str) -> Op
         tables
             .field
             .contains(word)
-            .then(|| rules::named_field(word).unwrap_or("calendar"))
+            .then(|| rules::named_field(word).unwrap_or("contacts"))
     };
     let field = rules::named_field(rel)
         .or_else(|| identifiers.iter().find_map(owner))
         .or_else(|| identifiers.iter().find_map(|word| rules::named_field(word)))?;
     let only_removes = statements(&sql).all(|statement| removes_or_hands_over(&statement));
-    (!only_removes).then(|| {
-        rules
-            .fields
-            .get_key_value(field)
-            .map_or("calendar", |(name, _)| name.as_str())
-    })
+    (!only_removes).then_some(field)
 }
 
 fn identifiers(sql: &str) -> impl Iterator<Item = String> {

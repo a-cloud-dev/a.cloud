@@ -1,7 +1,6 @@
-use super::content::{Window, cursor};
+use super::content::cursor;
 use super::read::{CollectionChanges, bad_token};
 use super::{Capabilities, CapabilityResult, Held, Invocation, MAX_PAGE_BYTES, MAX_ROWS};
-use crate::collections::Object;
 
 const CHANGES: &str = include_str!("../../../sql/port/changes.sql");
 
@@ -10,10 +9,7 @@ struct ChangeRow {
     changed_uid: String,
     seq: i64,
     etag: Option<String>,
-    component: Option<String>,
     data: Option<String>,
-    class: Option<String>,
-    size: i64,
     found: i64,
 }
 
@@ -50,22 +46,16 @@ impl Capabilities {
         seq: i64,
         limit: u32,
     ) -> CapabilityResult<CollectionChanges> {
-        let window = Window {
-            ids: vec![held.collection.id],
-            after,
-            range: None,
-            limit,
-        };
-        let (objects, next) = self.page_of(window).await?;
-        let mut changes = CollectionChanges {
+        let (objects, next) = self.page_of(held, after, limit).await?;
+        Ok(CollectionChanges {
+            changed: objects
+                .into_iter()
+                .filter_map(|object| held.shape(object))
+                .collect(),
+            removed: Vec::new(),
             token: next.map_or_else(|| seq.to_string(), |id| format!("a{id}.{seq}")),
             more: next.is_some(),
-            ..CollectionChanges::default()
-        };
-        for object in objects {
-            changes.changed.extend(held.shape(object)?);
-        }
-        Ok(changes)
+        })
     }
 
     async fn later_changes(
@@ -97,44 +87,16 @@ impl Capabilities {
             ..CollectionChanges::default()
         };
         for row in rows {
-            changed_row(held, row, &mut changes)?;
+            let shaped = row
+                .etag
+                .zip(row.data)
+                .and_then(|(etag, data)| held.stored(row.changed_uid.clone(), etag, data));
+            match shaped {
+                Some(object) => changes.changed.push(object),
+                None => changes.removed.push(row.changed_uid),
+            }
         }
         changes.changed.dedup_by(|a, b| a.key == b.key);
         Ok(changes)
     }
-}
-
-fn changed_row(
-    held: &Held,
-    row: ChangeRow,
-    changes: &mut CollectionChanges,
-) -> CapabilityResult<()> {
-    let uid = row.changed_uid;
-    let (Some(etag), Some(component), Some(data), Some(class)) =
-        (row.etag, row.component, row.data, row.class)
-    else {
-        changes.removed.push(uid);
-        return Ok(());
-    };
-    let object = Object {
-        id: 0,
-        collection_id: held.collection.id,
-        uri: String::new(),
-        uid: uid.clone(),
-        etag,
-        data,
-        size: i32::try_from(row.size).unwrap_or(i32::MAX),
-        component,
-        first_start: None,
-        last_end: None,
-        is_recurring: false,
-        class,
-        created_at: 0,
-        modified_at: 0,
-    };
-    match held.shape(object)? {
-        Some(shaped) => changes.changed.push(shaped),
-        None => changes.removed.push(uid),
-    }
-    Ok(())
 }

@@ -13,8 +13,7 @@ use crate::{
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, mail, notifications, reading, scheduling, search, secrets, servers, sql, unavailable,
-    webhooks, work,
+    live, mail, notifications, reading, search, secrets, servers, sql, unavailable, webhooks, work,
 };
 
 struct Ready {
@@ -74,7 +73,6 @@ async fn shared(
         "config" => access::config(capabilities, invocation, function, args).await,
         "directory" => directory::call(capabilities, invocation, function, args).await,
         "collections" => collections::call(capabilities, invocation, function, args).await,
-        "scheduling" => scheduling::call(capabilities, invocation, function, args).await,
         "servers" => servers::call(capabilities, invocation, function, args).await,
         "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
         _ => Err(malformed()),
@@ -144,10 +142,8 @@ impl PlatformSession for Session {
                 secrets::sign(capabilities, invocation, args).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
-            name @ ("identity" | "config" | "directory" | "collections" | "scheduling"
-            | "servers" | "webhooks") => {
-                shared(name, capabilities, invocation, (function, args)).await
-            }
+            name @ ("identity" | "config" | "directory" | "collections" | "servers"
+            | "webhooks") => shared(name, capabilities, invocation, (function, args)).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
             name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
                 let call = self.blobs.of_call();

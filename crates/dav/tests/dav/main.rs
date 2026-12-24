@@ -3,12 +3,11 @@ mod auth;
 #[cfg(test)]
 mod body_limits;
 #[cfg(test)]
-mod caldav;
+mod carddav;
 #[cfg(test)]
+mod carddav_reports;
 #[cfg(test)]
-mod caldav_reports;
-mod caldav_scheduling;
-mod caldav_sharing;
+mod carddav_sharing;
 #[cfg(test)]
 mod checksum_trust;
 #[cfg(test)]

@@ -1,22 +1,15 @@
 use sqlx::PgPool;
 
-use super::prepared::prepare;
-use super::{Collection, Collections, Kind, MAX_OBJECTS, MAX_QUERY_ROWS, validate_uri};
+use super::writing::{remove_in, write_in};
+use super::{Collection, Collections, MAX_QUERY_ROWS};
 use crate::files::Condition;
-use crate::secret::{fresh_etag, unix_now};
+use crate::secret::unix_now;
 use crate::{Error, Result};
 
 const HEADS: &str = include_str!("../../sql/collections/heads.sql");
 const OBJECT: &str = include_str!("../../sql/collections/object.sql");
-const OBJECT_BY_UID: &str = include_str!("../../sql/collections/object_by_uid.sql");
-const BY_UID: &str = include_str!("../../sql/collections/by_uid.sql");
-const UPSERT: &str = include_str!("../../sql/collections/upsert.sql");
-const REMOVE: &str = include_str!("../../sql/collections/delete_object.sql");
-const OBJECT_COUNT: &str = include_str!("../../sql/collections/object_count.sql");
 const MULTIGET: &str = include_str!("../../sql/collections/multiget.sql");
-const RANGE: &str = include_str!("../../sql/collections/range.sql");
 const SEARCH: &str = include_str!("../../sql/collections/search.sql");
-const TEXT_SEARCH: &str = include_str!("../../sql/collections/text_search.sql");
 const CHANGES: &str = include_str!("../../sql/collections/changes.sql");
 const BUMP: &str = include_str!("../../sql/collections/bump.sql");
 const LOG: &str = include_str!("../../sql/collections/log_change.sql");
@@ -27,8 +20,6 @@ pub struct Head {
     pub uri: String,
     pub etag: String,
     pub size: i32,
-    pub component: String,
-    pub class: String,
     pub modified_at: i64,
 }
 
@@ -41,11 +32,6 @@ pub struct Object {
     pub etag: String,
     pub data: String,
     pub size: i32,
-    pub component: String,
-    pub first_start: Option<i64>,
-    pub last_end: Option<i64>,
-    pub is_recurring: bool,
-    pub class: String,
     pub created_at: i64,
     pub modified_at: i64,
 }
@@ -69,24 +55,14 @@ pub struct Changes {
     pub changed: Vec<Change>,
 }
 
-fn check_condition(condition: &Condition, existing: Option<&Object>) -> Result<()> {
-    match (condition, existing) {
-        (Condition::None, _) | (Condition::MustNotExist, None) => Ok(()),
-        (Condition::EtagIs(etag), Some(object)) if &object.etag == etag => Ok(()),
-        _ => Err(Error::Changed),
-    }
-}
-
 async fn locked(
     db: &PgPool,
     user_id: i64,
-    kind: Kind,
     uri: &str,
 ) -> Result<(sqlx::Transaction<'static, sqlx::Postgres>, Collection)> {
     let mut tx = db.begin().await?;
     let found: Option<Collection> = sqlx::query_as(LOCK)
         .bind(user_id)
-        .bind(kind.as_str())
         .bind(uri)
         .fetch_optional(&mut *tx)
         .await?;
@@ -117,22 +93,16 @@ pub(super) async fn record(
 }
 
 impl Collections {
-    pub async fn heads(&self, user_id: i64, kind: Kind, uri: &str) -> Result<Vec<Head>> {
-        let collection = self.find(user_id, kind, uri).await?;
+    pub async fn heads(&self, user_id: i64, uri: &str) -> Result<Vec<Head>> {
+        let collection = self.find(user_id, uri).await?;
         Ok(sqlx::query_as(HEADS)
             .bind(collection.id)
             .fetch_all(self.pool())
             .await?)
     }
 
-    pub async fn object(
-        &self,
-        user_id: i64,
-        kind: Kind,
-        uri: &str,
-        object_uri: &str,
-    ) -> Result<Object> {
-        let collection = self.find(user_id, kind, uri).await?;
+    pub async fn object(&self, user_id: i64, uri: &str, object_uri: &str) -> Result<Object> {
+        let collection = self.find(user_id, uri).await?;
         let found: Option<Object> = sqlx::query_as(OBJECT)
             .bind(collection.id)
             .bind(object_uri)
@@ -141,78 +111,18 @@ impl Collections {
         found.ok_or(Error::NotFound)
     }
 
-    pub async fn object_by_uid(
-        &self,
-        user_id: i64,
-        kind: Kind,
-        uri: &str,
-        uid: &str,
-    ) -> Result<Object> {
-        let collection = self.find(user_id, kind, uri).await?;
-        let found: Option<Object> = sqlx::query_as(OBJECT_BY_UID)
-            .bind(collection.id)
-            .bind(uid)
-            .fetch_optional(self.pool())
-            .await?;
-        found.ok_or(Error::NotFound)
-    }
-
     pub async fn put(
         &self,
         user_id: i64,
-        kind: Kind,
         uri: &str,
         object_uri: &str,
         data: &str,
         condition: Condition,
     ) -> Result<Stored> {
-        validate_uri(object_uri)?;
-        let prepared = prepare(kind, data)?;
-        self.ensure_if_default(user_id, kind, uri).await?;
-        let (mut tx, collection) = locked(self.pool(), user_id, kind, uri).await?;
-        let existing: Option<Object> = sqlx::query_as(OBJECT)
-            .bind(collection.id)
-            .bind(object_uri)
-            .fetch_optional(&mut *tx)
-            .await?;
-        check_condition(&condition, existing.as_ref())?;
-        let clash: Option<String> = sqlx::query_scalar(BY_UID)
-            .bind(collection.id)
-            .bind(&prepared.uid)
-            .bind(object_uri)
-            .fetch_optional(&mut *tx)
-            .await?;
-        if clash.is_some() {
-            return Err(Error::AlreadyExists(prepared.uid));
-        }
-        if existing.is_none() {
-            let count: i64 = sqlx::query_scalar(OBJECT_COUNT)
-                .bind(collection.id)
-                .fetch_one(&mut *tx)
-                .await?;
-            if count >= MAX_OBJECTS {
-                return Err(Error::QuotaExceeded);
-            }
-        }
-        let object: Object = sqlx::query_as(UPSERT)
-            .bind(collection.id)
-            .bind(object_uri)
-            .bind(&prepared.uid)
-            .bind(fresh_etag())
-            .bind(data)
-            .bind(i32::try_from(data.len()).unwrap_or(i32::MAX))
-            .bind(&prepared.component)
-            .bind(prepared.first_start)
-            .bind(prepared.last_end)
-            .bind(prepared.is_recurring)
-            .bind(&prepared.search_text)
-            .bind(unix_now())
-            .bind(&prepared.class)
-            .bind(&prepared.title)
-            .bind(&prepared.categories)
-            .fetch_one(&mut *tx)
-            .await?;
-        record(&mut tx, collection.id, object_uri, &prepared.uid, false).await?;
+        self.ensure_if_default(user_id, uri).await?;
+        let (mut tx, collection) = locked(self.pool(), user_id, uri).await?;
+        let (existing, object) =
+            write_in(&mut tx, &collection, object_uri, data, &condition).await?;
         tx.commit().await?;
         Ok(Stored {
             object,
@@ -223,28 +133,13 @@ impl Collections {
     pub async fn remove(
         &self,
         user_id: i64,
-        kind: Kind,
         uri: &str,
         object_uri: &str,
         if_match: Option<&str>,
     ) -> Result<()> {
-        self.ensure_if_default(user_id, kind, uri).await?;
-        let (mut tx, collection) = locked(self.pool(), user_id, kind, uri).await?;
-        let existing: Option<Object> = sqlx::query_as(OBJECT)
-            .bind(collection.id)
-            .bind(object_uri)
-            .fetch_optional(&mut *tx)
-            .await?;
-        let existing = existing.ok_or(Error::NotFound)?;
-        if if_match.is_some_and(|etag| etag != existing.etag) {
-            return Err(Error::Changed);
-        }
-        sqlx::query(REMOVE)
-            .bind(collection.id)
-            .bind(object_uri)
-            .execute(&mut *tx)
-            .await?;
-        record(&mut tx, collection.id, object_uri, &existing.uid, true).await?;
+        self.ensure_if_default(user_id, uri).await?;
+        let (mut tx, collection) = locked(self.pool(), user_id, uri).await?;
+        remove_in(&mut tx, &collection, object_uri, if_match).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -252,11 +147,10 @@ impl Collections {
     pub async fn multiget(
         &self,
         user_id: i64,
-        kind: Kind,
         uri: &str,
         object_uris: &[String],
     ) -> Result<Vec<Object>> {
-        let collection = self.find(user_id, kind, uri).await?;
+        let collection = self.find(user_id, uri).await?;
         Ok(sqlx::query_as(MULTIGET)
             .bind(collection.id)
             .bind(object_uris)
@@ -264,50 +158,8 @@ impl Collections {
             .await?)
     }
 
-    pub async fn in_range(
-        &self,
-        user_id: i64,
-        uri: &str,
-        component: Option<&str>,
-        range: Option<(i64, i64)>,
-    ) -> Result<Vec<Object>> {
-        let collection = self.find(user_id, Kind::Calendar, uri).await?;
-        Ok(sqlx::query_as(RANGE)
-            .bind(collection.id)
-            .bind(component)
-            .bind(range.map(|(start, _)| start))
-            .bind(range.map(|(_, end)| end))
-            .bind(MAX_QUERY_ROWS)
-            .fetch_all(self.pool())
-            .await?)
-    }
-
-    pub async fn text_search(
-        &self,
-        user_id: i64,
-        kind: Kind,
-        uri: &str,
-        component: &str,
-        term: &str,
-    ) -> Result<Vec<Object>> {
-        let collection = self.find(user_id, kind, uri).await?;
-        Ok(sqlx::query_as(TEXT_SEARCH)
-            .bind(collection.id)
-            .bind(component)
-            .bind(term.to_lowercase())
-            .bind(MAX_QUERY_ROWS)
-            .fetch_all(self.pool())
-            .await?)
-    }
-
-    pub async fn search(
-        &self,
-        user_id: i64,
-        kind: Kind,
-        uri: &str,
-        term: Option<&str>,
-    ) -> Result<Vec<Object>> {
-        let collection = self.find(user_id, kind, uri).await?;
+    pub async fn search(&self, user_id: i64, uri: &str, term: Option<&str>) -> Result<Vec<Object>> {
+        let collection = self.find(user_id, uri).await?;
         Ok(sqlx::query_as(SEARCH)
             .bind(collection.id)
             .bind(term.map(str::to_lowercase))
@@ -316,20 +168,14 @@ impl Collections {
             .await?)
     }
 
-    pub async fn changes_since(
-        &self,
-        user_id: i64,
-        kind: Kind,
-        uri: &str,
-        since: i64,
-    ) -> Result<Changes> {
-        let collection = self.find(user_id, kind, uri).await?;
+    pub async fn changes_since(&self, user_id: i64, uri: &str, since: i64) -> Result<Changes> {
+        let collection = self.find(user_id, uri).await?;
         let is_pruned = since != 0 && since < collection.changes_floor;
         if since < 0 || since > collection.sync_seq || is_pruned {
             return Err(Error::invalid("sync-token", "unknown sync token"));
         }
         let changed: Vec<Change> = if since == 0 {
-            self.heads(user_id, kind, uri)
+            self.heads(user_id, uri)
                 .await?
                 .into_iter()
                 .map(|head| Change {
