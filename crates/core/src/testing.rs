@@ -4,6 +4,7 @@ pub mod plugin_store;
 pub mod plugin_work;
 pub mod rights;
 pub mod settings;
+pub mod stalling;
 
 use sqlx::{Connection, PgConnection};
 
@@ -169,6 +170,18 @@ pub async fn reserve_room_key(
         .execute(db)
         .await?;
     Ok(())
+}
+
+pub async fn waiting_in_a_transaction(url: &str) -> Result<i64> {
+    let mut connection = PgConnection::connect(url).await?;
+    let count = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND state LIKE 'idle in transaction%'",
+    )
+    .fetch_one(&mut connection)
+    .await?;
+    connection.close().await?;
+    Ok(count)
 }
 
 pub async fn hold_table(url: &str, table: &'static str) -> Result<PgConnection> {

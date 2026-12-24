@@ -30,6 +30,7 @@ pub mod notifications;
 mod passwords;
 mod pipeline;
 pub mod plugins;
+mod pools;
 pub mod transfers;
 pub use pipeline::{BlobStream, Tap};
 pub mod profile;
@@ -231,7 +232,7 @@ impl Cloud {
 }
 
 fn pool(max_connections: u32) -> PgPoolOptions {
-    PgPoolOptions::new()
+    pools::options()
         .max_connections(max_connections)
         .acquire_timeout(ACQUIRE_TIMEOUT)
         .idle_timeout(IDLE)

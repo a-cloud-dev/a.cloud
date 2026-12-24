@@ -1,5 +1,5 @@
 use sqlx::PgPool;
-use sqlx::postgres::{PgListener, PgNotification, PgPoolOptions};
+use sqlx::postgres::{PgListener, PgNotification};
 
 use super::CONNECT_TIMEOUT;
 use crate::error::Result;
@@ -11,7 +11,7 @@ pub(crate) struct NodeListener {
 
 impl NodeListener {
     pub(crate) async fn connect(queries: &PgPool, channels: &[&str]) -> Result<Self> {
-        let own = PgPoolOptions::new()
+        let own = crate::pools::options()
             .max_connections(1)
             .acquire_timeout(CONNECT_TIMEOUT)
             .connect_lazy_with(queries.connect_options().as_ref().clone());
