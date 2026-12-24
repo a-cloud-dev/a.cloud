@@ -57,12 +57,19 @@ de = "{title} gehört dir"
 
 const LISTENER: &str = include_str!("fixtures/sdk-c01af24/listener.toml");
 const PUBLISHER: &str = include_str!("fixtures/sdk-c01af24/publisher.toml");
+const HERALD: &str = include_str!("fixtures/sdk-herald/manifest.toml");
+const COUNT_NEWS: &[u8] = include_bytes!("fixtures/sdk-herald/count_news.json");
 const EVENT_LIST: &[u8] = include_bytes!("fixtures/sdk-c01af24/events.toml");
 
-fn admit(manifest: &str) -> Result<Result<ComponentAdmission, PluginError>, Box<dyn Error>> {
+type Admitted = Result<Result<ComponentAdmission, PluginError>, Box<dyn Error>>;
+
+fn admit(manifest: &str) -> Admitted {
+    admit_with(manifest, ("events.toml", EVENT_LIST))
+}
+
+fn admit_with(manifest: &str, file: (&str, &[u8])) -> Admitted {
     let component = wat::parse_str("(component)")?;
-    let files: [(&str, &[u8]); 2] = [("component.wasm", &component), ("events.toml", EVENT_LIST)];
-    let bytes = build_acpkg(manifest, &files)?;
+    let bytes = build_acpkg(manifest, &[("component.wasm", &component), file])?;
     let signer = SigningKey::from_bytes(&[3; 32]);
     let key = hex::encode(signer.verifying_key().to_bytes());
     let signature = hex::encode(signer.sign(&bytes).to_bytes());
@@ -255,5 +262,29 @@ fn what_the_sdk_builds_is_admitted() -> Result<(), Box<dyn Error>> {
     assert_eq!(event.text["en"], "A work item was created or changed.");
     assert_eq!(listener.manifest().peers.listens, ["projects"]);
     assert_eq!(listener.manifest().subscriptions.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn every_text_the_sdk_packs_is_admitted_in_every_language() -> Result<(), Box<dyn Error>> {
+    let admitted = admit_with(HERALD, ("tools/count_news.json", COUNT_NEWS))??;
+    let manifest = admitted.manifest();
+
+    let shown = [
+        (&manifest.events[0].text, "Eine Nachricht wurde erzählt."),
+        (&manifest.tools[0].about, "Zählt die Nachrichten."),
+        (&manifest.serves[0].name, "Nachrichten für Programme"),
+        (&manifest.servers["printer"].why, "Druckt die Nachrichten"),
+        (&manifest.webhooks["wire"].title, "Von Nachrichten erfahren"),
+        (&manifest.notifications["told"], "{title} wurde erzählt"),
+        (
+            &manifest.signing["pass"].why,
+            "Unterschreibt die Ausweise von Lesern",
+        ),
+    ];
+    for (texts, german) in shown {
+        assert_eq!(texts["de"], german);
+        assert!(texts.contains_key("en"));
+    }
     Ok(())
 }

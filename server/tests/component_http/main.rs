@@ -28,6 +28,7 @@ mod plugin_mail;
 mod rules;
 mod sdk;
 mod sdk_part;
+mod sdk_texts;
 mod served;
 mod store;
 mod store_drive;
