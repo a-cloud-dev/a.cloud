@@ -2,6 +2,7 @@ export const MESSAGE_CHARS = 1_000_000
 export const MESSAGES_PER_SECOND = 200
 export const VISITS_PER_WINDOW = 20
 export const VISIT_WINDOW_MS = 10_000
+export const VISITS_UNASKED = 60
 export const PING_EVERY_MS = 2000
 export const SILENCE_MS = 5000
 export const READY_MS = 10_000
