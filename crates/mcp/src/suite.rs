@@ -1,4 +1,4 @@
-use acloud_core::search::{Kind, Mode, Request};
+use acloud_core::search::{Kind, Mode, Patience, Request};
 use serde_json::json;
 
 use crate::args::Args;
@@ -25,6 +25,7 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             query: query.to_owned(),
             kinds,
             mode: Mode::Full,
+            patience: Patience::Longer,
             limit: limit.saturating_mul(2),
             offset: 0,
             after: None,

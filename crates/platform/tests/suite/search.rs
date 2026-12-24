@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{Claim, Delivery, Work};
-use acloud_core::search::{Kind, Mode, Request};
+use acloud_core::search::{Kind, Mode, Patience, Request};
 use acloud_runtime::{Budget, Identity, Val};
 use tokio_util::sync::CancellationToken;
 
@@ -25,6 +25,7 @@ pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
         user,
         query: query.to_owned(),
         mode: Mode::Full,
+        patience: Patience::Longer,
         kinds: vec![Kind::Plugin],
         limit: 20,
         offset: 0,
@@ -33,17 +34,13 @@ pub(crate) async fn found(env: &Env, user: i64, query: &str) -> Vec<String> {
         within: None,
         now: 1_800_000_000,
     };
-    let answer = loop {
-        let answer = env
-            .cloud
-            .search
-            .search_in_zone(&request, &[Kind::Plugin])
-            .await
-            .unwrap();
-        if answer.late.is_empty() {
-            break answer;
-        }
-    };
+    let answer = env
+        .cloud
+        .search
+        .search_in_zone(&request, &[Kind::Plugin])
+        .await
+        .unwrap();
+    assert!(answer.late.is_empty(), "{:?}", answer.late);
     let mut titles: Vec<String> = answer
         .groups
         .into_iter()

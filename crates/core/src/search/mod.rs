@@ -31,7 +31,7 @@ pub use embed::{DIMENSIONS, EmbedKind, Embedder, EmbeddingChange, EmbeddingSetti
 pub use extract::Extractor;
 pub use kind::Kind;
 pub(crate) use lanes::prefix_query;
-pub use model::{Answer, Facets, Group, Hit, Mode, Request, Snippet};
+pub use model::{Answer, Facets, Group, Hit, Mode, Patience, Request, Snippet};
 pub use outbox::{Backlog, Lane, Op, touch};
 pub use rerank::Reranker;
 pub use targets::Target;

@@ -72,8 +72,8 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
               </CommandGroup>
             ))}
           </CommandList>
-          {footer}
         </Command>
+        {footer}
       </DialogContent>
     </Dialog>
   )

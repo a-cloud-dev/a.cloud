@@ -27,21 +27,13 @@ async fn search_file(app: &Application, user: i64, name: &str) {
         .expect("file");
 }
 
-const ATTEMPTS_ON_A_BUSY_MACHINE: usize = 20;
-
 async fn complete_answer(app: &Application, session: &TestResponse, query: &str) -> Value {
-    let mut found = Value::Null;
-    for _ in 0..ATTEMPTS_ON_A_BUSY_MACHINE {
-        let answer = app
-            .get(format!("/search?q={query}"))
-            .with_cookies_from(session)
-            .await;
-        answer.assert_ok();
-        found = answer.json();
-        if found["late"] == json!([]) {
-            break;
-        }
-    }
+    let answer = app
+        .get(format!("/search?q={query}&longer=true"))
+        .with_cookies_from(session)
+        .await;
+    answer.assert_ok();
+    let found = answer.json();
     assert_eq!(found["late"], json!([]));
     found
 }
@@ -94,7 +86,7 @@ async fn setup_planning(app: &Application) -> (TestResponse, TestResponse) {
 async fn the_full_search_returns_groups_snippets_facets_and_chips(app: Application) {
     let (alice, _bob) = setup_planning(&app).await;
     let full = app
-        .get("/search/full?q=planung%20typ:datei")
+        .get("/search/full?q=planung%20typ:datei&longer=true")
         .with_cookies_from(&alice)
         .await;
     full.assert_ok();
@@ -106,7 +98,7 @@ async fn the_full_search_returns_groups_snippets_facets_and_chips(app: Applicati
     assert!(found["tookMs"].is_u64());
     assert_eq!(found["semantic"], false);
     let content = app
-        .get("/search/full?q=x")
+        .get("/search/full?q=x&longer=true")
         .with_cookies_from(&alice)
         .await
         .json();
@@ -127,14 +119,14 @@ async fn instant_search_is_titles_only_and_strangers_and_guests_get_nothing(app:
     assert_eq!(theirs["facets"]["kinds"], json!([]));
     assert!(!theirs.to_string().contains("Planung 2026"));
     let instant = app
-        .get("/search?q=planu&mode=instant")
+        .get("/search?q=planu&mode=instant&longer=true")
         .with_cookies_from(&alice)
         .await
         .json();
     assert_eq!(instant["groups"][0]["hits"][0]["title"], "Planung 2026.txt");
     assert_eq!(instant["files"], json!([]));
     let quick = app
-        .get("/search/instant?q=planu")
+        .get("/search/instant?q=planu&longer=true")
         .with_cookies_from(&alice)
         .await
         .json();
@@ -146,7 +138,7 @@ async fn instant_search_is_titles_only_and_strangers_and_guests_get_nothing(app:
         "{open}"
     );
     let nothing = app
-        .get("/search/instant?q=planu")
+        .get("/search/instant?q=planu&longer=true")
         .with_cookies_from(&bob)
         .await
         .json();

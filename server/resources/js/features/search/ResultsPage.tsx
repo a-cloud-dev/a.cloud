@@ -7,9 +7,10 @@ import { Page } from '@/ui/Page'
 import { moveFocus, useKeyMap } from '@/ui/hooks/useHotkeys'
 import { Facets } from './Facets'
 import { HitRow } from './HitRow'
+import { Incomplete } from './Incomplete'
 import { NoHits } from './NoHits'
 import { QueryField } from './QueryField'
-import { cursorOf, fromOf, kindsOf, resultsHref } from './route'
+import { cursorOf, fromOf, isLonger, kindsOf, resultsHref } from './route'
 
 export function ResultsPage({ query, answer }: { query: string; answer: SearchAnswer }) {
   const t = useT()
@@ -17,6 +18,7 @@ export function ResultsPage({ query, answer }: { query: string; answer: SearchAn
   const kinds = kindsOf(url)
   const cursor = cursorOf(url)
   const from = fromOf(url)
+  const longer = isLonger(url)
   useKeyMap({ j: () => moveFocus('[data-hit]', 1), k: () => moveFocus('[data-hit]', -1) })
   const hits = answer.groups.flatMap((group) => group.hits)
   const total = answer.groups.reduce((sum, group) => sum + group.total, 0)
@@ -41,8 +43,9 @@ export function ResultsPage({ query, answer }: { query: string; answer: SearchAn
           <Facets facets={answer.facets} kinds={kinds} query={query} from={from} />
         </div>
         <section aria-label={t('search.page.results')} className="min-w-0 flex-1">
+          <Incomplete answer={answer} state={longer ? 'long' : 'short'} longer={{ href: resultsHref(query, { kinds, from, cursor, longer: true }) }} />
           {hits.length === 0 ? (
-            <NoHits query={query} kinds={kinds} from={from} />
+            <NoHits query={query} isIncomplete={answer.late.length > 0} kinds={kinds} from={from} />
           ) : (
             <ul
               className="divide-y divide-border border-y border-border"
@@ -59,12 +62,12 @@ export function ResultsPage({ query, answer }: { query: string; answer: SearchAn
           )}
           <div className="mt-3 flex items-center gap-2">
             {cursor !== null ? (
-              <Button variant="outlined" compact href={resultsHref(query, { kinds, from })}>
+              <Button variant="outlined" compact href={resultsHref(query, { kinds, from, longer })}>
                 {t('search.page.first')}
               </Button>
             ) : null}
             {answer.nextCursor !== null ? (
-              <Button variant="outlined" compact href={resultsHref(query, { kinds, from, cursor: answer.nextCursor })}>
+              <Button variant="outlined" compact href={resultsHref(query, { kinds, from, cursor: answer.nextCursor, longer })}>
                 {t('common.next')}
               </Button>
             ) : null}

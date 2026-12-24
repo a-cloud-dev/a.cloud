@@ -1,8 +1,12 @@
+use std::time::Duration;
+
 use serde::Serialize;
 
 use super::Kind;
 use super::operators::Chip;
 use super::targets::Target;
+
+const LONGER_BUDGET: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -10,11 +14,28 @@ pub enum Mode {
     Full,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Patience {
+    Usual,
+    Longer,
+}
+
+impl Patience {
+    #[must_use]
+    pub const fn or_longer(self, usual: Duration) -> Duration {
+        match self {
+            Self::Usual => usual,
+            Self::Longer => LONGER_BUDGET,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Request {
     pub user: i64,
     pub query: String,
     pub mode: Mode,
+    pub patience: Patience,
     pub kinds: Vec<Kind>,
     pub limit: usize,
     pub offset: usize,

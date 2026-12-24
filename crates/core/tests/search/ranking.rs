@@ -1,4 +1,6 @@
-use acloud_core::search::Mode;
+use std::time::Duration;
+
+use acloud_core::search::{Kind, Mode, Patience};
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -90,6 +92,34 @@ async fn instant_mode_finds_prefixes_substrings_and_typos_from_titles(db: PgPool
         titles(&instant(&w, alice, "Reisekotsen").await),
         ["Reisekosten"]
     );
+}
+
+#[sqlx::test]
+async fn a_slow_search_says_it_is_incomplete_and_a_longer_one_finds_the_rest(db: PgPool) {
+    let w = world(db);
+    let alice = user(&w, "alice").await;
+    page(&w, alice, "Budget", "figures").await;
+    index(&w).await;
+    let mut busy = w.db.begin().await.unwrap();
+    sqlx::query("LOCK TABLE search_doc IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *busy)
+        .await
+        .unwrap();
+    let mut usual = request(alice, "budget", Mode::Full);
+    usual.patience = Patience::Usual;
+
+    let hurried = w.cloud.search.search(&usual).await.unwrap();
+    let release = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        busy.commit().await
+    });
+    let patient = find(&w, alice, "budget").await;
+
+    release.await.unwrap().unwrap();
+    assert!(hits(&hurried).is_empty());
+    assert!(hurried.late.contains(&Kind::File));
+    assert_eq!(titles(&patient), ["Budget"]);
+    assert!(patient.late.is_empty());
 }
 
 #[sqlx::test]
