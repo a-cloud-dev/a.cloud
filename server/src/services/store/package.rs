@@ -5,7 +5,7 @@ use acloud_plugins::package::verify_component_package;
 use acloud_plugins::{PluginError, PluginManifest, RegistryClient, RegistryPackageEntry};
 use bytes::Bytes;
 
-use super::page::stored_page;
+use super::page::{StoredPage, stored_page};
 use crate::services::component_packages::{StagingError, interfaces, migrations};
 
 pub(crate) type Interfaces = Result<(Vec<ComponentImport>, Vec<String>), String>;
@@ -46,40 +46,66 @@ pub(crate) async fn fetch(
     Ok(package)
 }
 
+struct Opened {
+    manifest: PluginManifest,
+    code: Bytes,
+    digest: String,
+    migrations: Vec<Migration>,
+    artwork: Vec<(Artwork, Bytes)>,
+    page: Option<StoredPage>,
+}
+
+fn opened(
+    bytes: &[u8],
+    entry: &RegistryPackageEntry,
+    authority: &str,
+) -> Result<Opened, StagingError> {
+    let admitted =
+        verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
+    let manifest = admitted.manifest().clone();
+    let artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
+    require_listing(entry, &manifest, &artwork)?;
+    Ok(Opened {
+        code: Bytes::copy_from_slice(admitted.component()),
+        digest: admitted.sha256().to_owned(),
+        migrations: migrations(&manifest, &admitted)?,
+        artwork,
+        page: admitted
+            .page()
+            .map(|page| stored_page(page, admitted.files()))
+            .transpose()?,
+        manifest,
+    })
+}
+
 pub(crate) async fn admit(
     bytes: Vec<u8>,
     entry: &RegistryPackageEntry,
     authority: String,
 ) -> Result<Package, StagingError> {
-    let admitted =
-        verify_component_package(&bytes, &entry.sha256, &authority, &entry.signature_ed25519)?;
-    let manifest = admitted.manifest().clone();
-    let artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
-    require_listing(entry, &manifest, &artwork)?;
-    let migrations = migrations(&manifest, &admitted)?;
-    let interfaces = interfaces(admitted.component(), &manifest)
+    let (listed, key) = (entry.clone(), authority.clone());
+    let opened = tokio::task::spawn_blocking(move || opened(&bytes, &listed, &key))
+        .await
+        .map_err(|_| StagingError::Refused("package inspection stopped".to_owned()))??;
+    let interfaces = interfaces(&opened.code, &opened.manifest)
         .await
         .map_err(|error| error.to_string());
-    let (page, page_files) = match admitted
-        .page()
-        .map(|page| stored_page(page, admitted.files()))
-        .transpose()?
-    {
-        Some(stored) => (Some(stored.page), stored.files),
-        None => (None, Vec::new()),
-    };
+    let (page, page_files) = opened
+        .page
+        .map(|stored| (stored.page, stored.files))
+        .unzip();
     Ok(Package {
         component: Component {
-            code: Bytes::copy_from_slice(admitted.component()),
-            digest: admitted.sha256().to_owned(),
+            code: opened.code,
+            digest: opened.digest,
             authority,
             interfaces,
-            migrations,
-            artwork,
+            migrations: opened.migrations,
+            artwork: opened.artwork,
             page,
-            page_files,
+            page_files: page_files.unwrap_or_default(),
         },
-        manifest,
+        manifest: opened.manifest,
     })
 }
 
@@ -114,4 +140,33 @@ fn require_listing(
 
 fn differs(reason: &str) -> StagingError {
     PluginError::InvalidPackage(reason.to_owned()).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::{Future, poll_fn};
+    use std::task::Poll;
+
+    use super::*;
+
+    const LARGE: usize = 16 * 1024 * 1024;
+
+    #[tokio::test]
+    async fn a_large_package_is_checked_beside_the_requests() {
+        let entry: RegistryPackageEntry = serde_json::from_value(serde_json::json!({
+            "id": "notes",
+            "name": "Notes",
+            "version": "1.0.0",
+            "downloadUrl": "",
+            "sha256": "",
+            "signatureEd25519": "",
+        }))
+        .expect("an entry");
+        let mut admitting = std::pin::pin!(admit(vec![0; LARGE], &entry, String::new()));
+
+        let first = poll_fn(|context| Poll::Ready(admitting.as_mut().poll(context))).await;
+
+        assert!(first.is_pending());
+        assert!(admitting.await.is_err());
+    }
 }
