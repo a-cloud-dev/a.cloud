@@ -112,10 +112,13 @@ async fn an_app_reaches_only_the_port_the_name_and_the_servers_it_was_allowed() 
         format!("connect delivery {HOST} {}", port ^ 1),
         format!("connect relay {HOST} {port}"),
         format!("connect delivery far.test {port}"),
-        format!("connect delivery inside.test {port}"),
     ] {
         let answer = client.ask(&asked).await;
         assert_eq!(answer, "not opened Failure::Denied", "{asked}");
+    }
+    for asked in ["inside.test", "nothing.far.test"] {
+        let asked = format!("connect delivery {asked} {port}");
+        assert_eq!(client.ask(&asked).await, "not opened Failure::Missing");
     }
 
     assert!(far.is_left_alone().await);
@@ -151,6 +154,49 @@ async fn a_withdrawn_right_ends_what_is_open_on_every_node_and_opens_nothing_mor
         assert_eq!(client.ask(&asked).await, "not opened Failure::Denied");
     }
     assert!(far.is_left_alone().await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_network_the_administrator_refuses_is_cut_off_and_stays_so() {
+    let far = Far::open().await;
+    let site = Site::reaching(connects(far.port(), "\"any\"")).await;
+    let asked = format!("connect delivery {HOST} {}", far.port());
+    let mut client = site.connect(FIRST).await;
+    client.say(&asked).await;
+    let visitor = far.visitor().await;
+    assert_eq!(client.hear().await.as_deref(), Some("opened 127.0.0.1"));
+
+    let refused = json!({"refused": ["127.0.0.0/8"]});
+    site.send("PUT", "/admin/network/refused", refused).await;
+
+    assert!(is_hung_up(visitor).await);
+    let gone = client.hear().await.expect("the part goes on");
+    assert!(gone.starts_with("gone "), "{gone}");
+    assert_eq!(client.ask(&asked).await, "not opened Failure::Missing");
+    assert!(far.is_left_alone().await);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_is_replaced_keeps_its_connections_and_opens_no_more() {
+    let far = Far::open().await;
+    let site = Site::reaching(connects(far.port(), "\"any\"")).await;
+    let asked = format!("connect delivery {HOST} {}", far.port());
+    let _first = site.connect(FIRST).await;
+    let mut old = site.connect(FIRST).await;
+    old.say(&asked).await;
+    let mut visitor = far.visitor().await;
+    assert_eq!(old.hear().await.as_deref(), Some("opened 127.0.0.1"));
+    site.shelf
+        .publish(&[site.release("2.0.0", Fixture::Scanner)]);
+    site.world.sync().await;
+
+    site.world.take_offer(SCANNER).await;
+
+    for refused in [old.ask(&asked).await, old.ask("find mx far.test").await] {
+        assert!(refused.contains("this part is ending"), "{refused}");
+    }
+    visitor.write_all(b"250 kept\n").await.expect("written");
+    assert_eq!(old.hear().await.as_deref(), Some("heard 250 kept"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

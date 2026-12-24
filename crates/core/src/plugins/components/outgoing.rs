@@ -36,6 +36,7 @@ impl OutgoingRight {
 
 #[derive(Clone, Debug, sqlx::FromRow)]
 struct Allowed {
+    digest: String,
     capability: String,
     name: String,
     host: String,
@@ -53,6 +54,10 @@ fn fits(pattern: &str, host: &str) -> bool {
 }
 
 impl AllowedOutgoing {
+    pub fn is_for(&self, digest: &str) -> bool {
+        self.0.iter().all(|allowed| allowed.digest == digest)
+    }
+
     pub fn may_connect(&self, name: &str, host: &str, port: u16) -> bool {
         let host = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
         self.0.iter().any(|allowed| {

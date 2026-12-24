@@ -10,6 +10,7 @@ use super::{
     ServiceHost,
     limits::ServiceLimits,
     room::Room,
+    share::Share,
     supervise::{ServiceState, Supervisor},
 };
 use crate::{
@@ -35,6 +36,7 @@ impl Part {
         loaded: Arc<Loaded>,
         host: Arc<dyn ServiceHost>,
         limits: ServiceLimits,
+        share: Arc<Share>,
     ) -> Arc<Self> {
         let (state, seen) = watch::channel(ServiceState::Starting);
         let (room, rooms) = watch::channel(None);
@@ -44,6 +46,7 @@ impl Part {
             loaded,
             host,
             limits,
+            share,
             state,
             room,
             stop: stop.clone(),

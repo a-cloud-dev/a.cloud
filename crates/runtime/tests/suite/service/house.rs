@@ -3,7 +3,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -33,7 +33,23 @@ pub struct TestHost {
     pub sign_ins: Semaphore,
     pub asked: Mutex<Vec<String>>,
     pub routes: Mutex<HashMap<String, Vec<SocketAddr>>>,
+    pub on_the_way: Arc<AtomicUsize>,
     trusted: Arc<ClientConfig>,
+}
+
+struct OnTheWay(Arc<AtomicUsize>);
+
+impl OnTheWay {
+    fn new(count: &Arc<AtomicUsize>) -> Self {
+        count.fetch_add(1, Ordering::SeqCst);
+        Self(count.clone())
+    }
+}
+
+impl Drop for OnTheWay {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 #[async_trait]
@@ -90,6 +106,11 @@ impl ServiceHost for TestHost {
 
     async fn route(&self, target: &Target) -> std::result::Result<Route, Failure> {
         assert_ne!(target.host, "lost.test", "the route is lost");
+        self.asked.lock().unwrap().push(target.host.clone());
+        if target.host == "slow.test" {
+            let _way = OnTheWay::new(&self.on_the_way);
+            std::future::pending::<()>().await;
+        }
         let routes = self.routes.lock().unwrap();
         let addresses = routes.get(&target.host).ok_or(Failure::Denied)?;
         Ok(Route {
@@ -107,6 +128,7 @@ impl ServiceHost for TestHost {
         _: LookupKind,
         name: &str,
     ) -> std::result::Result<Option<Finding>, Failure> {
+        self.asked.lock().unwrap().push(name.to_owned());
         match name {
             "example.test" => Ok(Some(Finding {
                 records: Records::Names(vec!["192.0.2.7".to_owned()]),
@@ -217,6 +239,7 @@ impl House {
             sign_ins: Semaphore::new(100),
             asked: Mutex::default(),
             routes: Mutex::default(),
+            on_the_way: Arc::default(),
             trusted: certificate.client.clone(),
         });
         let spec = spec(limits, &host, &certificate);

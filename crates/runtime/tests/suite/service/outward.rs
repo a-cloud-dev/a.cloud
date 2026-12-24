@@ -1,13 +1,16 @@
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::atomic::Ordering, time::Duration};
 
-use acloud_runtime::ServiceLimits;
+use acloud_runtime::{Pace, ServiceLimits};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::{TcpListener, TcpStream},
 };
 use tokio_rustls::TlsAcceptor;
 
-use super::house::{Client, House, PATIENCE};
+use super::{
+    guest,
+    house::{Client, House, PATIENCE},
+};
 
 const SOON: Duration = Duration::from_secs(5);
 
@@ -295,4 +298,98 @@ async fn a_route_the_server_loses_is_answered_too() {
         answer.starts_with("not opened Failure::Unavailable"),
         "{answer}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_that_are_too_long_are_refused_before_anyone_is_asked() {
+    let house = House::open(ServiceLimits::default()).await;
+    let mut client = house.enter().await;
+    let long = "a".repeat(254);
+
+    for asked in [
+        format!("connect out {long} 25"),
+        format!("connect {} localhost 25", "n".repeat(41)),
+    ] {
+        assert_eq!(client.ask(&asked).await, "not opened Failure::Invalid");
+    }
+    let lookup = client.ask(&format!("find mx {long}")).await;
+
+    assert_eq!(lookup, "found Err(Failure::Invalid)");
+    assert!(house.host.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_that_asks_too_fast_is_refused_before_its_rights_are_read() {
+    let slow = Pace {
+        at_once: 2,
+        gap: Duration::from_secs(3_600),
+    };
+    let house = House::open(ServiceLimits {
+        connects: slow,
+        lookups: slow,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut client = house.enter().await;
+    for _ in 0..2 {
+        let refused = client.ask("connect out nowhere.test 25").await;
+        assert_eq!(refused, "not opened Failure::Denied");
+        assert_eq!(client.ask("find mx nothing.test").await, "found Ok(None)");
+    }
+
+    let third = client.ask("connect out nowhere.test 25").await;
+    let lookup = client.ask("find mx nothing.test").await;
+
+    assert_eq!(third, "not opened Failure::Limit");
+    assert_eq!(lookup, "found Err(Failure::Limit)");
+    let asked = house.host.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 4, "{asked:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn both_parts_of_an_update_have_one_share() {
+    let house = House::open(ServiceLimits {
+        max_outward: 1,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let far = Far::of(&house, "localhost").await;
+    let _first = house.enter().await;
+    let mut old = house.enter().await;
+    old.say("connect out localhost 25").await;
+    let _visitor = far.visitor().await;
+    assert_eq!(old.hear().await, "opened 127.0.0.1");
+
+    let update = house.replace(guest::part(), Duration::from_secs(4));
+    let visit = async {
+        while old.ask("step upper milk").await == "step MILK" {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let mut new = house.enter().await;
+        assert_eq!(new.ask("step upper milk").await, "step MILK");
+        let second = new.ask("connect out localhost 25").await;
+        assert_eq!(second, "not opened Failure::Limit");
+    };
+
+    let (updated, ()) = tokio::join!(update, visit);
+    updated.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_route_nobody_waits_for_is_given_up() {
+    let house = House::open(ServiceLimits {
+        connect: Duration::from_millis(200),
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut client = house.enter().await;
+
+    let answer = client.ask("connect out slow.test 25").await;
+
+    assert!(answer.contains("did not answer in time"), "{answer}");
+    let until = tokio::time::Instant::now() + SOON;
+    while house.host.on_the_way.load(Ordering::SeqCst) > 0 {
+        assert!(tokio::time::Instant::now() < until, "the route goes on");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 }

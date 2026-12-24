@@ -31,8 +31,8 @@ mod teams;
 
 pub use access::{
     AccessContextView, ExposurePolicyView, NetworkAdminView, NetworkZoneView, ResourceAccess,
-    TargetAccessState, TargetAccessView, UpdatePoliciesRequest, UpdateZonesRequest,
-    ZoneRestrictedError, ZoneSummary, export_access_types,
+    TargetAccessState, TargetAccessView, UpdatePoliciesRequest, UpdateRefusedNetworksRequest,
+    UpdateZonesRequest, ZoneRestrictedError, ZoneSummary, export_access_types,
 };
 pub use account::{
     AppPasswordTarget, AppTokenView, ChangePasswordRequest, CreateAppTokenRequest, CreatedAppToken,

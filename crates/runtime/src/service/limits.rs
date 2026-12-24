@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use super::share::Pace;
+
 const KIB: usize = 1024;
 pub(super) const CHUNK: usize = 8 * KIB;
 
@@ -22,6 +24,8 @@ pub struct ServiceLimits {
     pub max_outward: usize,
     pub max_outward_per_address: usize,
     pub max_lookups: usize,
+    pub connects: Pace,
+    pub lookups: Pace,
     pub connect: Duration,
     pub outward_quiet: Duration,
     pub lookup: Duration,
@@ -58,6 +62,14 @@ impl Default for ServiceLimits {
             max_outward: 100,
             max_outward_per_address: 10,
             max_lookups: 100,
+            connects: Pace {
+                at_once: 100,
+                gap: Duration::from_millis(100),
+            },
+            lookups: Pace {
+                at_once: 500,
+                gap: Duration::from_millis(20),
+            },
             connect: Duration::from_secs(30),
             outward_quiet: Duration::from_secs(10 * 60),
             lookup: Duration::from_secs(10),

@@ -352,7 +352,7 @@ export type MailRelayView = { host: string, port: number, username: string, hasP
 
 export type Me = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, usage: Usage, startPage: string, timeZone: string, avatarVersion: number | null, };
 
-export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, roles: Array<string>, blobBackend: string, eventBus: string, };
+export type NetworkAdminView = { currentZone: ZoneSummary, boundByContainer: boolean, zones: Array<NetworkZoneView>, policies: Array<ExposurePolicyView>, refused: Array<string>, roles: Array<string>, blobBackend: string, eventBus: string, };
 
 export type NetworkZoneView = { id: string, label: string, rank: number, cidrs: Array<string>, proxyHeaderValue: string, };
 
@@ -569,6 +569,8 @@ export type UpdateMailDomainRequest = { isEnabled: boolean, };
 export type UpdatePoliciesRequest = { policies: Array<ExposurePolicyView>, };
 
 export type UpdateProfileRequest = { displayName: string, email: string | null, timeZone: string, };
+
+export type UpdateRefusedNetworksRequest = { refused: Array<string>, };
 
 export type UpdateSearchEmbeddings = { enabled: boolean, remote: boolean, endpoint: string, model: string, rerank: boolean, confirmRemote: boolean, kinds: Array<SearchKind> | null, };
 

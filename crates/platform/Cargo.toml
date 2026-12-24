@@ -13,6 +13,8 @@ testing = []
 acloud-core.workspace = true
 acloud-runtime = { path = "../runtime" }
 async-trait = "0.1"
+ipnet = "2"
+nix = { version = "0.32", default-features = false, features = ["net"] }
 hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws-lc-rs"] }

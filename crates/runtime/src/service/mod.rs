@@ -7,6 +7,7 @@ mod link;
 mod outward;
 mod part;
 mod room;
+mod share;
 mod shared;
 mod supervise;
 mod unproven;
@@ -36,6 +37,8 @@ pub use outward::{
 };
 use part::{Part, Rooms};
 pub(crate) use room::Room;
+pub use share::Pace;
+use share::Share;
 pub(crate) use shared::Shared;
 pub use supervise::ServiceState;
 
@@ -148,6 +151,7 @@ pub struct Replacement {
 
 pub struct Service {
     core: Arc<Core>,
+    share: Arc<Share>,
     addresses: Vec<SocketAddr>,
     parts: Mutex<Vec<Arc<Part>>>,
     doors: watch::Sender<Rooms>,
@@ -173,7 +177,8 @@ impl Service {
             };
             listeners.push((listener, Arc::new(carried)));
         }
-        let part = Part::start(core.clone(), loaded, spec.host, spec.limits);
+        let share = Share::new(&spec.limits);
+        let part = Part::start(core.clone(), loaded, spec.host, spec.limits, share.clone());
         let doors = watch::Sender::new(part.rooms.clone());
         let stop = CancellationToken::new();
         let opened = TaskTracker::new();
@@ -188,6 +193,7 @@ impl Service {
         }
         Ok(Self {
             core,
+            share,
             addresses,
             parts: Mutex::new(vec![part]),
             doors,
@@ -237,7 +243,8 @@ impl Service {
     }
 
     pub(crate) async fn replace(&self, loaded: Arc<Loaded>, next: Replacement) -> Result<()> {
-        let part = Part::start(self.core.clone(), loaded, next.host, next.limits);
+        let share = self.share.clone();
+        let part = Part::start(self.core.clone(), loaded, next.host, next.limits, share);
         part.becomes_ready().await?;
         let Some(old) = self.take_over(&part) else {
             part.end().await;
@@ -268,7 +275,8 @@ impl Service {
         limits: ServiceLimits,
     ) -> Result<()> {
         core.room_for_a_part()?;
-        let part = Part::start(core, loaded, Arc::new(NoHost), limits);
+        let share = Share::new(&limits);
+        let part = Part::start(core, loaded, Arc::new(NoHost), limits, share);
         let begun = part.becomes_ready().await;
         part.end().await;
         begun.map_err(|error| Error::Incompatible(error.to_string()))

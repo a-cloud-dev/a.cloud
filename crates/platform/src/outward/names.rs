@@ -2,7 +2,19 @@ use std::net::IpAddr;
 
 const LONGEST_NAME: usize = 253;
 const LONGEST_LABEL: usize = 63;
-const INSIDE: [&str; 5] = ["local", "internal", "localhost", "home.arpa", "onion"];
+const INSIDE: [&str; 11] = [
+    "local",
+    "internal",
+    "localhost",
+    "localdomain",
+    "home.arpa",
+    "onion",
+    "lan",
+    "home",
+    "corp",
+    "intranet",
+    "private",
+];
 
 pub(super) fn lowered(name: &str) -> String {
     name.strip_suffix('.').unwrap_or(name).to_ascii_lowercase()
@@ -17,10 +29,12 @@ pub(super) fn is_name(name: &str) -> bool {
         && labels.len() > 1
         && !is_number
         && labels.iter().all(|label| is_label(label))
-        && !INSIDE.iter().any(|inside| {
-            let above = name.strip_suffix(inside);
-            above.is_some_and(|above| above.ends_with('.') || above.is_empty())
-        })
+        && !INSIDE.iter().any(|inside| is_within(name, inside))
+}
+
+pub(super) fn is_within(name: &str, domain: &str) -> bool {
+    let above = name.strip_suffix(domain);
+    above.is_some_and(|above| above.ends_with('.') || above.is_empty())
 }
 
 fn is_label(label: &str) -> bool {
@@ -61,6 +75,8 @@ mod tests {
             "printer.local",
             "metadata.google.internal",
             "router.home.arpa",
+            "nas.lan",
+            "db.corp",
             "a.localhost",
             "127.0.0.1",
             "a..b",

@@ -48,22 +48,22 @@ pub(super) const CAPABILITIES: [Capability; 33] = [
         ANYWHERE,
         (
             "Connect to any server on the internet on port {port}",
-            "It chooses the servers itself. Your own network stays out of its reach",
+            "It chooses the servers itself. Addresses of this server and private networks are refused; public addresses of your own network you can add under Network & zones",
         ),
         (
             "Mit jedem Server im Internet auf Port {port} verbinden",
-            "Die App wählt die Server selbst. Dein eigenes Netz bleibt für sie unerreichbar",
+            "Die App wählt die Server selbst. Adressen dieses Servers und private Netze werden abgelehnt; öffentliche Adressen deines eigenen Netzes kannst du unter Netzwerk & Zonen ergänzen",
         ),
     ),
     declared(
         SOMEWHERE,
         (
             "Connect to {host} on port {port}",
-            "Only there, and never to anything in your own network",
+            "Only there. Addresses of this server and private networks are refused",
         ),
         (
             "Mit {host} auf Port {port} verbinden",
-            "Nur dorthin und nie zu etwas in deinem eigenen Netz",
+            "Nur dorthin. Adressen dieses Servers und private Netze werden abgelehnt",
         ),
     ),
     declared(

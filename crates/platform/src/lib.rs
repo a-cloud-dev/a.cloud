@@ -37,7 +37,7 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
-pub use outward::Outward;
+pub use outward::{Outward, Surroundings};
 pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use rustls::ClientConfig;
 pub use search::entry_page;

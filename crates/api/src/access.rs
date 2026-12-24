@@ -83,6 +83,7 @@ pub struct NetworkAdminView {
     pub bound_by_container: bool,
     pub zones: Vec<NetworkZoneView>,
     pub policies: Vec<ExposurePolicyView>,
+    pub refused: Vec<String>,
     pub roles: Vec<String>,
     pub blob_backend: String,
     pub event_bus: String,
@@ -100,6 +101,13 @@ pub struct UpdateZonesRequest {
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePoliciesRequest {
     pub policies: Vec<ExposurePolicyView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateRefusedNetworksRequest {
+    pub refused: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -123,6 +131,7 @@ pub fn export_access_types(config: &Config) -> Result<(), ExportError> {
     NetworkAdminView::export_all(config)?;
     UpdateZonesRequest::export_all(config)?;
     UpdatePoliciesRequest::export_all(config)?;
+    UpdateRefusedNetworksRequest::export_all(config)?;
     ZoneRestrictedError::export_all(config)?;
 
     Ok(())

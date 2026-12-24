@@ -24,6 +24,7 @@ use super::{
     Person, ServiceHost, ServiceLoad, Target,
     event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
+    share::Share,
     shared::{Counted, PerNetwork, Place, Shared},
 };
 
@@ -40,6 +41,7 @@ struct Line {
     stranger: Option<Counted>,
     target: Option<Arc<Target>>,
     counted: Option<Counted>,
+    of_share: Option<OwnedSemaphorePermit>,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,
@@ -66,8 +68,6 @@ struct State {
     last: u64,
     busy_since: Option<Instant>,
     sign_ins: usize,
-    lookups: usize,
-    outward_per_network: Arc<PerNetwork>,
     sign_ins_per_network: Arc<PerNetwork>,
     is_leaving: bool,
     refuses_steps: bool,
@@ -89,6 +89,7 @@ pub(crate) struct Room {
     running_steps: Arc<Semaphore>,
     running_sign_ins: Arc<Semaphore>,
     shared: Arc<Shared>,
+    share: Arc<Share>,
     host: Arc<dyn ServiceHost>,
 }
 
@@ -97,6 +98,7 @@ impl Room {
         limits: ServiceLimits,
         host: Arc<dyn ServiceHost>,
         shared: Arc<Shared>,
+        share: Arc<Share>,
     ) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
@@ -109,6 +111,7 @@ impl Room {
             running_steps: Arc::new(Semaphore::new(limits.max_steps_running)),
             running_sign_ins: Arc::new(Semaphore::new(limits.max_sign_ins_running)),
             shared,
+            share,
             host,
             limits,
         })
@@ -342,6 +345,7 @@ impl State {
                 stranger,
                 target: None,
                 counted: None,
+                of_share: None,
                 is_secure: false,
                 is_signing_in: false,
                 has_arrived: false,
@@ -386,7 +390,6 @@ impl State {
                     line.has_unread_sent = false;
                 }
             }
-            Event::Found(_) => self.lookups = self.lookups.saturating_sub(1),
             Event::Answered(_) => self.steps = self.steps.saturating_sub(1),
             _ => {}
         }

@@ -1,4 +1,4 @@
-SELECT o.capability, o.name, o.host, o.port
+SELECT l.digest, o.capability, o.name, o.host, o.port
 FROM plugin_component_scopes s
 JOIN plugin_component_live_members l ON (l.scope, l.generation) = (s.scope, s.active_generation)
 CROSS JOIN LATERAL plugin_outgoing(l.manifest_json) o

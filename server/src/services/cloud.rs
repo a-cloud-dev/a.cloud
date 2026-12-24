@@ -25,7 +25,12 @@ pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
     app.singleton(async |app| build_cloud(&app).await);
     app.singleton(async |_| Ok(Avatars::new()));
-    app.singleton(async |_| Ok(acloud_platform::Outward::default()));
+    app.singleton(async |app| {
+        let url = url::Url::parse(&app.config().app.url).ok();
+        let public_name = url.as_ref().and_then(url::Url::host_str);
+        let public_name = public_name.map(|name| name.trim_matches(['[', ']']));
+        Ok(acloud_platform::Outward::of_server(public_name))
+    });
     app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))

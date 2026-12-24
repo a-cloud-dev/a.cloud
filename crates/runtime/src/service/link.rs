@@ -1,10 +1,13 @@
 use std::{sync::Weak, time::Duration};
 
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{StoreContextMut, component::LinkerInstance};
+use wasmtime::{
+    StoreContextMut,
+    component::{LinkerInstance, WasmStr},
+};
 
 use super::{
-    LookupKind, Target, Trust,
+    Failure, LookupKind, Target, Trust,
     event::Event,
     room::{Room, cost},
 };
@@ -120,15 +123,30 @@ pub(crate) fn link(
     )
 }
 
-type Destination = (String, String, u16, Option<Trust>);
+type Destination = (WasmStr, WasmStr, u16, Option<Trust>);
+
+const LONGEST_TARGET_NAME: usize = 40;
+const LONGEST_HOST: usize = 253;
+
+fn short(store: &Store<'_>, text: &WasmStr, most: usize) -> wasmtime::Result<Option<String>> {
+    let text = text.to_str(store)?;
+    let is_short = (1..=most).contains(&text.len());
+    Ok(is_short.then(|| text.into_owned()))
+}
 
 fn outward(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmtime::Result<()> {
     let weak = core.clone();
     linker.func_wrap(
         "connect",
         move |mut store: Store<'_>, (name, host, port, encrypted): Destination| {
-            let room = paid(&weak, &mut store, name.len().saturating_add(host.len()))?;
-            Ok((room.connect(Target { name, host, port }, encrypted),))
+            let room = paid(&weak, &mut store, LONGEST_HOST)?;
+            let name = short(&store, &name, LONGEST_TARGET_NAME)?;
+            let host = short(&store, &host, LONGEST_HOST)?;
+            let line = match name.zip(host) {
+                Some((name, host)) => room.connect(Target { name, host, port }, encrypted),
+                None => room.connect_refused(Failure::Invalid),
+            };
+            Ok((line,))
         },
     )?;
     let weak = core.clone();
@@ -142,8 +160,13 @@ fn outward(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> was
     let weak = core.clone();
     linker.func_wrap(
         "look-up",
-        move |mut store: Store<'_>, (kind, name): (LookupKind, String)| {
-            Ok((paid(&weak, &mut store, name.len())?.look_up(kind, name),))
+        move |mut store: Store<'_>, (kind, name): (LookupKind, WasmStr)| {
+            let room = paid(&weak, &mut store, LONGEST_HOST)?;
+            let lookup = match short(&store, &name, LONGEST_HOST)? {
+                Some(name) => room.look_up(kind, name),
+                None => room.look_up_refused(Failure::Invalid),
+            };
+            Ok((lookup,))
         },
     )
 }

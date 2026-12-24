@@ -1702,8 +1702,8 @@ id = "admin.network-zones"
 area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
-endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies", "PUT /admin/network/refused"]
+tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::an_administrator_names_networks_apps_never_connect_to", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -2267,6 +2267,17 @@ tests = [
   "crates/platform/tests/suite/outward.rs::a_block_list_answers_with_an_address_of_this_machine",
   "crates/platform/tests/suite/outward.rs::a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target",
   "crates/platform/tests/suite/outward.rs::the_address_is_judged_by_the_rule_it_was_given",
+  "crates/platform/tests/suite/outward.rs::public_addresses_of_this_server_and_beside_it_are_never_reached",
+  "crates/platform/tests/suite/outward.rs::nothing_is_reached_while_the_own_addresses_are_not_known",
+  "crates/platform/tests/suite/outward.rs::networks_an_administrator_named_are_refused_in_every_form",
+  "crates/platform/tests/suite/outward.rs::names_of_the_own_network_are_not_told",
+  "crates/platform/tests/suite/outward.rs::why_a_lookup_failed_stays_with_the_server",
+  "crates/runtime/tests/suite/service/outward.rs::names_that_are_too_long_are_refused_before_anyone_is_asked",
+  "crates/runtime/tests/suite/service/outward.rs::a_part_that_asks_too_fast_is_refused_before_its_rights_are_read",
+  "crates/runtime/tests/suite/service/outward.rs::both_parts_of_an_update_have_one_share",
+  "crates/runtime/tests/suite/service/outward.rs::a_route_nobody_waits_for_is_given_up",
+  "server/tests/component_http/parts_outgoing.rs::a_network_the_administrator_refuses_is_cut_off_and_stays_so",
+  "server/tests/component_http/parts_outgoing.rs::a_part_that_is_replaced_keeps_its_connections_and_opens_no_more",
 ]
 [feature.ui]
 route = "/store/apps/{id}"

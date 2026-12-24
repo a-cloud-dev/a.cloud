@@ -36,6 +36,7 @@
 "GET /admin/network" = { page = "admin/Network", props = "network: NetworkAdminView", access = "admin" }
 "PUT /admin/network/zones" = { input = "UpdateZonesRequest", returns = "NetworkAdminView (updated network zones, CIDRs and proxy header mapping)", access = "admin" }
 "PUT /admin/network/policies" = { input = "UpdatePoliciesRequest", returns = "NetworkAdminView (updated app and plugin zone exposure policies)", access = "admin" }
+"PUT /admin/network/refused" = { input = "UpdateRefusedNetworksRequest", returns = "NetworkAdminView (updated networks apps never connect to)", access = "admin" }
 "GET /admin/store" = { page = "admin/Store", props = "store: PluginStoreView, engine: ComponentEngineView (query select = plugin:digest,… adds the review)", access = "admin" }
 "GET /store" = { page = "store/Store", props = "view: StorePageView (query section, category, q; stored data only)", access = "admin" }
 "GET /store/apps/{id}" = { page = "store/App", props = "app: StoreAppView (query install adds the offer to confirm)", access = "admin" }

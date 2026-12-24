@@ -11,6 +11,7 @@ use super::{
     limits::ServiceLimits,
     link::{PART, RUN},
     room::Room,
+    share::Share,
 };
 use crate::{
     error::{Error, Limit, Resource, Result},
@@ -35,6 +36,7 @@ pub(super) struct Supervisor {
     pub(super) loaded: Arc<Loaded>,
     pub(super) host: Arc<dyn ServiceHost>,
     pub(super) limits: ServiceLimits,
+    pub(super) share: Arc<Share>,
     pub(super) state: watch::Sender<ServiceState>,
     pub(super) room: watch::Sender<Option<Arc<Room>>>,
     pub(super) stop: CancellationToken,
@@ -103,6 +105,7 @@ impl Supervisor {
             self.limits.clone(),
             self.host.clone(),
             self.core.shared.clone(),
+            self.share.clone(),
         );
         let ended = tokio::select! {
             ended = self.core.permanent(&self.loaded, &room) => ended,

@@ -185,6 +185,7 @@ mod tests {
             },
         );
         ZoneSnapshot {
+            refused: vec![],
             zones: vec![
                 NetworkZone {
                     id: "public".to_owned(),

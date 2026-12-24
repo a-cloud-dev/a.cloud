@@ -152,6 +152,7 @@ fn administration_system(route: &mut Router) {
     route.get("/network", admin_network::show);
     route.put("/network/zones", admin_network::update_zones);
     route.put("/network/policies", admin_network::update_policies);
+    route.put("/network/refused", admin_network::update_refused);
     route.get("/store", admin_store::index);
     route.post("/store/registries", admin_store_registry::add_registry);
     route.post(

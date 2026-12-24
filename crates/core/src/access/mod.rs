@@ -1,5 +1,6 @@
 mod model;
 mod policy;
+mod refused;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, RwLock};
@@ -212,7 +213,11 @@ pub(crate) async fn load_zones(connection: &mut PgConnection) -> Result<ZoneSnap
             );
         }
     }
-    Ok(ZoneSnapshot { zones, policies })
+    Ok(ZoneSnapshot {
+        zones,
+        policies,
+        refused: refused::load(connection).await?,
+    })
 }
 
 fn validate_zones(zones: &[NetworkZone]) -> Result<()> {

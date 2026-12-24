@@ -31,7 +31,9 @@ type PolicyDraft = {
 type State = {
   zones: ZoneDraft[]
   policies: PolicyDraft[]
+  refused: string
   savingZones: boolean
+  savingRefused: boolean
   savingPolicies: boolean
 }
 
@@ -62,9 +64,18 @@ function initial(network: NetworkAdminView): State {
   return {
     zones: zonesToDraft(network.zones),
     policies: policiesToDraft(network.policies),
+    refused: network.refused.join(', '),
     savingZones: false,
+    savingRefused: false,
     savingPolicies: false,
   }
+}
+
+function listed(text: string): string[] {
+  return text
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
 }
 
 function merge(state: State, patch: Partial<State>): State {
@@ -105,10 +116,7 @@ export function NetworkView({ network }: { network: NetworkAdminView }) {
           id: zone.id,
           label: zone.label.trim(),
           rank: Number.parseInt(zone.rank, 10) || 0,
-          cidrs: zone.cidrs
-            .split(',')
-            .map((entry) => entry.trim())
-            .filter(Boolean),
+          cidrs: listed(zone.cidrs),
           proxyHeaderValue: zone.proxyHeaderValue.trim(),
         })),
       }
@@ -118,6 +126,19 @@ export function NetworkView({ network }: { network: NetworkAdminView }) {
     } catch {
       patch({ savingZones: false })
       notifyError(t('admin.network.saveFailed'))
+    }
+  }
+
+  const saveRefused = async () => {
+    patch({ savingRefused: true })
+    try {
+      const payload = { refused: listed(state.refused) }
+      const updated = await call<NetworkAdminView>('put', '/admin/network/refused', payload)
+      patch({ refused: updated.refused.join(', '), savingRefused: false })
+      notify(t('admin.network.refusedSaved'))
+    } catch {
+      patch({ savingRefused: false })
+      notifyError(t('admin.network.refusedFailed'))
     }
   }
 
@@ -205,6 +226,22 @@ export function NetworkView({ network }: { network: NetworkAdminView }) {
             <div className="flex justify-end">
               <Button variant="filled" icon={SaveIcon} disabled={state.savingZones} onClick={saveZones}>
                 {t('admin.network.saveZones')}
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card title={t('admin.network.refused')} description={t('admin.network.refusedBody')}>
+          <div className="flex flex-col gap-4">
+            <TextField
+              label={t('admin.network.refusedNetworks')}
+              value={state.refused}
+              helper="203.0.113.0/24, 2001:db8:12::/48"
+              onChange={(event) => patch({ refused: event.target.value })}
+            />
+            <div className="flex justify-end">
+              <Button variant="filled" icon={SaveIcon} disabled={state.savingRefused} onClick={saveRefused}>
+                {t('admin.network.saveRefused')}
               </Button>
             </div>
           </div>

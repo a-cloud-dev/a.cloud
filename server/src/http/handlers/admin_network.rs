@@ -61,6 +61,14 @@ pub struct PoliciesInput {
     policies: Vec<PolicyInput>,
 }
 
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
+pub struct RefusedInput {
+    #[serde(default)]
+    refused: Vec<String>,
+}
+
 fn build_view(
     snapshot: &ZoneSnapshot,
     trust: &TrustContext,
@@ -99,6 +107,7 @@ fn build_view(
         bound_by_container: trust.bound_by_container,
         zones,
         policies,
+        refused: snapshot.refused.iter().map(ToString::to_string).collect(),
         roles: cluster.role_list(),
         blob_backend: cloud.blobs.backend_name().to_owned(),
         event_bus: cloud.events.backend_name().to_owned(),
@@ -175,6 +184,22 @@ pub async fn update_policies(
         });
     }
     let snapshot = cloud.access.save_policies(&policies).await?;
+    Ok(Json(build_view(
+        &snapshot,
+        &resolved.trust,
+        &cloud,
+        &cluster,
+    )))
+}
+
+pub async fn update_refused(
+    Authenticated(_account): Authenticated<Account>,
+    cloud: Inject<Cloud>,
+    cluster: Section<ClusterConfig>,
+    Extension(resolved): Extension<ResolvedZone>,
+    Valid(input): Valid<RefusedInput>,
+) -> Result<Json<NetworkAdminView>> {
+    let snapshot = cloud.access.save_refused(&input.refused).await?;
     Ok(Json(build_view(
         &snapshot,
         &resolved.trust,

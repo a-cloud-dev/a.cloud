@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
+use std::io;
 use std::net::{IpAddr, SocketAddr};
 
-use acloud_platform::Outward;
+use acloud_core::access::{ZoneSnapshot, parse_cidr};
 use acloud_platform::testing::rdata::tlsa::{CertUsage, Matching, Selector};
 use acloud_platform::testing::rdata::{A, AAAA, MX, PTR, TLSA, TXT};
 use acloud_platform::testing::{Name, RData, RecordType, TTL, resolver_of};
+use acloud_platform::{Outward, Surroundings};
 use acloud_runtime::{Failure, Finding, LookupKind, Records};
 
 fn name(text: &str) -> Name {
@@ -48,7 +50,14 @@ fn zone(asked: &str, kind: RecordType) -> Vec<RData> {
         ("inside.test.", RecordType::A) => vec![a("10.0.0.5"), a("169.254.169.254")],
         ("inside.test.", RecordType::AAAA) => vec![aaaa("::1"), aaaa("fd00:ec2::254")],
         ("listed.test.", RecordType::A) => vec![a("127.0.0.2")],
-        ("half.test.", RecordType::A) => vec![a("1.1.1.1")],
+        ("half.test." | "cloud.test.", RecordType::A) => vec![a("1.1.1.1")],
+        ("beside.test.", RecordType::A) => vec![a("9.9.9.10")],
+        ("beside.test.", RecordType::AAAA) => vec![aaaa("2002:909:90a::1")],
+        ("beyond.test.", RecordType::A) => vec![a("9.9.10.1")],
+        ("1.10.9.9.in-addr.arpa.", RecordType::PTR) => vec![
+            RData::PTR(PTR(name("db.office.test."))),
+            RData::PTR(PTR(name("nas.lan."))),
+        ],
         _ => Vec::new(),
     }
 }
@@ -60,12 +69,16 @@ fn answers(asked: &str, kind: RecordType) -> Option<Vec<RData>> {
     }
 }
 
+fn open() -> ZoneSnapshot {
+    ZoneSnapshot::default()
+}
+
 async fn outward() -> Outward {
     Outward::new(resolver_of(answers).await, acloud_core::net::is_public)
 }
 
 async fn found(kind: LookupKind, asked: &str) -> Finding {
-    let answer = outward().await.look_up(kind, asked).await;
+    let answer = outward().await.look_up(kind, asked, &open()).await;
     answer.unwrap().unwrap()
 }
 
@@ -81,7 +94,7 @@ async fn servers_for_mail_come_by_preference_and_equal_ones_in_any_order() {
     let outward = outward().await;
     let mut first = BTreeSet::new();
     for _ in 0..64 {
-        let answer = outward.look_up(LookupKind::Mx, "MAIL.test").await;
+        let answer = outward.look_up(LookupKind::Mx, "MAIL.test", &open()).await;
         let answer = answer.unwrap().unwrap();
         assert!((1..=TTL).contains(&answer.ttl));
         assert!(!answer.is_authentic);
@@ -105,11 +118,16 @@ async fn nothing_there_is_not_the_same_as_no_answer() {
     let outward = outward().await;
     let kinds = [LookupKind::Mx, LookupKind::Txt, LookupKind::Addresses];
     for kind in kinds {
-        assert_eq!(outward.look_up(kind, "nothing.test").await, Ok(None));
-        let broken = outward.look_up(kind, "broken.test").await;
+        assert_eq!(
+            outward.look_up(kind, "nothing.test", &open()).await,
+            Ok(None)
+        );
+        let broken = outward.look_up(kind, "broken.test", &open()).await;
         assert!(matches!(broken, Err(Failure::Unavailable(_))), "{broken:?}");
     }
-    let half = outward.look_up(LookupKind::Addresses, "torn.test").await;
+    let half = outward
+        .look_up(LookupKind::Addresses, "torn.test", &open())
+        .await;
     assert!(matches!(half, Err(Failure::Unavailable(_))), "{half:?}");
 }
 
@@ -133,35 +151,39 @@ async fn addresses_of_the_inside_are_never_shown_or_reached() {
     let shown = found(LookupKind::Addresses, "mail.test").await;
     let expected = ["1.1.1.1", "2606:4700::1111"].map(str::to_owned);
     assert_eq!(shown.records, Records::Names(expected.to_vec()));
-    let hidden = outward.look_up(LookupKind::Addresses, "inside.test").await;
+    let hidden = outward
+        .look_up(LookupKind::Addresses, "inside.test", &open())
+        .await;
     assert_eq!(hidden, Ok(None));
 
-    let route = outward.route("Mail.Test.", 25).await.unwrap();
+    let route = outward.route("Mail.Test.", 25, &open()).await.unwrap();
 
     let expected = ["1.1.1.1:25", "[2606:4700::1111]:25"];
     let expected = expected.map(|text| text.parse::<SocketAddr>().unwrap());
     assert_eq!(route.addresses, expected);
     assert_eq!(route.server_name, "mail.test");
-    let inside = outward.route("inside.test", 25).await;
-    assert!(matches!(inside, Err(Failure::Denied)));
-    let own = outward.look_up(LookupKind::Ptr, "10.0.0.5").await;
-    assert_eq!(own, Err(Failure::Denied));
-    let mapped = outward.look_up(LookupKind::Ptr, "::ffff:10.0.0.5").await;
-    assert_eq!(mapped, Err(Failure::Denied));
+    let inside = outward.route("inside.test", 25, &open()).await;
+    assert_eq!(inside.err(), Some(Failure::Missing));
+    let own = outward.look_up(LookupKind::Ptr, "10.0.0.5", &open()).await;
+    assert_eq!(own, Ok(None));
+    let mapped = outward
+        .look_up(LookupKind::Ptr, "::ffff:10.0.0.5", &open())
+        .await;
+    assert_eq!(mapped, Ok(None));
 }
 
 #[tokio::test]
 async fn a_block_list_answers_with_an_address_of_this_machine() {
     let answer = found(LookupKind::Addresses, "listed.test").await;
     assert_eq!(answer.records, Records::Names(vec!["127.0.0.2".to_owned()]));
-    let reached = outward().await.route("listed.test", 25).await;
-    assert!(matches!(reached, Err(Failure::Denied)));
+    let reached = outward().await.route("listed.test", 25, &open()).await;
+    assert_eq!(reached.err(), Some(Failure::Missing));
 }
 
 #[tokio::test]
 async fn a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target() {
     let outward = outward().await;
-    let outcome = async |host: &str, port| outward.route(host, port).await.err();
+    let outcome = async |host: &str, port| outward.route(host, port, &open()).await.err();
     assert_eq!(outcome("nothing.test", 25).await, Some(Failure::Missing));
     assert_eq!(outcome("half.test", 0).await, Some(Failure::Invalid));
     for host in ["127.0.0.1", "[::1]", "db", "db.local", "_x.half.test"] {
@@ -169,13 +191,93 @@ async fn a_name_that_leads_nowhere_an_address_and_port_nought_are_no_target() {
     }
     let broken = outcome("broken.test", 25).await;
     assert!(matches!(broken, Some(Failure::Unavailable(_))));
-    assert!(outward.route("half.test", 25).await.is_ok());
+    assert!(outward.route("half.test", 25, &open()).await.is_ok());
 }
 
 #[tokio::test]
 async fn the_address_is_judged_by_the_rule_it_was_given() {
     let own: fn(IpAddr) -> bool = |address| address.is_loopback();
     let outward = Outward::new(resolver_of(answers).await, own);
-    let route = outward.route("listed.test", 25).await.unwrap();
+    let route = outward.route("listed.test", 25, &open()).await.unwrap();
     assert_eq!(route.addresses, ["127.0.0.2:25".parse().unwrap()]);
+}
+
+fn beside_a_public_network() -> io::Result<Vec<ipnet::IpNet>> {
+    Ok(vec!["9.9.9.9/24".parse().expect("a network")])
+}
+
+fn no_interfaces() -> io::Result<Vec<ipnet::IpNet>> {
+    Err(io::Error::other("nobody knows"))
+}
+
+async fn missing(outward: &Outward, host: &str) -> bool {
+    let shown = outward.look_up(LookupKind::Addresses, host, &open()).await;
+    let route = outward.route(host, 25, &open()).await;
+    shown == Ok(None) && route.err() == Some(Failure::Missing)
+}
+
+#[tokio::test]
+async fn public_addresses_of_this_server_and_beside_it_are_never_reached() {
+    let near = Surroundings::new(beside_a_public_network, Some("cloud.test".to_owned()));
+    let outward = outward().await.beside(near);
+
+    assert!(missing(&outward, "beside.test").await);
+    assert!(missing(&outward, "half.test").await);
+    let asked = outward.look_up(LookupKind::Ptr, "9.9.9.200", &open()).await;
+    assert_eq!(asked, Ok(None));
+    assert!(outward.route("beyond.test", 25, &open()).await.is_ok());
+}
+
+#[tokio::test]
+async fn nothing_is_reached_while_the_own_addresses_are_not_known() {
+    let blind = Surroundings::new(no_interfaces, None);
+    let nameless = Surroundings::new(|| Ok(Vec::new()), Some("broken.test".to_owned()));
+    for unknown in [blind, nameless] {
+        let outward = outward().await.beside(unknown);
+        let route = outward.route("half.test", 25, &open()).await;
+        assert!(matches!(route.err(), Some(Failure::Unavailable(_))));
+    }
+}
+
+#[tokio::test]
+async fn networks_an_administrator_named_are_refused_in_every_form() {
+    let refused = ZoneSnapshot {
+        refused: vec![parse_cidr("9.9.9.0/24").unwrap()],
+        ..ZoneSnapshot::default()
+    };
+    let outward = outward().await;
+    assert!(outward.route("beside.test", 25, &open()).await.is_ok());
+
+    let route = outward.route("beside.test", 25, &refused).await;
+
+    assert_eq!(route.err(), Some(Failure::Missing));
+    assert!(outward.route("beyond.test", 25, &refused).await.is_ok());
+}
+
+#[tokio::test]
+async fn names_of_the_own_network_are_not_told() {
+    let outward = outward().await.within(vec!["office.test".to_owned()]);
+    for own in ["office.test", "db.office.test"] {
+        let text = outward.look_up(LookupKind::Txt, own, &open()).await;
+        assert_eq!(text, Err(Failure::Denied), "{own}");
+    }
+    let other = outward.look_up(LookupKind::Txt, "mail.test", &open()).await;
+    assert!(matches!(other, Ok(Some(_))));
+    let names = outward.look_up(LookupKind::Ptr, "9.9.10.1", &open()).await;
+    assert_eq!(names, Ok(None));
+}
+
+#[tokio::test]
+async fn why_a_lookup_failed_stays_with_the_server() {
+    let answer = outward()
+        .await
+        .look_up(LookupKind::Mx, "broken.test", &open())
+        .await;
+    let Err(Failure::Unavailable(reason)) = answer else {
+        panic!("{answer:?}");
+    };
+    assert_eq!(
+        reason,
+        "the names of the internet cannot be asked right now"
+    );
 }

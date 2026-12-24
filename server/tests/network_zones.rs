@@ -119,6 +119,28 @@ async fn admin_network_page_enforces_rbac_and_exposes_topology(app: Application)
     );
 }
 
+#[laravel::test(app = zone_app)]
+async fn an_administrator_names_networks_apps_never_connect_to(app: Application) {
+    let admin = support::member(&app, "admin", true).await;
+    let member = support::member(&app, "alice", false).await;
+    let send = async |account: &Account, refused: serde_json::Value| {
+        app.put("/admin/network/refused")
+            .json(json!({ "refused": refused }))
+            .acting_as(account)
+            .await
+    };
+
+    send(&member, json!([])).await.assert_forbidden();
+    send(&admin, json!(["my network"])).await.assert_status(422);
+    let saved = send(&admin, json!(["203.0.113.7/24", "2001:db8::1"])).await;
+    saved.assert_ok();
+
+    let response = app.get("/admin/network").acting_as(&admin).await;
+    let page = response.assert_inertia();
+    let expected = json!(["203.0.113.0/24", "2001:db8::1/128"]);
+    assert_eq!(page.prop("network.refused"), Some(&expected));
+}
+
 async fn search_as(app: &Application, user: &Account, zone: &str) -> acloud_api::SearchAnswer {
     serde_json::from_value(
         app.get("/search?q=SecretContract")

@@ -116,6 +116,15 @@ impl PartHost {
         }
     }
 
+    async fn outgoing_now(&self) -> Result<AllowedOutgoing, Failure> {
+        let allowed = self.outgoing().await.map_err(unknown)?;
+        if allowed.is_for(&self.digest) {
+            Ok(allowed)
+        } else {
+            Err(Failure::Unavailable(ENDING.to_owned()))
+        }
+    }
+
     async fn outgoing(&self) -> Result<AllowedOutgoing, Error> {
         let plugins = &self.cloud.plugins;
         plugins
@@ -256,7 +265,8 @@ impl ServiceHost for PartHost {
         };
         let is_unwelcome = |guest: &&Guest| {
             if let Some(target) = &guest.target {
-                return !outgoing.may_connect(&target.name, &target.host, target.port);
+                return zones.is_refused(guest.address)
+                    || !outgoing.may_connect(&target.name, &target.host, target.port);
             }
             let person = guest.person.as_ref();
             person.is_some_and(|person| withdrawn.contains(&person.proof))
@@ -270,11 +280,16 @@ impl ServiceHost for PartHost {
     }
 
     async fn route(&self, target: &Target) -> Result<Route, Failure> {
-        let allowed = self.outgoing().await.map_err(unknown)?;
+        let allowed = self.outgoing_now().await?;
         if !allowed.may_connect(&target.name, &target.host, target.port) {
             return Err(Failure::Denied);
         }
-        self.outward()?.route(&target.host, target.port).await
+        let Target { name, host, port } = target;
+        let zones = self.zones.load_full();
+        let route = self.outward()?.route(host, *port, &zones).await?;
+        let addresses = &route.addresses;
+        tracing::info!(plugin = %self.plugin, %name, %host, port, ?addresses, "an app connects");
+        Ok(route)
     }
 
     fn trusted(&self) -> Result<Arc<ClientConfig>, String> {
@@ -282,9 +297,10 @@ impl ServiceHost for PartHost {
     }
 
     async fn look_up(&self, kind: LookupKind, name: &str) -> Result<Option<Finding>, Failure> {
-        if !self.outgoing().await.map_err(unknown)?.may_look_up() {
+        if !self.outgoing_now().await?.may_look_up() {
             return Err(Failure::Denied);
         }
-        self.outward()?.look_up(kind, name).await
+        let zones = self.zones.load_full();
+        self.outward()?.look_up(kind, name, &zones).await
     }
 }
