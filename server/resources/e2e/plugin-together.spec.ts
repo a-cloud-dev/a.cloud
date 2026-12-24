@@ -1,5 +1,6 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { signIn, xsrf } from './helpers'
+import type { BrowserContext, Page } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
+import { createPerson, signIn, xsrf } from './helpers'
 
 const SECOND = process.env.ACLOUD_SECOND_URL ?? ''
 const REGISTRY = process.env.ACLOUD_LIVE_REGISTRY ?? ''
@@ -7,7 +8,7 @@ const KEY = process.env.ACLOUD_LIVE_REGISTRY_KEY ?? ''
 const READER = { login: 'robin', password: 'another-horse-battery-staple', name: 'Robin Reader' }
 
 test.use({ actionTimeout: 30_000 })
-test.skip(process.env.E2E_REAL !== '1' || !REGISTRY || !SECOND, 'needs two instances of the real server and a registry with tests/fixtures/page-probe, built with an SDK that has live rooms')
+test.skip(!REGISTRY || !SECOND, 'needs two instances of the real server and a registry with tests/fixtures/page-probe, built with an SDK that has live rooms')
 
 async function install(page: Page): Promise<void> {
   await page.goto('/admin/store')
@@ -52,9 +53,7 @@ async function same(first: Page, second: Page): Promise<void> {
 }
 
 async function reader(context: BrowserContext, admin: Page): Promise<{ page: Page; id: number }> {
-  const headers = { 'X-XSRF-TOKEN': (await xsrf(admin)) ?? '', Accept: 'application/json' }
-  const created = await admin.request.post('/admin/users', { headers, maxRedirects: 0, data: { username: READER.login, displayName: READER.name, email: null, password: READER.password, isAdmin: false, quotaBytes: null } })
-  expect(created.status()).toBeLessThan(400)
+  await createPerson(admin.request, READER)
   const page = await context.newPage()
   await signIn(page, READER.login, READER.password)
   await admin.goto('/admin/users')
@@ -76,7 +75,7 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   await expect(page).toHaveURL(/\/apps\/page-probe\/\d+$/)
   const path = new URL(page.url()).pathname
 
-  const context = await browser.newContext({ baseURL: SECOND, locale: 'en-US', storageState: { cookies: [], origins: [] } })
+  const context = await browser.newContext({ baseURL: SECOND, locale: 'en-US', storageState: SIGNED_OUT })
   const other = await reader(context, page)
   other.page.on('pageerror', (error) => failures.push(error.message))
   const share = async (action: string) => {

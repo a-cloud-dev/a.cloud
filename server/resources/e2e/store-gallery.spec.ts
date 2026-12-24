@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, normalize, resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { signIn } from './helpers'
 
-test.use({ actionTimeout: 30_000 })
-test.skip(process.env.E2E_REAL !== '1', 'needs the real server')
+test.use({ actionTimeout: 30_000, world: 'store' })
 
 const REGISTRY = `Gallery fixtures ${Date.now().toString(36)}`
 

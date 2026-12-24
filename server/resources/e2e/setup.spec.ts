@@ -1,12 +1,12 @@
-import { expect, test } from '@playwright/test'
-import { ADMIN, completeSetup, loginForm, resetMock, signIn } from './helpers'
+import { EMPTY_WORLD, expect, test } from './fixtures'
+import { ADMIN, completeSetup, loginForm, signIn } from './helpers'
+
+test.use({ world: EMPTY_WORLD })
 
 test.describe.serial('first start', () => {
   test('a fresh server sends visitors to the setup page and creates the first admin', async ({ page }) => {
-    await resetMock(page)
     await page.goto('/files')
-    await expect(page).toHaveURL(/\/(setup|login)/)
-    await page.goto('/setup')
+    await expect(page).toHaveURL(/\/setup$/)
     await expect(page.getByRole('heading', { name: 'Set up a.cloud' })).toBeVisible()
     await page.getByLabel('Full name').fill(ADMIN.name)
     await page.getByLabel('Username').fill(ADMIN.login)
@@ -31,10 +31,5 @@ test.describe.serial('first start', () => {
     await page.getByRole('button', { name: /Account of/ }).click()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page).toHaveURL(/\/login/)
-  })
-
-  test('the session is stored for the other specs', async ({ page }) => {
-    await signIn(page)
-    await page.context().storageState({ path: 'resources/e2e/.auth/admin.json' })
   })
 })

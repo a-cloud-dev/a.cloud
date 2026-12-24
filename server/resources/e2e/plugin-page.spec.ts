@@ -3,11 +3,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { signIn } from './helpers'
 
-test.use({ actionTimeout: 30_000 })
-test.skip(process.env.E2E_REAL !== '1' || !process.env.ACLOUD_PAGE_PACKAGE, 'needs the real server and a package built with tests/fixtures/page-probe/build.sh')
+test.use({ actionTimeout: 30_000, world: 'plugin-page' })
+test.skip(!process.env.ACLOUD_PAGE_PACKAGE, 'needs a package built with tests/fixtures/page-probe/build.sh')
 
 const REGISTRY = `Page fixtures ${Date.now().toString(36)}`
 
