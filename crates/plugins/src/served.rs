@@ -6,7 +6,7 @@ pub const DAV_ROOT: &str = "/remote.php/dav";
 const MAX_PATH: usize = 2048;
 const MAX_SEGMENTS: usize = 64;
 
-pub const CORE_ROOTS: [&str; 55] = [
+pub const CORE_ROOTS: [&str; 53] = [
     "_matrix",
     "account",
     "admin",
@@ -34,7 +34,6 @@ pub const CORE_ROOTS: [&str; 55] = [
     "livekit",
     "login",
     "logout",
-    "mail",
     "mcp",
     "network",
     "notifications",
@@ -42,7 +41,6 @@ pub const CORE_ROOTS: [&str; 55] = [
     "permissions",
     "plugin-assets",
     "plugin-calls",
-    "plugin-mail",
     "plugin-realm",
     "plugin-surface",
     "plugins",

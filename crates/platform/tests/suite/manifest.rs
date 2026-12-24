@@ -2,13 +2,12 @@ use serde_json::json;
 
 use crate::harness::{HOSTS, INTERFACES, OTHER};
 
-pub const SUBSCRIBED: [(&str, &str); 8] = [
+pub const SUBSCRIBED: [(&str, &str); 7] = [
     ("platform", "file.changed"),
     ("platform", "file.removed"),
     ("platform", "folder.withdrawn"),
     ("notes", "page.saved"),
     ("platform", "person.removed"),
-    ("platform", "mail.changed"),
     ("platform", "chat.changed"),
     ("platform", "collection.changed"),
 ];

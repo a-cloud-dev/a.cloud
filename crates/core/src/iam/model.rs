@@ -4,26 +4,18 @@ use crate::{Error, Result};
 pub enum Ladder {
     Site,
     Chat,
-    Mail,
     Collections,
     Files,
     Plugins,
 }
 
 impl Ladder {
-    pub const ALL: [Self; 5] = [
-        Self::Site,
-        Self::Chat,
-        Self::Mail,
-        Self::Collections,
-        Self::Files,
-    ];
+    pub const ALL: [Self; 4] = [Self::Site, Self::Chat, Self::Collections, Self::Files];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Site => "site",
             Self::Chat => "chat",
-            Self::Mail => "mail",
             Self::Collections => "collections",
             Self::Files => "files",
             Self::Plugins => "plugins",
@@ -34,7 +26,6 @@ impl Ladder {
         match self {
             Self::Site => "Site",
             Self::Chat => "Chat",
-            Self::Mail => "Mail",
             Self::Collections => "Contacts",
             Self::Files => "Files",
             Self::Plugins => "Plugins",
@@ -50,17 +41,15 @@ impl Ladder {
 pub enum Kind {
     System,
     Room,
-    Mailbox,
     Collection,
     Node,
     Plugin,
 }
 
 impl Kind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 5] = [
         Self::System,
         Self::Room,
-        Self::Mailbox,
         Self::Collection,
         Self::Node,
         Self::Plugin,
@@ -70,7 +59,6 @@ impl Kind {
         match self {
             Self::System => "system",
             Self::Room => "room",
-            Self::Mailbox => "mailbox",
             Self::Collection => "collection",
             Self::Node => "node",
             Self::Plugin => "plugin",
@@ -81,7 +69,6 @@ impl Kind {
         match self {
             Self::System => Ladder::Site,
             Self::Room => Ladder::Chat,
-            Self::Mailbox => Ladder::Mail,
             Self::Collection => Ladder::Collections,
             Self::Node => Ladder::Files,
             Self::Plugin => Ladder::Plugins,

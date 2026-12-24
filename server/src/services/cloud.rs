@@ -5,15 +5,17 @@ use acloud_core::transfers::Transfers;
 use acloud_core::{Cloud, CloudConfig as CoreConfig, RemoteBlobStore};
 use acloud_embed::{EndpointSource, HttpEmbedder};
 use acloud_plugins::RegistryClient;
+use laravel::config::mail::{Mail, MailerConfig};
 use laravel::container::Registrar;
 
 use super::extract::Extract;
-use super::{Accounts, Avatars, Thumbnails};
-use acloud_mail::submission::Submission;
+use super::{Accounts, Avatars, Relay, Thumbnails};
 
-use crate::config::{CloudConfig, ClusterConfig, MailConfig};
+use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::guards::AppPasswords;
 use crate::identity::ssrf::NetworkPolicy;
+
+const RELAY: &str = "relay";
 
 pub fn register(app: &mut Registrar) {
     crate::identity::register(app);
@@ -35,23 +37,24 @@ pub fn register(app: &mut Registrar) {
             config,
         ))
     });
-    app.singleton(async |app| {
-        let settings = app.config().section::<MailConfig>();
-        let keys: acloud_mail::smtp::KeyOpener =
-            std::sync::Arc::new(|sealed| crate::identity::vault::open(sealed).ok());
-        Ok(Submission::new(
-            (*app.resolve::<Cloud>().await?).clone(),
-            &settings.hostname,
-            keys,
-            settings.messages_per_hour,
-            settings.recipients_per_hour,
-        ))
-    });
+    app.singleton(async |app| relay(&app).await);
+    app.mail()
+        .extend(RELAY, async |app, _mailer| relay(&app).await);
     app.singleton(async |app| Ok(Accounts::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |app| Ok(AppPasswords::new(app.resolve::<Cloud>().await?)));
     app.singleton(async |_| {
         registry_client().map_err(|error| laravel::Error::new(500, std::io::Error::other(error)))
     });
+}
+
+async fn relay(app: &laravel::container::Container) -> laravel::Result<Relay> {
+    let cloud = app.resolve::<Cloud>().await?;
+    Ok(Relay::new((*cloud).clone(), &app.config().app.url))
+}
+
+pub fn send_through_relay(mail: &mut Mail) {
+    mail.add_mailer(RELAY, MailerConfig::custom(RELAY));
+    RELAY.clone_into(&mut mail.default);
 }
 
 fn registry_client() -> Result<RegistryClient, String> {

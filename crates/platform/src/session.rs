@@ -13,7 +13,8 @@ use crate::{
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, mail, notifications, reading, search, secrets, servers, sql, unavailable, webhooks, work,
+    live, notifications, outgoing, reading, search, secrets, servers, sql, unavailable, webhooks,
+    work,
 };
 
 struct Ready {
@@ -89,9 +90,7 @@ async fn messaging(
     match name {
         "calls" => calls::call(capabilities, invocation, function, args).await,
         "chat" => chat::call(capabilities, invocation, call, function, args).await,
-        "mail" => mail::call(capabilities, invocation, call, function, args).await,
-        "mail-submission" => mail::submission(capabilities, invocation, call, function, args).await,
-        "mail-delivery" => mail::delivery(capabilities, invocation, function, args).await,
+        "mail-submission" => outgoing::call(capabilities, invocation, call, function, args).await,
         _ => Err(malformed()),
     }
 }
@@ -145,7 +144,7 @@ impl PlatformSession for Session {
             name @ ("identity" | "config" | "directory" | "collections" | "servers"
             | "webhooks") => shared(name, capabilities, invocation, (function, args)).await,
             "live" => live::call(&mut ready.transaction, function, args).await,
-            name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
+            name @ ("calls" | "chat" | "mail-submission") => {
                 let call = self.blobs.of_call();
                 messaging(name, capabilities, invocation, call, (function, args)).await
             }

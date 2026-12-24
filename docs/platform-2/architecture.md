@@ -45,7 +45,7 @@ The core offers only general interfaces under `acloud:platform`: identity, autho
 
 ## What stays native
 
-Office engines, PDF, rendering, mail protocols, Matrix and media services stay native or sandboxed child processes. They become providers behind the same broker and get the same checks.
+Office engines, PDF, rendering, Matrix and media services stay native or sandboxed child processes. They become providers behind the same broker and get the same checks.
 
 ## Placement
 

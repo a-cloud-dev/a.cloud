@@ -11,7 +11,7 @@ import { Page } from '@/ui/Page'
 import { Select, StatusChip, type SelectOption } from '@/ui/kit'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 
-const MANAGED_APPS = ['files', 'chat', 'contacts', 'mail', 'ai', 'admin'] as const
+const MANAGED_APPS = ['files', 'chat', 'contacts', 'ai', 'admin'] as const
 
 type ZoneDraft = {
   id: string

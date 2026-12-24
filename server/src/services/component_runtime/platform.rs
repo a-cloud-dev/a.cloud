@@ -51,7 +51,6 @@ impl Services {
     pub(super) async fn start(cloud: &Cloud, chat: Arc<dyn ChatServer>) -> Result<Self, String> {
         let capabilities = Capabilities::new(cloud.db.clone())
             .with_blobs(cloud.blobs.clone())
-            .with_mail(cloud.mail.clone())
             .with_chat(cloud.chat.clone(), Some(chat))
             .with_calls(laravel::config().section::<CallsConfig>().enabled())
             .with_vault(Arc::new(AppKeyVault))

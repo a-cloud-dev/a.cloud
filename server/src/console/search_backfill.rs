@@ -12,7 +12,7 @@ const WAIT: Duration = Duration::from_secs(1);
 #[derive(clap::Parser)]
 #[command(
     name = "search:backfill",
-    about = "Queue every existing file, page, issue, event, contact, mail and chat message for the search index"
+    about = "Queue every existing file, page, issue, event, contact and chat message for the search index"
 )]
 pub(super) struct SearchBackfill;
 

@@ -3,7 +3,7 @@ use acloud_core::secret::unix_now;
 
 use crate::support::retention;
 
-const FINISHED_MAIL_DAYS: i64 = 7;
+const SENT_MESSAGE_DAYS: i64 = 30;
 const SECONDS_PER_DAY: i64 = 86_400;
 
 #[derive(Default)]
@@ -22,19 +22,11 @@ impl Failed {
 pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     let mut failed = Failed::default();
     let shares = failed.check("expired shares", cloud.shares.sweep_expired().await);
-    let finished = unix_now() - FINISHED_MAIL_DAYS * SECONDS_PER_DAY;
-    let queued = failed.check("mail queue", cloud.mail.purge_finished(finished).await);
-    let messages = failed.check("orphaned mail", cloud.mail.purge_orphans().await);
+    let finished = unix_now() - SENT_MESSAGE_DAYS * SECONDS_PER_DAY;
+    let sent = failed.check("sent messages", cloud.outgoing.forget(finished).await);
     let extracts = failed.check("text extracts", cloud.search.sweep_extract_cache().await);
     let accounts = failed.check("deleted accounts", erase_accounts(cloud).await);
-    tracing::info!(
-        shares,
-        queued,
-        messages,
-        extracts,
-        accounts,
-        "unreachable data purged"
-    );
+    tracing::info!(shares, sent, extracts, accounts, "unreachable data purged");
     failed.0
 }
 

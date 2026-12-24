@@ -8,9 +8,8 @@ mod directory;
 mod files;
 mod http;
 mod live;
-mod mail;
 mod notifications;
-mod pictures;
+mod outgoing;
 mod reading;
 mod search;
 mod secrets;
@@ -34,10 +33,9 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
-pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 25] = [
+pub const WIT: [(&str, &str); 23] = [
     ("types", include_str!("../wit/types.wit")),
     ("chat", include_str!("../wit/chat.wit")),
     ("calls", include_str!("../wit/calls.wit")),
@@ -55,12 +53,10 @@ pub const WIT: [(&str, &str); 25] = [
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
-    ("mail", include_str!("../wit/mail.wit")),
     (
         "mail-submission",
         include_str!("../wit/mail-submission.wit"),
     ),
-    ("mail-delivery", include_str!("../wit/mail-delivery.wit")),
     ("secrets", include_str!("../wit/secrets.wit")),
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),

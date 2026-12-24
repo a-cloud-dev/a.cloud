@@ -5,7 +5,7 @@ There are three layers.
 | Layer | What it holds | How it runs |
 | --- | --- | --- |
 | Core | Accounts, rights, files, plugin engine, store, shared services, user interface | The a.cloud server |
-| Server services | Protocol servers that are no app and no file storage: the mail server and the Matrix server with call signalling | Native programs of their own, each can be left out |
+| Server services | Protocol servers that are no app and no file storage: the Matrix server with call signalling | Native programs of their own, each can be left out |
 | Plugins | Every app | Sandboxed components, one short call at a time |
 
 The core does not know what a mail or a chat room is. A protocol server is not a plugin either: it keeps connections open and works while nobody is signed in, and a plugin lives for one call.
@@ -26,12 +26,11 @@ The core holds only what every plugin needs or what must not be left to a plugin
 
 ## Protocols and their data
 
-Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a contact with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
+Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a contact with its ETag and sync token, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
 
 | Protocol | Native side | Plugin |
 | --- | --- | --- |
 | WebDAV, CardDAV | In the core, because they share storage and rights with files. Requests, address books, cards, sync tokens, sharing of address books | Contacts: pages, views, import and export |
-| IMAP, SMTP | Mail service. Connections, mailboxes, delivery, submission, rules that run at delivery, domains and keys | Mail: pages, reading, writing, settings of rules |
 | Matrix, call signalling | Matrix service. The whole Matrix server with rooms and events, media tokens | Chat and Calls: pages, bell texts, meetings, guest lobby |
 | Office, PDF | Sandboxed child processes | Editors and document workflows |
 
@@ -47,14 +46,14 @@ An earlier version of this page gave the data to the plugins. That would have pu
 ### Rules for server services
 
 - A service is a program of its own with its own code, tables and database role. It sees no tables of the core, and the core sees none of the service. The rule "SQL only in `crates/core`" becomes "SQL only in the store module of the core or of a service".
-- It answers a port such as `acloud:mail`. A plugin cannot tell who answers. Another program, for example a different mail server, can take its place through an adapter.
+- It answers a port such as `acloud:platform/chat`. A plugin cannot tell who answers. Another program can take its place through an adapter.
 - It asks the core for sign-in, rights, blobs, events and search through one narrow internal interface with a credential of its own. It never gets the rights of the core.
 - The broker checks grant and person before a call reaches the service. The service checks the person's right to its own data once more.
-- The mail service takes input from strangers. It runs without access to files, secrets and tables of the rest, so that a fault there does not reach them.
+- A service that takes input from strangers runs without access to files, secrets and tables of the rest, so that a fault there does not reach them.
 - Without the service its port answers `unavailable`, and everything else works.
 - Transactions do not span core and service. A plugin writes through the port first and repairs from events.
 
-The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. The calendar has left: its plugin keeps the data and answers CalDAV itself. Contacts follow in the same way.
+The Matrix server is still part of the core; it leaves when its plugin arrives, and until then the port hides the difference. The calendar has left: its plugin keeps the data and answers CalDAV itself. Mail has left: receiving, mailboxes, IMAP, rules, domains and keys belong to the Mail app. What stays is one outgoing mail server that the administrator enters, and one function to send a message through it, the same for every plugin. Contacts follow in the same way.
 
 ## Leaves
 
@@ -66,7 +65,7 @@ The built-in Mail and Chat pages are removed. The mail server and the Matrix ser
 
 ## Rules
 
-- The core has no domain of a server service: no mail, no rooms.
+- The core has no domain of a server service: no mailboxes, no rooms.
 - The core and the server name no app: no app tables in core migrations, no app routes, no app types in `crates/api`, no app texts or pages in the shell. Until the services have left, protocol names such as `imap` and `matrix` are on the same shrinking list as the apps; `dav` stays.
 - An app brings its own tables, WIT, HTTP handlers, pages, texts, search entries, notifications and MCP tools.
 - Pages of an app use the `ui` library and theme of the core. An app ships no own controls and no own style.

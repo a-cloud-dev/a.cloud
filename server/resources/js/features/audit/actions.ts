@@ -67,9 +67,6 @@ export const AUDIT_ACTIONS = [
   'instance.settings.update',
   'instance.logo.set',
   'instance.logo.remove',
-  'mail.imap.login',
-  'mail.smtp.login',
-  'mail.dkim.unsigned',
   'search.embeddings.configure',
   'admin.invitation.create',
   'admin.invitation.revoke',
@@ -108,15 +105,8 @@ export const AUDIT_ACTIONS = [
   'admin.team_folder.purge',
   'admin.team_folder.access',
   'admin.team_folder.access_remove',
-  'admin.mail.address_add',
-  'admin.mail.address_remove',
-  'admin.mail.domain_add',
-  'admin.mail.domain_update',
-  'admin.mail.domain_remove',
-  'admin.mail.dkim_add',
-  'admin.mail.dkim_remove',
-  'admin.mail.relay_set',
-  'admin.mail.relay_remove',
+  'admin.sending.set',
+  'admin.sending.remove',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
@@ -126,7 +116,6 @@ export const AUDIT_APPS = [
   { id: 'files', prefixes: 'share.' },
   { id: 'contacts', prefixes: 'address_book.,contacts.' },
   { id: 'chat', prefixes: 'chat.' },
-  { id: 'mail', prefixes: 'mail.' },
   { id: 'agents', prefixes: 'agent.,ai.' },
   { id: 'admin', prefixes: 'admin.,sso.,iam.,instance.,search.' },
 ] as const

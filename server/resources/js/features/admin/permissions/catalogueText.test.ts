@@ -26,7 +26,8 @@ const de: Record<string, string> = dePermissions
 describe('the access catalogue is translated', () => {
   test('every action of the Rust catalogue has an English and a German summary', () => {
     const ids = actionIds()
-    expect(ids.length).toBeGreaterThan(15)
+    expect(ids.length).toBeGreaterThan(0)
+    expect(ids).toHaveLength(read('actions.rs').split('ActionDef {').length - 1)
     for (const id of ids) {
       const key = ACTION_SUMMARIES[id]
       expect(key, `no key for action ${id}`).toBeDefined()

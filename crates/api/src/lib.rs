@@ -15,11 +15,9 @@ mod iam;
 mod identity;
 mod instance;
 mod live;
-mod mail;
-mod mail_admin;
-mod mail_view;
 mod notifications;
 mod opening;
+mod outgoing;
 mod plugins;
 mod preferences;
 mod search;
@@ -103,12 +101,6 @@ pub use live::{
     LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
     LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest, export_live_types,
 };
-pub use mail::{
-    CreateMailDomainRequest, MailDnsCheckView, MailDnsRecordView, MailDomainSetup, MailDomainView,
-    MailRecordState, UpdateMailDomainRequest, export_mail_types,
-};
-pub use mail_admin::*;
-pub use mail_view::{MailPictureConsent, PluginMail, export_mail_view_types};
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
@@ -117,6 +109,7 @@ pub use opening::{
     AdminOpenerRequest, AdminOpenerView, NewFileRequest, OpenFileRequest, OpenerApp, OpenerCreate,
     OpenerDefaultRequest, Openers, export_opening_types,
 };
+pub use outgoing::*;
 pub use plugins::{
     ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
     PluginRegistryView, PluginStoreView, export_plugin_types,

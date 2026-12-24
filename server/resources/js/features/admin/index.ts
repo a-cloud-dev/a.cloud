@@ -9,7 +9,7 @@ export const GroupsView = lazyView(() => import('./GroupsView').then((m) => m.Gr
 export const GroupDetail = lazyView(() => import('./GroupView').then((m) => m.GroupDetail))
 export const TeamFoldersView = lazyView(() => import('./TeamFoldersView').then((m) => m.TeamFoldersView))
 export const PermissionsView = lazyView(() => import('./permissions/PermissionsView').then((m) => m.PermissionsView))
-export const MailView = lazyView(() => import('./mail/MailView').then((m) => m.MailView))
+export const SendingView = lazyView(() => import('./sending/SendingView').then((m) => m.SendingView))
 export const SearchView = lazyView(() => import('./search/SearchView').then((m) => m.SearchView))
 export const AiSettingsView = lazyView(() => import('./ai/AiSettingsView').then((m) => m.AiSettingsView))
 export const NetworkView = lazyView(() => import('./network/NetworkView').then((m) => m.NetworkView))

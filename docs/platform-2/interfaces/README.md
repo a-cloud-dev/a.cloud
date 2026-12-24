@@ -54,8 +54,8 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - Events of encrypted rooms arrive without content. Keys never reach a plugin, and their text reaches neither search nor notifications.
 - A page opens a call with the element `CallRoom room="…"`; the cloud asks for camera and microphone, joins and announces it. The plugin sees no ticket, address, key or media, only who is there. The policy that allows the media server applies to the pages of apps approved for `calls`; walking elsewhere with a call running keeps that document.
 - A blob of a port is a reference. Nothing is copied until somebody reads it, so a page can name many pictures at no cost.
-- Reading all mail together with `submission.send` can carry mail out of the organisation. The approval names both as one risk. `send` works only for a signed in person and is limited.
-- The core publishes events and `live` changes with subjects of its own, such as `matrix.room`, `mail.mailbox` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
+- `mail-submission.send` can carry data out of the organisation. It works only for a signed in person and is limited.
+- The core publishes events and `live` changes with subjects of its own, such as `matrix.room` and `dav.collection`. An app may use them in `about` and `watch`; the core checks the right to them. The manifest says how the app opens a search hit or a notification of such a subject.
 
 ## Additions to interfaces that exist
 
@@ -67,19 +67,16 @@ Status: draft 0.1.0. A port is stable only after its second user. They live in `
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types` and `transactions` need no grant and are not listed for approval.
 
-## Mail
+## Sending mail
 
-Built: `mail`, `mail-submission` and `mail-delivery` in `crates/platform/wit`. They replace the draft `ports/mail.wit`.
+Built: `mail-submission` in `crates/platform/wit`. It sends through the one mail server that the administrator enters under Outgoing mail. The cloud has no mailboxes and receives nothing.
 
-- All three act only for the signed in person. A call without a person is `denied`.
-- A plugin never gets the HTML of a message. `messages` has the text, `display` the message as blocks that the core parsed and cleaned (paragraphs, lists, tables, pictures, links to `http`, `https` and `mailto` only), at most 512,000 characters and 20,000 pieces. `source` stays the raw message.
-- The element `MailBody` of the core shows one message by its id. It loads the blocks itself, so nothing of the body passes through the plugin, and it needs the person's approval of the plugin to read mail. Pictures from the web stay off until the person allows them for the message or the sender; then the core fetches them: `https` only, public addresses at every lookup and redirect, no cookies or referrer, PNG, JPEG, GIF or WebP, 8 MiB, 15 seconds. "Always for this sender" does not apply to junk, and a sender address can be forged.
-- A draft takes `document`, the value of the rich text element. The core writes the HTML and the text version from it. `quotes` names a message to quote below; its HTML is cleaned first.
-- Bodies are at most 200 KiB each and 600 KiB per call, `is-truncated` says so. Attachments and the whole message are read as blobs.
-- `send` stores a draft and waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year). `cancel` leaves the draft. The core sends within two seconds after the time, files the message as sent and removes the draft. The same `key` answers with the first submission. A send that is cut off and repeated finds its queue entry, its local delivery and its sent copy again.
-- `changes-since` without a token gives the token to start from. The platform event `mail.changed` has the subject `person` and the id of the person, and many changes before a delivery are one event.
-- `mark`, `move-to` and `remove` take whole threads or single messages and are safe to repeat. `remove` moves to the trash and deletes only what is in it.
-- Labels are IMAP keywords: lower case, without spaces.
+- Only the signed in person. A call without a person is `denied`.
+- Every message comes from the sender address of the server, with the name of the person. Answers go to the confirmed address of the person. `identities` is empty and `send` is `unavailable` while no server is set up; without a confirmed address there is no identity either.
+- A draft takes `document`, the value of the rich text element. The core writes the HTML and the text version from it. Attachments are blobs, for example a calendar invitation with its own media type.
+- `send` waits at least `undo-seconds` (at most 120) or until `send-at` (at most a year), and `cancel` works until then. The same `key` answers with the first submission.
+- A recipient the server refuses for now is tried again up to six times. `submissions` tells the state per recipient.
+- At most 100 messages and 500 recipients per person and hour, 100 people and 20 attachments with 20 MiB per message.
 
 ## Chat
 

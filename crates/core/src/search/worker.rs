@@ -72,7 +72,6 @@ impl Search {
         match found {
             Kind::File => self.run_file(op, slow, id).await,
             Kind::Contact => self.index_contact(id).await,
-            Kind::Mail => self.index_mail(id).await,
             Kind::Chat => self.index_chat(id).await,
             Kind::Person | Kind::Plugin => Ok(()),
         }
@@ -80,7 +79,6 @@ impl Search {
 
     async fn run_internal(&self, code: i16, id: i64) -> Result<()> {
         match code {
-            kind::MAILBOX_JOB => self.expand_mailbox(id).await,
             kind::ROOM_JOB => self.purge_room(id).await,
             _ => Ok(()),
         }

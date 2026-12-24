@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SUITE_APPS: [&str; 6] = ["files", "chat", "contacts", "mail", "ai", "admin"];
+pub const SUITE_APPS: [&str; 5] = ["files", "chat", "contacts", "ai", "admin"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

@@ -60,22 +60,7 @@ const CHANGING: &[(&str, &[&str])] = &[
     ("files", &["create", "replace", "set-preview"]),
     ("jobs", &["cancel", "enqueue"]),
     ("live", &["changed", "clear", "guard", "revert", "seed"]),
-    (
-        "mail",
-        &[
-            "create-mailbox",
-            "delete-mailbox",
-            "mark",
-            "move-to",
-            "remove",
-            "rename-mailbox",
-        ],
-    ),
-    (
-        "mail-delivery",
-        &["set-rules", "set-signature", "set-vacation"],
-    ),
-    ("mail-submission", &["cancel", "save-draft", "send"]),
+    ("mail-submission", &["cancel", "send"]),
     ("notifications", &["send", "withdraw"]),
     ("search", &["put", "remove"]),
     ("secrets", &["remove", "set"]),

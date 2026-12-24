@@ -216,7 +216,7 @@ mod tests {
         "/admin/ai/test",
         "/admin/iam/check",
         "/admin/iam/who-can",
-        "/admin/mail/relay/test",
+        "/admin/sending/test",
     ];
     const RECORDED_BY_THE_CORE: [&str; 11] = [
         "PUT /admin/plugins/{id}/component-servers",

@@ -4,18 +4,14 @@ use crate::support;
 use acloud_core::Cloud;
 use acloud_core::files::Permissions;
 use acloud_core::locks::NewLock;
-use acloud_core::mail::NewQueued;
 use acloud_core::secret::unix_now;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
 use acloud_core::users::deletion::Fate;
 use app::support::retention::DELETED_ACCOUNTS_KEY;
-use bytes::Bytes;
 use laravel::testing::prelude::*;
 
 const DAY: i64 = 86_400;
-const MESSAGE: &[u8] =
-    b"From: a@example.test\r\nTo: b@example.test\r\nSubject: kept\r\n\r\ntext\r\n";
 
 async fn sweep(app: &Application) {
     app.tick("sweep-storage").await.expect("the sweep succeeds");
@@ -114,46 +110,8 @@ async fn the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_the
 }
 
 #[laravel::test(app = support::app)]
-async fn the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones(app: Application) {
+async fn the_storage_sweep_removes_stale_extracts(app: Application) {
     let cloud = app.resolve::<Cloud>().await;
-    let mut queued = Vec::new();
-    for _ in 0..2 {
-        let id = cloud
-            .mail
-            .enqueue(NewQueued {
-                user_id: None,
-                envelope_from: "a@example.test".to_owned(),
-                recipients: vec!["b@far.example".to_owned()],
-                raw: Bytes::from_static(MESSAGE),
-                dsn_needed: false,
-            })
-            .await
-            .expect("enqueue");
-        queued.push(id);
-    }
-    for (id, age) in [(queued[0], 8 * DAY), (queued[1], DAY)] {
-        aging::set_mail_finished_at(&cloud.db, id, unix_now() - age)
-            .await
-            .expect("finish");
-    }
-
-    sweep(&app).await;
-
-    assert!(cloud.mail.queue_item(queued[0]).await.is_err());
-    assert!(cloud.mail.queue_item(queued[1]).await.is_ok());
-}
-
-#[laravel::test(app = support::app)]
-async fn the_storage_sweep_removes_orphaned_mail_and_stale_extracts(app: Application) {
-    let ann = support::member(&app, "ann", false).await.user.id;
-    let ben = support::member(&app, "ben", false).await.user.id;
-    let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .mail
-        .deliver(&[ann, ben], Bytes::from_static(MESSAGE))
-        .await
-        .expect("deliver");
-    aging::unlink_mail(&cloud.db, ann).await.expect("orphan");
     for (blob, at) in [("a", 1), ("b", unix_now())] {
         aging::cache_extract(&cloud.db, &blob.repeat(64), at)
             .await
@@ -162,8 +120,8 @@ async fn the_storage_sweep_removes_orphaned_mail_and_stale_extracts(app: Applica
 
     sweep(&app).await;
 
-    let [_, _, messages, threads, extracts] = aging::leftovers(&cloud.db).await.expect("count");
-    assert_eq!([messages, threads, extracts], [1, 1, 1]);
+    let [_, extracts] = aging::leftovers(&cloud.db).await.expect("count");
+    assert_eq!(extracts, 1);
 }
 
 #[laravel::test(app = support::app)]

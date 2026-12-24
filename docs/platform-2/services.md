@@ -4,12 +4,12 @@ Status: `notifications`, `search`, `events`, `jobs`, `blobs`, `live`, `directory
 
 | Interface | Serves | Decisions |
 | --- | --- | --- |
-| `http` ingress, second version | Uploads, downloads, public pages | Bodies above 256 KiB arrive as a blob. Public routes are named in the manifest and approved; their calls are anonymous, limited and never reach files, mail or other personal data |
+| `http` ingress, second version | Uploads, downloads, public pages | Bodies above 256 KiB arrive as a blob. Public routes are named in the manifest and approved; their calls are anonymous, limited and never reach files or other personal data |
 | `blobs` | Attachments, imports, large values | A reference is valid only for the plugin and call that obtained it, or while the plugin keeps it. Keeping counts, so backup and quota cover blobs of every plugin |
 | `files` | Attach from and save to Drive | Always with the rights of the current user |
 | `events` | Search, reminders, repair after downtime | Durable. An event published inside a transaction exists only if it commits. Delivered at least once, in order per subject, with a cursor per subscriber. Carries ids, never content |
 | `jobs` | Imports, reminders, feeds | Schedules in the manifest, one runner across all nodes, retries, service identity |
-| `notifications` | Bell and mail | The core applies the recipient's settings. A plugin may notify only people who can see the resource |
+| `notifications` | Bell | The core applies the recipient's settings. A plugin may notify only people who can see the resource |
 | `search` | Entries of plugins | Hits are checked against live rights before they are shown |
 | `live` | Open pages | Says that something changed, never what |
 | `http` client | Feeds, integrations | Hosts named in the grant. Private networks are refused after name resolution and on every redirect |
@@ -37,4 +37,4 @@ An app may answer a path of the server itself (`acloud:serve`), with every metho
 
 ## Combinations
 
-Reading all mail and sending to the internet are each reasonable and together a way to copy a company's mail. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.
+Reading all files and sending to the internet are each reasonable and together a way to copy a company's files. The administrator sees such combinations named as one risk before approving. A grant for personal data and a grant for free internet access are approved separately, never in one click.

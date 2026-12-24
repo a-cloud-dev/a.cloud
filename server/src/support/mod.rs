@@ -13,7 +13,6 @@ pub mod health;
 pub mod home_views;
 pub mod iam_views;
 pub mod listing;
-pub mod mail_discovery;
 pub mod names;
 pub mod nextcloud;
 pub mod notification_feed;

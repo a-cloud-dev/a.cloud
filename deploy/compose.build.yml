@@ -7,8 +7,6 @@ services:
       args:
         PROFILE: ${ACLOUD_PROFILE:-release}
         JOBS: ${ACLOUD_BUILD_JOBS:-4}
-  mail:
-    image: acloud:local
   db:
     image: acloud-db:local
     build:

@@ -41,8 +41,6 @@ mod live;
 #[cfg(test)]
 mod lost;
 #[cfg(test)]
-mod mail;
-#[cfg(test)]
 mod manifest;
 #[cfg(test)]
 mod measure;
@@ -57,7 +55,8 @@ mod notifications;
 #[cfg(test)]
 mod outbound;
 #[cfg(test)]
-mod pictures;
+mod outgoing;
+#[cfg(test)]
 #[cfg(test)]
 mod previews;
 #[cfg(test)]

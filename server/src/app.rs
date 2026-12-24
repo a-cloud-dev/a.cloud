@@ -30,7 +30,6 @@ pub fn configure() -> ApplicationBuilder {
             routing
                 .web(routes::web::routes)
                 .routes(routes::nextcloud::routes)
-                .routes(routes::discovery::routes)
                 .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
@@ -80,10 +79,10 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
             .name("chat-upkeep")
             .when(|host| matches!(host, Host::Command(_)));
     }
-    if cluster.has_any_role(&["worker-mail", "mail"]) {
+    if cluster.has_any_role(&["plugins"]) {
         ticks
-            .every(seconds(2), crate::console::mail_outbox)
-            .name("mail-outbox")
+            .every(seconds(2), crate::console::outgoing_messages)
+            .name("outgoing-messages")
             .when(|host| matches!(host, Host::Command(_)));
     }
     if cluster.has_role("worker-search") {
@@ -119,6 +118,7 @@ fn fixed_environment() -> Vec<(&'static str, &'static str)> {
 }
 
 fn identity(config: &mut laravel::config::Config, env: &laravel::config::Env) {
+    services::send_through_relay(&mut config.mail);
     if let Some(name) = env.get::<String>("PRODUCT_NAME") {
         config.app.name = name;
     }

@@ -6,7 +6,7 @@ import { HealthView } from './HealthView'
 const checks: HealthCheckView[] = [
   { id: 'database', status: 'ok', facts: [{ key: 'latencyMs', value: '3' }, { key: 'migrationsApplied', value: '60' }, { key: 'migrationsExpected', value: '60' }] },
   { id: 'renderer', status: 'error', facts: [{ key: 'path', value: '/x/acloud-render' }, { key: 'error', value: 'No such file' }] },
-  { id: 'mailQueue', status: 'warning', facts: [{ key: 'depth', value: '4' }, { key: 'oldestSeconds', value: '7200' }] },
+  { id: 'outgoing', status: 'warning', facts: [{ key: 'depth', value: '4' }, { key: 'oldestSeconds', value: '7200' }] },
 ]
 
 describe('the health page', () => {

@@ -1,5 +1,4 @@
 pub mod admin;
-pub mod discovery;
 pub mod hooks;
 pub mod identity;
 pub mod nextcloud;

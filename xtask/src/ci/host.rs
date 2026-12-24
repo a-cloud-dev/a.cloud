@@ -19,14 +19,6 @@ const MACOS_GAPS: &[(&str, &str)] = &[
         "macOS has none; test steps ran sandboxed children unconfined (ACLOUD_ALLOW_UNCONFINED=1)",
     ),
     (
-        "im_01 memory under floods",
-        "acloud-mail imap strict::im_01_floods_do_not_grow_the_process_memory reads /proc/self/statm",
-    ),
-    (
-        "au_05 lockout per address",
-        "acloud-mail smtp smtp_auth::au_05_failures_from_one_address_do_not_lock_the_account_for_another binds 127.0.0.2",
-    ),
-    (
         "linux-only code",
         "cfg(target_os = \"linux\") paths are neither linted nor tested here",
     ),

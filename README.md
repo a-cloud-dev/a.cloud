@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Your files and your team on your own server.</strong><br>
-  Open-source files and search, with servers for mail, contacts and chat. Built with Rust and PostgreSQL.
+  Open-source files and search, with servers for contacts and chat. Built with Rust and PostgreSQL.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
-**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV or enable [IMAP and SMTP](https://a-cloud-dev.github.io/a.cloud/docs.html#mail). Contacts sync over CardDAV, and Matrix clients can sign in for chat. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
+**Keep your existing clients.** Connect [Nextcloud sync apps](https://a-cloud-dev.github.io/a.cloud/docs.html#nextcloud), mount files over WebDAV. Contacts sync over CardDAV, and Matrix clients can sign in for chat. External agents can connect through [MCP](https://a-cloud-dev.github.io/a.cloud/docs.html#agents).
 
 **Apps as plugins.** The source on `main` no longer has built-in web pages for wiki, projects, calendar, contacts, chat, meetings or mail, and no editors for documents, spreadsheets, presentations or PDFs. They come back as plugins from the store. The online demo, the film and release 0.5.1 still show the earlier built-in pages and editors.
 
@@ -36,7 +36,7 @@ docker compose -f deploy/compose.yml up -d
 
 `setup.sh` writes `deploy/.env` with mode 0600 and generates the database password and the `APP_KEY`. It never overwrites a value that is already there. Compose pulls the published images `ghcr.io/henryschwerdt/a.cloud` and `ghcr.io/henryschwerdt/a.cloud-db` for `linux/amd64` and `linux/arm64`. The commands above pin both images to `0.5.1`.
 
-Change `MAIL_HOSTNAME` before enabling mail and set `APP_URL` to your public HTTPS address before serving other users.
+Set `APP_URL` to your public HTTPS address before serving other users.
 
 When `docker compose -f deploy/compose.yml ps` shows `acloud` as healthy, open http://localhost:8080. The first page creates the first administrator. Or from the command line, in a terminal (the command asks for the password and cannot read it from a pipe):
 
@@ -73,13 +73,9 @@ docker compose -f deploy/compose.yml -f deploy/compose.build.yml up -d --build
 
 The server build needs about 2 GB of free memory per compiler job (`ACLOUD_BUILD_JOBS`, 4 by default). The release image workflows (`.github/workflows/image.yml` and `db-image.yml`) do not run while GitHub Actions is switched off, so pushing a version tag currently publishes nothing (see `docs/ci.md`).
 
-### Sending mail from a home connection
+### Sending mail
 
-Mail from home or dynamic addresses is refused by large providers. `docs/mail-relay.md` sets up a relay such as Amazon SES or Brevo for sending; receiving stays direct.
-
-### Mail programs
-
-Thunderbird and Outlook find mail and contacts from the e-mail address, also when the domain's website runs elsewhere: `docs/mail-clients.md` lists the DNS entries.
+The server sends no mail on its own. Under Administration → Outgoing mail an administrator enters an existing mail server, for example Amazon SES, Brevo or the one of the organisation. Apps send invitations and messages through it.
 
 ## Backup and restore
 
