@@ -4,6 +4,7 @@ use crate::report::{Findings, Violation};
 use std::process::Command;
 
 const VENDOR: &str = "server/vendor";
+const LOCK: &str = "server/pnpm-lock.yaml";
 
 pub fn run(repo: &Repo) -> Result<Findings> {
     let mut findings = Findings::default();
@@ -22,7 +23,35 @@ pub fn run(repo: &Repo) -> Result<Findings> {
             ));
         }
     }
+    if let Some(lock) = repo.read(LOCK)? {
+        for line in misnamed(&lock) {
+            findings.push(Violation::new(
+                LOCK,
+                line,
+                "the version is not the one in the name of the package".to_owned(),
+                "write the version of the file name here, otherwise a fresh install stops.",
+            ));
+        }
+    }
     Ok(findings)
+}
+
+fn misnamed(lock: &str) -> Vec<usize> {
+    let mut package: Option<&str> = None;
+    let mut lines = Vec::new();
+    for (index, line) in lock.lines().enumerate() {
+        if line.starts_with("  '") {
+            package = line
+                .split_once("@file:vendor/")
+                .and_then(|(_, rest)| rest.split_once(".tgz':"))
+                .map(|(name, _)| name);
+        } else if let (Some(name), Some(version)) = (package, line.strip_prefix("    version: "))
+            && !name.ends_with(&format!("-{}", version.trim()))
+        {
+            lines.push(index + 1);
+        }
+    }
+    lines
 }
 
 fn earlier_contents(repo: &Repo, path: &str) -> Result<bool> {
@@ -104,6 +133,18 @@ mod tests {
         }
         let findings = run(&Repo::new(dir.path())).unwrap();
         (dir, findings)
+    }
+
+    fn lock(version: &str) -> String {
+        format!(
+            "packages:\n\n  '@a-cloud/ui@file:vendor/a-cloud-ui-1.0.0.tgz':\n    version: {version}\n\n  'other@2.0.0':\n    version: 3.0.0\n"
+        )
+    }
+
+    #[test]
+    fn the_lock_names_the_version_of_the_file() {
+        assert!(misnamed(&lock("1.0.0")).is_empty());
+        assert_eq!(misnamed(&lock("0.9.0")), [4]);
     }
 
     #[test]
