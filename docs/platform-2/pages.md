@@ -47,7 +47,7 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 
 | Question | Decision | Reason |
 | --- | --- | --- |
-| Where does it run? | A frame with `sandbox="allow-scripts allow-modals"`, so an opaque origin, with a DOM of its own | Selection, input methods, clipboard and screen readers work without being rebuilt |
+| Where does it run? | A frame with `sandbox="allow-scripts allow-modals allow-forms"`, so an opaque origin, with a DOM of its own | Selection, input methods, clipboard and screen readers work without being rebuilt. Forms raise their `submit` event, `form-action 'none'` keeps every one of them from being sent |
 | Policy | Set by the server on the document: `default-src 'none'`, scripts, styles, fonts, images and requests only from the asset path of this plugin version, workers only from `blob:`, no frames, forms or base | One version of one plugin, nothing else |
 | `strict-dynamic` | Not used | WebKit fetched an external dynamic import before refusing it |
 | WebRTC, WebTransport, `alert`, `confirm`, `prompt` | Removed by one line the server puts before the document script and every script asset | CSP cannot block WebRTC in all engines, and a child frame can load asset scripts without the start script |
@@ -63,9 +63,11 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | The keyboard goes into it | `autoFocus`, or `focus()` of `useSurface`; the script hears `onFocus` and focuses its own field | A dialog is open that does not hold it, the person is in a field outside its page, or entered a field after their last click, Enter or shortcut |
 | Height | `height="fill"`: as the only element of a page without `AppHeader` it takes the page, without header, padding or scroll bar; in a filled page it takes the height left; elsewhere the usual height | |
 | `surface.open(address)` | The shell opens `https:`, `mailto:` or `tel:` with `noopener noreferrer`, at most 2000 characters | No click or key press in the surface |
-| `surface.download(name)` | The shell saves one of the `files` the element names | No click or key press in the surface, or a name the element does not give |
+| `surface.download(name, blob?)` | The shell saves one of the `files` the element names, or the bytes of `blob` under `name` | No click or key press in the surface, or without `blob` a name the element does not give |
 
 The click is proved twice. In the frame, the start script reads the browser's user activation with functions it kept before the plugin's script ran, so the script cannot claim one; a click in the shell activates no frame. In the shell, the activation is still there and the focus is in that frame. A hostile surface can put what it was handed into an `https:` address it opens after a click; this is why opening needs one.
+
+The Firefox project of the plugin browser tests runs without tracing: Playwright's trace recorder gives a sandboxed frame user activation on every action there, so the click gate cannot be tested with it.
 
 ### Assets
 
@@ -182,7 +184,7 @@ Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50
 
 ## Files
 
-Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 64 MiB as a blob that belongs to the person and the plugin, 40 files and 256 MiB waiting at most. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
+Files: `POST /apps/{plugin}/uploads?name=` stores one file of up to 256 MiB as a blob that belongs to the person and the plugin, 40 files and 512 MiB waiting at most. The body is written to the blob store's own staging folder as it arrives, never held in memory. A visit names up to 20 of them in `X-Plugin-Files`; the plugin finds them in `visit.files` under the upload id and keeps what it wants, the rest is swept after an hour. A file of `page.files` has a signed address for this viewer that ends after an hour. A thumbnail is served as the file itself so far.
 
 A plugin that may change a file of the person can give it a preview picture: `files.set-preview(id, picture, version)` with a blob that holds a PNG or JPEG of at most 1 MiB and 4096 x 4096 points, and the `version` of the file it was drawn from. The picture is decoded and drawn anew in the sandboxed renderer. It is shown wherever Files shows a thumbnail, to whoever may see the file, until the file changes. Where the cloud draws a picture of its own (images, PDF, text), that one stays: an app cannot replace what the cloud shows of a file.
 
@@ -238,3 +240,21 @@ names = { en = "Document", de = "Dokument" }
 ```
 
 `template` is a file in `assets/` of at most 1 MiB. A double click in Files or search opens the file in the person's default app, else in the only app, else it asks. The person's default comes before the administrator's. The click gives the app that one file, writable only if `write = true` and the person may write; only the pages of the core can do this. The grant is listed under Files in apps and is dropped when the file was not opened for 90 days. An app that is switched off or that the person may not open is not offered.
+
+## A window that keeps running
+
+`<DockWindow keep={{ to: '/timer' }}>` in the `windows` of an app keeps that window, its surfaces and the app's page code alive while the person is in another app. It shrinks to a pill with the title and the app's name. Pressing it leads to `to`, inside the app; the cross emits `close` and ends the app's page code half a second later, whether the app removed the window or not.
+
+The frame is never moved, so nothing in it restarts. One pill per app, three at once, the oldest ends for a fourth. It ends on sign-out, on another person, and when the app is no longer among the person's apps, which the shell asks every thirty seconds while something is kept. A check that fails or lists no app at all is no answer; a minute of those ends what is away. A full load of the document ends it, and the browser asks first while a kept window is open. While away, `visit` answers `{ visit: 'away' }`; `call` works.
+
+## Several apps in one plugin
+
+```toml
+[[apps]]
+id = "docs"
+names = { en = "Documents", de = "Dokumente" }
+icon = "note"
+path = "/docs"
+```
+
+Up to 8 entries. Each has its own entry in the launcher, on the home page and in the palette, in place of the plugin's one entry, and its name is shown while the person is inside `path`. A `[[creates]]` whose extension is opened under `path` has that icon in the New menu. `icon` is a name of the page icons, `path` a path of the page. It stays one install with one set of rights.

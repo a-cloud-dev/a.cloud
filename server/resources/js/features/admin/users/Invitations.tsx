@@ -2,12 +2,13 @@ import { Fragment, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { InvitationView } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
-import { Button } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
+import { useIsNarrowTable } from '@/ui/hooks/useMediaQuery'
 import { ConfirmRow } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
 import { Card } from '@/ui/Card'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { BanIcon, MailPlusIcon } from 'lucide-react'
 
 type Props = { invitations: InvitationView[]; onInvite: () => void }
@@ -15,6 +16,7 @@ type Props = { invitations: InvitationView[]; onInvite: () => void }
 export function Invitations({ invitations, onInvite }: Props) {
   const t = useT()
   const format = useFormat()
+  const narrow = useIsNarrowTable()
   const [revoking, setRevoking] = useState<InvitationView | null>(null)
   if (invitations.length === 0) {
     return (
@@ -41,7 +43,7 @@ export function Invitations({ invitations, onInvite }: Props) {
               <TableHead>{t('admin.invite.col.person')}</TableHead>
               <TableHead className="hidden md:table-cell">{t('admin.invite.col.groups')}</TableHead>
               <TableHead>{t('admin.invite.col.expires')}</TableHead>
-              <TableHead />
+              <ActionHead />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -54,13 +56,17 @@ export function Invitations({ invitations, onInvite }: Props) {
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground md:table-cell">{invitation.groups.join(', ')}</TableCell>
                 <TableCell className="text-muted-foreground">{format.date(invitation.expiresAt)}</TableCell>
-                <TableCell className="w-32 text-right">
+                <ActionCell className="w-32 text-right">
                   <div className={HOVER_ACTION}>
-                    <Button variant="quiet" compact icon={BanIcon} onClick={() => setRevoking(invitation)}>
-                      {t('admin.invite.revoke')}
-                    </Button>
+                    {narrow ? (
+                      <IconButton icon={BanIcon} label={t('admin.invite.revoke')} onClick={() => setRevoking(invitation)} />
+                    ) : (
+                      <Button variant="quiet" compact icon={BanIcon} onClick={() => setRevoking(invitation)}>
+                        {t('admin.invite.revoke')}
+                      </Button>
+                    )}
                   </div>
-                </TableCell>
+                </ActionCell>
               </TableRow>
               {revoking?.id === invitation.id ? (
                 <ConfirmRow

@@ -3,11 +3,11 @@ import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { Section } from '@/ui/Section'
 import { Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteDockWindow } from './dock.tsx'
+import { RibbonPart } from './ribbon.tsx'
 import { footed } from './footed.tsx'
 import { RemoteEmpty, RemoteMenu, RemoteSwitch, RemoteToast } from './actions.tsx'
 import { BoardPart } from './board.tsx'
@@ -18,19 +18,23 @@ import { RemoteNameField } from './names.tsx'
 import { RemotePeopleField } from './people.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
+import { isOutside } from '@/ui/OutsideLink'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
 import { RemoteExtra } from './extras.tsx'
 import { linkOf } from './linkOf.ts'
 import { CopyButton } from './copy.tsx'
+import { ListColumnPart } from './listColumn.tsx'
 import { RemoteListItem } from './listItem.tsx'
 import { RemoteFilePicker } from './files.tsx'
 import { RemoteDateField, RemoteTimeField, RemoteMultiSelect, RemoteSelect } from './choices.tsx'
 import { RemoteCheckbox, RemoteTextField } from './fields.tsx'
 import { DateMark } from './dates.tsx'
 import { AvatarMark, IconMark, MarkView, Marks } from './marks.tsx'
-import { HeaderPart, IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
+import { HeaderPart } from './header.tsx'
+import { ColumnSection } from './listColumn.tsx'
+import { IconButtonPart, NavActionPart, NavItemPart, NavSectionPart, PageFrame, SidePanelPart, TabsPart } from './shell.tsx'
 import { fileAddress, type Session } from './session.ts'
 import { RemoteBanner } from './covers.tsx'
 import { RichTextPart } from './rich.tsx'
@@ -42,6 +46,7 @@ import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteFileActions } from './fileActions.tsx'
 import { RemoteMailBody } from './lazyParts.ts'
+import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
   const node = useSyncExternalStore(session.subscribe, () => session.node(id))
@@ -91,6 +96,12 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <NavItemPart session={session} node={node} />
     case 'NavAction':
       return <NavActionPart session={session} node={node} />
+    case 'ListColumn':
+      return (
+        <ListColumnPart session={session} node={node}>
+          {children}
+        </ListColumnPart>
+      )
     case 'SidePanel':
       return (
         <SidePanelPart session={session} node={node}>
@@ -98,6 +109,10 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         </SidePanelPart>
       )
     case 'Windows':
+      return null
+    case 'Ribbon':
+      return <RibbonPart session={session} node={node} />
+    case 'RibbonState':
       return null
     case 'DockWindow':
       return (
@@ -109,9 +124,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <Section title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <ColumnSection title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links wrap /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
-        </Section>
+        </ColumnSection>
       )
     case 'List':
       return (
@@ -144,9 +159,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Avatar':
       return <AvatarMark session={session} {...node.props} />
     case 'StatusChip':
-      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
+      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links={!isOutside(node.props.to ?? '')} />
     case 'Tag':
-      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links />
+      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links={!isOutside(node.props.to ?? '')} />
     case 'ProgressBar':
       return <ProgressBar value={node.props.value} label={node.props.label} />
     case 'TextField':
@@ -216,6 +231,8 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <RemoteEmpty props={node.props}>{children}</RemoteEmpty>
     case 'Toast':
       return <RemoteToast session={session} id={id} props={node.props} events={node.events} />
+    case 'Notice':
+      return <RemoteNotice session={session} id={id} props={node.props} events={node.events} />
     case 'CommandPicker':
       return <RemoteCommandPicker session={session} id={id} from={from} props={node.props} events={node.events} />
     case 'RichText':

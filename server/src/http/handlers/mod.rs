@@ -59,6 +59,7 @@ pub mod groups;
 pub mod home;
 pub mod hooks;
 pub mod iam;
+mod installing;
 pub mod login_flows;
 pub mod mail_discovery;
 pub mod nextcloud;

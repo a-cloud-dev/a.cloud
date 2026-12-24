@@ -2,20 +2,17 @@ use std::sync::LazyLock;
 
 use sqlx::PgConnection;
 
-use super::limits::{require_depth, require_node_room};
+use super::limits::require_node_room;
 use super::names::{validate_checksum, validate_name};
 use super::sql::assemble;
 use super::txn::{Held, bump, mark_dead};
-use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read, record_in};
+use super::{Condition, Entry, Files, Node, Permissions, Put, Written, read};
 use crate::blobs::StoredBlob;
 use crate::locks::Probe;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
 const MAX_VERSIONS: i64 = 20;
-const DIR_MIME: &str = "httpd/unix-directory";
-
-const INSERT_DIR: &str = include_str!("../../sql/files/insert_dir.sql");
 
 const INSERT_FILE: &str = include_str!("../../sql/files/insert_file.sql");
 
@@ -110,36 +107,6 @@ impl Files {
             .await?;
         bump(&mut locked.tx, parent_id, 0).await?;
         let entry = read::find(&mut locked.tx, user_id, node_id).await?;
-        locked.tx.commit().await?;
-        Ok(entry)
-    }
-
-    pub async fn create_dir(&self, user_id: i64, parent_id: i64, name: &str) -> Result<Entry> {
-        let name = validate_name(name)?;
-        let name = name.as_str();
-        let mut locked = self.begin_locked(user_id, &[parent_id]).await?;
-        let parent = locked.get(parent_id)?;
-        parent.require(Permissions::CREATE)?;
-        require_live_dir(parent)?;
-        let owner_id = parent.node.owner_id;
-        self.require_unlocked(&mut locked, user_id, &[Probe::creating_in(parent_id)])
-            .await?;
-        require_depth(&mut locked.tx, parent_id, 0).await?;
-        require_node_room(&mut locked.tx, owner_id, 1).await?;
-        let now = unix_now();
-        let id: i64 = sqlx::query_scalar(INSERT_DIR)
-            .bind(owner_id)
-            .bind(parent_id)
-            .bind(name)
-            .bind(DIR_MIME)
-            .bind(now)
-            .bind(user_id)
-            .fetch_one(&mut *locked.tx)
-            .await
-            .map_err(|error| Error::from(error).or_exists(name))?;
-        bump(&mut locked.tx, parent_id, 0).await?;
-        record_in(&mut locked.tx, id, user_id, "created", None).await?;
-        let entry = read::find(&mut locked.tx, user_id, id).await?;
         locked.tx.commit().await?;
         Ok(entry)
     }

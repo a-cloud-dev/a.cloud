@@ -42,11 +42,16 @@ impl Blobs {
         &mut self.call
     }
 
-    fn create(&mut self, name: &str, media_type: &str) -> Result<Val, Fault> {
+    fn create(
+        &mut self,
+        capabilities: &Capabilities,
+        name: &str,
+        media_type: &str,
+    ) -> Result<Val, Fault> {
         if self.open.len() >= MAX_OPEN {
             return Err(Fault::new(FaultKind::Limit, "16 uploads are open"));
         }
-        let upload = BlobUpload::start(name, media_type).map_err(fault)?;
+        let upload = capabilities.start_upload(name, media_type).map_err(fault)?;
         self.next += 1;
         self.open.insert(self.next, upload);
         Ok(Val::U32(self.next))
@@ -66,9 +71,9 @@ impl Blobs {
         args: &[Val],
     ) -> Result<Option<Val>, Fault> {
         match (function, args) {
-            ("[static]upload.create", [name, media_type]) => {
-                self.create(text(name)?, text(media_type)?).map(Some)
-            }
+            ("[static]upload.create", [name, media_type]) => self
+                .create(capabilities, text(name)?, text(media_type)?)
+                .map(Some),
             ("[method]upload.write", [Val::U32(number), chunk]) => {
                 self.write(*number, list(chunk)?).await
             }

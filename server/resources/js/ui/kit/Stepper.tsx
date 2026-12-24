@@ -3,17 +3,20 @@ import { InlineInput } from './InlineInput'
 import { ToolbarButton } from './ToolbarButton'
 import { MinusIcon, PlusIcon } from 'lucide-react'
 
-type Props = { label: string; value: number; min?: number; max?: number; step?: number; decreaseLabel: string; increaseLabel: string; onChange: (value: number) => void }
+type Props = { label: string; value: number; min?: number; max?: number; step?: number; unit?: string; decreaseLabel: string; increaseLabel: string; onChange: (value: number) => void }
 
 const merge = (state: { text: string | null }, change: { text: string | null }) => ({ ...state, ...change })
 
-export function Stepper({ label, value, min = 1, max = 400, step = 1, decreaseLabel, increaseLabel, onChange }: Props) {
+export function Stepper({ label, value, min = 1, max = 400, step = 1, unit, decreaseLabel, increaseLabel, onChange }: Props) {
   const [state, patch] = useReducer(merge, { text: null })
-  const clamp = (next: number) => Math.min(max, Math.max(min, next))
+  const digits = String(step).split('.')[1]?.length ?? 0
+  const rounded = (next: number) => Number(next.toFixed(digits))
+  const clamp = (next: number) => rounded(Math.min(max, Math.max(min, next)))
+  const shown = value.toLocaleString(undefined, { maximumFractionDigits: digits, useGrouping: false })
   const commit = (raw: string) => {
     const parsed = Number(raw.replace(',', '.'))
     patch({ text: null })
-    if (Number.isFinite(parsed) && raw.trim() !== '') onChange(clamp(Math.round(parsed)))
+    if (Number.isFinite(parsed) && raw.trim() !== '') onChange(clamp(parsed))
   }
   return (
     <div className="inline-flex items-center gap-px">
@@ -23,7 +26,7 @@ export function Stepper({ label, value, min = 1, max = 400, step = 1, decreaseLa
         width={44}
         align="center"
         selectOnFocus
-        value={state.text ?? String(value)}
+        value={state.text ?? shown}
         onChange={(event) => patch({ text: event.target.value })}
         onBlur={(event) => commit(event.target instanceof HTMLInputElement ? event.target.value : '')}
         onKeyDown={(event) => {
@@ -31,8 +34,9 @@ export function Stepper({ label, value, min = 1, max = 400, step = 1, decreaseLa
           if (event.key === 'ArrowUp') onChange(clamp(value + step))
           if (event.key === 'ArrowDown') onChange(clamp(value - step))
         }}
-        inputProps={{ inputMode: 'numeric' }}
+        inputProps={{ inputMode: digits > 0 ? 'decimal' : 'numeric', maxLength: 20 }}
       />
+      {unit ? <span className="text-xs text-muted-foreground">{unit}</span> : null}
       <ToolbarButton icon={PlusIcon} label={increaseLabel} width={28} disabled={value >= max} onClick={() => onChange(clamp(value + step))} />
     </div>
   )

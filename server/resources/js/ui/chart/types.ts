@@ -2,11 +2,11 @@ import type { Signal } from '../theme/signal'
 import type { Values } from './scale'
 import type { Look } from './series'
 
-export type ChartKind = 'line' | 'bar' | 'area' | 'points'
+export type ChartKind = 'line' | 'bar' | 'area' | 'points' | 'ring'
 
 export type ChartSeries = { id: string; label: string; signal?: Signal; values: Values }
 
-export type ChartAxis = { title: string; labels: readonly string[]; ticks?: readonly string[]; days?: readonly number[]; dayName?: (day: number) => string; notes?: readonly string[] }
+export type ChartAxis = { title: string; labels: readonly string[]; ticks?: readonly string[]; days?: readonly number[]; dayName?: (day: number) => string; notes?: readonly string[]; signals?: readonly Signal[] }
 
 export type ChartTarget = { label: string; values: Values }
 
@@ -16,6 +16,7 @@ export type ChartProps = {
   label: string
   kind: ChartKind
   stacked?: boolean
+  curve?: 'step'
   x: ChartAxis
   series: readonly ChartSeries[]
   target?: ChartTarget

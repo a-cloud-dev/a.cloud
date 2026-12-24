@@ -113,3 +113,17 @@ describe('lists whose rows are moved', () => {
     expect(input?.value).toBe('')
   })
 })
+
+test('the actions of the chosen row are marked to stay in sight, a set one stands apart', async () => {
+  const actions = [{ id: 'star', icon: 'star' as const, label: 'Star', pressed: true }, { id: 'remove', icon: 'trash' as const, label: 'Remove' }]
+  const { container } = await draw([
+    [2, 'List', {}, [], [3, 4]],
+    [3, 'ListItem', { id: 'a', title: 'Login', actions }, ['action'], []],
+    [4, 'ListItem', { id: 'b', title: 'Logout', selected: true, actions }, ['action'], []],
+  ])
+
+  const groups = [...container.querySelectorAll('[data-slot="row-actions"]')]
+
+  expect(groups.map((group) => group.hasAttribute('data-current'))).toEqual([false, true])
+  expect(groups.map((group) => group.querySelector('[aria-label="Star"]'))).toEqual([null, null])
+})

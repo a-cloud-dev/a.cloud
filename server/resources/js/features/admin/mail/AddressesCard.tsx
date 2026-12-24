@@ -10,7 +10,7 @@ import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { Card } from '@/ui/Card'
 import { Toolbar } from '@/ui/Toolbar'
 import { Tag } from '@/ui/kit'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { AddressDialog } from './AddressDialog'
 import { addressApi } from './addressApi'
 import { PlusIcon, Trash2Icon } from 'lucide-react'
@@ -58,7 +58,7 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
                 <TableHead>{t('admin.mail.address.address')}</TableHead>
                 <TableHead>{t('admin.mail.address.person')}</TableHead>
                 <TableHead>{t('admin.mail.address.kind')}</TableHead>
-                <TableHead />
+                <ActionHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -68,9 +68,9 @@ export function AddressesCard({ addresses, domains, people, focus }: Props) {
                   <TableCell className="text-base">{address.address}</TableCell>
                   <TableCell className="text-muted-foreground">{address.userName}</TableCell>
                   <TableCell>{address.kind === 'primary' ? <Tag strong>{t('admin.mail.address.primary')}</Tag> : <Tag>{t('admin.mail.address.alias')}</Tag>}</TableCell>
-                  <TableCell className="w-12 text-right">
+                  <ActionCell className="w-12 text-right">
                     <IconButton small icon={Trash2Icon} label={t('admin.mail.address.remove', { address: address.address })} onClick={() => setRemoving(address)} />
-                  </TableCell>
+                  </ActionCell>
                 </TableRow>
                 {removing?.id === address.id ? (
                   <ConfirmRow

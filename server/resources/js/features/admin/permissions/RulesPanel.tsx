@@ -3,7 +3,8 @@ import { router } from '@inertiajs/react'
 import { httpApi } from '@/http/client'
 import { useT } from '@/i18n'
 import { failureText } from '@/i18n/serverErrors'
-import { Button, IconButton } from '@/ui/Button'
+import { RowButtons } from '@/ui/ActionCell'
+import { Button } from '@/ui/Button'
 import { ConfirmRow } from '@/ui/InlineConfirm'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
@@ -12,7 +13,7 @@ import { Card } from '@/ui/Card'
 import { Toolbar, HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
 import { openRow, useListKeys } from '@/ui/hooks/useListKeys'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import type { IamRuleView } from '@/types/api'
 import { draftOf, requestOf, type Data } from './model'
 import { RuleDialog } from './RuleDialog'
@@ -61,7 +62,7 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                 <TableHead>{t('admin.permissions.col.effect')}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t('admin.permissions.col.applies')}</TableHead>
                 <TableHead>{t('admin.permissions.col.enabled')}</TableHead>
-                <TableHead />
+                <ActionHead />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -88,12 +89,17 @@ export function RulesPanel({ data, highlight }: { data: Data; highlight: number 
                     <TableCell>
                       <Switch checked={rule.enabled} label={t('admin.permissions.rules.enable', { name: rule.name })} onChange={(checked) => void toggle(rule, checked)} />
                     </TableCell>
-                    <TableCell className="w-24 text-right">
+                    <ActionCell className="w-24 text-right">
                       <div className={`flex justify-end ${HOVER_ACTION}`}>
-                        <IconButton icon={PencilIcon} label={t('admin.permissions.rules.edit', { name: rule.name })} onClick={() => setDialog({ kind: 'edit', rule })} />
-                        {rule.builtIn ? null : <IconButton icon={Trash2Icon} label={t('admin.permissions.rules.delete', { name: rule.name })} onClick={() => setDialog({ kind: 'delete', rule })} />}
+                        <RowButtons
+                          label={t('admin.permissions.rules.actions', { name: rule.name })}
+                          buttons={[
+                            { id: 'edit', icon: PencilIcon, label: t('admin.permissions.rules.edit', { name: rule.name }), onSelect: () => setDialog({ kind: 'edit', rule }) },
+                            ...(rule.builtIn ? [] : [{ id: 'delete', icon: Trash2Icon, danger: true, label: t('admin.permissions.rules.delete', { name: rule.name }), onSelect: () => setDialog({ kind: 'delete', rule }) }]),
+                          ]}
+                        />
                       </div>
-                    </TableCell>
+                    </ActionCell>
                   </TableRow>
                   {dialog?.kind === 'delete' && dialog.rule.id === rule.id ? (
                     <ConfirmRow

@@ -55,12 +55,14 @@ pub struct LivePage {
     #[sqlx(rename = "manifest_json")]
     pub manifest: Value,
     pub logo_digest: Option<String>,
+    pub apps: Value,
 }
 
 impl Plugins {
     pub async fn live_component_pages(&self, scope: &str) -> Result<Vec<LivePage>> {
         Ok(sqlx::query_as(
-            "SELECT m.plugin_id, m.digest, m.generation, p.manifest_json, a.sha256 AS logo_digest
+            "SELECT m.plugin_id, m.digest, m.generation, p.manifest_json, a.sha256 AS logo_digest,
+                 coalesce(m.manifest_json -> 'apps', '[]'::jsonb) AS apps
              FROM plugin_component_scopes s
              JOIN plugin_component_live_members m
                ON (m.scope, m.generation) = (s.scope, s.active_generation)

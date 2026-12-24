@@ -100,9 +100,6 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
       <div
         ref={ref}
         data-slot="timeline"
-        role="treegrid"
-        aria-label={label}
-        aria-rowcount={lines.length}
         hidden={rows.length === 0}
         onScroll={onScroll}
         className="relative max-h-[70vh] overflow-auto overscroll-x-contain rounded-md border border-border bg-background select-none"
@@ -133,43 +130,45 @@ export function Timeline({ label, column, scale, today, rows, links = [], marker
               <Backdrop scale={scale} from={range.from} first={window.first} last={window.last} dayWidth={dayWidth} today={today} markers={markers} />
               <Links links={drawn} width={width} height={height} loose={gestures.loose} marked={[picked?.key, hovered ?? undefined]} />
             </div>
-            {places.map((at) => {
-              const line = lines[at]
-              if (!line) return null
-              const { row } = line
-              const span = spanOf(row)
-              return (
-                <div key={row.id} role="row" data-row={row.id} aria-level={line.depth + 1} aria-rowindex={at + 1} aria-expanded={line.parent ? isOpen(row) : undefined} className={cn('group/row absolute flex hover:bg-muted/40', drop?.move.id === row.id && 'opacity-40')} style={{ top: at * ROW, height: ROW, width: columnWidth + width }} onFocus={() => patch({ active: row.id })}>
-                  <NameCell line={line} indent={phone ? 8 : 14} width={columnWidth} open={isOpen(row)} active={row.id === current} texts={texts} onFold={() => fold(row)} onOpen={onOpen ? () => onOpen(row.id) : undefined} onKey={(event) => keys.onName(event, line)} onGrab={onReorder ? (event, grip) => grab.down(event, row.id, grip) : undefined} target={drop?.into === row.id} />
-                  <div role="gridcell" className="relative shrink-0" style={{ width }}>
-                    {span ? <Away span={span} from={range.from} dayWidth={dayWidth} seen={seen} label={texts.show(row.title)} onShow={() => showDay(span.start)} /> : null}
-                    <Track
-                      row={row}
-                      span={span}
-                      from={range.from}
-                      dayWidth={dayWidth}
-                      column={columnWidth}
-                      active={row.id === current}
-                      targeted={linking?.to === row.id && linking.from !== row.id}
-                      draft={draft?.id === row.id}
-                      drawing={draft?.id === row.id && draft.drawing === true}
-                      format={format}
-                      drawLabel={texts.draw(row.title)}
-                      describedBy={helpId}
-                      movable={onMove !== undefined}
-                      linkable={onLink !== undefined}
-                      onDown={(event, drag) => gestures.down(event, row.id, drag)}
-                      onKey={(event) => keys.onBar(event, row.id)}
-                      onCreate={() => keys.create(row.id)}
-                      onOpen={onOpen ? () => onOpen(row.id) : undefined}
-                      onBlur={() => {
-                        if (request === null) keys.commit()
-                      }}
-                    />
+            <div role="treegrid" aria-label={label} aria-rowcount={lines.length}>
+              {places.map((at) => {
+                const line = lines[at]
+                if (!line) return null
+                const { row } = line
+                const span = spanOf(row)
+                return (
+                  <div key={row.id} role="row" data-row={row.id} aria-level={line.depth + 1} aria-rowindex={at + 1} aria-expanded={line.parent ? isOpen(row) : undefined} className={cn('group/row absolute flex hover:bg-muted/40', drop?.move.id === row.id && 'opacity-40')} style={{ top: at * ROW, height: ROW, width: columnWidth + width }} onFocus={() => patch({ active: row.id })}>
+                    <NameCell line={line} indent={phone ? 8 : 14} width={columnWidth} open={isOpen(row)} active={row.id === current} texts={texts} onFold={() => fold(row)} onOpen={onOpen ? () => onOpen(row.id) : undefined} onKey={(event) => keys.onName(event, line)} onGrab={onReorder ? (event, grip) => grab.down(event, row.id, grip) : undefined} target={drop?.into === row.id} />
+                    <div role="gridcell" className="relative shrink-0" style={{ width }}>
+                      {span ? <Away span={span} from={range.from} dayWidth={dayWidth} seen={seen} label={texts.show(row.title)} onShow={() => showDay(span.start)} /> : null}
+                      <Track
+                        row={row}
+                        span={span}
+                        from={range.from}
+                        dayWidth={dayWidth}
+                        column={columnWidth}
+                        active={row.id === current}
+                        targeted={linking?.to === row.id && linking.from !== row.id}
+                        draft={draft?.id === row.id}
+                        drawing={draft?.id === row.id && draft.drawing === true}
+                        format={format}
+                        drawLabel={texts.draw(row.title)}
+                        describedBy={helpId}
+                        movable={onMove !== undefined}
+                        linkable={onLink !== undefined}
+                        onDown={(event, drag) => gestures.down(event, row.id, drag)}
+                        onKey={(event) => keys.onBar(event, row.id)}
+                        onCreate={() => keys.create(row.id)}
+                        onOpen={onOpen ? () => onOpen(row.id) : undefined}
+                        onBlur={() => {
+                          if (request === null) keys.commit()
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
             {drop && drop.line !== null ? <div aria-hidden data-drop className="pointer-events-none absolute right-0 z-20 h-0.5 -translate-y-1/2 bg-primary" style={{ top: drop.line * ROW, left: 4 + drop.depth * (phone ? 8 : 14) }} /> : null}
             {picked ? (
               <UnlinkButton

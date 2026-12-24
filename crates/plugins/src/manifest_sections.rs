@@ -120,6 +120,15 @@ pub struct OpensSection {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct AppSection {
+    pub id: String,
+    pub names: BTreeMap<String, String>,
+    pub icon: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreatesSection {
     pub extension: String,
     pub template: String,

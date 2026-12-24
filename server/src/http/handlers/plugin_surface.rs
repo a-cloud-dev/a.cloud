@@ -137,7 +137,12 @@ mod tests {
     fn a_surface_reaches_only_its_own_assets() {
         let policy = policy("https://cloud.test/plugin-assets/a/b/sealed/");
 
-        assert!(policy.starts_with("sandbox allow-scripts allow-modals; default-src 'none'; "));
+        assert!(
+            policy.starts_with(
+                "sandbox allow-scripts allow-modals allow-forms; default-src 'none'; "
+            )
+        );
+        assert!(policy.contains("; form-action 'none'; "));
         assert!(!policy.contains("allow-same-origin") && !policy.contains("strict-dynamic"));
         assert!(!policy.contains("'self';") || policy.ends_with("webrtc 'block'"));
         assert!(!policy.contains('{') && !policy.contains('\n'));

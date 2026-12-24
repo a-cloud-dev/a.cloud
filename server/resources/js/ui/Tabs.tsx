@@ -29,7 +29,7 @@ export function Tabs({ value, tabs, onChange, label, height = 'row', divided = t
         {leading ? <span className="flex items-center">{leading}</span> : null}
         {tabs.map((tab) => {
           const element = (
-            <TabsTrigger key={tab.id} value={tab.id} data-testid={tab.testId} className={cn('h-full', stretch && 'flex-1 justify-center')}>
+            <TabsTrigger key={tab.id} value={tab.id} {...(children ? {} : { 'aria-controls': undefined })} data-testid={tab.testId} className={cn('h-full', stretch && 'flex-1 justify-center')}>
               {tab.color ? <span aria-hidden className="mr-1.5 size-2 rounded-sm" style={{ backgroundColor: tab.color }} /> : null}
               {tab.label}
             </TabsTrigger>

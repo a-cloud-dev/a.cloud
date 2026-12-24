@@ -1,0 +1,120 @@
+import type { ChildProcess } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { GALLERY as BASE, startGallery, stopGallery } from './support/gallery'
+
+const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
+const WIDTHS = [375, 1440]
+const THEMES = ['light', 'dark']
+const REACH = 11
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]' }
+
+test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
+
+let gallery: ChildProcess | null = null
+
+test.beforeAll(async () => {
+  gallery = await startGallery()
+  mkdirSync(SHOTS, { recursive: true })
+})
+
+test.afterAll(() => stopGallery(gallery))
+
+async function open(page: Page, name: string, width: number, theme = 'light') {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto(`/elements.html?case=${name}&theme=${theme}`)
+  await expect(page.locator(DRAWN[name] ?? 'main').first()).toBeVisible()
+}
+
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox()
+  if (!found) throw new Error('not on screen')
+  return found
+}
+
+const rowsOf = (page: Page, label: string) => page.getByRole('list', { name: label }).locator('[data-slot="item"]')
+
+const heights = (rows: Locator) => rows.evaluateAll((found) => found.map((row) => row.clientHeight))
+
+const reaches = (target: Locator) =>
+  target.evaluate((element, reach) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return [-reach, reach].every((step) => {
+      const found = document.elementFromPoint(x + width / 2, y + height / 2 + step)
+      return found !== null && (element === found || element.contains(found))
+    })
+  }, REACH)
+
+async function faults(page: Page, rules: string[]) {
+  const results = await new AxeBuilder({ page }).withRules(rules).analyze()
+  return results.violations.flatMap((violation) => violation.nodes.map((node) => `${violation.id}: ${node.html.slice(0, 120)}`))
+}
+
+for (const theme of THEMES)
+  for (const width of WIDTHS)
+    test(`rows at ${width} px, ${theme}`, async ({ page }) => {
+      await open(page, 'rows', width, theme)
+      await page.screenshot({ path: resolve(SHOTS, `rows-${width}-${theme}.png`), fullPage: true })
+      const backlog = rowsOf(page, 'Backlog')
+      expect(new Set(await heights(backlog)).size).toBe(1)
+      const oneLine = await heights(rowsOf(page, 'One line'))
+      expect(new Set(oneLine).size).toBe(1)
+      expect(oneLine[0]).toBeLessThanOrEqual(width < 500 ? 48 : 40)
+      for (const mark of await rowsOf(page, 'One line').locator('[data-slot="item-ends"]').all()) expect(await mark.evaluate((ends) => ends.scrollWidth - ends.clientWidth)).toBe(0)
+      for (const row of await backlog.all()) {
+        const title = await box(row.locator('[data-slot="item-title"]'))
+        if ((await row.locator('[data-slot="item-ends"]').count()) === 0) continue
+        const marks = await box(row.locator('[data-ends] > * > :visible').first())
+        if (width < 500) {
+          expect(marks.y).toBeGreaterThanOrEqual(title.y + title.height - 1)
+          expect(Math.abs(marks.x - title.x)).toBeLessThanOrEqual(1)
+          expect(marks.x).toBeLessThan(width)
+        } else {
+          expect(Math.abs(marks.y + marks.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(4)
+        }
+      }
+      await expect(page.getByText('harbour').first()).toBeVisible({ visible: width > 500 })
+    })
+
+for (const width of WIDTHS)
+  test(`every fact of a section is on screen at ${width} px`, async ({ page }) => {
+    await open(page, 'facts', width)
+    for (const fact of ['mira@example.org', '+43 660 0000000', 'Harbour master', 'Northern office']) {
+      const shown = await box(page.getByText(fact))
+      expect(shown.x + shown.width).toBeLessThanOrEqual(width)
+    }
+  })
+
+const RULES: Record<string, string[]> = {
+  tabs: ['aria-valid-attr-value'],
+  timeline: ['aria-required-children'],
+  table: ['empty-table-header', 'aria-required-children'],
+  calendar: ['label-content-name-mismatch'],
+}
+
+for (const [name, rules] of Object.entries(RULES))
+  for (const theme of THEMES)
+    test(`${name} has no findings, ${theme}`, async ({ page }) => {
+      await open(page, name, 1440, theme)
+      await page.screenshot({ path: resolve(SHOTS, `${name}-${theme}.png`) })
+      expect(await faults(page, rules)).toEqual([])
+    })
+
+test('a day of a month is spoken with the words that are shown', async ({ page }) => {
+  await open(page, 'calendar', 1440)
+  const days = await page.locator('[role=gridcell] button').evaluateAll((found) => found.map((day) => [day.textContent ?? '', day.getAttribute('aria-label') ?? '']))
+  expect(days.filter(([shown = '', spoken = '']) => !spoken.includes(shown))).toEqual([])
+})
+
+test('select boxes and calendar bars can be hit across 24 px', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'rows', width)
+    expect(await reaches(page.getByRole('checkbox').first())).toBe(true)
+  }
+  await open(page, 'table', 1440)
+  expect(await reaches(page.getByRole('checkbox').first())).toBe(true)
+  await open(page, 'calendar', 1440)
+  for (const title of ['Dry dock', 'Inspection', 'Call']) expect(await reaches(page.locator(`[data-occ][title^="${title}"]`))).toBe(true)
+})

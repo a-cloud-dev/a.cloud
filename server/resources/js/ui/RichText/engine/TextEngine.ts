@@ -14,6 +14,7 @@ import { sanitizePastedHtml } from '../paste/sanitize'
 import { commentMarks, commentMarksKey } from '../plugins/commentMarks'
 import { docComments } from '../plugins/commentRanges'
 import { listMarkers } from '../plugins/listMarkers'
+import { toggleCheckAt } from '../commands/lists'
 import { tableWidths } from '../plugins/tableWidths'
 import { uniqueIds } from '../plugins/uniqueIds'
 import type { StyleResolver } from '../schema/styles'
@@ -68,7 +69,7 @@ export class TextEngine {
 
   private plugins(): Plugin[] {
     const own = this.options.plugins ?? []
-    return [...own, ...this.history.plugins, typingRules(), ...editingKeymaps(this.history, this.options.compact), uniqueIds, commentMarks, tableWidths, listMarkers, tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
+    return [...own, ...this.history.plugins, typingRules(), ...editingKeymaps(this.history, this.options.compact), uniqueIds, commentMarks, tableWidths, listMarkers(this.options.readOnly ? { mayTick: this.mayTick, toggle: (pos) => this.exec(toggleCheckAt(pos)) } : null), tableEditing(), dropCursor({ color: 'var(--primary)' }), gapCursor()]
   }
 
   get resolver(): StyleResolver {

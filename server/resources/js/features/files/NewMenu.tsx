@@ -5,6 +5,7 @@ import { useT } from '@/i18n'
 import { FilePicker } from '@/ui/FilePicker'
 import { useContributeNewEntries } from '@/ui/hooks/newEntries'
 import type { MenuEntry } from '@/ui/Menu'
+import { pluginGlyph } from '@/ui/pluginIcons'
 import { newFolder } from './newFolder'
 import { fromFileList, uploads } from '@/features/upload'
 import { createFile } from '@/features/opening/light'
@@ -27,7 +28,7 @@ export function NewMenu() {
   const creations: MenuEntry[] = offered.map(({ app, create, name }) => ({
     id: `new-${app.id}-${create.extension}`,
     label: offered.filter((other) => other.name === name).length > 1 ? `${name} (${app.name})` : name,
-    icon: FilePlusIcon,
+    icon: (create.icon === null ? undefined : pluginGlyph(create.icon)) ?? FilePlusIcon,
     onSelect: () => (parentId === null ? undefined : createFile(parentId, app.id, create.extension, name)),
   }))
   const entries: MenuEntry[] = canWrite

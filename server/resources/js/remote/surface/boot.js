@@ -136,7 +136,7 @@
       onMessage: listen('message'),
       onFocus: listen('focus'),
       open: (address) => reach({ t: 'open', address }),
-      download: (name) => reach({ t: 'download', name }),
+      download: (name, blob) => reach({ t: 'download', name, blob }),
       send: (type, data = null) => tellShell({ t: 'send', type, data }),
       read: (name) => ask({ t: 'read', name }),
       fontList: () => ask({ t: 'fontList' }),

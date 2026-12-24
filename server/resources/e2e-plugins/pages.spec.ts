@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 test('notes: list, validation error, new note, caret and deep link', async ({ page }) => {
   await page.goto('/apps/notes')
   await expect(page.getByRole('heading', { name: 'Notes', level: 1 })).toBeVisible()
-  await expect(page.getByText('From Notes')).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Notes' })).toBeVisible()
   await page.getByRole('button', { name: 'Add' }).click()
   await expect(page.getByRole('alert')).toHaveText('Enter a title.')
   const title = page.getByLabel('Title')
@@ -48,7 +48,7 @@ test('board: keyboard only and pointer move reach the server', async ({ page }) 
   await page.goto('/apps/showcase/board?cards=300')
   const todo = page.getByRole('list', { name: 'To do' })
   const doing = page.getByRole('list', { name: 'In progress' })
-  await expect(page.getByRole('heading', { name: 'To do 75' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'To do', exact: true }).locator('..')).toContainText('75')
   expect(await todo.getByRole('listitem').count()).toBeLessThan(40)
   const card = page.getByRole('button', { name: /^Card 1:/ })
   await card.focus()
@@ -163,3 +163,16 @@ test('board: cards outside the view are reached by keyboard and accept a drop', 
   await expect(page.getByText('2 moves')).toBeVisible()
   await expect(todo).toBeVisible()
 })
+
+for (const width of [375, 700, 1024, 1440]) {
+  test(`the head of an app is one row at ${width}: its views give way before its name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/apps/harbour')
+    const head = page.locator('[data-slot="app-header"]')
+    const name = head.getByRole('heading', { level: 1 })
+    await expect(name).toBeVisible()
+    await expect(head.getByRole('button', { name: 'Star' })).toBeVisible()
+    expect(await name.evaluate((title) => title.scrollWidth - title.clientWidth)).toBeLessThanOrEqual(1)
+    expect((await head.boundingBox())?.height).toBeLessThanOrEqual(56)
+  })
+}

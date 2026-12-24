@@ -1,9 +1,10 @@
 use serde_json::{Value, json};
+use sqlx::PgConnection;
 
 use super::super::{Capabilities, CapabilityError, CapabilityResult, audit};
 use super::refused;
 use super::watch::CHOOSE;
-use crate::files::{Entry, Permissions};
+use crate::files::{Entry, Naming, Permissions};
 use crate::secret::unix_now;
 
 const HOLDS_FILES: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_live_members m
@@ -28,6 +29,36 @@ const MINE: &str =
 
 fn details(node: i64, is_write: bool) -> Value {
     json!({ "node": node, "write": is_write })
+}
+
+async fn record_gift(
+    conn: &mut PgConnection,
+    by: Giving<'_>,
+    given: FileGrant,
+    by_opening: bool,
+) -> CapabilityResult<FileGrant> {
+    let can_write: bool = sqlx::query_scalar(GIVE)
+        .bind(by.tenant)
+        .bind(by.plugin)
+        .bind(given.node)
+        .bind(by.person)
+        .bind(given.can_write)
+        .bind(unix_now())
+        .bind(by_opening)
+        .fetch_one(&mut *conn)
+        .await?;
+    let given = FileGrant { can_write, ..given };
+    let what = details(given.node, given.can_write);
+    let action = "component.file.give";
+    audit::record(conn, Some(by.person), action, by.plugin, what).await?;
+    sqlx::query(CHOOSE)
+        .bind(by.scope)
+        .bind(by.tenant)
+        .bind(by.plugin)
+        .bind(given.node)
+        .execute(&mut *conn)
+        .await?;
+    Ok(given)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -88,6 +119,30 @@ impl Capabilities {
         self.give(by, wanted, true).await
     }
 
+    pub async fn give_new_folder(
+        &self,
+        by: Giving<'_>,
+        name: &str,
+        can_write: bool,
+    ) -> CapabilityResult<Entry> {
+        if !self.holds_files(by).await? {
+            return Err(CapabilityError::Denied);
+        }
+        let files = self.files()?;
+        let root = files.root(by.person).await.map_err(refused)?.node.id;
+        let (mut locked, folder) = files
+            .begin_dir(by.person, root, name, Naming::Free)
+            .await
+            .map_err(refused)?;
+        let given = FileGrant {
+            node: folder.node.id,
+            can_write,
+        };
+        record_gift(&mut locked.tx, by, given, false).await?;
+        locked.tx.commit().await?;
+        Ok(folder)
+    }
+
     async fn give(
         &self,
         by: Giving<'_>,
@@ -113,27 +168,7 @@ impl Capabilities {
             can_write: wanted.can_write && can_change,
         };
         let mut tx = self.db.begin().await?;
-        let can_write: bool = sqlx::query_scalar(GIVE)
-            .bind(by.tenant)
-            .bind(by.plugin)
-            .bind(given.node)
-            .bind(by.person)
-            .bind(given.can_write)
-            .bind(unix_now())
-            .bind(by_opening)
-            .fetch_one(&mut *tx)
-            .await?;
-        let given = FileGrant { can_write, ..given };
-        let what = details(given.node, given.can_write);
-        let action = "component.file.give";
-        audit::record(&mut tx, Some(by.person), action, by.plugin, what).await?;
-        sqlx::query(CHOOSE)
-            .bind(by.scope)
-            .bind(by.tenant)
-            .bind(by.plugin)
-            .bind(given.node)
-            .execute(&mut *tx)
-            .await?;
+        let given = record_gift(&mut tx, by, given, by_opening).await?;
         tx.commit().await?;
         Ok(Some(given))
     }

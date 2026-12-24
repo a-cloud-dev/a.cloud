@@ -26,7 +26,7 @@ pub const TAIL_INTERFACE: &str = "vendor:chain/tail@1.0.0";
 const SHARED_BY_EVERY_PROCESS: &str = "base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 pub struct Database {
-    url: String,
+    pub url: String,
     data: TempDir,
 }
 
@@ -62,6 +62,15 @@ impl Database {
 
     pub fn unbooted(&self) -> Application {
         application(self.url.clone(), self.data.path(), &[])
+    }
+
+    pub fn environment(&self) -> [(&'static str, String); 4] {
+        [
+            ("DATABASE_URL", self.url.clone()),
+            ("DATA_DIR", self.data.path().to_string_lossy().into_owned()),
+            ("APP_KEY", SHARED_BY_EVERY_PROCESS.to_owned()),
+            ("ACLOUD_TRUST_ZONE_HEADER", "true".to_owned()),
+        ]
     }
 
     pub fn blob_directory(&self) -> std::path::PathBuf {

@@ -1,0 +1,271 @@
+use std::convert::Infallible;
+use std::io::{Error, ErrorKind, IoSlice, Result};
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+use axum::body::{Body, Bytes};
+use axum::response::Response;
+use hyper::Request;
+use hyper::body::{Body as HttpBody, Frame, Incoming, SizeHint};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::time::Sleep;
+use tower::Service;
+
+#[derive(Default)]
+struct Traffic {
+    working: usize,
+    awaiting_bodies: usize,
+    reader: Option<Waker>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Gate(Arc<Mutex<Traffic>>);
+
+impl Gate {
+    fn traffic(&self) -> MutexGuard<'_, Traffic> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Traffic)) {
+        let reader = {
+            let mut traffic = self.traffic();
+            change(&mut traffic);
+            traffic.reader.take()
+        };
+        if let Some(reader) = reader {
+            reader.wake();
+        }
+    }
+
+    fn is_waiting_for_the_client(&self, context: &Context<'_>) -> bool {
+        let mut traffic = self.traffic();
+        traffic.reader = Some(context.waker().clone());
+        traffic.working == 0 || traffic.awaiting_bodies > 0
+    }
+
+    fn work(&self) -> Working {
+        self.change(|traffic| traffic.working += 1);
+        Working(self.clone())
+    }
+
+    fn response_body(&self, body: Body) -> Body {
+        Body::new(Sent {
+            body,
+            gate: self.clone(),
+            producing: None,
+        })
+    }
+
+    fn request_body<B>(&self, body: B) -> Body
+    where
+        B: HttpBody<Data = Bytes> + Send + Unpin + 'static,
+        B::Error: Into<axum::BoxError>,
+    {
+        Body::new(Awaited {
+            body,
+            gate: self.clone(),
+            is_awaited: false,
+        })
+    }
+}
+
+pub(super) fn watched<S>(
+    gate: Gate,
+    service: S,
+) -> impl Service<Request<Incoming>, Response = Response, Error = Infallible, Future: Send>
++ Clone
++ Send
++ 'static
+where
+    S: Service<Request<Body>, Response = Response, Error = Infallible> + Clone + Send + 'static,
+    S::Future: Send,
+{
+    tower::service_fn(move |request: Request<Incoming>| {
+        let working = gate.work();
+        let gate = gate.clone();
+        let request = request.map(|body| gate.request_body(body));
+        let answer = service.clone().call(request);
+        async move {
+            let response = answer.await?;
+            drop(working);
+            Ok(response.map(|body| gate.response_body(body)))
+        }
+    })
+}
+
+struct Working(Gate);
+
+impl Drop for Working {
+    fn drop(&mut self) {
+        self.0.change(|traffic| traffic.working -= 1);
+    }
+}
+
+struct Awaited<B> {
+    body: B,
+    gate: Gate,
+    is_awaited: bool,
+}
+
+impl<B> Awaited<B> {
+    fn mark(&mut self, is_awaited: bool) {
+        if self.is_awaited == is_awaited {
+            return;
+        }
+        self.is_awaited = is_awaited;
+        self.gate.change(|traffic| {
+            if is_awaited {
+                traffic.awaiting_bodies += 1;
+            } else {
+                traffic.awaiting_bodies -= 1;
+            }
+        });
+    }
+}
+
+impl<B> Drop for Awaited<B> {
+    fn drop(&mut self) {
+        self.mark(false);
+    }
+}
+
+impl<B: HttpBody<Data = Bytes> + Unpin> HttpBody for Awaited<B> {
+    type Data = Bytes;
+    type Error = B::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<Frame<Bytes>, B::Error>>> {
+        let polled = Pin::new(&mut self.body).poll_frame(context);
+        self.mark(polled.is_pending());
+        polled
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
+}
+
+struct Sent {
+    body: Body,
+    gate: Gate,
+    producing: Option<Working>,
+}
+
+impl HttpBody for Sent {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::Error>>> {
+        let polled = Pin::new(&mut self.body).poll_frame(context);
+        if polled.is_ready() {
+            self.producing = None;
+        } else if self.producing.is_none() {
+            self.producing = Some(self.gate.work());
+        }
+        polled
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
+}
+
+pub(super) struct IdleReads<S> {
+    inner: S,
+    gate: Gate,
+    limit: Duration,
+    silent_since: Option<Pin<Box<Sleep>>>,
+}
+
+impl<S> IdleReads<S> {
+    pub(super) fn new(inner: S, gate: Gate, limit: Duration) -> Self {
+        Self {
+            inner,
+            gate,
+            limit,
+            silent_since: None,
+        }
+    }
+}
+
+impl<S> IdleReads<S> {
+    fn restart_the_clock(&mut self, written: &Poll<Result<usize>>) {
+        let has_taken = matches!(written, Poll::Ready(Ok(taken)) if *taken > 0);
+        if let Some(timer) = self.silent_since.as_mut().filter(|_| has_taken) {
+            timer
+                .as_mut()
+                .reset(tokio::time::Instant::now() + self.limit);
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for IdleReads<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<Result<()>> {
+        let read = Pin::new(&mut self.inner).poll_read(context, buffer);
+        if read.is_ready() || !self.gate.is_waiting_for_the_client(context) {
+            self.silent_since = None;
+            return read;
+        }
+        let limit = self.limit;
+        let timer = self
+            .silent_since
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(limit)));
+        match timer.as_mut().poll(context) {
+            Poll::Ready(()) => Poll::Ready(Err(Error::from(ErrorKind::TimedOut))),
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+impl<S: AsyncWrite + Unpin> AsyncWrite for IdleReads<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<Result<usize>> {
+        let written = Pin::new(&mut self.inner).poll_write(context, bytes);
+        self.restart_the_clock(&written);
+        written
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        slices: &[IoSlice<'_>],
+    ) -> Poll<Result<usize>> {
+        let written = Pin::new(&mut self.inner).poll_write_vectored(context, slices);
+        self.restart_the_clock(&written);
+        written
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(context)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(context)
+    }
+}

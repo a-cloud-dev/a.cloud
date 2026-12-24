@@ -1,4 +1,4 @@
-use acloud_core::capabilities::{ApprovedServer, BlobUpload, CapabilityError};
+use acloud_core::capabilities::{ApprovedServer, CapabilityError};
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};
@@ -109,7 +109,9 @@ impl Gateway {
                 Val::List(content.into_iter().map(Val::U8).collect()),
             )
         } else {
-            let mut upload = BlobUpload::start(&file_name(url), &media_type)?;
+            let mut upload = exchange
+                .capabilities
+                .start_upload(&file_name(url), &media_type)?;
             upload.write(&content).await?;
             let stored = exchange
                 .capabilities

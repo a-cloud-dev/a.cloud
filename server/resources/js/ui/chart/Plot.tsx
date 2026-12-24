@@ -16,7 +16,7 @@ const INSET = 24
 
 type Props = ChartProps & { width: number; shown: readonly DrawnSeries[] }
 
-export function Plot({ width, shown, label, kind, stacked = false, x, target, average, format, onPress }: Props) {
+export function Plot({ width, shown, label, kind, curve, stacked = false, x, target, average, format, onPress }: Props) {
   const banded = kind === 'bar'
   const stack = stacked && (banded || kind === 'area')
   const values = shown.map((each) => each.values)
@@ -99,7 +99,7 @@ export function Plot({ width, shown, label, kind, stacked = false, x, target, av
           <Axes frame={frame} x={x} ticks={ticks} banded={banded} format={format} />
           {cursor !== null && banded ? <Cursor at={cursor} kind={kind} stacked={stack} series={shown} frame={frame} /> : null}
           <Guides frame={frame} target={banded ? undefined : target} average={average} />
-          <Marks kind={kind} stacked={stack} series={shown} frame={frame} />
+          <Marks kind={kind} stacked={stack} step={curve === 'step'} series={shown} frame={frame} />
           {banded ? <Guides frame={frame} target={target} /> : null}
           {cursor !== null && !banded ? <Cursor at={cursor} kind={kind} stacked={stack} series={shown} frame={frame} /> : null}
         </g>

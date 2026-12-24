@@ -90,6 +90,8 @@ export type AiVisualKind = "chart" | "table" | "diagram" | "kpi_grid";
 
 export type ApiError = { code: string, message: string, field: string | null, };
 
+export type AppEntry = { id: string, name: string, icon: string, href: string, };
+
 export type AppTokenView = { id: number, name: string, createdAt: number, lastUsedAt: number | null, lastIp: string | null, };
 
 export type AppVersionRequest = { digest: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, turnOn: boolean, };
@@ -109,6 +111,8 @@ export type ChallengeView = { hasTotp: boolean, hasPasskey: boolean, };
 export type ChangePasswordRequest = { currentPassword: string, newPassword: string, };
 
 export type ChooseFileRequest = { node: number, write: boolean, };
+
+export type ChooseNewFolderRequest = { name: string, write: boolean, };
 
 export type CodeRequest = { code: string, };
 
@@ -276,7 +280,11 @@ export type ImportUsersResult = { rows: Array<ImportRowView>, created: number, }
 
 export type InstallAppRequest = { registryId: string, sha256: string, expectedRevision: number, permissions: Array<StorePermission>, connections: Array<ComponentEdgeView>, choices: Array<StoreChoice>, subscriptions: Array<StoreSubscription>, turnOn: boolean, };
 
-export type InstalledApp = { id: string, name: string, logo: string | null, };
+export type InstallationState = "preparing" | "installed" | "changed" | "refused";
+
+export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, };
+
+export type InstalledApp = { id: string, name: string, logo: string | null, apps: Array<AppEntry>, };
 
 export type InstanceInfo = { name: string, language: string, logoVersion: number | null, };
 
@@ -366,7 +374,7 @@ export type OpenFileRequest = { app: string, always: boolean, };
 
 export type OpenerApp = { id: string, name: string, logo: string | null, extensions: Array<string>, types: Array<string>, creates: Array<OpenerCreate>, };
 
-export type OpenerCreate = { extension: string, names: { [key in string]: string }, };
+export type OpenerCreate = { extension: string, names: { [key in string]: string }, icon: string | null, };
 
 export type OpenerDefaultRequest = { extension: string, app: string | null, };
 
@@ -511,6 +519,8 @@ export type StorePermission = { capability: string, resource: string | null, };
 export type StorePermissionView = { permission: StorePermission, title: string, hint: string, isNew: boolean, isTurnedOff: boolean, };
 
 export type StorePictureView = { url: string, alt: string, };
+
+export type StorePreparingView = { preparing: boolean, message: string, };
 
 export type StoreRefusal = { kind: StoreRefusalKind, subject: string, object: string, };
 

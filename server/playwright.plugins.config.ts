@@ -12,7 +12,7 @@ export default defineConfig({
   webServer: PORTS.map((port) => ({ command: 'node resources/mock/server.ts', env: { PORT: String(port) }, url: `http://localhost:${port}/api/v1/setup`, reuseExistingServer: false, timeout: 30_000 })),
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, channel: 'chromium' } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 }, trace: 'off' } },
     { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } } },
   ],
 })

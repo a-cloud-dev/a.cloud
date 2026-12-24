@@ -46,6 +46,7 @@ export const enPermissions = {
   'admin.permissions.whenBelow': 'when the role is below {role}',
   'admin.permissions.rules.enable': 'Rule {name} is on',
   'admin.permissions.rules.edit': 'Edit {name}',
+  'admin.permissions.rules.actions': 'Actions of {name}',
   'admin.permissions.rules.delete': 'Delete {name}',
   'admin.permissions.rules.deleteTitle': 'Delete {name}?',
   'admin.permissions.rules.deleteBody': 'The rule stops applying at once. This cannot be undone.',

@@ -2,7 +2,7 @@ import { useId, useRef } from 'react'
 import { UploadIcon } from 'lucide-react'
 import { Button } from './Button'
 import { UploadRows } from './UploadRows'
-import { uploadedOf, useUploads, type Upload, type Uploaded } from './useUploads'
+import { isPending, uploadedOf, useUploads, type Upload, type UploadItem, type Uploaded } from './useUploads'
 
 export type { Uploaded }
 
@@ -20,8 +20,11 @@ type Props = {
 export function UploadField({ label, accept, multiple = false, disabled, error, texts, upload, onChange }: Props) {
   const labelId = useId()
   const input = useRef<HTMLInputElement>(null)
+  const tell = (now: readonly UploadItem[]) => {
+    if (!now.some(isPending)) onChange(uploadedOf(now))
+  }
   const { items, add, remove } = useUploads(upload, texts.failed, (now) => {
-    if (now.some((item) => item.id !== undefined)) onChange(uploadedOf(now))
+    if (now.some((item) => item.id !== undefined)) tell(now)
   })
 
   return (
@@ -43,7 +46,7 @@ export function UploadField({ label, accept, multiple = false, disabled, error, 
       <Button variant="outlined" type="button" icon={UploadIcon} disabled={disabled} onClick={() => input.current?.click()}>
         {texts.choose}
       </Button>
-      <UploadRows items={items} remove={(key) => onChange(uploadedOf(remove(key)))} removeText={texts.remove} />
+      <UploadRows items={items} remove={(key) => tell(remove(key))} removeText={texts.remove} />
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
     </div>
   )

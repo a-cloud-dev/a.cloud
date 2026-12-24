@@ -1889,6 +1889,13 @@ title = "Pages of apps show tables with sorting, choosing, paging and a thousand
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
+  "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
+  "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
+  "server/resources/js/remote/host/header.dom.test.tsx::actions stand at the right edge, behind everything the shell says itself",
+  "server/resources/js/remote/host/tables.dom.test.tsx::on a narrow screen the actions of a row are one button with a menu, a set one stays beside it",
+  "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
+  "server/resources/js/remote/host/lists.dom.test.tsx::the actions of the chosen row are marked to stay in sight, a set one stands apart",
   "server/resources/js/remote/host/tables.dom.test.tsx::a thousand rows draw only those in view",
   "server/resources/js/remote/host/tables.dom.test.tsx::rows are chosen one by one or all at once",
   "server/resources/js/remote/host/tables.dom.test.tsx::a callout warns with its title",
@@ -1999,6 +2006,7 @@ endpoints = [
 tests = [
   "server/tests/component_http/surface.rs::a_surface_gets_a_sealed_document_and_only_the_assets_of_its_version",
   "server/resources/e2e-plugins/surface.spec.ts::a surface draws itself and talks with its page",
+  "server/resources/e2e-plugins/surface.spec.ts::a form inside a surface answers the Enter key and its button",
   "server/resources/e2e-plugins/surface.spec.ts::a hostile surface reaches neither the cloud nor the network",
   "server/resources/e2e-plugins/surface.spec.ts::the page hands the keyboard over and a click in the surface leads out",
   "server/resources/e2e-plugins/surface.spec.ts::a page that is one surface fills the window at",
@@ -2493,6 +2501,7 @@ status = "done"
 endpoints = ["GET /files/suggest"]
 tests = [
   "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+  "server/tests/files.rs::a_picker_shows_the_last_used_ones_and_refuses_what_it_does_not_know",
   "server/resources/js/remote/host/files.dom.test.tsx::the page narrows what can be picked, and asking for changes leaves the person to decide",
 ]
 [feature.ui]
@@ -2927,12 +2936,33 @@ title = "Windows for writing at the lower edge of a page of an app: several side
 status = "done"
 endpoints = []
 tests = [
+  "server/resources/js/remote/host/surfaceRoute.dom.test.tsx::what waits for a surface in a window is still there after the view changed",
+  "server/resources/js/remote/host/surfaceRoute.dom.test.tsx::a window speaks to its surface also while the page is on its way to another view",
   "server/resources/js/remote/host/windows.dom.test.tsx::a window keeps its text and cursor while another view is shown, and loses no message",
   "server/resources/js/remote/host/windows.dom.test.tsx::leaving the app asks first when a window holds something unsaved",
   "server/resources/js/remote/host/windows.dom.test.tsx::after the browser went back to another app, what was written is there on return",
   "server/resources/js/remote/host/windows.dom.test.tsx::what one person wrote is never offered to another",
   "server/resources/js/remote/host/dock.dom.test.tsx::made small it keeps what was typed, and the page hears the size",
   "server/resources/js/remote/host/dock.dom.test.tsx::several stand side by side, each with its own size",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "DockWindow"
+
+[[feature]]
+id = "plugins.pages.kept"
+area = "plugins"
+title = "A docked window of an app keeps running while the person is in another app: a small pill leads back and ends it"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/kept.dom.test.tsx::a kept window stays the same element while another app is shown, as a pill that leads back",
+  "server/resources/js/remote/host/kept.dom.test.tsx::the pill ends it, and nothing of it is left",
+  "server/resources/js/remote/host/kept.dom.test.tsx::it ends when the app is gone for this person or somebody else signs in",
+  "server/resources/js/remote/host/kept.dom.test.tsx::a kept window cannot take the person to another page",
+  "server/resources/js/remote/host/kept.dom.test.tsx::checks that %s end it only after a minute without an answer",
+  "server/resources/js/remote/host/kept.dom.test.tsx::loading the whole page again asks first while a kept window is open",
+  "server/resources/e2e-plugins/kept.spec.ts::a kept window runs on while the person is in another app, and leads back",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2958,7 +2988,7 @@ endpoints = []
 tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
   "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
-  "server/resources/js/layouts/nav.dom.test.tsx::between phone and 1024 nothing changes",
+  "server/resources/js/layouts/nav.dom.test.tsx::a wide side bar stays behind the menu button under 1024",
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
   "server/resources/js/layouts/nav.dom.test.tsx::none has no side column, and neither has a filling page without navigation",
   "server/resources/js/layouts/nav.dom.test.tsx::the shell has the width of the side bar before the page has drawn, from the package",
@@ -2981,6 +3011,216 @@ route = "/apps/{plugin}"
 control = "File actions"
 
 [[feature]]
+id = "plugins.pages.notice"
+area = "plugins"
+title = "A card above the page of an app for what asks for an answer, read out and moving nothing"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/notice.dom.test.tsx::tells which answer was pressed, and the cross"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice"
+
+[[feature]]
+id = "plugins.pages.chart-ring"
+area = "plugins"
+title = "A chart on the page of an app as a ring of parts, or as a line in steps"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/ring.dom.test.tsx::a part pressed in the ring or in the list is told"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Chart"
+
+[[feature]]
+id = "plugins.pages.marked-words"
+area = "plugins"
+title = "A row of the page of an app sets off the words of a search"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/marked.dom.test.tsx::a row sets off the words of a search in its title and description"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "plugins.pages.rows-and-heads"
+area = "plugins"
+title = "Rows of an app are ticked, chips tinted, a button copies an address and a panel has buttons in its head"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/asked.dom.test.tsx::a row is ticked and told, apart from pressing it"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem"
+
+[[feature]]
+id = "documents.checklist-keyboard"
+area = "documents"
+title = "A reader who may tick a checklist does so with the keyboard"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/RichText/engine/clicks.dom.test.tsx::a reader who may tick has a real checkbox for the keyboard, which tells the new text"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
+
+[[feature]]
+id = "plugins.surface.avatar"
+area = "plugins"
+title = "A surface of an app draws people as the pages do"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/surfaceAvatar.test.ts::has the initials and the colour of the pages: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.pages.ribbon"
+area = "plugins"
+title = "A ribbon for editors of an app: tabs and groups of commands that shrink, fold, take key tips and come as a sheet on a phone"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a command is sent, and what is pressed follows the state sent apart",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a typed value is checked by the shell before it is sent",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a preview goes once a frame with the last choice, and its end always arrives",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::a tab for a chosen thing comes and goes, and the last ordinary tab returns",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::Ctrl+F1 folds the ribbon and brings it back, and the first tab asks the page",
+  "server/resources/js/remote/host/ribbon.dom.test.tsx::on a phone the same tabs come from a sheet",
+  "server/resources/js/ui/ribbon/shrinking.test.ts::galleries give room first, then groups fold by their order, ties from the right",
+  "server/resources/js/ui/ribbon/tipCodes.test.ts::key tips are unique and none is the start of another",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Ribbon"
+
+[[feature]]
+id = "plugins.pages.list-column"
+area = "plugins"
+title = "A column for the list of an app between the side bar and the content, one of the two at a time on a phone"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/column.dom.test.tsx::gives way on a phone to what is open, which leads back"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListColumn"
+
+[[feature]]
+id = "plugins.pages.narrow"
+area = "plugins"
+title = "The page of an app knows whether the window is as narrow as a phone"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/narrow.dom.test.ts::a page is told whether the window is as narrow as a phone, and when that changes"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.several-apps"
+area = "plugins"
+title = "One plugin shows several apps, each with its own name and icon in the launcher, the palette and the New menu"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/apps/launcher.dom.test.tsx::has one launcher entry for each instead of one for itself"]
+[feature.ui]
+route = "/home"
+control = "App launcher and app row"
+
+[[feature]]
+id = "plugins.surface.save-made"
+area = "plugins"
+title = "A surface of an app saves what it made to the device, right after a click"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/surfaceReach.dom.test.tsx::saves bytes the surface made, under the name it gives, as a plain file"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.pages.file-to-change"
+area = "plugins"
+title = "An app that must change a file asks to open and change it, or to only read it"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/files.dom.test.tsx::a page that needs to change the file asks for it or for reading: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"
+
+[[feature]]
+id = "plugins.pages.head-folds"
+area = "plugins"
+title = "Buttons in the head of an app that do not fit go into a menu, the main button stays"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::the head of an app is one row at ${width}: its views give way before its name"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "AppHeader"
+
+[[feature]]
+id = "plugins.pages.strip-tablet"
+area = "plugins"
+title = "The narrow side bar of an app stands from 720 pixels, where the bottom bar ends"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/layouts/nav.dom.test.tsx::a strip stands at the side from the width where the bottom bar ends: %s"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.pages.panel-covers"
+area = "plugins"
+title = "A side panel covers the content when less than 480 pixels would be left for it, closes with Escape and gives the focus back"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes with Escape and gives the focus back"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "SidePanel"
+
+[[feature]]
+id = "plugins.pages.column-groups"
+area = "plugins"
+title = "Groups of the list column of an app fold, and stay folded for the person on this device"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/column.dom.test.tsx::folds a group of the column, and finds it folded again"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Section"
+
+[[feature]]
+id = "plugins.surface.loading"
+area = "plugins"
+title = "A surface that is not drawn after 300 ms says quietly that it loads, instead of standing white"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/SurfaceFrame.dom.test.tsx::a surface not drawn yet is not seen, and says after 300 ms that it loads"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Surface"
+
+[[feature]]
+id = "plugins.pages.file-picker-untyped"
+area = "plugins"
+title = "The file picker of an app shows the last used files or folders before anything is typed, and says in words when there is none"
+status = "done"
+endpoints = ["GET /files/suggest"]
+tests = [
+  "server/resources/js/remote/host/files.dom.test.tsx::a picker nobody typed in shows the last used ones",
+  "server/tests/files.rs::suggestions_are_narrowed_to_what_a_picker_asks_for",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"
+
+[[feature]]
 id = "plugins.pages.mail-lines"
 area = "plugins"
 title = "A message in a page of an app keeps the line breaks it was written with"
@@ -2990,3 +3230,44 @@ tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message
 [feature.ui]
 route = "/apps/{plugin}"
 control = "MailBody"
+
+[[feature]]
+id = "plugins.pages.new-folder-in-picker"
+area = "plugins"
+title = "The folder picker of an app makes a new folder in My files and gives the app exactly that folder in one step, never one that was there before"
+status = "done"
+endpoints = ["POST /apps/{plugin}/choices/folders"]
+tests = [
+  "server/tests/component_http/store_new_folder.rs::a_new_folder_is_made_and_it_alone_is_given",
+  "server/tests/component_http/store_new_folder.rs::a_folder_that_has_the_name_already_is_not_opened",
+  "server/tests/component_http/store_new_folder.rs::a_person_who_may_not_make_folders_is_refused_and_nothing_is_given",
+  "server/resources/js/remote/host/files.dom.test.tsx::one confirm makes a new folder and gives it to the app",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "FilePicker"
+
+[[feature]]
+id = "plugins.slow-install"
+area = "plugins"
+title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/component_http/store_slow.rs::an_installation_goes_on_when_the_client_goes_away",
+  "server/tests/component_http/store_slow.rs::the_same_installation_asked_for_again_joins_the_running_one",
+  "server/tests/component_http/store_slow.rs::a_caller_that_does_not_wait_is_told_and_can_wait_later",
+  "server/tests/component_http/store_slow.rs::the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed",
+  "server/tests/component_http/store_slow.rs::a_refusal_waits_for_the_admin_who_asked_until_it_was_shown",
+  "server/tests/component_http/store_slow.rs::an_admin_who_loses_the_right_meanwhile_installs_nothing",
+  "server/tests/component_http/store_slow.rs::two_nodes_end_in_one_generation_and_the_other_admin_is_told",
+  "server/tests/component_http/store_slow.rs::a_node_that_still_has_to_load_an_app_says_that_it_gets_ready",
+  "server/tests/idle.rs::a_request_that_is_still_being_answered_is_not_cut",
+  "server/tests/idle.rs::a_silent_client_is_cut",
+  "server/tests/idle.rs::an_http2_client_that_accepts_no_answer_is_cut",
+  "server/resources/js/features/store/Installations.dom.test.tsx::an app in preparation shows progress without a number",
+  "server/resources/js/pages/plugins/View.dom.test.tsx::an app that is not ready says so and asks again on its own",
+]
+[feature.ui]
+route = "/store"
+control = "Callout over the store that says what is being prepared and how it ended"
