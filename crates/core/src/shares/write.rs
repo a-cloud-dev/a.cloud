@@ -7,6 +7,7 @@ use crate::files::Permissions;
 use crate::files::txn::Held;
 use crate::passwords::hash_password;
 use crate::secret::{random_token, unix_now};
+use crate::settings::{link_expiry_days, link_needs_password, links_are_enabled};
 use crate::{Error, Result};
 
 const TOKEN_LENGTH: usize = 15;
@@ -116,7 +117,7 @@ impl Shares {
 
     async fn with_link_policy(&self, mut terms: ShareTerms) -> Result<ShareTerms> {
         let stored: Vec<(String, String)> = sqlx::query_as(
-            "SELECT key, value FROM settings WHERE key IN ('links.expiry_days', 'links.password_required')",
+            "SELECT key, value FROM settings WHERE key IN ('links.enabled', 'links.expiry_days', 'links.password_required')",
         )
         .fetch_all(&self.db)
         .await?;
@@ -126,14 +127,15 @@ impl Shares {
                 .find(|(name, _)| name == key)
                 .map(|(_, v)| v.as_str())
         };
-        let days = value("links.expiry_days")
-            .and_then(|text| text.parse::<i64>().ok())
-            .unwrap_or(0);
+        if !links_are_enabled(value("links.enabled")) {
+            return Err(Error::Forbidden);
+        }
+        let days = link_expiry_days(value("links.expiry_days"));
         if days > 0 && terms.expires_at.is_none() {
             terms.expires_at = Some(unix_now() + days * 86_400);
         }
         let has_password = matches!(&terms.password, PasswordChange::Set(text) if !text.is_empty());
-        if value("links.password_required") == Some("true") && !has_password {
+        if link_needs_password(value("links.password_required")) && !has_password {
             return Err(Error::invalid(
                 "password",
                 "links need a password on this server",
