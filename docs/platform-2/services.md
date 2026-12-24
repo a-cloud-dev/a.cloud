@@ -42,3 +42,7 @@ Reading all mail and sending to the internet are each reasonable and together a 
 ## Measured before the Calendar plugin is written
 
 A month with 2,000 events and 200 repeating series, expanded in the sandbox. If it takes more than twice the native time, or more than 50 ms, expansion becomes part of the DAV port, because it is defined by RFC 4791 anyway.
+
+## For the performance run
+
+Every statement of a plugin outside a transaction, and every `begin`, first asks the pool of the core which store belongs to the plugin and whether its publisher is still the same (`schema_of` in `crates/core/src/capabilities/sql/pool.rs`). That is one round trip per statement, and a full pool of the core slows plugins with it. The store of an installed app changes only with a generation, so the answer can live as long as the generation. What must not get lost: a change of the publisher and a removal close the store at once on every node. Before and after are measured with `platform_sql connections::how_long_writers_wait`.
