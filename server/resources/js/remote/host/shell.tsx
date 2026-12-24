@@ -28,7 +28,7 @@ import { useNavTold } from './navTold.ts'
 import { InStrip } from '@/ui/navStrip'
 import { sectionButtons } from './planning.tsx'
 import { useCopy } from './useCopy.ts'
-import { ColumnFrame, useColumnWayBack } from './listColumn.tsx'
+import { ColumnFrame, useWayBack } from './listColumn.tsx'
 import { PageActions } from './pageActions.ts'
 import { From } from './header.tsx'
 import { PageSearch } from './pageSearch.tsx'
@@ -54,11 +54,12 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
   const openedWith = useAtFirstDraw(node.children)
   const listed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'ListColumn')
   const column = listed?.type === 'ListColumn' ? listed : undefined
-  const back = useColumnWayBack(session, column)
   const phone = useIsPhone()
   const isOwn = node.props.heading === 'content'
   const isListed = phone && column !== undefined && column.props.open !== true
-  const headNode = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
+  const headed = node.children.map((child) => (typeof child === 'number' ? session.node(child) : undefined)).find((child) => child?.type === 'AppHeader')
+  const headNode = headed?.type === 'AppHeader' ? headed : undefined
+  const back = useWayBack(session, column, headNode)
   const rest = parts.filter((part) => !FRAMED.includes(part.type)).map((part) => part.element)
   const ribbon = of('Ribbon')
   const fileBar = of('FileBar')
@@ -87,7 +88,7 @@ export function PageFrame({ session, node, parts: all }: { session: Session; nod
     <>
       <Head title={node.props.tabTitle ?? node.props.title} />
       {node.props.unsaved === undefined ? null : <PageGuard session={session} unsaved={node.props.unsaved} />}
-      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode?.type === 'AppHeader' ? headNode : undefined} title={fill && (header.length > 0 || back) ? (headNode?.type === 'AppHeader' ? headNode.props.title : node.props.title) : undefined} back={back} />}
+      {isListed || fileBar.length > 0 ? null : <PageActions session={session} header={headNode} title={fill && (header.length > 0 || back) ? (headNode?.props.title ?? node.props.title) : undefined} back={back} />}
       <OwnHeading value={isOwn}>
         <OpenedWith value={openedWith}>
         <div className="flex h-full min-h-0">

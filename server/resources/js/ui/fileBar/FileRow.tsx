@@ -32,6 +32,7 @@ export function FileRow({ file, texts, phone, children, ...parts }: Props) {
       content={`${title}|${status?.text}`}
       more={texts.more}
       phone={phone}
+      keepsMain={phone && file.end.some((action) => action.main && action.icon)}
       lead={
         <>
           {back ? back.href === undefined ? <IconButton icon={ArrowLeftIcon} label={back.label} tipAlign="start" onClick={back.go} /> : <IconLink href={back.href} icon={ArrowLeftIcon} label={back.label} /> : null}

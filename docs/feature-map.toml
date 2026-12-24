@@ -2543,6 +2543,7 @@ tests = [
   "server/resources/js/remote/host/fileBar.dom.test.tsx::a changed state does not draw the bar of a.cloud again",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::what a.cloud does with a file is offered only for a file the person may use",
   "server/resources/js/remote/host/fileBar.dom.test.tsx::on a phone the buttons stand in one menu, with their state",
+  "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px the main button stays beside a long name",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
@@ -2947,3 +2948,31 @@ tests = ["server/tests/component_http/store_peers.rs::an_app_that_is_not_there_a
 [feature.ui]
 route = "/admin/apps/{id}"
 control = "Callout that says which app it works without"
+
+[[feature]]
+id = "plugins.pages.way-back"
+area = "plugins"
+title = "On a phone the bar leads from what is open in an app back to the list the app draws itself, by its arrow and by the back button of the browser"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/column.dom.test.tsx::a page that draws its own list leads back from its header %s",
+  "server/resources/e2e-plugins/presses.spec.ts::${way} leads from what is open back to the list an app draws itself, on a phone only",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Arrow at the start of the bar"
+
+[[feature]]
+id = "plugins.pages.menu-on-a-phone"
+area = "plugins"
+title = "On a phone a menu inside a menu takes the place of the first and leads back, by touch and by keyboard, so that it never leaves the screen"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/menuDialog.dom.test.tsx::on a phone a menu inside a menu takes its place and leads back by %s",
+  "server/resources/e2e-plugins/filebar.spec.ts::at ${width} px a menu inside More stays on the screen and leads back by ${way}",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "More"

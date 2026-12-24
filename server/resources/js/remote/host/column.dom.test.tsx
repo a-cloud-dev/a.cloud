@@ -76,6 +76,32 @@ describe('a column for the list of an app', () => {
     expect(button('Back to Rooms')).toBeUndefined()
   })
 
+  const talk = (props: Record<string, string>): WireNode[] => [
+    [2, 'AppHeader', { title: 'Mira', ...props }, ['back'], []],
+    [3, 'Text', {}, [], ['The messages of Mira']],
+  ]
+
+  test.each([
+    ['with the name of its list', { back: 'Chats' }, 'Back to Chats'],
+    ['without a name', {}, 'Back'],
+  ])('a page that draws its own list leads back from its header %s', async (_, props, label) => {
+    phone(true)
+    const { sent } = await draw(talk(props), {}, { title: 'Chat', fill: true }, [2, 3])
+
+    const first = bar()?.querySelector('button')
+    expect(first?.getAttribute('aria-label')).toBe(label)
+    expect(bar()?.textContent).toContain('Mira')
+    await click(first)
+    expect(sent).toEqual([['back', null]])
+  })
+
+  test('the header of such a page has no way back on a wide screen', async () => {
+    phone(false)
+    await draw(talk({ back: 'Chats' }), {}, { title: 'Chat', fill: true }, [2, 3])
+
+    expect(button('Back to Chats')).toBeUndefined()
+  })
+
   const grouped: WireNode[] = [
     [2, 'ListColumn', { label: 'Rooms' }, [], [3]],
     [3, 'Section', { title: 'Favourites' }, [], [4]],
