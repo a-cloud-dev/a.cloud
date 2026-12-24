@@ -13,10 +13,10 @@ use super::{
     room::Room,
 };
 use crate::{
-    error::{Error, Resource, Result},
+    error::{Error, Limit, Resource, Result},
     execute::classify,
     pool::Loaded,
-    state::Core,
+    state::{Core, too_many_parts},
 };
 
 const LOOK: Duration = Duration::from_millis(500);
@@ -54,7 +54,10 @@ impl Supervisor {
         let mut failures = 0;
         loop {
             let started = Instant::now();
-            let reason = self.once().await;
+            let Some(reason) = self.once().await else {
+                self.wait_for_a_seat().await;
+                continue;
+            };
             if started.elapsed() >= self.limits.steady {
                 failures = 0;
             }
@@ -71,6 +74,19 @@ impl Supervisor {
         }
     }
 
+    async fn wait_for_a_seat(&self) {
+        loop {
+            self.leave(ServiceState::Pausing {
+                reason: too_many_parts().to_string(),
+                until: SystemTime::now() + LOOK,
+            });
+            tokio::time::sleep(LOOK).await;
+            if self.core.has_free_seat() {
+                return;
+            }
+        }
+    }
+
     fn leave(&self, state: ServiceState) {
         if let Some(room) = self.room.send_replace(None) {
             room.end();
@@ -78,7 +94,7 @@ impl Supervisor {
         self.state.send_replace(state);
     }
 
-    async fn once(&self) -> String {
+    async fn once(&self) -> Option<String> {
         let room = Room::new(
             self.limits.clone(),
             self.host.clone(),
@@ -90,14 +106,15 @@ impl Supervisor {
             () = overdue(&room) => Err(Error::Deadline),
         };
         room.end();
-        match ended {
+        Some(match ended {
+            Err(Error::Overloaded(Limit::Parts)) => return None,
             Ok(()) => "it ended by itself".to_owned(),
             Err(Error::Budget(Resource::Fuel) | Error::Deadline) => {
                 "it did not finish handling an event in time".to_owned()
             }
             Err(Error::Budget(Resource::Memory)) => "it used too much memory".to_owned(),
             Err(error) => error.to_string(),
-        }
+        })
     }
 
     async fn open_when_ready(&self, room: &Arc<Room>) -> std::convert::Infallible {

@@ -23,7 +23,7 @@ use super::{
     Person, ServiceHost, ServiceLoad,
     event::{Arrival, Chunk, Ending, Event},
     limits::ServiceLimits,
-    shared::{Shared, Stranger},
+    shared::{Counted, PerNetwork, Shared},
 };
 
 const EVENTS_PER_WAIT: usize = 64;
@@ -35,7 +35,7 @@ struct Line {
     cut: CancellationToken,
     address: IpAddr,
     person: Option<Person>,
-    stranger: Option<Stranger>,
+    stranger: Option<Counted>,
     is_secure: bool,
     is_signing_in: bool,
     has_arrived: bool,
@@ -62,6 +62,7 @@ struct State {
     last: u64,
     busy_since: Option<Instant>,
     sign_ins: usize,
+    sign_ins_per_network: Arc<PerNetwork>,
     is_draining: bool,
     is_closed: bool,
 }

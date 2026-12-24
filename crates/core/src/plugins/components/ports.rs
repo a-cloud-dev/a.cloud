@@ -20,6 +20,14 @@ pub fn is_port_capability(capability: &str) -> bool {
     PORT_CAPABILITIES.contains(&capability)
 }
 
+pub(super) fn taken_back_with<'a>(capability: &'a &'a str) -> &'a [&'a str] {
+    if is_port_capability(capability) {
+        &PORT_CAPABILITIES
+    } else {
+        std::slice::from_ref(capability)
+    }
+}
+
 const ALLOWED: &str = include_str!("../../../sql/plugins/component_allowed_ports.sql");
 const HOLDER: &str = include_str!("../../../sql/plugins/component_port_holder.sql");
 

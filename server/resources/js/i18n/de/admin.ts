@@ -6,6 +6,7 @@ import { deAdminSecurity } from './adminSecurity'
 import { deAdminSearch } from './adminSearch'
 import { deAdminSettings } from './adminSettings'
 import { deAudit } from './audit'
+import { deAuditApps } from './auditApps'
 import { dePermissions } from './permissions'
 
 export const deAdmin = {
@@ -17,6 +18,7 @@ export const deAdmin = {
   ...deAdminStorage,
   ...deAdminSettings,
   ...deAudit,
+  ...deAuditApps,
   ...dePermissions,
   'common.copy': 'Kopieren',
   'common.copied': 'Kopiert',

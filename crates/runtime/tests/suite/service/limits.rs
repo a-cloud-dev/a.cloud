@@ -223,9 +223,13 @@ async fn one_part_too_many_says_why_it_waits_and_begins_when_another_ends() {
         ..Limits::default()
     })
     .await;
+    let limits = ServiceLimits {
+        max_failures: 1,
+        ..ServiceLimits::default()
+    };
     let house = House::within(world, guest::part(), ServiceLimits::default()).await;
 
-    let late = house.one_more().await.unwrap();
+    let late = house.one_more(limits).await.unwrap();
 
     let reason = "too many plugins with connections are running";
     let waits = |state: &ServiceState| matches!(state, ServiceState::Pausing { reason: said, .. } if said.contains(reason));
@@ -241,5 +245,6 @@ async fn settled(service: &Service, what: impl Fn(&ServiceState) -> bool) {
             tokio::time::sleep(Duration::from_millis(2)).await;
         }
     };
-    tokio::time::timeout(PATIENCE, found).await.unwrap();
+    let is_settled = tokio::time::timeout(PATIENCE, found).await.is_ok();
+    assert!(is_settled, "{:?}", service.state());
 }

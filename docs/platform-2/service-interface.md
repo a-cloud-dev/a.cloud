@@ -179,7 +179,7 @@ mod notes {
 - **Update.** The new part starts and reports ready, then takes new connections; the port belongs to the server and stays open. In the old part running steps finish, new ones are refused, because the tables have already changed. Its connections are closed spread over 10 s, and clients connect again. A version whose part cannot start is refused before it is installed. If it fails only on one node, the old part ends there too, because its steps no longer fit the tables, and the new one is tried again.
 - **Switching off or taking the port away.** Connections close at once.
 - **Several nodes.** The part runs on every node, and a connection stays on the node where it arrived. The memory of the part is not shared: what matters is in the tables.
-- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Switching the app off and on starts it again. Ten minutes without a failure start the count again.
+- **Watch.** Each round of events has a limit of computing and of 10 s. An endless loop, a part that only sleeps, an error or too much memory end it. It starts again after 0.1 s, then after pauses that double up to 60 s. After ten failures in a row it stays off, and the health page says why. Waiting because too many parts are running is no failure: the part begins as soon as another ends (**exists**). Switching the app off and on starts it again. Ten minutes without a failure start the count again.
 
 ### How a second node hears of a switch
 

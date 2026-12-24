@@ -30,6 +30,7 @@ pub enum Limit {
     Tenant,
     Plugin,
     Queue,
+    Parts,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +50,7 @@ impl std::fmt::Display for Limit {
             Self::Tenant => "tenant concurrent calls",
             Self::Plugin => "plugin concurrent calls",
             Self::Queue => "waiting calls",
+            Self::Parts => "too many plugins with connections are running",
         })
     }
 }

@@ -6,6 +6,7 @@ import { enAdminSecurity } from './adminSecurity'
 import { enAdminSearch } from './adminSearch'
 import { enAdminSettings } from './adminSettings'
 import { enAudit } from './audit'
+import { enAuditApps } from './auditApps'
 import { enPermissions } from './permissions'
 
 export const enAdmin = {
@@ -17,6 +18,7 @@ export const enAdmin = {
   ...enAdminStorage,
   ...enAdminSettings,
   ...enAudit,
+  ...enAuditApps,
   ...enPermissions,
   'common.copy': 'Copy',
   'common.copied': 'Copied',

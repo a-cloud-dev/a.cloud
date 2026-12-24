@@ -27,14 +27,15 @@ impl Room {
         let room = self.clone();
         tokio::spawn(async move {
             let turn = room.running_steps.clone().acquire_owned().await.ok();
+            let place = room.shared.steps.clone().acquire_owned().await.ok();
             let answer = if room.state().may_run(by.as_ref()) {
-                let _place = room.shared.steps.clone().acquire_owned().await.ok();
                 let host = room.host.clone();
                 let ran = tokio::spawn(async move { host.step(&name, input, by.as_ref()).await });
                 ran.await.unwrap_or_else(|_| Err(FAILED.to_owned()))
             } else {
                 Err(NOBODY.to_owned())
             };
+            drop(place);
             let mut state = room.state();
             state.held_bytes = state.held_bytes.saturating_sub(bytes);
             state.events.push_back(Queued {

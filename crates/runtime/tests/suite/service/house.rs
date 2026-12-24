@@ -197,8 +197,8 @@ impl House {
             .await
     }
 
-    pub async fn one_more(&self) -> acloud_runtime::Result<Service> {
-        let spec = spec(ServiceLimits::default(), &self.host, &self.certificate);
+    pub async fn one_more(&self, limits: ServiceLimits) -> acloud_runtime::Result<Service> {
+        let spec = spec(limits, &self.host, &self.certificate);
         self.world
             .runtime
             .start_service(&GenerationId::new("one"), &PluginId::new("shop"), spec)

@@ -235,8 +235,8 @@ impl Engine {
                 .await;
             match tried {
                 Ok(()) => {}
-                Err(Error::Unavailable(reason)) => {
-                    tracing::warn!(plugin, reason, "a permanent part could not be tried");
+                Err(error @ (Error::Unavailable(_) | Error::Overloaded(_))) => {
+                    tracing::warn!(plugin, %error, "a permanent part could not be tried");
                 }
                 Err(error) => {
                     let reason = format!("the permanent part of {plugin} does not begin: {error}");

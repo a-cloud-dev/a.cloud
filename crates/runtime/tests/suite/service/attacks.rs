@@ -26,8 +26,12 @@ async fn until_asked(house: &House, what: &str) {
 }
 
 async fn until_empty(house: &House) {
+    until_left(house, 0).await;
+}
+
+async fn until_left(house: &House, connections: usize) {
     let left = async {
-        while house.service.load().connections > 0 {
+        while house.service.load().connections > connections {
             tokio::time::sleep(LOOK).await;
         }
     };
@@ -209,4 +213,47 @@ async fn one_address_does_not_fill_the_queue_of_passwords() {
     drop(held);
     assert_eq!(anna.hear().await, "you are anna");
     assert_eq!(late.ask("login late right").await, "you are late");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_closed_connection_gives_its_place_in_the_queue_of_passwords_back_only_when_done() {
+    let house = House::open(ServiceLimits {
+        max_sign_ins_per_address: 1,
+        ..ServiceLimits::default()
+    })
+    .await;
+    let mut anna = house.enter_encrypted().await;
+    let mut late = house.enter_encrypted().await;
+    let held = house.host.sign_ins.acquire_many(100).await.unwrap();
+    anna.say("login anna right").await;
+    until_asked(&house, "login anna").await;
+
+    drop(anna);
+    until_left(&house, 1).await;
+
+    assert_eq!(late.ask("login late right").await, "you are nobody");
+    drop(held);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_that_waits_for_other_parts_does_not_run_once_its_connection_is_closed() {
+    let world = World::new(Limits {
+        max_part_steps: 1,
+        ..Limits::default()
+    })
+    .await;
+    let house = House::within(world, guest::part(), ServiceLimits::default()).await;
+    let mut other = house.enter().await;
+    let mut anna = house.enter_encrypted().await;
+    anna.ask("login anna right").await;
+    other.say("step slow on").await;
+    until_asked(&house, "slow").await;
+    anna.say("mine who").await;
+    assert_eq!(anna.ask("echo sent").await, "sent");
+
+    drop(anna);
+
+    assert_eq!(other.hear().await, "step on");
+    assert_eq!(other.ask("step upper on").await, "step ON");
+    assert_eq!(asked(&house, "who"), 0);
 }

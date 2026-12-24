@@ -87,6 +87,7 @@ async fn an_update_keeps_the_port_open() {
 async fn a_version_that_cannot_begin_is_not_installed() {
     let site = Site::open("none").await;
     let mut client = site.connect(FIRST).await;
+    assert_eq!(client.ask("echo first").await, "first");
     site.shelf
         .publish(&[site.release("2.0.0", Fixture::BrokenScanner)]);
     site.world.sync().await;

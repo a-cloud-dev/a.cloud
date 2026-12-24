@@ -9,7 +9,7 @@ use super::capabilities::CAPABILITIES;
 use super::check_scope;
 use super::error::ComponentError;
 use super::generations::lock_scope;
-use super::ports::require_free_port;
+use super::ports::{require_free_port, taken_back_with};
 use super::refusals::{ComponentRefusal, decide};
 
 pub const KNOWN_CAPABILITIES: [&str; CAPABILITIES.len()] = names();
@@ -116,11 +116,11 @@ impl Plugins {
         decide(&mut tx, grant.scope, &grant.refusal(), false).await?;
         let removed = sqlx::query(
             "DELETE FROM plugin_component_grants
-             WHERE (scope, plugin_id, capability, resource) = ($1, $2, $3, $4)",
+             WHERE (scope, plugin_id, resource) = ($1, $2, $4) AND capability = ANY($3)",
         )
         .bind(grant.scope)
         .bind(grant.plugin)
-        .bind(grant.capability)
+        .bind(taken_back_with(&grant.capability))
         .bind(resource)
         .execute(&mut *tx)
         .await?

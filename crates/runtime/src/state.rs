@@ -9,7 +9,7 @@ use std::{
 use crate::{
     audit::AuditSink,
     auth::Authorizer,
-    error::{Error, Result},
+    error::{Error, Limit, Result},
     frame::Frame,
     gate::Gate,
     limits::Limits,
@@ -30,8 +30,8 @@ pub(crate) struct Core {
     pub(crate) shared: Arc<Shared>,
 }
 
-pub(crate) fn too_many_parts() -> Error {
-    Error::Unavailable("too many plugins with connections are running".into())
+pub(crate) const fn too_many_parts() -> Error {
+    Error::Overloaded(Limit::Parts)
 }
 
 impl Core {

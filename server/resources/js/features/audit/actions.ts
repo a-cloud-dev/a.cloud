@@ -71,6 +71,7 @@ export const AUDIT_ACTIONS = [
   'instance.settings.update',
   'instance.logo.set',
   'instance.logo.remove',
+  'plugin.connection.login',
   'mail.imap.login',
   'mail.smtp.login',
   'mail.dkim.unsigned',
@@ -126,7 +127,7 @@ export const AUDIT_ACTIONS = [
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
 export const AUDIT_APPS = [
-  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.' },
+  { id: 'signin', prefixes: 'auth.,login.,session.,identity.,two_factor.,webauthn.,app_password.,account.,plugin.connection.' },
   { id: 'files', prefixes: 'share.' },
   { id: 'calendar', prefixes: 'calendar.' },
   { id: 'contacts', prefixes: 'address_book.,contacts.' },

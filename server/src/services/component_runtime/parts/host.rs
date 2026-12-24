@@ -167,7 +167,7 @@ impl PartHost {
             },
             object_type: "plugin".to_owned(),
             object_id: self.plugin.clone(),
-            object_label: String::new(),
+            object_label: self.plugin.clone(),
             ip: address.to_string(),
             user_agent: String::new(),
             details,

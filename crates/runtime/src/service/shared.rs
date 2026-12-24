@@ -11,7 +11,7 @@ use crate::limits::Limits;
 pub(crate) struct Shared {
     pub(super) places: Arc<Semaphore>,
     pub(super) steps: Arc<Semaphore>,
-    pub(super) strangers: Arc<Strangers>,
+    pub(super) strangers: Arc<PerNetwork>,
 }
 
 impl Shared {
@@ -25,19 +25,19 @@ impl Shared {
 }
 
 #[derive(Default)]
-pub(super) struct Strangers(Mutex<HashMap<IpAddr, usize>>);
+pub(super) struct PerNetwork(Mutex<HashMap<IpAddr, usize>>);
 
-pub(super) struct Stranger {
-    all: Arc<Strangers>,
+pub(super) struct Counted {
+    all: Arc<PerNetwork>,
     network: IpAddr,
 }
 
-impl Strangers {
+impl PerNetwork {
     fn counts(&self) -> MutexGuard<'_, HashMap<IpAddr, usize>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(super) fn enter(self: &Arc<Self>, address: IpAddr, most: usize) -> Option<Stranger> {
+    pub(super) fn enter(self: &Arc<Self>, address: IpAddr, most: usize) -> Option<Counted> {
         let network = network(address);
         let mut counts = self.counts();
         let count = counts.entry(network).or_default();
@@ -45,14 +45,14 @@ impl Strangers {
             return None;
         }
         *count += 1;
-        Some(Stranger {
+        Some(Counted {
             all: self.clone(),
             network,
         })
     }
 }
 
-impl Drop for Stranger {
+impl Drop for Counted {
     fn drop(&mut self) {
         let mut counts = self.all.counts();
         if let Some(count) = counts.get_mut(&self.network) {
@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn strangers_of_one_network_are_counted_once_for_all_parts_and_given_back() {
-        let all = Arc::new(Strangers::default());
+        let all = Arc::new(PerNetwork::default());
         let enter = |address: &str| all.enter(address.parse().unwrap(), 2);
         let first = enter("2001:db8::1");
         let second = enter("2001:db8::2");
