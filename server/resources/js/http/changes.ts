@@ -9,13 +9,11 @@ const again = v.object({ only: v.array(v.string()) })
 type Later = (run: () => void, ms: number) => () => void
 
 const RETRY_MS = 5000
-const LAST_WORDS_MS = 5000
 
 export function follow(address: () => Watching | null | undefined, load: Reload, later: Later, rooms: LiveRooms): () => void {
   let source: EventSource | null = null
   let name: string | null = null
   let cancelRetry = () => {}
-  let cancelClose = () => {}
   let waiting: Set<string> | 'all' | null = null
   let isLoading = false
   let isDone = false
@@ -46,10 +44,11 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     rooms.disconnected(name)
     name = null
   }
+  const isUnseen = () => document.hidden && !rooms.wanted()
   const open = () => {
     const found = address()
     const isWanted = found !== null && found !== undefined && (found.watches || rooms.wanted())
-    if (isDone || source !== null || document.hidden || !isWanted) return
+    if (isDone || source !== null || isUnseen() || !isWanted) return
     const opened = new EventSource(found.url)
     source = opened
     opened.addEventListener('hello', (event: MessageEvent<unknown>) => {
@@ -67,12 +66,8 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     }
   }
   const seen = () => {
-    cancelClose()
-    if (document.hidden && !rooms.wanted()) return close()
-    if (document.hidden) {
-      cancelClose = later(close, LAST_WORDS_MS)
-      return
-    }
+    if (isUnseen()) return close()
+    if (document.hidden) return
     if (address()?.watches) void load(null).finally(open)
     else open()
   }
@@ -81,7 +76,6 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
   open()
   return () => {
     isDone = true
-    cancelClose()
     document.removeEventListener('visibilitychange', seen)
     rooms.whenLeft(close)
   }

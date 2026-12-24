@@ -1,4 +1,4 @@
-use acloud_core::search::{Answer, Hit, Mode, Request};
+use acloud_core::search::{Answer, Hit, Mode, Patience, Request};
 use acloud_core::secret::unix_now;
 
 pub use crate::common::*;
@@ -8,6 +8,7 @@ pub fn request(user: i64, query: &str, mode: Mode) -> Request {
         user,
         query: query.to_owned(),
         mode,
+        patience: Patience::Longer,
         kinds: Vec::new(),
         limit: 50,
         offset: 0,

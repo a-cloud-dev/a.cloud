@@ -296,7 +296,7 @@ export type LiveLeaveRequest = { member: string, };
 
 export type LiveMemberView = { member: string, person: string, name: string, state: string | null, };
 
-export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
+export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "ask", room: LiveRoomRef, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
 
 export type LiveOpView = { seq: number, by: string, batch: string, data: string, };
 
@@ -306,7 +306,7 @@ export type LiveOpsRequest = { member: string, after: number, batch: string, ops
 
 export type LiveOutcome = "stored" | "behind" | "full";
 
-export type LivePresenceRequest = { member: string, state: string, };
+export type LivePresenceRequest = { member: string, state: string | null, };
 
 export type LiveRoomRef = { kind: string, id: string, };
 

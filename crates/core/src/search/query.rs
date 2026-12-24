@@ -153,22 +153,28 @@ impl Search {
         }
         let filter = self.filter_for(request, &parsed, &wanted).await?;
         let granted = self.granted(request.user).await?;
-        let budget = if request.mode == Mode::Instant {
+        let usual = if request.mode == Mode::Instant {
             INSTANT_BUDGET
         } else {
             LANE_BUDGET
         };
         let (titles, words, vectors) = self
-            .run_lanes(request, &granted, &filter, &parsed, budget)
+            .run_lanes(
+                request,
+                &granted,
+                &filter,
+                &parsed,
+                request.patience.or_longer(usual),
+            )
             .await;
         let mut late = Vec::new();
         let titles = lane_or_late(titles, &mut late, &wanted);
         let words = lane_or_late(words, &mut late, &wanted);
         let semantic = matches!(vectors, Some(Ok(Some(_))));
-        let vectors = match vectors {
-            Some(Ok(Some(found))) => found,
-            _ => Vec::new(),
-        };
+        if request.mode == Mode::Full && vectors.is_none() {
+            name_late(&mut late, &wanted);
+        }
+        let vectors = vectors.and_then(Result::ok).flatten().unwrap_or_default();
         let fused = fuse(&[
             (TITLE_WEIGHT, &titles),
             (WORD_WEIGHT, &words),
@@ -278,20 +284,24 @@ impl Search {
 
 type LaneResult = Option<std::result::Result<Result<Vec<Candidate>>, tokio::time::error::Elapsed>>;
 
+fn name_late(late: &mut Vec<Kind>, wanted: &[Kind]) {
+    let kinds: Vec<Kind> = if wanted.is_empty() {
+        Kind::ALL.into_iter().filter(|k| k.is_indexed()).collect()
+    } else {
+        wanted.to_vec()
+    };
+    for kind in kinds {
+        if !late.contains(&kind) {
+            late.push(kind);
+        }
+    }
+}
+
 fn lane_or_late(lane: LaneResult, late: &mut Vec<Kind>, wanted: &[Kind]) -> Vec<Candidate> {
     match lane {
         Some(Ok(Ok(found))) => found,
         Some(_) => {
-            let kinds: Vec<Kind> = if wanted.is_empty() {
-                Kind::ALL.into_iter().filter(|k| k.is_indexed()).collect()
-            } else {
-                wanted.to_vec()
-            };
-            for kind in kinds {
-                if !late.contains(&kind) {
-                    late.push(kind);
-                }
-            }
+            name_late(late, wanted);
             Vec::new()
         }
         None => Vec::new(),

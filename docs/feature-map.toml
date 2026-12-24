@@ -774,6 +774,17 @@ route = "/home"
 control = "Command palette and the full search page"
 
 [[feature]]
+id = "search.longer"
+area = "search"
+title = "A search that ran out of time says that it is incomplete, on the search page and in the search field, and asks once more with five seconds on request"
+status = "done"
+endpoints = ["GET /search", "GET /search/results"]
+tests = ["crates/core/tests/search/ranking.rs::a_slow_search_says_it_is_incomplete_and_a_longer_one_finds_the_rest", "server/tests/search.rs::one_search_answers_files_and_people_for_the_signed_in_person", "server/resources/js/features/search/Incomplete.dom.test.tsx::an incomplete answer offers to search longer, once", "server/resources/js/features/search/Incomplete.dom.test.tsx::a complete answer says nothing about it"]
+[feature.ui]
+route = "/search/results"
+control = "Search longer above the results and below the search field"
+
+[[feature]]
 id = "search.embeddings"
 area = "search"
 title = "Meaning search is optional and off by default: an embedder behind a trait, external endpoints only after an explicit, audited administrator confirmation, what apps store excluded, vectors cached by content hash and model, halfvec and HNSW only when pgvector 0.8 or later exists"
@@ -2359,7 +2370,10 @@ tests = [
   "server/resources/e2e-plugins/leaving.spec.ts::storing now answers with the last letter although its echo is still out",
   "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
   "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
-  "server/resources/js/http/changes.dom.test.tsx::a hidden tab gives what was typed a moment before it closes the stream",
+  "server/resources/js/http/changes.dom.test.tsx::a hidden tab keeps the stream while it is in a room, and closes it when it is in none",
+  "server/resources/js/http/changes.dom.test.tsx::a page that is asked says it is still there, without telling the app",
+  "server/resources/js/http/changes.dom.test.tsx::a page whose seat is gone when it is asked takes a new one",
+  "server/tests/component_http/live_leaving.rs::a_window_that_no_longer_answers_loses_its_seat_and_one_that_does_keeps_it",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
   "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
   "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",

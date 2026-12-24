@@ -12,14 +12,16 @@ import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { useAppBar } from '@/ui/hooks/appBar'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
-import { KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
+import { Incomplete, KIND_ICON, KIND_LABEL, resultsHref } from '@/features/search/light'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openOverlay, useOverlay } from './overlayState'
 import { useRecent } from '@/ui/hooks/recentItems'
 import { HistoryIcon, SearchIcon, SparklesIcon, TextSearchIcon } from 'lucide-react'
 
 const EMPTY: SearchAnswer = { files: [], people: [], late: [], groups: [], facets: { kinds: [], people: [], dates: [] }, parsed: [], semantic: false, reranked: false, tookMs: 0, nextCursor: null }
+const NOTHING = { address: '', answer: EMPTY }
 const MIN_QUERY = 2
+const QUIET_MS = 180
 const FILE_ITEMS = 8
 
 function matching<T extends { label: string }>(items: T[], query: string): T[] {
@@ -53,8 +55,13 @@ export function Palette() {
   const launcher = useLauncher()
   const assistantOpen = useAssistantOpen()
   const text = query.trim()
-  const answer = useAsyncResult<SearchAnswer>(text.length >= MIN_QUERY ? text : null, (q, signal) => call<SearchAnswer>('get', withQuery('/search', { q, mode: 'instant' }), undefined, signal), EMPTY, 180)
-  const found = text.length >= MIN_QUERY ? answer : EMPTY
+  const [longFor, setLongFor] = useState<string | null>(null)
+  const longer = longFor === text
+  const asked = text.length >= MIN_QUERY ? withQuery('/search', { q: text, mode: 'instant', longer: longer ? true : undefined }) : null
+  const search = async (address: string, signal: AbortSignal) => ({ address, answer: await call<SearchAnswer>('get', address, undefined, signal) })
+  const answered = useAsyncResult(asked, search, NOTHING, longer ? 0 : QUIET_MS)
+  const found = asked === null ? EMPTY : answered.answer
+  const state = !longer ? 'short' : answered.address === asked ? 'long' : 'running'
 
   const go = (href: string) => () => router.visit(href)
   const apps: PaletteItem[] = matching(
@@ -93,6 +100,7 @@ export function Palette() {
         openOverlay(next ? 'palette' : null)
         if (next) return
         setQuery('')
+        setLongFor(null)
         file?.focus()
       }}
       title={t('shell.palette.title')}
@@ -101,6 +109,7 @@ export function Palette() {
       query={query}
       onQueryChange={setQuery}
       groups={groups}
+      footer={<Incomplete answer={found} state={state} longer={{ onClick: () => setLongFor(text) }} />}
     />
   )
 }
