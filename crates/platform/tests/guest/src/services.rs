@@ -74,9 +74,7 @@ pub(crate) fn finding(step: &[&str]) -> Option<Result<String, String>> {
                 format!("{}:{}:{text}:{by}", found.version, found.snapshot_version)
             })
             .map_err(errors!(live)),
-        ["seed", page, text] => live::seed(&subject("page", page), text)
-            .map(|done| done.to_string())
-            .map_err(errors!(live)),
+        ["seed", page, text] => seed(page, text),
         ["seed-large", page, size, letter] => seed_large(page, size, letter),
         ["read-large", page] => read_large(page),
         ["revert", page] => live::revert(&subject("page", page))
@@ -126,24 +124,27 @@ pub(crate) fn remember(id: &str) {
 
 const PIECE: usize = 256 * 1024;
 
-fn seed_large(page: &str, size: &str, letter: &str) -> Result<String, String> {
+fn seed(page: &str, state: &str) -> Result<String, String> {
     let held = |error: blobs::Error| format!("{error:?}");
-    let state = letter.repeat(size.parse().unwrap_or_default());
     let upload = blobs::Upload::create("state", "text/plain").map_err(held)?;
     for chunk in state.as_bytes().chunks(PIECE) {
         upload.write(chunk).map_err(held)?;
     }
     let found = blobs::Upload::finish(upload).map_err(held)?;
-    live::seed_from(&subject("page", page), &found.id)
+    live::seed(&subject("page", page), &found.id)
         .map(|done| done.to_string())
         .map_err(errors!(live))
 }
 
+fn seed_large(page: &str, size: &str, letter: &str) -> Result<String, String> {
+    seed(page, &letter.repeat(size.parse().unwrap_or_default()))
+}
+
 fn read_large(page: &str) -> Result<String, String> {
-    let stored = live::read_stored(&subject("page", page)).map_err(errors!(live))?;
-    let inline = stored.document.snapshot.is_some();
-    let mut state = stored.document.snapshot.unwrap_or_default().into_bytes();
-    if let Some(large) = stored.large {
+    let found = live::read(&subject("page", page)).map_err(errors!(live))?;
+    let inline = found.snapshot.is_some();
+    let mut state = found.snapshot.unwrap_or_default().into_bytes();
+    if let Some(large) = found.large {
         while (state.len() as u64) < large.size {
             let piece = blobs::read(&large.id, state.len() as u64, PIECE as u32)
                 .map_err(|error| format!("{error:?}"))?;

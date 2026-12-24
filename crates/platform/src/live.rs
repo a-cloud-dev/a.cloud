@@ -5,7 +5,7 @@ use acloud_core::capabilities::{
 use acloud_runtime::{Fault, FaultKind, Val};
 
 use crate::blobs::shown;
-use crate::convert::{field, list, malformed, record, subject, text};
+use crate::convert::{field, list, malformed, subject, text};
 use crate::fault;
 
 const INLINE_STATE: usize = 512 * 1024;
@@ -34,25 +34,13 @@ pub(crate) async fn call(
         }
         ("read", [about]) => {
             let (kind, id) = subject(about)?;
-            let found = transaction.live_document(&kind, &id).await;
-            found.map(|found| Some(document(found))).map_err(fault)
-        }
-        ("read-stored", [about]) => {
-            let (kind, id) = subject(about)?;
             let found = transaction.live_document(&kind, &id).await.map_err(fault)?;
-            stored(held, found).await.map(Some)
+            answered(held, found).await.map(Some)
         }
-        ("seed-from", [about, blob]) => {
+        ("seed", [about, blob]) => {
             let (kind, id) = subject(about)?;
             let snapshot = held.state(text(blob)?).await?;
             let seeded = transaction.seed_live_document(&kind, &id, &snapshot).await;
-            seeded.map(|done| Some(Val::Bool(done))).map_err(fault)
-        }
-        ("seed", [about, snapshot]) => {
-            let (kind, id) = subject(about)?;
-            let seeded = transaction
-                .seed_live_document(&kind, &id, text(snapshot)?)
-                .await;
             seeded.map(|done| Some(Val::Bool(done))).map_err(fault)
         }
         ("revert", [about]) => {
@@ -107,7 +95,7 @@ impl Call<'_> {
     }
 }
 
-async fn stored(held: Call<'_>, mut found: LiveDocument) -> Result<Val, Fault> {
+async fn answered(held: Call<'_>, mut found: LiveDocument) -> Result<Val, Fault> {
     let large = found.snapshot.take_if(|state| state.len() > INLINE_STATE);
     let large = match large {
         Some(state) => {
@@ -125,10 +113,7 @@ async fn stored(held: Call<'_>, mut found: LiveDocument) -> Result<Val, Fault> {
         }
         None => None,
     };
-    Ok(record(vec![
-        ("document", document(found)),
-        ("large", Val::Option(large)),
-    ]))
+    Ok(document(found, Val::Option(large)))
 }
 
 fn lists(value: &Val) -> Result<Vec<Vec<RoomRight>>, Fault> {
@@ -144,7 +129,7 @@ fn right(value: &Val) -> Result<RoomRight, Fault> {
     Ok(RoomRight { kind, id, action })
 }
 
-fn document(found: LiveDocument) -> Val {
+fn document(found: LiveDocument, large: Val) -> Val {
     let count = |number: i64| Val::U64(u64::try_from(number).unwrap_or_default());
     let shown = |value: Option<String>| Val::Option(value.map(|one| Box::new(Val::String(one))));
     Val::Record(vec![
@@ -155,5 +140,6 @@ fn document(found: LiveDocument) -> Val {
             "snapshot-by".into(),
             shown(found.snapshot_by.map(|person| person.to_string())),
         ),
+        ("large".into(), large),
     ])
 }

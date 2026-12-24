@@ -10,17 +10,11 @@ interface live {
         snapshot: option<string>,
         snapshot-version: u64,
         snapshot-by: option<string>,
-    }
-
-    record stored {
-        document: document,
         large: option<blob>,
     }
 
     read: func(about: subject) -> result<document, error>;
-    read-stored: func(about: subject) -> result<stored, error>;
-    seed: func(about: subject, snapshot: string) -> result<bool, error>;
-    seed-from: func(about: subject, blob: string) -> result<bool, error>;
+    seed: func(about: subject, blob: string) -> result<bool, error>;
     revert: func(about: subject) -> result<bool, error>;
 
     record right {
