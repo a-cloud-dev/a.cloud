@@ -1,4 +1,4 @@
-use crate::acloud::platform::{http_client, secrets};
+use crate::acloud::platform::{http_client, secrets, servers};
 use crate::failed;
 
 pub(crate) fn secrets_step(step: &[&str]) -> Option<Result<String, String>> {
@@ -11,6 +11,16 @@ pub(crate) fn secrets_step(step: &[&str]) -> Option<Result<String, String>> {
             .map(|found| found.to_string())
             .map_err(errors!(secrets)),
         ["secret-remove", name] => secrets::remove(name).map(done).map_err(errors!(secrets)),
+        ["sign-jwt", name, claims] => secrets::sign_jwt(name, claims).map_err(errors!(secrets)),
+        ["servers", name] => servers::list(name)
+            .map(|found| {
+                found
+                    .iter()
+                    .map(|server| format!("{}:{}", server.host, server.port))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            })
+            .map_err(errors!(servers)),
         _ => return None,
     })
 }
@@ -22,6 +32,10 @@ fn header(written: &str) -> Option<(String, http_client::HeaderValue)> {
     let value = match kind {
         "secret" => http_client::HeaderValue::Secret(text),
         "bearer" => http_client::HeaderValue::Bearer(text),
+        "signed" => {
+            let (name, claims) = text.split_once('|')?;
+            http_client::HeaderValue::BearerSigned((name.to_owned(), claims.to_owned()))
+        }
         _ => http_client::HeaderValue::Plain(text),
     };
     Some((name.to_owned(), value))

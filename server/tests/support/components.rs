@@ -11,13 +11,14 @@ pub(crate) enum Fixture {
     WrongShapeTail,
     Notes,
     Hang,
-    Reminder,
     Caller,
     Vault,
     Gallery,
     Tools,
     Keeper,
     Relay,
+    Served,
+    Hooked,
 }
 
 impl Fixture {
@@ -30,13 +31,14 @@ impl Fixture {
             Self::WrongShapeTail => ("wrong-shape", "tail,wrong-shape"),
             Self::Notes => ("notes", "notes"),
             Self::Hang => ("hang", "hang"),
-            Self::Reminder => ("reminder", "reminder"),
             Self::Caller => ("caller", "caller"),
             Self::Vault => ("vault", "vault"),
             Self::Gallery => ("gallery", "gallery"),
             Self::Tools => ("tools", "tools"),
             Self::Keeper => ("keeper", "keeper"),
             Self::Relay => ("relay", "relay"),
+            Self::Served => ("served", "served"),
+            Self::Hooked => ("hooked", "hooked"),
         }
     }
 }

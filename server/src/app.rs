@@ -4,7 +4,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::foundation::Host;
 use laravel::inertia;
 
-use crate::config::{CallsConfig, CloudConfig, ClusterConfig};
+use crate::config::{CloudConfig, ClusterConfig};
 use crate::http::errors;
 use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
@@ -15,7 +15,6 @@ use crate::{app_key, routes, services};
 laravel::db::migrations!(fn migrations = "database/migrations");
 
 const SEARCH_TICK_SECONDS: u64 = 2;
-const ALARM_TICK_SECONDS: u64 = 30;
 const SESSION_LIFETIME_MINUTES: &str = "10080";
 
 pub fn configure() -> ApplicationBuilder {
@@ -31,10 +30,9 @@ pub fn configure() -> ApplicationBuilder {
             routing
                 .web(routes::web::routes)
                 .routes(routes::nextcloud::routes)
-                .routes(routes::discovery::routes)
+                .routes(routes::hooks::routes)
                 .routes(routes::identity::stateless)
                 .routes(routes::plugins::stateless)
-                .routes(routes::rtc::routes)
                 .health("/up");
         })
         .with_middleware(|middleware, config| {
@@ -66,13 +64,6 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
         .every(seconds(1), crate::console::plugin_work)
         .name("plugin-work")
         .when(|host| matches!(host, Host::Command(_)));
-    ticks
-        .every(
-            seconds(ALARM_TICK_SECONDS),
-            crate::console::collection_alarms,
-        )
-        .name("collection-alarms")
-        .when(|host| matches!(host, Host::Command(_)));
     let interval = config.section::<CloudConfig>().sweep_interval;
     let cluster = config.section::<ClusterConfig>();
     if cluster.has_any_role(&["worker-storage", "files"]) {
@@ -81,16 +72,10 @@ fn register_ticks(ticks: &mut laravel::task::Ticks, config: &laravel::config::Co
             .name("sweep-storage")
             .when(|host| matches!(host, Host::Command(_)));
     }
-    if cluster.has_any_role(&["worker-chat", "chat"]) {
+    if cluster.has_any_role(&["plugins"]) {
         ticks
-            .every(seconds(60), crate::console::chat_upkeep)
-            .name("chat-upkeep")
-            .when(|host| matches!(host, Host::Command(_)));
-    }
-    if cluster.has_any_role(&["worker-mail", "mail"]) {
-        ticks
-            .every(seconds(2), crate::console::mail_outbox)
-            .name("mail-outbox")
+            .every(seconds(2), crate::console::outgoing_messages)
+            .name("outgoing-messages")
             .when(|host| matches!(host, Host::Command(_)));
     }
     if cluster.has_role("worker-search") {
@@ -126,6 +111,7 @@ fn fixed_environment() -> Vec<(&'static str, &'static str)> {
 }
 
 fn identity(config: &mut laravel::config::Config, env: &laravel::config::Env) {
+    services::send_through_relay(&mut config.mail);
     if let Some(name) = env.get::<String>("PRODUCT_NAME") {
         config.app.name = name;
     }
@@ -144,7 +130,6 @@ async fn validate(container: &laravel::container::Container) -> laravel::Result<
     let config = container.config();
     let cloud = config.section::<CloudConfig>();
     let mut problems = cloud.problems(&config.app.url);
-    problems.extend(config.section::<CallsConfig>().problems());
     problems.extend(config.section::<ClusterConfig>().problems());
     if let Some(key) = &config.app.key {
         if let Err(error) = app_key::resolve(Some(key), &cloud.data_dir) {

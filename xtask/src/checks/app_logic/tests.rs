@@ -11,7 +11,7 @@ const LIST: &str = "docs/app-logic.toml";
 fn list(mail: usize, calls: usize) -> String {
     format!(
         "[migrations]\nfrozen = [\"0001_core.sql\", \"0403_sharing_and_scheduling.sql\", \"0500_mail.sql\"]\n\n\
-         [calendar]\nlines = 0\npaths = [\"crates/core/migrations/0403_sharing_and_scheduling.sql\"]\n\n\
+         [contacts]\nlines = 0\npaths = [\"crates/core/migrations/0403_sharing_and_scheduling.sql\"]\n\n\
          [mail]\nlines = {mail}\npaths = [\"crates/core/src/mail/\", \"crates/core/migrations/*_mail*\"]\n\n\
          [calls]\nlines = {calls}\npaths = [\"crates/core/src/mail/ring.rs\"]\n\n\
          [general]\n\"crates/platform/src/host_call.rs\" = \"calls between plugins\"\n"
@@ -200,12 +200,10 @@ fn a_removed_list_or_field_fails() {
     let dir = committed(2);
     std::fs::remove_file(dir.path().join(LIST)).unwrap();
     one_problem(&dir, "was removed");
-    write(&dir, LIST, "[calls]\nlines = 0\npaths = []\n");
-    let found = problems(&checked(&dir));
-    assert!(
-        found.iter().any(|p| p.contains("mail left the list")),
-        "{found:?}"
-    );
+    let without_mail = "[calls]\nlines = 0\npaths = []\n";
+    write(&dir, LIST, without_mail);
+    let found = problems(&checked(&dir)).join("\n");
+    assert!(found.contains("a.rs` stays without a field"), "{found}");
 }
 
 fn migrated(name: &str, sql: &str) -> TempDir {
@@ -264,4 +262,85 @@ fn the_frozen_migrations_only_stay_or_go() {
     let grown = list(2, 0).replace("\"0500_mail.sql\"", "\"0500_mail.sql\", \"1200_mail.sql\"");
     write(&dir, LIST, &grown);
     one_problem(&dir, "was added to the frozen migrations");
+}
+
+const OLD: &str = "crates/core/src/mail/a.rs";
+const SHARED: &str = "crates/core/src/mail/shared.rs";
+const MOVED: &str = "crates/core/src/store/shared.rs";
+const OWN: &str = "crates/core/src/calls/own.rs";
+
+fn two_fields() -> TempDir {
+    let text = "[mail]\nlines = 9\npaths = [\"crates/core/src/mail/\"]\n\n\
+                [calls]\nlines = 2\npaths = [\"crates/core/src/calls/\"]\n";
+    let shared = "one\ntwo\nthree\nfour\nfive\n";
+    let dir = fixture(&[
+        (LIST, text),
+        (OLD, "a\nb\nc\nd\n"),
+        (SHARED, shared),
+        (OWN, "x\ny\n"),
+    ]);
+    git(dir.path(), &["init", "-q", "-b", "main"]);
+    commit(dir.path());
+    dir
+}
+
+fn mail_leaves(dir: &TempDir, calls: usize, path: &str) {
+    let text =
+        format!("[calls]\nlines = {calls}\npaths = [\"crates/core/src/calls/\", \"{path}\"]\n");
+    write(dir, LIST, &text);
+}
+
+fn drop_file(dir: &TempDir, rel: &str) {
+    std::fs::remove_file(dir.path().join(rel)).unwrap();
+}
+
+#[test]
+fn a_field_leaves_and_another_takes_what_they_shared() {
+    let dir = two_fields();
+    drop_file(&dir, OLD);
+    write(&dir, SHARED, "one\ntwo\nthree\n");
+    mail_leaves(&dir, 5, SHARED);
+    passes(&dir);
+    commit(dir.path());
+    passes(&dir);
+}
+
+#[test]
+fn a_shared_file_may_move_when_its_field_leaves() {
+    let dir = two_fields();
+    drop_file(&dir, OLD);
+    drop_file(&dir, SHARED);
+    write(&dir, MOVED, "one\ntwo\nthree\nfour\n");
+    mail_leaves(&dir, 6, MOVED);
+    git(dir.path(), &["add", "-A"]);
+    passes(&dir);
+}
+
+#[test]
+fn a_field_that_leaves_a_file_behind_stays() {
+    let dir = two_fields();
+    drop_file(&dir, OLD);
+    mail_leaves(&dir, 2, MOVED);
+    let found = problems(&checked(&dir)).join("\n");
+    assert!(
+        found.contains("shared.rs` stays without a field"),
+        "{found}"
+    );
+}
+
+#[test]
+fn a_field_that_leaves_pays_for_no_other_growth() {
+    let dir = two_fields();
+    drop_file(&dir, OLD);
+    drop_file(&dir, SHARED);
+    write(&dir, OWN, "x\ny\nz\n");
+    mail_leaves(&dir, 3, SHARED);
+    one_problem(&dir, "calls went up from 2 to 3 lines in files");
+}
+
+#[test]
+fn a_field_that_only_changes_its_name_stays() {
+    let dir = two_fields();
+    mail_leaves(&dir, 11, "crates/core/src/mail/");
+    one_problem(&dir, "all fields together went from 11 to 11 lines");
 }

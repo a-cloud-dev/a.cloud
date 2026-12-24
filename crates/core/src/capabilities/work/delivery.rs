@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
@@ -31,7 +33,9 @@ const SUPERSEDED: &str = "DELETE FROM plugin_work old WHERE old.id = $1 AND EXIS
 const RETRY: &str = "UPDATE plugin_work
     SET claimed_until = NULL, run_at = $2, error = left($3, 500) WHERE id = $1";
 const GIVE_UP: &str = "UPDATE plugin_work
-    SET claimed_until = NULL, failed_at = $2, error = left($3, 500) WHERE id = $1";
+    SET claimed_until = NULL, failed_at = $2, error = left($3, 500),
+        payload = CASE kind WHEN 'webhook' THEN '{}'::jsonb ELSE payload END
+    WHERE id = $1";
 
 const MAX_ATTEMPTS: i32 = 10;
 const FIRST_PAUSE: i64 = 30;
@@ -48,24 +52,16 @@ pub enum Work {
         subject_id: String,
         at: i64,
     },
-    Alarm(Alarm),
     Job {
         input: String,
+    },
+    Webhook {
+        about: String,
+        body: Vec<u8>,
     },
     Source {
         after: Option<String>,
     },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Alarm {
-    pub id: String,
-    pub person: String,
-    pub collection: String,
-    pub uid: String,
-    pub title: String,
-    pub start: i64,
-    pub fires: i64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -102,31 +98,20 @@ fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().to_owned()
 }
 
-fn alarm(payload: &Value) -> Alarm {
-    let found = &payload["alarm"];
-    Alarm {
-        id: text(&payload["id"]),
-        person: text(&found["person"]),
-        collection: text(&payload["subject"]["id"]),
-        uid: text(&found["uid"]),
-        title: text(&found["title"]),
-        start: found["start"].as_i64().unwrap_or_default(),
-        fires: found["fires"].as_i64().unwrap_or_default(),
-    }
-}
-
 fn delivery(scope: &str, row: Claimed) -> Delivery {
     let payload = &row.payload;
-    let is_alarm = payload["source"] == "platform" && row.name == "collection.alarm";
-    let work = if row.kind == "event" && is_alarm {
-        Work::Alarm(alarm(payload))
-    } else if row.kind == "event" {
+    let work = if row.kind == "event" {
         Work::Event {
             id: text(&payload["id"]),
             source: text(&payload["source"]),
             subject_kind: text(&payload["subject"]["kind"]),
             subject_id: text(&payload["subject"]["id"]),
             at: payload["at"].as_i64().unwrap_or_default(),
+        }
+    } else if row.kind == "webhook" {
+        Work::Webhook {
+            about: text(&payload["about"]),
+            body: STANDARD.decode(text(&payload["body"])).unwrap_or_default(),
         }
     } else if row.kind == "source" {
         Work::Source {
@@ -230,25 +215,17 @@ impl Capabilities {
             .iter()
             .map(|(plugin, count)| (plugin.as_str(), *count))
             .unzip();
-        loop {
-            let rows: Vec<Claimed> = sqlx::query_as(CLAIM)
-                .bind(scope)
-                .bind(claim.now)
-                .bind(claim.now + LEASE * MICROS)
-                .bind(claim.limit)
-                .bind(&plugins)
-                .bind(&running)
-                .bind(claim.per_plugin)
-                .fetch_all(&self.db)
-                .await?;
-            let is_empty = rows.is_empty();
-            let found = rows.into_iter().map(|row| delivery(scope, row)).collect();
-            let seconds = claim.now.div_euclid(MICROS);
-            let kept = self.keep_wanted_alarms(found, seconds).await?;
-            if is_empty || !kept.is_empty() {
-                return Ok(kept);
-            }
-        }
+        let rows: Vec<Claimed> = sqlx::query_as(CLAIM)
+            .bind(scope)
+            .bind(claim.now)
+            .bind(claim.now + LEASE * MICROS)
+            .bind(claim.limit)
+            .bind(&plugins)
+            .bind(&running)
+            .bind(claim.per_plugin)
+            .fetch_all(&self.db)
+            .await?;
+        Ok(rows.into_iter().map(|row| delivery(scope, row)).collect())
     }
 
     pub async fn work_done(&self, delivery: &Delivery) -> CapabilityResult<()> {

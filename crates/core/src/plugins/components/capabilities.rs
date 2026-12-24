@@ -18,7 +18,18 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 25] = [
+pub(super) const CAPABILITIES: [Capability; 23] = [
+    declared(
+        "serve",
+        (
+            "Answer programs at {host}",
+            "Calendar, sync and other programs talk to it there with an app password",
+        ),
+        (
+            "Programmen unter {host} antworten",
+            "Kalender-, Abgleich- und andere Programme sprechen es dort mit einem App-Passwort an",
+        ),
+    ),
     declared(
         "http",
         (
@@ -168,58 +179,14 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         ),
     ),
     declared(
-        "acloud:platform/mail",
-        (
-            "Read and organise your mail",
-            "Sees your messages and can move and delete them",
-        ),
-        (
-            "Deine E-Mails lesen und ordnen",
-            "Sieht deine Nachrichten und kann sie verschieben und löschen",
-        ),
-    ),
-    declared(
         "acloud:platform/mail-submission",
         (
-            "Send mail as you",
-            "Writes drafts and sends messages in your name",
+            "Send mail in your name",
+            "Through the mail server of your organisation. Answers go to your address",
         ),
         (
             "In deinem Namen E-Mails senden",
-            "Schreibt Entwürfe und verschickt Nachrichten in deinem Namen",
-        ),
-    ),
-    declared(
-        "acloud:platform/mail-delivery",
-        (
-            "Change how your mail arrives",
-            "Rules, absence reply and signature",
-        ),
-        (
-            "Ändern, wie deine E-Mails ankommen",
-            "Regeln, Abwesenheitsantwort und Signatur",
-        ),
-    ),
-    declared(
-        "acloud:platform/chat",
-        (
-            "Chat as you",
-            "Reads your conversations, writes in them and manages your rooms",
-        ),
-        (
-            "In deinem Namen chatten",
-            "Liest deine Unterhaltungen, schreibt darin und verwaltet deine Räume",
-        ),
-    ),
-    declared(
-        "acloud:platform/calls",
-        (
-            "Start and join calls",
-            "Sees who is in a call of your rooms and lets you join with camera and microphone",
-        ),
-        (
-            "Anrufe starten und beitreten",
-            "Sieht, wer in deinen Räumen telefoniert, und lässt dich mit Kamera und Mikrofon beitreten",
+            "Über den Mailserver deiner Organisation. Antworten gehen an deine Adresse",
         ),
     ),
     declared(
@@ -231,6 +198,39 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         (
             "Passwörter und Zugangsschlüssel aufbewahren",
             "Verschlüsselt gespeichert. Sie kann sie für die jeweilige Adresse nutzen, aber nicht lesen",
+        ),
+    ),
+    declared(
+        "signing",
+        (
+            "Sign passes with the key \"{host}\"",
+            "It can create passes that the holder of this key accepts",
+        ),
+        (
+            "Ausweise mit dem Schlüssel „{host}“ ausstellen",
+            "Sie kann Ausweise erstellen, die der Besitzer dieses Schlüssels annimmt",
+        ),
+    ),
+    declared(
+        "acloud:platform/webhooks",
+        (
+            "Be told by other services",
+            "Gives out secret addresses on which other services report to it. If you limit the app to a network zone, those services must be inside it",
+        ),
+        (
+            "Von anderen Diensten benachrichtigt werden",
+            "Gibt geheime Adressen aus, unter denen andere Dienste ihr etwas melden. Ist die App auf eine Netzwerkzone beschränkt, müssen diese Dienste darin liegen",
+        ),
+    ),
+    declared(
+        "acloud:platform/servers",
+        (
+            "Connect to your own servers",
+            "Only the servers an administrator has entered for it",
+        ),
+        (
+            "Mit euren eigenen Servern verbinden",
+            "Nur mit den Servern, die ein Administrator dafür eingetragen hat",
         ),
     ),
     declared(
@@ -253,28 +253,6 @@ pub(super) const CAPABILITIES: [Capability; 25] = [
         (
             "Mit Dateien arbeiten, die du auswählst",
             "Nur was du auswählst und nur mit deinen eigenen Rechten",
-        ),
-    ),
-    declared(
-        "acloud:platform/collections",
-        (
-            "Work with your calendars and address books",
-            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
-        ),
-        (
-            "Mit deinen Kalendern und Adressbüchern arbeiten",
-            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
-        ),
-    ),
-    declared(
-        "acloud:platform/scheduling",
-        (
-            "Answer invitations and find free times",
-            "Sees when people you share with are busy",
-        ),
-        (
-            "Einladungen beantworten und freie Zeiten finden",
-            "Sieht, wann Personen mit geteilten Kalendern belegt sind",
         ),
     ),
     declared(

@@ -1,3 +1,4 @@
+use crate::declared::Declared;
 use crate::files_row::FileRow;
 use crate::path::encode_segment;
 use crate::props::Known;
@@ -37,7 +38,7 @@ impl Resource for ChunkRow<'_> {
 
 pub(crate) enum Kind<'a> {
     Collection,
-    Principal(&'a str),
+    Principal(&'a str, &'a [Declared]),
 }
 
 pub(crate) struct VirtualRow<'a> {
@@ -45,38 +46,23 @@ pub(crate) struct VirtualRow<'a> {
     pub name: &'a str,
     pub kind: Kind<'a>,
     pub principal_href: &'a str,
-    pub email: Option<&'a str>,
 }
 
 impl VirtualRow<'_> {
-    fn home_set(&self, out: &mut String, tag: &str, area: &str) {
-        out.push('<');
-        out.push_str(tag);
-        out.push_str("><d:href>/remote.php/dav/");
-        out.push_str(area);
-        out.push('/');
-        encode_segment(out, self.name);
-        out.push_str("/</d:href></");
-        out.push_str(tag);
-        out.push('>');
-    }
-}
-
-impl VirtualRow<'_> {
-    fn home_url(&self, out: &mut String, tag: &str, leaf: &str) {
-        out.push('<');
-        out.push_str(tag);
-        out.push_str("><d:href>/remote.php/dav/calendars/");
-        encode_segment(out, self.name);
-        out.push('/');
-        out.push_str(leaf);
-        out.push_str("</d:href></");
-        out.push_str(tag);
-        out.push('>');
+    fn write_declared(&self, namespace: &str, name: &str, out: &mut String) -> bool {
+        let Kind::Principal(_, declared) = self.kind else {
+            return false;
+        };
+        let found = declared.iter().find(|one| one.is(namespace, name));
+        found.inspect(|one| out.push_str(&one.element)).is_some()
     }
 }
 
 impl Resource for VirtualRow<'_> {
+    fn write_dead(&self, namespace: &str, name: &str, out: &mut String) -> bool {
+        self.write_declared(namespace, name, out)
+    }
+
     fn write_href(&self, out: &mut String) {
         out.push_str(self.href);
     }
@@ -86,39 +72,13 @@ impl Resource for VirtualRow<'_> {
             (Known::ResourceType, Kind::Collection) => {
                 out.push_str("<d:resourcetype><d:collection/></d:resourcetype>");
             }
-            (Known::ResourceType, Kind::Principal(_)) => {
+            (Known::ResourceType, Kind::Principal(..)) => {
                 out.push_str("<d:resourcetype><d:collection/><d:principal/></d:resourcetype>");
             }
-            (Known::DisplayName, Kind::Principal(display)) => {
+            (Known::DisplayName, Kind::Principal(display, _)) => {
                 text_element(out, "d:displayname", display);
             }
             (Known::DisplayName, Kind::Collection) => text_element(out, "d:displayname", self.name),
-            (Known::CalendarHomeSet, Kind::Principal(_)) => {
-                self.home_set(out, "cal:calendar-home-set", "calendars")
-            }
-            (Known::AddressbookHomeSet, Kind::Principal(_)) => {
-                self.home_set(out, "card:addressbook-home-set", "addressbooks/users");
-            }
-            (Known::CalendarUserAddressSet, Kind::Principal(_)) => {
-                out.push_str("<cal:calendar-user-address-set>");
-                if let Some(email) = self.email {
-                    out.push_str("<d:href>mailto:");
-                    escape_into(out, email);
-                    out.push_str("</d:href>");
-                }
-                out.push_str("<d:href>");
-                escape_into(out, self.principal_href);
-                out.push_str("</d:href></cal:calendar-user-address-set>");
-            }
-            (Known::ScheduleInboxUrl, Kind::Principal(_)) => {
-                self.home_url(out, "cal:schedule-inbox-URL", "inbox/")
-            }
-            (Known::ScheduleOutboxUrl, Kind::Principal(_)) => {
-                self.home_url(out, "cal:schedule-outbox-URL", "outbox/")
-            }
-            (Known::ScheduleDefaultCalendarUrl, Kind::Principal(_)) => {
-                self.home_url(out, "cal:schedule-default-calendar-URL", "personal/")
-            }
             (Known::CurrentUserPrincipal | Known::PrincipalUrl, _) => {
                 let tag = if prop == Known::PrincipalUrl {
                     "d:principal-URL"
@@ -133,7 +93,11 @@ impl Resource for VirtualRow<'_> {
                 out.push_str(tag);
                 out.push('>');
             }
-            _ => return false,
+            _ => {
+                return prop
+                    .identity()
+                    .is_some_and(|(namespace, name)| self.write_declared(namespace, name, out));
+            }
         }
         true
     }
@@ -216,9 +180,8 @@ mod tests {
         let row = VirtualRow {
             href: "/p/",
             name: "alice",
-            kind: Kind::Principal("Alice"),
+            kind: Kind::Principal("Alice", &[]),
             principal_href: "/p/",
-            email: None,
         };
         assert!(
             render(&row, Known::ResourceType)

@@ -10,19 +10,20 @@ pub mod expiry;
 mod filter;
 pub mod import;
 pub mod invitations;
+mod login;
 
 pub use filter::UserFilter;
+pub(crate) use login::person_named;
 
 use crate::files::txn::Gate;
+use crate::passwords::hash_password;
 pub use crate::passwords::{MIN_PASSWORD_LENGTH, minimum_length as minimum_password_length};
-use crate::passwords::{hash_password, verify_hash};
 use crate::secret::{fresh_etag, unix_now};
 use crate::{Error, Result};
 
 const FIRST_ADMIN_LOCK: i64 = -1;
 const ADMIN_SET_LOCK: i64 = -2;
 pub const NO_PASSWORD: &str = "!";
-const DECOY_HASH: &str = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW";
 
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
 pub struct User {
@@ -66,7 +67,6 @@ pub struct Totals {
     pub groups: i64,
     pub team_folders: i64,
     pub sessions: i64,
-    pub mail_domains: i64,
     pub providers: i64,
     pub events_today: i64,
     pub failures_today: i64,
@@ -92,13 +92,6 @@ impl std::fmt::Debug for Credentials {
             )
             .finish()
     }
-}
-
-#[derive(sqlx::FromRow)]
-struct Login {
-    #[sqlx(flatten)]
-    user: User,
-    password: String,
 }
 
 #[derive(Clone)]
@@ -181,17 +174,6 @@ impl Users {
         )
     }
 
-    pub async fn credentials_for_login(&self, login: &str) -> Result<Option<Credentials>> {
-        Ok(sqlx::query_as(
-            "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
-             ORDER BY lower(username) = lower($1) DESC LIMIT 1",
-        )
-        .bind(login)
-        .fetch_optional(&self.db)
-        .await?)
-    }
-
     pub async fn set_password_hash(&self, id: i64, old_hash: &str, new_hash: &str) -> Result<bool> {
         let changed = sqlx::query("UPDATE users SET password = $3 WHERE id = $1 AND password = $2")
             .bind(id)
@@ -214,7 +196,6 @@ impl Users {
                     (SELECT count(*) FROM groups) AS groups,
                     (SELECT count(*) FROM users WHERE is_team AND deleted_at IS NULL) AS team_folders,
                     (SELECT count(*) FROM login_sessions) AS sessions,
-                    (SELECT count(*) FROM mail_domains) AS mail_domains,
                     (SELECT count(*) FROM oidc_providers) AS providers,
                     (SELECT count(*) FROM audit_events WHERE at >= $1) AS events_today,
                     (SELECT count(*) FROM audit_events WHERE at >= $1 AND outcome = 'fail') AS failures_today",
@@ -302,26 +283,6 @@ impl Users {
         self.invalidate();
         Ok(())
     }
-
-    pub async fn verify_password(&self, login: &str, password: &str) -> Result<User> {
-        let found: Option<Login> = sqlx::query_as(
-            "SELECT * FROM users
-             WHERE (lower(username) = lower($1) OR (email_confirmed AND lower(email) = lower($1))) AND NOT is_disabled AND NOT is_team
-             ORDER BY lower(username) = lower($1) DESC LIMIT 1",
-        )
-        .bind(login)
-        .fetch_optional(&self.db)
-        .await?;
-        let hash = found
-            .as_ref()
-            .map_or_else(|| DECOY_HASH.to_owned(), |login| login.password.clone());
-        let is_valid = verify_hash(password.to_owned(), hash).await?;
-
-        found
-            .filter(|_| is_valid)
-            .map(|login| login.user)
-            .ok_or(Error::Unauthorized)
-    }
 }
 
 pub(crate) async fn insert(tx: &mut PgConnection, new: &NewUser, password: &str) -> Result<User> {
@@ -329,6 +290,15 @@ pub(crate) async fn insert(tx: &mut PgConnection, new: &NewUser, password: &str)
         "" => &new.username,
         name => name,
     };
+    let is_held: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM users WHERE email_confirmed AND lower(email) = lower($1))",
+    )
+    .bind(&new.username)
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_held {
+        return Err(Error::AlreadyExists(new.username.clone()));
+    }
     let user: User = sqlx::query_as(
         "INSERT INTO users (username, display_name, email, password, is_admin, quota_bytes, created_at, email_confirmed)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $3::text IS NOT NULL) RETURNING *",

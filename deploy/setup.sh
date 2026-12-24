@@ -41,8 +41,6 @@ ensure APP_KEY "base64:$(random_base64 32)"
 ensure APP_URL "$default_url"
 host=$(printf '%s' "$default_url" | sed -e 's|^[a-z]*://||' -e 's|[/:].*$||')
 ensure ACLOUD_HOST "$host"
-ensure LIVEKIT_API_KEY "acloud$(random_hex 6)"
-ensure LIVEKIT_API_SECRET "$(random_hex 32)"
 
 printf '\n%s is ready (mode 0600). Existing values were never changed.\n' "$env_file"
 printf 'Edit APP_URL there, or run setup.sh with the public URL, before the first start.\n'

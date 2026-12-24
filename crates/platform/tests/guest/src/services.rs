@@ -18,6 +18,13 @@ fn shown_parties(found: Vec<directory::Party>) -> String {
     shown.collect::<Vec<_>>().join(",")
 }
 
+fn each<T>(found: Vec<Option<T>>, shown: impl Fn(T) -> String) -> String {
+    let shown = found
+        .into_iter()
+        .map(|one| one.map_or_else(|| "none".to_owned(), &shown));
+    shown.collect::<Vec<_>>().join(",")
+}
+
 fn party_ref(asked: &str) -> directory::PartyRef {
     let (kind, id) = match asked.strip_prefix("group:") {
         Some(id) => (directory::PartyKind::Group, id),
@@ -38,6 +45,18 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
             let asked: Vec<_> = asked.iter().map(|one| party_ref(one)).collect();
             directory::lookup(&asked)
                 .map(shown_parties)
+                .map_err(errors!(directory))
+        }
+        ["accounts", asked @ ..] => {
+            let asked: Vec<_> = asked.iter().map(|one| (*one).to_owned()).collect();
+            directory::accounts(&asked)
+                .map(|found| each(found, |name| name))
+                .map_err(errors!(directory))
+        }
+        ["by-address", asked @ ..] => {
+            let asked: Vec<_> = asked.iter().map(|one| (*one).to_owned()).collect();
+            directory::by_address(&asked)
+                .map(|found| each(found, |party| shown_parties(vec![party])))
                 .map_err(errors!(directory))
         }
         _ => return None,
@@ -159,7 +178,8 @@ pub(crate) fn storing(step: &[&str]) -> Option<Result<String, String>> {
 }
 
 fn find(query: &str, about: Option<types::Subject>, limit: &str) -> Result<String, String> {
-    let shown = |hit: search::Hit| format!("{} {} [{}] {}", hit.id, hit.title, hit.snippet, hit.path);
+    let shown =
+        |hit: search::Hit| format!("{} {} [{}] {}", hit.id, hit.title, hit.snippet, hit.path);
     search::find(query, about.as_ref(), limit.parse().unwrap_or_default())
         .map(|hits| hits.into_iter().map(shown).collect::<Vec<_>>().join(";"))
         .map_err(errors!(search))

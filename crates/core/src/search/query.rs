@@ -177,7 +177,6 @@ impl Search {
         let (verified, mut pool) = self.verified(request.user, &fused).await?;
         let mut hits = self
             .hits_for(
-                request.user,
                 &verified,
                 &parsed.words_and_phrases(),
                 request.mode == Mode::Full,

@@ -1,4 +1,4 @@
-use crate::props::{NS_CAL, NS_CARD, NS_CS, NS_DAV, NS_IC, NS_NC, NS_OC, NS_OCS};
+use crate::props::{NS_DAV, NS_NC, NS_OC, NS_OCS};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Known {
@@ -36,30 +36,15 @@ pub(crate) enum Known {
     PrincipalUrl,
     SupportedLock,
     LockDiscovery,
-    CalendarHomeSet,
-    AddressbookHomeSet,
-    CalendarUserAddressSet,
-    SupportedComponents,
-    CalendarDescription,
-    CalendarTimezone,
-    CalendarData,
-    AddressData,
-    AddressbookDescription,
-    GetCtag,
-    SyncToken,
-    SupportedReportSet,
-    SupportedAddressData,
-    MaxResourceSize,
-    CalendarColor,
-    Owner,
-    CurrentUserPrivilegeSet,
-    OwnerPrincipal,
-    ReadOnly,
-    Invite,
-    AllowedSharingModes,
-    ScheduleInboxUrl,
-    ScheduleOutboxUrl,
-    ScheduleDefaultCalendarUrl,
+}
+
+impl Known {
+    pub(crate) fn identity(self) -> Option<(&'static str, &'static str)> {
+        TABLE
+            .iter()
+            .find(|entry| entry.known == self)
+            .map(|entry| (entry.ns, entry.local))
+    }
 }
 
 pub(crate) struct Entry {
@@ -147,93 +132,6 @@ pub(crate) const TABLE: &[Entry] = &[
         "lockdiscovery",
         "d:lockdiscovery",
     ),
-    entry(
-        Known::CalendarHomeSet,
-        NS_CAL,
-        "calendar-home-set",
-        "cal:calendar-home-set",
-    ),
-    entry(
-        Known::AddressbookHomeSet,
-        NS_CARD,
-        "addressbook-home-set",
-        "card:addressbook-home-set",
-    ),
-    entry(
-        Known::CalendarUserAddressSet,
-        NS_CAL,
-        "calendar-user-address-set",
-        "cal:calendar-user-address-set",
-    ),
-    entry(
-        Known::SupportedComponents,
-        NS_CAL,
-        "supported-calendar-component-set",
-        "cal:supported-calendar-component-set",
-    ),
-    entry(
-        Known::CalendarDescription,
-        NS_CAL,
-        "calendar-description",
-        "cal:calendar-description",
-    ),
-    entry(
-        Known::CalendarTimezone,
-        NS_CAL,
-        "calendar-timezone",
-        "cal:calendar-timezone",
-    ),
-    entry(
-        Known::CalendarData,
-        NS_CAL,
-        "calendar-data",
-        "cal:calendar-data",
-    ),
-    entry(
-        Known::AddressData,
-        NS_CARD,
-        "address-data",
-        "card:address-data",
-    ),
-    entry(
-        Known::AddressbookDescription,
-        NS_CARD,
-        "addressbook-description",
-        "card:addressbook-description",
-    ),
-    entry(Known::GetCtag, NS_CS, "getctag", "cs:getctag"),
-    entry(Known::SyncToken, NS_DAV, "sync-token", "d:sync-token"),
-    entry(
-        Known::SupportedReportSet,
-        NS_DAV,
-        "supported-report-set",
-        "d:supported-report-set",
-    ),
-    entry(
-        Known::SupportedAddressData,
-        NS_CARD,
-        "supported-address-data",
-        "card:supported-address-data",
-    ),
-    entry(
-        Known::MaxResourceSize,
-        NS_CAL,
-        "max-resource-size",
-        "cal:max-resource-size",
-    ),
-    entry(
-        Known::CalendarColor,
-        NS_IC,
-        "calendar-color",
-        "ic:calendar-color",
-    ),
-    entry(Known::Owner, NS_DAV, "owner", "d:owner"),
-    entry(
-        Known::CurrentUserPrivilegeSet,
-        NS_DAV,
-        "current-user-privilege-set",
-        "d:current-user-privilege-set",
-    ),
     entry(Known::Id, NS_OC, "id", "oc:id"),
     entry(Known::FileId, NS_OC, "fileid", "oc:fileid"),
     entry(Known::Permissions, NS_OC, "permissions", "oc:permissions"),
@@ -299,37 +197,5 @@ pub(crate) const TABLE: &[Entry] = &[
         NS_NC,
         "trashbin-deletion-time",
         "nc:trashbin-deletion-time",
-    ),
-    entry(
-        Known::OwnerPrincipal,
-        NS_OC,
-        "owner-principal",
-        "oc:owner-principal",
-    ),
-    entry(Known::ReadOnly, NS_OC, "read-only", "oc:read-only"),
-    entry(Known::Invite, NS_OC, "invite", "oc:invite"),
-    entry(
-        Known::AllowedSharingModes,
-        NS_CS,
-        "allowed-sharing-modes",
-        "cs:allowed-sharing-modes",
-    ),
-    entry(
-        Known::ScheduleInboxUrl,
-        NS_CAL,
-        "schedule-inbox-URL",
-        "cal:schedule-inbox-URL",
-    ),
-    entry(
-        Known::ScheduleOutboxUrl,
-        NS_CAL,
-        "schedule-outbox-URL",
-        "cal:schedule-outbox-URL",
-    ),
-    entry(
-        Known::ScheduleDefaultCalendarUrl,
-        NS_CAL,
-        "schedule-default-calendar-URL",
-        "cal:schedule-default-calendar-URL",
     ),
 ];

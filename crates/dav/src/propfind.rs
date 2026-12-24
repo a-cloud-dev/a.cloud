@@ -10,7 +10,7 @@ use crate::chunking;
 use crate::error::DavError;
 use crate::files_row::{FileRow, NO_DEAD};
 use crate::locks::{LockView, root_href, view};
-use crate::path::Area;
+use crate::path::{Area, encode_path};
 use crate::props::{Column, Known, Prop, all_known, columns, file_defaults, virtual_defaults};
 use crate::render::{Ctx, Multistatus, wants_minimal};
 use crate::resolve::entry_at;
@@ -109,10 +109,6 @@ pub(crate) async fn handle(call: Call, body: Body) -> Result<Response, DavError>
         Area::Trash => {
             let plan = Plan::new(kind, file_defaults(), minimal);
             trash::propfind(&call, depth, &plan).await
-        }
-        Area::Calendars | Area::AddressBooks => {
-            let plan = Plan::new(kind, crate::cal::propfind::defaults(), minimal);
-            crate::cal::propfind::run(&call, depth, &plan).await
         }
         Area::Root | Area::Principals => {
             let plan = Plan::new(kind, virtual_defaults(), minimal);
@@ -253,19 +249,29 @@ fn dead_of(dead: &HashMap<i64, Vec<DeadProperty>>, id: i64) -> &[DeadProperty] {
     dead.get(&id).map_or(NO_DEAD, Vec::as_slice)
 }
 
+fn principal_href(username: &str) -> String {
+    let mut href = encode_path("/remote.php/dav/principals/users/", &[username.to_owned()]);
+    href.push('/');
+    href
+}
+
 async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError> {
     let instance = call.dav.instance().await?;
-    let principal_href = format!(
-        "/remote.php/dav/principals/users/{}/",
-        crate::path::encode_path("", std::slice::from_ref(&call.user.username))
-    );
+    let principal_href = principal_href(&call.user.username);
     let href = if call.route.area == Area::Principals {
         principal_href.clone()
     } else {
         call.route.href()
     };
+    let claims = match &call.dav.discovery {
+        Some(discovery) if call.route.area == Area::Principals => {
+            discovery.claims(&call.user, &call.parts).await
+        }
+        _ => Vec::new(),
+    };
+    let declared = crate::declared::declared(&claims, &call.user);
     let kind = if call.route.area == Area::Principals {
-        Kind::Principal(&call.user.display_name)
+        Kind::Principal(&call.user.display_name, &declared)
     } else {
         Kind::Collection
     };
@@ -274,7 +280,6 @@ async fn virtual_resource(call: &Call, plan: &Plan) -> Result<Response, DavError
         name: &call.user.username,
         kind,
         principal_href: &principal_href,
-        email: call.user.email.as_deref(),
     };
     let mut multistatus = plan.multistatus(Ctx::new(instance, None), 1);
     multistatus.push(&row);

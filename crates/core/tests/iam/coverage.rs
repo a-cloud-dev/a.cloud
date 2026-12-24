@@ -1,4 +1,3 @@
-use acloud_core::collections::{Kind, Role};
 use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
 use sqlx::PgPool;
@@ -60,57 +59,17 @@ async fn file_explanations_match_the_real_checks(db: PgPool) {
 }
 
 #[sqlx::test]
-async fn calendar_explanations_match_the_real_checks(db: PgPool) {
+async fn a_rule_for_the_whole_cloud_shows_up_in_what_can(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let reader = user(&w, "reader").await;
-    let writer = user(&w, "writer").await;
-    let resource = calendar(&w, ann).await;
-    share(&w, ann, reader, Role::View).await;
-    share(&w, ann, writer, Role::Edit).await;
-    for (who, may_write) in [(reader, false), (writer, true)] {
-        let explained = w
-            .cloud
-            .iam
-            .explain(root, who, "collections.items.write", resource)
-            .await
-            .expect("explain");
-        assert_eq!(explained.decision.allowed, may_write);
-        assert_eq!(grants(&w, who, "ann").await[1], may_write);
-    }
-}
-
-#[sqlx::test]
-async fn system_and_collection_scoped_rules_show_up_in_what_can_and_who_can(db: PgPool) {
-    let w = world(db);
-    let root = site_admin(&w, "root").await;
-    let ann = user(&w, "ann").await;
-    let one = calendar(&w, ann).await;
-    let two = collection(&w, ann, Kind::AddressBook, "contacts").await;
-    let write = "collections.items.write";
-    let scoped = crate::scoped(crate::deny("No writing in one", &[write]), one);
-    crate::rule(&w.cloud, root, &scoped).await;
     let no_links = crate::deny("External sharing off", &["files.share.link"]);
     crate::rule(&w.cloud, root, &no_links).await;
     let found = w.cloud.iam.what_can(root, ann).await.expect("what");
-    let holding = |resource| {
-        found
-            .holdings
-            .iter()
-            .find(|h| h.resource == resource)
-            .expect("holding")
-    };
-    assert!(holding(one).denied.contains(&write.to_owned()));
-    assert!(holding(two).allowed.contains(&write.to_owned()));
-    assert!(
-        holding(Resource::SYSTEM)
-            .denied
-            .contains(&"files.share.link".to_owned())
-    );
-    let who = w.cloud.iam.who_can(root, write, one).await.expect("who");
-    assert!(who.is_empty());
-    let who = w.cloud.iam.who_can(root, write, two).await.expect("who");
-    assert_eq!(who.len(), 1);
-    assert_eq!(who[0].person.id, ann);
+    let system = found
+        .holdings
+        .iter()
+        .find(|holding| holding.resource == Resource::SYSTEM)
+        .expect("holding");
+    assert!(system.denied.contains(&"files.share.link".to_owned()));
 }

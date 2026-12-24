@@ -15,7 +15,11 @@ export type Failure = { kind: 'conflict' | 'refused' | 'other'; reason: string |
 
 const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey>([
   ['http', 'admin.engine.cap.http'],
+  ['serve', 'admin.engine.cap.serve'],
   ['service-identity', 'admin.engine.cap.serviceIdentity'],
+  ['signing', 'admin.engine.cap.signing'],
+  ['acloud:platform/webhooks', 'admin.engine.cap.platformWebhooks'],
+  ['acloud:platform/servers', 'admin.engine.cap.platformServers'],
   ['acloud:platform/identity', 'admin.engine.cap.platformIdentity'],
   ['acloud:platform/authorization', 'admin.engine.cap.platformAuthorization'],
   ['acloud:platform/sql', 'admin.engine.cap.platformSql'],
@@ -27,16 +31,10 @@ const CAPABILITIES: ReadonlyMap<string, MessageKey> = new Map<string, MessageKey
   ['acloud:platform/search', 'admin.engine.cap.platformSearch'],
   ['acloud:platform/live', 'admin.engine.cap.platformLive'],
   ['acloud:platform/blobs', 'admin.engine.cap.platformBlobs'],
-  ['acloud:platform/chat', 'admin.engine.cap.platformChat'],
-  ['acloud:platform/calls', 'admin.engine.cap.platformCalls'],
-  ['acloud:platform/mail', 'admin.engine.cap.platformMail'],
   ['acloud:platform/mail-submission', 'admin.engine.cap.platformMailSubmission'],
-  ['acloud:platform/mail-delivery', 'admin.engine.cap.platformMailDelivery'],
   ['acloud:platform/secrets', 'admin.engine.cap.platformSecrets'],
   ['acloud:platform/files', 'admin.engine.cap.platformFiles'],
   ['acloud:platform/http-client', 'admin.engine.cap.platformHttpClient'],
-  ['acloud:platform/collections', 'admin.engine.cap.platformCollections'],
-  ['acloud:platform/scheduling', 'admin.engine.cap.platformScheduling'],
   ['acloud:platform/assistant-tools', 'admin.engine.cap.platformAssistantTools'],
   ['acloud:surface', 'admin.engine.cap.surface'],
 ])

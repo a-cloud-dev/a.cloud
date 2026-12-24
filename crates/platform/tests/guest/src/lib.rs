@@ -7,7 +7,7 @@ wit_bindgen::generate!({
 use self::acloud::platform::{
     authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
 };
-use self::exports::acloud::platform::{alarm_handler, event_handler, job_handler};
+use self::exports::acloud::platform::{event_handler, job_handler};
 use self::services::{finding, named, people, storing};
 
 struct Probe;
@@ -31,10 +31,8 @@ macro_rules! errors {
     };
 }
 
-mod chat;
-mod dav;
 mod drive;
-mod mail;
+mod outgoing;
 mod remote;
 mod services;
 
@@ -290,21 +288,6 @@ impl event_handler::Guest for Probe {
     }
 }
 
-impl alarm_handler::Guest for Probe {
-    fn handle(alarm: alarm_handler::Alarm) -> Result<(), String> {
-        Err(format!(
-            "{} {}/{} {} {} {} {}",
-            alarm.person,
-            alarm.key.collection,
-            alarm.key.uid,
-            alarm.title,
-            alarm.start,
-            alarm.about.kind,
-            alarm.about.id
-        ))
-    }
-}
-
 impl job_handler::Guest for Probe {
     fn handle(run: job_handler::Run) -> Result<(), String> {
         match run.input.split_once('/') {
@@ -336,6 +319,9 @@ fn other(step: &[&str]) -> Result<String, String> {
     match step {
         ["whoami"] => identity::current()
             .map(|actor| format!("{}|{}", actor.id, actor.display_name))
+            .map_err(errors!(identity)),
+        ["account"] => identity::current()
+            .map(|actor| actor.account.unwrap_or_default())
             .map_err(errors!(identity)),
         ["language"] => identity::current()
             .map(|actor| actor.language.unwrap_or_default())
@@ -384,12 +370,10 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| people(&step))
                             .or_else(|| finding(&step))
                             .or_else(|| storing(&step))
-                            .or_else(|| mail::mailing(&step))
-                            .or_else(|| chat::chatting(&step))
+                            .or_else(|| outgoing::sending(&step))
                             .or_else(|| remote::secrets_step(&step))
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))
-                            .or_else(|| dav::synced(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

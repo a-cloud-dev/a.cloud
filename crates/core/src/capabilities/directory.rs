@@ -1,21 +1,50 @@
+use std::collections::HashMap;
+
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::users::person_named;
 
 const MAX_FOUND: u32 = 50;
 const MAX_LOOKUP: usize = 200;
 const MAX_TEXT: usize = 100;
+const MAILTO: &str = "mailto:";
 
-const FIND: &str = "SELECT is_group, id, name FROM (
+macro_rules! visible {
+    () => {
+        "NOT is_disabled AND NOT is_team"
+    };
+}
+
+const FIND: &str = concat!(
+    "SELECT is_group, id, name FROM (
     SELECT false AS is_group, id, display_name AS name FROM users
-    WHERE NOT is_disabled AND NOT is_team
-      AND (lower(display_name) LIKE $1 ESCAPE '\\' OR lower(username) LIKE $1 ESCAPE '\\')
+    WHERE ",
+    visible!(),
+    " AND (lower(display_name) LIKE $1 ESCAPE '\\' OR lower(username) LIKE $1 ESCAPE '\\')
     UNION ALL
     SELECT true, id, name FROM groups WHERE lower(name) LIKE $1 ESCAPE '\\') found
-    ORDER BY lower(name), is_group, id LIMIT $2";
-const LOOKUP: &str = "SELECT false AS is_group, id, display_name AS name FROM users
-    WHERE id = ANY($1) AND NOT is_disabled AND NOT is_team
-    UNION ALL
+    ORDER BY lower(name), is_group, id LIMIT $2"
+);
+const LOOKUP: &str = concat!(
+    "SELECT false AS is_group, id, display_name AS name FROM users
+    WHERE id = ANY($1) AND ",
+    visible!(),
+    " UNION ALL
     SELECT true, id, name FROM groups WHERE id = ANY($2)
-    ORDER BY 1, 2";
+    ORDER BY 1, 2"
+);
+const ACCOUNTS: &str = concat!(
+    "SELECT id, username FROM users WHERE id = ANY($1) AND ",
+    visible!()
+);
+const BY_ADDRESS: &str = concat!(
+    "SELECT asked.place, users.id, display_name
+    FROM unnest($1::text[], $2::bool[]) WITH ORDINALITY AS asked (address, is_mail, place)
+    JOIN users ON users.id = ",
+    person_named!("asked.address"),
+    " AND (NOT asked.is_mail OR (email_confirmed AND lower(email) = lower(asked.address)))
+    WHERE ",
+    visible!()
+);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Party {
@@ -48,7 +77,67 @@ fn pattern(text: &str) -> String {
     format!("%{escaped}%")
 }
 
+fn address(text: &str) -> (&str, bool) {
+    let text = text.trim();
+    match text.split_at_checked(MAILTO.len()) {
+        Some((head, rest)) if head.eq_ignore_ascii_case(MAILTO) => (rest, true),
+        _ => (text, false),
+    }
+}
+
+fn require_few(asked: usize) -> CapabilityResult<()> {
+    if asked > MAX_LOOKUP {
+        return Err(CapabilityError::Limit(format!(
+            "at most {MAX_LOOKUP} people and groups in one lookup"
+        )));
+    }
+    Ok(())
+}
+
 impl Capabilities {
+    pub async fn accounts(
+        &self,
+        invocation: &Invocation,
+        people: &[String],
+    ) -> CapabilityResult<Vec<Option<String>>> {
+        self.require_user(invocation).await?;
+        require_few(people.len())?;
+        let ids: Vec<Option<i64>> = people.iter().map(|id| id.parse().ok()).collect();
+        let found: Vec<(i64, String)> = sqlx::query_as(ACCOUNTS)
+            .bind(&ids)
+            .fetch_all(&self.db)
+            .await?;
+        let names: HashMap<i64, String> = found.into_iter().collect();
+        Ok(ids
+            .iter()
+            .map(|id| id.and_then(|id| names.get(&id).cloned()))
+            .collect())
+    }
+
+    pub async fn parties_by_address(
+        &self,
+        invocation: &Invocation,
+        addresses: &[String],
+    ) -> CapabilityResult<Vec<Option<Party>>> {
+        self.require_user(invocation).await?;
+        require_few(addresses.len())?;
+        let (asked, is_mail): (Vec<&str>, Vec<bool>) =
+            addresses.iter().map(|text| address(text)).unzip();
+        let found: Vec<(i64, i64, String)> = sqlx::query_as(BY_ADDRESS)
+            .bind(asked)
+            .bind(is_mail)
+            .fetch_all(&self.db)
+            .await?;
+        let mut people: HashMap<i64, Party> = found
+            .into_iter()
+            .map(|(place, id, name)| (place, party((false, id, name))))
+            .collect();
+        Ok((1..)
+            .take(addresses.len())
+            .map(|place| people.remove(&place))
+            .collect())
+    }
+
     pub async fn find_parties(
         &self,
         invocation: &Invocation,
@@ -73,11 +162,7 @@ impl Capabilities {
         wanted: &[PartyRef],
     ) -> CapabilityResult<Vec<Party>> {
         self.require_user(invocation).await?;
-        if wanted.len() > MAX_LOOKUP {
-            return Err(CapabilityError::Limit(format!(
-                "at most {MAX_LOOKUP} people and groups in one lookup"
-            )));
-        }
+        require_few(wanted.len())?;
         let of = |is_group: bool| -> Vec<i64> {
             wanted
                 .iter()

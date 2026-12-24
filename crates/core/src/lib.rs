@@ -6,12 +6,9 @@ mod auth_events;
 pub mod backup;
 mod batches;
 mod blobs;
-pub mod calendar;
 pub mod capabilities;
-pub mod chat;
 mod client_body;
 pub use client_body::{BrokenBody, client_body};
-pub mod collections;
 mod error;
 pub mod events;
 pub mod files;
@@ -24,12 +21,13 @@ pub mod identity;
 pub mod instance;
 pub mod jobs;
 pub mod locks;
-pub mod mail;
 pub mod net;
 pub mod notifications;
+pub mod outgoing;
 mod passwords;
 mod pipeline;
 pub mod plugins;
+mod pools;
 pub mod transfers;
 pub use pipeline::{BlobStream, Tap};
 pub mod profile;
@@ -53,7 +51,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
@@ -66,9 +63,6 @@ use properties::Properties;
 
 use agents::Agents;
 use backup::Backups;
-use calendar::Calendars;
-use chat::Chat;
-use collections::Collections;
 use files::Files;
 use groups::Groups;
 use iam::Iam;
@@ -76,7 +70,6 @@ use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
 use locks::Locks;
-use mail::Mail;
 use settings::Settings;
 use shares::Shares;
 use teams::Teams;
@@ -92,9 +85,6 @@ pub struct Cloud {
     pub agents: Agents,
     pub backups: Backups,
     pub blobs: Arc<Blobs>,
-    pub calendars: Calendars,
-    pub chat: Chat,
-    pub collections: Collections,
     pub events: EventBus,
     pub files: Files,
     pub groups: Groups,
@@ -105,8 +95,8 @@ pub struct Cloud {
     pub profiles: profile::Profiles,
     pub jobs: Jobs,
     pub locks: Locks,
-    pub mail: Mail,
     pub notifications: notifications::Notifications,
+    pub outgoing: outgoing::Outgoing,
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
     pub plugins: plugins::Plugins,
@@ -142,7 +132,7 @@ impl Cloud {
         let mut migrating = PgConnection::connect(&config.database_url).await?;
         sqlx::migrate!().run(&mut migrating).await?;
         migrating.close().await?;
-        let db = PgPoolOptions::new()
+        let db = pools::options()
             .max_connections(config.max_connections)
             .acquire_timeout(ACQUIRE_TIMEOUT)
             .after_connect(|connection, _| {
@@ -227,9 +217,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         agents: Agents::new(db.clone(), files.clone()),
         backups: Backups::new(db.clone(), Arc::clone(&blobs), data.to_path_buf()),
         blobs: Arc::clone(&blobs),
-        calendars: calendars_of(&db, &iam, &notifications),
-        chat: Chat::new(db.clone(), Arc::clone(&blobs)),
-        collections: Collections::new(db.clone(), iam.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),
         plugins: plugins::Plugins::new(db.clone()),
@@ -242,8 +229,8 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         identity,
         jobs: Jobs::new(db.clone()),
         locks: Locks::new(db.clone()),
-        mail: Mail::new(db.clone(), files.clone()),
         notifications,
+        outgoing: outgoing::Outgoing::new(db.clone()),
         properties: Properties::new(db.clone()),
         search: search::Search::new(db.clone(), files.clone(), settings.clone(), audit),
         settings,
@@ -277,12 +264,5 @@ fn home_of(db: &PgPool, files: &Files, identity: &Identity, users: &Users) -> ho
         files.clone(),
         identity.notices.clone(),
         users.clone(),
-    )
-}
-
-fn calendars_of(db: &PgPool, iam: &Iam, notifications: &notifications::Notifications) -> Calendars {
-    Calendars::new(
-        Collections::new(db.clone(), iam.clone()),
-        notifications.clone(),
     )
 }

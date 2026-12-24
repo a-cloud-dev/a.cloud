@@ -4,7 +4,6 @@ mod admin;
 mod admin_users;
 mod agents;
 mod ai;
-mod calls;
 mod components;
 mod deletion;
 mod error;
@@ -15,11 +14,9 @@ mod iam;
 mod identity;
 mod instance;
 mod live;
-mod mail;
-mod mail_admin;
-mod mail_view;
 mod notifications;
 mod opening;
+mod outgoing;
 mod plugins;
 mod preferences;
 mod search;
@@ -59,7 +56,6 @@ pub use ai::{
     AiPendingAction, AiProviderKind, AiPublicStatus, AiSettingsView, AiStreamEvent, AiTestResult,
     AiToolTrace, AiVisualBlock, AiVisualKind, export_ai_types,
 };
-pub use calls::{CallJoin, CallStart, export_call_types};
 pub use components::{
     ComponentApprovalView, ComponentArtifactView, ComponentBindingView, ComponentEdgeView,
     ComponentEngineView, ComponentGenerationView, ComponentGrantView, ComponentHistoryView,
@@ -103,12 +99,6 @@ pub use live::{
     LiveOpView, LiveOpsAnswer, LiveOpsRequest, LiveOutcome, LivePresenceRequest, LiveRoomRef,
     LiveSignalRequest, LiveSnapshot, LiveSnapshotRequest, export_live_types,
 };
-pub use mail::{
-    CreateMailDomainRequest, MailDnsCheckView, MailDnsRecordView, MailDomainSetup, MailDomainView,
-    MailRecordState, UpdateMailDomainRequest, export_mail_types,
-};
-pub use mail_admin::*;
-pub use mail_view::{MailPictureConsent, PluginMail, export_mail_view_types};
 pub use notifications::{
     NotificationFeed, NotificationItem, NotificationPreference, ReadNotificationsRequest,
     export_notification_types,
@@ -117,6 +107,7 @@ pub use opening::{
     AdminOpenerRequest, AdminOpenerView, NewFileRequest, OpenFileRequest, OpenerApp, OpenerCreate,
     OpenerDefaultRequest, Openers, export_opening_types,
 };
+pub use outgoing::*;
 pub use plugins::{
     ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
     PluginRegistryView, PluginStoreView, export_plugin_types,
@@ -137,12 +128,12 @@ pub use sharing::{
 };
 pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
 pub use store::{
-    AdminAppVersionView, AdminAppView, AdminSecretView, AppVersionRequest, InstallAppRequest,
-    InstallationState, InstallationView, StoreAppState, StoreAppView, StoreCardView, StoreChoice,
-    StoreChoiceView, StoreConnectionView, StoreOfferView, StorePageView, StorePermission,
-    StorePermissionView, StorePictureView, StorePreparingView, StoreRefusal, StoreRefusalKind,
-    StoreReleaseView, StoreSection, StoreSubscription, StoreSubscriptionView, StoreTurnedOff,
-    export_store_types,
+    AdminAppVersionView, AdminAppView, AdminSecretView, AdminServerNeedView, AdminServerReach,
+    AdminServerView, AppVersionRequest, InstallAppRequest, InstallationState, InstallationView,
+    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
+    StoreOfferView, StorePageView, StorePermission, StorePermissionView, StorePictureView,
+    StorePreparingView, StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection,
+    StoreSubscription, StoreSubscriptionView, StoreTurnedOff, export_store_types,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

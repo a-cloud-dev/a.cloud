@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react'
-import type { MailAddressView, ProfileView as Profile } from '@/types/api'
+import type { ProfileView as Profile } from '@/types/api'
 import { useFormat, useT } from '@/i18n'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
 import { Card } from '@/ui/Card'
@@ -12,7 +12,7 @@ import { ThemeChoice } from './ThemeChoice'
 
 const NO_PROFILE: Profile = { timeZone: '', avatarVersion: null, hasPassword: true, canEditIdentity: true }
 
-export function ProfileView({ profile = NO_PROFILE, addresses = [] }: { profile?: Profile; addresses?: MailAddressView[] }) {
+export function ProfileView({ profile = NO_PROFILE }: { profile?: Profile }) {
   const t = useT()
   const format = useFormat()
   const me = usePage().props.me
@@ -29,19 +29,6 @@ export function ProfileView({ profile = NO_PROFILE, addresses = [] }: { profile?
             <StatusChip label={me.isAdmin ? t('account.profile.admin') : t('account.profile.member')} tone={me.isAdmin ? 'primary' : 'neutral'} />
           </Property>
         </Properties>
-      </Card>
-      <Card title={t('account.mail.title')} description={t('account.mail.body')}>
-        {addresses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('account.mail.none')}</p>
-        ) : (
-          <Properties label={t('account.mail.title')}>
-            {addresses.map((address) => (
-              <Property key={address.id} label={address.kind === 'primary' ? t('account.mail.primary') : t('account.mail.alias')}>
-                {address.address}
-              </Property>
-            ))}
-          </Properties>
-        )}
       </Card>
       <Card title={t('account.profile.storage')} description={t('account.profile.storageBody')}>
         {quota ? <ProgressBar tone="meter" value={used / quota} label={t('account.profile.storage')} /> : null}

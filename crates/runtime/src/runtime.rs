@@ -46,6 +46,7 @@ pub struct Call {
 pub struct Budget {
     pub timeout: Duration,
     pub fuel: u64,
+    pub value_bytes: Option<usize>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -182,13 +183,19 @@ impl Runtime {
         let entry = entry_request(admitted.as_ref().ok(), &call);
         let mut recording = Recording::new(self.core.audit.clone(), deadline, entry);
         let accepted = admitted.and_then(|admitted| {
-            self.accept(&admitted, &call)?;
+            self.accept(&admitted, &call, budget.value_bytes)?;
             Ok(admitted)
         });
         let outcome = match accepted {
             Err(refused) => Err(refused),
             Ok(admitted) => {
-                let run = self.run(&admitted, &mut recording, call, deadline, fuel);
+                let run = self.run(
+                    &admitted,
+                    &mut recording,
+                    call,
+                    deadline,
+                    (fuel, budget.value_bytes),
+                );
                 tokio::select! {
                     biased;
                     () = cancel.cancelled() => Err(Error::Cancelled),
@@ -202,7 +209,14 @@ impl Runtime {
         outcome
     }
 
-    fn accept(&self, admitted: &Admitted, call: &Call) -> Result<()> {
+    fn crossing(&self, value_bytes: Option<usize>) -> Limits {
+        Limits {
+            max_value_bytes: value_bytes.unwrap_or(self.core.limits.max_value_bytes),
+            ..self.core.limits.clone()
+        }
+    }
+
+    fn accept(&self, admitted: &Admitted, call: &Call, value_bytes: Option<usize>) -> Result<()> {
         let member = admitted
             .data
             .members
@@ -217,7 +231,7 @@ impl Runtime {
         if signature.params.len() != call.args.len() {
             return Err(incompatible("argument count differs"));
         }
-        values::check(&call.args, &self.core.limits)?;
+        values::check(&call.args, &self.crossing(value_bytes))?;
         Ok(())
     }
 
@@ -227,7 +241,7 @@ impl Runtime {
         recording: &mut Recording<EntryRequest>,
         call: Call,
         deadline: Instant,
-        fuel: u64,
+        (fuel, value_bytes): (u64, Option<usize>),
     ) -> Result<Reply> {
         let _permit = self
             .core
@@ -253,11 +267,12 @@ impl Runtime {
             loaded: &member.loaded,
             export: &call.interface,
             function: &call.function,
+            limits: &self.crossing(value_bytes),
         };
         let (outcome, remaining) = self.core.execute(frame, target, &call.args, fuel).await;
         recording.fuel_used = fuel.saturating_sub(remaining);
         let results = outcome?;
-        values::check(&results, &self.core.limits)?;
+        values::check(&results, &self.crossing(value_bytes))?;
         Ok(Reply {
             results,
             fuel_used: recording.fuel_used,

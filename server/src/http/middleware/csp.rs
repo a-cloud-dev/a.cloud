@@ -3,7 +3,6 @@ use laravel::http::{Next, Request, Response, middleware};
 use laravel::view;
 
 use super::page_media::PageMedia;
-use crate::config::CallsConfig;
 
 const NONCE_LENGTH: usize = 32;
 pub(super) const ASSET_PREFIX: &str = "/build/assets/";
@@ -17,19 +16,15 @@ pub(super) fn request_target(request: &Request) -> String {
 }
 
 fn page_policy(nonce: &str, needs_media: bool) -> String {
-    let (connect, media) = if needs_media {
-        let sources = laravel::config().section::<CallsConfig>().connect_sources();
-        (
-            format!("'self' {}", sources.join(" ")),
-            " media-src 'self' blob: mediastream:;",
-        )
+    let media = if needs_media {
+        " media-src 'self' blob: mediastream:;"
     } else {
-        ("'self'".to_owned(), "")
+        ""
     };
 
     format!(
         "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'; style-src 'self' 'nonce-{nonce}'; \
-         style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src {connect}; \
+         style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; \
          object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';{media}"
     )
 }

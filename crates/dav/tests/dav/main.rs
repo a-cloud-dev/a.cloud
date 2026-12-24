@@ -3,13 +3,6 @@ mod auth;
 #[cfg(test)]
 mod body_limits;
 #[cfg(test)]
-mod caldav;
-#[cfg(test)]
-#[cfg(test)]
-mod caldav_reports;
-mod caldav_scheduling;
-mod caldav_sharing;
-#[cfg(test)]
 mod checksum_trust;
 #[cfg(test)]
 mod chunking;

@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use calcard::common::timezone::Tz;
+use chrono_tz::Tz;
 use sqlx::PgPool;
 
 use std::time::Duration;
@@ -32,19 +32,6 @@ pub struct ExportedFile {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExportedCollection {
-    pub kind: String,
-    pub name: String,
-    pub body: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Export {
-    pub files: Vec<ExportedFile>,
-    pub collections: Vec<ExportedCollection>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Avatar {
     pub png: Vec<u8>,
     pub version: i64,
@@ -66,29 +53,14 @@ impl Profiles {
         Ok(())
     }
 
-    pub async fn export(&self, user: i64) -> Result<Export> {
-        let files = sqlx::query_as(
+    pub async fn exported_files(&self, user: i64) -> Result<Vec<ExportedFile>> {
+        Ok(sqlx::query_as(
             "SELECT id, parent_id, name, is_dir, size, mtime FROM nodes
              WHERE owner_id = $1 AND parent_id IS NOT NULL AND trashed_at IS NULL ORDER BY id",
         )
         .bind(user)
         .fetch_all(&self.db)
-        .await?;
-        let rows: Vec<(String, String, String)> = sqlx::query_as(
-            "SELECT c.kind, c.display_name, string_agg(o.data, E'\r\n' ORDER BY o.uri)
-             FROM dav_collections c JOIN dav_objects o ON o.collection_id = c.id
-             WHERE c.owner_id = $1 GROUP BY c.id, c.kind, c.display_name ORDER BY c.id",
-        )
-        .bind(user)
-        .fetch_all(&self.db)
-        .await?;
-        Ok(Export {
-            files,
-            collections: rows
-                .into_iter()
-                .map(|(kind, name, body)| ExportedCollection { kind, name, body })
-                .collect(),
-        })
+        .await?)
     }
 
     pub async fn time_zone(&self, user: i64) -> Result<String> {

@@ -1,6 +1,6 @@
 # Search: one box for everything
 
-One search over files and their content (office documents, PDFs), mail, chat (unencrypted rooms), calendar entries, contacts, people and the entries that plugins add, with optional meaning search. Sections 3 to 7 are the design of 2026-12-16 with its measurements.
+One search over files and their content (office documents, PDFs), people and the entries that plugins add, with optional meaning search. Sections 3 to 7 are the design of 2026-12-16 with its measurements.
 
 Marks: **[V]** verified by reading a source or running something when this was designed, **[A]** assumption or knowledge not re-checked.
 
@@ -50,9 +50,8 @@ Tantivy would be a second source of truth per replica, with the permissions copi
 
 1. **Never reveal a title or snippet one may not see.** Title, path, snippet and sender are read only for hits the owning domain has confirmed.
 2. **The index is a filter for speed; the domain is the authority.** Pre-filter in the database by locators (4.2), then call the domain's own check for the surviving top candidates. If the two disagree, the hit is dropped. Stale index data therefore costs recall, never safety.
-3. **Fail closed on revocation.** Deleting, unsharing, leaving a room, removing a group member must hide results at once: verification covers this immediately (reads the live rights), the outbox then fixes the index within seconds.
+3. **Fail closed on revocation.** Deleting, unsharing, removing a group member must hide results at once: verification covers this immediately (reads the live rights), the outbox then fixes the index within seconds.
 4. **Counts and facets come from the pre-filtered set** and are labelled approximate; they can be stale by the indexing lag. They never include titles.
-5. End-to-end encrypted rooms are **never indexed on the server**. Our server cannot read them; client-side search of the local copy is the only search there (docs/chat.md section 4).
 
 ### 4.2 Why not an ACL array on every chunk
 
@@ -63,11 +62,11 @@ I first built the obvious design, `acl int4[]` per chunk with GIN, and measured 
 
 So permissions must not live in rows that carry vectors. Design:
 
-- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); for a mail message its mailbox; for a chat event its room; for a calendar object its collection; for a contact its address book; a plugin entry is its own document. A GIN index serves `locators && $granted`.
-- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; mail: own mailboxes and shared mailboxes; chat: joined rooms; calendar and contacts: owned and shared collections; team folders and groups resolve to folders and members here).
+- Every chunk carries immutable **locators**: `bigint[]`, each `(kind << 56) | container_id`, naming the places it lives: for a file the ids of the folders on its path (plus the owner home); a plugin entry is its own document. A GIN index serves `locators && $granted`.
+- The query carries `$granted`: the containers the person can reach **right now**, resolved by each domain from live rights at request time (files: the existing `my_shares` and `grant_bits` SQL in `files/sql/search.sql`; team folders and groups resolve to folders and members here).
 - Therefore **share, unshare, group membership and team-folder changes need no reindexing at all**: they change what `$granted` returns. Only a move of a file or folder between containers rewrites the locators of its chunks (rare, bounded by the moved subtree, done by the outbox).
-- A size sanity check: a person in 3,000 chat rooms sends a 3,000-element array; that is fine. Above a few tens of thousands the domain returns the complement shape (own plus public) and the verification step does the rest [A].
-- **Exceptions below container level** (private calendar events, files with their own link share, plugin entries) are indexed with a document locator `(kind, doc_id)` instead of the container locator, and found only through `$granted_docs` (the person's explicit document grants, small by nature). Changing a restriction rewrites that one document's chunks. Public and link markers: organisation-wide content carries the locator `ORG` which every signed-in person is granted; link shares are never searchable by the link holder (a link is not a person).
+- A size sanity check: a person with 3,000 containers sends a 3,000-element array; that is fine. Above a few tens of thousands the domain returns the complement shape (own plus public) and the verification step does the rest [A].
+- **Exceptions below container level** (files with their own link share, plugin entries) are indexed with a document locator `(kind, doc_id)` instead of the container locator, and found only through `$granted_docs` (the person's explicit document grants, small by nature). Changing a restriction rewrites that one document's chunks. Public and link markers: organisation-wide content carries the locator `ORG` which every signed-in person is granted; link shares are never searchable by the link holder (a link is not a person).
 
 Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same table: see 6.2; it equals the array design at query time and removes the write cost.
 
@@ -76,10 +75,6 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 | Type | Container (locator) | Resolved by | Special rules |
 | --- | --- | --- | --- |
 | Files | owner home and each ancestor folder | existing `grants` CTE (`crates/core/src/files`) | trashed hidden at once (verify), versions not indexed, files in team folders follow its rights |
-| Mail | mailbox | owner, plus members of a shared mailbox | never another user's folder; Spam, Trash and Drafts are not indexed |
-| Chat | room | joined rooms only (not invited), unencrypted only | events outside the spans in which the person could see them stay hidden; a room that becomes encrypted is purged |
-| Calendar | collection | owner and sharing roles | events private for the viewer are not shown |
-| Contacts | address book | owner and shared books | |
 | People | the directory | everybody signed in, minus disabled and team accounts | no vector; names by trigram |
 | Plugin | one locator per entry | the entry rows of the plugin, checked against live rights | hidden where the zone rules forbid the plugin |
 
@@ -89,10 +84,9 @@ Measured filter cost with a container stand-in (`owner = ANY(k ids)`), same tabl
 
 ### 4.5 Tests that must exist
 
-1. Oracle test: a generated world (users, groups, nested folders, shares, team folders, mailboxes, rooms, private events); for every user and every query of a fixed set, **hits are a subset of what the domain oracle allows**; with the index deliberately stale (permission change applied, worker not run) the subset still holds.
+1. Oracle test: a generated world (users, groups, nested folders, shares, team folders, private events); for every user and every query of a fixed set, **hits are a subset of what the domain oracle allows**; with the index deliberately stale (permission change applied, worker not run) the subset still holds.
 2. Canary test: documents contain a unique string; for all users without access, no endpoint (`/search` all modes, suggestions, "Fragen" context, errors, facets, logs) contains the canary or the hidden title.
-3. Revocation: unshare, leave room, remove group member, trash, delete account: hit disappears in the very next request without a worker running.
-4. E2EE: events of an encrypted room never reach the outbox; a room switching to encrypted loses all its chunks.
+3. Revocation: unshare, remove group member, trash, delete account: hit disappears in the very next request without a worker running.
 5. Two replicas, two workers: no chunk is indexed twice, none lost (kill a worker mid-batch).
 6. Property test on the operator parser: no operator can widen scope (for example `in:` or `von:` only narrows).
 
@@ -246,7 +240,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 
 - **`embed` service**: `crates/embed` is a client for any OpenAI-compatible endpoint and, with the feature `onnx`, the `acloud-embed` service on `fastembed` (`deploy/embed.md`, `deploy/compose.embed.yml`). The server falls back to words and titles when it is down.
 - Models are baked into the image or mounted; nothing is downloaded at run time; no telemetry.
-- **Privacy of the remote endpoint**: enabling it sends the text of the indexed chunks to a third party. It needs a deliberate confirmation, mail and chat stay excluded unless listed, and it is audited. A local server (llama.cpp, Ollama, vLLM) is the privacy-preserving use of the same setting.
+- **Privacy of the remote endpoint**: enabling it sends the text of the indexed chunks to a third party. It needs a deliberate confirmation, what apps store stays excluded unless listed, and it is audited. A local server (llama.cpp, Ollama, vLLM) is the privacy-preserving use of the same setting.
 
 ## 9. What is built
 
@@ -255,7 +249,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 | Tables, configurations, outbox, triggers | `crates/core/migrations/0510_search_index.sql`, `0754_search_triggers.sql`, `0755_search_mail_chat_triggers.sql` | Text search configurations `search_german`, `search_english` and `search_simple` with `unaccent`. |
 | Vector tables | `0511_search_vectors.sql` | `halfvec(384)` with HNSW only when pgvector 0.8 or later is available; otherwise the vector lane stays off. |
 | Outbox | `crates/core/src/search/outbox.rs` | Written inside the domain transaction through triggers, so DAV, web and any later writer are covered. Coalescing, claim with `FOR UPDATE SKIP LOCKED`, backoff, dead letters after 10 tries, stale claims released after 5 minutes. |
-| Indexers | `index_files.rs`, `index_dav.rs`, `index_mail.rs`, `index_chat.rs` | Re-read the domain state when they run. Files index the name at once and the content in the slow lane, once per blob hash. One document per chat message. |
+| Indexers | `index_files.rs`, `index_dav.rs` | Re-read the domain state when they run. Files index the name at once and the content in the slow lane, once per blob hash. |
 | Plugin entries | the plugins' `search` service | `docs/platform-2/services.md`; indexed through plugin work. |
 | Query path | `query.rs`, `lanes.rs`, `fuse.rs`, `answer.rs`, `operators.rs` | Locator pre-filter, lanes in parallel with timeouts, RRF with k = 60, verification, snippets after verification. |
 | Extraction | `crates/extract` | Sandboxed child `acloud-extract` for PDF, DOCX, XLSX and PPTX; plain text, code and data files are read in core. No OCR. |
@@ -283,12 +277,10 @@ Not built: answering questions from the hits.
 ## 11. Owner decisions (2026-12-16)
 
 1. Meaning search is off by default. The admin switches on the local `embed` container.
-2. Remote embeddings need an explicit admin confirmation. Mail and chat stay excluded by default.
+2. Remote embeddings need an explicit admin confirmation. What apps store, such as mail and chat, stays excluded by default.
 3. `deploy` requires pgvector 0.8 or later.
 4. PDF and Office text extraction lives in `crates/extract`.
 5. No extension beyond the default. BM25 extensions are evaluated only if quality is insufficient.
 6. EmbeddingGemma is not offered.
-7. Drafts, Spam and Trash are not indexed. Shared mailboxes are searched by their members.
-8. Chat honours `history_visibility = joined` strictly.
 
 Tantivy, Meilisearch and Typesense were not installed or measured. Embedding quality was not measured. The 50M figures are linear extrapolation.

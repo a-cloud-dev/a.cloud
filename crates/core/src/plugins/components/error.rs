@@ -14,6 +14,8 @@ pub enum ComponentError {
     ForeignPublisher { plugin: String },
     #[error("component admission is no longer authorized")]
     AdmissionRefused,
+    #[error("{plugin} already answers {claim}")]
+    Claimed { claim: String, plugin: String },
     #[error("the artifact does not declare this")]
     NotDeclared,
     #[error("this version of a.cloud does not support the permission {capability}")]

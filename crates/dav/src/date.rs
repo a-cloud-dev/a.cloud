@@ -27,36 +27,6 @@ pub(crate) fn iso_date(seconds: i64) -> String {
     )
 }
 
-pub(crate) fn parse_ical_utc(text: &str) -> Option<i64> {
-    let text = text.trim();
-    let bytes = text.as_bytes();
-    if bytes.len() != 16 || bytes[8] != b'T' || bytes[15] != b'Z' {
-        return None;
-    }
-    let number = |from: usize, to: usize| text.get(from..to)?.parse::<i64>().ok();
-    let (year, month, day) = (number(0, 4)?, number(4, 6)?, number(6, 8)?);
-    let (hour, minute, second) = (number(9, 11)?, number(11, 13)?, number(13, 15)?);
-    if !(1..=12).contains(&month)
-        || !(1..=31).contains(&day)
-        || hour > 23
-        || minute > 59
-        || second > 60
-    {
-        return None;
-    }
-    Some(days_from_civil(year, month, day) * 86_400 + hour * 3600 + minute * 60 + second)
-}
-
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let year_of_era = year.rem_euclid(400);
-    let shifted_month = if month > 2 { month - 3 } else { month + 9 };
-    let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
-}
-
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
@@ -92,16 +62,6 @@ mod tests {
             Some(1_136_214_245)
         );
         assert_eq!(parse_http_date("nonsense"), None);
-    }
-
-    #[test]
-    fn parses_ical_utc_times() {
-        assert_eq!(parse_ical_utc("19700101T000000Z"), Some(0));
-        assert_eq!(parse_ical_utc("20260310T090000Z"), Some(1_773_133_200));
-        assert_eq!(parse_ical_utc("20240229T123456Z"), Some(1_709_210_096));
-        for bad in ["20260310T090000", "2026-03-10", "20261310T090000Z", ""] {
-            assert_eq!(parse_ical_utc(bad), None, "{bad}");
-        }
     }
 
     #[test]

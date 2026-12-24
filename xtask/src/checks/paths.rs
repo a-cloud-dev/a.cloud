@@ -15,5 +15,4 @@ pub const PROTOCOL_PREFIXES: &[&str] = &[
     "/status.php",
     "/.well-known/",
     "/up",
-    "/_matrix/",
 ];

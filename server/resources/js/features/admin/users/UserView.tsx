@@ -1,4 +1,4 @@
-import { useReducer, type ReactNode } from 'react'
+import { useReducer } from 'react'
 import { usePage } from '@inertiajs/react'
 import type { AdminUser, GroupView, TeamFolderView, UserDetailView } from '@/types/api'
 import { useT } from '@/i18n'
@@ -12,9 +12,9 @@ import { UserProfileCard } from './UserProfileCard'
 import { FactorsCard, SessionsCard } from './UserSecurityCard'
 import { ArrowLeftIcon } from 'lucide-react'
 
-type Props = { detail: UserDetailView; groups: GroupView[]; users: AdminUser[]; teams: TeamFolderView[]; mailSection?: ReactNode }
+type Props = { detail: UserDetailView; groups: GroupView[]; users: AdminUser[]; teams: TeamFolderView[] }
 
-export function UserView({ detail, groups, users, teams, mailSection }: Props) {
+export function UserView({ detail, groups, users, teams }: Props) {
   const t = useT()
   const me = usePage().props.me
   const [dialog, dispatch] = useReducer(reduceUserDialog, noUserDialog)
@@ -33,7 +33,6 @@ export function UserView({ detail, groups, users, teams, mailSection }: Props) {
         <div className="grid gap-4">
           <UserProfileCard user={user} self={me?.id === user.id} onAct={(kind) => dispatch({ type: 'open', dialog: { kind, user } })} />
           <UserGroupsCard userId={user.id} member={detail.groups} all={groups} />
-          {mailSection}
         </div>
         <div className="grid gap-4">
           <FactorsCard id={user.id} name={user.displayName} factors={detail.factors} />

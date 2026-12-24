@@ -1,4 +1,4 @@
-use acloud_core::capabilities::PlatformTransaction;
+use acloud_core::capabilities::{Capabilities, Invocation, PlatformTransaction};
 use acloud_runtime::{Fault, Val};
 
 use crate::convert::{malformed, text};
@@ -27,4 +27,19 @@ pub(crate) async fn call(
             .map_err(fault),
         _ => Err(malformed()),
     }
+}
+
+pub(crate) async fn sign(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let [name, claims] = args else {
+        return Err(malformed());
+    };
+    capabilities
+        .sign_jwt(invocation, text(name)?, text(claims)?)
+        .await
+        .map(|token| Some(Val::String(token)))
+        .map_err(fault)
 }

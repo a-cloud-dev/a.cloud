@@ -8,7 +8,6 @@ mod archive;
 mod audit;
 mod backup_cli;
 mod binary;
-mod chat_push;
 #[path = "binary_http/client.rs"]
 mod client;
 #[path = "component_http/main.rs"]
@@ -27,16 +26,6 @@ mod home;
 mod iam;
 mod instance_settings;
 mod interface_fixes;
-mod mail_addresses;
-mod mail_discovery;
-mod mail_domains;
-mod mail_relay_admin;
-mod mail_serve;
-mod matrix;
-#[path = "support/matrix.rs"]
-mod matrix_client;
-mod matrix_media;
-mod matrix_rtc;
 mod network_zones;
 mod nextcloud;
 mod pages;
@@ -48,6 +37,7 @@ mod running;
 mod search;
 #[path = "second_factor/main.rs"]
 mod second_factor;
+mod sending;
 mod sharing;
 mod shell;
 #[path = "sso/main.rs"]

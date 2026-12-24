@@ -8,7 +8,7 @@ The backend is `crates/core/src/iam/`, the types are in `crates/api/src/iam.rs`,
 ## Principle
 
 Core is the single source of truth. A handler never works out access itself. It asks core, core asks
-`Iam`. The grants stay where they live (shares, team folders, collections, plugin resources) because they
+`Iam`. The grants stay where they live (shares, team folders, plugin resources) because they
 are data people edit. `Iam` turns a grant into a role, a role into actions, and then applies the rules on top.
 
 ## 1. Inventory of decisions
@@ -28,12 +28,6 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | files | Share with another server (OCS share types 6 and 9) | `server/src/http/handlers/nextcloud/shares.rs` | iam (`files.share.federated`). No federation transport exists yet, so the rule only decides between 403 and the unknown-type answer |
 | files | Team folders: access is shares to groups, so it is the file bits above; purge needs the account to be deleted | `crates/core/src/teams/write.rs` | iam through the file bits; the purge condition is a lifecycle rule, not a permission |
 | files | Locks held by someone else | `crates/core/src/locks.rs` | open, not a permission |
-| calendar, contacts | Collection role busy < view < edit < manage < owner | `crates/core/src/collections/roles.rs` | iam (`collections.items.read`, `collections.items.write`, `collections.sharing.manage`) through `Access.grants` and `Target.grants`; listings and DAV still read the role |
-| calendar, contacts | Sharing: who may grant what | `crates/core/src/collections/sharing.rs` | iam for the right to manage; the hierarchy between roles (nobody grants more than they hold) stays as the ceiling |
-| calendar | Masked events refuse writing, scheduling guard | `crates/core/src/calendar/service.rs` | open |
-| contacts | Address book owner only | `crates/core/src/collections` | open |
-| chat | Room membership view and power levels | `crates/core/src/chat/room.rs`, `chat/state.rs` | open: Matrix owns it; the actions are in the catalogue for the explainer only |
-| mail | Mailbox access per account | `crates/mail` | actions and roles in the catalogue (`mail.mailbox.*`) |
 | plugins | Resources of a plugin: owner, shares, rules | `crates/core/src/iam/plugin/` | iam, see `docs/platform-2/access.md` |
 
 ## 2. Model
@@ -46,15 +40,13 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | Kind | App | Notes |
 | --- | --- | --- |
 | `system` | site | The whole cloud. Holds site-wide actions such as creating links and managing rules |
-| `collection` | calendars, contacts | One calendar or address book (`dav_collections.id`) |
 | `node` | files | One file or folder. A rule applies to the app, not to one node |
-| `room`, `mailbox` | chat, mail | Reserved; the app resolves the grant itself and passes it with `require_held` |
 | `plugin` | plugins | A resource of a kind that a plugin declares in its manifest |
 
 A kind belongs to exactly one **ladder**: the ordered roles of its app.
 
-**Actions.** A dotted id per app, for example `files.share.link`, `files.node.read`, `collections.items.write`,
-`collections.items.write`, `iam.manage`; actions of a plugin are `plugin:<plugin>:<kind>:<action>`. The
+**Actions.** A dotted id per app, for example `files.share.link`, `files.node.read`,
+`iam.manage`; actions of a plugin are `plugin:<plugin>:<kind>:<action>`. The
 built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the dashboard.
 `grantable = false` marks actions a rule may never give out (`iam.manage`).
 
@@ -63,10 +55,7 @@ built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the d
 | Ladder | Roles (low to high) |
 | --- | --- |
 | site | `user`, `admin` |
-| collections | `busy`, `view`, `edit`, `manage`, `owner` |
 | files | `viewer`, `editor`, `full` (named from the permission bits; the bits themselves decide) |
-| chat | `member`, `moderator` |
-| mail | `reader`, `sender`, `owner` |
 
 A person holds a role on a resource because a grant says so; the grant tables are unchanged. Custom roles
 are not part of this step; the catalogue is code so the dashboard can explain it and a release cannot
@@ -94,7 +83,6 @@ Built-in rules cannot be deleted or rewritten, only switched on or off. Examples
 | --- | --- |
 | `users.is_admin` | Site role `admin`, otherwise `user` |
 | File permission bits (own 31, or `share_bits`) | Each bit is an action; the role name is only a label. Rules remove bits (deny) or add them (allow) after the SQL has computed the effective bits; a node with no bits stays not found |
-| Collection role `busy`..`owner` | Held collection role 1-5 |
 | Plugin resource: owner and `plugin_resource_shares` | The actions of the roles the plugin declares |
 
 No access is not found (404), too low is forbidden (403).
@@ -159,11 +147,7 @@ Uses the existing append-only `audit_events` (migration 0102), same retention an
 
 ## 8. Open
 
-* DAV collection listings and the collection role flags still derive from the role, not from the grants.
 * A rule cannot be scoped to a single file or folder, because a folder rule would have to cover everything
   below it.
-* Chat stays on Matrix power levels (owner's decision): its actions are in the catalogue for the explainer
-  only, and rooms are not an IAM resource. Mail delegation does not exist in the mail crate.
 * Federation has no transport; its rule only decides the answer to OCS share types 6 and 9.
-* The sharing role hierarchy of collections stays as it is: it is the ceiling that stops escalation.
 * Custom roles (stored bundles) and rules on groups of resources.

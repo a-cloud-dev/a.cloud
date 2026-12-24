@@ -42,12 +42,6 @@ fn build_system_prompt(user_name: &str, context: &AiContext) -> String {
     if let Some(kind) = &context.file_kind {
         prompt.push_str(&format!("\n- Active file kind: {}", sanitize_inline(kind)));
     }
-    if let Some(room_id) = &context.room_id {
-        prompt.push_str(&format!(
-            "\n- Active chat room_id: {}",
-            sanitize_inline(room_id)
-        ));
-    }
     prompt
 }
 

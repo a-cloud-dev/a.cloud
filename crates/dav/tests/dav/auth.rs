@@ -1,4 +1,5 @@
 use crate::common::{Harness, basic, files};
+use acloud_core::users::UserUpdate;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -115,10 +116,7 @@ async fn options_advertises_dav_without_credentials(pool: PgPool) {
         .send_with(None, "OPTIONS", "/remote.php/dav/files/alice/", &[], "")
         .await;
     assert_eq!(reply.status, StatusCode::OK);
-    assert_eq!(
-        reply.header("dav"),
-        "1, 2, 3, calendar-access, addressbook, extended-mkcol"
-    );
+    assert_eq!(reply.header("dav"), "1, 2, 3");
     assert!(reply.header("allow").contains("PROPFIND"));
 }
 
@@ -137,7 +135,7 @@ async fn disabled_users_are_locked_out(pool: PgPool) {
     let update = acloud_core::users::UserUpdate {
         display_name: bob.display_name.clone(),
         email: None,
-        is_admin: false,
+        is_admin: true,
         is_disabled: true,
         quota_bytes: None,
     };
@@ -168,4 +166,34 @@ async fn anonymous_head_of_the_dav_root_is_challenged_for_basic(pool: PgPool) {
             .to_lowercase()
             .contains("basic")
     );
+}
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn an_address_opens_the_files_of_its_owner_only(pool: PgPool) {
+    let harness = Harness::new(pool).await;
+    let address = "alice@example.org";
+    let users = &harness.cloud.users;
+    let update = UserUpdate {
+        display_name: "Alice".to_owned(),
+        email: Some(address.to_owned()),
+        is_admin: true,
+        is_disabled: false,
+        quota_bytes: None,
+    };
+    let (_, eves) = harness.second_user(address).await;
+    users.update(harness.user.id, &update).await.unwrap();
+    harness.put("mine.txt", "of alice").await;
+
+    let owner = harness
+        .send_as(address, &harness.secret, "GET", &files("mine.txt"), &[], "")
+        .await;
+    let other = harness
+        .send_as(address, &eves, "GET", &files("mine.txt"), &[], "")
+        .await;
+
+    assert_eq!(
+        (owner.status, owner.text()),
+        (StatusCode::OK, "of alice".to_owned())
+    );
+    assert_eq!(other.status, StatusCode::UNAUTHORIZED);
 }

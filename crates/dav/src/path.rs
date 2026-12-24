@@ -21,8 +21,6 @@ pub(crate) enum Area {
     Files,
     Uploads,
     Trash,
-    Calendars,
-    AddressBooks,
 }
 
 #[derive(Clone, Debug)]
@@ -129,8 +127,6 @@ impl Route {
             "files" => Area::Files,
             "uploads" => Area::Uploads,
             "trashbin" => Area::Trash,
-            "calendars" => Area::Calendars,
-            "addressbooks" => Area::AddressBooks,
             _ => return Err(DavError::not_found()),
         };
         Self::user_scoped(area, &kind, segments.collect())
@@ -143,20 +139,12 @@ impl Route {
             }
             rest.remove(0);
         }
-        if area == Area::AddressBooks {
-            if rest.first().map(String::as_str) != Some("users") {
-                return Err(DavError::not_found());
-            }
-            rest.remove(0);
-        }
         if rest.is_empty() {
             return Err(DavError::not_found());
         }
         let user = rest.remove(0);
         let base = if area == Area::Principals {
             user_base("principals/users", &user)
-        } else if area == Area::AddressBooks {
-            user_base("addressbooks/users", &user)
         } else {
             user_base(kind, &user)
         };
@@ -265,20 +253,6 @@ mod tests {
     }
 
     #[test]
-    fn calendar_and_address_book_paths_follow_nextcloud() {
-        let calendar = parse("/remote.php/dav/calendars/bob/personal/event.ics");
-        assert_eq!(calendar.area, Area::Calendars);
-        assert_eq!(calendar.segments, ["personal", "event.ics"]);
-        assert_eq!(calendar.base, "/remote.php/dav/calendars/bob/");
-        let book = parse("/remote.php/dav/addressbooks/users/bob/contacts/");
-        assert_eq!(book.area, Area::AddressBooks);
-        assert_eq!(book.segments, ["contacts"]);
-        assert_eq!(book.base, "/remote.php/dav/addressbooks/users/bob/");
-        assert!(Route::parse("/remote.php/dav/addressbooks/bob/contacts").is_err());
-        assert!(Route::parse("/remote.php/dav/calendars").is_err());
-    }
-
-    #[test]
     fn rejects_traversal_and_odd_segments() {
         for path in [
             "/remote.php/dav/files/alice/../bob/x",
@@ -303,6 +277,8 @@ mod tests {
             "/remote.php/dav/files",
             "/remote.php/dav/principals/users",
             "/remote.php/dav/principals/groups/x",
+            "/remote.php/dav/addressbooks/users/bob/",
+            "/remote.php/dav/calendars/bob/",
             "/remote.php/davx/files/alice",
             "/other",
         ] {

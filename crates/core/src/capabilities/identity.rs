@@ -11,6 +11,7 @@ pub enum ActorKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     pub id: String,
+    pub account: Option<String>,
     pub display_name: String,
     pub language: Option<String>,
     pub time_zone: Option<String>,
@@ -52,22 +53,25 @@ impl Capabilities {
         match &invocation.principal {
             Principal::Service(name) => Ok(Actor {
                 id: name.clone(),
+                account: None,
                 display_name: name.clone(),
                 language: None,
                 time_zone: None,
                 kind: ActorKind::Service,
             }),
             Principal::User(user) => {
-                let found: Option<(String, String, String)> = sqlx::query_as(
-                    "SELECT display_name, time_zone, language FROM users
+                let found: Option<(String, String, String, String)> = sqlx::query_as(
+                    "SELECT username, display_name, time_zone, language FROM users
                      WHERE id = $1 AND NOT is_disabled",
                 )
                 .bind(user)
                 .fetch_optional(&self.db)
                 .await?;
-                let (display_name, time_zone, language) = found.ok_or(CapabilityError::Denied)?;
+                let (account, display_name, time_zone, language) =
+                    found.ok_or(CapabilityError::Denied)?;
                 Ok(Actor {
                     id: user.to_string(),
+                    account: Some(account),
                     display_name,
                     language: Some(language).filter(|code| !code.is_empty()),
                     time_zone: Some(time_zone).filter(|zone| !zone.is_empty()),

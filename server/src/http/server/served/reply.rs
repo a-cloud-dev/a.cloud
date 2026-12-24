@@ -1,0 +1,153 @@
+use acloud_core::Cloud;
+use acloud_runtime::{Caller, Error as Engine};
+use axum::body::Body;
+use axum::http::{HeaderName, HeaderValue, StatusCode, header};
+use axum::response::Response;
+
+use super::rules;
+use crate::services::component_runtime::{Answer, Flight, RuntimeFailure};
+
+const CHALLENGE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
+const RETRY_AFTER_SECONDS: &str = "60";
+
+fn locked_down(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    for (name, value) in rules::LOCKED_DOWN {
+        headers.insert(
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
+    }
+    response
+}
+
+fn empty(status: StatusCode) -> Response {
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = status;
+    locked_down(response)
+}
+
+pub(super) fn refused(status: StatusCode) -> Response {
+    let mut response = empty(status);
+    let headers = response.headers_mut();
+    if status == StatusCode::UNAUTHORIZED {
+        headers.insert(
+            header::WWW_AUTHENTICATE,
+            HeaderValue::from_static(CHALLENGE),
+        );
+    }
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        headers.insert(
+            header::RETRY_AFTER,
+            HeaderValue::from_static(RETRY_AFTER_SECONDS),
+        );
+    }
+    response
+}
+
+pub(super) fn moved(target: &str) -> Response {
+    let Ok(target) = HeaderValue::try_from(target) else {
+        return refused(StatusCode::INTERNAL_SERVER_ERROR);
+    };
+    let mut response = empty(StatusCode::MOVED_PERMANENTLY);
+    response.headers_mut().insert(header::LOCATION, target);
+    response
+}
+
+pub(super) fn allowed(dav: HeaderValue, methods: &'static str) -> Response {
+    let mut response = empty(StatusCode::OK);
+    let headers = response.headers_mut();
+    headers.insert(HeaderName::from_static("dav"), dav);
+    headers.insert(header::ALLOW, HeaderValue::from_static(methods));
+    response
+}
+
+pub(super) fn built(
+    status: u16,
+    headers: Vec<(String, String)>,
+    location: Option<String>,
+    body: (Body, Option<String>),
+) -> Response {
+    let Some(status) = StatusCode::from_u16(status)
+        .ok()
+        .filter(|status| status.is_success() || status.as_u16() >= 300)
+        .filter(|status| status.as_u16() < 600)
+    else {
+        return refused(StatusCode::BAD_GATEWAY);
+    };
+    let (body, media_type) = body;
+    let mut response = Response::new(body);
+    *response.status_mut() = status;
+    let answered = response.headers_mut();
+    for (name, value) in rules::answered(headers) {
+        if name == header::CONTENT_TYPE {
+            answered.insert(name, value);
+        } else {
+            answered.append(name, value);
+        }
+    }
+    if !answered.contains_key(header::CONTENT_TYPE) {
+        let kept = media_type.map(|kind| vec![("content-type".to_owned(), kind)]);
+        for (name, value) in rules::answered(kept.unwrap_or_default()) {
+            answered.insert(name, value);
+        }
+    }
+    if let Some(location) = location.and_then(|value| HeaderValue::try_from(value).ok()) {
+        answered.insert(header::LOCATION, location);
+    }
+    locked_down(response)
+}
+
+pub(super) async fn body(
+    cloud: &Cloud,
+    (flight, caller): (&Flight, &Caller),
+    plugin: &str,
+    answer: Answer,
+) -> Result<(Body, Option<String>), StatusCode> {
+    let id = match answer {
+        Answer::Bytes(bytes) => return Ok((Body::from(bytes), None)),
+        Answer::Blob(id) => id,
+    };
+    let file = flight
+        .kept_file(plugin, caller, &id)
+        .await
+        .map_err(|error| unexpected(&error))?
+        .ok_or(StatusCode::BAD_GATEWAY)?;
+    let size = u64::try_from(file.size).unwrap_or_default();
+    let stream = cloud
+        .blobs
+        .read(&file.blob, 0, size)
+        .await
+        .map_err(|error| unexpected(&error))?;
+    Ok((Body::from_stream(stream), Some(file.media_type)))
+}
+
+fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
+    tracing::warn!(%error, "cannot answer a served request");
+    StatusCode::INTERNAL_SERVER_ERROR
+}
+
+pub(super) fn core_status(error: acloud_core::Error) -> StatusCode {
+    use acloud_core::Error;
+    match error {
+        Error::Unauthorized => StatusCode::UNAUTHORIZED,
+        Error::Forbidden => StatusCode::FORBIDDEN,
+        Error::Throttled => StatusCode::TOO_MANY_REQUESTS,
+        Error::Busy => StatusCode::SERVICE_UNAVAILABLE,
+        other => unexpected(&other),
+    }
+}
+
+pub(super) fn runtime_status(error: RuntimeFailure) -> StatusCode {
+    match error {
+        RuntimeFailure::Call(Engine::Denied(_)) => StatusCode::FORBIDDEN,
+        RuntimeFailure::Call(Engine::Deadline) => StatusCode::GATEWAY_TIMEOUT,
+        RuntimeFailure::Call(
+            Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Cancelled,
+        )
+        | RuntimeFailure::NotServing
+        | RuntimeFailure::Stopped => StatusCode::SERVICE_UNAVAILABLE,
+        RuntimeFailure::NoEndpoint => StatusCode::NOT_FOUND,
+        other => unexpected(&other),
+    }
+}

@@ -8,8 +8,6 @@ import { FieldLabels } from '@/ui/fieldLabels'
 import { NavWords } from '@/ui/navStrip'
 import { SnackbarHost } from '@/ui/Snackbar'
 import { ConfirmHost } from '@/confirmHost'
-import { CallHost } from '@/remote/host/call/CallHost'
-import { isCallRunning } from '@/remote/host/call/store'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
@@ -40,7 +38,7 @@ router.on('httpException', (event) => {
 })
 
 router.on('before', (event) => {
-  if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = isCallRunning() ? 'kept' : 'on'
+  if (documentHasMedia) event.detail.visit.headers['X-Page-Media'] = 'on'
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
@@ -59,7 +57,6 @@ void loadLocale(getLocale()).then(() =>
           <Labels>{app}</Labels>
           <SnackbarHost />
           <ConfirmHost />
-          <CallHost />
           <WindowHost />
         </>
       )

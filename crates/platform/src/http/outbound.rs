@@ -1,7 +1,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use acloud_core::net::is_public;
+use acloud_core::net::{is_public, is_reachable_inside};
 use async_trait::async_trait;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::{Certificate, Client};
@@ -25,10 +25,12 @@ impl Lookup for SystemLookup {
 pub struct Outbound {
     pub lookup: Arc<dyn Lookup>,
     pub permits: fn(IpAddr) -> bool,
+    pub permits_inside: fn(IpAddr) -> bool,
     pub trusted_roots: Vec<Vec<u8>>,
     pub port: u16,
     pub max_inline: usize,
     pub max_response: usize,
+    pub held_per_app: usize,
     pub calls_per_minute: u32,
 }
 
@@ -37,10 +39,12 @@ impl Default for Outbound {
         Self {
             lookup: Arc::new(SystemLookup),
             permits: is_public,
+            permits_inside: is_reachable_inside,
             trusted_roots: Vec::new(),
             port: 443,
             max_inline: 256 * 1024,
             max_response: 64 * 1024 * 1024,
+            held_per_app: 64 * 1024 * 1024,
             calls_per_minute: 600,
         }
     }
@@ -70,7 +74,45 @@ impl Resolve for Guard {
 }
 
 impl Outbound {
+    pub(super) fn permitted(&self, inside: bool) -> fn(IpAddr) -> bool {
+        if inside {
+            self.permits_inside
+        } else {
+            self.permits
+        }
+    }
+
     pub(crate) fn client(&self) -> Result<Client, reqwest::Error> {
+        let roots = self
+            .trusted_roots
+            .iter()
+            .map(|der| Certificate::from_der(der))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.built(roots, self.permits)
+    }
+
+    pub(super) fn client_of_server(
+        &self,
+        inside: bool,
+        ca: Option<&str>,
+    ) -> Result<Client, reqwest::Error> {
+        let Some(ca) = ca else {
+            let roots = self
+                .trusted_roots
+                .iter()
+                .map(|der| Certificate::from_der(der))
+                .collect::<Result<Vec<_>, _>>()?;
+            return self.built(roots, self.permitted(inside));
+        };
+        let own = Certificate::from_pem_bundle(ca.as_bytes())?;
+        self.built(own, self.permitted(inside))
+    }
+
+    fn built(
+        &self,
+        roots: Vec<Certificate>,
+        permits: fn(IpAddr) -> bool,
+    ) -> Result<Client, reqwest::Error> {
         let builder = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .no_proxy()
@@ -78,13 +120,8 @@ impl Outbound {
             .user_agent("a.cloud-plugin")
             .dns_resolver(Arc::new(Guard {
                 lookup: self.lookup.clone(),
-                permits: self.permits,
+                permits,
             }));
-        let roots = self
-            .trusted_roots
-            .iter()
-            .map(|der| Certificate::from_der(der))
-            .collect::<Result<Vec<_>, _>>()?;
         if roots.is_empty() {
             builder.build()
         } else {

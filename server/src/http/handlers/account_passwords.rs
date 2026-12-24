@@ -25,7 +25,6 @@ pub async fn update(
     cloud: Inject<Cloud>,
     input: ValidRequest<PasswordChange>,
 ) -> Result<Redirect> {
-    let username = &account.user.username;
     let guess = match cloud.identity.factors.guess_password(account.user.id).await {
         Ok(guess) => guess,
         Err(Error::Throttled) => return Err(Failure::invalid("currentPassword", "throttled")),
@@ -33,7 +32,7 @@ pub async fn update(
     };
     match cloud
         .users
-        .verify_password(username, input.current_password.as_str())
+        .verify_password_of(account.user.id, input.current_password.as_str())
         .await
     {
         Ok(_) => cloud.identity.factors.forgive(&guess).await?,

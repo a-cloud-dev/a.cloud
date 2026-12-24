@@ -12,26 +12,10 @@ struct Source {
     select: &'static str,
 }
 
-const SOURCES: [Source; 4] = [
-    Source {
-        kind: "files",
-        select: "SELECT 1::smallint, id FROM nodes WHERE id > $1 AND parent_id IS NOT NULL ORDER BY id LIMIT $2",
-    },
-    Source {
-        kind: "calendar and contacts",
-        select: "SELECT (CASE component WHEN 'VEVENT' THEN 6 ELSE 7 END)::smallint, id FROM dav_objects
-                 WHERE id > $1 AND component IN ('VEVENT', 'VCARD') ORDER BY id LIMIT $2",
-    },
-    Source {
-        kind: "mail",
-        select: "SELECT 4::smallint, id FROM mail_messages WHERE id > $1 ORDER BY id LIMIT $2",
-    },
-    Source {
-        kind: "chat",
-        select: "SELECT 5::smallint, stream_pos FROM chat_events
-                 WHERE stream_pos > $1 AND event_type = 'm.room.message' ORDER BY stream_pos LIMIT $2",
-    },
-];
+const SOURCES: [Source; 1] = [Source {
+    kind: "files",
+    select: "SELECT 1::smallint, id FROM nodes WHERE id > $1 AND parent_id IS NOT NULL ORDER BY id LIMIT $2",
+}];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cursor {
@@ -140,14 +124,10 @@ impl Search {
         if current.running {
             return Ok(current);
         }
-        let total: i64 = sqlx::query_scalar(
-            "SELECT (SELECT count(*) FROM nodes WHERE parent_id IS NOT NULL)
-                  + (SELECT count(*) FROM dav_objects WHERE component IN ('VEVENT', 'VCARD'))
-                  + (SELECT count(*) FROM mail_messages)
-                  + (SELECT count(*) FROM chat_events WHERE event_type = 'm.room.message')",
-        )
-        .fetch_one(&self.db)
-        .await?;
+        let total: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM nodes WHERE parent_id IS NOT NULL")
+                .fetch_one(&self.db)
+                .await?;
         let progress = Progress {
             running: true,
             total,

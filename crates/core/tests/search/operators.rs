@@ -9,9 +9,9 @@ const NOW: i64 = 1_781_000_000;
 
 #[test]
 fn recognised_operators_become_chips_and_leave_the_text() {
-    let parsed = parse("von:anna typ:kontakt \"exakte phrase\" -spam rechnung", NOW);
+    let parsed = parse("von:anna typ:person \"exakte phrase\" -spam rechnung", NOW);
     assert_eq!(parsed.people, ["anna"]);
-    assert_eq!(parsed.kinds, [Kind::Contact]);
+    assert_eq!(parsed.kinds, [Kind::Person]);
     assert_eq!(parsed.text, "\"exakte phrase\" -spam rechnung");
     assert_eq!(parsed.chips.len(), 2);
 }
@@ -143,10 +143,10 @@ async fn von_and_typ_select_by_author_and_kind(db: PgPool) {
         titles(&find(&w, bob, "plan typ:datei von:bob").await),
         ["Plan von Bob"]
     );
-    assert!(hits(&find(&w, bob, "plan typ:kontakt").await).is_empty());
+    assert!(hits(&find(&w, bob, "plan typ:person").await).is_empty());
     assert!(hits(&find(&w, bob, "plan von:niemand").await).is_empty());
     let mut ask = request(bob, "plan", Mode::Full);
-    ask.kinds = vec![Kind::Contact];
+    ask.kinds = vec![Kind::Person];
     assert!(hits(&w.cloud.search.search(&ask).await.unwrap()).is_empty());
 }
 

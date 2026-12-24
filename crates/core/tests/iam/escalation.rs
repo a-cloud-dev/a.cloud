@@ -1,23 +1,23 @@
 use acloud_core::Error;
-use acloud_core::collections::{Kind, Role, home_uri};
+use acloud_core::files::Permissions;
 use acloud_core::iam::{Principal, Resource};
 use sqlx::PgPool;
 
 use crate::kit::*;
 
-const WRITE: &str = "collections.items.write";
+const WRITE: &str = "files.node.update";
 
 #[sqlx::test]
 async fn only_site_administrators_edit_rules_and_read_the_explainer(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
-    let resource = calendar(&w, ann).await;
+    let resource = note(&w, ann).await;
     let made = crate::rule(&w.cloud, root, &crate::deny("x", &[WRITE])).await;
     let iam = &w.cloud.iam;
     assert!(
         matches!(iam.list_rules(ann).await, Err(Error::Forbidden)),
-        "even the owner of a calendar may not read rules"
+        "even the owner of a file may not read rules"
     );
     let fields = crate::deny("mine", &[WRITE]);
     assert!(matches!(
@@ -86,20 +86,15 @@ async fn a_rule_cannot_reveal_what_no_grant_shows(db: PgPool) {
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let out = user(&w, "out").await;
-    let ann_root = root_id(&w, ann).await;
-    let note = file(&w, ann, ann_root, "n.txt", "x").await.node.id;
-    calendar(&w, ann).await;
-    let calendars = crate::allow(
-        "open calendars",
-        &["collections.items.read", WRITE],
+    let note = note(&w, ann).await;
+    let open = crate::allow(
+        "open files",
+        &["files.node.read", WRITE],
         Principal::User(out),
     );
-    crate::rule(&w.cloud, root, &calendars).await;
-    let files = crate::allow("open files", &["files.node.read"], Principal::User(out));
-    crate::rule(&w.cloud, root, &files).await;
-    assert!(matches!(shared(&w, out, "ann").await, Err(Error::NotFound)));
+    crate::rule(&w.cloud, root, &open).await;
     assert!(matches!(
-        w.cloud.files.find(out, note).await,
+        w.cloud.files.find(out, note.id).await,
         Err(Error::NotFound)
     ));
 }
@@ -110,24 +105,12 @@ async fn an_allow_rule_widens_only_what_the_person_can_already_see(db: PgPool) {
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let resource = calendar(&w, ann).await;
-    share(&w, ann, ben, Role::View).await;
-    assert_eq!(grants(&w, ben, "ann").await, [true, false, false]);
+    let note = note(&w, ann).await;
+    share(&w, ann, note, ben, Permissions::VIEWER).await;
+    assert_eq!(rights(&w, ben, note).await, [true, false, false]);
     let fields = crate::allow("ben edits", &[WRITE], Principal::User(ben));
-    crate::rule(&w.cloud, root, &crate::scoped(fields, resource)).await;
-    assert_eq!(grants(&w, ben, "ann").await, [true, true, false]);
-    let again = w
-        .cloud
-        .collections
-        .share_with_user(
-            ben,
-            Kind::Calendar,
-            &home_uri("personal", "ann"),
-            ben,
-            Role::Manage,
-        )
-        .await;
-    assert!(again.is_err());
+    crate::rule(&w.cloud, root, &fields).await;
+    assert_eq!(rights(&w, ben, note).await, [true, true, false]);
 }
 
 #[sqlx::test]
@@ -137,19 +120,19 @@ async fn deny_beats_allow_and_group_rules_reach_only_members(db: PgPool) {
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
     let cy = user(&w, "cy").await;
-    let resource = calendar(&w, ann).await;
+    let note = note(&w, ann).await;
     for who in [ben, cy] {
-        share(&w, ann, who, Role::View).await;
+        share(&w, ann, note, who, Permissions::VIEWER).await;
     }
     let team = group(&w, "team", &[ben]).await;
     let allow = crate::allow("team writes", &[WRITE], Principal::Group(team));
-    crate::rule(&w.cloud, root, &crate::scoped(allow, resource)).await;
-    assert!(grants(&w, ben, "ann").await[1]);
-    assert!(!grants(&w, cy, "ann").await[1]);
+    crate::rule(&w.cloud, root, &allow).await;
+    assert!(rights(&w, ben, note).await[1]);
+    assert!(!rights(&w, cy, note).await[1]);
     let mut deny = crate::deny("ben does not", &[WRITE]);
     deny.principal = Some(Principal::User(ben));
     crate::rule(&w.cloud, root, &deny).await;
-    assert!(!grants(&w, ben, "ann").await[1]);
+    assert!(!rights(&w, ben, note).await[1]);
 }
 
 #[sqlx::test]

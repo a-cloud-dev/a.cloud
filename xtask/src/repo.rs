@@ -15,7 +15,6 @@ const SKIPPED_DIRS: &[&str] = &[
 ];
 const SKIPPED_ROOT_DIRS: &[&str] = &["data", "storage", "artifacts", ".claude"];
 const SKIPPED_REL_DIRS: &[&str] = &[
-    "mail/stalwart",
     "server/public/build",
     "server/storage",
     "server/bootstrap/ssr",

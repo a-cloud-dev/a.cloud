@@ -18,7 +18,7 @@ function addressOf(id: string): string {
 
 function KeyForm({ id, secret, hosts }: KeyProps) {
   const t = useT()
-  const { data, setData, put, processing, errors, reset } = useForm({ name: secret.name, value: '', host: secret.sentTo ?? hosts[0] ?? '' })
+  const { data, setData, put, processing, errors, reset } = useForm({ name: secret.name, value: '', host: secret.isSigning ? '' : secret.sentTo || hosts[0] || '' })
   const save = (event: FormEvent) => {
     event.preventDefault()
     put(addressOf(id), { preserveScroll: true, onSuccess: () => reset('value') })
@@ -26,7 +26,7 @@ function KeyForm({ id, secret, hosts }: KeyProps) {
   return (
     <form onSubmit={save} className="grid gap-3">
       <TextField type="password" autoComplete="new-password" label={t(secret.sentTo ? 'store.keys.replace' : 'store.keys.value')} value={data.value} error={errors.value} onChange={(event) => setData('value', event.target.value)} />
-      {hosts.length > 1 ? (
+      {hosts.length > 1 && !secret.isSigning ? (
         <SelectField label={t('store.keys.address')} value={data.host} onChange={(event) => setData('host', event.target.value)}>
           {hosts.map((name) => (
             <option key={name} value={name}>
@@ -35,7 +35,7 @@ function KeyForm({ id, secret, hosts }: KeyProps) {
           ))}
         </SelectField>
       ) : null}
-      <p className="text-sm text-muted-foreground">{t('store.keys.sentOnly', { address: data.host })}</p>
+      <p className="text-sm text-muted-foreground">{secret.isSigning ? t('store.keys.signingOnly') : t('store.keys.sentOnly', { address: data.host })}</p>
       <div>
         <Button type="submit" variant="filled" aria-label={`${t('store.keys.save')}: ${secret.label}`} disabled={processing || data.value === ''}>
           {t('store.keys.save')}
@@ -60,10 +60,10 @@ function KeyRemoval({ id, secret }: { id: string; secret: AdminSecretView }) {
 
 function Key({ id, secret, hosts }: KeyProps) {
   const t = useT()
-  const set = secret.sentTo !== null
+  const set = secret.isSigning ? secret.sentTo === '' : Boolean(secret.sentTo)
   return (
     <Section framed title={secret.label} actions={<StatusChip label={t(set ? 'store.keys.set' : 'store.keys.unset')} tone={set ? 'success' : 'neutral'} />}>
-      {hosts.length > 0 ? <KeyForm id={id} secret={secret} hosts={hosts} /> : <p className="text-sm text-muted-foreground">{t('store.keys.noAddress')}</p>}
+      {secret.isSigning || hosts.length > 0 ? <KeyForm id={id} secret={secret} hosts={hosts} /> : <p className="text-sm text-muted-foreground">{t('store.keys.noAddress')}</p>}
       {set ? (
         <div>
           <KeyRemoval id={id} secret={secret} />

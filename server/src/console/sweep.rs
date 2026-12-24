@@ -15,15 +15,13 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
             let blobs = cloud.files.sweep_blobs().await?;
             let uploads = cloud.uploads.sweep_stale().await?;
             let locks = cloud.locks.sweep().await?;
-            let changes =
-                cloud.collections.prune_changes().await? + cloud.calendars.prune_inbox().await?;
             let failed = purge_unreachable(&cloud).await;
-            Ok((blobs, uploads, locks, changes, failed))
+            Ok((blobs, uploads, locks, failed))
         })
         .await?;
     let mut failed = Vec::new();
-    if let Some((blobs, uploads, locks, changes, unpurged)) = swept {
-        tracing::info!(blobs, uploads, locks, changes, "storage swept");
+    if let Some((blobs, uploads, locks, unpurged)) = swept {
+        tracing::info!(blobs, uploads, locks, "storage swept");
         failed = unpurged;
     }
     prune_records(&cloud).await?;

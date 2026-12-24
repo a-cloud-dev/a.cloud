@@ -1,0 +1,25 @@
+[[serves]]
+path = "/remote.php/dav/notes"
+name = { en = "Note sync" }
+
+[[serves]]
+path = "/notes-sync"
+name = { en = "Note programs" }
+
+[[serves]]
+path = "/.well-known/notes-sync"
+name = { en = "Find the note server" }
+redirect = "/remote.php/dav/"
+
+[dav]
+compliance = ["notes-sync"]
+
+[[dav.principal]]
+namespace = "urn:example:notes"
+name = "notes-home-set"
+href = ["/remote.php/dav/notes/{user}/"]
+
+[[dav.principal]]
+namespace = "urn:example:notes"
+name = "notes-address-set"
+href = ["mailto:{email}"]

@@ -115,13 +115,6 @@ impl Capabilities {
             tenant: watcher.tenant,
             plugin: watcher.plugin,
         };
-        let about = (subject.kind.as_str(), subject.id.as_str());
-        let readers = audience
-            .readers_of_collection(&self.db, about, &[watcher.user], true)
-            .await?;
-        if let Some(readers) = readers {
-            return Ok(readers.contains(&watcher.user));
-        }
         let registered: bool = sqlx::query_scalar(REGISTERED)
             .bind(watcher.tenant)
             .bind(watcher.plugin)

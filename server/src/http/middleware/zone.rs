@@ -12,10 +12,9 @@ use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};
 
 use crate::config::ClusterConfig;
 
-const PATH_APPS: [(&str, &str); 6] = [
+const PATH_APPS: [(&str, &str); 5] = [
     ("/files", "files"),
     ("/versions", "files"),
-    ("/_matrix", "chat"),
     ("/ai", "ai"),
     ("/admin", "admin"),
     ("/store", "admin"),
@@ -53,6 +52,19 @@ pub async fn resolve_request_trust(
         Some(request.ip()),
     );
     Ok((snapshot, trust))
+}
+
+pub async fn is_restricted(request: &Request, plugin: &str) -> laravel::Result<bool> {
+    let cluster = laravel::config().section::<ClusterConfig>().clone();
+    let cloud = laravel::resolve::<Cloud>().await?;
+    let (snapshot, trust) = resolve_request_trust(request, &cloud, &cluster).await?;
+    Ok([TargetKind::App, TargetKind::Plugin]
+        .into_iter()
+        .any(|kind| {
+            decide(&snapshot, &trust, kind, plugin)
+                .restriction()
+                .is_some()
+        }))
 }
 
 pub fn access_context_view(snapshot: &ZoneSnapshot, trust: &TrustContext) -> AccessContextView {

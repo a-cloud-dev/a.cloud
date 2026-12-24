@@ -1,0 +1,38 @@
+package acloud:serve@1.0.0;
+
+interface handler {
+    use acloud:platform/types@1.0.0.{blob};
+
+    record header {
+        name: string,
+        value: string,
+    }
+
+    variant content {
+        text(string),
+        bytes(list<u8>),
+        blob(blob),
+    }
+
+    record request {
+        method: string,
+        path: string,
+        query: string,
+        headers: list<header>,
+        body: content,
+    }
+
+    variant answer-body {
+        text(string),
+        bytes(list<u8>),
+        blob(string),
+    }
+
+    record response {
+        status: u16,
+        headers: list<header>,
+        body: answer-body,
+    }
+
+    handle: func(request: request) -> response;
+}

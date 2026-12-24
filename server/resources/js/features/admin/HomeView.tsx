@@ -6,7 +6,7 @@ import { Item, List } from '@/ui/List'
 import { Page } from '@/ui/Page'
 import { StatTile } from '@/ui/StatTile'
 import { adminPages } from './adminPages'
-import { ActivityIcon, DatabaseIcon, FileTextIcon, FolderSymlinkIcon, MailIcon, MonitorIcon, ShieldAlertIcon, ShieldIcon, UserCogIcon, UserIcon, UsersRoundIcon, ChevronRightIcon, TagIcon } from 'lucide-react'
+import { ActivityIcon, DatabaseIcon, FileTextIcon, FolderSymlinkIcon, MonitorIcon, ShieldAlertIcon, ShieldIcon, UserCogIcon, UserIcon, UsersRoundIcon, ChevronRightIcon, TagIcon } from 'lucide-react'
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -34,7 +34,6 @@ export function HomeView({ stats }: { stats: SystemStats }) {
         <StatTile icon={FolderSymlinkIcon} label={t('admin.stats.teamFolders')} value={format.number(stats.teamFolders)} href="/admin/team-folders" />
       </Group>
       <Group title={t('admin.home.connections')}>
-        <StatTile icon={MailIcon} label={t('admin.stats.mailDomains')} value={format.number(stats.mailDomains)} href="/admin/mail" />
         <StatTile icon={ShieldIcon} label={t('admin.stats.providers')} value={format.number(stats.providers)} href="/admin/sso" />
       </Group>
       <Group title={t('admin.home.activity')}>

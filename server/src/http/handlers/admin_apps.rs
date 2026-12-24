@@ -13,6 +13,7 @@ use laravel::validation::Valid;
 
 use crate::http::handlers::admin_app_keys as keys;
 use crate::http::handlers::admin_app_opens as opens;
+use crate::http::handlers::admin_app_servers as servers;
 use crate::http::handlers::admin_component_views as component_views;
 use crate::http::handlers::installing;
 use crate::http::handlers::store_install::{
@@ -67,9 +68,13 @@ pub(crate) async fn show(
         .await?;
     let mut permissions = views::described(permissions_of(entry, &record), &found.language);
     turned_off::mark(&refused, &id, &mut permissions);
+    if let Some(manifest) = catalog::manifest_of(&record) {
+        views::explain(&mut permissions, &manifest, &found.language);
+    }
     let turned_off =
         turned_off::listed(&cloud, &id, &permissions, &subscriptions, &versions).await?;
-    let (secrets, secret_hosts) = keys::listed(&cloud, &record).await?;
+    let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
+    let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
     let app = AdminAppView {
         is_enabled: !card.is_off,
@@ -81,6 +86,7 @@ pub(crate) async fn show(
         versions,
         secrets,
         secret_hosts,
+        servers,
         opens,
         revision: cloud
             .plugins

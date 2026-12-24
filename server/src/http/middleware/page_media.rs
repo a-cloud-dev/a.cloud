@@ -6,10 +6,7 @@ use laravel::http::{Method, Next, Request, Response, StatusCode, middleware};
 use laravel::inertia;
 use laravel::prelude::Session;
 
-use crate::config::CallsConfig;
-
 const DOCUMENT_HEADER: &str = "x-page-media";
-const CALL_RUNNING: &str = "kept";
 const INERTIA_HEADER: &str = "x-inertia";
 const INERTIA_LOCATION: &str = "x-inertia-location";
 
@@ -35,33 +32,16 @@ impl PageMedia {
 }
 
 #[middleware]
-pub async fn needs_media(request: Request, next: Next) -> laravel::Result<Response> {
-    if laravel::config().section::<CallsConfig>().enabled() {
-        require_media(request.extension::<PageMedia>())?;
-    }
-
-    Ok(next.run(request).await)
-}
-
-#[middleware]
 pub async fn reload_when_media_changes(session: Session, request: Request, next: Next) -> Response {
     let is_visit = request.method() == Method::GET && request.header(INERTIA_HEADER).is_some();
     let document_has_media = request.header(DOCUMENT_HEADER).is_some();
-    let has_running_call = request
-        .header(DOCUMENT_HEADER)
-        .is_some_and(|value| value == CALL_RUNNING);
     let media = request.extension::<PageMedia>().cloned();
     let target = super::csp::request_target(&request);
 
     let response = next.run(request).await;
     let is_page = response.status().is_success() && response.headers().contains_key(INERTIA_HEADER);
     let page_has_media = media.is_some_and(|media| media.is_needed());
-    let is_tightening = document_has_media && !page_has_media;
-    if !is_visit
-        || !is_page
-        || document_has_media == page_has_media
-        || (has_running_call && is_tightening)
-    {
+    if !is_visit || !is_page || document_has_media == page_has_media {
         return response;
     }
 

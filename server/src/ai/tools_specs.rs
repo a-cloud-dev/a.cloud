@@ -29,7 +29,7 @@ fn specs() -> Vec<ToolSpec> {
             "search_suite",
             "files",
             false,
-            "Search across files, mail, messages, events, contacts and plugins.",
+            "Search across files and apps.",
             json!({"type":"object","properties":{"query":{"type":"string"},"kind":{"type":"string"},"limit":{"type":"integer"}},"required":["query"]}),
         ),
         static_spec(

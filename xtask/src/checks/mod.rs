@@ -5,6 +5,7 @@ mod comments;
 pub mod compat;
 mod contract;
 mod contract_types;
+mod core_roots;
 mod escapes;
 mod feature_map;
 mod hygiene;
@@ -15,6 +16,7 @@ mod laravel_inputs;
 mod manifests;
 mod paths;
 mod plugin_setup;
+mod pools;
 mod radius;
 mod routes_toml;
 mod secrets;
@@ -55,6 +57,10 @@ pub const ALL: &[Check] = &[
         run: contract::run,
     },
     Check {
+        name: "core-roots",
+        run: core_roots::run,
+    },
+    Check {
         name: "laravel",
         run: laravel::run,
     },
@@ -93,6 +99,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "hygiene",
         run: hygiene::run,
+    },
+    Check {
+        name: "pools",
+        run: pools::run,
     },
 ];
 

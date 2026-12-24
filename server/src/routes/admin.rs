@@ -5,10 +5,10 @@ use laravel::prelude::*;
 use crate::http::handlers::admin as dashboard;
 use crate::http::handlers::{
     admin_ai, admin_allow, admin_app_opens, admin_apps, admin_audit, admin_health,
-    admin_invitations, admin_mail, admin_mail_addresses, admin_mail_relay, admin_network,
-    admin_search, admin_second_factors, admin_security, admin_settings, admin_sso, admin_store,
-    admin_store_registry, admin_users, group_members, groups, iam, store, store_install,
-    team_folder_groups, team_folders, user_deletions, user_passwords, users,
+    admin_invitations, admin_network, admin_search, admin_second_factors, admin_security,
+    admin_sending, admin_settings, admin_sso, admin_store, admin_store_registry, admin_users,
+    group_members, groups, iam, store, store_install, team_folder_groups, team_folders,
+    user_deletions, user_passwords, users,
 };
 use crate::http::middleware::ensure_admin;
 use crate::identity::guard::bound_session;
@@ -21,7 +21,7 @@ pub fn routes(route: &mut Router) {
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
-        .group(administration_mail);
+        .group(administration_sending);
     route
         .prefix("/admin")
         .middleware((Authenticate, bound_session, ensure_admin))
@@ -99,21 +99,11 @@ fn administration(route: &mut Router) {
     route.get("/iam/users/{id}/access", iam::what_can);
 }
 
-fn administration_mail(route: &mut Router) {
-    route.get("/mail", admin_mail::index);
-    route.get("/mail/addresses", admin_mail_addresses::index);
-    route.post("/mail/addresses", admin_mail_addresses::store);
-    route.delete("/mail/addresses/{id}", admin_mail_addresses::destroy);
-    route.post("/mail/domains", admin_mail::store);
-    route.put("/mail/domains/{id}", admin_mail::update);
-    route.delete("/mail/domains/{id}", admin_mail::destroy);
-    route.post("/mail/domains/{id}/dkim", admin_mail::generate_key);
-    route.delete("/mail/domains/{id}/dkim", admin_mail::remove_key);
-    route.get("/mail/domains/{id}/records", admin_mail::records);
-    route.get("/mail/domains/{id}/check", admin_mail::check);
-    route.put("/mail/relay", admin_mail_relay::update);
-    route.delete("/mail/relay", admin_mail_relay::destroy);
-    route.post("/mail/relay/test", admin_mail_relay::test);
+fn administration_sending(route: &mut Router) {
+    route.get("/sending", admin_sending::show);
+    route.put("/sending", admin_sending::update);
+    route.delete("/sending", admin_sending::destroy);
+    route.post("/sending/test", admin_sending::test);
 }
 
 fn administration_tenants(route: &mut Router) {
@@ -184,6 +174,24 @@ fn component_routes(route: &mut Router) {
             crate::http::handlers::admin_component_settings::write,
         )
         .middleware(LimitBody::bytes(8 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-servers",
+            crate::http::handlers::admin_component_servers::approve,
+        )
+        .middleware(LimitBody::bytes(96 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-servers/network",
+            crate::http::handlers::admin_component_servers::allow,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .delete(
+            "/plugins/{id}/component-servers",
+            crate::http::handlers::admin_component_servers::remove,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
     route
         .put(
             "/plugins/{id}/component-secrets",

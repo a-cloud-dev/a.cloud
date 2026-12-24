@@ -7,12 +7,14 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-acloud-ical.workspace = true
 arc-swap = "1"
 bcrypt.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 futures-util.workspace = true
+hex = "0.4"
+hmac = "0.12"
+sha2 = "0.10"
 tempfile.workspace = true
 mime_guess.workspace = true
 rand.workspace = true
@@ -24,12 +26,11 @@ thiserror.workspace = true
 tokio.workspace = true
 unicode-normalization = "0.1"
 tracing.workspace = true
-calcard = { version = "0.3.14", default-features = false }
 chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10.4", default-features = false }
 base64.workspace = true
 mail-builder = "2.0"
 mailcraft-html = { git = "https://github.com/UCSLabs/mailcraft", rev = "b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761" }
-mail-parser = "1.0"
 csv = "1.4.0"
 semver = "1.0"
 ipnet = "2"

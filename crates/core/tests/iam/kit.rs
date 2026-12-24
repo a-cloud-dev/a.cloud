@@ -1,5 +1,4 @@
-use acloud_core::Error;
-use acloud_core::collections::{Access, Kind, Role, home_uri};
+use acloud_core::files::Permissions;
 use acloud_core::iam::{Kind as IamKind, Resource};
 
 pub use crate::common::*;
@@ -24,43 +23,22 @@ pub async fn group(w: &World, name: &str, members: &[i64]) -> i64 {
     group.id
 }
 
-pub async fn collection(w: &World, owner: i64, kind: Kind, uri: &str) -> Resource {
-    let found = w
-        .cloud
-        .collections
-        .access(owner, kind, uri)
-        .await
-        .expect("collection");
+pub async fn note(w: &World, owner: i64) -> Resource {
+    let root = root_id(w, owner).await;
     Resource {
-        kind: IamKind::Collection,
-        id: found.collection.id,
+        kind: IamKind::Node,
+        id: file(w, owner, root, "note.txt", "x").await.node.id,
     }
 }
 
-pub async fn calendar(w: &World, owner: i64) -> Resource {
-    collection(w, owner, Kind::Calendar, "personal").await
+pub async fn share(w: &World, owner: i64, note: Resource, with: i64, rights: Permissions) {
+    share_with(w, owner, note.id, with, rights).await;
 }
 
-pub async fn share(w: &World, owner: i64, with: i64, role: Role) {
-    w.cloud
-        .collections
-        .share_with_user(owner, Kind::Calendar, "personal", with, role)
-        .await
-        .expect("share");
-}
-
-pub async fn shared(w: &World, user: i64, owner_name: &str) -> Result<Access, Error> {
-    let home = home_uri("personal", owner_name);
-    w.cloud
-        .collections
-        .access(user, Kind::Calendar, &home)
-        .await
-}
-
-pub async fn grants(w: &World, user: i64, owner_name: &str) -> [bool; 3] {
-    let found = shared(w, user, owner_name).await;
-    found.map_or([false; 3], |access| {
-        let grants = access.grants;
-        [grants.details, grants.write, grants.manage]
+pub async fn rights(w: &World, user: i64, note: Resource) -> [bool; 3] {
+    let found = w.cloud.files.find(user, note.id).await;
+    found.map_or([false; 3], |entry| {
+        [Permissions::READ, Permissions::UPDATE, Permissions::SHARE]
+            .map(|right| entry.permissions.allows(right))
     })
 }

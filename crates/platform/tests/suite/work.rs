@@ -36,9 +36,9 @@ pub fn listed(found: &[Delivery]) -> Vec<String> {
                 Work::Event {
                     source, subject_id, ..
                 } => format!("{source} {subject_id}"),
-                Work::Alarm(alarm) => alarm.uid.clone(),
                 Work::Job { input } => input.clone(),
                 Work::Source { after } => format!("{after:?}"),
+                Work::Webhook { about, .. } => about.clone(),
             };
             format!("{} {} {detail}", one.plugin, one.name)
         })
@@ -243,6 +243,7 @@ async fn a_handler_is_no_person_and_asks_only_about_its_own_resources() {
     let budget = acloud_runtime::Budget {
         timeout: Duration::from_secs(20),
         fuel: 2_000_000_000,
+        value_bytes: None,
     };
     let reply = env
         .runtime

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use tokio_rustls::server::TlsStream;
 
 use crate::harness::HOSTS;
 
+pub const OWN: &str = "tracker.example.test";
 pub const LOCAL: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 pub const PRIVATE: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
 
@@ -52,6 +54,7 @@ pub struct Web {
     pub names: Arc<Names>,
     root: Vec<u8>,
     seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
 }
 
 fn only_local(address: IpAddr) -> bool {
@@ -60,7 +63,7 @@ fn only_local(address: IpAddr) -> bool {
 
 impl Web {
     pub async fn start() -> Self {
-        let names = HOSTS.iter().map(|host| (*host).to_owned());
+        let names = HOSTS.iter().chain([&OWN]).map(|host| (*host).to_owned());
         let certified = rcgen::generate_simple_self_signed(names.collect::<Vec<_>>()).unwrap();
         let root = certified.cert.der().to_vec();
         let key = PrivateKeyDer::try_from(certified.signing_key.serialize_der()).unwrap();
@@ -75,8 +78,10 @@ impl Web {
         let port = listener.local_addr().unwrap().port();
         let seen: Arc<Mutex<Vec<Seen>>> = Arc::default();
         let acceptor = TlsAcceptor::from(Arc::new(config));
-        tokio::spawn(accept(listener, acceptor, seen.clone()));
+        let dropped: Arc<AtomicUsize> = Arc::default();
+        tokio::spawn(accept(listener, acceptor, seen.clone(), dropped.clone()));
         Self {
+            dropped,
             port,
             names: Arc::default(),
             root,
@@ -88,6 +93,7 @@ impl Web {
         Outbound {
             lookup: self.names.clone(),
             permits: only_local,
+            permits_inside: only_local,
             trusted_roots: vec![self.root.clone()],
             port: self.port,
             max_inline: 1000,
@@ -100,17 +106,26 @@ impl Web {
         format!("https://{host}:{}{path}", self.port)
     }
 
+    pub fn dropped(&self) -> usize {
+        self.dropped.load(Ordering::SeqCst)
+    }
+
     pub fn seen(&self) -> Vec<Seen> {
         self.seen.lock().unwrap().clone()
     }
 }
 
-async fn accept(listener: TcpListener, acceptor: TlsAcceptor, seen: Arc<Mutex<Vec<Seen>>>) {
+async fn accept(
+    listener: TcpListener,
+    acceptor: TlsAcceptor,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
+) {
     while let Ok((stream, _)) = listener.accept().await {
-        let (acceptor, seen) = (acceptor.clone(), seen.clone());
+        let (acceptor, seen, dropped) = (acceptor.clone(), seen.clone(), dropped.clone());
         tokio::spawn(async move {
             if let Ok(stream) = acceptor.accept(stream).await {
-                serve(stream, seen).await;
+                serve(stream, seen, dropped).await;
             }
         });
     }
@@ -150,7 +165,39 @@ fn answered(status: &str, extra: &str, body: &str) -> String {
     )
 }
 
-async fn serve(mut stream: TlsStream<TcpStream>, seen: Arc<Mutex<Vec<Seen>>>) {
+async fn stay(mut stream: TlsStream<TcpStream>, dropped: &AtomicUsize) {
+    let answer = "HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nhello";
+    let _ = stream.write_all(answer.as_bytes()).await;
+    let _ = stream.flush().await;
+    let mut rest = [0u8; 4096];
+    while stream.read(&mut rest).await.is_ok_and(|count| count > 0) {}
+    dropped.fetch_add(1, Ordering::SeqCst);
+}
+
+async fn drip(mut stream: TlsStream<TcpStream>) {
+    let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 8\r\n\r\nfirs";
+    let _ = stream.write_all(head.as_bytes()).await;
+    let _ = stream.flush().await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    let _ = stream.write_all(b"last").await;
+    let _ = stream.shutdown().await;
+}
+
+async fn held(mut stream: TlsStream<TcpStream>) {
+    let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 2001\r\n\r\n";
+    let _ = stream.write_all(head.as_bytes()).await;
+    let _ = stream.write_all(&[b'x'; 2000]).await;
+    let _ = stream.flush().await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let _ = stream.write_all(b"x").await;
+    let _ = stream.shutdown().await;
+}
+
+async fn serve(
+    mut stream: TlsStream<TcpStream>,
+    seen: Arc<Mutex<Vec<Seen>>>,
+    dropped: Arc<AtomicUsize>,
+) {
     let Some(request) = read(&mut stream).await else {
         return;
     };
@@ -161,10 +208,15 @@ async fn serve(mut stream: TlsStream<TcpStream>, seen: Arc<Mutex<Vec<Seen>>>) {
         .unwrap_or_default()
         .to_owned();
     seen.lock().unwrap().push(request);
+    match target.as_str() {
+        "/stay" => return stay(stream, &dropped).await,
+        "/drip" => return drip(stream).await,
+        "/held" => return held(stream).await,
+        _ => {}
+    }
     let answer = match target.split_once('?') {
         Some(("/redirect", to)) => answered("302 Found", &format!("location: {to}\r\n"), ""),
         Some(("/keep", to)) => answered("307 Again", &format!("location: {to}\r\n"), ""),
-        _ if target == "/gif" => answered("200 OK", "content-type: text/html\r\n", "GIF89a-dots"),
         _ if target == "/big" => answered("200 OK", "", &"x".repeat(2000)),
         _ if target == "/huge" => answered("200 OK", "", &"x".repeat(5000)),
         _ if target == "/slow" => {
