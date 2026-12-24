@@ -140,16 +140,15 @@ pub(crate) async fn stream(
     let runtime = ComponentRuntime::clone(&runtime);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
-        let mut rooms = Rooms::new(random_token(STREAM_NAME));
-        watch
-            .run(
-                (&cloud, &runtime),
-                (&mut rooms, Feed { notices, rights }),
-                &sender,
-            )
-            .await;
-        rooms.end(&cloud).await;
-        Ok(())
+        laravel::task::background(async move {
+            let mut rooms = Rooms::new(random_token(STREAM_NAME));
+            let feed = Feed { notices, rights };
+            watch
+                .run((&cloud, &runtime), (&mut rooms, feed), &sender)
+                .await;
+            rooms.end(&cloud).await;
+            Ok(())
+        })
     })
     .without_end_event())
 }

@@ -46,6 +46,7 @@ export const enStore = {
   'store.refused.package': '{name} could not be installed: the package of the app is not accepted.',
   'store.refused.data': '{name} could not be installed: its data could not be prepared.',
   'store.refused.server': '{name} could not be installed: it does not fit this a.cloud.',
+  'store.refused.outdated': '{name} could not be installed: this version was made for another version of a.cloud. The app needs an update.',
   'store.refused.rights': '{name} could not be installed: it asks for rights this a.cloud does not give.',
   'store.refused.changed': '{name} could not be installed: something changed in the meantime. Please try again.',
   'store.refused.unknown': '{name} could not be installed.',

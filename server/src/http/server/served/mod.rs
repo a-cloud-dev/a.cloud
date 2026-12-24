@@ -82,7 +82,7 @@ pub(super) async fn answer(
                 .await;
             answered.unwrap_or_else(reply::refused)
         }
-        Err(status) => reply::refused(status),
+        Err(status) => reply::not_entered(status, &parts.headers),
     }
 }
 

@@ -19,7 +19,7 @@ export function Continue({ entries }: { entries: FileEntry[] }) {
           <li key={entry.id}>
             <Tile href={entryHref(entry)} flush title={entry.name} description={format.modified(entry.modifiedAt)}>
               <span className="relative grid h-20 place-items-center overflow-hidden bg-muted text-muted-foreground">
-                {entry.hasThumbnail ? <Thumbnail src={`/files/${entry.id}/thumbnail`} loading="lazy" className="absolute inset-0" /> : <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} />}
+                {entry.hasThumbnail ? <Thumbnail src={`/files/${entry.id}/thumbnail`} mime={entry.mime} loading="lazy" className="absolute inset-0" /> : <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} />}
               </span>
             </Tile>
           </li>

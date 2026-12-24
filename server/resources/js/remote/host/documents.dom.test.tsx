@@ -152,13 +152,23 @@ describe('the width of a page', () => {
   test('a readable page holds a column in the middle', async () => {
     const { container } = await draw(page(), {}, { width: 'readable' })
 
-    expect(container.querySelector('[data-slot="page-body"]')?.className).toContain('max-w-3xl')
+    expect(container.querySelector('[data-slot="page-body"]')?.parentElement?.className).toContain('max-w-3xl')
+  })
+
+  test('the title, its lead and a header share the edge of a readable page', async () => {
+    const plain = await draw(page(), {}, { width: 'readable', lead: 'All of them' })
+    const headed = await draw([[2, 'AppHeader', { title: 'Pages' }, [], [3]], [3, 'Text', {}, [], ['Open harbour']]], {}, { width: 'readable' })
+
+    const column = plain.container.querySelector('[data-slot="page-width"]')
+    expect(column?.querySelector('h1')).not.toBeNull()
+    expect(column?.textContent).toContain('All of them')
+    expect(headed.container.querySelector('[data-slot="page-width"] [data-slot="page-head"]')?.textContent).toContain('Open harbour')
   })
 
   test('a page is wide unless it says otherwise', async () => {
     const { container } = await draw(page(), {}, {})
 
-    expect(container.querySelector('[data-slot="page-body"]')?.className).not.toContain('max-w-3xl')
+    expect(container.querySelector('[data-slot="page-width"]')).toBeNull()
   })
 })
 
