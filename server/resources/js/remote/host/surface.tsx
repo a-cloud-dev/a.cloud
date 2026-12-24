@@ -58,7 +58,7 @@ function handlers({ session, id, fail, started, rooms, reach, painted }: Wiring)
     painted: () => {
       painted()
       performance.measure(`surface:${current(session, id)?.name}`, { start: started })
-      if (current(session, id)?.autoFocus) reach.focus()
+      if (current(session, id)?.autoFocus) reach.offer()
     },
     fail,
   }
