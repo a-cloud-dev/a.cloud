@@ -269,7 +269,7 @@ packages:
 
   '@a-cloud/ui@file:vendor/a-cloud-ui-0.85.0.tgz':
     resolution: {integrity: sha512-dT8WOOYkEx7Y8h6qjpgUXph1NClDGAcPZdFPrcrtpj30wnIztGOD69dn9C3OSILv48Bmbx1Q3unOubwXaOovRw==, tarball: file:vendor/a-cloud-ui-0.85.0.tgz}
-    version: 0.83.0
+    version: 0.85.0
     engines: {node: '>=22.18'}
     hasBin: true
 
