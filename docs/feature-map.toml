@@ -3278,3 +3278,14 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Callout over the store that says what is being prepared and how it ended"
+
+[[feature]]
+id = "shell.news"
+area = "shell"
+title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
+status = "done"
+endpoints = ["GET /news/stream"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load"]
+[feature.ui]
+route = "/home"
+control = "Notifications bell"

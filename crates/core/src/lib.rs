@@ -26,6 +26,7 @@ pub mod jobs;
 pub mod locks;
 pub mod mail;
 pub mod net;
+pub mod news;
 pub mod notifications;
 mod passwords;
 mod pipeline;
@@ -106,6 +107,7 @@ pub struct Cloud {
     pub jobs: Jobs,
     pub locks: Locks,
     pub mail: Mail,
+    pub news: news::News,
     pub notifications: notifications::Notifications,
     pub plugin_changes: capabilities::PluginChanges,
     pub live_rooms: capabilities::LiveRooms,
@@ -230,6 +232,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         calendars: calendars_of(&db, &iam, &notifications),
         chat: Chat::new(db.clone(), Arc::clone(&blobs)),
         collections: Collections::new(db.clone(), iam.clone()),
+        news: news::News::new(db.clone()),
         plugin_changes: capabilities::PluginChanges::new(db.clone()),
         live_rooms: capabilities::LiveRooms::new(db.clone()),
         plugins: plugins::Plugins::new(db.clone()),

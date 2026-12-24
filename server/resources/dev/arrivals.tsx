@@ -4,6 +4,7 @@ import { App, router } from '@inertiajs/react'
 import { Arrivals } from '@/features/shell/Arrivals'
 import { setLocale } from '@/i18n'
 import type { NotificationItem } from '@/types/api'
+import { useNews } from '@/features/shell/useNews'
 import { PageMain } from '@/ui/PageMain'
 
 document.documentElement.dataset.theme = 'light'
@@ -11,7 +12,12 @@ setLocale('en')
 
 const feed = (items: NotificationItem[]) => ({ unread: items.filter((item) => !item.read).length, items })
 
+const count = () => {
+  document.documentElement.dataset.heard = String(Number(document.documentElement.dataset.heard ?? 0) + 1)
+}
+
 function Screen() {
+  useNews(location.search === '?news' ? 'me' : '', count)
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <PageMain>

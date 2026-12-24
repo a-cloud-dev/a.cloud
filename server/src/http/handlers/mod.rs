@@ -59,6 +59,7 @@ pub mod iam;
 mod installing;
 pub mod login_flows;
 pub mod mail_discovery;
+pub mod news_stream;
 pub mod nextcloud;
 pub mod notice_reads;
 pub mod notifications;

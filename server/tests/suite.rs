@@ -38,6 +38,7 @@ mod matrix_client;
 mod matrix_media;
 mod matrix_rtc;
 mod network_zones;
+mod news_stream;
 mod nextcloud;
 mod pages;
 mod paging;

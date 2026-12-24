@@ -8,9 +8,10 @@ use crate::http::handlers::{
     app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
     file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
     file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
-    global_search, home, login_flows, notifications, profile, public_files, public_shares,
-    recent_files, search_full, search_results, security, sessions, setup, share_targets,
-    shared_files, shares, starred_files, trashed_files, version_content, version_restores,
+    global_search, home, login_flows, news_stream, notifications, profile, public_files,
+    public_shares, recent_files, search_full, search_results, security, sessions, setup,
+    share_targets, shared_files, shares, starred_files, trashed_files, version_content,
+    version_restores,
 };
 use crate::identity::guard::bound_session;
 use crate::routes::{admin, identity, plugins};
@@ -145,6 +146,9 @@ fn account(route: &mut Router) {
     route.put("/account/start-page", home::choose);
     route.put("/account/theme", home::choose_theme);
     route.post("/notifications/read", notifications::read);
+    route
+        .get("/news/stream", news_stream::show)
+        .middleware((Timeout::none(), Throttle::per_minute(600).bucket("news")));
     route.get("/account/notifications", notifications::show);
     route.put("/account/notifications", notifications::update);
     route.get("/account/security", security::show);
