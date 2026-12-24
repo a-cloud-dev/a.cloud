@@ -1,4 +1,4 @@
-import { focusFrame, openOutside, saveBytes, saveToDevice, wasClickedIn } from '@/ui/hooks/frameReach'
+import { focusFrame, offerFocus, openOutside, saveBytes, saveToDevice, wasClickedIn } from '@/ui/hooks/frameReach'
 
 type Reached = { frame: () => HTMLIFrameElement | null; focused: () => void; fileUrl: (name: string) => string }
 
@@ -11,6 +11,10 @@ export function surfaceReach({ frame, focused, fileUrl }: Reached) {
     focus: () => {
       const shown = frame()
       if (shown) focusFrame(shown, focused)
+    },
+    offer: () => {
+      const shown = frame()
+      if (shown) offerFocus(shown, focused)
     },
     open: async (address: string) => {
       clicked()

@@ -1,7 +1,7 @@
 import { harbourBoard } from './harbourData.ts'
 type Note = { id: number; title: string; body: string; kind: string; done: boolean }
 type Card = { id: string; column: string; title: string; meta: string }
-export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[]; draft: { text: unknown; saves: number }; long: Record<string, unknown>; answers: string[] }
+export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[]; draft: { text: unknown; saves: number }; long: Record<string, unknown>; echo: Record<string, unknown>; answers: string[] }
 export type Outcome = { data: PluginData; errors: Record<string, string>; location: string }
 
 const COLUMNS = [
@@ -38,6 +38,7 @@ export const createPluginData = (): PluginData => ({
   received: [],
   draft: { text: null, saves: 0 },
   long: {},
+  echo: { name: '', note: '', heading: '', find: '', points: '', cell: '', ready: false, text: null },
   answers: [],
 })
 
@@ -60,6 +61,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
     if (route.startsWith('/talk/')) return { view: 'Talk', data: { open: route.slice('/talk/'.length), names: ['Lea', 'Jonas', 'Mira'] } }
     if (route === '/draft') return { view: 'Draft', data: { draft: data.draft } }
     if (route.startsWith('/long/')) return { view: 'Long', data: { size: route.slice('/long/'.length), text: data.long[route] ?? longText(Number(route.slice('/long/'.length))) } }
+    if (route === '/echo') return { view: 'Echo', data: { kept: data.echo } }
     if (route === '/answer') return { view: 'Answer', data: { answers: data.answers } }
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
@@ -100,6 +102,7 @@ export function pluginAction(data: PluginData, path: string, body: Record<string
     const isKept = Buffer.byteLength(JSON.stringify(body)) <= REQUEST_BYTES
     return isKept ? { data: { ...data, long: { ...data.long, [long]: body.text } }, errors: {}, location: path } : { data, errors: { text: 'more than a request carries' }, location: path }
   }
+  if (path === '/apps/showcase/echo') return { data: { ...data, echo: { ...data.echo, ...body } }, errors: {}, location: path }
   if (path === '/apps/showcase/answer') return { data: { ...data, answers: [...data.answers, String(body.text)] }, errors: {}, location: path }
   const note = /^\/apps\/showcase\/(\d+)$/.exec(path)
   if (note) {

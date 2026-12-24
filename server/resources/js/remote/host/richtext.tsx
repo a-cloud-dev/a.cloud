@@ -47,7 +47,7 @@ function usePageLinks(session: Session, id: number, events: readonly string[]) {
 function LiveText({ session, id, props, events }: Props) {
   const { full } = useRichWording()
   const writes = events.includes('change') && !props.readOnly
-  const [value, change] = useDraft(session, id, props.value, writes)
+  const [value, change] = useDraft(session, id, props.value, writes, 'change', 'typed')
   const [added, setAdded] = useState<readonly RichTextImage[]>([])
   const [people, setPeople] = useState<readonly PersonHit[]>([])
   const search = useCreated(() => createSearch(session, id))
@@ -88,7 +88,7 @@ function LiveText({ session, id, props, events }: Props) {
 function SavedText({ session, id, props, events }: Props) {
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   const wording = useRichWording()
-  const [value, save] = useDraft(session, id, props.value, true, 'save')
+  const [value, save] = useDraft(session, id, props.value, true, 'save', 'committed')
   const search = useCreated(() => createSearch(session, id))
   const pages = usePageLinks(session, id, events)
   if (value !== null && !validateDocument(value).ok) {

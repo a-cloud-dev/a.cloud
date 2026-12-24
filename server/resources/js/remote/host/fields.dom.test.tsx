@@ -96,7 +96,37 @@ describe('the rows of a thing', () => {
     act(() => input(view.container).blur())
     expect(view.sent).toEqual([['commit', '8']])
 
+    await view.answer()
     view.update([4, 'TextField', { label: 'Points', value: '13' }, ['commit'], []])
+    expect(input(view.container).value).toBe('13')
+  })
+
+  test('an older value that arrives while the person writes again changes neither the words nor the focus', async () => {
+    const view = await draw(panel('TextField', { label: 'Points', value: '3', autoFocus: true }, ['commit']))
+    type(input(view.container), '8')
+    act(() => input(view.container).blur())
+    expect(document.activeElement).not.toBe(input(view.container))
+    await view.answer()
+    type(input(view.container), '85')
+    const field = input(view.container)
+
+    view.update([4, 'TextField', { label: 'Points', value: '8', autoFocus: true }, ['commit'], []])
+    expect(input(view.container)).toBe(field)
+    expect([field.value, document.activeElement]).toEqual(['85', field])
+
+    act(() => field.blur())
+    expect(view.sent.at(-1)).toEqual(['commit', '85'])
+    expect(input(view.container).value).toBe('85')
+  })
+
+  test('a newer value waits until the person leaves the field', async () => {
+    const view = await draw(panel('TextField', { label: 'Points', value: '3' }, ['commit']))
+    act(() => input(view.container).focus())
+    view.update([4, 'TextField', { label: 'Points', value: '13' }, ['commit'], []])
+    expect(input(view.container).value).toBe('3')
+
+    act(() => input(view.container).blur())
+    expect(view.sent).toEqual([])
     expect(input(view.container).value).toBe('13')
   })
 
