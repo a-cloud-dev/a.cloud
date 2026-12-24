@@ -31,7 +31,6 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | contacts | Collection role view < edit < manage < owner | `crates/core/src/collections/roles.rs` | iam (`collections.items.read`, `collections.items.write`, `collections.sharing.manage`) through `Access.grants` and `Target.grants`; listings and DAV still read the role |
 | contacts | Sharing: who may grant what | `crates/core/src/collections/sharing.rs` | iam for the right to manage; the hierarchy between roles (nobody grants more than they hold) stays as the ceiling |
 | contacts | Address book owner only | `crates/core/src/collections` | open |
-| mail | Mailbox access per account | `crates/mail` | actions and roles in the catalogue (`mail.mailbox.*`) |
 | plugins | Resources of a plugin: owner, shares, rules | `crates/core/src/iam/plugin/` | iam, see `docs/platform-2/access.md` |
 
 ## 2. Model
@@ -46,7 +45,6 @@ Status: **iam** goes through `Iam`. **mapped** is described in section 3 and kee
 | `system` | site | The whole cloud. Holds site-wide actions such as creating links and managing rules |
 | `collection` | contacts | One address book (`dav_collections.id`) |
 | `node` | files | One file or folder. A rule applies to the app, not to one node |
-| `mailbox` | mail | Reserved; the app resolves the grant itself and passes it with `require_held` |
 | `plugin` | plugins | A resource of a kind that a plugin declares in its manifest |
 
 A kind belongs to exactly one **ladder**: the ordered roles of its app.
@@ -63,7 +61,6 @@ built-in list is `iam::catalogue::ACTIONS`, each with a plain sentence for the d
 | site | `user`, `admin` |
 | collections | `busy`, `view`, `edit`, `manage`, `owner` |
 | files | `viewer`, `editor`, `full` (named from the permission bits; the bits themselves decide) |
-| mail | `reader`, `sender`, `owner` |
 
 A person holds a role on a resource because a grant says so; the grant tables are unchanged. Custom roles
 are not part of this step; the catalogue is code so the dashboard can explain it and a release cannot
@@ -159,7 +156,6 @@ Uses the existing append-only `audit_events` (migration 0102), same retention an
 * DAV collection listings and the collection role flags still derive from the role, not from the grants.
 * A rule cannot be scoped to a single file or folder, because a folder rule would have to cover everything
   below it.
-* Mail delegation does not exist in the mail crate.
 * Federation has no transport; its rule only decides the answer to OCS share types 6 and 9.
 * The sharing role hierarchy of collections stays as it is: it is the ceiling that stops escalation.
 * Custom roles (stored bundles) and rules on groups of resources.

@@ -13,7 +13,6 @@ pub enum Place {
     Collection = 5,
     Org = 6,
     Doc = 7,
-    Mailbox = 9,
 }
 
 pub const fn locate(place: Place, id: i64) -> i64 {

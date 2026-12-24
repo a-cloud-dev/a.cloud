@@ -50,14 +50,8 @@ fn literal_after(text: &str, marker: &str) -> Vec<String> {
 fn every_action_the_server_records_has_a_sentence_in_the_audit_page() {
     let known = listed();
     let mut recorded: BTreeSet<String> = rules().map(|rule| rule.action.to_owned()).collect();
-    recorded.extend(["mail.imap.login".to_owned(), "mail.smtp.login".to_owned()]);
     let mut files = Vec::new();
-    for directory in [
-        "crates/core/src",
-        "crates/mail/src",
-        "crates/mcp/src",
-        "server/src",
-    ] {
+    for directory in ["crates/core/src", "crates/mcp/src", "server/src"] {
         sources(&root().join(directory), &mut files);
     }
     for file in files {

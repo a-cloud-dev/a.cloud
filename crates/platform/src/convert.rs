@@ -87,13 +87,6 @@ pub(crate) fn subjects(value: &Val) -> Result<Vec<(String, String)>, Fault> {
     list(value)?.iter().map(subject).collect()
 }
 
-pub(crate) fn boolean(value: &Val) -> Result<bool, Fault> {
-    match value {
-        Val::Bool(found) => Ok(*found),
-        _ => Err(malformed()),
-    }
-}
-
 pub(crate) fn amount(value: &Val) -> Result<u32, Fault> {
     match value {
         Val::U32(found) => Ok(*found),

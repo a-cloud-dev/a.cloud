@@ -15,10 +15,8 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 | `crates/extract` | Plain text from PDF, DOCX, XLSX and PPTX for the search index: the extractor binary that runs on untrusted files in a sandboxed child process and the code that runs it. No HTTP, no database. | `sandbox` |
 | `crates/embed` | Text embeddings for the search index: the client for an `embed` service or any OpenAI-compatible endpoint, and with the feature `onnx` the `acloud-embed` service binary that runs a local ONNX model. Speaks HTTP to a configured endpoint only. No SQL. | `core` |
 | `crates/mcp` | Model Context Protocol server for agents at `/mcp` | `core` |
-| `crates/mail` | The mail protocols: receiving SMTP, submission, IMAP, delivery to other servers. Speaks to hostile input, so limits everywhere. No HTTP, no SQL. | `core` |
-| `crates/mail/fuzz` | cargo-fuzz targets for the SMTP and IMAP parsing paths, run on nightly and outside the workspace | `mail` |
 | `crates/plugins` | Signed `.acpkg` component packages, Ed25519 verification, artwork and registry index | `core`, `api` |
-| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mail`, `mcp`, `plugins`, `render`, `platform`, `runtime` |
+| `server` | The Laravel Rust app: routes, handlers, sessions, OCS | `core`, `api`, `dav`, `embed`, `extract`, `mcp`, `plugins`, `render`, `platform`, `runtime` |
 | `server/resources` | Its frontend: Inertia pages in React, built with Vite | generated types from `api` |
 | `xtask` | `cargo xtask verify`: every rule below as a check | nothing of ours |
 | `server/tests/fixtures/components` | Guest components that the component runtime tests build for `wasm32-unknown-unknown`, in a workspace of its own | nothing of ours |
@@ -28,7 +26,7 @@ Rules are enforced by `cargo xtask verify`, not by this file. If a correction is
 
 - No code comments. Make the code say it, or fix the cause.
 - SQL lives only in `crates/core`.
-- Application logic in a.cloud only shrinks: code of mail and contacts belongs in a provider or plugin, and the line numbers in `docs/app-logic.toml` only go down.
+- Application logic in a.cloud only shrinks: code of apps such as contacts belongs in a provider or plugin, and the line numbers in `docs/app-logic.toml` only go down.
 - The frontend is part of the Laravel app. Pages get their data as Inertia props, changes are Inertia visits. No separate single page app, client router or server-state cache.
 - The interface is a strict, dense professional tool: 32 px controls, 36 px rows, 14 px base text (13 secondary, 12 labels, titles at most 20/600), a 4 px grid, radii 4 (chips), 6 (controls, cards) and 8 px (menus, dialogs) instead of pills, neutral white and grey surfaces with 1 px dividers instead of tinted fills, colour only as a signal on status, type, priority, labels, avatars and app icons, one accent for actions, focus and selection, no illustrations. Every control is a shadcn/Radix primitive from `ui/` (`ui/shadcn` and the components built on it). Styling only through Tailwind classes on the theme tokens in `server/resources/css/tokens.css`: no arbitrary values (`h-[13px]`, `bg-[#hex]`, `rounded-[…]`) in features, no inline `borderRadius` (ESLint and `cargo xtask verify` check it). Material UI is being phased out: new code does not import it. Page header, padding and width come from `ui/Page`.
 - Features use the components of `server/resources/js/ui`. Menus, popovers, dialogs, buttons, fields and pickers exist there once, for every app and plugin. Something missing is added there, not built locally.

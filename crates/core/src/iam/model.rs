@@ -3,19 +3,17 @@ use crate::{Error, Result};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ladder {
     Site,
-    Mail,
     Collections,
     Files,
     Plugins,
 }
 
 impl Ladder {
-    pub const ALL: [Self; 4] = [Self::Site, Self::Mail, Self::Collections, Self::Files];
+    pub const ALL: [Self; 3] = [Self::Site, Self::Collections, Self::Files];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Site => "site",
-            Self::Mail => "mail",
             Self::Collections => "collections",
             Self::Files => "files",
             Self::Plugins => "plugins",
@@ -25,7 +23,6 @@ impl Ladder {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Site => "Site",
-            Self::Mail => "Mail",
             Self::Collections => "Contacts",
             Self::Files => "Files",
             Self::Plugins => "Plugins",
@@ -40,25 +37,17 @@ impl Ladder {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     System,
-    Mailbox,
     Collection,
     Node,
     Plugin,
 }
 
 impl Kind {
-    pub const ALL: [Self; 5] = [
-        Self::System,
-        Self::Mailbox,
-        Self::Collection,
-        Self::Node,
-        Self::Plugin,
-    ];
+    pub const ALL: [Self; 4] = [Self::System, Self::Collection, Self::Node, Self::Plugin];
 
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::System => "system",
-            Self::Mailbox => "mailbox",
             Self::Collection => "collection",
             Self::Node => "node",
             Self::Plugin => "plugin",
@@ -68,7 +57,6 @@ impl Kind {
     pub const fn ladder(self) -> Ladder {
         match self {
             Self::System => Ladder::Site,
-            Self::Mailbox => Ladder::Mail,
             Self::Collection => Ladder::Collections,
             Self::Node => Ladder::Files,
             Self::Plugin => Ladder::Plugins,

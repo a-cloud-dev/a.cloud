@@ -13,8 +13,8 @@ mod identity;
 mod indexing;
 mod live;
 mod log;
-mod mail;
 mod notices;
+mod outgoing;
 mod reservations;
 mod rights_changes;
 mod secret_admin;
@@ -56,13 +56,10 @@ pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
 pub use live::{Following, LiveChange, LiveSubject, PluginChanges, now_millis};
 pub use log::{Level, LogLine};
-pub use mail::{
-    MailAction, MailAddressee, MailAddresses, MailAttachment, MailChanges, MailDisplay, MailDraft,
-    MailHeader, MailIdentity, MailMailbox, MailMessage, MailPart, MailQuery, MailRule, MailSource,
-    MailThread, MailVacation, MailView, Marks, Selection, SendRequest, Submitted, ThreadChange,
-    ThreadPage,
-};
 pub use notices::Notice;
+pub use outgoing::{
+    MailAddressee, MailAttachment, MailDraft, MailIdentity, SendRequest, Submitted,
+};
 pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
@@ -121,7 +118,6 @@ pub struct Capabilities {
     db: PgPool,
     reservations: reservations::Reservations,
     blobs: Option<std::sync::Arc<crate::Blobs>>,
-    mail: Option<crate::mail::Mail>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
@@ -136,7 +132,6 @@ impl Capabilities {
             db,
             reservations: reservations::Reservations::default(),
             blobs: None,
-            mail: None,
             vault: None,
             files: None,
             painter: None,

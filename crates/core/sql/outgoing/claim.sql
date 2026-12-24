@@ -1,0 +1,7 @@
+UPDATE outgoing_messages SET state = 'sending', claimed_until = $2, attempts = attempts + 1
+WHERE id = (
+    SELECT o.id FROM outgoing_messages o JOIN users u ON u.id = o.user_id
+    WHERE o.state IN ('waiting', 'sending') AND o.send_at <= $1 AND o.claimed_until < $1
+        AND NOT u.is_disabled AND u.deleted_at IS NULL
+    ORDER BY o.send_at LIMIT 1 FOR UPDATE OF o SKIP LOCKED)
+RETURNING id, recipients, statuses, details, content, attempts

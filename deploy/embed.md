@@ -7,6 +7,6 @@ Off by default. Word and title search work without it.
 3. Start with `docker compose -f compose.yml -f compose.embed.yml --profile embed up -d`.
 4. As administrator open Search in the administration (or `PUT /admin/search/settings`) and switch meaning search on. Choose the local embedder, not a remote endpoint.
 
-A remote OpenAI-compatible endpoint sends the text of every indexed chunk to that service. The administrator must confirm this explicitly, the confirmation is audited, and mail stays excluded unless it is listed.
+A remote OpenAI-compatible endpoint sends the text of every indexed chunk to that service. The administrator must confirm this explicitly, the confirmation is audited, and what apps store stays excluded unless it is listed.
 
 The service speaks `POST /v1/embeddings` with `{model, input, dimensions}`, answers 384 dimensions, 429 when its queue is full, and checks `EMBED_API_KEY` as a bearer token when set.

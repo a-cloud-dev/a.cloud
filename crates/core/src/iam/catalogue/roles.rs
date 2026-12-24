@@ -20,31 +20,6 @@ pub static ROLES: &[RoleDef] = &[
         actions: &[SHARE_LINK, SHARE_FEDERATED, MANAGE],
     },
     RoleDef {
-        ladder: Ladder::Mail,
-        name: "reader",
-        level: 1,
-        summary: "Read a mailbox",
-        actions: &["mail.mailbox.read"],
-    },
-    RoleDef {
-        ladder: Ladder::Mail,
-        name: "sender",
-        level: 2,
-        summary: "Also send mail",
-        actions: &["mail.mailbox.read", "mail.mailbox.send"],
-    },
-    RoleDef {
-        ladder: Ladder::Mail,
-        name: "owner",
-        level: 3,
-        summary: "Also change the mailbox",
-        actions: &[
-            "mail.mailbox.read",
-            "mail.mailbox.send",
-            "mail.mailbox.manage",
-        ],
-    },
-    RoleDef {
         ladder: Ladder::Collections,
         name: "view",
         level: 1,

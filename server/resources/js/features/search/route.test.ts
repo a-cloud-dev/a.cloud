@@ -25,11 +25,11 @@ test('operators and date words are taken out of a query for the suggestion', () 
 })
 
 test('an empty result suggests widening the search first and plain hints always', () => {
-  const narrowed = suggestions('budget von:anna', ['mail'], null)
+  const narrowed = suggestions('budget von:anna', ['contact'], null)
   expect(narrowed.map((entry) => entry.id)).toEqual(['allTypes', 'withoutOperators', 'spelling', 'fewer', 'operators'])
   expect(narrowed[0]?.href).toContain('q=budget')
   expect(narrowed[0]?.href).not.toContain('kinds=')
-  expect(narrowed[1]?.href).toContain('kinds=mail')
+  expect(narrowed[1]?.href).toContain('kinds=contact')
   expect(suggestions('budget', [], null).map((entry) => entry.id)).toEqual(['spelling', 'fewer', 'operators'])
 })
 

@@ -78,7 +78,7 @@ export function Palette() {
         id: String(hit.id),
         label: hit.title,
         icon: hit.kind === 'file' ? <FileTypeIcon mime="" name={hit.title} isDir={false} size={16} /> : KIND_ICON[hit.kind],
-        hint: [hit.container, hit.path].filter((part) => part !== null && part !== '').join(' · '),
+        hint: hit.path,
         onSelect: go(hit.open),
       })),
     })),

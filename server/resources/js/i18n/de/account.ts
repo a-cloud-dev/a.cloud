@@ -119,7 +119,7 @@ export const deAccount = {
   'account.nav.apps': 'Verbundene Apps',
   'account.nav.agents': 'Agenten',
   'account.agents.title': 'Zugang für Agenten',
-  'account.agents.lead': 'Ein Agent kann Dateien in den ausgewählten Ordnern lesen. Er kann auch andere Apps nach Daten durchsuchen, auf die du Zugriff hast, etwa E-Mails, Kontakte, Wiki-Seiten und Aufgaben.',
+  'account.agents.lead': 'Ein Agent kann Dateien in den ausgewählten Ordnern lesen. Er kann auch andere Apps nach Daten durchsuchen, auf die du Zugriff hast, etwa Kontakte, Wiki-Seiten und Aufgaben.',
   'account.agents.name': 'Name des Agenten',
   'account.agents.nameHint': 'Steht in der Liste der Aufrufe, nimm also den Namen des Werkzeugs, das du verbindest.',
   'account.agents.folders': 'Ordner, die er nutzen darf',
@@ -233,9 +233,4 @@ export const deAccount = {
   'account.delete.confirm': 'Mein Konto löschen',
   'account.delete.wrongPassword': 'Das Passwort stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
   'account.delete.wrongName': 'Der Benutzername stimmt nicht, oder du bist der letzte Administrator, der nicht gehen darf.',
-  'account.mail.title': 'Mail-Adressen',
-  'account.mail.body': 'Adressen, von denen du senden und unter denen du Mail empfängst.',
-  'account.mail.none': 'Du hast noch keine Mail-Adresse. Bitte einen Administrator, dir eine zuzuweisen.',
-  'account.mail.primary': 'Hauptadresse',
-  'account.mail.alias': 'Alias',
 } as const

@@ -1,9 +1,3 @@
 a.cloud contains code and behaviour adapted from third-party software.
 
-crates/mail tests: test cases for the IMAP server in crates/mail/tests/imap/protocol_cases.rs were derived
-from the protocol tests of mox (https://github.com/mjl-/mox), MIT License,
-Copyright (c) 2021 Mechiel Lukkien. Only the cases (commands and expected verdicts)
-were taken, rewritten against our own test client; no mox source file is part of this
-repository. Source files and commit: see the section "Ported from mox" in docs/mail.md.
-
-crates/core: links the library mailcraft-html (https://github.com/UCSLabs/mailcraft), commit b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761, licensed under MIT OR Apache-2.0, Copyright MailCraft contributors. It turns HTML mail into display blocks and into safe quotes and is used unchanged as a git dependency.
+crates/core: links the library mailcraft-html (https://github.com/UCSLabs/mailcraft), commit b0ad4dc3dfa6f39e36bd27585b1b5822d6c6f761, licensed under MIT OR Apache-2.0, Copyright MailCraft contributors. It writes the text version of an outgoing message and is used unchanged as a git dependency.

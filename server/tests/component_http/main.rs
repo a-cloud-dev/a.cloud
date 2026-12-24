@@ -17,7 +17,6 @@ mod live_guards;
 mod load;
 mod pages;
 mod platform;
-mod plugin_mail;
 mod rules;
 mod sdk;
 mod served;

@@ -119,7 +119,7 @@ export const enAccount = {
   'account.nav.apps': 'Connected apps',
   'account.nav.agents': 'Agents',
   'account.agents.title': 'Agent access',
-  'account.agents.lead': 'An agent can read files in the folders you select. It can also search other apps for data you can access, including mail, contacts, wiki pages and issues.',
+  'account.agents.lead': 'An agent can read files in the folders you select. It can also search other apps for data you can access, including contacts, wiki pages and issues.',
   'account.agents.name': 'Agent name',
   'account.agents.nameHint': 'Shown in the list of calls, so use the name of the tool you connect.',
   'account.agents.folders': 'Folders it may use',
@@ -233,9 +233,4 @@ export const enAccount = {
   'account.delete.confirm': 'Delete my account',
   'account.delete.wrongPassword': 'The password is not correct, or this is the last administrator, who cannot leave.',
   'account.delete.wrongName': 'The username does not match, or this is the last administrator, who cannot leave.',
-  'account.mail.title': 'Mail addresses',
-  'account.mail.body': 'Addresses you can send from and receive mail at.',
-  'account.mail.none': 'You have no mail address yet. Ask an administrator to assign one in Admin → Mail → Addresses.',
-  'account.mail.primary': 'Primary',
-  'account.mail.alias': 'Alias',
 } as const

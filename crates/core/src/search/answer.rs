@@ -91,7 +91,6 @@ impl Search {
 
     pub(super) async fn hits_for(
         &self,
-        user: i64,
         verified: &[Fused],
         query: &str,
         with_snippets: bool,
@@ -119,7 +118,7 @@ impl Search {
             }
         };
         let (rows, mut targets, snippets) =
-            tokio::try_join!(rows_fut, self.targets(user, verified), snippets_fut)?;
+            tokio::try_join!(rows_fut, self.targets(verified), snippets_fut)?;
         let rows: HashMap<i64, DocRow> = rows.into_iter().map(|row| (row.id, row)).collect();
         Ok(verified
             .iter()

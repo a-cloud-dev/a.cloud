@@ -1,4 +1,4 @@
-import { Suspense, useSyncExternalStore, type ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -44,7 +44,6 @@ import { RemoteSurface } from './surface.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteFileActions } from './fileActions.tsx'
-import { RemoteMailBody } from './lazyParts.ts'
 import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -67,6 +66,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
   const children = node.children.map((child) => (typeof child === 'string' ? child : <RemoteNode key={child} session={session} id={child} />))
 
   switch (node.type) {
+    case 'CallRoom':
+    case 'MailBody':
+      return null
     case 'FileActions':
       return <RemoteFileActions session={session} props={node.props} />
     case 'Page':
@@ -269,14 +271,6 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {children}
         </RemoteDrawing>
       )
-    case 'MailBody':
-      return (
-        <Suspense fallback={<div className="h-40 w-full" />}>
-          <RemoteMailBody plugin={session.plugin.id} message={node.props.message} />
-        </Suspense>
-      )
-    case 'CallRoom':
-      return null
     case 'PeopleField':
       return <RemotePeopleField session={session} id={id} props={node.props} events={node.events} />
     case 'NameField':

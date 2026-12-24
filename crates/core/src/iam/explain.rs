@@ -171,9 +171,6 @@ impl Iam {
             Kind::Plugin => return self.plugin_label(resource.id).await,
             Kind::Collection => "SELECT display_name FROM dav_collections WHERE id = $1",
             Kind::Node => "SELECT name FROM nodes WHERE id = $1",
-            Kind::Mailbox => {
-                return Ok(format!("{} {}", resource.kind.as_str(), resource.id));
-            }
         };
         let label: Option<String> = sqlx::query_scalar(sql)
             .bind(resource.id)

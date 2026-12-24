@@ -243,7 +243,7 @@ control = "Public share page, Unlock form"
 [[feature]]
 id = "admin.dashboard"
 area = "admin"
-title = "See system statistics: people, groups, storage, sessions, mail domains, providers and the audit events of the last day, with shortcuts to every administration page"
+title = "See system statistics: people, groups, storage, sessions, providers and the audit events of the last day, with shortcuts to every administration page"
 status = "done"
 endpoints = ["GET /admin", "GET /admin/permissions"]
 tests = ["server/tests/accounts.rs::administration_needs_an_administrator"]
@@ -719,303 +719,6 @@ route = "/apps/{plugin}"
 control = "Rich text on the pages of an installed app, and the component gallery"
 
 [[feature]]
-id = "mail.smtp.framing"
-area = "mail"
-title = "SMTP receives data only up to exactly CRLF.CRLF, refuses bare line feeds and carriage returns after reading to the real end, removes dot stuffing once, and answers pipelined commands in order"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::sm_10_to_14_smuggling_variants_are_refused_once_and_run_no_command", "crates/mail/tests/smtp/smtp_framing.rs::sm_15_smuggling_variants_split_at_every_offset_are_refused_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_15_the_real_terminator_split_at_every_offset_is_accepted_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_16_a_leading_space_before_the_dot_is_data_and_a_carriage_return_run_is_refused", "crates/mail/tests/smtp/smtp_framing.rs::sm_17_dot_stuffing_is_removed_exactly_once", "crates/mail/tests/smtp/smtp_framing.rs::sm_18_pipelined_commands_are_answered_in_order_in_one_write"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.chunking"
-area = "mail"
-title = "BDAT chunks are joined, limited by the running sum, checked for bare line feeds across chunks and cut at the data timeout"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::sm_40_a_bdat_chunk_over_the_size_limit_is_refused_without_reading_it", "crates/mail/tests/smtp/smtp_framing.rs::sm_41_chunks_adding_up_past_the_limit_are_refused_and_dropped", "crates/mail/tests/smtp/smtp_framing.rs::sm_42_bdat_state_errors_and_a_command_between_chunks_reset_the_transaction", "crates/mail/tests/smtp/smtp_framing.rs::sm_43_a_bdat_chunk_with_the_data_terminator_is_data_and_chunks_join", "crates/mail/tests/smtp/smtp_framing.rs::sm_43_a_bare_line_feed_inside_bdat_is_refused", "crates/mail/tests/smtp/smtp_framing.rs::sm_44_a_bdat_size_of_twenty_digits_is_a_syntax_error", "crates/mail/tests/smtp/smtp_framing.rs::sm_45_a_client_that_stalls_inside_a_bdat_chunk_is_disconnected"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.durability"
-area = "mail"
-title = "An accepted message is stored in the database before the 250 reaches the sender"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_framing.rs::delivery_is_durable_before_the_250_reaches_the_client"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.relay"
-area = "mail"
-title = "Port 25 never relays, submission only for the signed-in owner of the sender address, and routing tricks, case and trailing dots are handled by one normalisation"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::sm_50_the_relay_matrix_gives_the_exact_reply_and_queues_nothing", "crates/mail/tests/smtp/smtp_relay.rs::sm_50_authentication_is_not_offered_or_accepted_on_port_25", "crates/mail/tests/smtp/smtp_relay.rs::sm_51_routing_tricks_never_relay", "crates/mail/tests/smtp/smtp_relay.rs::sm_52_and_sm_09d_case_and_trailing_dot_match_once_and_local_parts_keep_working"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.enumeration"
-area = "mail"
-title = "VRFY and EXPN are off, a disabled account answers like a missing one, and failed recipients are counted per session and end it"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::sm_55_vrfy_and_expn_are_refused_for_everybody", "crates/mail/tests/smtp/smtp_relay.rs::sm_57_a_disabled_account_answers_like_a_missing_one", "crates/mail/tests/smtp/smtp_relay.rs::sm_06_and_sm_56_failed_recipients_are_counted_per_session_and_end_it"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.tls"
-area = "mail"
-title = "STARTTLS and implicit TLS: no plaintext injection, no state across the handshake, no credentials before TLS, a missing certificate never opens a plaintext listener, shutdown ends sessions with 421"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_tls.rs::sm_20_bytes_sent_together_with_starttls_are_never_interpreted", "crates/mail/tests/smtp/smtp_tls.rs::sm_20_plaintext_after_the_220_breaks_the_handshake_instead_of_running", "crates/mail/tests/smtp/smtp_tls.rs::sm_21_submission_refuses_everything_before_starttls_and_checks_no_credentials", "crates/mail/tests/smtp/smtp_tls.rs::sm_22_and_sm_23_starttls_twice_is_refused_and_ehlo_after_the_handshake_offers_auth", "crates/mail/tests/smtp/smtp_tls.rs::sm_04_session_state_does_not_survive_the_handshake", "crates/mail/tests/smtp/smtp_tls.rs::sm_24_a_client_that_never_finishes_the_handshake_is_dropped", "crates/mail/tests/smtp/smtp_tls.rs::sm_26_a_missing_certificate_never_produces_a_plaintext_listener", "crates/mail/tests/smtp/smtp_tls.rs::shutdown_tells_idle_sessions_goodbye_and_closes_the_listeners", "crates/mail/tests/smtp/smtp_tls.rs::sm_25_a_tls_1_0_or_1_1_hello_is_refused_with_an_alert_and_no_server_hello"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.authentication"
-area = "mail"
-title = "SMTP AUTH PLAIN and LOGIN accept app tokens only, never the account password, fail slowly and audited, end at three failures, and stop at the next command when the token is revoked"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_auth.rs::au_10_only_app_tokens_work_and_the_account_password_never_does", "crates/mail/tests/smtp/smtp_auth.rs::sm_09_the_three_login_dialogues_outlook_uses_all_work", "crates/mail/tests/smtp/smtp_auth.rs::au_12_malformed_sasl_input_is_refused_without_a_login", "crates/mail/tests/smtp/smtp_auth.rs::au_13_three_failures_end_the_session_and_each_waits_without_blocking_others", "crates/mail/tests/smtp/smtp_auth.rs::au_03_a_revoked_app_token_ends_the_session_at_the_next_command", "crates/mail/tests/smtp/smtp_auth.rs::au_05_failures_from_one_address_do_not_lock_the_account_for_another", "crates/mail/tests/smtp/smtp_auth.rs::au_31_no_secret_reaches_the_audit_trail_and_logins_are_audited"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.sender-identity"
-area = "mail"
-title = "Submission accepts only envelope and header From and Sender addresses owned by the account, completes Date and Message-ID, drops client trace headers and Bcc, and limits messages per hour"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_auth.rs::sb_10_the_envelope_sender_must_belong_to_the_account", "crates/mail/tests/smtp/smtp_auth.rs::sb_14_a_burst_of_messages_is_cut_by_the_hourly_limit", "crates/mail/tests/smtp/smtp_submission.rs::sb_11_every_from_and_sender_address_must_be_owned", "crates/mail/tests/smtp/smtp_submission.rs::sb_12_and_sb_13_headers_are_completed_client_trace_headers_dropped_and_bcc_removed", "crates/mail/tests/smtp/smtp_submission.rs::sb_10_an_unauthenticated_session_never_reaches_the_queue"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.inbound-authentication"
-area = "mail"
-title = "Received mail is checked with SPF, DKIM, DMARC and ARC, forged trace headers are removed, DMARC reject and quarantine are honoured, unclear From headers are refused, and a signature over only a prefix of the body does not count"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_data.rs::sm_54_forged_authentication_headers_are_removed_and_ours_are_written_last", "crates/mail/tests/smtp/smtp_data.rs::sm_53_forged_mail_from_our_own_domain_gets_our_dmarc_policy", "crates/mail/tests/smtp/smtp_data.rs::dm_03_quarantine_policy_delivers_to_junk", "crates/mail/tests/smtp/smtp_data.rs::dm_01_an_aligned_spf_pass_is_delivered_and_recorded", "crates/mail/tests/smtp/smtp_data.rs::dm_02_and_sm_05_from_headers_without_one_clear_author_domain_are_rejected", "crates/mail/tests/smtp/smtp_data.rs::pa_01_a_malformed_from_never_produces_dmarc_pass_for_a_foreign_domain", "crates/mail/tests/smtp/smtp_data.rs::dk_03_a_signature_that_covers_only_a_prefix_of_the_body_does_not_count"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.smtp.limits"
-area = "mail"
-title = "Message size, recipients, messages per session, line length, hops and mailbox quota are limited inside the session without accept-then-bounce"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_data.rs::sm_01_limits_cut_recipients_size_line_length_and_messages", "crates/mail/tests/smtp/smtp_data.rs::sm_01_commands_before_ehlo_are_refused_and_the_greeting_phase_times_out", "crates/mail/tests/smtp/smtp_data.rs::qu_11_a_mail_loop_with_too_many_received_headers_is_refused", "crates/mail/tests/smtp/smtp_data.rs::qu_10_a_full_mailbox_is_refused_inside_the_session_and_nothing_is_queued"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.submission.delivery"
-area = "mail"
-title = "Submitted mail goes straight to local recipients and into the outbound queue for remote ones, signed with the domain key, with a notice to the sender when a local mailbox is full"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_submission.rs::local_recipients_are_delivered_directly_and_remote_ones_are_queued_once", "crates/mail/tests/smtp/smtp_submission.rs::dk_07_remote_mail_is_signed_with_the_domain_key_and_verifies", "crates/mail/tests/smtp/smtp_submission.rs::dk_07_a_broken_key_sends_the_mail_unsigned_and_writes_an_audit_event", "crates/mail/tests/smtp/smtp_submission.rs::a_full_local_mailbox_is_reported_to_the_sender_instead_of_being_lost"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.outbound.worker"
-area = "mail"
-title = "The outbound worker delivers queued mail to the mail exchangers with opportunistic TLS, never to private addresses, sends CRLF only, defers temporary failures, and returns a headers-only notice for permanent ones, never to the null sender"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_outbound.rs::submitted_mail_for_another_server_is_delivered_with_opportunistic_tls", "crates/mail/tests/smtp/smtp_outbound.rs::qu_02_addresses_in_private_ranges_are_never_connected_to", "crates/mail/tests/smtp/smtp_outbound.rs::qu_05_a_permanent_failure_returns_a_notice_with_headers_only_to_the_sender", "crates/mail/tests/smtp/smtp_outbound.rs::qu_10_a_message_with_the_null_sender_never_produces_a_notice", "crates/mail/tests/smtp/smtp_outbound.rs::sm_19_stored_bare_line_feeds_are_sent_as_crlf_only", "crates/mail/tests/smtp/smtp_outbound.rs::a_temporary_failure_defers_the_recipient_and_keeps_the_message_queued", "crates/mail/tests/smtp/smtp_outbound.rs::no_more_connections_than_allowed_are_open_to_one_domain_at_a_time", "crates/mail/tests/smtp/smtp_outbound.rs::queued_mail_from_inside_core_is_signed_with_the_domain_key_when_it_leaves"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.serve.command"
-area = "mail"
-title = "The mail:serve command runs the mail server as its own process with health check and clean shutdown, and refuses to start without a usable certificate"
-status = "done"
-endpoints = []
-tests = ["server/tests/mail_serve.rs::sm_26_the_mail_command_exits_with_an_error_instead_of_serving_without_a_certificate", "server/tests/mail_serve.rs::the_mail_command_serves_smtp_answers_its_health_check_and_stops_cleanly_on_sigterm", "crates/mail/tests/smtp/smtp_tls.rs::sm_26_a_missing_certificate_never_produces_a_plaintext_listener"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.smtp.fuzz"
-area = "mail"
-title = "The SMTP command, data framing, BDAT and SASL parsing paths are fuzzed, and the corpus is replayed as a regression test on every run"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_fuzz.rs::the_command_corpus_never_panics_and_bare_line_endings_are_never_clean", "crates/mail/tests/smtp/smtp_fuzz.rs::the_data_corpus_ends_exactly_at_the_first_crlf_dot_crlf_for_every_chunking", "crates/mail/tests/smtp/smtp_fuzz.rs::the_bdat_and_sasl_corpora_never_panic"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.setup.domains"
-area = "mail"
-title = "Administrators add, switch and remove mail domains, generate a DKIM key kept sealed, get the DNS records to publish and check what is published on the Mail page of the administration"
-status = "done"
-endpoints = ["GET /admin/mail", "POST /admin/mail/domains", "PUT /admin/mail/domains/{id}", "DELETE /admin/mail/domains/{id}", "POST /admin/mail/domains/{id}/dkim", "DELETE /admin/mail/domains/{id}/dkim", "GET /admin/mail/domains/{id}/records", "GET /admin/mail/domains/{id}/check"]
-tests = ["server/tests/mail_domains.rs::only_administrators_reach_the_mail_domain_routes", "server/tests/mail_domains.rs::a_new_domain_is_lowercased_enabled_and_has_no_key", "server/tests/mail_domains.rs::duplicate_and_malformed_domain_names_are_refused_as_field_errors", "server/tests/mail_domains.rs::a_domain_is_switched_off_listed_and_removed", "server/resources/js/features/admin/mail/MailView.test.tsx::the mail page lists domains, adds one, shows the records with copy buttons and runs the check", "server/tests/mail_domains.rs::a_generated_dkim_key_adds_its_record_and_the_same_records_come_back_later", "server/tests/mail_domains.rs::the_private_key_is_stored_sealed_and_can_be_removed", "crates/mail/tests/smtp/smtp_setup.rs::the_records_to_publish_name_the_server_the_key_and_the_policy", "crates/mail/tests/smtp/smtp_setup.rs::a_generated_key_signs_mail_that_its_published_record_verifies", "crates/mail/tests/smtp/smtp_setup.rs::the_live_check_reports_what_is_published_and_what_is_missing", "crates/mail/tests/smtp/smtp_setup.rs::the_public_key_can_be_derived_again_from_the_stored_private_key"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.smtp.addressing"
-area = "mail"
-title = "Mail for an alias, a plus-tag address or the catch-all reaches the owner, an exact address beats the catch-all, and a switched-off domain is refused"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_relay.rs::aliases_catch_all_and_sub_addresses_decide_who_receives_mail"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.limits.persistent"
-area = "mail"
-title = "Hourly sending limits per account for messages and recipients are kept in the database, so they hold across restarts, and apply to submission and to sending from the web"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::sending_counts_survive_a_restart_and_start_over_after_the_window", "crates/mail/tests/smtp/smtp_auth.rs::sb_14_a_burst_of_messages_is_cut_by_the_hourly_limit"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.queue.statistics"
-area = "mail"
-title = "The outbound queue reports how many messages are open, deferred, due and failed without a notice, and the age of the oldest, for the administration health page"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::queue_statistics_count_open_deferred_due_and_unreported_failures", "crates/core/tests/mail/mail_rates.rs::a_released_failure_notice_is_claimed_again"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.setup.dkim-rotation"
-area = "mail"
-title = "A new DKIM key replaces the old one for signing while the old public key stays published for seven days, shown and checked as a retired record, then is dropped"
-status = "done"
-endpoints = []
-tests = ["server/tests/mail_domains.rs::a_second_key_retires_the_first_which_stays_published_during_the_overlap", "crates/mail/tests/smtp/smtp_setup.rs::a_retired_key_stays_published_and_checked_beside_the_new_one", "crates/core/tests/mail/mail_rates.rs::a_retired_dkim_key_is_listed_until_its_overlap_ends"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.mta-sts"
-area = "mail"
-title = "Outbound delivery follows the MTA-STS policy of a domain: an enforcing policy limits delivery to its listed exchangers over validated TLS and defers instead of downgrading, the policy is cached and survives a vanished DNS record, testing mode only observes"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_sts.rs::a_policy_text_is_parsed_strictly_and_mx_patterns_match_one_label", "crates/mail/tests/smtp/smtp_sts.rs::an_enforcing_policy_delivers_over_validated_tls", "crates/mail/tests/smtp/smtp_sts.rs::an_exchanger_the_policy_does_not_list_is_never_connected_to", "crates/mail/tests/smtp/smtp_sts.rs::an_untrusted_certificate_under_an_enforcing_policy_defers_instead_of_downgrading", "crates/mail/tests/smtp/smtp_sts.rs::testing_mode_delivers_even_when_the_certificate_cannot_be_validated", "crates/mail/tests/smtp/smtp_sts.rs::a_cached_policy_keeps_enforcing_when_the_dns_record_and_the_policy_host_vanish", "crates/mail/tests/smtp/smtp_sts.rs::a_redirect_or_an_oversized_policy_is_ignored", "crates/core/tests/mail/mail_rates.rs::an_mta_sts_policy_is_stored_replaced_and_expires"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.destination-backoff"
-area = "mail"
-title = "A destination that fails to answer three times in a row is left alone for five minutes, doubling up to six hours, until a delivery to it succeeds"
-status = "done"
-endpoints = []
-tests = ["crates/core/tests/mail/mail_rates.rs::a_destination_backs_off_after_repeated_failures_and_recovers_on_success", "crates/mail/tests/smtp/smtp_outbound.rs::a_destination_that_keeps_refusing_connections_is_left_alone_until_it_answers", "crates/mail/tests/smtp/smtp_outbound.rs::a_delivery_clears_the_failures_counted_against_a_destination"]
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.outbound.dane"
-area = "mail"
-title = "Outbound delivery enforces DANE where a domain publishes TLSA records (needs a DNSSEC-validating resolver)"
-status = "planned"
-endpoints = []
-tests = []
-[feature.ui]
-route = "/admin"
-control = "Mail domains and DNS records"
-
-[[feature]]
-id = "mail.imap.access"
-area = "mail"
-title = "IMAP4rev2 on 993 with implicit TLS and 143 with STARTTLS; sign-in only with an app password, never the account password; revoking the token or disabling the user ends open sessions"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/session.rs::au_10_the_account_password_never_works_but_an_app_token_does", "crates/mail/tests/imap/session.rs::im_21_login_is_refused_before_tls_and_login_is_disabled", "crates/mail/tests/imap/session.rs::starttls_upgrades_and_the_capabilities_change", "crates/mail/tests/imap/session.rs::im_20_commands_pipelined_behind_starttls_never_run", "crates/mail/tests/imap/session_revocation.rs::au_03_deleting_the_app_token_ends_an_open_session_at_its_next_command", "crates/mail/tests/imap/session_revocation.rs::au_03_disabling_the_user_ends_the_session", "crates/mail/tests/imap/session.rs::au_33_logins_are_audited_with_the_outcome", "server/tests/mail_serve.rs::the_mail_command_also_serves_imap_with_starttls_and_implicit_tls"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.sync"
-area = "mail"
-title = "Mail clients stay in sync: IDLE pushes arrivals, flag changes and expunges; CONDSTORE and QRESYNC resync after a reconnect; UIDs never repeat"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/sync.rs::idle_pushes_arrivals_flag_changes_and_expunges_and_ends_with_done", "crates/mail/tests/imap/sync_state.rs::qresync_resync_reports_vanished_and_changed_messages_after_a_reconnect", "crates/mail/tests/imap/sync_state.rs::condstore_select_and_status_expose_highestmodseq_and_fetch_modseq", "crates/mail/tests/imap/sync_state.rs::im_54_uidvalidity_is_stable_across_sessions_and_uids_never_repeat", "crates/mail/tests/imap/sync.rs::flag_changes_and_expunges_by_another_session_reach_this_one_with_consistent_numbers"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.messages"
-area = "mail"
-title = "Fetch, search, copy, move, append and expunge messages with exact stored bytes, envelopes and body structure"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/messages.rs::fetch_returns_flags_uid_size_internaldate_and_the_exact_stored_bytes", "crates/mail/tests/imap/messages.rs::bodystructure_lists_parts_nested_messages_and_attachment_details", "crates/mail/tests/imap/messages.rs::im_55_append_converts_bare_lf_flags_and_internal_date_are_kept", "crates/mail/tests/imap/sync_transfer.rs::move_sends_copyuid_then_expunge_and_renumbers_the_view", "crates/mail/tests/imap/sync_transfer.rs::expunge_and_uid_expunge_and_close_remove_only_deleted_messages"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.folders"
-area = "mail"
-title = "Create, rename, delete and subscribe folders with special-use names and Unicode names in modified UTF-7"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/mailboxes.rs::create_list_rename_delete_roundtrip_with_special_use_and_children", "crates/mail/tests/imap/mailboxes.rs::im_17_mailbox_names_with_unicode_roundtrip_through_modified_utf7", "crates/mail/tests/imap/mailboxes.rs::im_41_hostile_names_are_data_never_paths", "crates/mail/tests/imap/mailboxes.rs::lsub_subscribe_status_namespace_and_list_status"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
-id = "mail.imap.limits"
-area = "mail"
-title = "IMAP holds against hostile clients: request, literal and nesting limits, connection caps per address and account, timeouts and a shared literal memory budget"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/imap/strict.rs::im_01_floods_do_not_grow_the_process_memory", "crates/mail/tests/imap/limits.rs::im_30_literal_rules_before_and_after_login", "crates/mail/tests/imap/limits.rs::im_14_im_33_search_nesting_is_capped_at_32_levels_without_crashing", "crates/mail/tests/imap/limits.rs::im_32_literal_memory_is_budgeted_across_connections", "crates/mail/tests/imap/session_limits.rs::im_59_connections_per_address_and_per_account_are_capped", "crates/mail/tests/imap/limits.rs::im_60_server_text_never_carries_client_bytes_that_forge_responses"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the mail client"
-
-[[feature]]
 id = "search.index"
 area = "search"
 title = "A transactional outbox written in the same transaction as every file, event and contact change keeps one permission-aware search index current: coalesced jobs, workers that claim with SKIP LOCKED, retries with backoff, dead letters, and recovery of claims of killed workers"
@@ -1084,10 +787,10 @@ control = "Command palette and the full search page"
 [[feature]]
 id = "search.embeddings"
 area = "search"
-title = "Meaning search is optional and off by default: an embedder behind a trait, external endpoints only after an explicit, audited administrator confirmation, mail excluded, vectors cached by content hash and model, halfvec and HNSW only when pgvector 0.8 or later exists"
+title = "Meaning search is optional and off by default: an embedder behind a trait, external endpoints only after an explicit, audited administrator confirmation, what apps store excluded, vectors cached by content hash and model, halfvec and HNSW only when pgvector 0.8 or later exists"
 status = "done"
 endpoints = ["GET /search/full", "GET /admin/search", "PUT /admin/search/settings"]
-tests = ["server/tests/search.rs::only_administrators_read_and_change_the_embedding_settings_and_remote_needs_confirmation", "crates/core/tests/search/vectors.rs::meaning_search_finds_what_words_do_not_and_respects_permissions", "crates/core/tests/search/vectors.rs::embeddings_are_cached_by_content_and_model_and_switched_off_means_no_semantic", "crates/core/tests/search/vectors.rs::a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks", "crates/embed/tests/client.rs::texts_go_to_the_local_url_with_the_key_and_come_back_in_order", "crates/embed/tests/client.rs::the_admin_endpoint_is_used_only_when_remote_is_on", "crates/embed/tests/client.rs::wrong_dimensions_and_unreachable_endpoints_are_refused", "crates/core/tests/search/embeddings.rs::embeddings_are_off_by_default_and_mail_is_excluded", "crates/core/tests/search/embeddings.rs::a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited", "crates/core/tests/search/embeddings.rs::a_local_embedder_needs_no_confirmation", "server/resources/js/features/admin/search/SearchView.test.tsx::the search page keeps remote endpoints behind an explicit confirmation"]
+tests = ["server/tests/search.rs::only_administrators_read_and_change_the_embedding_settings_and_remote_needs_confirmation", "crates/core/tests/search/vectors.rs::meaning_search_finds_what_words_do_not_and_respects_permissions", "crates/core/tests/search/vectors.rs::embeddings_are_cached_by_content_and_model_and_switched_off_means_no_semantic", "crates/core/tests/search/vectors.rs::a_stale_vector_row_of_a_moved_or_deleted_document_never_leaks", "crates/embed/tests/client.rs::texts_go_to_the_local_url_with_the_key_and_come_back_in_order", "crates/embed/tests/client.rs::the_admin_endpoint_is_used_only_when_remote_is_on", "crates/embed/tests/client.rs::wrong_dimensions_and_unreachable_endpoints_are_refused", "crates/core/tests/search/embeddings.rs::embeddings_are_off_by_default_and_what_apps_store_is_excluded", "crates/core/tests/search/embeddings.rs::a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited", "crates/core/tests/search/embeddings.rs::a_local_embedder_needs_no_confirmation", "server/resources/js/features/admin/search/SearchView.test.tsx::the search page keeps remote endpoints behind an explicit confirmation"]
 [feature.ui]
 route = "/admin/search"
 control = "Meaning search switch, endpoint confirmation and index backlog"
@@ -1204,17 +907,6 @@ route = "/home"
 control = "Bell in the header"
 
 [[feature]]
-id = "search.mail"
-area = "search"
-title = "Mail is searchable by its owner only: mail outside Drafts, Spam and Trash, without quotes and signatures"
-status = "done"
-endpoints = ["GET /search/full"]
-tests = ["crates/core/tests/search/mail.rs::mail_is_found_by_its_owner_only_and_drafts_trash_and_quotes_are_not_indexed", "crates/core/tests/search/mail.rs::a_deleted_mail_is_hidden_at_once_and_unindexed_later"]
-[feature.ui]
-route = "/home"
-control = "Command palette and the full search page"
-
-[[feature]]
 id = "search.full-page"
 area = "search"
 title = "Full search page with type facets, snippets with marks and paging, reached from the palette"
@@ -1237,17 +929,6 @@ route = "/files"
 control = "New button in the header lists folder and upload entries first"
 
 [[feature]]
-id = "mail.admin.addresses"
-area = "mail"
-title = "Administrators assign mail addresses and aliases to people, and each person sees their own addresses in the account settings"
-status = "done"
-endpoints = ["GET /admin/mail/addresses", "POST /admin/mail/addresses", "DELETE /admin/mail/addresses/{id}", "GET /account"]
-tests = ["server/tests/mail_addresses.rs::only_administrators_manage_addresses", "server/tests/mail_addresses.rs::each_person_sees_only_their_own_addresses_in_the_account_profile"]
-[feature.ui]
-route = "/admin/mail"
-control = "Addresses table with the add dialog, the person's menu entry in Users and the Mail addresses card in the account profile"
-
-[[feature]]
 id = "search.open-file-hit"
 area = "search"
 title = "A file hit opens its parent folder with the file selected and scrolled into view; the folder page starts at the entry when it is not on the first page"
@@ -1261,7 +942,7 @@ control = "File list, selected row"
 [[feature]]
 id = "search.rerank"
 area = "search"
-title = "An optional cross-encoder reranks the top 30 verified hits of the full search; off by default, switched on by the administrator, never adds a hit and skips mail for remote endpoints unless allowed"
+title = "An optional cross-encoder reranks the top 30 verified hits of the full search; off by default, switched on by the administrator, never adds a hit and skips what apps store for remote endpoints unless allowed"
 status = "done"
 endpoints = ["GET /search/full"]
 tests = ["crates/core/tests/search/rerank.rs::the_reranker_reorders_the_top_hits_only_when_the_administrator_switched_it_on", "crates/core/tests/search/rerank.rs::reranking_never_adds_or_reveals_anything_and_instant_mode_skips_it", "crates/embed/tests/client.rs::scores_come_back_aligned_with_the_documents"]
@@ -1272,10 +953,10 @@ control = "Administration, Search, to be built"
 [[feature]]
 id = "search.hit-targets"
 area = "search"
-title = "Hits of files and mail carry an open target that is read only after the owning domain verified the hit: the file in its folder, the issue by project key, the mail thread in a mailbox of the person"
+title = "Hits of files carry an open target that is read only after the owning domain verified the hit: the file in its folder"
 status = "done"
 endpoints = ["GET /search/instant"]
-tests = ["crates/core/tests/search/targets.rs::mail_hits_open_the_thread_in_a_mailbox_of_the_owner", "server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing"]
+tests = ["server/tests/search.rs::instant_search_is_titles_only_and_strangers_and_guests_get_nothing"]
 [feature.ui]
 route = "/home"
 control = "Search results, to be built"
@@ -1283,7 +964,7 @@ control = "Search results, to be built"
 [[feature]]
 id = "search.freshness"
 area = "search"
-title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files, pages, issues, events, contacts and mail in small steps"
+title = "A renamed, moved, unshared, trashed or deleted item disappears from the results within one outbox cycle, and a backfill command queues all existing files and contacts in small steps"
 status = "done"
 endpoints = ["GET /search/full", "POST /admin/search/backfill"]
 tests = ["crates/core/tests/search/freshness.rs::renamed_moved_unshared_and_deleted_items_leave_the_old_results_within_one_cycle", "crates/core/tests/search/freshness.rs::the_backfill_queues_existing_data_once_and_the_worker_indexes_it", "crates/core/tests/search/freshness.rs::the_backfill_walks_its_sources_in_small_steps", "crates/core/tests/search/freshness.rs::the_backfill_runs_in_the_worker_reports_progress_and_can_start_only_once", "server/tests/search.rs::only_administrators_start_the_backfill_and_it_reports_running", "server/resources/js/features/admin/search/SearchView.test.tsx::the backfill card shows progress while it runs and starts it with one post"]
@@ -1348,10 +1029,10 @@ control = "Admin AI & MCP settings page"
 [[feature]]
 id = "shell.notification-preferences"
 area = "shell"
-title = "Choose per app whether it may notify you; new mail, file shares and project notices reach the bell"
+title = "Choose per app whether it may notify you; file shares and project notices reach the bell"
 status = "done"
 endpoints = ["GET /account/notifications", "PUT /account/notifications"]
-tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person", "crates/core/tests/mail/mail_delivery.rs::a_message_in_the_inbox_notifies_only_its_recipient"]
+tests = ["crates/core/tests/it/notifications.rs::a_muted_app_pushes_nothing_to_that_person_only", "server/tests/home.rs::notification_preferences_are_listed_and_saved_for_the_signed_in_person"]
 [feature.ui]
 route = "/account/notifications"
 control = "Notifications in the account menu"
@@ -1436,7 +1117,7 @@ control = "Delete account"
 [[feature]]
 id = "admin.health"
 area = "admin"
-title = "A system health page that probes the database, file storage, thumbnail and text programs, search queue and mail queue with plain explanations and a fix for each problem"
+title = "A system health page that probes the database, file storage, thumbnail and text programs, search queue and outgoing messages with plain explanations and a fix for each problem"
 status = "done"
 endpoints = ["GET /admin/health"]
 tests = ["server/tests/admin_health.rs::only_administrators_see_the_health_page", "server/tests/admin_health.rs::the_checks_name_each_part_and_the_database_passes", "server/src/support/health.rs::a_missing_binary_is_an_error_naming_the_path", "server/resources/js/features/admin/health/HealthView.test.tsx::shows each check with its explanation and a fix for what needs attention"]
@@ -1480,24 +1161,13 @@ control = "Password policy, sessions and app token cards"
 [[feature]]
 id = "search.results-page"
 area = "search"
-title = "The search results page lists hits in dense rows with the title, place and date on one line and the snippet below, moves with j, k and the arrow keys, opens with Enter, and an empty result offers suggestions: search in every type, search without the filters, spelling, fewer words, operators; mail hits name their mailbox"
+title = "The search results page lists hits in dense rows with the title, place and date on one line and the snippet below, moves with j, k and the arrow keys, opens with Enter, and an empty result offers suggestions: search in every type, search without the filters, spelling, fewer words, operators"
 status = "done"
 endpoints = ["GET /search/results"]
-tests = ["server/resources/js/features/search/route.test.ts::operators and date words are taken out of a query for the suggestion", "server/resources/js/features/search/route.test.ts::an empty result suggests widening the search first and plain hints always", "crates/core/tests/search/targets.rs::mail_hits_open_the_thread_in_a_mailbox_of_the_owner"]
+tests = ["server/resources/js/features/search/route.test.ts::operators and date words are taken out of a query for the suggestion", "server/resources/js/features/search/route.test.ts::an empty result suggests widening the search first and plain hints always"]
 [feature.ui]
 route = "/search/results"
 control = "Result list and empty state"
-
-[[feature]]
-id = "mail.vacation.signing"
-area = "mail"
-title = "Unsigned mail that leaves the queue, such as vacation replies, is DKIM signed when its domain has a key"
-status = "done"
-endpoints = []
-tests = ["crates/mail/tests/smtp/smtp_outbound.rs::queued_mail_from_inside_core_is_signed_with_the_domain_key_when_it_leaves"]
-[feature.ui]
-route = "/admin/mail"
-control = "DKIM key of the domain in the mail domains table"
 
 [[feature]]
 id = "iam.external-sharing"
@@ -1546,35 +1216,13 @@ control = "Row menu and toolbar: buttons the rules forbid are hidden"
 [[feature]]
 id = "search.from-apps"
 area = "search"
-title = "Shift+Enter in the search box of Files, Wiki, Mail and Contacts opens the platform search with that type preset; projects keep their own issue query language"
+title = "Shift+Enter in the search box of Files, Wiki and Contacts opens the platform search with that type preset; projects keep their own issue query language"
 status = "done"
 endpoints = ["GET /search/results"]
 tests = ["server/resources/js/features/search/route.test.ts::an app search box deep-links into the platform search with its type preset"]
 [feature.ui]
 route = "/search/results"
 control = "Shift+Enter in an app search box"
-
-[[feature]]
-id = "mail.relay"
-area = "mail"
-title = "Administrators send outgoing mail through a relay (Amazon SES, Brevo, a university relay) set on the mail admin page, with the password stored sealed, a test that checks connection, TLS and sign-in and can send a test message, and removal back to direct delivery; MAIL_RELAY_* is the fallback when nothing is set there"
-status = "done"
-endpoints = ["PUT /admin/mail/relay", "DELETE /admin/mail/relay", "POST /admin/mail/relay/test"]
-tests = ["crates/mail/tests/smtp/smtp_smarthost.rs::mail_to_any_domain_goes_through_the_relay_over_starttls_with_the_login", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_on_port_465_is_spoken_to_over_tls_from_the_start", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_without_starttls_never_gets_the_login_and_the_mail_waits", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_with_an_untrusted_certificate_gets_neither_login_nor_mail", "crates/mail/tests/smtp/smtp_smarthost.rs::the_probe_signs_in_over_tls_and_sends_nothing", "crates/mail/tests/smtp/smtp_smarthost.rs::the_probe_says_why_a_relay_without_starttls_is_refused", "crates/mail/tests/smtp/smtp_smarthost.rs::a_relay_stored_by_the_administrator_is_used_with_its_sealed_password", "server/tests/mail_relay_admin.rs::only_administrators_change_the_relay", "server/tests/mail_relay_admin.rs::the_password_is_stored_sealed_and_never_shown", "server/tests/mail_relay_admin.rs::a_new_username_needs_its_password_and_an_empty_one_drops_the_login", "server/tests/mail_relay_admin.rs::the_test_reports_an_unreachable_relay_and_removing_it_returns_to_direct_delivery", "server/src/config/mail.rs::empty_relay_variables_mean_direct_delivery", "server/src/config/mail.rs::port_465_speaks_tls_at_once_and_other_ports_use_starttls", "server/src/config/mail.rs::a_half_given_login_is_refused", "server/resources/js/features/admin/mail/RelayCard.test.tsx::a stored relay shows its server, keeps the password hidden and offers test and removal"]
-[feature.ui]
-route = "/admin/mail"
-control = "Sending through a relay card: server, port, user name, password, test, remove"
-
-[[feature]]
-id = "mail.client-discovery"
-area = "mail"
-title = "Thunderbird and Outlook set up mail and contacts from the e-mail address and password alone, also when the domain's website runs elsewhere"
-status = "done"
-endpoints = ["GET /mail/config-v1.1.xml", "GET /.well-known/autoconfig/mail/config-v1.1.xml", "POST /autodiscover/autodiscover.xml", "POST /Autodiscover/Autodiscover.xml"]
-tests = ["server/tests/mail_discovery.rs::thunderbird_finds_mail_and_contacts_for_a_served_domain", "server/tests/mail_discovery.rs::thunderbird_reads_the_domain_from_the_autoconfig_host", "server/tests/mail_discovery.rs::domains_the_server_does_not_serve_get_nothing", "server/tests/mail_discovery.rs::outlook_gets_imap_and_smtp_for_the_address_it_asks_about", "server/tests/mail_discovery.rs::nothing_is_announced_while_the_mail_server_has_no_host_name"]
-[feature.ui]
-route = "/account/security"
-control = "App password used by the mail program"
 
 [[feature]]
 id = "admin.network-zones"
@@ -1621,12 +1269,11 @@ control = "Plugin store: registries that publish the packages"
 [[feature]]
 id = "files.sweep-unreachable"
 area = "files"
-title = "The storage sweep removes expired shares and the reshares made from them, finished mail queue entries after 7 days, orphaned mail, stale text extracts, and erases deleted accounts when the shown period ends"
+title = "The storage sweep removes expired shares and the reshares made from them, sent messages after 30 days, stale text extracts, and erases deleted accounts when the shown period ends"
 status = "done"
 endpoints = []
 tests = [
   "server/tests/sweep.rs::the_storage_sweep_removes_expired_shares_and_what_was_reshared_from_them",
-  "server/tests/sweep.rs::the_storage_sweep_removes_old_queue_entries_and_keeps_recent_ones",
   "server/tests/sweep.rs::the_storage_sweep_erases_deleted_accounts_when_the_shown_period_ended",
   "server/tests/sweep.rs::no_retention_setting_makes_the_sweep_erase_an_account_early",
   "server/tests/sweep.rs::one_failing_cleanup_does_not_stop_the_others_and_is_reported",
@@ -2194,46 +1841,6 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission: Offer tools to assistants"
-
-[[feature]]
-id = "platform.mail"
-area = "platform"
-title = "A plugin works with the mail of the signed in person: threads, drafts, sending, rules"
-status = "done"
-endpoints = []
-tests = [
-  "crates/mail/tests/outbox.rs::a_send_cut_off_before_it_was_noted_is_repeated_without_a_second_copy",
-  "crates/platform/tests/suite/mail.rs::a_thread_is_listed_read_marked_moved_and_reported_as_changed",
-  "crates/platform/tests/suite/mail.rs::nothing_of_another_person_can_be_seen_or_touched",
-  "crates/platform/tests/suite/mail.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
-  "crates/platform/tests/suite/mail.rs::rules_vacation_and_signature_are_replaced_as_a_whole",
-  "crates/mail/tests/outbox.rs::a_due_message_is_delivered_filed_as_sent_and_leaves_the_drafts",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
-
-[[feature]]
-id = "platform.mail-html"
-area = "platform"
-title = "Formatted mail is shown safely, pictures from the web only when allowed, and replies quote the original"
-status = "done"
-endpoints = ["GET /plugin-mail/{plugin}/{message}", "POST /plugin-mail/{plugin}/{message}/pictures", "GET /plugin-mail/{plugin}/{message}/pictures/{index}", "GET /plugin-mail/{plugin}/{message}/parts/{index}"]
-tests = [
-  "crates/core/src/capabilities/mail/display_tests.rs::scripts_handlers_and_script_addresses_leave_only_their_words",
-  "crates/core/src/capabilities/mail/display_tests.rs::tables_nested_a_thousand_deep_and_ten_megabytes_stay_bounded",
-  "crates/core/src/capabilities/mail/written_tests.rs::a_reply_quotes_the_original_without_its_scripts",
-  "crates/core/tests/mail/mail_pictures.rs::pictures_from_the_web_stay_off_until_the_person_allows_them",
-  "crates/platform/tests/suite/pictures.rs::addresses_that_lead_inwards_are_refused_also_after_a_redirect_and_a_new_lookup",
-  "crates/platform/tests/suite/mail.rs::a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others",
-  "server/resources/js/ui/richDocument/mail.test.tsx::a link shows where it really leads when its words name another place",
-  "server/tests/component_http/plugin_mail.rs::a_message_is_shown_to_its_owner_and_pictures_only_after_consent",
-]
-
-[feature.ui]
-route = "/admin/store"
-control = "Permission rows of the app before it is installed"
 
 [[feature]]
 id = "plugins.secrets"
@@ -3088,17 +2695,6 @@ route = "/apps/{plugin}"
 control = "FilePicker"
 
 [[feature]]
-id = "plugins.pages.mail-lines"
-area = "plugins"
-title = "A message in a page of an app keeps the line breaks it was written with"
-status = "done"
-endpoints = []
-tests = ["server/resources/js/ui/MailBody.dom.test.tsx::line breaks of a message stay breaks in paragraphs, headings and list entries"]
-[feature.ui]
-route = "/apps/{plugin}"
-control = "MailBody"
-
-[[feature]]
 id = "plugins.served-paths"
 area = "plugins"
 title = "An app answers paths of the server for programs that sign in by app password, approved per path"
@@ -3194,3 +2790,45 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Callout over the store that says what is being prepared and how it ended"
+
+[[feature]]
+id = "admin.sending"
+area = "admin"
+title = "An administrator enters the mail server that messages go out through, with a sealed password, and tests it"
+status = "done"
+endpoints = ["GET /admin/sending", "PUT /admin/sending", "DELETE /admin/sending", "POST /admin/sending/test"]
+tests = [
+  "server/tests/sending.rs::only_administrators_reach_the_mail_server",
+  "server/tests/sending.rs::the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login",
+  "server/tests/sending.rs::a_wrong_host_or_sender_is_refused_and_no_user_name_means_no_login",
+  "server/tests/sending.rs::the_test_needs_a_server_and_says_why_one_does_not_answer",
+  "server/resources/js/features/admin/sending/SendingView.test.tsx::saving without a new password keeps the stored one, and the test sends the address",
+]
+[feature.ui]
+route = "/admin/sending"
+control = "Outgoing mail"
+
+[[feature]]
+id = "platform.sending"
+area = "platform"
+title = "Any plugin sends a message for the signed in person with attachments, a delay to undo and an answer per recipient, always encrypted on the way to the mail server"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/outgoing.rs::a_person_sends_under_the_confirmed_address_only",
+  "crates/platform/tests/suite/outgoing.rs::nothing_can_be_sent_before_a_server_is_set_up",
+  "crates/platform/tests/suite/outgoing.rs::a_message_waits_for_its_undo_time_once_per_key_and_can_be_taken_back",
+  "crates/platform/tests/suite/outgoing.rs::an_app_learns_what_became_of_each_recipient",
+  "crates/platform/tests/suite/outgoing.rs::a_written_document_and_a_stored_file_travel_with_the_message",
+  "crates/core/tests/it/outgoing.rs::a_message_is_claimed_when_due_and_by_one_worker_only",
+  "crates/core/tests/it/outgoing.rs::only_recipients_without_an_answer_are_tried_again",
+  "crates/core/tests/it/outgoing.rs::a_message_no_server_takes_fails_with_the_last_answer",
+  "crates/core/tests/it/outgoing.rs::a_disabled_person_sends_nothing",
+  "server/tests/sending.rs::a_due_message_goes_out_encrypted_and_each_recipient_gets_its_own_answer",
+  "server/tests/sending.rs::a_server_without_encryption_gets_neither_the_login_nor_the_message",
+  "server/tests/sending.rs::a_server_with_an_unknown_certificate_gets_nothing",
+  "server/tests/sending.rs::without_a_server_messages_wait",
+]
+[feature.ui]
+route = "/admin/store"
+control = "Permission rows of the app before it is installed"

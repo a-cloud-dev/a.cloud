@@ -8,7 +8,6 @@ mod freshness;
 mod kit;
 mod language;
 mod latency;
-mod mail;
 mod operators;
 mod outbox;
 mod permissions;

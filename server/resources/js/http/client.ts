@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, MailDomainView, MailDomainSetup, MailDnsCheckView, IamRuleRequest, IamRuleView, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
+import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, IamRuleRequest, IamRuleView, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
 import { withQuery } from './url'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
 
@@ -83,13 +83,6 @@ export const httpApi = {
   shareTargets: (q: string, signal?: AbortSignal) => call<ShareTargets>('get', withQuery('/share-targets', { q }), undefined, signal),
   deletionPlan: (id: number) => call<DeletionPlanView>('get', `/admin/users/${id}/deletion`),
   createAgentToken: (body: CreateAgentTokenRequest) => confirmed(() => call<CreatedAgentToken>('post', '/account/agents', body)),
-  addMailDomain: (name: string) => call<MailDomainView>('post', '/admin/mail/domains', { name }),
-  setMailDomainEnabled: (id: number, isEnabled: boolean) => call<MailDomainView>('put', `/admin/mail/domains/${id}`, { isEnabled }),
-  removeMailDomain: (id: number) => call<void>('delete', `/admin/mail/domains/${id}`),
-  generateDkim: (id: number) => call<MailDomainSetup>('post', `/admin/mail/domains/${id}/dkim`),
-  removeDkim: (id: number) => call<void>('delete', `/admin/mail/domains/${id}/dkim`),
-  mailRecords: (id: number) => call<MailDomainSetup>('get', `/admin/mail/domains/${id}/records`),
-  checkMailDns: (id: number) => call<MailDnsCheckView[]>('get', `/admin/mail/domains/${id}/check`),
   startSearchBackfill: () => call<SearchSettings>('post', '/admin/search/backfill'),
   importUsers: (body: ImportUsersRequest) => call<ImportUsersResult>('post', '/admin/users/import', body),
   createInvitation: (body: CreateInvitationRequest) => call<CreatedInvitation>('post', '/admin/invitations', body),

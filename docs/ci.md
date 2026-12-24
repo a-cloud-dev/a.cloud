@@ -111,8 +111,6 @@ The report field `landlock` is that of the host; the `linux: landlock confinemen
 | --- | --- | --- |
 | Landlock confinement | native macOS, Docker Desktop | no Landlock in either kernel; covered by `--linux` on a kernel with Landlock |
 | Large stall test | native macOS, Docker Desktop | it exhausts the network buffers. Never run it there, also not with `--ignored` |
-| `acloud-mail` imap `strict::im_01_floods_do_not_grow_the_process_memory` | native macOS | reads `/proc/self/statm`; runs with `--linux` |
-| `acloud-mail` smtp `smtp_auth::au_05_failures_from_one_address_do_not_lock_the_account_for_another` | native macOS | binds `127.0.0.2`; runs with `--linux` |
 | Code behind `cfg(target_os = "linux")` | native macOS | neither linted nor tested; covered with `--linux` |
 
 Keycloak tests stay `ignored`, as before.
