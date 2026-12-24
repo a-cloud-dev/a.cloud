@@ -39,7 +39,7 @@ function DetailsTab({ entry }: { entry: FileEntry }) {
     <>
       <div className="mb-4 grid h-40 place-items-center overflow-hidden rounded-lg bg-muted">
         {entry.hasThumbnail && !entry.isDir && !broken ? (
-          <Thumbnail src={urls.thumbnail(entry, 1024)} onError={() => setBroken(true)} />
+          <Thumbnail src={urls.thumbnail(entry, 1024)} mime={entry.mime} onError={() => setBroken(true)} />
         ) : (
           <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} size={72} shared={entry.isShared} />
         )}
