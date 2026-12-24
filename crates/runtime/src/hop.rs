@@ -1,7 +1,13 @@
 use std::sync::Arc;
 
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{StoreContextMut, component::Val};
+use wasmtime::{
+    StoreContextMut,
+    component::{
+        Val,
+        types::{ComponentFunc, Type},
+    },
+};
 
 use crate::{
     error::{Error, Resource, Result},
@@ -44,14 +50,25 @@ impl<'a> Crossing for &'a [Val] {
 
 type Reply<C> = <<C as Crossing>::Payload as Payload>::Reply;
 
+const UNAVAILABLE: &str = "unavailable";
+
+enum Answer<R> {
+    Reply(R),
+    Absent,
+}
+
 pub(crate) async fn dynamic(
     core: Arc<Core>,
     store: StoreContextMut<'_, SharedCtx>,
     import: Arc<Import>,
+    declared: ComponentFunc,
     params: &[Val],
     results: &mut [Val],
 ) -> wasmtime::Result<()> {
-    let values = dispatch(core, store, import, params).await?;
+    let values = match answer(core, store, import, params).await? {
+        Answer::Reply(values) => values,
+        Answer::Absent => vec![absent(&declared)?],
+    };
     if values.len() != results.len() {
         return Err(wasmtime::format_err!("provider result count differs"));
     }
@@ -62,12 +79,38 @@ pub(crate) async fn dynamic(
     Ok(())
 }
 
+fn absent(declared: &ComponentFunc) -> wasmtime::Result<Val> {
+    let failure = match declared.results().next() {
+        Some(Type::Result(result)) => result.err(),
+        _ => None,
+    };
+    let has_the_case = matches!(failure, Some(Type::Variant(cases))
+        if cases.cases().any(|case| case.name == UNAVAILABLE && case.ty.is_none()));
+    if !has_the_case {
+        return Err(wasmtime::format_err!("{}", Error::Absent));
+    }
+    let failure = Val::Variant(UNAVAILABLE.to_owned(), None);
+    Ok(Val::Result(Err(Some(Box::new(failure)))))
+}
+
 pub(crate) async fn dispatch<C: Crossing>(
+    core: Arc<Core>,
+    store: StoreContextMut<'_, SharedCtx>,
+    import: Arc<Import>,
+    carried: C,
+) -> wasmtime::Result<Reply<C>> {
+    match answer(core, store, import, carried).await? {
+        Answer::Reply(reply) => Ok(reply),
+        Answer::Absent => Err(wasmtime::format_err!("{}", Error::Absent)),
+    }
+}
+
+async fn answer<C: Crossing>(
     core: Arc<Core>,
     mut store: StoreContextMut<'_, SharedCtx>,
     import: Arc<Import>,
     carried: C,
-) -> wasmtime::Result<Reply<C>> {
+) -> wasmtime::Result<Answer<Reply<C>>> {
     let Some(frame) = core.frame(&store.data().active_ctx.store_id) else {
         return Err(wasmtime::format_err!("no invocation context"));
     };
@@ -80,7 +123,11 @@ pub(crate) async fn dispatch<C: Crossing>(
     match route(&core, &frame, &mut store, &mut recording, carried).await {
         Ok(reply) => {
             recording.finish(Ok(()));
-            Ok(reply)
+            Ok(Answer::Reply(reply))
+        }
+        Err(Error::Absent) => {
+            recording.finish(Err(Error::Absent));
+            Ok(Answer::Absent)
         }
         Err(error) => {
             frame.chain.fail(error.clone());
@@ -104,11 +151,21 @@ async fn route<C: Crossing>(
     if frame.path.len() >= core.limits.max_call_depth {
         return Err(Error::Budget(Resource::CallDepth));
     }
+    let generation = &frame.chain.generation;
+    if generation.is_absent(&recording.subject.request) {
+        return Err(Error::Absent);
+    }
     let provider = core
         .authorizer
         .authorize(&recording.subject.request)
         .await
-        .map_err(|denial| Error::Denied(denial.reason))?;
+        .map_err(|denial| {
+            if denial.is_provider_gone && generation.is_optional(&recording.subject.request) {
+                Error::Absent
+            } else {
+                Error::Denied(denial.reason)
+            }
+        })?;
     recording.subject.provider = Some(provider.clone());
     if frame.path.contains(&provider.plugin) {
         return Err(Error::Incompatible(

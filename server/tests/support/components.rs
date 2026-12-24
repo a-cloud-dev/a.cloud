@@ -18,6 +18,9 @@ pub(crate) enum Fixture {
     Tools,
     Keeper,
     Relay,
+    Asker,
+    Diary,
+    ReshapedDiary,
 }
 
 impl Fixture {
@@ -37,6 +40,9 @@ impl Fixture {
             Self::Tools => ("tools", "tools"),
             Self::Keeper => ("keeper", "keeper"),
             Self::Relay => ("relay", "relay"),
+            Self::Asker => ("asker", "asker"),
+            Self::Diary => ("diary", "diary"),
+            Self::ReshapedDiary => ("reshaped-diary", "diary,reshaped"),
         }
     }
 }

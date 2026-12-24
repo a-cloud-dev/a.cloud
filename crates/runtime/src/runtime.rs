@@ -138,6 +138,7 @@ impl Runtime {
                 plugin: artifact.plugin.clone(),
                 digest: artifact.digest.clone(),
                 shape: lease.loaded.shape.clone(),
+                works_without: Vec::new(),
             });
             let member = Member {
                 digest: artifact.digest,
@@ -153,7 +154,11 @@ impl Runtime {
             members,
             spec.edges,
             &spec.unbound,
+            &spec.optional,
         )?);
+        for plugin in &mut prepared {
+            plugin.works_without = data.works_without(&plugin.plugin);
+        }
         let mut generations = self.generations();
         if generations.contains_key(&spec.id) {
             return Err(incompatible(format!("generation {} exists", spec.id)));

@@ -122,7 +122,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Call(Engine::Denied(_)) => 403,
         RuntimeFailure::Call(Engine::Deadline) => 504,
         RuntimeFailure::Call(
-            Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Cancelled,
+            Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Absent | Engine::Cancelled,
         )
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,

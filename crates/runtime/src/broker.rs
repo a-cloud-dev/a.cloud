@@ -79,7 +79,7 @@ fn bind(
     }
     let core = core.clone();
     let function = import.function.clone();
-    linker.func_new_async(&function, move |store, _, params, results| {
+    linker.func_new_async(&function, move |store, declared, params, results| {
         let core = core.clone();
         let import = import.clone();
         Box::new(async move {
@@ -89,7 +89,7 @@ fn bind(
             if kind == InterfaceKind::Platform {
                 platform::dispatch(core, store, import, params, results).await
             } else {
-                hop::dynamic(core, store, import, params, results).await
+                hop::dynamic(core, store, import, declared, params, results).await
             }
         })
     })

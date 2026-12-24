@@ -28,6 +28,7 @@ mod store_gallery;
 mod store_keys;
 mod store_new_folder;
 mod store_open;
+mod store_peers;
 mod store_refusals;
 mod store_security;
 mod store_slow;

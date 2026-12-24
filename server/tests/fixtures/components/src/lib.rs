@@ -22,3 +22,7 @@ mod tools;
 mod keeper;
 #[cfg(feature = "relay")]
 mod relay;
+#[cfg(feature = "asker")]
+mod asker;
+#[cfg(feature = "diary")]
+mod diary;
