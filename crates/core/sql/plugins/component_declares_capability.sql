@@ -5,6 +5,7 @@ SELECT EXISTS (
     WHERE a.plugin_id = $1 AND a.digest = $2
       AND COALESCE(
           CASE
+              WHEN $3 = 'signing' THEN a.manifest_json -> 'signing' ? $4
               WHEN $3 <> 'http' THEN a.manifest_json -> 'capabilities' -> 'scopes' ? $3
               WHEN $4 = '' THEN
                   jsonb_array_length(a.manifest_json -> 'capabilities' -> 'http') > 0

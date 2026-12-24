@@ -27,6 +27,7 @@ pub(super) enum HeaderText {
     Plain(String),
     Secret(String),
     Bearer(String),
+    Signed { name: String, claims: String },
 }
 
 pub(super) enum Body {
@@ -72,6 +73,9 @@ fn header(value: &Val) -> Result<(HeaderName, HeaderText), Fault> {
     let Val::Variant(case, Some(payload)) = content else {
         return Err(malformed());
     };
+    if case == "bearer-signed" {
+        return Ok((name, signed(payload)?));
+    }
     let payload = text(payload)?.to_owned();
     if payload.len() > MAX_HEADER_VALUE {
         return Err(malformed());
@@ -85,6 +89,20 @@ fn header(value: &Val) -> Result<(HeaderName, HeaderText), Fault> {
         "bearer" => Ok((name, HeaderText::Bearer(payload))),
         _ => Err(malformed()),
     }
+}
+
+fn signed(payload: &Val) -> Result<HeaderText, Fault> {
+    let Val::Tuple(pair) = payload else {
+        return Err(malformed());
+    };
+    let [name, claims] = pair.as_slice() else {
+        return Err(malformed());
+    };
+    let (name, claims) = (text(name)?.to_owned(), text(claims)?.to_owned());
+    if claims.len() > MAX_HEADER_VALUE {
+        return Err(malformed());
+    }
+    Ok(HeaderText::Signed { name, claims })
 }
 
 fn body(value: &Val) -> Result<Body, Fault> {

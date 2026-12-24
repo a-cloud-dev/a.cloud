@@ -48,6 +48,9 @@
 "PUT /admin/plugins/components/subscriptions" = { input = "{consumer, consumerDigest, source, name, approved: boolean}", returns = "redirect back after approving or revoking one event subscription", access = "admin" }
 "PUT /admin/plugins/components/grants" = { input = "{plugin, digest (to grant), capability, resource?: string, granted: boolean}", returns = "redirect back after granting or revoking a declared capability", access = "admin" }
 "PUT /admin/plugins/{id}/component-secrets" = { input = "{name: string, value: string | null, host: string | null}", returns = "redirect back after keeping or removing one key the app names; the value is never sent back", access = "admin" }
+"PUT /admin/plugins/{id}/component-servers" = { input = "{need: string, host: string, port: number, inNetwork: boolean, ca: string | null}", returns = "redirect back after an administrator enters one server the app asks for", access = "admin" }
+"PUT /admin/plugins/{id}/component-servers/network" = { input = "{host: string, port: number}", returns = "redirect back after an administrator allows an entered server inside their own network; its certificate authority stays", access = "admin" }
+"DELETE /admin/plugins/{id}/component-servers" = { input = "{host: string, port: number}", returns = "redirect back after removing one server and the keys bound to it", access = "admin" }
 "PUT /admin/plugins/{id}/component-settings" = { input = "{name: string, value: string | number | boolean | null}", returns = "redirect back after writing one instance setting of a component plugin", access = "admin" }
 "POST /admin/plugins/components/activate" = { input = "{artifacts: {plugin, digest}[], expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
 "POST /admin/plugins/components/rollback" = { input = "{generation: number, expectedRevision: number, cutover?: drain | revoke}", returns = "redirect back; errors.revision on a conflict, errors.generation when refused", access = "admin" }
@@ -183,6 +186,7 @@ instance = "InstanceInfo"
 
 
 [http]
+"POST /hooks/{plugin}/{key}" = { caller = "outside services an app gave the address to", behaviour = "no sign-in: an outside service reports to one plugin. 404 unless the key names a live webhook, 413 over 1 MiB, 408 for a body slower than 10 s, 429 over the limits, 401 for a missing or wrong signature, else 202 and the handler runs as background work" }
 "GET /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "POST /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }
 "PUT /plugins/{plugin}/api" = { output = "the plugin's answer under a sandboxing policy", access = "session", caller = "plugin user interfaces and API clients" }

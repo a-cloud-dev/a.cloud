@@ -8,6 +8,7 @@ mod directory;
 mod drive;
 mod finding;
 mod grant;
+mod hooks;
 mod hosts;
 mod identity;
 mod indexing;
@@ -15,9 +16,13 @@ mod live;
 mod log;
 mod mail;
 mod notices;
+mod rights_changes;
 mod secret_admin;
 mod secrets;
+mod server_admin;
+mod servers;
 mod settings;
+mod signing;
 pub mod sql;
 mod transaction;
 mod uploads;
@@ -52,6 +57,7 @@ pub use drive::{
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
+pub use hooks::{Hook, HookRefusal, OpenedHook, Report};
 pub use identity::{Actor, ActorKind, Person};
 pub use indexing::SearchEntry;
 pub(crate) use indexing::{readable_entries, visible_entries};
@@ -64,8 +70,10 @@ pub use mail::{
     ThreadPage,
 };
 pub use notices::Notice;
+pub use rights_changes::RightsChanges;
 pub use secret_admin::NewSecret;
 pub use secrets::Secret;
+pub use servers::ApprovedServer;
 pub use settings::{SettingValue, declared_settings};
 pub use transaction::PlatformTransaction;
 pub use uploads::{PluginFile, Uploader};
@@ -125,6 +133,7 @@ pub struct Capabilities {
     files: Option<crate::files::Files>,
     painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
     dav: collections::Dav,
+    public_url: std::sync::Arc<str>,
 }
 
 impl Capabilities {
@@ -140,6 +149,14 @@ impl Capabilities {
             files: None,
             painter: None,
             dav,
+            public_url: "".into(),
+        }
+    }
+
+    pub fn with_public_url(self, url: &str) -> Self {
+        Self {
+            public_url: url.trim_end_matches('/').into(),
+            ..self
         }
     }
 

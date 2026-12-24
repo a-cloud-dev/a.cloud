@@ -21,7 +21,7 @@ const HEARS_REMOVALS: &str =
 const KEEPS_PAGES: &str = "[capabilities]\nscopes = [\"acloud:platform/identity\", \
     \"acloud:platform/authorization\"]\n[[resources]]\nkind = \"page\"\nactions = [\"read\"]\n";
 
-async fn install(world: &World, id: &str, fixture: Fixture, sections: &str) -> String {
+pub(super) async fn install(world: &World, id: &str, fixture: Fixture, sections: &str) -> String {
     let package = world::package(id, "1.0.0", fixture, sections, &[]);
     let (status, body) = world.submit(id, "1.0.0", &package).await;
     assert_eq!(status, 200, "{body}");
@@ -33,7 +33,7 @@ async fn install(world: &World, id: &str, fixture: Fixture, sections: &str) -> S
     acloud_plugins::sha256_hex(&package)
 }
 
-async fn activate(world: &World, members: &[(&str, &str)]) -> (u16, String) {
+pub(super) async fn activate(world: &World, members: &[(&str, &str)]) -> (u16, String) {
     let artifacts: Vec<Value> = members
         .iter()
         .map(|(plugin, digest)| json!({ "plugin": plugin, "digest": digest }))
@@ -94,7 +94,12 @@ async fn tick(world: &World) {
     world.app.tick("plugin-work").await.expect("the tick");
 }
 
-async fn errors_within(world: &World, plugin: &str, count: usize, limit: Duration) -> Vec<String> {
+pub(super) async fn errors_within(
+    world: &World,
+    plugin: &str,
+    count: usize,
+    limit: Duration,
+) -> Vec<String> {
     let cloud = world.app.resolve::<Cloud>().await;
     let failed = async {
         loop {

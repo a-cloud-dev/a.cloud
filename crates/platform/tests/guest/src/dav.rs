@@ -46,7 +46,10 @@ fn role_name(role: collections::Role) -> &'static str {
 fn line(data: &str, name: &str) -> String {
     let whole = data.replace("\r\n ", "");
     let mut lines = whole.lines();
-    lines.find(|line| line.starts_with(name)).unwrap_or_default().to_owned()
+    lines
+        .find(|line| line.starts_with(name))
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn shown_key(key: &collections::ObjectKey) -> String {
@@ -110,7 +113,10 @@ fn additions(id: &str, all: &[&str]) -> Vec<collections::Operation> {
         data: (*data).to_owned(),
         etag: None,
     };
-    all.iter().map(put).map(collections::Operation::Put).collect()
+    all.iter()
+        .map(put)
+        .map(collections::Operation::Put)
+        .collect()
 }
 
 fn writing(step: &[&str]) -> Option<Result<String, String>> {
@@ -225,7 +231,12 @@ fn reading(step: &[&str]) -> Option<Result<String, String>> {
             .map(|found| objects(&found.items))
             .map_err(errors!(collections)),
         ["line", id, uid, name] => collections::get(&[key(id, uid)])
-            .map(|found| found.items.first().map_or_else(String::new, |object| line(&object.data, name)))
+            .map(|found| {
+                found
+                    .items
+                    .first()
+                    .map_or_else(String::new, |object| line(&object.data, name))
+            })
             .map_err(errors!(collections)),
         ["between", in_ids, start, end] => {
             let (start, end) = (

@@ -1,5 +1,4 @@
 use crate::capabilities::sql::Migration;
-use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -11,8 +10,8 @@ use crate::secret::unix_now;
 use super::super::Plugins;
 use super::audit::record;
 use super::error::ComponentError;
-use super::interface::Interface;
-use super::resolve::{ComponentImport, MAX_COMPONENT_INTERFACES};
+use super::resolve::ComponentImport;
+use super::staging_checks::{check_alarms, check_interfaces, check_servers, check_webhooks};
 
 #[derive(Clone, Copy)]
 pub struct ComponentArtifact<'a> {
@@ -114,6 +113,8 @@ pub(super) async fn stage_on(
 ) -> std::result::Result<bool, ComponentError> {
     check_interfaces(staging)?;
     check_alarms(staging)?;
+    check_webhooks(staging)?;
+    check_servers(staging)?;
     let artifact = staging.artifact;
     sqlx::query(LOCK_BLOB)
         .bind(artifact.blob_hash)
@@ -199,51 +200,6 @@ async fn change_trust(
             "component.distrust"
         };
         record(tx, actor, action, authority, json!({})).await?;
-    }
-    Ok(())
-}
-
-const ALARM_HANDLER: &str = "acloud:platform/alarm-handler@1.0.0";
-
-fn check_alarms(staging: &ComponentStaging<'_>) -> Result<()> {
-    let is_subscribed = staging.manifest["subscriptions"]
-        .as_array()
-        .is_some_and(|all| {
-            all.iter()
-                .any(|one| one["source"] == "platform" && one["name"] == "collection.alarm")
-        });
-    let is_exported = staging.exports.iter().any(|one| one == ALARM_HANDLER);
-    if is_subscribed == is_exported {
-        return Ok(());
-    }
-    Err(crate::Error::invalid(
-        "subscriptions",
-        if is_subscribed {
-            "a subscription to platform/collection.alarm needs the export acloud:platform/alarm-handler@1.0.0"
-        } else {
-            "the export acloud:platform/alarm-handler@1.0.0 needs a subscription to platform/collection.alarm"
-        },
-    ))
-}
-
-fn check_interfaces(staging: &ComponentStaging<'_>) -> Result<()> {
-    let imports: Vec<&str> = staging
-        .imports
-        .iter()
-        .map(|i| i.interface.as_str())
-        .collect();
-    let exports: Vec<&str> = staging.exports.iter().map(String::as_str).collect();
-    for list in [imports, exports] {
-        let unique: BTreeSet<&str> = list.iter().copied().collect();
-        if list.len() > MAX_COMPONENT_INTERFACES
-            || unique.len() != list.len()
-            || list.iter().any(|id| Interface::parse(id).is_none())
-        {
-            return Err(crate::Error::invalid(
-                "interfaces",
-                "expected at most 64 distinct versioned WIT interfaces",
-            ));
-        }
     }
     Ok(())
 }

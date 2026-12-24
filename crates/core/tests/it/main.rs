@@ -47,5 +47,6 @@ mod sso_sessions;
 mod stress;
 mod teams;
 mod teams_lifecycle;
+mod unreadable_settings;
 mod uploads;
 mod user_deletion;

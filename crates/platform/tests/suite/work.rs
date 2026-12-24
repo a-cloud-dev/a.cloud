@@ -39,6 +39,7 @@ pub fn listed(found: &[Delivery]) -> Vec<String> {
                 Work::Alarm(alarm) => alarm.uid.clone(),
                 Work::Job { input } => input.clone(),
                 Work::Source { after } => format!("{after:?}"),
+                Work::Webhook { about, .. } => about.clone(),
             };
             format!("{} {} {detail}", one.plugin, one.name)
         })

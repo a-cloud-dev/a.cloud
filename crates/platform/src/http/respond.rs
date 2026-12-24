@@ -1,9 +1,11 @@
-use acloud_core::capabilities::CapabilityError;
+use acloud_core::capabilities::{ApprovedServer, CapabilityError};
 use acloud_runtime::Val;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Response, Url};
 
+use super::held::Share;
 use super::send::failed;
+use super::servers::Right;
 use super::{Exchange, Gateway};
 use crate::blobs::shown;
 use crate::convert::{case, record, string};
@@ -59,7 +61,12 @@ fn media_type(response: &Response) -> String {
 }
 
 impl Gateway {
-    async fn read(&self, url: &Url, mut response: Response) -> Result<Vec<u8>, CapabilityError> {
+    async fn read(
+        &self,
+        url: &Url,
+        mut response: Response,
+        share: &mut Share<'_>,
+    ) -> Result<Vec<u8>, CapabilityError> {
         let mut content = Vec::new();
         let host = url.host_str().unwrap_or_default();
         while let Some(chunk) = response
@@ -70,6 +77,7 @@ impl Gateway {
             if content.len() + chunk.len() > self.outbound.max_response {
                 return Err(CapabilityError::Limit("the answer is too large".into()));
             }
+            share.grow(chunk.len(), self.outbound.held_per_app)?;
             content.extend_from_slice(&chunk);
         }
         Ok(content)
@@ -80,11 +88,21 @@ impl Gateway {
         exchange: &mut Exchange<'_>,
         url: &Url,
         response: Response,
+        server: Option<&ApprovedServer>,
     ) -> Result<Val, CapabilityError> {
         let status = response.status().as_u16();
         let sent_headers = headers(&response);
         let media_type = media_type(&response);
-        let content = self.read(url, response).await?;
+        let right = Right {
+            capabilities: exchange.capabilities,
+            invocation: exchange.invocation,
+            server,
+        };
+        let mut share = self.held.share(exchange.invocation);
+        let content = self
+            .servers
+            .while_allowed(right, self.read(url, response, &mut share))
+            .await?;
         let body = if content.len() <= self.outbound.max_inline {
             case(
                 "bytes",

@@ -13,7 +13,8 @@ use crate::{
     convert::malformed,
     directory, files,
     http::{Exchange, Gateway},
-    live, mail, notifications, reading, scheduling, search, secrets, sql, unavailable, work,
+    live, mail, notifications, reading, scheduling, search, secrets, servers, sql, unavailable,
+    webhooks, work,
 };
 
 struct Ready {
@@ -62,6 +63,24 @@ pub(crate) fn name_of(interface: &str) -> &str {
     bare.rsplit('/').next().unwrap_or(bare)
 }
 
+async fn shared(
+    name: &str,
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    (function, args): (&str, &[Val]),
+) -> Result<Option<Val>, Fault> {
+    match name {
+        "identity" => access::identity(capabilities, invocation, function, args).await,
+        "config" => access::config(capabilities, invocation, function, args).await,
+        "directory" => directory::call(capabilities, invocation, function, args).await,
+        "collections" => collections::call(capabilities, invocation, function, args).await,
+        "scheduling" => scheduling::call(capabilities, invocation, function, args).await,
+        "servers" => servers::call(capabilities, invocation, function, args).await,
+        "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
+        _ => Err(malformed()),
+    }
+}
+
 async fn messaging(
     name: &str,
     capabilities: &Capabilities,
@@ -90,20 +109,15 @@ impl PlatformSession for Session {
             return Err(Fault::new(FaultKind::Denied, ""));
         }
         match interface {
-            "identity" => access::identity(capabilities, invocation, function, args).await,
             "authorization" => {
                 access::authorization(capabilities, invocation, function, args).await
             }
-            "config" => access::config(capabilities, invocation, function, args).await,
             "log" => access::log(invocation, function, args),
             "sql" => sql::call(&mut ready.transaction, function, args).await,
             "transactions" => sql::transaction(&mut ready.transaction, function, args).await,
             "events" => work::events(&mut ready.transaction, function, args).await,
             "jobs" => work::jobs(&mut ready.transaction, function, args).await,
             "notifications" => notifications::call(&mut ready.transaction, function, args).await,
-            "directory" => directory::call(capabilities, invocation, function, args).await,
-            "collections" => collections::call(capabilities, invocation, function, args).await,
-            "scheduling" => scheduling::call(capabilities, invocation, function, args).await,
             "search" => search::call(&mut ready.transaction, function, args).await,
             "http-client" => {
                 if ready.transaction.is_open() {
@@ -126,7 +140,14 @@ impl PlatformSession for Session {
                 };
                 call.run(function, args).await
             }
+            "secrets" if function == "sign-jwt" => {
+                secrets::sign(capabilities, invocation, args).await
+            }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
+            name @ ("identity" | "config" | "directory" | "collections" | "scheduling"
+            | "servers" | "webhooks") => {
+                shared(name, capabilities, invocation, (function, args)).await
+            }
             "live" => live::call(&mut ready.transaction, function, args).await,
             name @ ("calls" | "chat" | "mail" | "mail-submission" | "mail-delivery") => {
                 let call = self.blobs.of_call();
