@@ -3,7 +3,7 @@ import { compactModel } from '../engine/compact'
 import type { DocMark, DocNode } from '../model/wire'
 import { richNodes } from '../blocks/nodes'
 import { createSchema } from '../schema'
-import { MAX_CHARACTERS, MAX_DEPTH, MAX_LIST_ITEMS, MAX_NODES, MAX_SPAN, MAX_TABLE_CELLS } from './limits'
+import { MAX_DEPTH, MAX_LIST_ITEMS, MAX_SPAN, MAX_TABLE_CELLS } from './limits'
 import { MARK_FIELDS, NODE_FIELDS } from './schema'
 import { validateDocument } from './validate'
 
@@ -66,22 +66,15 @@ describe('refused documents', () => {
 })
 
 describe('limits', () => {
-  test('nodes', () => {
-    const many = (count: number) => doc(...Array.from({ length: count }, (): DocNode => ({ type: 'paragraph' })))
-    expect(verdict(many(MAX_NODES - 1))).toBe('ok')
-    expect(verdict(many(MAX_NODES))).toBe('tooLarge')
+  test('a document that was once saved is shown, however long it is', () => {
+    expect(verdict(doc(...Array.from({ length: 30_000 }, (): DocNode => ({ type: 'paragraph' }))))).toBe('ok')
+    expect(verdict(doc(paragraph('a'.repeat(2_000_000))))).toBe('ok')
   })
 
   test('depth, also far beyond what the stack holds', () => {
     expect(verdict(nested(MAX_DEPTH))).toBe('ok')
     expect(verdict(nested(MAX_DEPTH + 1))).toBe('tooLarge')
     expect(verdict(nested(100_000))).toBe('tooLarge')
-  })
-
-  test('characters in text and in attributes', () => {
-    expect(verdict(doc(paragraph('a'.repeat(MAX_CHARACTERS))))).toBe('ok')
-    expect(verdict(doc(paragraph('a'.repeat(MAX_CHARACTERS + 1))))).toBe('tooLarge')
-    expect(verdict(doc({ type: 'paragraph', content: [{ type: 'status', attrs: { text: 'a'.repeat(MAX_CHARACTERS), color: 'grey' } }] }))).toBe('tooLarge')
   })
 })
 
@@ -96,12 +89,6 @@ describe('numbers, lists and tables', () => {
     expect(verdict(widths(MAX_SPAN + 1))).toBe('invalid')
     expect(verdict(toc(MAX_LIST_ITEMS))).toBe('ok')
     expect(verdict(toc(MAX_LIST_ITEMS + 1))).toBe('invalid')
-  })
-
-  test('numbers count like characters', () => {
-    const almost = paragraph('a'.repeat(MAX_CHARACTERS - 3))
-    expect(verdict(doc(almost, { type: 'table', attrs: { widths: [1, 1, 1] } }))).toBe('ok')
-    expect(verdict(doc(almost, { type: 'table', attrs: { widths: [1000, 1000] } }))).toBe('tooLarge')
   })
 
   test('a table is limited by its grid, spans included', () => {

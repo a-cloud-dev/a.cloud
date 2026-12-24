@@ -1,4 +1,3 @@
-export const MESSAGE_CHARS = 1_000_000
 export const MESSAGES_PER_SECOND = 200
 export const VISITS_PER_WINDOW = 20
 export const VISIT_WINDOW_MS = 10_000

@@ -190,4 +190,20 @@ function Talk({ open, names }: { open: string; names: string[] }) {
   )
 }
 
-definePlugin({ views: { Talk, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })
+function Long({ size, text }: { size: string; text: Doc | null }) {
+  const visit = useVisit()
+  const [state, setState] = useState('Unchanged')
+  const [now, setNow] = useState(text)
+  const save = (next: Doc | null) => {
+    setNow(next)
+    void visit('post', `/long/${size}`, { text: next }).then((errors) => setState(errors['text'] ?? `Saved ${JSON.stringify(next).length}`))
+  }
+  return (
+    <Page title="Long text">
+      <Text>{state}</Text>
+      <RichText label="Text" value={now} onChange={save} />
+    </Page>
+  )
+}
+
+definePlugin({ views: { Talk, Long, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })

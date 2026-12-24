@@ -702,7 +702,7 @@ area = "shell"
 title = "Rich text component on plain data for apps and plugins: a JSON document with a fixed schema and limits, mentions, images and uploads by callback"
 status = "done"
 endpoints = []
-tests = ["server/resources/e2e/gallery.spec.ts::rich text runs on plain data: typing, mentions, images and a table reach the value", "server/resources/js/ui/RichText/document/validate.test.ts::the document schema", "server/resources/js/ui/RichText/document/validate.test.ts::refused documents", "server/resources/js/ui/RichText/document/validate.test.ts::limits", "server/resources/js/ui/RichText/document/session.test.ts::late copies of what was typed never overwrite newer typing", "server/resources/js/ui/RichText/document/session.test.ts::an edit beyond the limits is refused and named"]
+tests = ["server/resources/e2e/gallery.spec.ts::rich text runs on plain data: typing, mentions, images and a table reach the value", "server/resources/js/ui/RichText/document/validate.test.ts::the document schema", "server/resources/js/ui/RichText/document/validate.test.ts::refused documents", "server/resources/js/ui/RichText/document/validate.test.ts::limits", "server/resources/js/ui/RichText/document/session.test.ts::late copies of what was typed never overwrite newer typing", "server/resources/js/ui/RichText/document/session.test.ts::the last byte that fits is taken, and the one after it is refused and named"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Rich text on the pages of an installed app, and the component gallery"
@@ -2545,6 +2545,24 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FileBar"
+
+[[feature]]
+id = "plugins.pages.longtext"
+area = "plugins"
+title = "A long text always opens: shortly before its limit the editor says so, a paste that does not fit is refused with a sentence, and a text above the limit is shortened and saved"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/long.spec.ts::a text of 200,001 characters opens, is written on, saved and opened again",
+  "server/resources/e2e-plugins/long.spec.ts::just below the limit the text says so, takes typing and refuses a paste that does not fit",
+  "server/resources/e2e-plugins/long.spec.ts::a text far above the limit opens, says how much is too much, and is saved once it is shorter",
+  "server/resources/js/ui/RichText/collab/nearlyFull.dom.test.tsx::two who fill a text at the same moment both read that it is too long, and no word is lost",
+  "server/resources/js/ui/RichText/collab/foreign.dom.test.tsx::that is too long opens, says so, is not lost, and is saved once it is shorter",
+  "server/resources/js/remote/realm/realm.dom.test.tsx::a %s that is too large is answered and does not stop the page",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText"
 
 [[feature]]
 id = "plugins.pages.search"

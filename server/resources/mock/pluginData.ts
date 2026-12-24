@@ -1,7 +1,7 @@
 import { harbourBoard } from './harbourData.ts'
 type Note = { id: number; title: string; body: string; kind: string; done: boolean }
 type Card = { id: string; column: string; title: string; meta: string }
-export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[]; draft: { text: unknown; saves: number }; answers: string[] }
+export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[]; draft: { text: unknown; saves: number }; long: Record<string, unknown>; answers: string[] }
 export type Outcome = { data: PluginData; errors: Record<string, string>; location: string }
 
 const COLUMNS = [
@@ -19,6 +19,10 @@ const cardsOf = (count: number): Card[] =>
     meta: `DEMO-${index + 1}`,
   }))
 
+const REQUEST_BYTES = 256 * 1024
+
+const longText = (characters: number) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(characters) }] }] })
+
 const SENDERS = ['Lea Winter', 'Jonas Beck', 'Mira Sand', 'Paul Adler', 'Nora Fink']
 const SUBJECTS = ['Tide tables for March', 'Harbour dues', 'The new pier', 'Rooms for the offsite', 'Minutes of Monday']
 const LETTERS = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, from: SENDERS[index % 5] ?? '', subject: `${SUBJECTS[(index * 2) % 5]} ${index + 1}` }))
@@ -33,6 +37,7 @@ export const createPluginData = (): PluginData => ({
   cards: null,
   received: [],
   draft: { text: null, saves: 0 },
+  long: {},
   answers: [],
 })
 
@@ -54,6 +59,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
     if (route === '/inbox') return { view: 'Inbox', data: inbox(query.get('q') ?? '') }
     if (route.startsWith('/talk/')) return { view: 'Talk', data: { open: route.slice('/talk/'.length), names: ['Lea', 'Jonas', 'Mira'] } }
     if (route === '/draft') return { view: 'Draft', data: { draft: data.draft } }
+    if (route.startsWith('/long/')) return { view: 'Long', data: { size: route.slice('/long/'.length), text: data.long[route] ?? longText(Number(route.slice('/long/'.length))) } }
     if (route === '/answer') return { view: 'Answer', data: { answers: data.answers } }
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
@@ -89,6 +95,11 @@ export function pluginAction(data: PluginData, path: string, body: Record<string
     return { data: { ...data, cards }, errors: {}, location: '/apps/showcase/board' }
   }
   if (path === '/apps/showcase/draft') return { data: { ...data, draft: { text: body.text, saves: data.draft.saves + 1 } }, errors: {}, location: path }
+  const long = /^\/apps\/showcase(\/long\/\d+)$/.exec(path)?.[1]
+  if (long) {
+    const isKept = Buffer.byteLength(JSON.stringify(body)) <= REQUEST_BYTES
+    return isKept ? { data: { ...data, long: { ...data.long, [long]: body.text } }, errors: {}, location: path } : { data, errors: { text: 'more than a request carries' }, location: path }
+  }
   if (path === '/apps/showcase/answer') return { data: { ...data, answers: [...data.answers, String(body.text)] }, errors: {}, location: path }
   const note = /^\/apps\/showcase\/(\d+)$/.exec(path)
   if (note) {

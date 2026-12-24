@@ -12,6 +12,7 @@ import { headingAddresses } from '../plugins/headings'
 import { documentGuard } from './guard'
 import { embeddedOnly, imageSources, type RichTextImage } from './images'
 import { repairDocument } from './repair'
+import { createMeasure, excessOf, type Measure } from './size'
 import { validateDocument, type Problem } from './validate'
 
 const MAX_UNCONFIRMED = 64
@@ -40,10 +41,14 @@ export class RichTextSession {
   private blocks: readonly AppBlock[] = []
   private received: PmNode | null = null
   private unconfirmed: PmNode[] = []
+  private readonly measure: Measure
+  private readonly watchers = new Set<() => void>()
   private handlers: Handlers = { change: () => undefined, refuse: () => undefined }
 
   constructor(input: SessionInput) {
-    const { labels } = input
+    const { labels, shared } = input
+    const judged = shared ? repairDocument : undefined
+    this.measure = createMeasure(judged)
     this.rich = createRichEngine({
       model: compactModel(this.accept(input.value)),
       label: labels.editor,
@@ -53,8 +58,8 @@ export class RichTextSession {
       compact: true,
       context: { tocTitle: labels.toc, childrenTitle: '', plainCode: labels['code.plain'] },
       media: embeddedOnly,
-      plugins: [...(input.shared?.plugins ?? []), documentGuard((problem) => this.handlers.refuse(problem), input.shared?.isFromOthers, input.shared ? repairDocument : undefined), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
-      history: input.shared?.history,
+      plugins: [...(shared?.plugins ?? []), documentGuard({ measure: this.measure, refused: (problem) => this.handlers.refuse(problem), isFromOthers: shared?.isFromOthers, judged }), imageSources(() => this.images), appBlocks(() => this.blocks), headingAddresses],
+      history: shared?.history,
       onAnchor: (id) => this.handlers.passage?.(id),
       onChange: () => this.emit(),
       onNavigate: input.onNavigate,
@@ -73,9 +78,17 @@ export class RichTextSession {
   private emit(): void {
     const doc = this.rich?.engine.getState().doc
     if (!doc) return
+    this.watchers.forEach((watcher) => watcher())
     this.unconfirmed = [...this.unconfirmed.slice(1 - MAX_UNCONFIRMED), doc]
     this.handlers.change(this.value())
   }
+
+  watch = (watcher: () => void): (() => void) => {
+    this.watchers.add(watcher)
+    return () => this.watchers.delete(watcher)
+  }
+
+  excess = (): number | null => (this.rich ? excessOf(this.measure(this.rich.engine.getState().doc)) : null)
 
   value(doc = this.rich?.engine.getState().doc): DocNode | null {
     return !doc || isEmptyDocument(doc) ? null : serializeNode(doc)
@@ -106,6 +119,7 @@ export class RichTextSession {
     const echo = this.unconfirmed.findIndex(same)
     this.unconfirmed = echo >= 0 ? this.unconfirmed.slice(echo + 1) : []
     if (echo < 0 && !same(this.rich.engine.getState().doc)) this.rich.engine.replaceDocument(next)
+    this.watchers.forEach((watcher) => watcher())
     return null
   }
 

@@ -10,6 +10,7 @@ import { UPLOAD_TYPES } from './document/limits'
 import { RichTextSession } from './document/session'
 import { imageUpload, type RichTextUpload } from './document/upload'
 import type { Problem } from './document/validate'
+import { Fullness } from './editor/Fullness'
 import { RichEditor } from './editor/RichEditor'
 import type { PageHit, PersonHit } from './editor/hits'
 import type { RichTextLabels } from './labels'
@@ -67,7 +68,7 @@ export function SessionText({ session, shared = false, value, onChange, readOnly
     )
   }
   const feed = mentions || onSearchMentions ? { hits: mentions ?? [], onSearch: onSearchMentions } : undefined
-  return <RichEditor rich={session.rich} editable={!readOnly} labels={labels} compact feed={feed} blocks={blocks} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
+  return <RichEditor rich={session.rich} editable={!readOnly} notice={readOnly ? undefined : <Fullness session={session} labels={labels} />} labels={labels} compact feed={feed} blocks={blocks} onComment={onComment} sources={searchPages ? { pages: searchPages } : undefined} accept={UPLOAD_TYPES.join(',')} attach={onUpload ? imageUpload(onUpload, labels) : undefined} />
 }
 
 function OpenRichText(props: RichTextProps) {
