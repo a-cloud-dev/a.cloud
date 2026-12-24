@@ -14,6 +14,8 @@ mod hooks;
 mod lifecycle;
 mod live;
 mod live_guards;
+mod live_news;
+mod live_page;
 mod load;
 mod pages;
 mod platform;

@@ -1,4 +1,5 @@
 mod feed;
+mod pace;
 mod rooms;
 
 use std::collections::BTreeSet;
@@ -21,6 +22,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::time::{Instant, interval, sleep, sleep_until};
 
 use self::feed::Feed;
+use self::pace::Pace;
 use self::rooms::{Line, Rooms};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
@@ -34,7 +36,6 @@ use crate::support::plugin_page::Watched;
 
 const LINK_MINUTES: i32 = 60;
 const STREAM_LIFETIME: Duration = Duration::from_secs(300);
-const GATHERING: Duration = Duration::from_millis(200);
 const SWEEP: Duration = Duration::from_secs(1);
 const SETTLING: Duration = Duration::from_millis(100);
 const STREAM_NAME: usize = 24;
@@ -94,10 +95,6 @@ async fn until(deadline: Option<Instant>) {
         Some(deadline) => sleep_until(deadline).await,
         None => std::future::pending().await,
     }
-}
-
-fn gathering(found: &BTreeSet<usize>) -> Option<Instant> {
-    (!found.is_empty()).then(|| Instant::now() + GATHERING)
 }
 
 struct Watch {
@@ -191,6 +188,7 @@ impl Watch {
         tokio::pin!(ends);
         let mut sweeps = interval(SWEEP);
         let mut found = BTreeSet::new();
+        let mut pace = Pace::default();
         let mut gathered: Option<Instant> = None;
         loop {
             let goes_on = tokio::select! {
@@ -198,12 +196,15 @@ impl Watch {
                 () = &mut ends => false,
                 change = self.following.changes.recv() => {
                     let is_open = self.take(change, &mut found);
-                    gathered = gathered.or_else(|| gathering(&found));
+                    if !found.is_empty() {
+                        gathered = gathered.or_else(|| Some(pace.due(Instant::now())));
+                    }
                     is_open
                 }
                 () = until(gathered) => {
                     self.gather(&mut found);
                     gathered = None;
+                    pace.sent(Instant::now());
                     let changed = std::mem::take(&mut found);
                     self.report(line.runtime, &changed, line.sender).await
                 }

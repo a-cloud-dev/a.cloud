@@ -4,6 +4,8 @@ interface live {
     use types.{blob, error, subject};
 
     changed: func(about: subject) -> result<_, error>;
+    /// The same for many things at once; open pages load again one time.
+    changed-all: func(about: list<subject>) -> result<_, error>;
 
     record document {
         version: u64,
