@@ -2,5 +2,5 @@
   "name": "Easel",
   "icon": "note",
   "nav": [],
-  "surfaces": { "editor": { "script": "editor.js" }, "hostile": { "script": "hostile.js" } }
+  "surfaces": { "editor": { "script": "editor.js" }, "letter": { "script": "letter.js" }, "hostile": { "script": "hostile.js" } }
 }

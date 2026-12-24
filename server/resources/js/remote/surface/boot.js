@@ -1,5 +1,6 @@
 ;(() => {
   const { entry, assets } = document.currentScript.dataset
+  const LATE_FOCUS_MS = 1000
   const apply = Reflect.apply
   const getter = (type, name) => (type ? Object.getOwnPropertyDescriptor(type.prototype, name)?.get : undefined)
   const dataOf = getter(MessageEvent, 'data')
@@ -77,6 +78,11 @@
       })
     }
 
+    const giveFocus = () => {
+      if (heard.focus.size === 0) unheardFocus = true
+      else tell('focus', null)
+    }
+
     const receive = {
       live: ({ kind, room, message }) => {
         const handlers = rooms.get(roomOf(kind, room))
@@ -89,8 +95,8 @@
         tell('theme', theme)
       },
       focus: () => {
-        if (heard.focus.size === 0) unheardFocus = true
-        else tell('focus', null)
+        giveFocus()
+        addEventListener('focus', giveFocus, { once: true, signal: AbortSignal.timeout(LATE_FOCUS_MS) })
       },
       message: ({ type, data }) => {
         const message = { type, data }

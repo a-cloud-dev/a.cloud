@@ -3,6 +3,8 @@ export const enShell = {
   'shell.search': 'Search',
   'shell.palette.title': 'Command palette',
   'shell.palette.placeholder': 'Search or jump to…',
+  'shell.palette.file': 'In this file',
+  'shell.palette.find': 'Find “{q}” in this file',
   'shell.palette.empty': 'No results',
   'shell.palette.go': 'Go to',
   'shell.palette.create': 'Create',

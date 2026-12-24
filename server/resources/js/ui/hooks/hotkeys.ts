@@ -38,6 +38,7 @@ export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altK
 const SIGN = /^[^a-z0-9]$/i
 const LETTER = /^[a-z]$/i
 const CAPITAL = /^[A-Z]$/
+const FUNCTION_KEY = /^f\d+$/
 
 const typesSign = (sign: string, event: KeyPress) => event.key === sign && !event.metaKey && (!event.ctrlKey || event.altKey)
 
@@ -73,13 +74,16 @@ const NAMED_KEYS: Partial<Record<string, { mac: string; other: string }>> = {
   mod: { mac: '⌘', other: 'Ctrl' },
   shift: { mac: '⇧', other: 'Shift' },
   enter: { mac: '↵', other: 'Enter' },
+  alt: { mac: '⌥', other: 'Alt' },
+  escape: { mac: 'Esc', other: 'Esc' },
+  delete: { mac: '⌫', other: 'Del' },
 }
 
 function shownKey(part: string, mac: boolean): string {
   const named = NAMED_KEYS[part]
   if (named) return mac ? named.mac : named.other
   if (CAPITAL.test(part)) return mac ? `⇧${part}` : `Shift+${part}`
-  return part.length === 1 ? part.toUpperCase() : part
+  return part.length === 1 || FUNCTION_KEY.test(part) ? part.toUpperCase() : part
 }
 
 export function display(keys: string, mac: boolean): string {

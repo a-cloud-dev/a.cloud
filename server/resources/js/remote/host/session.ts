@@ -230,6 +230,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
+    focusSurface: () => {
+      for (const [id, node] of state.tree.nodes) if (node.type === 'Surface') return surfaces.focus(id)
+    },
     stay: (away: boolean) => {
       isAway = away
     },
