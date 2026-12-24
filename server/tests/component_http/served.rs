@@ -165,7 +165,11 @@ async fn only_an_app_password_opens_a_path_and_the_app_never_sees_it() {
         let refused = doors.send("PROPFIND", &path, &headers, Vec::new()).await;
         assert_eq!(refused.status, 401, "{}", refused.body);
         assert!(refused.header("www-authenticate").starts_with("Basic"));
+        assert!(refused.body.contains("app password"), "{}", refused.body);
     }
+    let german = [("accept-language", "de-DE,de;q=0.9")];
+    let refused = doors.send("PROPFIND", &path, &german, Vec::new()).await;
+    assert!(refused.body.contains("App-Passwort"), "{}", refused.body);
 
     let sent = [
         ("depth", "1"),

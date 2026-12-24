@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
-use acloud_core::capabilities::{Appended, LiveRooms, Room};
+use acloud_core::capabilities::{Appended, LiveRooms, Room, RoomEvent};
 use sqlx::PgPool;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -205,5 +205,32 @@ async fn members_are_named_and_leave_with_their_stream(db: PgPool) -> TestResult
     rooms.drop_stream("tab").await?;
     assert!(rooms.roster(&at).await?.is_empty());
     assert!(!rooms.presence(&at, &member, "{}").await?);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (rooms, at) = (rooms(&db, &dir)?, room("1"));
+    let person: i64 = sqlx::query_scalar(
+        "INSERT INTO users (username, display_name, password, created_at)
+         VALUES ('pia', 'Pia Nord', 'x', 0) RETURNING id",
+    )
+    .fetch_one(&db)
+    .await?;
+    rooms.join(&at, "lost", person, "digest").await?;
+    let kept = rooms.join(&at, "tab", person, "digest").await?;
+    sqlx::query("UPDATE plugin_live_members SET seen_at = seen_at - 60 WHERE stream = 'lost'")
+        .execute(&db)
+        .await?;
+    let mut notices = rooms.follow().await?;
+
+    rooms.expire().await?;
+
+    let roster = rooms.roster(&at).await?;
+    assert_eq!(roster.len(), 1);
+    assert_eq!(roster[0].member, kept);
+    let heard = tokio::time::timeout(std::time::Duration::from_secs(5), notices.recv()).await??;
+    assert_eq!(heard.ok_or("a notice")?.event, RoomEvent::Presence);
     Ok(())
 }

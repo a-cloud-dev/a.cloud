@@ -164,7 +164,7 @@ export const deAccount = {
   'account.security.submit': 'Passwort ändern',
   'account.security.changed': 'Passwort geändert',
   'account.apps.title': 'Verbundene Apps',
-  'account.apps.lead': 'Erstelle App-Passwörter für Sync-Clients und andere Apps, statt dein eigenes Passwort zu verwenden.',
+  'account.apps.lead': 'Kontakte und Kalender auf deinem Handy oder in anderen Programmen brauchen ein App-Passwort. Dein normales Passwort funktioniert dort nicht.',
   'account.apps.new': 'Neues App-Passwort',
   'account.apps.name': 'Name der App',
   'account.apps.nameHint': 'Zum Beispiel „Laptop“ oder „Handy“',

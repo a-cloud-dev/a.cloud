@@ -331,12 +331,12 @@ impl Rooms {
         if let Err(error) = line.rooms.touch(&self.stream).await {
             tracing::warn!(%error, "members could not be kept");
         }
+        if let Err(error) = line.rooms.expire().await {
+            tracing::warn!(%error, "members of a lost connection could not be dropped");
+        }
     }
 
     pub(super) async fn end(&self, cloud: &Cloud) {
-        if self.held.is_empty() {
-            return;
-        }
         if let Err(error) = cloud.live_rooms.drop_stream(&self.stream).await {
             tracing::warn!(%error, "the members of a closed stream stay until they expire");
         }

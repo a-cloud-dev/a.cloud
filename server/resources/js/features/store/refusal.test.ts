@@ -11,6 +11,10 @@ describe('why an app was not installed', () => {
     expect(refusalOf({ name: 'invalid' })).toEqual({ message: 'store.refused.unknown', details: 'name: invalid' })
   })
 
+  test('names the update an app needs that was built for another a.cloud', () => {
+    expect(refusalOf({ generation: 'cannot be prepared: acloud:platform/live@1.0.0#read: signature differs from the platform' })?.message).toBe('store.refused.outdated')
+  })
+
   test('is nothing while nothing was refused', () => {
     expect(refusalOf({})).toBeNull()
   })
