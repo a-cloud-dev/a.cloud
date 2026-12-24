@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use sqlx::PgPool;
-use sqlx::postgres::{PgListener, PgPoolOptions};
+use sqlx::postgres::PgListener;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use super::{CHANNEL_CAPACITY, CONNECT_TIMEOUT, EventEnvelope, decode_envelope};
@@ -24,7 +24,7 @@ pub(super) struct Hub {
 
 impl Hub {
     pub(super) async fn start(queries: &PgPool) -> Result<Self> {
-        let pool = PgPoolOptions::new()
+        let pool = crate::pools::options()
             .max_connections(1)
             .acquire_timeout(CONNECT_TIMEOUT)
             .connect_lazy_with(queries.connect_options().as_ref().clone());

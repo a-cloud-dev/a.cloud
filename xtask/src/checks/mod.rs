@@ -16,6 +16,7 @@ mod laravel_inputs;
 mod manifests;
 mod paths;
 mod plugin_setup;
+mod pools;
 mod radius;
 mod routes_toml;
 mod secrets;
@@ -98,6 +99,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "hygiene",
         run: hygiene::run,
+    },
+    Check {
+        name: "pools",
+        run: pools::run,
     },
 ];
 

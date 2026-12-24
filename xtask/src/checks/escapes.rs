@@ -47,11 +47,11 @@ fn unparsable(rel: &str, message: &str, findings: &mut Findings) {
     ));
 }
 
-fn is_test_path(rel: &str) -> bool {
+pub(super) fn is_test_path(rel: &str) -> bool {
     rel.split('/').any(|part| part == "tests") || rel.ends_with("/tests.rs")
 }
 
-fn cfg_test_ranges(tokens: &[Token]) -> Vec<(usize, usize)> {
+pub(super) fn cfg_test_ranges(tokens: &[Token]) -> Vec<(usize, usize)> {
     let mut ranges = Vec::new();
     for (index, window) in tokens.windows(7).enumerate() {
         let is_cfg_test = window[0].is_punct('#')

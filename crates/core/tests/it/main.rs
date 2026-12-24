@@ -16,6 +16,7 @@ mod collections_queries;
 mod collections_sharing;
 mod common;
 mod confirmed_address;
+mod connections;
 mod credentials;
 mod drafts;
 mod files_tree;
