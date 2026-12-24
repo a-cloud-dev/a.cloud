@@ -5,9 +5,7 @@ use super::super::Plugins;
 use super::error::ComponentError;
 
 const OVERLAP: &str = include_str!("../../../sql/plugins/claim_overlap.sql");
-const SERVED: &str = include_str!("../../../sql/plugins/served_path.sql");
 const PROPERTIES: &str = include_str!("../../../sql/plugins/principal_properties.sql");
-const COMPLIANCE: &str = include_str!("../../../sql/plugins/compliance_words.sql");
 const ONE_AT_A_TIME: &str = "LOCK TABLE plugin_claims IN SHARE ROW EXCLUSIVE MODE";
 const CLAIM: &str = "INSERT INTO plugin_claims (plugin_id, kind, value) VALUES ($1, $2, $3)
     ON CONFLICT (kind, value) DO NOTHING";
@@ -80,23 +78,8 @@ pub(super) async fn add_claims(
 }
 
 impl Plugins {
-    pub async fn served_path(&self, scope: &str, path: &str) -> crate::Result<Option<ServedPath>> {
-        Ok(sqlx::query_as(SERVED)
-            .bind(scope)
-            .bind(path)
-            .fetch_optional(&self.db)
-            .await?)
-    }
-
     pub async fn principal_claims(&self, scope: &str) -> crate::Result<Vec<PrincipalClaim>> {
         Ok(sqlx::query_as(PROPERTIES)
-            .bind(scope)
-            .fetch_all(&self.db)
-            .await?)
-    }
-
-    pub async fn compliance_words(&self, scope: &str) -> crate::Result<Vec<String>> {
-        Ok(sqlx::query_scalar(COMPLIANCE)
             .bind(scope)
             .fetch_all(&self.db)
             .await?)

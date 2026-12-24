@@ -38,10 +38,15 @@ impl Guest for Served {
                 "<!doctype html><script>document.title='ran'</script>".to_owned(),
             ),
             "go" => response(302, vec![("location", &request.query)], String::new()),
+            "slow" => response(200, Vec::new(), busy().to_string()),
             "large" => response(207, Vec::new(), "x".repeat(LARGE)),
             _ => response(207, vec![("content-type", "text/plain")], echo(&request)),
         }
     }
+}
+
+fn busy() -> u64 {
+    (0..80_000_000).fold(0, |sum, step| std::hint::black_box(sum ^ step))
 }
 
 fn echo(request: &Request) -> String {

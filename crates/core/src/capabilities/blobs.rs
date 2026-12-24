@@ -1,22 +1,15 @@
 use std::collections::HashSet;
-use std::path::Path;
 use std::sync::Arc;
 
 use futures_util::TryStreamExt;
 use serde_json::json;
-use tempfile::NamedTempFile;
-use tokio::fs::File;
-use tokio::io::AsyncWriteExt;
 
+use super::staged::BlobUpload;
 use super::work::Effect;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
 use crate::Blobs;
 use crate::blobs::StoredBlob;
-use crate::secret::{random_token, unix_now};
 
-const INSERT: &str = "INSERT INTO plugin_blobs
-    (id, tenant, plugin_id, blob, name, media_type, size, created_at, uploaded_by)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 const FIND: &str = "SELECT id, blob, name, media_type, size, is_borrowed FROM plugin_blobs
     WHERE id = $1 AND tenant = $2 AND plugin_id = $3 AND (is_kept OR id = ANY($4))";
 const KEPT_BYTES: &str = "SELECT coalesce(sum(size), 0)::bigint
@@ -28,9 +21,6 @@ const DROP_UNKEPT: &str = "DELETE FROM plugin_blobs
     WHERE NOT is_kept AND (id = ANY($1) OR (id = ANY($2) AND is_used))";
 const DROP_ABANDONED: &str = "DELETE FROM plugin_blobs WHERE NOT is_kept AND created_at < $1";
 
-const MAX_NAME: usize = 255;
-const MAX_MEDIA_TYPE: usize = 127;
-const MAX_BLOB: u64 = 256 * 1024 * 1024;
 const MAX_KEPT: i64 = 5 * 1024 * 1024 * 1024;
 const MAX_UNKEPT_PER_CALL: u64 = 512 * 1024 * 1024;
 const MAX_READ: u32 = 1024 * 1024;
@@ -42,14 +32,6 @@ pub struct PluginBlob {
     pub name: String,
     pub media_type: String,
     pub size: u64,
-}
-
-pub struct BlobUpload {
-    file: File,
-    staged: NamedTempFile,
-    name: String,
-    media_type: String,
-    size: u64,
 }
 
 #[derive(Debug, Default)]
@@ -82,46 +64,9 @@ impl Found {
     }
 }
 
-fn broken(error: impl std::fmt::Display) -> CapabilityError {
+pub(super) fn broken(error: impl std::fmt::Display) -> CapabilityError {
     tracing::error!(%error, "a plugin blob cannot be moved");
     CapabilityError::Unavailable
-}
-
-fn is_label(text: &str, longest: usize) -> bool {
-    !text.is_empty() && text.len() <= longest && !text.chars().any(char::is_control)
-}
-
-impl BlobUpload {
-    fn start_in(directory: &Path, name: &str, media_type: &str) -> CapabilityResult<Self> {
-        if !is_label(name, MAX_NAME) || !is_label(media_type, MAX_MEDIA_TYPE) {
-            return Err(CapabilityError::Invalid(
-                "a blob has a name and a media type".into(),
-            ));
-        }
-        let staged = NamedTempFile::new_in(directory).map_err(broken)?;
-        let file = File::from_std(staged.reopen().map_err(broken)?);
-        Ok(Self {
-            file,
-            staged,
-            name: name.to_owned(),
-            media_type: media_type.to_owned(),
-            size: 0,
-        })
-    }
-
-    pub(super) fn size(&self) -> u64 {
-        self.size
-    }
-
-    pub async fn write(&mut self, chunk: &[u8]) -> CapabilityResult<()> {
-        let size = self.size.saturating_add(chunk.len() as u64);
-        if size > MAX_BLOB {
-            return Err(CapabilityError::Limit("a blob is 256 MiB at most".into()));
-        }
-        self.file.write_all(chunk).await.map_err(broken)?;
-        self.size = size;
-        Ok(())
-    }
 }
 
 impl CallBlobs {
@@ -204,57 +149,23 @@ impl Capabilities {
         self.blobs.as_deref().ok_or(CapabilityError::Unavailable)
     }
 
-    pub fn start_upload(&self, name: &str, media_type: &str) -> CapabilityResult<BlobUpload> {
-        BlobUpload::start_in(self.blobs()?.staging_directory(), name, media_type)
-    }
-
     pub async fn finish_upload(
         &self,
         invocation: &Invocation,
         upload: BlobUpload,
         call: &mut CallBlobs,
     ) -> CapabilityResult<PluginBlob> {
-        if call.bytes.saturating_add(upload.size) > MAX_UNKEPT_PER_CALL {
+        if call.bytes.saturating_add(upload.size()) > MAX_UNKEPT_PER_CALL {
             return Err(CapabilityError::Limit(
                 "one call uploads 512 MiB at most".into(),
             ));
         }
-        let size = upload.size;
+        let size = upload.size();
         let scope = (invocation.tenant.as_str(), invocation.plugin.as_str());
         let stored = self.store_upload(scope, None, upload).await?;
         call.own.insert(stored.id.clone());
         call.bytes += size;
         Ok(stored)
-    }
-
-    pub(super) async fn store_upload(
-        &self,
-        (tenant, plugin): (&str, &str),
-        uploaded_by: Option<i64>,
-        mut upload: BlobUpload,
-    ) -> CapabilityResult<PluginBlob> {
-        upload.file.flush().await.map_err(broken)?;
-        let part = upload.staged.path().to_path_buf();
-        let stored = self.blobs()?.join(&[part], None).await.map_err(broken)?;
-        let id = random_token(32);
-        sqlx::query(INSERT)
-            .bind(&id)
-            .bind(tenant)
-            .bind(plugin)
-            .bind(&stored.hash)
-            .bind(&upload.name)
-            .bind(&upload.media_type)
-            .bind(stored.size)
-            .bind(unix_now())
-            .bind(uploaded_by)
-            .execute(&self.db)
-            .await?;
-        Ok(PluginBlob {
-            id,
-            name: upload.name,
-            media_type: upload.media_type,
-            size: upload.size,
-        })
     }
 
     async fn find_blob(
@@ -373,22 +284,5 @@ impl Capabilities {
             .execute(&self.db)
             .await?;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::BlobUpload;
-
-    #[tokio::test]
-    async fn an_upload_waits_in_the_directory_of_the_blob_store() {
-        let directory = tempfile::tempdir().expect("a directory");
-        let mut upload =
-            BlobUpload::start_in(directory.path(), "a.bin", "application/octet-stream")
-                .expect("an upload");
-
-        upload.write(b"four").await.expect("written");
-
-        assert_eq!(upload.staged.path().parent(), Some(directory.path()));
     }
 }

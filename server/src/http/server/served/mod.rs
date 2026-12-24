@@ -3,6 +3,7 @@ mod discovery;
 mod places;
 mod reply;
 mod rules;
+mod upload;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,6 +25,7 @@ use base64::engine::general_purpose::STANDARD;
 use laravel::Application;
 
 use self::places::Places;
+use self::upload::Upload;
 use crate::config::ClusterConfig;
 use crate::services::component_runtime::{
     ComponentRuntime, Content, Flight, ServedReply, ServedRequest,
@@ -59,46 +61,87 @@ pub(super) async fn answer(
     let Some(path) = normalise(&raw).filter(|path| could_be_claimed(path)) else {
         return next.run(request).await;
     };
-    let claim = served
-        .cloud
-        .plugins
-        .served_path(DEFAULT_COMPONENT_SCOPE, &path)
-        .await;
-    match claim {
-        Ok(None) => next.run(request).await,
-        Ok(Some(claim)) => {
+    let table = served.cloud.plugins.served_table(DEFAULT_COMPONENT_SCOPE);
+    let claim = match table.await.map(|table| table.find(&path).cloned()) {
+        Ok(Some(claim)) => claim,
+        Ok(None) => return next.run(request).await,
+        Err(error) => return reply::refused(reply::core_status(error)),
+    };
+    let (parts, body) = request.into_parts();
+    let gate = served
+        .app
+        .scope(async || served.before_the_app(&claim, &path, &parts).await);
+    match gate.await {
+        Ok(Gate::Answered(response)) => response,
+        Ok(Gate::Withdrawn) => next.run(Request::from_parts(parts, body)).await,
+        Ok(Gate::App(visit)) => {
             let path = rules::with_slash(path, &raw);
             let answered = served
                 .app
-                .scope(async || served.hand_over(claim, path, request).await)
+                .scope(async || served.hand_over(*visit, path, &parts, body).await)
                 .await;
             answered.unwrap_or_else(reply::refused)
         }
-        Err(error) => {
-            tracing::error!(%error, "cannot look up a served path");
-            reply::refused(StatusCode::INTERNAL_SERVER_ERROR)
-        }
+        Err(status) => reply::refused(status),
     }
 }
 
+enum Gate {
+    Answered(Response),
+    Withdrawn,
+    App(Box<Visit>),
+}
+
+struct Visit {
+    claim: ServedPath,
+    person: i64,
+    caller: Caller,
+}
+
 impl Served {
-    async fn hand_over(
+    async fn before_the_app(
         &self,
-        claim: ServedPath,
-        path: String,
-        request: Request,
-    ) -> Result<Response, StatusCode> {
-        let (parts, body) = request.into_parts();
+        claim: &ServedPath,
+        path: &str,
+        parts: &Parts,
+    ) -> Result<Gate, StatusCode> {
         if rules::asked_by_a_browser_on_its_own(&parts.headers) {
             return Err(StatusCode::FORBIDDEN);
         }
         if let Some(target) = &claim.redirect {
-            return Ok(reply::moved(target));
+            return Ok(Gate::Answered(reply::moved(target)));
         }
         if parts.method == Method::OPTIONS && claim.claim.starts_with(DAV_ROOT) {
-            return self.options().await;
+            return self.options().await.map(Gate::Answered);
         }
-        let (person, caller) = self.sign_in(&parts).await?;
+        let (person, caller) = self.sign_in(parts).await?;
+        let fresh = self
+            .cloud
+            .plugins
+            .fresh_served_table(DEFAULT_COMPONENT_SCOPE);
+        let now = fresh.await.map_err(reply::core_status)?;
+        Ok(match now.find(path) {
+            Some(claim) => Gate::App(Box::new(Visit {
+                claim: claim.clone(),
+                person,
+                caller,
+            })),
+            None => Gate::Withdrawn,
+        })
+    }
+
+    async fn hand_over(
+        &self,
+        visit: Visit,
+        path: String,
+        parts: &Parts,
+        body: Body,
+    ) -> Result<Response, StatusCode> {
+        let Visit {
+            claim,
+            person,
+            caller,
+        } = visit;
         let destination = rules::destination(&parts.headers, &claim.claim)?;
         let runtime = self.app.resolve::<ComponentRuntime>().await;
         let flight = runtime.flight().await.map_err(reply::runtime_status)?;
@@ -109,7 +152,7 @@ impl Served {
             .places
             .take(person)
             .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
-        let asked = asked(&parts, path, destination);
+        let asked = asked(parts, path, destination);
         let answered = relay(&flight, &claim.plugin, caller.clone(), asked, body).await?;
         let location = self.own_location(&claim.plugin, &answered.headers).await?;
         let by = (&flight, &caller);
@@ -171,14 +214,14 @@ impl Served {
     }
 
     async fn options(&self) -> Result<Response, StatusCode> {
-        let words = self
+        let table = self
             .cloud
             .plugins
-            .compliance_words(DEFAULT_COMPONENT_SCOPE)
+            .served_table(DEFAULT_COMPONENT_SCOPE)
             .await
             .map_err(reply::core_status)?;
         let dav = std::iter::once(COMPLIANCE.to_owned())
-            .chain(words)
+            .chain(table.compliance.iter().cloned())
             .collect::<Vec<_>>()
             .join(", ");
         let dav = HeaderValue::try_from(dav).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -199,13 +242,14 @@ impl Served {
         let Some(path) = normalise(value).filter(|path| could_be_claimed(path)) else {
             return Ok(None);
         };
-        let claim = self
+        let table = self
             .cloud
             .plugins
-            .served_path(DEFAULT_COMPONENT_SCOPE, &path)
+            .served_table(DEFAULT_COMPONENT_SCOPE)
             .await
             .map_err(reply::core_status)?;
-        Ok(claim
+        Ok(table
+            .find(&path)
             .filter(|claim| claim.plugin == plugin)
             .map(|_| value.clone()))
     }
@@ -240,8 +284,8 @@ async fn relay(
     let content = tokio::time::timeout(BODY_DEADLINE, taking)
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)??;
-    let uploaded = match &content {
-        Content::Blob(blob) => Some(blob.id.clone()),
+    let upload = match &content {
+        Content::Blob(blob) => Some(Upload::held(flight, plugin, &caller, &blob.id)),
         Content::Text(_) | Content::Bytes(_) => None,
     };
     let asked = ServedRequest {
@@ -249,10 +293,8 @@ async fn relay(
         ..asked
     };
     let answered = flight.serve(plugin, caller.clone(), asked).await;
-    if let Some(id) = uploaded
-        && let Err(error) = flight.discard_upload(plugin, &caller, &id).await
-    {
-        tracing::warn!(%error, "cannot discard the body of a served request");
+    if let Some(upload) = upload {
+        upload.release().await;
     }
     answered.map_err(reply::runtime_status)
 }

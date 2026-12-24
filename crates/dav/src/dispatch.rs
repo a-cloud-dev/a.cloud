@@ -35,9 +35,10 @@ async fn compliance(dav: &Dav) -> Result<HeaderValue, DavError> {
     let declared = dav
         .cloud
         .plugins
-        .compliance_words(DEFAULT_COMPONENT_SCOPE)
+        .served_table(DEFAULT_COMPONENT_SCOPE)
         .await?;
     let added = declared
+        .compliance
         .iter()
         .map(String::as_str)
         .filter(|word| !COMPLIANCE.contains(word));

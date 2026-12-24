@@ -13,6 +13,7 @@ use super::fixtures::Fixture;
 use super::world::{World, package};
 use crate::support;
 
+mod leaving;
 mod second;
 
 const PLUGIN: &str = "served";

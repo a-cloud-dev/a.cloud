@@ -17,6 +17,7 @@ mod order;
 mod page;
 mod refusals;
 mod resolve;
+mod served_table;
 mod serving;
 mod subscriptions;
 mod switches;
@@ -43,6 +44,8 @@ pub use resolve::{
     MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
     ResolveError, resolve_components,
 };
+pub(crate) use served_table::Loaded;
+pub use served_table::ServedTable;
 pub use tools::OfferingApp;
 
 pub use serving::{ComponentBlob, ComponentFailure};

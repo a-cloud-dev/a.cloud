@@ -1,11 +1,14 @@
 use std::collections::HashMap;
 
-use super::blobs::{BlobUpload, PluginBlob};
+use super::blobs::PluginBlob;
+use super::reservations::{Held, MAX_PENDING_BYTES, MAX_PENDING_FILES, waiting_is_full};
+use super::staged::BlobUpload;
 use super::{Capabilities, CapabilityError, CapabilityResult};
 
 const PENDING: &str = "SELECT count(*), coalesce(sum(size), 0)::bigint FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3
       AND NOT is_kept AND NOT is_used";
+const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 const UNCLAIMED: &str = "SELECT id, name, media_type, size FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND NOT is_kept AND id = ANY($4)";
 const MARK_USED: &str = "UPDATE plugin_blobs SET is_used = true
@@ -21,9 +24,6 @@ const KEPT_FILE: &str = "SELECT blob, name, media_type, size FROM plugin_blobs
 
 const DISCARD: &str = "DELETE FROM plugin_blobs
     WHERE tenant = $1 AND plugin_id = $2 AND uploaded_by = $3 AND id = $4 AND NOT is_kept";
-
-const MAX_PENDING_FILES: i64 = 40;
-const MAX_PENDING_BYTES: i64 = 512 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Uploader<'a> {
@@ -48,26 +48,56 @@ struct Unclaimed {
     size: i64,
 }
 
+async fn pending<'e>(db: impl sqlx::PgExecutor<'e>, by: Uploader<'_>) -> CapabilityResult<Held> {
+    let (files, bytes): (i64, i64) = sqlx::query_as(PENDING)
+        .bind(by.tenant)
+        .bind(by.plugin)
+        .bind(by.user)
+        .fetch_one(db)
+        .await?;
+    Ok(Held { files, bytes })
+}
+
 impl Capabilities {
+    pub async fn start_reserved_upload(
+        &self,
+        by: Uploader<'_>,
+        name: &str,
+        media_type: &str,
+    ) -> CapabilityResult<BlobUpload> {
+        let stored = pending(&self.db, by).await?;
+        let owner = (by.tenant.to_owned(), by.plugin.to_owned(), by.user);
+        let reservation = self.reservations.take(owner, stored)?;
+        let upload = self.start_upload(name, media_type)?;
+        Ok(upload.reserving(reservation))
+    }
+
     pub async fn accept_upload(
         &self,
         by: Uploader<'_>,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
-        let (files, bytes): (i64, i64) = sqlx::query_as(PENDING)
-            .bind(by.tenant)
-            .bind(by.plugin)
-            .bind(by.user)
-            .fetch_one(&self.db)
-            .await?;
         let size = i64::try_from(upload.size()).unwrap_or(i64::MAX);
-        if files >= MAX_PENDING_FILES || bytes.saturating_add(size) > MAX_PENDING_BYTES {
-            return Err(CapabilityError::Limit(
-                "too many files wait to be used".into(),
-            ));
+        let joined = self.join_upload(upload).await?;
+        let mut tx = self.db.begin().await?;
+        sqlx::query(ONE_AT_A_TIME)
+            .bind(format!("uploads|{}|{}|{}", by.tenant, by.plugin, by.user))
+            .execute(&mut *tx)
+            .await?;
+        let waiting = pending(&mut *tx, by).await?;
+        if waiting.files >= MAX_PENDING_FILES
+            || waiting.bytes.saturating_add(size) > MAX_PENDING_BYTES
+        {
+            return Err(waiting_is_full());
         }
-        self.store_upload((by.tenant, by.plugin), Some(by.user), upload)
-            .await
+        let scope = (by.tenant, by.plugin);
+        let stored = joined.record(&mut *tx, scope, Some(by.user)).await?;
+        tx.commit().await?;
+        Ok(stored)
+    }
+
+    pub async fn waiting_uploads(&self, by: Uploader<'_>) -> CapabilityResult<i64> {
+        Ok(pending(&self.db, by).await?.files)
     }
 
     pub async fn unclaimed_uploads(

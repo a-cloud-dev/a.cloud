@@ -1,4 +1,6 @@
-use acloud_core::capabilities::{BlobUpload, CapabilityResult, PluginBlob, PluginFile, Uploader};
+use acloud_core::capabilities::{
+    BlobUpload, CapabilityError, CapabilityResult, PluginBlob, PluginFile, Uploader,
+};
 use acloud_runtime::{Caller, Identity};
 
 use super::flight::Flight;
@@ -15,15 +17,19 @@ pub(super) fn uploader<'a>(plugin: &'a str, caller: &'a Caller) -> Option<Upload
 }
 
 impl Flight {
-    pub(crate) fn start_upload(
+    pub(crate) async fn start_upload(
         &self,
+        plugin: &str,
+        caller: &Caller,
         name: &str,
         media_type: &str,
     ) -> CapabilityResult<BlobUpload> {
+        let by = uploader(plugin, caller).ok_or(CapabilityError::Denied)?;
         self.engine()
             .services
             .capabilities
-            .start_upload(name, media_type)
+            .start_reserved_upload(by, name, media_type)
+            .await
     }
 
     pub(crate) async fn accept_upload(
@@ -32,8 +38,7 @@ impl Flight {
         caller: &Caller,
         upload: BlobUpload,
     ) -> CapabilityResult<PluginBlob> {
-        let by =
-            uploader(plugin, caller).ok_or(acloud_core::capabilities::CapabilityError::Denied)?;
+        let by = uploader(plugin, caller).ok_or(CapabilityError::Denied)?;
         self.engine()
             .services
             .capabilities
@@ -47,8 +52,7 @@ impl Flight {
         caller: &Caller,
         ids: &[String],
     ) -> CapabilityResult<Vec<PluginBlob>> {
-        let by =
-            uploader(plugin, caller).ok_or(acloud_core::capabilities::CapabilityError::Denied)?;
+        let by = uploader(plugin, caller).ok_or(CapabilityError::Denied)?;
         self.engine()
             .services
             .capabilities

@@ -52,7 +52,7 @@ pub(super) async fn take(
         match &mut upload {
             Some(upload) => upload.write(&chunk).await.map_err(failed)?,
             None if held.len() + chunk.len() > TEXT_BYTES => {
-                let mut started = start(flight, media_type)?;
+                let mut started = start(flight, plugin, caller, media_type).await?;
                 started.write(&held).await.map_err(failed)?;
                 started.write(&chunk).await.map_err(failed)?;
                 held = Vec::new();
@@ -66,7 +66,7 @@ pub(super) async fn take(
         None => match inline(held) {
             Ok(content) => return Ok(content),
             Err(raw) => {
-                let mut started = start(flight, media_type)?;
+                let mut started = start(flight, plugin, caller, media_type).await?;
                 started.write(&raw).await.map_err(failed)?;
                 started
             }
@@ -79,6 +79,12 @@ pub(super) async fn take(
     Ok(Content::Blob(blob))
 }
 
-fn start(flight: &Flight, media_type: &str) -> Result<BlobUpload, StatusCode> {
-    flight.start_upload("body", media_type).map_err(failed)
+async fn start(
+    flight: &Flight,
+    plugin: &str,
+    caller: &Caller,
+    media_type: &str,
+) -> Result<BlobUpload, StatusCode> {
+    let started = flight.start_upload(plugin, caller, "body", media_type);
+    started.await.map_err(failed)
 }

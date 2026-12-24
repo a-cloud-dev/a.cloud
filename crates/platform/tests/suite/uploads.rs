@@ -53,6 +53,53 @@ async fn version(env: &Env, node: i64) -> String {
     found.node.etag
 }
 
+const MAY_WAIT: usize = 40;
+
+#[tokio::test(flavor = "multi_thread")]
+async fn parallel_uploads_cannot_pass_the_number_that_may_wait() {
+    let env = Env::new().await;
+    for number in 0..MAY_WAIT - 2 {
+        surface_upload(&env, &number.to_string()).await.unwrap();
+    }
+
+    let (a, b, c, d) = tokio::join!(
+        surface_upload(&env, "a"),
+        surface_upload(&env, "b"),
+        surface_upload(&env, "c"),
+        surface_upload(&env, "d"),
+    );
+
+    let taken = [a, b, c, d].iter().filter(|one| one.is_ok()).count();
+    assert_eq!(taken, 2);
+    let waiting = env.capabilities.waiting_uploads(uploader(&env)).await;
+    assert_eq!(waiting.unwrap(), i64::try_from(MAY_WAIT).unwrap());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_that_are_still_arriving_count_too() {
+    let env = Env::new().await;
+    let mut arriving = Vec::new();
+    for _ in 0..MAY_WAIT {
+        let started = env
+            .capabilities
+            .start_reserved_upload(uploader(&env), "a.txt", "text/plain");
+        arriving.push(started.await.unwrap());
+    }
+    let one_more = env
+        .capabilities
+        .start_reserved_upload(uploader(&env), "b.txt", "text/plain")
+        .await;
+    assert!(matches!(one_more, Err(CapabilityError::Limit(_))));
+
+    arriving.pop();
+
+    let again = env
+        .capabilities
+        .start_reserved_upload(uploader(&env), "b.txt", "text/plain")
+        .await;
+    assert!(again.is_ok());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn saving_goes_on_past_the_number_of_uploads_that_may_wait() {
     let env = Env::new().await;
