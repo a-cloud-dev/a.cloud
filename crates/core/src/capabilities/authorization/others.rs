@@ -117,7 +117,7 @@ impl Capabilities {
         };
         let about = (subject.kind.as_str(), subject.id.as_str());
         let readers = audience
-            .readers_of_collection(&self.db, about, &[watcher.user], true)
+            .readers_of_collection(&self.db, about, &[watcher.user])
             .await?;
         if let Some(readers) = readers {
             return Ok(readers.contains(&watcher.user));

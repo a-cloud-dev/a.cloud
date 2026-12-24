@@ -15,8 +15,7 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
             let blobs = cloud.files.sweep_blobs().await?;
             let uploads = cloud.uploads.sweep_stale().await?;
             let locks = cloud.locks.sweep().await?;
-            let changes =
-                cloud.collections.prune_changes().await? + cloud.calendars.prune_inbox().await?;
+            let changes = cloud.collections.prune_changes().await?;
             let failed = purge_unreachable(&cloud).await;
             Ok((blobs, uploads, locks, changes, failed))
         })

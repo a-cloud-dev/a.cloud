@@ -6,29 +6,6 @@ use super::artifacts::ComponentStaging;
 use super::interface::Interface;
 use super::resolve::MAX_COMPONENT_INTERFACES;
 
-const ALARM_HANDLER: &str = "acloud:platform/alarm-handler@1.0.0";
-
-pub(super) fn check_alarms(staging: &ComponentStaging<'_>) -> Result<()> {
-    let is_subscribed = staging.manifest["subscriptions"]
-        .as_array()
-        .is_some_and(|all| {
-            all.iter()
-                .any(|one| one["source"] == "platform" && one["name"] == "collection.alarm")
-        });
-    let is_exported = staging.exports.iter().any(|one| one == ALARM_HANDLER);
-    if is_subscribed == is_exported {
-        return Ok(());
-    }
-    Err(crate::Error::invalid(
-        "subscriptions",
-        if is_subscribed {
-            "a subscription to platform/collection.alarm needs the export acloud:platform/alarm-handler@1.0.0"
-        } else {
-            "the export acloud:platform/alarm-handler@1.0.0 needs a subscription to platform/collection.alarm"
-        },
-    ))
-}
-
 const WEBHOOK_HANDLER: &str = "acloud:platform/webhook-handler@1.0.0";
 
 pub(super) fn check_webhooks(staging: &ComponentStaging<'_>) -> Result<()> {

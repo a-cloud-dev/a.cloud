@@ -1,7 +1,7 @@
 use acloud_core::capabilities::{Capabilities, Invocation, Party, PartyRef};
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{field, list, malformed, record, string, text};
+use crate::convert::{field, list, malformed, optional, record, string, text, texts};
 use crate::fault;
 
 const USER: &str = "user";
@@ -18,6 +18,11 @@ fn party(found: Party) -> Val {
 
 fn parties(found: Vec<Party>) -> Option<Val> {
     Some(Val::List(found.into_iter().map(party).collect()))
+}
+
+fn each<T>(found: Vec<Option<T>>, shown: fn(T) -> Val) -> Option<Val> {
+    let answers = found.into_iter().map(|one| optional(one.map(shown)));
+    Some(Val::List(answers.collect()))
 }
 
 fn wanted(value: &Val) -> Result<PartyRef, Fault> {
@@ -55,6 +60,16 @@ pub(crate) async fn call(
                 .map(parties)
                 .map_err(fault)
         }
+        ("accounts", [people]) => capabilities
+            .accounts(invocation, &texts(people)?)
+            .await
+            .map(|found| each(found, string))
+            .map_err(fault),
+        ("by-address", [addresses]) => capabilities
+            .parties_by_address(invocation, &texts(addresses)?)
+            .await
+            .map(|found| each(found, party))
+            .map_err(fault),
         _ => Err(malformed()),
     }
 }

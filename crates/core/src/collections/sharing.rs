@@ -1,4 +1,4 @@
-use super::{Access, Collection, Collections, Kind};
+use super::{Access, Collection, Collections};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -72,10 +72,9 @@ struct ShareRow {
 }
 
 impl Collections {
-    pub async fn shared_with(&self, actor: i64, kind: Kind) -> Result<Vec<SharedWith>> {
+    pub async fn shared_with(&self, actor: i64) -> Result<Vec<SharedWith>> {
         let rows: Vec<SharedRow> = sqlx::query_as(SHARED_WITH)
             .bind(actor)
-            .bind(kind.as_str())
             .fetch_all(self.pool())
             .await?;
         let mut found: Vec<SharedWith> = Vec::new();
@@ -98,12 +97,11 @@ impl Collections {
                 }),
             }
         }
-        found.retain(|entry| !(kind == Kind::AddressBook && entry.role == Role::Busy));
         Ok(found)
     }
 
-    pub async fn shares_of(&self, actor: i64, kind: Kind, home: &str) -> Result<Vec<ShareEntry>> {
-        let access = self.access(actor, kind, home).await?;
+    pub async fn shares_of(&self, actor: i64, home: &str) -> Result<Vec<ShareEntry>> {
+        let access = self.access(actor, home).await?;
         if !access.grants.manage {
             return Err(Error::Forbidden);
         }
@@ -145,33 +143,20 @@ impl Collections {
         Ok(())
     }
 
-    async fn checked_grant(
-        &self,
-        actor: i64,
-        kind: Kind,
-        home: &str,
-        role: Role,
-    ) -> Result<Access> {
-        let access = self.access(actor, kind, home).await?;
+    async fn checked_grant(&self, actor: i64, home: &str, role: Role) -> Result<Access> {
+        let access = self.access(actor, home).await?;
         Self::may_grant(&access, role)?;
-        if kind == Kind::AddressBook && role == Role::Busy {
-            return Err(Error::invalid(
-                "role",
-                "address books have no busy-only role",
-            ));
-        }
         Ok(access)
     }
 
     pub async fn share_with_user(
         &self,
         actor: i64,
-        kind: Kind,
         home: &str,
         grantee: i64,
         role: Role,
     ) -> Result<i64> {
-        let access = self.checked_grant(actor, kind, home, role).await?;
+        let access = self.checked_grant(actor, home, role).await?;
         if grantee == access.owner_id {
             return Err(Error::invalid("grantee", "the owner already has access"));
         }
@@ -193,12 +178,11 @@ impl Collections {
     pub async fn share_with_group(
         &self,
         actor: i64,
-        kind: Kind,
         home: &str,
         group: i64,
         role: Role,
     ) -> Result<i64> {
-        let access = self.checked_grant(actor, kind, home, role).await?;
+        let access = self.checked_grant(actor, home, role).await?;
         let known: Option<i64> = sqlx::query_scalar(GROUP_EXISTS)
             .bind(group)
             .fetch_optional(self.pool())
@@ -231,38 +215,11 @@ impl Collections {
             .fetch_optional(self.pool())
             .await?;
         let row = row.ok_or(Error::NotFound)?;
-        let collection: Option<Collection> = sqlx::query_as("SELECT id, owner_id, kind, uri, display_name, description, color, timezone, components, sync_seq, changes_floor, is_default, created_at FROM dav_collections WHERE id = $1")
+        let collection: Option<Collection> = sqlx::query_as("SELECT id, owner_id, uri, display_name, description, color, sync_seq, changes_floor, is_default, created_at FROM dav_collections WHERE id = $1")
             .bind(row.collection_id)
             .fetch_optional(self.pool())
             .await?;
         Ok((row, collection.ok_or(Error::NotFound)?))
-    }
-
-    pub async fn set_share_role(&self, actor: i64, share_id: i64, role: Role) -> Result<()> {
-        let (row, collection) = self.share_row(share_id).await?;
-        let acting = self
-            .role_of(actor, &collection)
-            .await?
-            .ok_or(Error::NotFound)?;
-        let current = Role::parse(&row.role).unwrap_or(Role::View);
-        let is_allowed = acting.can_manage()
-            && role != Role::Owner
-            && (acting == Role::Owner || (role < Role::Manage && current < Role::Manage));
-        if !is_allowed {
-            return Err(Error::Forbidden);
-        }
-        if collection.kind == Kind::AddressBook.as_str() && role == Role::Busy {
-            return Err(Error::invalid(
-                "role",
-                "address books have no busy-only role",
-            ));
-        }
-        sqlx::query("UPDATE dav_shares SET role = $2 WHERE id = $1")
-            .bind(share_id)
-            .bind(role.as_str())
-            .execute(self.pool())
-            .await?;
-        Ok(())
     }
 
     pub async fn unshare(&self, actor: i64, share_id: i64) -> Result<()> {
@@ -283,8 +240,8 @@ impl Collections {
         Ok(())
     }
 
-    pub async fn leave(&self, actor: i64, kind: Kind, home: &str) -> Result<()> {
-        let access = self.access(actor, kind, home).await?;
+    pub async fn leave(&self, actor: i64, home: &str) -> Result<()> {
+        let access = self.access(actor, home).await?;
         if access.owner_id == actor {
             return Err(Error::Forbidden);
         }

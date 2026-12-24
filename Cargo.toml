@@ -16,7 +16,6 @@ acloud-core = { path = "crates/core" }
 acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
-acloud-ical = { path = "crates/ical" }
 acloud-mail = { path = "crates/mail" }
 acloud-matrix = { path = "crates/matrix" }
 acloud-mcp = { path = "crates/mcp" }

@@ -4,15 +4,15 @@ use sqlx::PgPool;
 use crate::kit::*;
 
 #[sqlx::test]
-async fn a_rule_can_take_writing_away_from_a_calendar_editor_and_the_explainer_says_so(db: PgPool) {
+async fn a_rule_can_take_writing_away_from_an_editor_and_the_explainer_says_so(db: PgPool) {
     let w = world(db);
     let root = site_admin(&w, "root").await;
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let resource = calendar(&w, ann).await;
+    let resource = book(&w, ann).await;
     share(&w, ann, ben, Role::Edit).await;
     assert_eq!(grants(&w, ben, "ann").await, [true, true, false]);
-    let frozen = crate::deny("Frozen calendar", &["collections.items.write"]);
+    let frozen = crate::deny("Frozen contacts", &["collections.items.write"]);
     let made = crate::rule(&w.cloud, root, &crate::scoped(frozen, resource)).await;
     assert_eq!(grants(&w, ben, "ann").await, [true, false, false]);
     let explained = w

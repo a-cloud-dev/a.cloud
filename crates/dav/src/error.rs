@@ -25,7 +25,7 @@ const LOCKED: &str = "Sabre\\DAV\\Exception\\Locked";
 const INTERNAL: &str = "Sabre\\DAV\\Exception";
 const AUTHENTICATE: &str = "Basic realm=\"a.cloud\", charset=\"UTF-8\"";
 const RETRY_AFTER_SECONDS: &str = "60";
-pub(crate) const ALLOWED_METHODS: &str = "OPTIONS, GET, HEAD, DELETE, PROPFIND, PUT, PROPPATCH, COPY, MOVE, REPORT, MKCOL, MKCALENDAR, SEARCH, LOCK, UNLOCK";
+pub(crate) const ALLOWED_METHODS: &str = "OPTIONS, GET, HEAD, DELETE, PROPFIND, PUT, PROPPATCH, COPY, MOVE, REPORT, MKCOL, SEARCH, LOCK, UNLOCK";
 
 #[derive(Debug)]
 enum Extra {

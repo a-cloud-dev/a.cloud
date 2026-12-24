@@ -1,7 +1,7 @@
 use acloud_core::capabilities::{Capabilities, Invocation};
 use acloud_runtime::{Fault, Val};
 
-use crate::convert::{malformed, number, optional_text, text, texts};
+use crate::convert::{malformed, optional_text, text, texts};
 use crate::fault;
 use crate::shown::{self, listed};
 use crate::wanted;
@@ -13,22 +13,14 @@ pub(crate) async fn call(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     match function {
-        "all" | "entries" | "categories" | "objects" | "get" | "between" | "changes" => {
+        "all" | "entries" | "categories" | "objects" | "get" | "changes" => {
             read(capabilities, invocation, function, args).await
         }
         "apply" => match args {
             [operations] => capabilities
                 .apply_operations(invocation, &wanted::operations(operations)?)
                 .await
-                .map(|applied| Some(shown::applied(applied)))
-                .map_err(fault),
-            _ => Err(malformed()),
-        },
-        "apply-quietly" => match args {
-            [operations] => capabilities
-                .apply_quietly(invocation, &wanted::operations(operations)?)
-                .await
-                .map(|applied| Some(shown::applied(applied)))
+                .map(|applied| Some(listed(applied, shown::written)))
                 .map_err(fault),
             _ => Err(malformed()),
         },
@@ -43,8 +35,8 @@ async fn read(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     let answer = match (function, args) {
-        ("all", [kind]) => capabilities
-            .collections(invocation, wanted::kind(kind)?)
+        ("all", []) => capabilities
+            .collections(invocation)
             .await
             .map(|found| listed(found, shown::collection)),
         ("entries", [ids, filter, after, Val::U32(limit)]) => capabilities
@@ -69,15 +61,6 @@ async fn read(
             .fetched(invocation, &wanted::keys(keys)?)
             .await
             .map(shown::fetched),
-        ("between", [ids, start, end, after]) => capabilities
-            .between(
-                invocation,
-                &texts(ids)?,
-                (number(start)?, number(end)?),
-                optional_text(after)?,
-            )
-            .await
-            .map(shown::span),
         ("changes", [id, since, Val::U32(limit)]) => capabilities
             .collection_changes(invocation, text(id)?, optional_text(since)?, *limit)
             .await
@@ -94,8 +77,8 @@ async fn manage(
     args: &[Val],
 ) -> Result<Option<Val>, Fault> {
     let answer = match (function, args) {
-        ("create", [kind, details]) => capabilities
-            .create_collection(invocation, wanted::kind(kind)?, wanted::details(details)?)
+        ("create", [details]) => capabilities
+            .create_collection(invocation, wanted::details(details)?)
             .await
             .map(|made| Some(shown::collection(made))),
         ("update", [id, details]) => capabilities

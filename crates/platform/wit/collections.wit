@@ -3,13 +3,7 @@ package acloud:platform@1.0.0;
 interface collections {
     use types.{error};
 
-    enum kind {
-        calendar,
-        address-book,
-    }
-
     enum role {
-        busy,
         view,
         edit,
         manage,
@@ -18,12 +12,9 @@ interface collections {
 
     record collection {
         id: string,
-        kind: kind,
         name: string,
         description: string,
         color: string,
-        timezone: string,
-        components: list<string>,
         role: role,
         owner: string,
         owner-name: string,
@@ -35,7 +26,6 @@ interface collections {
         name: string,
         description: string,
         color: string,
-        timezone: string,
     }
 
     record object-key {
@@ -46,9 +36,7 @@ interface collections {
     record object {
         key: object-key,
         etag: string,
-        component: string,
         data: string,
-        masked: bool,
     }
 
     record object-page {
@@ -81,19 +69,6 @@ interface collections {
     record category {
         name: string,
         count: u32,
-    }
-
-    record occurrence {
-        key: object-key,
-        start: s64,
-        end: s64,
-    }
-
-    record span {
-        objects: list<object>,
-        occurrences: list<occurrence>,
-        truncated: list<object-key>,
-        next: option<string>,
     }
 
     record delta {
@@ -131,11 +106,6 @@ interface collections {
         etag: option<string>,
     }
 
-    record applied {
-        items: list<written>,
-        not-notified: list<string>,
-    }
-
     variant grantee {
         user(string),
         group(string),
@@ -148,8 +118,8 @@ interface collections {
         role: role,
     }
 
-    all: func(kind: kind) -> result<list<collection>, error>;
-    create: func(kind: kind, details: details) -> result<collection, error>;
+    all: func() -> result<list<collection>, error>;
+    create: func(details: details) -> result<collection, error>;
     update: func(collection: string, details: details) -> result<collection, error>;
     delete: func(collection: string) -> result<_, error>;
 
@@ -157,29 +127,11 @@ interface collections {
     categories: func(collections: list<string>) -> result<list<category>, error>;
     objects: func(collection: string, after: option<string>, limit: u32) -> result<object-page, error>;
     get: func(keys: list<object-key>) -> result<fetched, error>;
-    between: func(collections: list<string>, start: s64, end: s64, after: option<string>) -> result<span, error>;
     changes: func(collection: string, since: option<string>, limit: u32) -> result<delta, error>;
-    apply: func(operations: list<operation>) -> result<applied, error>;
-    apply-quietly: func(operations: list<operation>) -> result<applied, error>;
+    apply: func(operations: list<operation>) -> result<list<written>, error>;
 
     shares: func(collection: string) -> result<list<share>, error>;
     grant: func(collection: string, grantee: grantee, role: role) -> result<share, error>;
     revoke: func(collection: string, share: string) -> result<_, error>;
     leave: func(collection: string) -> result<_, error>;
-}
-
-interface alarm-handler {
-    use types.{subject};
-    use collections.{object-key};
-
-    record alarm {
-        id: string,
-        person: string,
-        key: object-key,
-        title: string,
-        start: s64,
-        about: subject,
-    }
-
-    handle: func(alarm: alarm) -> result<_, string>;
 }

@@ -28,7 +28,6 @@ pub enum SearchKind {
     File,
     Mail,
     Chat,
-    Event,
     Contact,
     Person,
     Plugin,

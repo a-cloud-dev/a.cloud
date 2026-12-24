@@ -110,31 +110,16 @@ Missing until a plugin page can hold a call. Plugin code runs in a worker inside
 3. The frame of the plugin itself stays as it is. It needs neither the permissions nor `allow=` attributes, also with the sealed surfaces.
 4. Ringing: a push for an incoming call. Today only the event `chat.changed` and the notifications of messages exist.
 
-## Calendars and address books
+## Address books
 
-Built: `collections` and `scheduling` in `crates/platform/wit`, both in `acloud:platform`. The core stays the only store; CalDAV and CardDAV work with or without a plugin.
+Built: `collections` in `crates/platform/wit`, in `acloud:platform`. The core stays the only store until the contacts leave it; CardDAV works with or without a plugin.
 
-- Both act for the signed-in person only. A job or an event handler gets `denied`.
+- It acts for the signed-in person only. A job or an event handler gets `denied`.
 - A write names the `etag` it saw. A `put` without one means the object must not exist. Whoever wrote in between, a phone or another page, causes `conflict`; nothing is overwritten. One `apply` is one transaction of at most 200 operations. It does not belong to a `sql` transaction of the plugin.
-- Invitations are sent by the core, the same way as for a sync client. `respond` answers the whole series.
-- `addresses` gives the form in which `ORGANIZER` and `ATTENDEE` name people of the directory, `my-addresses` every form that stands for the caller. The user name is in it, so it is asked here and not part of the directory.
-- Private events of others are missing and confidential or busy-only ones say `Busy`, everywhere. Lists by name, text and label hold only public objects of others.
 - `entries` is sorted by name and filtered by text or label; load the rows shown with `get`. A page holds at most 512 KiB of data; an object above 900 KiB comes with empty `data`.
-- `collection.changed` of source `platform` tells a subscriber that a collection or its shares changed, whoever wrote. It carries the subject `calendar` or `address-book` with its id and is coalesced while it waits. The handler calls `live.changed` so that open pages load again.
-- `between` takes at most 14 months and reports an object with 1000 occurrences or more in `truncated`.
-
-Limits of this version:
-
-- A calendar subscribed to a feed lives in the tables of the Calendar plugin. It is shown beside the calendars and does not sync to phones.
+- `collection.changed` of source `platform` tells a subscriber that an address book or its shares changed, whoever wrote. It carries the subject `address-book` with its id and is coalesced while it waits. The handler calls `live.changed` so that open pages load again.
 - There is no undo in the port. A plugin writes the earlier data again with the new `etag`.
 
-### Reminders
+## People by account name and address
 
-A plugin that exports `acloud:platform/alarm-handler` and subscribes to `platform/collection.alarm` is told when an alarm of a calendar event is due. One without the other is refused when it is installed. The administrator approves it as "Receives the reminders of all people".
-
-- Told are the owner of the calendar and the people who may change it; an event marked private only the owner. Each is told once per occurrence and alarm, also with two servers and after a restart.
-- The right is checked again when the alarm is handed over. A person who is disabled or lost the share gets nothing, also when the alarm was already waiting.
-- An alarm missed while the server stood still is delivered up to one hour late, later it is dropped.
-- The core keeps the next alarm of each event and looks only at those that are due, every 30 seconds.
-- Read are alarms relative to the start or end, up to 28 days, as the first event of a series has them. Alarms with a fixed date and alarms of changed single occurrences are not. All-day events count from midnight UTC.
-
+`directory.accounts` names the accounts of up to 200 ids, `directory.by-address` finds people by confirmed address or account name. Both answer in the order asked. An unknown person and one the asking person may not see get the same empty answer. A confirmed address wins over an account name that looks like it.

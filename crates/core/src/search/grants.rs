@@ -13,10 +13,7 @@ UNION ALL
 SELECT (5::bigint << 56) | c.id FROM dav_collections c WHERE c.owner_id = $1
 UNION ALL
 SELECT (5::bigint << 56) | s.collection_id FROM dav_shares s
- WHERE s.role IN ('view', 'edit', 'manage')
-   AND (s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1))
-UNION ALL
-SELECT (8::bigint << 56) | $1
+ WHERE s.user_id = $1 OR s.group_id IN (SELECT group_id FROM group_members WHERE user_id = $1)
 UNION ALL
 SELECT (9::bigint << 56) | $1
 UNION ALL

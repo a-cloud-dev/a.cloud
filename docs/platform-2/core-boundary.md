@@ -26,11 +26,11 @@ The core holds only what every plugin needs or what must not be left to a plugin
 
 ## Protocols and their data
 
-Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a calendar object with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
+Phones and desktop programs sync with a protocol server, not with an app. What such a client syncs is the state of the protocol: a contact with its ETag and sync token, a mailbox with UID and MODSEQ, a room with its events. This state and its rules stay native, next to the server of the protocol. Apps read and change it through ports.
 
 | Protocol | Native side | Plugin |
 | --- | --- | --- |
-| WebDAV, CalDAV, CardDAV | In the core, because they share storage and rights with files. Requests, collections, objects, sync tokens, sharing of collections, scheduling between accounts | Calendar and Contacts: pages, views, feeds, reminders, import and export |
+| WebDAV, CardDAV | In the core, because they share storage and rights with files. Requests, address books, cards, sync tokens, sharing of address books | Contacts: pages, views, import and export |
 | IMAP, SMTP | Mail service. Connections, mailboxes, delivery, submission, rules that run at delivery, domains and keys | Mail: pages, reading, writing, settings of rules |
 | Matrix, call signalling | Matrix service. The whole Matrix server with rooms and events, media tokens | Chat and Calls: pages, bell texts, meetings, guest lobby |
 | Office, PDF | Sandboxed child processes | Editors and document workflows |
@@ -54,7 +54,7 @@ An earlier version of this page gave the data to the plugins. That would have pu
 - Without the service its port answers `unavailable`, and everything else works.
 - Transactions do not span core and service. A plugin writes through the port first and repairs from events.
 
-The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. Whether calendar and contacts sync follow is decided after that, with measurements.
+The built-in Mail and Chat pages are removed. The mail server and the Matrix server are still part of the core; they leave it when their plugins arrive, and until then the ports hide the difference. The calendar has left: its plugin keeps the data and answers CalDAV itself. Contacts follow in the same way.
 
 ## Leaves
 

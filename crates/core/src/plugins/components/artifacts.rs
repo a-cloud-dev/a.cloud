@@ -12,7 +12,7 @@ use super::audit::record;
 use super::claims::add_claims;
 use super::error::ComponentError;
 use super::resolve::ComponentImport;
-use super::staging_checks::{check_alarms, check_interfaces, check_servers, check_webhooks};
+use super::staging_checks::{check_interfaces, check_servers, check_webhooks};
 
 #[derive(Clone, Copy)]
 pub struct ComponentArtifact<'a> {
@@ -113,7 +113,6 @@ pub(super) async fn stage_on(
     staging: &ComponentStaging<'_>,
 ) -> std::result::Result<bool, ComponentError> {
     check_interfaces(staging)?;
-    check_alarms(staging)?;
     check_webhooks(staging)?;
     check_servers(staging)?;
     let artifact = staging.artifact;

@@ -18,7 +18,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 29] = [
+pub(super) const CAPABILITIES: [Capability; 28] = [
     declared(
         "serve",
         (
@@ -302,23 +302,12 @@ pub(super) const CAPABILITIES: [Capability; 29] = [
     declared(
         "acloud:platform/collections",
         (
-            "Work with your calendars and address books",
-            "Changes and shares events and contacts you may change, and invites guests in your name, also by mail",
+            "Work with your address books",
+            "Changes and shares contacts you may change",
         ),
         (
-            "Mit deinen Kalendern und Adressbüchern arbeiten",
-            "Ändert und teilt Termine und Kontakte, die du ändern darfst, und lädt in deinem Namen Gäste ein, auch per E-Mail",
-        ),
-    ),
-    declared(
-        "acloud:platform/scheduling",
-        (
-            "Answer invitations and find free times",
-            "Sees when people you share with are busy",
-        ),
-        (
-            "Einladungen beantworten und freie Zeiten finden",
-            "Sieht, wann Personen mit geteilten Kalendern belegt sind",
+            "Mit deinen Adressbüchern arbeiten",
+            "Ändert und teilt Kontakte, die du ändern darfst",
         ),
     ),
     declared(

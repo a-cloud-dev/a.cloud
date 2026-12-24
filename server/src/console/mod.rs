@@ -1,6 +1,5 @@
 mod backup;
 mod chat_upkeep;
-mod collection_alarms;
 mod create_user;
 mod healthcheck;
 mod mail_healthcheck;
@@ -16,7 +15,6 @@ mod unreachable;
 use laravel::console::Commands;
 
 pub use chat_upkeep::chat_upkeep;
-pub use collection_alarms::collection_alarms;
 pub use mail_outbox::mail_outbox;
 pub use plugin_work::plugin_work;
 pub use search_work::search_work;
