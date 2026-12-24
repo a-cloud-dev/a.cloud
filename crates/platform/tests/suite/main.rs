@@ -49,6 +49,8 @@ mod notifications;
 #[cfg(test)]
 mod outbound;
 #[cfg(test)]
+mod people;
+#[cfg(test)]
 mod pictures;
 #[cfg(test)]
 mod previews;

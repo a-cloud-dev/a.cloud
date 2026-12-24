@@ -33,9 +33,9 @@ impl Dice {
     }
 }
 
-struct World {
-    env: Env,
-    people: Vec<i64>,
+pub(crate) struct World {
+    pub(crate) env: Env,
+    pub(crate) people: Vec<i64>,
     groups: Vec<i64>,
 }
 
@@ -85,7 +85,7 @@ impl World {
         }
     }
 
-    fn capabilities(&self) -> &Capabilities {
+    pub(crate) fn capabilities(&self) -> &Capabilities {
         &self.env.capabilities
     }
 
@@ -162,7 +162,7 @@ impl World {
         }
     }
 
-    async fn checked(&self, user: i64) -> BTreeMap<String, Vec<String>> {
+    pub(crate) async fn checked(&self, user: i64) -> BTreeMap<String, Vec<String>> {
         let by = acting(&self.env, user, "main");
         let mut found = BTreeMap::new();
         for number in 0..RESOURCES {
@@ -202,7 +202,7 @@ impl World {
     }
 }
 
-async fn generated() -> World {
+pub(crate) async fn generated() -> World {
     let world = World::new().await;
     let mut dice = Dice(0x5eed);
     for number in 0..RESOURCES {

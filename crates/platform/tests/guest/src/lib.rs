@@ -33,6 +33,7 @@ macro_rules! errors {
 
 mod chat;
 mod drive;
+mod holders;
 mod mail;
 mod remote;
 mod services;
@@ -207,6 +208,7 @@ fn accessible(kind: &str, action: &str, after: &str, limit: &str) -> Result<Stri
 fn listing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["accessible", kind, action, after, limit] => accessible(kind, action, after, limit),
+        ["people", kind, id, action, after, limit] => holders::of(kind, id, action, after, limit),
         ["allowed", kind, id, action, people @ ..] => {
             let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
             authorization::allowed(kind, id, action, &people)

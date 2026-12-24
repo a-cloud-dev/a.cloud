@@ -30,8 +30,8 @@ mod uploads;
 mod work;
 
 pub use authorization::{
-    Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomGuard,
-    RoomRight, RoomRights, Watcher,
+    Accessible, AccessiblePage, Grantee, MAX_PAGE, MAX_PEOPLE, Member, PeopleAsked, PeoplePage,
+    PersonActions, Resource, ResourceShare, RoomGuard, RoomRight, RoomRights, Watcher,
 };
 pub use blobs::{CallBlobs, PluginBlob};
 pub use channel::{
