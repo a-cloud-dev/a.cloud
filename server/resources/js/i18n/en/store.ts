@@ -72,6 +72,7 @@ export const enStore = {
   'store.versions': 'Versions',
   'store.opens': 'Opens files',
   'store.opens.default': 'Default app for .{extension} files',
+  'store.worksWithout': 'Works without {name} until both are up to date.',
   'store.keys': 'Keys',
   'store.keys.intro': 'Passwords and access keys this app needs. They are stored encrypted and never shown again, not to you and not to the app.',
   'store.keys.set': 'Set',

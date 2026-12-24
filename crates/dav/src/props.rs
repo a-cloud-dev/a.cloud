@@ -6,8 +6,6 @@ pub(crate) const NS_DAV: &str = "DAV:";
 pub(crate) const NS_OC: &str = "http://owncloud.org/ns";
 pub(crate) const NS_NC: &str = "http://nextcloud.org/ns";
 pub(crate) const NS_OCS: &str = "http://open-collaboration-services.org/ns";
-pub(crate) const NS_CARD: &str = "urn:ietf:params:xml:ns:carddav";
-pub(crate) const NS_CS: &str = "http://calendarserver.org/ns/";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Prop {
@@ -92,7 +90,7 @@ impl Column {
 }
 
 pub(crate) fn is_reserved_namespace(ns: &str) -> bool {
-    matches!(ns, NS_DAV | NS_OC | NS_NC | NS_OCS | NS_CARD | NS_CS)
+    matches!(ns, NS_DAV | NS_OC | NS_NC | NS_OCS)
 }
 
 pub(crate) fn columns(props: &[Prop]) -> Vec<Column> {

@@ -5,7 +5,6 @@ mod common;
 mod kit;
 
 mod audit;
-mod collections;
 mod coverage;
 mod escalation;
 mod explainer;

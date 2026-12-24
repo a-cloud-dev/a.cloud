@@ -6,15 +6,13 @@ One repository, one version, one release. A service that faces hostile input or 
 
 | Service | Contains | Required | How to run it |
 | --- | --- | --- | --- |
-| cloud | sign-in, files, search, store, administration, the web interface, WebDAV, CardDAV, the Matrix server, MCP | yes | `deploy/compose.yml` |
-| mail | our own SMTP and IMAP server, same image, own process (`mail:serve`), because it faces the internet | no | profile `mail` in `deploy/compose.yml`, `docs/mail.md` |
-| calls | LiveKit with TURN | no | `deploy/compose.calls.yml`, `deploy/calls.md` |
+| cloud | sign-in, files, search, store, administration, the web interface, WebDAV, MCP | yes | `deploy/compose.yml` |
 | embed | embeddings and reranker for search | no | `deploy/compose.embed.yml`, `deploy/embed.md` |
 | db | PostgreSQL | yes | `deploy/compose.yml` |
 
 `COMPOSE_PROFILES` chooses the optional services. `deploy/docker-compose.enterprise.yml` and `deploy/helm` run the cloud image several times with different roles (`ACLOUD_ROLES`, `ACLOUD_ZONE`).
 
-The private network is not the protection. Only the reverse proxy and what must be reachable from outside (mail ports, media ports of calls) is published.
+The private network is not the protection. Only the reverse proxy is published.
 
 ## Connections to the database
 

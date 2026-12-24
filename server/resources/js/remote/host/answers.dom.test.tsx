@@ -6,6 +6,7 @@ import { NavItem, NavSection, Page } from '@a-cloud/ui'
 import { guestMessage } from '@a-cloud/ui/protocol'
 import { servePlugin, type Plugin } from '@a-cloud/ui/runtime'
 import { NAV_SLOT, slotTarget } from '@/ui/hooks/slot'
+import { PluginNavigation } from './navigation.tsx'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef, type Shown } from './session.ts'
 
@@ -54,6 +55,7 @@ function stage(id: string) {
       root.render(
         <StrictMode>
           <RemoteView plugin={plugin} shown={shown(name)} />
+          <PluginNavigation plugin={plugin} />
         </StrictMode>,
       ),
     )

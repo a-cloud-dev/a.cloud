@@ -1,4 +1,3 @@
-import { enCall } from './call'
 import { enAccount } from './account'
 import { enRichtext } from './richtext'
 import { enAdmin } from './admin'
@@ -14,7 +13,6 @@ import { enShell } from './shell'
 export const en = {
   ...enRichtext,
   ...enCore,
-  ...enCall,
   ...enFiles,
   ...enApps,
   ...enIdentity,

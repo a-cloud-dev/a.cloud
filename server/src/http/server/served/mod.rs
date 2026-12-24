@@ -33,6 +33,7 @@ use crate::services::component_runtime::{
 const BODY_DEADLINE: Duration = Duration::from_secs(10 * 60);
 const UNKNOWN_CLIENT: &str = "unknown";
 const METHODS: &str = "OPTIONS, GET, HEAD, DELETE, PROPFIND, PUT, PROPPATCH, COPY, MOVE, REPORT, MKCOL, MKCALENDAR, LOCK, UNLOCK";
+const METHODS_WITH_POST: &str = "OPTIONS, GET, HEAD, POST, DELETE, PROPFIND, PUT, PROPPATCH, COPY, MOVE, REPORT, MKCOL, MKCALENDAR, LOCK, UNLOCK";
 const COMPLIANCE: &str = "1, 3";
 
 pub(super) struct Served {
@@ -111,7 +112,7 @@ impl Served {
             return Ok(Gate::Answered(reply::moved(target)));
         }
         if parts.method == Method::OPTIONS && claim.claim.starts_with(DAV_ROOT) {
-            return self.options().await.map(Gate::Answered);
+            return self.options(claim).await.map(Gate::Answered);
         }
         let (person, caller) = self.sign_in(&claim.plugin, parts).await?;
         let fresh = self
@@ -212,7 +213,7 @@ impl Served {
         })
     }
 
-    async fn options(&self) -> Result<Response, StatusCode> {
+    async fn options(&self, claim: &ServedPath) -> Result<Response, StatusCode> {
         let table = self
             .cloud
             .plugins
@@ -224,7 +225,12 @@ impl Served {
             .collect::<Vec<_>>()
             .join(", ");
         let dav = HeaderValue::try_from(dav).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        Ok(reply::allowed(dav, METHODS))
+        let methods = if claim.post {
+            METHODS_WITH_POST
+        } else {
+            METHODS
+        };
+        Ok(reply::allowed(dav, methods))
     }
 
     async fn own_location(

@@ -1,3 +1,4 @@
+import { use } from 'react'
 import * as v from 'valibot'
 import { MoreHorizontalIcon } from 'lucide-react'
 import { IconButton } from '@/ui/Button'
@@ -10,7 +11,8 @@ import { readStored, useStoredValue, writeStored } from '@/ui/hooks/useStoredVal
 import { Empty } from '@/ui/Empty'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { SortableTree } from '@/ui/SortableTree'
-import { TitleField } from '@/ui/TitleField'
+import { PageTitleField, TitleField } from '@/ui/TitleField'
+import { OwnHeading } from './named.ts'
 import { useDraft } from './draft.ts'
 import type { Session } from './session.ts'
 
@@ -20,8 +22,9 @@ export function RemoteTitleField({ session, id, props, events }: Bound<'TitleFie
   const t = useT()
   const changes = events.includes('change')
   const [value, change] = useDraft(session, id, props.value, changes)
+  const Shown = use(OwnHeading) ? PageTitleField : TitleField
   return (
-    <TitleField
+    <Shown
       label={props.label}
       value={value}
       placeholder={props.placeholder}

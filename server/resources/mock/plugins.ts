@@ -120,7 +120,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
   const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
-  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, installedApps, files, ...page } }
+  return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, watching: page.view === 'Draft' ? { url: '/watch/mock', key: 'draft', watches: false } : null, installedApps, files, ...page } }
 }
 
 export function pluginVisit(session: Session, path: string, body: Record<string, unknown>, attached: string): string | null {

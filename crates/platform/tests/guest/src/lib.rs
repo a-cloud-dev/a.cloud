@@ -31,10 +31,9 @@ macro_rules! errors {
     };
 }
 
-mod chat;
-mod dav;
 mod drive;
-mod mail;
+mod holders;
+mod outgoing;
 mod remote;
 mod services;
 
@@ -208,6 +207,7 @@ fn accessible(kind: &str, action: &str, after: &str, limit: &str) -> Result<Stri
 fn listing(step: &[&str]) -> Option<Result<String, String>> {
     Some(match step {
         ["accessible", kind, action, after, limit] => accessible(kind, action, after, limit),
+        ["people", kind, id, action, after, limit] => holders::of(kind, id, action, after, limit),
         ["allowed", kind, id, action, people @ ..] => {
             let people: Vec<String> = people.iter().map(|id| (*id).to_owned()).collect();
             authorization::allowed(kind, id, action, &people)
@@ -372,12 +372,10 @@ impl exports::zz::probe::probe::Guest for Probe {
                             .or_else(|| people(&step))
                             .or_else(|| finding(&step))
                             .or_else(|| storing(&step))
-                            .or_else(|| mail::mailing(&step))
-                            .or_else(|| chat::chatting(&step))
+                            .or_else(|| outgoing::sending(&step))
                             .or_else(|| remote::secrets_step(&step))
                             .or_else(|| remote::http_step(&step))
                             .or_else(|| drive::drive(&step))
-                            .or_else(|| dav::synced(&step))
                             .unwrap_or_else(|| other(&step)),
                     ),
                 }

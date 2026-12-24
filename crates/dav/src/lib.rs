@@ -1,5 +1,4 @@
 mod auth;
-mod books;
 mod chunking;
 mod conditions;
 mod date;
@@ -54,16 +53,6 @@ const MOUNTS: [&str; 6] = [
     "/remote.php/webdav/{*path}",
 ];
 
-async fn well_known() -> axum::response::Response {
-    let mut response = axum::response::Response::new(axum::body::Body::empty());
-    *response.status_mut() = axum::http::StatusCode::MOVED_PERMANENTLY;
-    response.headers_mut().insert(
-        axum::http::header::LOCATION,
-        axum::http::HeaderValue::from_static("/remote.php/dav/"),
-    );
-    response
-}
-
 pub fn router(cloud: Cloud) -> Router {
     mounted(state::Dav::new(cloud))
 }
@@ -74,12 +63,10 @@ pub fn router_with(cloud: Cloud, discovery: Arc<dyn Discovery>) -> Router {
 
 fn mounted(dav: state::Dav) -> Router {
     let dav = Arc::new(dav);
-    let discovery = Router::new().route("/.well-known/carddav", any(well_known));
     MOUNTS
         .iter()
         .fold(Router::new(), |router, mount| {
             router.route(mount, any(dispatch::handle))
         })
         .with_state(dav)
-        .merge(discovery)
 }

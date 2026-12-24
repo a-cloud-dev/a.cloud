@@ -26,8 +26,6 @@ pub struct CloudConfig {
     pub transfers_per_account: usize,
     #[env("TRANSFERS_PER_ADDRESS", default = 64)]
     pub transfers_per_address: usize,
-    #[env("CHAT_PUSH_ALLOW_LOCAL", default = false)]
-    pub chat_push_allow_local: bool,
     #[env("TRUSTED_PROXIES", separator = ",")]
     pub trusted_proxies: Vec<String>,
 }
@@ -98,7 +96,6 @@ mod tests {
             )),
             transfers_per_account: 32,
             transfers_per_address: 64,
-            chat_push_allow_local: false,
             trusted_proxies: proxies.iter().map(|entry| (*entry).to_owned()).collect(),
         }
     }

@@ -120,7 +120,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_unreachable_server_is_an_error_within_the_timeout() {
-        let check = reachable("livekit", "ws://127.0.0.1:9").await;
+        let check = reachable("service", "ws://127.0.0.1:9").await;
         assert_eq!(check.status, Status::Error);
     }
 }

@@ -23,7 +23,7 @@ const KEY_MODEL: &str = "search.embeddings.model";
 const KEY_RERANK: &str = "search.rerank.enabled";
 const KEY_KINDS: &str = "search.embeddings.kinds";
 const KEY_CONFIRMED: &str = "search.embeddings.confirmed";
-const PRIVATE_KINDS: [Kind; 2] = [Kind::Mail, Kind::Chat];
+const PRIVATE_KINDS: [Kind; 1] = [Kind::Plugin];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EmbedKind {

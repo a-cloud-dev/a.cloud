@@ -36,6 +36,16 @@ interface authorization {
         next: option<string>,
     }
 
+    record person-actions {
+        person: string,
+        actions: list<string>,
+    }
+
+    record people-page {
+        people: list<person-actions>,
+        next: option<string>,
+    }
+
     register: func(kind: string, id: string) -> result<_, error>;
     register-shared: func(kind: string, id: string, members: list<member>) -> result<_, error>;
     transfer: func(kind: string, id: string, new-owner: string) -> result<_, error>;
@@ -46,5 +56,6 @@ interface authorization {
     grants: func(kind: string, id: string) -> result<list<share-entry>, error>;
     revoke: func(share: s64) -> result<_, error>;
     accessible: func(kind: string, action: string, after: option<string>, limit: u32) -> result<resource-page, error>;
+    people: func(kind: string, id: string, action: option<string>, after: option<string>, limit: u32) -> result<people-page, error>;
     allowed: func(kind: string, id: string, action: string, people: list<string>) -> result<list<string>, error>;
 }

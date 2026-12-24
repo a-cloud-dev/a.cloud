@@ -1,4 +1,5 @@
 use super::declared::Declared;
+use super::people::PersonActions;
 use super::visible::Audience;
 use super::{Resource, check_reference, owned, unavailable};
 use crate::capabilities::identity::MAX_LOOKUP;
@@ -48,6 +49,30 @@ impl Person {
             .lens(self.person, &self.groups)
             .permits(key, action, self.granted.has(action))
     }
+
+    pub(super) fn actions(
+        &self,
+        rules: &PluginRules,
+        resource: &Resource,
+        declared: &Declared,
+    ) -> PersonActions {
+        let held = |action: &&String| self.may(rules, resource, action);
+        PersonActions {
+            person: self.person.to_string(),
+            actions: declared.actions().iter().filter(held).cloned().collect(),
+        }
+    }
+}
+
+pub(super) fn holds_one<'a>(
+    people: impl IntoIterator<Item = &'a Person>,
+    rules: &PluginRules,
+    resource: &Resource,
+    declared: &Declared,
+) -> bool {
+    people
+        .into_iter()
+        .any(|person| !person.actions(rules, resource, declared).actions.is_empty())
 }
 
 fn require_a_right(
@@ -59,14 +84,8 @@ fn require_a_right(
     let (Some(caller), declared) = asked else {
         return Ok(());
     };
-    let holds_one = found.iter().any(|person| {
-        person.person == caller
-            && declared
-                .actions()
-                .iter()
-                .any(|action| person.may(rules, resource, action))
-    });
-    if holds_one {
+    let of_caller = found.iter().filter(|person| person.person == caller);
+    if holds_one(of_caller, rules, resource, declared) {
         Ok(())
     } else {
         Err(CapabilityError::Denied)
@@ -115,13 +134,6 @@ impl Capabilities {
             tenant: watcher.tenant,
             plugin: watcher.plugin,
         };
-        let about = (subject.kind.as_str(), subject.id.as_str());
-        let readers = audience
-            .readers_of_collection(&self.db, about, &[watcher.user])
-            .await?;
-        if let Some(readers) = readers {
-            return Ok(readers.contains(&watcher.user));
-        }
         let registered: bool = sqlx::query_scalar(REGISTERED)
             .bind(watcher.tenant)
             .bind(watcher.plugin)

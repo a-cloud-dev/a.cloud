@@ -1,27 +1,21 @@
 mod access;
 mod blobs;
-mod calls;
-mod chat;
-mod collections;
 mod convert;
 mod directory;
 mod files;
 mod http;
 mod live;
-mod mail;
 mod notifications;
+mod outgoing;
 mod outward;
-mod pictures;
 mod reading;
 mod search;
 mod secrets;
 mod servers;
 mod session;
-mod shown;
 mod sql;
 #[cfg(feature = "testing")]
 pub mod testing;
-mod wanted;
 mod webhooks;
 mod work;
 
@@ -38,14 +32,11 @@ use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
 pub use outward::{Outward, Surroundings};
-pub use pictures::{Picture, PictureError, Pictures, sniffed};
 pub use rustls::ClientConfig;
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 25] = [
+pub const WIT: [(&str, &str); 20] = [
     ("types", include_str!("../wit/types.wit")),
-    ("chat", include_str!("../wit/chat.wit")),
-    ("calls", include_str!("../wit/calls.wit")),
     ("webhooks", include_str!("../wit/webhooks.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
     ("identity", include_str!("../wit/identity.wit")),
@@ -60,17 +51,14 @@ pub const WIT: [(&str, &str); 25] = [
     ("search", include_str!("../wit/search.wit")),
     ("live", include_str!("../wit/live.wit")),
     ("blobs", include_str!("../wit/blobs.wit")),
-    ("mail", include_str!("../wit/mail.wit")),
     (
         "mail-submission",
         include_str!("../wit/mail-submission.wit"),
     ),
-    ("mail-delivery", include_str!("../wit/mail-delivery.wit")),
     ("secrets", include_str!("../wit/secrets.wit")),
     ("servers", include_str!("../wit/servers.wit")),
     ("files", include_str!("../wit/files.wit")),
     ("http-client", include_str!("../wit/http-client.wit")),
-    ("collections", include_str!("../wit/collections.wit")),
 ];
 
 #[derive(Debug, thiserror::Error)]

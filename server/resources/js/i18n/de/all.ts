@@ -1,4 +1,3 @@
-import { deCall } from './call'
 import type { MessageKey } from '../messages'
 import { deRichtext } from './richtext'
 import { deAccount } from './account'
@@ -15,7 +14,6 @@ import { deShell } from './shell'
 export const de: Record<MessageKey, string> = {
   ...deRichtext,
   ...deCore,
-  ...deCall,
   ...deFiles,
   ...deApps,
   ...deIdentity,

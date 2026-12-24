@@ -1,10 +1,10 @@
 import type { HealthCheckView, HealthStatus } from '@/types/api'
 import type { MessageKey, Translator } from '@/i18n'
 
-export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'search' | 'mailQueue' | 'livekit' | 'connections' | 'pluginStorage' | 'version'
+export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'search' | 'outgoing' | 'connections' | 'pluginStorage' | 'version'
 type Part = 'title' | 'ok' | 'warning' | 'error' | 'fix'
 
-const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'search', 'mailQueue', 'livekit', 'connections', 'pluginStorage', 'version']
+const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'search', 'outgoing', 'connections', 'pluginStorage', 'version']
 
 export function knownId(id: string): CheckId | null {
   return IDS.find((candidate) => candidate === id) ?? null

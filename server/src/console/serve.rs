@@ -41,8 +41,7 @@ impl Serve {
             shutdown_grace: *config.shutdown_timeout,
             idle_timeout: *config.idle_timeout,
         };
-        let chat = app.resolve::<acloud_matrix::Matrix>().await;
-        let router = server::router_beside(app, &cloud, &chat);
+        let router = server::router(app, &cloud);
         let serve = async {
             server::serve(listener, router, options, termination()).await?;
             Ok(0)

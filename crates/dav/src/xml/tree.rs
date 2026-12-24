@@ -20,7 +20,6 @@ pub(crate) struct Element {
     pub text: String,
     pub children: Vec<Element>,
     pub pieces: Vec<Piece>,
-    pub attrs: Vec<(String, String)>,
 }
 
 impl Element {
@@ -35,13 +34,6 @@ impl Element {
         for child in &self.children {
             child.find_all(ns, name, out);
         }
-    }
-
-    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
-        self.attrs
-            .iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
     }
 
     pub(crate) fn write_inner(&self, out: &mut String) {
@@ -87,25 +79,9 @@ fn open_element(
         ResolveResult::Unbound => String::new(),
         ResolveResult::Unknown(_) => return Err(malformed()),
     };
-    let attrs = start
-        .attributes()
-        .with_checks(false)
-        .filter_map(std::result::Result::ok)
-        .filter(|attribute| {
-            let key = attribute.key.as_ref();
-            key != "xmlns" && !key.starts_with("xmlns:")
-        })
-        .map(|attribute| {
-            (
-                attribute.key.local_name().as_ref().to_owned(),
-                attribute.value.to_string(),
-            )
-        })
-        .collect();
     Ok(Element {
         ns,
         name: start.local_name().as_ref().to_owned(),
-        attrs,
         ..Element::default()
     })
 }
@@ -238,19 +214,6 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(again.children[0].ns, "urn:b");
-    }
-
-    #[test]
-    fn attributes_are_kept_without_namespace_declarations() {
-        let root = parse(
-            r#"<c:time-range xmlns:c="urn:c" start="20260101T000000Z" end="20260201T000000Z"/>"#,
-        )
-        .unwrap()
-        .unwrap();
-        assert_eq!(root.attr("start"), Some("20260101T000000Z"));
-        assert_eq!(root.attr("end"), Some("20260201T000000Z"));
-        assert_eq!(root.attr("c"), None);
-        assert_eq!(root.attrs.len(), 2);
     }
 
     #[test]

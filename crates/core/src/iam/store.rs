@@ -178,8 +178,7 @@ impl Iam {
     pub(crate) async fn exists(&self, table: &'static str, id: i64) -> Result<bool> {
         let sql = match table {
             "users" => "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)",
-            "groups" => "SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1)",
-            _ => "SELECT EXISTS (SELECT 1 FROM dav_collections WHERE id = $1)",
+            _ => "SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1)",
         };
         Ok(sqlx::query_scalar(sql).bind(id).fetch_one(&self.db).await?)
     }

@@ -46,12 +46,21 @@ impl NodeListener {
             heard = self.inner.try_recv() => Ok(heard?),
         }
     }
+}
 
-    pub(crate) async fn recv(&mut self) -> Result<PgNotification> {
-        loop {
-            if let Some(heard) = self.try_recv().await? {
-                return Ok(heard);
-            }
-        }
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[sqlx::test]
+    async fn closing_the_pool_ends_a_listener(db: PgPool) {
+        let mut listener = NodeListener::connect(&db, &["news"]).await.unwrap();
+
+        let ended = async { tokio::join!(listener.try_recv(), db.close()).0.is_err() };
+
+        let patience = Duration::from_secs(3);
+        assert!(tokio::time::timeout(patience, ended).await.unwrap());
     }
 }

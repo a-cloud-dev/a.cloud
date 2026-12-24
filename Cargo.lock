@@ -9,15 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
-name = "abnf-core"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "512117e495e0f6e9b5f0511b344d8e98b0bb77347a2f25ee65e59eacf5f83a9d"
-dependencies = [
- "nom 7.1.3",
-]
-
-[[package]]
 name = "acloud"
 version = "0.6.0"
 dependencies = [
@@ -26,8 +17,6 @@ dependencies = [
  "acloud-dav",
  "acloud-embed",
  "acloud-extract",
- "acloud-mail",
- "acloud-matrix",
  "acloud-mcp",
  "acloud-platform",
  "acloud-plugins",
@@ -54,20 +43,22 @@ dependencies = [
  "jsonwebtoken",
  "laravel-rust",
  "laravel-rust-http",
+ "mail-send",
  "mimalloc",
  "p256",
  "percent-encoding",
  "qrcode",
- "quick-xml",
  "rand 0.9.5",
  "rcgen",
  "reqwest",
  "rlimit",
  "rmcp",
  "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "smtp-proto",
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
@@ -107,15 +98,14 @@ dependencies = [
  "bcrypt",
  "blake3",
  "bytes",
- "calcard",
  "chrono",
+ "chrono-tz",
  "csv",
  "futures-util",
  "hex",
  "hmac 0.12.1",
  "ipnet",
- "mail-builder 2.0.1",
- "mail-parser 1.0.6",
+ "mail-builder",
  "mailcraft-html",
  "mime_guess",
  "rand 0.9.5",
@@ -183,54 +173,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "zip",
-]
-
-[[package]]
-name = "acloud-mail"
-version = "0.6.0"
-dependencies = [
- "acloud-core",
- "base64 0.23.1",
- "bytes",
- "chrono",
- "futures-util",
- "imap-codec",
- "mail-auth",
- "mail-builder 2.0.1",
- "mail-parser 1.0.6",
- "mail-send",
- "rand 0.9.5",
- "rcgen",
- "rustls",
- "rustls-native-certs",
- "smtp-proto",
- "sqlx",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "acloud-matrix"
-version = "0.6.0"
-dependencies = [
- "acloud-core",
- "axum",
- "bytes",
- "futures-util",
- "http-body-util",
- "reqwest",
- "ruma",
- "serde",
- "serde_json",
- "sqlx",
- "tempfile",
- "tokio",
- "tower",
- "tracing",
 ]
 
 [[package]]
@@ -647,12 +589,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
-name = "as_variant"
-version = "1.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9dbc3a507a82b17ba0d98f6ce8fd6954ea0c8152e98009d36a40d8dcc8ce078a"
-
-[[package]]
 name = "asn1-rs"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -690,12 +626,6 @@ dependencies = [
  "quote",
  "syn 2.0.119",
 ]
-
-[[package]]
-name = "assign"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f093eed78becd229346bf859eec0aa4dd7ddde0757287b2b4107a1f09c80002"
 
 [[package]]
 name = "async-compression"
@@ -1174,16 +1104,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bstr"
-version = "1.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
-dependencies = [
- "memchr",
- "serde_core",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1237,20 +1157,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "calcard"
-version = "0.3.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c601473ec15a875626bce73db1a1f0fc81e9c949ca25f1463b714947c0a70a1f"
-dependencies = [
- "ahash",
- "chrono",
- "chrono-tz",
- "hashify 0.2.9",
- "mail-builder 1.0.0",
- "mail-parser 0.11.9",
 ]
 
 [[package]]
@@ -1386,10 +1292,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
- "js-sys",
  "num-traits",
  "serde",
- "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -2405,7 +2309,6 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
- "serde",
  "sha2 0.11.3",
  "signature 3.0.0",
  "subtle",
@@ -3126,29 +3029,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "hashify"
-version = "0.2.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd1246c0e5493286aeb2dde35b1f4eb9c4ce00e628641210a5e553fc001a1f26"
-dependencies = [
- "indexmap 2.15.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "hashify"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "04a037b1848eada162d6534c206770180e6bfc0eaa97292250c3e7179d8b1f73"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
-]
-
-[[package]]
 name = "hashlink"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3478,7 +3358,6 @@ version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89"
 dependencies = [
- "ctutils",
  "serde",
  "subtle",
  "typenum",
@@ -3775,32 +3654,6 @@ checksum = "7c8d2831f3eb9706eeac62164959a288f12c047a3c53b353c6c00d5d60eb5c7f"
 dependencies = [
  "byteorder-lite",
  "quick-error",
-]
-
-[[package]]
-name = "imap-codec"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6222d4417bbb3448ed620046448c3ca2b947aa349a3c1ba0ca90ebf2af56831"
-dependencies = [
- "abnf-core",
- "base64 0.21.7",
- "chrono",
- "imap-types",
- "log",
- "nom 7.1.3",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "imap-types"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a799ec6e315b75b5e5d72b0b1403f8c05c625b98b860bbdf19a5a4e189ae061"
-dependencies = [
- "base64 0.21.7",
- "chrono",
- "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -4205,24 +4058,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "js_int"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d937f95470b270ce8b8950207715d71aa8e153c0d44c6684d59397ed4949160a"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "js_option"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7dd3e281add16813cf673bf74a32249b0aa0d1c8117519a17b3ada5e8552b3c"
-dependencies = [
- "serde_core",
-]
-
-[[package]]
 name = "jsonschema"
 version = "0.67.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4313,16 +4148,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "90ac93c9768b8d587407881c98b0c3a5d3e3049daa73408ebe5bfb1ab1cb9c84"
 dependencies = [
  "digest 0.11.3",
-]
-
-[[package]]
-name = "keccak"
-version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28996985e93b439ec41d932c04b414f8cdfacc0d6b7e98814eee1fe68f1eceb8"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.3.2",
 ]
 
 [[package]]
@@ -4765,7 +4590,7 @@ dependencies = [
  "laravel-rust-http",
  "laravel-rust-queue",
  "laravel-rust-queue-macros",
- "mail-builder 2.0.1",
+ "mail-builder",
  "mime_guess",
  "percent-encoding",
  "serde",
@@ -5083,39 +4908,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
-name = "mail-auth"
-version = "0.17.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e5a606e46c842aae19523dfec2842c968d4f9f8bbcf9563933837bb3cf2540d"
-dependencies = [
- "ed25519-dalek",
- "encodify",
- "getrandom 0.2.17",
- "getrandom 0.4.4",
- "hashify 0.3.2",
- "hickory-resolver",
- "idna",
- "mail-parser 1.0.6",
- "memchr",
- "ml-dsa",
- "rand 0.10.5",
- "rsa 0.9.10",
- "rustls-pki-types",
- "serde",
- "serde_json",
- "sha1 0.11.0",
- "sha2 0.11.3",
- "simdutf8",
- "similar",
-]
-
-[[package]]
-name = "mail-builder"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccbc27cb02a58a311a404769a22f5abf63fe3173b290d80be7c534f9c7023151"
-
-[[package]]
 name = "mail-builder"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5124,28 +4916,6 @@ dependencies = [
  "encodify",
  "gethostname",
  "web-time",
-]
-
-[[package]]
-name = "mail-parser"
-version = "0.11.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ec00bda90c6e645a54506c630c2820cd6b1890cfd2b0a169b50f74b2b8c7c86"
-dependencies = [
- "hashify 0.2.9",
-]
-
-[[package]]
-name = "mail-parser"
-version = "1.0.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6379255df2007202a5aa9999f2fccbff6d74607e04a5692d708eda01c366a1c7"
-dependencies = [
- "encodify",
- "encoding_rs",
- "hashify 0.3.2",
- "memchr",
- "simdutf8",
 ]
 
 [[package]]
@@ -5375,32 +5145,6 @@ dependencies = [
  "libc",
  "wasi 0.11.1+wasi-snapshot-preview1",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "ml-dsa"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "38e28827319205698f363692c269e81a627ed8a4817b0e2e94e26a062c39614f"
-dependencies = [
- "crypto-common 0.2.2",
- "ctutils",
- "hybrid-array",
- "module-lattice",
- "pkcs8 0.11.0",
- "shake",
- "signature 3.0.0",
-]
-
-[[package]]
-name = "module-lattice"
-version = "0.2.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c396ab437b035a3a853cb605424c527a62400ce0388cdd6391c2167b3e1e54b4"
-dependencies = [
- "ctutils",
- "hybrid-array",
- "num-traits",
 ]
 
 [[package]]
@@ -6461,15 +6205,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "proc-macro-crate"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
-dependencies = [
- "toml_edit",
-]
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7168,116 +6903,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ruma"
-version = "0.18.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b23460f628d871a98817fb3464137a0ca4fe3ca0eb4c208af763e8197ceb46b"
-dependencies = [
- "assign",
- "js_int",
- "js_option",
- "ruma-common",
- "ruma-signatures",
- "web-time",
-]
-
-[[package]]
-name = "ruma-common"
-version = "0.21.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74abf470717970204715ca459e6262bfa2914661742a1b76666d393c302a67b7"
-dependencies = [
- "as_variant",
- "base64 0.23.1",
- "bytes",
- "form_urlencoded",
- "getrandom 0.4.4",
- "indexmap 2.15.0",
- "js_int",
- "percent-encoding",
- "rand 0.10.5",
- "regex",
- "ruma-identifiers-validation",
- "ruma-macros",
- "serde",
- "serde_html_form",
- "serde_json",
- "thiserror 2.0.21",
- "time",
- "tracing",
- "url",
- "uuid",
- "web-time",
- "wildmatch",
- "zeroize",
-]
-
-[[package]]
-name = "ruma-events"
-version = "0.36.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d67250468a5e7395ec8f24ab0f7e582ac1c7405272a6c0bbdc387f7172684e9"
-dependencies = [
- "as_variant",
- "indexmap 2.15.0",
- "js_int",
- "js_option",
- "ruma-common",
- "ruma-macros",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tracing",
- "web-time",
- "wildmatch",
- "zeroize",
-]
-
-[[package]]
-name = "ruma-identifiers-validation"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "298498dd2676dc94ffb81649531a37984ec21788cb1735c2ea9c85cbfa462247"
-dependencies = [
- "js_int",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ruma-macros"
-version = "0.20.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4625d3bef3388bc04377ba9fa2fcb81d12ddc001047b5f2f52be7aa58651e15"
-dependencies = [
- "as_variant",
- "cfg-if",
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "ruma-identifiers-validation",
- "serde",
- "syn 3.0.10",
- "toml",
-]
-
-[[package]]
-name = "ruma-signatures"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dbacddc59e931d0349bdee7de3d4eb26135b83461b03e21df27994d6f421682c"
-dependencies = [
- "base64 0.23.1",
- "ed25519-dalek",
- "pkcs8 0.11.0",
- "rand 0.10.5",
- "ruma-common",
- "ruma-events",
- "serde_json",
- "sha2 0.11.3",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7630,19 +7255,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "serde_html_form"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5cb47bbdfe5aaf62921705c1be39c4bde7da0ac74cb3d64f3038869c7097ae2f"
-dependencies = [
- "form_urlencoded",
- "indexmap 2.15.0",
- "itoa",
- "serde_core",
- "zmij",
-]
-
-[[package]]
 name = "serde_json"
 version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7798,17 +7410,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "shake"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09057cb2149ad4cbd2da1e26b351f9a4c354219421229c69c3063e6f61947c4a"
-dependencies = [
- "digest 0.11.3",
- "keccak",
- "sponge-cursor",
-]
-
-[[package]]
 name = "sharded-slab"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7883,15 +7484,6 @@ name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
-
-[[package]]
-name = "similar"
-version = "3.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bfe70f49889649adf3570fc2c89c7c8a858f05539d5b5befe3707c66483f24e"
-dependencies = [
- "bstr",
-]
 
 [[package]]
 name = "siphasher"
@@ -8007,12 +7599,6 @@ dependencies = [
  "serde",
  "unicode-segmentation",
 ]
-
-[[package]]
-name = "sponge-cursor"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 
 [[package]]
 name = "sqlparser"
@@ -8838,18 +8424,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "toml_edit"
-version = "0.25.21+spec-1.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
-dependencies = [
- "indexmap 2.15.0",
- "toml_datetime",
- "toml_parser",
- "winnow",
 ]
 
 [[package]]
@@ -10207,12 +9781,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
-name = "wildmatch"
-version = "2.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f18219fbd41a807dec044965d4106bb4fdb1d3a4b70aac4e5510aacc80a9f140"
-
-[[package]]
 name = "winapi"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10558,9 +10126,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-dependencies = [
- "memchr",
-]
 
 [[package]]
 name = "winx"

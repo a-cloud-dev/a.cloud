@@ -9,7 +9,8 @@ Apps are built from finished components in `server/resources/js/ui`. An app deci
 | Top bar, middle | Search of the current app; without one, search everywhere | `<AppSearch … />` from `@/ui/AppSearch`, never a search field of its own elsewhere |
 | Top of the sidebar | One create button with the main action of the app; the arrow holds everything else | `useAppPrimary({ label, icon, run })`; more entries with `useContributeNewEntries` |
 | Top bar, gear | Settings of the current app | `useAppSettings(open)` |
-| First line of the content | Title left, actions right | `Page` for reading and settings pages, `AppHeader` for apps that fill the window |
+| First line of the content | The title as a heading, without a surface or a line; it scrolls away and then stands in the top bar | `Page`, or `PageHead` where the page draws its own scroll area. Never a second bar |
+| Top bar, right | What is done with the page: one main button, the rest as icons or under More | `useAppPage`; for an app the buttons in its `AppHeader` |
 | Sidebar | Places in the app | `SideList`, `NavItem`, `NavSection` |
 
 There is exactly one filled button per view: the create button, or the confirming button of a form or dialog. Other actions are `outlined`, `text` or icons.
@@ -55,16 +56,6 @@ A window over the page hides what the question is about. Take the first line tha
 - A component is named after what it does, not after the app that needed it first.
 - It holds no app name, no text and no data of an app. Texts come in as props.
 - What only one app can ever use belongs in that app and is put together from the kit.
-
-## Calls
-
-| Need | Component |
-| --- | --- |
-| Choosing microphone, camera and speakers with a preview | `DevicePreview`. The page keeps the value `{ micOn, camOn, micId, camId, speakerId }` |
-| A running call | `CallRoom`. It owns the media, the bar, the people panel, reactions and the keyboard; the page gives a ticket, texts, `side`, `banner` and `actions`; an action names its `places`: `bar`, `more` (the menu), `title` or `alone` (the invitation while nobody else is there). The LiveKit client loads when the call starts |
-| Own messages between the people in a call | `data={{ topics }}`, `onData(topic, from, text)` and the command `send(topic, text, reliable)`. `CALL_LIMITS` holds the 2,000 characters and 500 messages; the topic `reaction` is taken |
-
-A page that opens the camera or a call needs the route middleware `needs_media`. Without it the page gets no camera, no microphone and no connection to LiveKit. Moving between pages with and without the flag is a full page load, because a document keeps the headers it was loaded with.
 
 ## Rich text
 

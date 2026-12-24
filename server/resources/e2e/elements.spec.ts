@@ -9,7 +9,7 @@ const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
 const THEMES = ['light', 'dark']
 const REACH = 11
-const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]' }
+const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]' }
 
 test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
 
@@ -91,7 +91,10 @@ const RULES: Record<string, string[]> = {
   tabs: ['aria-valid-attr-value'],
   timeline: ['aria-required-children'],
   table: ['empty-table-header', 'aria-required-children'],
-  calendar: ['label-content-name-mismatch'],
+  calendar: ['label-content-name-mismatch', 'target-size'],
+  rows: ['target-size', 'color-contrast'],
+  hidden: ['list', 'listitem', 'color-contrast'],
+  block: ['color-contrast'],
 }
 
 for (const [name, rules] of Object.entries(RULES))
@@ -101,6 +104,22 @@ for (const [name, rules] of Object.entries(RULES))
       await page.screenshot({ path: resolve(SHOTS, `${name}-${theme}.png`) })
       expect(await faults(page, rules)).toEqual([])
     })
+
+test('a row whose marks are all hidden has one line, and what belongs to it stands below', async ({ page }) => {
+  await open(page, 'hidden', 375)
+  const rows = rowsOf(page, 'Pages')
+  const [first, second] = [await box(rows.nth(0)), await box(rows.nth(1))]
+  expect(second.height).toBeLessThanOrEqual(49)
+  const question = await box(rows.nth(0).getByText('Delete Pier for good?'))
+  expect(question.y).toBeGreaterThan(first.y + second.height - 2)
+  expect((await box(rows.nth(0).locator('[data-slot=item-title]'))).width).toBeGreaterThan(20)
+  await page.screenshot({ path: resolve(SHOTS, 'hidden-375.png') })
+  await open(page, 'hidden', 1440)
+  expect((await box(rows.nth(0).locator('[data-slot=item-title]'))).width).toBeGreaterThan(20)
+  expect((await box(rows.nth(0).getByText('harbour'))).y).toBeLessThan((await box(rows.nth(0).getByText('Delete Pier for good?'))).y)
+  await expect(rows.nth(1).getByText('harbour')).toBeVisible()
+  await page.screenshot({ path: resolve(SHOTS, 'hidden-1440.png') })
+})
 
 test('a day of a month is spoken with the words that are shown', async ({ page }) => {
   await open(page, 'calendar', 1440)

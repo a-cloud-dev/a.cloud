@@ -10,6 +10,7 @@ import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
+import { useNews } from './useNews'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
 
@@ -27,6 +28,7 @@ export function Overlays() {
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
   usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
+  useNews(String(props.me?.id ?? ''), () => router.reload({ only: ['notifications'] }))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {

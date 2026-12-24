@@ -1,7 +1,7 @@
 import type { SearchKind } from '@/types/api'
 import { withQuery } from '@/http/url'
 
-const KINDS: readonly SearchKind[] = ['file', 'mail', 'chat', 'contact', 'person', 'plugin']
+const KINDS: readonly SearchKind[] = ['file', 'person', 'plugin']
 const DAY_SECONDS = 86_400
 
 export const DATE_DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 }

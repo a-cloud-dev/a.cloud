@@ -107,91 +107,35 @@ frozen = [
 ]
 
 [calls]
-lines = 2542
+lines = 0
 paths = [
-  "crates/api/src/calls.rs",
   "crates/core/migrations/*_call*.sql",
   "crates/core/migrations/1092_chat_calls.sql",
-  "crates/core/sql/port/chat_call*",
-  "crates/core/src/capabilities/chat/calls.rs",
-  "crates/core/src/chat/calls.rs",
-  "crates/platform/src/calls.rs",
-  "crates/platform/wit/calls.wit",
-  "server/src/config/calls.rs",
-  "server/src/http/handlers/call_events.rs",
-  "server/src/http/handlers/plugin_calls.rs",
-  "server/src/http/handlers/rtc_focus.rs",
-  "server/src/http/middleware/calls_enabled.rs",
-  "server/src/routes/rtc.rs",
-  "server/src/support/call_*",
-  "server/resources/js/http/calls.ts",
-  "server/resources/js/i18n/*/call.ts",
-  "server/resources/js/remote/host/call/",
-  "server/resources/js/ui/CallRoom.tsx",
-  "server/resources/js/ui/call/",
-  "server/resources/js/ui/hooks/liveSnapshot.ts",
-  "server/resources/js/ui/hooks/useCallTimer.ts",
-  "server/resources/js/ui/hooks/useLiveRoom.ts",
 ]
 
 [chat]
-lines = 13643
+lines = 0
 paths = [
   "crates/core/migrations/*_chat_*.sql",
-  "crates/core/sql/port/chat_*",
-  "crates/core/src/capabilities/chat/",
-  "crates/core/src/chat/",
-  "crates/core/src/search/index_chat.rs",
-  "crates/matrix/",
-  "crates/platform/src/chat/",
-  "crates/platform/wit/chat.wit",
-  "server/src/console/chat_upkeep.rs",
 ]
 
 [mail]
-lines = 19851
-paths = [
-  "crates/api/src/mail*",
-  "crates/core/migrations/*_mail*.sql",
-  "crates/core/sql/port/mail_*",
-  "crates/core/src/capabilities/mail/",
-  "crates/core/src/mail/",
-  "crates/core/src/search/index_mail.rs",
-  "crates/mail/",
-  "crates/platform/src/mail/",
-  "crates/platform/wit/mail*",
-  "server/src/config/mail.rs",
-  "server/src/console/mail_*",
-  "server/src/http/handlers/admin_mail*",
-  "server/src/http/handlers/mail_discovery.rs",
-  "server/src/http/handlers/plugin_mail.rs",
-  "server/src/support/mail_discovery.rs",
-  "server/resources/js/features/admin/mail/",
-  "server/resources/js/http/mail.ts",
-  "server/resources/js/i18n/*/adminMail.ts",
-  "server/resources/js/pages/admin/Mail.tsx",
-  "server/resources/js/remote/host/mail.tsx",
-  "server/resources/js/ui/MailBody.tsx",
-]
+lines = 0
+paths = []
 
 [contacts]
-lines = 4070
+lines = 0
 paths = [
   "crates/core/migrations/*_calendar*.sql",
   "crates/core/migrations/0403_sharing_and_scheduling.sql",
   "crates/core/migrations/*_collection*.sql",
-  "crates/core/sql/collections/",
-  "crates/core/sql/plugins/collection_readers.sql",
-  "crates/core/sql/sharing/of_collection.sql",
-  "crates/core/src/capabilities/collections/",
-  "crates/core/src/collections/",
-  "crates/core/src/search/index_dav.rs",
-  "crates/dav/src/books/",
-  "crates/platform/src/collections.rs",
-  "crates/platform/wit/collections.wit",
 ]
 
 [general]
+"crates/core/migrations/1210_chat_and_calls_leave.sql" = "takes chat and calls out"
 "crates/core/migrations/1190_calendar_leaves.sql" = "takes the calendar out; besides dropping it writes the two trigger functions anew that address books still need"
+"crates/core/migrations/1191_contacts_leave.sql" = "takes the address books out; besides dropping them it renames the network rule for finding people"
 "server/resources/js/http/pluginCall.ts" = "a page calls a function of its plugin"
 "server/resources/js/remote/host/calendar.tsx" = "the element that shows entries on days and hours, for any plugin that plans time"
+"crates/core/migrations/1200_mail_leaves.sql" = "takes mail out and only drops"
+"crates/platform/wit/mail-submission.wit" = "any plugin sends a message through the mail server the administrator entered; the calendar uses it for invitations"

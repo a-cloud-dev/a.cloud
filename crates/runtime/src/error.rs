@@ -14,6 +14,8 @@ pub enum Error {
     Trap(String),
     #[error("unavailable: {0}")]
     Unavailable(String),
+    #[error("unavailable: the app is not there")]
+    Absent,
     #[error("incompatible: {0}")]
     Incompatible(String),
     #[error("cancelled")]

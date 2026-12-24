@@ -7,6 +7,7 @@ import { httpApi, visit, me, type Body } from './actions.ts'
 import { resolvePage, userOf, type PageResult, type Session } from './pages.ts'
 import { streams } from './streams.ts'
 import { createStore, type Store } from './store.ts'
+import { liveRoom, onTheLine, openWatch, resetRooms } from './rooms.ts'
 import { pluginAsset, pluginCall, pluginPage, pluginVisit, resetPlugins } from './plugins.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -152,7 +153,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   const setCookies: string[] = []
   const { session, xsrf } = sessionFor(request, setCookies)
   const nonce = randomBytes(12).toString('base64')
-  if (pluginAsset(request, response, path)) return
+  if (openWatch(request, response, path) || pluginAsset(request, response, path)) return
   const originalWriteHead = response.writeHead.bind(response)
   response.writeHead = (status: number, ...rest: never[]) => {
     if (setCookies.length > 0) response.setHeader('Set-Cookie', setCookies)
@@ -162,6 +163,7 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   if (path === '/__mock/reset' && method === 'POST') {
     store = createStore(url.searchParams.get('fresh') === '1')
     resetPlugins()
+    resetRooms()
     sessions.clear()
     response.writeHead(204).end()
     return
@@ -178,6 +180,12 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     return
   }
   const body: Body = method === 'GET' ? {} : await readJson(request)
+  if (method === 'POST') await onTheLine(path)
+  const live = method === 'POST' ? liveRoom(path, body) : null
+  if (live) {
+    response.writeHead(live.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(live.body))
+    return
+  }
   const wantsJson = !inertia && request.headers.accept?.includes('application/json') === true
   const api = wantsJson ? httpApi(store, session, method, path, url.searchParams, body) : null
   if (api && api.kind === 'json') {

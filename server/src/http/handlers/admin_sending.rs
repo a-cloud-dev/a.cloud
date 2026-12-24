@@ -1,0 +1,143 @@
+use acloud_api::{OutgoingServerView, OutgoingTestView};
+use acloud_core::Cloud;
+use acloud_core::outgoing::{OutgoingServer, parse_address};
+use laravel::inertia::{self, Page, props};
+use laravel::mail::{self, Message};
+use laravel::prelude::*;
+
+use crate::http::{Failure, Result};
+use crate::identity::vault;
+
+const MAX_HOST: usize = 253;
+
+#[laravel::input]
+#[validate(authenticated)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerForm {
+    #[validate(required.message("required"), max_length(253).message("max_length::max"))]
+    host: String,
+    #[validate(min_value(1).message("min_value::min"))]
+    port: u16,
+    #[validate(max_length(255).message("max_length::max"))]
+    username: Option<String>,
+    #[validate(max_length(1024).message("max_length::max"))]
+    password: Option<String>,
+    #[validate(required.message("required"), max_length(320).message("max_length::max"))]
+    sender: String,
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct ServerTest {
+    #[validate(required.message("required"), max_length(320).message("max_length::max"))]
+    to: String,
+}
+
+fn view(stored: &OutgoingServer) -> OutgoingServerView {
+    OutgoingServerView {
+        host: stored.host.clone(),
+        port: stored.port,
+        username: stored.username.clone(),
+        has_password: stored.password_sealed.is_some(),
+        sender: stored.sender.clone(),
+    }
+}
+
+fn checked_host(host: &str) -> Result<String> {
+    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let valid = !host.is_empty()
+        && host.len() <= MAX_HOST
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+    if valid {
+        Ok(host)
+    } else {
+        Err(Failure::invalid("host", "invalid"))
+    }
+}
+
+fn checked_address(address: &str, field: &'static str) -> Result<String> {
+    parse_address(address.trim())
+        .map(|parsed| parsed.canonical())
+        .map_err(|_| Failure::invalid(field, "invalid"))
+}
+
+fn sealed_password(
+    given: Option<&str>,
+    username: &str,
+    kept: Option<String>,
+) -> Result<Option<String>> {
+    if username.is_empty() {
+        return Ok(None);
+    }
+    let sealed = match given.map(str::trim).filter(|text| !text.is_empty()) {
+        Some(password) => Some(vault::seal(password)?),
+        None => kept,
+    };
+    sealed
+        .map(Some)
+        .ok_or_else(|| Failure::invalid("password", "required"))
+}
+
+pub async fn show(cloud: Inject<Cloud>) -> Result<Page> {
+    let server = cloud.outgoing.server().await?.as_ref().map(view);
+
+    Ok(inertia::render("admin/Sending", props! { server }))
+}
+
+pub async fn update(
+    cloud: Inject<Cloud>,
+    Valid(form): Valid<ServerForm>,
+) -> Result<Json<OutgoingServerView>> {
+    let host = checked_host(&form.host)?;
+    let username = form.username.as_deref().unwrap_or_default().trim();
+    let kept = cloud
+        .outgoing
+        .server()
+        .await?
+        .filter(|stored| stored.username == username && stored.host == host)
+        .and_then(|stored| stored.password_sealed);
+    let stored = OutgoingServer {
+        host,
+        port: form.port,
+        username: username.to_owned(),
+        password_sealed: sealed_password(form.password.as_deref(), username, kept)?,
+        sender: checked_address(&form.sender, "sender")?,
+    };
+    cloud.outgoing.set_server(&stored).await?;
+
+    Ok(Json(view(&stored)))
+}
+
+pub async fn destroy(cloud: Inject<Cloud>) -> Result<StatusCode> {
+    cloud.outgoing.clear_server().await?;
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn test(
+    cloud: Inject<Cloud>,
+    Valid(form): Valid<ServerTest>,
+) -> Result<Json<OutgoingTestView>> {
+    let to = checked_address(&form.to, "to")?;
+    let server = cloud
+        .outgoing
+        .server()
+        .await?
+        .ok_or_else(|| Failure::invalid("server", "required"))?;
+    let name = laravel::config().app.name.clone();
+    let message = Message::new()
+        .from(server.sender)
+        .subject(format!("Test message from {name}"))
+        .text("The server can send messages.");
+    let sent = mail::to(to).send(message).await;
+
+    Ok(Json(OutgoingTestView {
+        ok: sent.is_ok(),
+        message: sent
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default(),
+    }))
+}

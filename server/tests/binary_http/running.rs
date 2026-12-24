@@ -32,11 +32,7 @@ impl Running {
         let scratch = acloud_core::testing::create_database(&base)
             .await
             .expect("fresh database");
-        let port = TcpListener::bind("127.0.0.1:0")
-            .expect("free port")
-            .local_addr()
-            .expect("address")
-            .port();
+        let port = free_port();
         let data = std::env::temp_dir().join(format!("acloud-binary-{}", laravel::str::random(12)));
         let mut environment = vec![
             ("DATABASE_URL", scratch.url.clone()),
@@ -48,12 +44,7 @@ impl Running {
             ("PATH", std::env::var("PATH").unwrap_or_default()),
         ];
         environment.extend(extra.iter().cloned());
-        let log = std::fs::File::create(data.with_extension("log")).expect("log file");
-        let child = command(&environment)
-            .stderr(Stdio::from(log))
-            .arg("serve")
-            .spawn()
-            .expect("start the binary");
+        let child = started(&environment, &data.with_extension("log"));
         let mut running = Self {
             child,
             port,
@@ -61,6 +52,26 @@ impl Running {
             log: data.with_extension("log"),
             cookies: Vec::new(),
             database: Some(scratch),
+        };
+        running.wait_until_ready().await;
+
+        running
+    }
+
+    pub async fn beside(&self) -> Self {
+        let port = free_port();
+        let mut environment = self.environment.clone();
+        environment.retain(|(name, _)| *name != "SERVER_PORT");
+        environment.push(("SERVER_PORT", port.to_string()));
+        let log = self.log.with_extension("second.log");
+        let child = started(&environment, &log);
+        let mut running = Self {
+            child,
+            port,
+            environment,
+            log,
+            cookies: self.cookies.clone(),
+            database: None,
         };
         running.wait_until_ready().await;
 
@@ -135,6 +146,22 @@ impl Drop for Running {
         let _ = self.child.wait();
         drop(self.database.take());
     }
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .expect("free port")
+        .local_addr()
+        .expect("address")
+        .port()
+}
+
+fn started(environment: &[(&'static str, String)], log: &std::path::Path) -> Child {
+    command(environment)
+        .stderr(Stdio::from(std::fs::File::create(log).expect("log file")))
+        .arg("serve")
+        .spawn()
+        .expect("start the binary")
 }
 
 const ALLOW_UNCONFINED: &str = "ACLOUD_ALLOW_UNCONFINED";

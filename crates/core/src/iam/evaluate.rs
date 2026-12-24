@@ -85,16 +85,9 @@ pub(super) fn step(source: Source, verdict: Verdict, detail: String, rule: Optio
     }
 }
 
-pub(super) fn applies_to(
-    rule: &Rule,
-    action: &str,
-    resource: Resource,
-    container: Option<Resource>,
-) -> bool {
+pub(super) fn applies_to(rule: &Rule, action: &str, resource: Resource) -> bool {
     rule.actions.iter().any(|candidate| candidate == action)
-        && rule
-            .scope
-            .is_none_or(|scope| scope == resource || container == Some(scope))
+        && rule.scope.is_none_or(|scope| scope == resource)
 }
 
 fn condition_met(condition: &Condition, role: Option<&RoleDef>) -> bool {
@@ -146,9 +139,7 @@ impl Iam {
         let rules = self.rules_snapshot().await?;
         let candidates: Vec<&Rule> = rules
             .iter()
-            .filter(|rule| {
-                rule.enabled && applies_to(rule, definition.id, resource, held.container)
-            })
+            .filter(|rule| rule.enabled && applies_to(rule, definition.id, resource))
             .collect();
         let groups = self.groups_for(user, &candidates).await?;
         let matching: Vec<&Rule> = candidates

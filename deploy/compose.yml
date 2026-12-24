@@ -18,7 +18,6 @@ services:
       APP_URL: ${APP_URL:?run deploy/setup.sh first}
       APP_KEY: ${APP_KEY:?run deploy/setup.sh first}
       PRODUCT_NAME: ${PRODUCT_NAME:-a.cloud}
-      MAIL_HOSTNAME: ${MAIL_HOSTNAME:-localhost}
       DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-12}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TRANSFERS_PER_ACCOUNT: ${TRANSFERS_PER_ACCOUNT:-32}
@@ -40,65 +39,6 @@ services:
         limits:
           cpus: ${ACLOUD_CPUS:-2}
           memory: ${ACLOUD_MEMORY:-1g}
-          pids: 512
-    stop_grace_period: 30s
-
-  mail:
-    <<: *hardening
-    image: ${ACLOUD_IMAGE:-ghcr.io/a-cloud-dev/a.cloud:${ACLOUD_VERSION:-latest}}
-    profiles: ["mail", "all"]
-    command: ["mail:serve"]
-    depends_on:
-      db:
-        condition: service_healthy
-      acloud:
-        condition: service_healthy
-    environment:
-      DATABASE_URL: postgres://acloud:${POSTGRES_PASSWORD:?run deploy/setup.sh first}@db:5432/acloud
-      DATA_DIR: /data
-      APP_URL: ${APP_URL:?run deploy/setup.sh first}
-      APP_KEY: ${APP_KEY:?run deploy/setup.sh first}
-      DB_MAX_CONNECTIONS: ${MAIL_DB_MAX_CONNECTIONS:-8}
-      MAIL_HOSTNAME: ${MAIL_HOSTNAME:?set MAIL_HOSTNAME to the name of the mail server}
-      MAIL_SMTP_PORT: 2525
-      MAIL_SUBMISSION_PORT: 5587
-      MAIL_SUBMISSIONS_PORT: 5465
-      MAIL_IMAP_PORT: 5143
-      MAIL_IMAPS_PORT: 5993
-      MAIL_TLS_CERT: /certs/fullchain.pem
-      MAIL_TLS_KEY: /certs/privkey.pem
-      MAIL_MESSAGES_PER_HOUR: ${MAIL_MESSAGES_PER_HOUR:-100}
-      MAIL_RECIPIENTS_PER_HOUR: ${MAIL_RECIPIENTS_PER_HOUR:-500}
-      MAIL_RELAY_HOST: ${MAIL_RELAY_HOST:-}
-      MAIL_RELAY_PORT: ${MAIL_RELAY_PORT:-587}
-      MAIL_RELAY_USERNAME: ${MAIL_RELAY_USERNAME:-}
-      MAIL_RELAY_PASSWORD: ${MAIL_RELAY_PASSWORD:-}
-    ports:
-      - "${MAIL_BIND:-0.0.0.0}:25:2525"
-      - "${MAIL_BIND:-0.0.0.0}:587:5587"
-      - "${MAIL_BIND:-0.0.0.0}:465:5465"
-      - "${MAIL_BIND:-0.0.0.0}:143:5143"
-      - "${MAIL_BIND:-0.0.0.0}:993:5993"
-    volumes:
-      - data:/data
-      - ${MAIL_TLS_DIR:-./certs}:/certs:ro
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-      - /app/storage:size=32m,uid=65532,gid=65532,mode=0700
-    healthcheck:
-      test: ["CMD", "/app/acloud", "mail:healthcheck"]
-      interval: 15s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
-    networks:
-      - default
-      - backend
-    deploy:
-      resources:
-        limits:
-          cpus: ${MAIL_CPUS:-1}
-          memory: ${MAIL_MEMORY:-512m}
           pids: 512
     stop_grace_period: 30s
 

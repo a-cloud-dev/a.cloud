@@ -16,14 +16,14 @@ A plugin defines kinds, actions and roles in its manifest. A role is a named set
 | Nobody guards the last manager | A change that leaves a shared resource without anyone holding `share` is refused, also when two happen at once |
 | Deny rules of IAM are not read for plugin resources | The same evaluation as for core resources: grants first, then rules, a deny wins. Explorer and simulator list the kinds and actions of plugins |
 | No list of what a person may access | `accessible(kind, action, page)` returns ids and actions of the caller |
-| No question about another person | `allowed(resource, action, people)`, at most 100, for own resources only. The caller must hold a right on the resource, or be the plugin's service identity |
+| No question about another person | `allowed(resource, action, people)`, at most 100, and `people(resource)`, for own resources only. The caller must hold a right on the resource, or be the plugin's service identity |
 | Background work has no identity | A service identity per plugin and tenant. It has no rights of a person, cannot act as one, and every call is audited as the plugin |
 
 A rule that runs later stores who created it, and asks with `allowed` whether that person still may do it at that moment. The identity of an absent person is never stored or replayed.
 
 ## Lists and questions
 
-`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. Both decide exactly like `check`. Unknown and disabled people are never in the answer.
+`accessible(kind, action, after, limit)` returns at most 1000 of the caller's resources of an own kind, ordered by id, each with the declared actions the caller may do, and the id to continue after. `allowed(kind, id, action, people)` returns those of at most 100 people who may. `people(kind, id, action, after, limit)` returns everyone who holds the action, or any action, on a resource of the app itself: the owner, the people and groups it is shared with, minus what a deny rule takes. At most 200 a page, ordered by id, each with the declared actions they may do. Someone who holds nothing on the resource gets `not-found`, the same as for an unknown one; the service identity of the plugin always gets the answer. All three decide exactly like `check`. Unknown and disabled people are never in the answer.
 
 ## A resource nobody can manage
 

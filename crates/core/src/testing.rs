@@ -137,7 +137,7 @@ pub async fn refuse_outbox_finish(db: &sqlx::PgPool) -> Result<()> {
     sqlx::raw_sql(
         "CREATE FUNCTION test_refuse_finish() RETURNS TRIGGER LANGUAGE plpgsql AS \
          $$ BEGIN RAISE EXCEPTION 'the server dies here'; END $$; \
-         CREATE TRIGGER test_refuse_finish BEFORE UPDATE OF state ON mail_outbox \
+         CREATE TRIGGER test_refuse_finish BEFORE UPDATE OF state ON outgoing_messages \
          FOR EACH ROW WHEN (new.state IN ('sent', 'failed')) \
          EXECUTE FUNCTION test_refuse_finish()",
     )
@@ -148,27 +148,12 @@ pub async fn refuse_outbox_finish(db: &sqlx::PgPool) -> Result<()> {
 
 pub async fn restart_after_refused_finish(db: &sqlx::PgPool) -> Result<()> {
     sqlx::raw_sql(
-        "DROP TRIGGER test_refuse_finish ON mail_outbox; \
+        "DROP TRIGGER test_refuse_finish ON outgoing_messages; \
          DROP FUNCTION test_refuse_finish(); \
-         UPDATE mail_outbox SET claimed_until = 0",
+         UPDATE outgoing_messages SET claimed_until = 0",
     )
     .execute(db)
     .await?;
-    Ok(())
-}
-
-pub async fn reserve_room_key(
-    db: &sqlx::PgPool,
-    user_id: i64,
-    key: &str,
-    seconds_ago: i64,
-) -> Result<()> {
-    sqlx::query("INSERT INTO chat_port_keys (user_id, key, created_at) VALUES ($1, $2, $3)")
-        .bind(user_id)
-        .bind(key)
-        .bind(unix_now() - seconds_ago)
-        .execute(db)
-        .await?;
     Ok(())
 }
 

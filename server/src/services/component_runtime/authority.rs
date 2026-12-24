@@ -1,5 +1,5 @@
 use acloud_core::Cloud;
-use acloud_core::plugins::{Actor, Rights, Verdict, Who};
+use acloud_core::plugins::{Actor, PROVIDER_OFF, Rights, Verdict, Who};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, HopRequest, Identity, PluginId,
     Provider,
@@ -69,6 +69,7 @@ fn actor<'a>(caller: &'a Caller, generation: &GenerationId) -> Result<Actor<'a>,
 fn allowed<T>(verdict: Verdict<T>) -> Result<T, Denial> {
     match verdict {
         Verdict::Allowed(found) => Ok(found),
+        Verdict::Refused(PROVIDER_OFF) => Err(Denial::provider_gone(PROVIDER_OFF)),
         Verdict::Refused(reason) => Err(Denial::new(reason)),
         Verdict::Unavailable(reason) => Err(Denial::unavailable(reason)),
     }

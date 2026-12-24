@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use acloud_api::{ComponentEdgeView, StoreChoiceView, StoreConnectionView};
 use acloud_core::Cloud;
 use acloud_core::plugins::{
@@ -94,6 +96,9 @@ pub(crate) async fn connect(
     }
     for edge in edges.iter().filter(|edge| edge.provider == wiring.plugin) {
         wire_consumer(&mut connected, wiring, edge, &members, before);
+    }
+    for member in &members {
+        wire_waiting(&mut connected, wiring, member, &edges, installed.is_some());
     }
     turned_off::mark_connections(&refused, &mut connected);
     Ok(connected)
@@ -201,7 +206,9 @@ fn wire_consumer(
         |member| name_of(&member.manifest, &member.plugin, wiring.language),
     );
     let Some(export) = offering(wiring.exports, &edge.interface) else {
-        connected.missing = Some(format!("{name} still needs {}", edge.interface));
+        if edge.required {
+            connected.missing = Some(format!("{name} still needs {}", edge.interface));
+        }
         return;
     };
     let now = provided(wiring.manifest, &edge.interface);
@@ -215,9 +222,69 @@ fn wire_consumer(
         provider: wiring.plugin.to_owned(),
         provider_digest: wiring.digest.to_owned(),
         export: export.clone(),
-        required: true,
+        required: edge.required,
     };
     connected.connections.push(view(name, said, is_new, edge));
+}
+
+fn wire_waiting(
+    connected: &mut Connected,
+    wiring: &Wiring<'_>,
+    member: &InstalledComponent,
+    edges: &[BoundEdge],
+    is_installed: bool,
+) {
+    if depends_on(connected, wiring.plugin, edges, &member.plugin) {
+        return;
+    }
+    let is_bound = |interface: &str| {
+        edges
+            .iter()
+            .any(|edge| edge.consumer == member.plugin && edge.interface == interface)
+    };
+    let waiting = member
+        .imports
+        .iter()
+        .filter(|import| !import.required && !is_bound(&import.interface))
+        .filter_map(|import| Some((import, offering(wiring.exports, &import.interface)?)));
+    for (import, export) in waiting {
+        let name = name_of(&member.manifest, &member.plugin, wiring.language);
+        let described = provided(wiring.manifest, &import.interface);
+        let partner = Partner::Consumer(&name);
+        let said = meaning(described.as_ref(), partner, wiring.language);
+        let edge = ComponentEdgeView {
+            consumer: member.plugin.clone(),
+            consumer_digest: member.digest.clone(),
+            interface: import.interface.clone(),
+            provider: wiring.plugin.to_owned(),
+            provider_digest: wiring.digest.to_owned(),
+            export: export.clone(),
+            required: false,
+        };
+        connected
+            .connections
+            .push(view(name, said, is_installed, edge));
+    }
+}
+
+fn depends_on(connected: &Connected, plugin: &str, edges: &[BoundEdge], other: &str) -> bool {
+    let mut next: Vec<&str> = connected
+        .connections
+        .iter()
+        .filter(|view| view.edge.consumer == plugin)
+        .map(|view| view.edge.provider.as_str())
+        .collect();
+    let mut seen = BTreeSet::new();
+    while let Some(found) = next.pop() {
+        if found == other {
+            return true;
+        }
+        if seen.insert(found) {
+            let further = edges.iter().filter(|edge| edge.consumer == found);
+            next.extend(further.map(|edge| edge.provider.as_str()));
+        }
+    }
+    false
 }
 
 fn offering<'a>(exports: &'a [String], interface: &str) -> Option<&'a String> {

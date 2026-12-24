@@ -59,7 +59,7 @@ async fn root_folder(server: &mut Running, authorization: &str) -> u64 {
         .expect("the id of the folder")
 }
 
-async fn signed_in(server: &mut Running) -> ([String; 3], u64) {
+async fn signed_in(server: &mut Running) -> ([String; 2], u64) {
     let setup = Request::post("/setup")
         .json(&json!({"username": "root", "displayName": "Root", "password": PASSWORD}));
     assert_eq!(server.send(setup).await.0, 302);
@@ -81,23 +81,13 @@ async fn signed_in(server: &mut Running) -> ([String; 3], u64) {
         .collect::<Vec<_>>()
         .join("; ");
     let web = format!("Cookie: {cookie}\r\nAccept: application/json\r\n");
-    let login = Request::post("/_matrix/client/v3/login").json(&json!({
-        "type": "m.login.password",
-        "identifier": {"type": "m.id.user", "user": "root"},
-        "password": PASSWORD,
-    }));
-    let (status, body) = server.send(login).await;
-    assert_eq!(status, 200);
-    let token = serde_json::from_str::<Value>(&body).expect("json");
-    let token = token["access_token"].as_str().expect("a token");
-    let chat = format!("Authorization: Bearer {token}\r\n");
-    ([dav, web, chat], folder)
+    ([dav, web], folder)
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client() {
     let mut server = Running::start_with(&[("SERVER_IDLE_TIMEOUT", "2".to_owned())]).await;
-    let ([dav, web, chat], folder) = signed_in(&mut server).await;
+    let ([dav, web], folder) = signed_in(&mut server).await;
     let dav_file = "/remote.php/dav/files/root/stalled.bin".to_owned();
     let dav_chunk = "/remote.php/dav/uploads/root/broken/00001".to_owned();
     let paths = [
@@ -108,7 +98,6 @@ async fn an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client() {
             format!("/files?parentId={folder}&name=stalled.bin"),
             &web,
         ),
-        ("POST", "/_matrix/media/v3/upload".to_owned(), &chat),
     ];
 
     let mut answers = Vec::new();

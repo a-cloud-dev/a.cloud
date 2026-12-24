@@ -197,7 +197,7 @@ impl Engine {
             return Err(NO_CERTIFICATE.to_owned());
         }
         for port in &next.ports {
-            if u16::try_from(port.port).is_ok_and(|port| self.parts.own_ports.contains(&port)) {
+            if u16::try_from(port.port).is_ok_and(|port| port == self.parts.own_port) {
                 return Err(format!("port {} is already used by a.cloud", port.port));
             }
         }

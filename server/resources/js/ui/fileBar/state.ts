@@ -32,17 +32,25 @@ export function createFileState(first: Told = { title: '' }) {
 
 export type FileState = ReturnType<typeof createFileState>
 
-export type OpenFile = {
-  state: FileState
+export type BarAction = Omit<FileBarPlainAction, 'icon'> & { icon?: FileBarPlainAction['icon']; href?: string; target?: string; fills?: boolean; variant?: 'filled' | 'outlined' | 'danger' | 'text' }
+export type BarTarget = { state: FileState; press: (id: string) => void }
+
+export type OpenFile = BarTarget & {
   icon: FileType | { src: string }
   back?: { label: string; href?: string; go: () => void }
   start: readonly FileBarPlainAction[]
   end: readonly FileBarPlainAction[]
   search?: { placeholder: string; commands: readonly FileBarPlainCommand[]; find?: (text: string) => void }
-  press: (id: string) => void
   focus: () => void
   pressTitle?: () => void
   rename?: (name: string) => void
+}
+
+export type OpenPage = BarTarget & {
+  title?: string
+  colour?: string
+  back?: { label: string; go: () => void }
+  end: readonly BarAction[]
 }
 
 export type FileTexts = { more: string; rename: string; save: string; cancel: string }

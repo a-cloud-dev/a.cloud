@@ -1,7 +1,8 @@
 import type { FileType } from '@a-cloud/ui/filebar'
 import type { LucideIcon } from './Icon'
 import type { Signal } from './theme/signal'
-import { CodeIcon, FileArchiveIcon, FileAudioIcon, FileIcon, FileTextIcon, FileTypeIcon, FilmIcon, FolderIcon, ImageIcon, PresentationIcon, SheetIcon } from 'lucide-react'
+import { DRAWN_ICONS } from './drawnIcons'
+import { CodeIcon, FileArchiveIcon, FileAudioIcon, FileIcon, FileTextIcon, FilmIcon, FolderIcon, ImageIcon } from 'lucide-react'
 
 export type FileKind =
   | 'folder'
@@ -84,10 +85,10 @@ export function fileKind(mime: string, name: string, isDir: boolean): FileKind {
 
 export const KIND_ICON: Record<FileKind, LucideIcon> = {
   folder: FolderIcon,
-  pdf: FileTypeIcon,
-  doc: FileTextIcon,
-  sheet: SheetIcon,
-  slides: PresentationIcon,
+  pdf: DRAWN_ICONS.pdf,
+  doc: DRAWN_ICONS.document,
+  sheet: DRAWN_ICONS.spreadsheet,
+  slides: DRAWN_ICONS.presentation,
   image: ImageIcon,
   video: FilmIcon,
   audio: FileAudioIcon,

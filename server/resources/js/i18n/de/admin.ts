@@ -1,6 +1,6 @@
 import { deAdminHealth } from './adminHealth'
 import { deAdminUsers } from './adminUsers'
-import { deAdminMail } from './adminMail'
+import { deAdminSending } from './adminSending'
 import { deAdminStorage } from './adminStorage'
 import { deAdminSecurity } from './adminSecurity'
 import { deAdminSearch } from './adminSearch'
@@ -11,7 +11,7 @@ import { dePermissions } from './permissions'
 
 export const deAdmin = {
   ...deAdminHealth,
-  ...deAdminMail,
+  ...deAdminSending,
   ...deAdminUsers,
   ...deAdminSearch,
   ...deAdminSecurity,
@@ -213,16 +213,16 @@ export const deAdmin = {
   'admin.twofactor.title': 'Zwei-Faktor-Authentifizierung',
   'admin.twofactor.nobody': 'Noch niemand hat einen zweiten Faktor eingerichtet.',
   'admin.nav.permissions': 'Berechtigungen',
-  'admin.nav.mail': 'E-Mail',
+  'admin.nav.sending': 'E-Mail-Versand',
   'admin.nav.storage': 'Speicher',
   'admin.nav.security': 'Sicherheit',
   'admin.home.people': 'Personen',
   'admin.home.storage': 'Dateien und Speicher',
-  'admin.home.connections': 'E-Mail und Anmeldung',
+  'admin.home.connections': 'Anmeldung',
   'admin.home.activity': 'Letzte 24 Stunden',
   'admin.home.overviewBody': 'Systemstatistik und Abkürzungen.',
   'admin.home.permissionsBody': 'Rollen, Regeln und ein Erklärer dafür, wer in jeder App was darf.',
-  'admin.home.mailBody': 'E-Mail-Domains, DKIM-Schlüssel und die zu veröffentlichenden DNS-Einträge.',
+  'admin.home.sendingBody': 'Der Mailserver, über den Apps Einladungen und Nachrichten verschicken.',
   'admin.home.storageBody': 'Teamordner der Organisation mit eigenem Speicherlimit und Papierkorb.',
   'admin.home.securityBody': 'Single-Sign-on-Anbieter, Zwei-Faktor-Richtlinie und wer einen zweiten Faktor hat.',
   'admin.home.auditBody': 'Das Protokoll von Anmeldungen, Sicherheitsänderungen, Freigaben und Administratoraktionen.',
@@ -231,7 +231,6 @@ export const deAdmin = {
   'admin.stats.sessions': 'Angemeldete Sitzungen',
   'admin.stats.sessionsHint': 'Über alle Personen',
   'admin.stats.teamFolders': 'Teamordner',
-  'admin.stats.mailDomains': 'E-Mail-Domains',
   'admin.stats.providers': 'Anmeldeanbieter',
   'admin.stats.events': 'Audit-Ereignisse',
   'admin.stats.failures': 'Fehlgeschlagen oder verweigert',

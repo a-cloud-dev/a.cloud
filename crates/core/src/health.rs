@@ -37,7 +37,7 @@ pub async fn checks(cloud: &Cloud, data_dir: &Path) -> Vec<Check> {
         database(cloud).await,
         blob_store(data_dir).await,
         search_outbox(cloud).await,
-        mail_queue(cloud).await,
+        outgoing(cloud).await,
     ]
 }
 
@@ -192,9 +192,9 @@ async fn search_outbox(cloud: &Cloud) -> Check {
     }
 }
 
-async fn mail_queue(cloud: &Cloud) -> Check {
+async fn outgoing(cloud: &Cloud) -> Check {
     let found: Result<(i64, Option<i64>), sqlx::Error> = sqlx::query_as(
-        "SELECT count(*), min(created_at) FROM mail_queue WHERE finished_at IS NULL",
+        "SELECT count(*), min(send_at) FROM outgoing_messages WHERE state IN ('waiting', 'sending') AND send_at <= extract(epoch FROM now())",
     )
     .fetch_one(&cloud.db)
     .await;
@@ -209,7 +209,7 @@ async fn mail_queue(cloud: &Cloud) -> Check {
                 Status::Ok
             };
             Check::new(
-                "mailQueue",
+                "outgoing",
                 status,
                 vec![
                     ("depth", depth.to_string()),
@@ -218,7 +218,7 @@ async fn mail_queue(cloud: &Cloud) -> Check {
             )
         }
         Err(error) => Check::new(
-            "mailQueue",
+            "outgoing",
             Status::Error,
             vec![("error", error.to_string())],
         ),

@@ -217,7 +217,6 @@ async fn serve(
     let answer = match target.split_once('?') {
         Some(("/redirect", to)) => answered("302 Found", &format!("location: {to}\r\n"), ""),
         Some(("/keep", to)) => answered("307 Again", &format!("location: {to}\r\n"), ""),
-        _ if target == "/gif" => answered("200 OK", "content-type: text/html\r\n", "GIF89a-dots"),
         _ if target == "/big" => answered("200 OK", "", &"x".repeat(2000)),
         _ if target == "/huge" => answered("200 OK", "", &"x".repeat(5000)),
         _ if target == "/slow" => {

@@ -10,11 +10,6 @@ export type PageResult = { component: string; props: Record<string, unknown> } |
 
 const PAGE_SIZE = 100
 
-const MAIL_DOMAINS = [
-  { id: 1, name: 'example.org', isEnabled: true, dkimSelector: 'acloud', createdAt: 1_700_000_000 },
-  { id: 2, name: 'example.net', isEnabled: false, dkimSelector: null, createdAt: 1_700_100_000 },
-]
-
 export function userOf(store: Store, session: Session): User | null {
   return store.users.find((candidate) => candidate.id === session.userId && !candidate.isDisabled) ?? null
 }
@@ -150,14 +145,14 @@ function resolveAccountAdmin(store: Store, user: User, path: string, query: URLS
       return { component: 'account/Apps', props: { tokens: store.tokens.filter((token) => token.userId === user.id), apps: PASSWORD_APPS, chosen: query.get('for') } }
     case '/admin': {
       const stored = [...store.nodes.values()].reduce((total, node) => total + nodeSize(node), 0)
-      return { component: 'admin/Home', props: { stats: { users: store.users.length, files: store.nodes.size, storedBytes: stored, admins: store.users.filter((candidate) => candidate.isAdmin).length, groups: store.groups.length, teamFolders: 0, sessions: 1, mailDomains: 2, providers: 0, eventsToday: 12, failuresToday: 1, version: '0.1.0' } } }
+      return { component: 'admin/Home', props: { stats: { users: store.users.length, files: store.nodes.size, storedBytes: stored, admins: store.users.filter((candidate) => candidate.isAdmin).length, groups: store.groups.length, teamFolders: 0, sessions: 1, providers: 0, eventsToday: 12, failuresToday: 1, version: '0.1.0' } } }
     }
     case '/admin/permissions':
       return { component: 'admin/Permissions', props: iamProps(store) }
     case '/admin/search':
       return { component: 'admin/Search', props: searchProps() }
-    case '/admin/mail':
-      return { component: 'admin/Mail', props: { domains: MAIL_DOMAINS } }
+    case '/admin/sending':
+      return { component: 'admin/Sending', props: { server: null } }
     case '/admin/team-folders':
       return { component: 'admin/TeamFolders', props: { folders: [], groups: [], summary: { used: 0, trashed: 0, diskFree: 80_000_000_000, diskTotal: 100_000_000_000, top: [], nearQuota: [] } } }
     case '/admin/sso':

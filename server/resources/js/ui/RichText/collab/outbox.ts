@@ -4,7 +4,9 @@ import type { CollabRoom } from './room'
 import { inPieces } from './wire'
 
 const GATHER_MS = 40
-const RETRY_MS = 1500
+export const RETRY_MS = 1500
+
+export const pause = (ms: number) => new Promise<void>((resolve) => void later(resolve, ms))
 
 type Batch = { name: string; op: string }
 
@@ -12,15 +14,18 @@ export type OutboxHost = {
   room: () => CollabRoom | null
   version: () => number
   moved: (version: number) => void
+  stored: (version: number) => void
   full: () => Promise<void>
   sent: () => void
+  filled: (isFilled: boolean) => void
   newName: () => string
 }
 
 export class Outbox {
-  private waiting: Uint8Array[] = []
+  private waiting: readonly Uint8Array[] = []
+  private leading: Uint8Array | null = null
   private batches: readonly Batch[] = []
-  private isSending = false
+  private sending: Promise<void> | null = null
   private cancel: (() => void) | null = null
 
   constructor(private readonly host: OutboxHost) {}
@@ -29,49 +34,55 @@ export class Outbox {
     return this.waiting.length === 0 && this.batches.length === 0
   }
 
+  pending(): Uint8Array | null {
+    const updates = [...(this.leading ? [this.leading] : []), ...this.waiting]
+    return updates.length === 0 ? null : Y.mergeUpdates(updates)
+  }
+
   add(update: Uint8Array): void {
     this.waiting = [...this.waiting, update]
+    this.host.filled(true)
     this.flushIn(GATHER_MS)
   }
 
   flushIn(ms: number): void {
-    if (this.cancel || this.isSending) return
+    if (this.cancel || this.sending) return
     this.cancel = later(() => {
       this.cancel = null
       void this.flush()
     }, ms)
   }
 
-  stop(): void {
+  clear(): void {
     this.cancel?.()
     this.cancel = null
-  }
-
-  clear(): void {
-    this.stop()
     this.waiting = []
     this.batches = []
+    this.leading = null
+    this.host.filled(false)
   }
 
   private gather(): void {
-    if (this.batches.length > 0 || this.waiting.length === 0) return
+    if (this.batches.length > 0) return
+    this.leading = null
+    if (this.waiting.length === 0) return this.host.filled(false)
     const name = this.host.newName()
-    const pieces = inPieces(Y.mergeUpdates(this.waiting), name)
-    this.batches = pieces.map((op, at) => ({ name: `${name}.${at}`, op }))
+    this.leading = Y.mergeUpdates([...this.waiting])
+    this.batches = inPieces(this.leading, name).map((op, at) => ({ name: `${name}.${at}`, op }))
     this.waiting = []
   }
 
-  async flush(): Promise<void> {
-    if (this.isSending) return
-    this.isSending = true
-    try {
-      await this.drain()
-      this.isSending = false
-      this.host.sent()
-    } catch {
-      this.isSending = false
-      this.flushIn(RETRY_MS)
-    }
+  flush(): Promise<void> {
+    this.sending ??= this.send().finally(() => {
+      this.sending = null
+      if (!this.isEmpty) this.flushIn(RETRY_MS)
+      else this.host.sent()
+    })
+    return this.sending
+  }
+
+  private async send(): Promise<void> {
+    await this.drain().catch(() => undefined)
   }
 
   private async drain(): Promise<void> {
@@ -82,7 +93,9 @@ export class Outbox {
       const answer = await room.send(this.host.version(), [first.op], first.name)
       this.host.moved(answer.version)
       if (answer.outcome === 'full') await this.host.full()
-      if (answer.outcome === 'stored') this.batches = this.batches.slice(1)
+      if (answer.outcome !== 'stored') continue
+      this.host.stored(answer.version)
+      this.batches = this.batches.filter((batch) => batch !== first)
     }
   }
 }

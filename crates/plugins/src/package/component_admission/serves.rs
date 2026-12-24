@@ -11,7 +11,7 @@ const MAX_HREFS: usize = 4;
 const MAX_NAME: usize = 60;
 const MAX_NAMESPACE: usize = 200;
 const USER: &str = "{user}";
-const MAIL_ADDRESS: &str = "mailto:{email}";
+const OWN_ADDRESSES: [&str; 2] = ["mailto:{email}", "principal:principals/users/{account}"];
 
 pub(super) fn require_sound(manifest: &PluginManifest) -> Result<()> {
     let serves = &manifest.serves;
@@ -92,7 +92,8 @@ fn is_property(property: &PrincipalProperty, paths: &[&str]) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
     let is_address = |href: &String| {
-        href == MAIL_ADDRESS || (is_template(href) && paths.iter().any(|claim| covers(claim, href)))
+        OWN_ADDRESSES.contains(&href.as_str())
+            || (is_template(href) && paths.iter().any(|claim| covers(claim, href)))
     };
     is_namespace
         && is_local
@@ -121,6 +122,7 @@ mod tests {
             path: path.to_owned(),
             name: [("en".to_owned(), "Calendar sync".to_owned())].into(),
             redirect: None,
+            post: false,
         }
     }
 
@@ -137,7 +139,11 @@ mod tests {
 
     #[test]
     fn a_principal_property_leads_into_the_apps_own_paths() {
-        for href in ["/remote.php/dav/calendars/{user}/", "mailto:{email}"] {
+        for href in [
+            "/remote.php/dav/calendars/{user}/",
+            "mailto:{email}",
+            "principal:principals/users/{account}",
+        ] {
             assert!(is_property(&property(CALDAV, href), &PATHS), "{href}");
         }
         for (namespace, href) in [
@@ -147,6 +153,8 @@ mod tests {
             (CALDAV, "/remote.php/dav/calendars/../files/{user}/"),
             (CALDAV, "https://elsewhere.example/{user}/"),
             (CALDAV, "mailto:boss@example.org"),
+            (CALDAV, "principal:principals/users/boss"),
+            (CALDAV, "/remote.php/dav/calendars/{account}/"),
             (CALDAV, "/remote.php/dav/calendars/<x>/"),
         ] {
             assert!(!is_property(&property(namespace, href), &PATHS), "{href}");

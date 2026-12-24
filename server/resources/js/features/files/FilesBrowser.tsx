@@ -4,7 +4,7 @@ import type { Crumb, FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
 import { useLocale } from '@/i18n/locale'
-import { PageTitle } from '@/ui/AppHeader'
+import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { useNowSeconds } from '@/ui/hooks/useNowSeconds'
@@ -129,7 +129,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
       onDropEntries={(ids, id) => dropEntries(ids, { id, name: crumbs.find((crumb) => crumb.id === id)?.name ?? '' })}
     />
   ) : (
-    <PageTitle size="base" className="truncate">{view === 'search' ? t('nav.title.searchFor', { q: source.query }) : title}</PageTitle>
+    <PageTitle className="truncate">{view === 'search' ? t('nav.title.searchFor', { q: source.query }) : title}</PageTitle>
   )
   const selectionBar = (
     <SelectionBar

@@ -5,11 +5,11 @@ use sqlx::PgPool;
 use crate::kit::*;
 
 #[sqlx::test]
-async fn embeddings_are_off_by_default_and_mail_and_chat_are_excluded(db: PgPool) {
+async fn embeddings_are_off_by_default_and_what_apps_store_is_excluded(db: PgPool) {
     let w = world(db);
     let settings = w.cloud.search.embedding_settings().await.unwrap();
     assert!(!settings.enabled && !settings.remote);
-    assert!(!settings.kinds.contains(&Kind::Mail) && !settings.kinds.contains(&Kind::Chat));
+    assert!(!settings.kinds.contains(&Kind::Plugin));
     assert!(!settings.allows(Kind::File));
     assert!(w.cloud.search.embed_query("hallo").await.is_none());
 }
@@ -62,7 +62,7 @@ async fn a_remote_endpoint_needs_an_explicit_confirmation_and_is_audited(db: PgP
     assert!(settings.enabled && settings.remote);
     assert_eq!(settings.confirmed_by, Some(admin));
     assert!(settings.allows(Kind::File));
-    assert!(!settings.allows(Kind::Mail) && !settings.allows(Kind::Chat));
+    assert!(!settings.allows(Kind::Plugin));
     let audited: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM audit_events WHERE action = 'search.embeddings.configure'",
     )

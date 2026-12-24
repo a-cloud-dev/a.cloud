@@ -5,7 +5,7 @@ import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppKeys, AppMark, appHref, AppServers, AppVersions, Installations, PermissionList, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
-import { PageTitle } from '@/ui/AppHeader'
+import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Crumbs } from '@/ui/Crumbs'
@@ -96,6 +96,9 @@ export default function App({ app, installations }: { app: AdminAppView; install
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
         <Installations list={installations} />
+        {app.worksWithout.map((name) => (
+          <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
+        ))}
         <TurnedOff id={id} app={app.card.name} entries={app.turnedOff} />
         {app.card.state === 'update' ? (
           <Callout title={t('store.available', { version: app.card.version })}>

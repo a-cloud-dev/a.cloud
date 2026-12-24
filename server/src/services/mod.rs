@@ -9,6 +9,7 @@ pub(crate) mod component_runtime;
 pub mod extract;
 pub mod opening;
 mod preview_painter;
+mod relay;
 pub mod s3;
 pub(crate) mod store;
 pub mod thumbnails;
@@ -16,6 +17,7 @@ pub mod worker;
 
 pub use accounts::Accounts;
 pub use avatars::Avatars;
-pub use cloud::{OWNER_CONNECTION, open, register};
+pub use cloud::{OWNER_CONNECTION, open, register, send_through_relay};
 pub(crate) use preview_painter::ChildPainter;
+pub use relay::Relay;
 pub use thumbnails::{ThumbnailError, Thumbnails};

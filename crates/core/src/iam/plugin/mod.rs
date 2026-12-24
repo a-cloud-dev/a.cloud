@@ -112,7 +112,7 @@ impl PluginLens {
         let matching: Vec<&Rule> = self
             .rules
             .iter()
-            .filter(|rule| applies_to(rule, &id, resource, None))
+            .filter(|rule| applies_to(rule, &id, resource))
             .collect();
         let target = Target {
             action: &id,

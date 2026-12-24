@@ -15,7 +15,6 @@ pub async fn home(cloud: Inject<Cloud>) -> Result<Page> {
         groups: totals.groups,
         team_folders: totals.team_folders,
         sessions: totals.sessions,
-        mail_domains: totals.mail_domains,
         providers: totals.providers,
         events_today: totals.events_today,
         failures_today: totals.failures_today,

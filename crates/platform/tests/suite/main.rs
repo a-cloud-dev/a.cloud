@@ -1,19 +1,9 @@
 #[cfg(test)]
-mod batches;
-#[cfg(test)]
 mod bench;
 #[cfg(test)]
 mod blobs;
 #[cfg(test)]
 mod capture;
-#[cfg(test)]
-mod chat;
-#[cfg(test)]
-mod collections;
-#[cfg(test)]
-mod collections_measure;
-#[cfg(test)]
-mod collections_review;
 #[cfg(test)]
 mod delegation;
 #[cfg(test)]
@@ -38,10 +28,9 @@ mod lifetime;
 mod lists;
 #[cfg(test)]
 mod live;
+mod live_large;
 #[cfg(test)]
 mod lost;
-#[cfg(test)]
-mod mail;
 #[cfg(test)]
 mod manifest;
 #[cfg(test)]
@@ -57,9 +46,11 @@ mod notifications;
 #[cfg(test)]
 mod outbound;
 #[cfg(test)]
+mod outgoing;
+#[cfg(test)]
 mod outward;
 #[cfg(test)]
-mod pictures;
+mod people;
 #[cfg(test)]
 mod previews;
 #[cfg(test)]

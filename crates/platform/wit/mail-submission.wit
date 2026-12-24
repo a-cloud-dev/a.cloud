@@ -2,7 +2,11 @@ package acloud:platform@1.0.0;
 
 interface mail-submission {
     use types.{error};
-    use mail.{address};
+
+    record address {
+        name: string,
+        address: string,
+    }
 
     record identity {
         address: string,
@@ -10,18 +14,8 @@ interface mail-submission {
         is-default: bool,
     }
 
-    record part-ref {
-        message: string,
-        index: u32,
-    }
-
-    variant content {
-        blob(string),
-        part(part-ref),
-    }
-
     record attachment {
-        content: content,
+        blob: string,
         content-id: option<string>,
     }
 
@@ -33,13 +27,10 @@ interface mail-submission {
         subject: string,
         text: string,
         document: option<string>,
-        quotes: option<string>,
-        in-reply-to: option<string>,
         attachments: list<attachment>,
     }
 
     record send-options {
-        replaces: option<string>,
         key: string,
         send-at: option<u64>,
         undo-seconds: u32,
@@ -65,11 +56,9 @@ interface mail-submission {
         subject: string,
         recipients: list<delivery>,
         error: string,
-        draft: option<string>,
     }
 
     identities: func() -> result<list<identity>, error>;
-    save-draft: func(content: draft, replaces: option<string>, key: string) -> result<string, error>;
     send: func(content: draft, options: send-options) -> result<submission, error>;
     cancel: func(id: string) -> result<_, error>;
     submissions: func(ids: list<string>) -> result<list<submission>, error>;

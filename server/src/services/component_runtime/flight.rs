@@ -51,6 +51,14 @@ impl Flight {
             .map_err(|_| RuntimeFailure::Stopped)?
     }
 
+    pub(crate) async fn works_without(&self, plugin: &str) -> Vec<String> {
+        let Ok(lease) = self.lease().await else {
+            return Vec::new();
+        };
+        let found = lease.serving.works_without.get(plugin);
+        found.cloned().unwrap_or_default()
+    }
+
     pub(crate) async fn switch(
         &self,
         switch: Switch,

@@ -9,9 +9,6 @@ use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 pub const fn kind(kind: Kind) -> SearchKind {
     match kind {
         Kind::File => SearchKind::File,
-        Kind::Mail => SearchKind::Mail,
-        Kind::Chat => SearchKind::Chat,
-        Kind::Contact => SearchKind::Contact,
         Kind::Person => SearchKind::Person,
         Kind::Plugin => SearchKind::Plugin,
     }
@@ -41,14 +38,6 @@ fn open(hit: &Hit) -> String {
     }
 }
 
-fn container(hit: &Hit) -> Option<String> {
-    match &hit.target {
-        Target::Mail { mailbox_name, .. } => Some(mailbox_name.clone()),
-        Target::Chat { room_name, .. } => room_name.clone(),
-        _ => None,
-    }
-}
-
 fn hit(found: &Hit) -> SearchHit {
     SearchHit {
         kind: kind(found.kind),
@@ -68,7 +57,6 @@ fn hit(found: &Hit) -> SearchHit {
         modified_at: found.modified_at,
         score: found.score,
         open: open(found),
-        container: container(found),
     }
 }
 
@@ -153,12 +141,10 @@ mod tests {
 
     #[test]
     fn a_hit_without_a_page_opens_the_results() {
-        for kind in [Kind::Person, Kind::Contact, Kind::Mail, Kind::Chat] {
-            assert_eq!(
-                open(&found(kind, "Anna Weber")),
-                "/search/results?q=Anna%20Weber"
-            );
-        }
+        assert_eq!(
+            open(&found(Kind::Person, "Anna Weber")),
+            "/search/results?q=Anna%20Weber"
+        );
     }
 
     #[test]

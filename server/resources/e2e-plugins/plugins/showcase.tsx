@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Page, PeopleField, Popover, Section, Select, Text, TextField, useCall, useForm, useRemember, useShared, useVisit, WhenVisible, type Person } from '@a-cloud/ui'
+import { AppHeader, Board, Button, Checkbox, definePlugin, Dialog, DockWindow, FileField, FileLink, Form, Hotkey, Image, List, ListItem, NavAction, Notice, Page, PeopleField, Popover, RichText, Section, Select, Text, TextField, useCall, useEditor, useForm, useRemember, useShared, useVisit, WhenVisible, type Doc, type Person } from '@a-cloud/ui'
 
 type Card = { id: string; column: string; title: string; meta?: string }
 type Column = { id: string; title: string }
@@ -136,4 +136,58 @@ function Writing() {
   )
 }
 
-definePlugin({ views: { Board: BoardView, Editor, Inbox, Parts }, windows: Writing })
+const wordsOf = (value: Doc | null) => JSON.stringify(value).match(/"text":"[^"]*"/g)?.join(' ') ?? 'nothing'
+
+function Draft({ draft }: { draft: { text: Doc | null; saves: number } }) {
+  const visit = useVisit()
+  const editor = useEditor()
+  const [published, setPublished] = useState('')
+  const publish = async () => {
+    const { stored, value } = await editor.flush()
+    setPublished(stored ? wordsOf(value) : 'not stored')
+  }
+  return (
+    <Page title="Draft" lead={`Kept ${draft.saves} times: ${wordsOf(draft.text)}`}>
+      <RichText editor={editor} label="Text" value={draft.text} session={{ kind: 'draft', id: '1' }} onChange={(text) => void visit('post', '/draft', { text })} />
+      <Button onPress={() => void publish()}>Publish</Button>
+      <Text>{`Published ${published}`}</Text>
+      <List>
+        <ListItem title="To the answer" to="/answer" />
+      </List>
+    </Page>
+  )
+}
+
+function Answer({ answers }: { answers: string[] }) {
+  const visit = useVisit()
+  const [text, setText] = useState('')
+  const send = () => void visit('post', '/answer', { text }).then(() => setText(''))
+  return (
+    <Page title="Answer" lead={`Sent ${answers.join(', ')}`} unsaved={text !== ''}>
+      <TextField label="Your answer" multiline value={text} onChange={setText} />
+      <Button onPress={send}>Send</Button>
+    </Page>
+  )
+}
+
+function Talk({ open, names }: { open: string; names: string[] }) {
+  const visit = useVisit()
+  const [calling, setCalling] = useState(false)
+  const [, setWriting] = useShared('writing', false)
+  return (
+    <Page title="Talks">
+      {open === 'none' ? null : <AppHeader title={open} back="Talks" onBack={() => void visit('get', '/talk/none')} />}
+      <List label="Conversations">
+        {names.map((name) => (
+          <ListItem key={name} title={name} onPress={() => void visit('get', `/talk/${name}`)} />
+        ))}
+      </List>
+      <Text>{`Open: ${open}`}</Text>
+      <Button onPress={() => setWriting(true)}>Write</Button>
+      <Button onPress={() => void setTimeout(() => setCalling(true), 300)}>Wait for a call</Button>
+      {calling ? <Notice title="Mira Sand" text="is calling" actions={[{ id: 'take', label: 'Answer', tone: 'primary' }]} onAction={() => setCalling(false)} /> : null}
+    </Page>
+  )
+}
+
+definePlugin({ views: { Talk, Answer, Board: BoardView, Draft, Editor, Inbox, Parts }, windows: Writing })

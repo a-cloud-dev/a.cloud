@@ -88,6 +88,7 @@ async fn a_missing_provider_is_told_as_unavailable() {
             artifacts: vec![artifact("a", &consumer(1))],
             edges: Vec::new(),
             unbound: vec![(PluginId::new("a"), interface("field"))],
+            optional: Vec::new(),
         })
         .await
         .unwrap();

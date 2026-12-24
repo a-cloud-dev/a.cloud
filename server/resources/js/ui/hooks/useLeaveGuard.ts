@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { router } from '@inertiajs/react'
 import type { PageProps, PendingVisit } from '@inertiajs/core'
+import { beforeUnload } from './beforeUnload'
 
 export function useWhileShown(source: object, shown: () => void, left: () => void): void {
   const opened = useEffectEvent(shown)
@@ -12,13 +13,7 @@ export function useWhileShown(source: object, shown: () => void, left: () => voi
 }
 
 export function useAskBeforeUnload(isAsked: boolean): void {
-  useEffect(() => (isAsked ? askBeforeUnload() : undefined), [isAsked])
-}
-
-function askBeforeUnload(): () => void {
-  const unload = (event: BeforeUnloadEvent) => event.preventDefault()
-  window.addEventListener('beforeunload', unload)
-  return () => window.removeEventListener('beforeunload', unload)
+  useEffect(() => (isAsked ? beforeUnload(() => true) : undefined), [isAsked])
 }
 
 export function useArrivals(arrived: (props: PageProps) => void): void {
@@ -38,7 +33,7 @@ export function useLeaveGuard(asks: (url: URL) => boolean): { asked: boolean; st
   const wanted = useEffectEvent(asks)
 
   useEffect(() => {
-    const release = askBeforeUnload()
+    const release = beforeUnload(() => true)
     const stop = router.on('before', (event) => {
       const next = event.detail.visit
       if (allowedRef.current || next.prefetch || !wanted(next.url)) return

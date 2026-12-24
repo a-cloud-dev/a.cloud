@@ -24,6 +24,10 @@ mod keeper;
 mod relay;
 #[cfg(feature = "service")]
 mod service;
+#[cfg(feature = "asker")]
+mod asker;
+#[cfg(feature = "diary")]
+mod diary;
 #[cfg(feature = "served")]
 mod served;
 #[cfg(feature = "hooked")]

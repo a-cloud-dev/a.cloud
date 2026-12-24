@@ -1,7 +1,13 @@
 use std::sync::Arc;
 
 use wash_runtime::engine::ctx::SharedCtx;
-use wasmtime::{StoreContextMut, component::Val};
+use wasmtime::{
+    StoreContextMut,
+    component::{
+        Val,
+        types::{ComponentFunc, Type},
+    },
+};
 
 use crate::{
     auth::Denial,
@@ -48,6 +54,13 @@ impl From<Denial> for Failure {
 }
 
 impl Failure {
+    fn absent() -> Self {
+        Self {
+            error: Error::Absent,
+            told: Some(FaultKind::Unavailable),
+        }
+    }
+
     fn of_provider(error: Error) -> Self {
         let ends_the_request =
             matches!(error, Error::Budget(_) | Error::Deadline | Error::Cancelled);
@@ -82,16 +95,25 @@ impl<'a> Crossing for &'a [Val] {
 
 type Reply<C> = <<C as Crossing>::Payload as Payload>::Reply;
 
+const UNAVAILABLE: &str = "unavailable";
+
+enum Refusal {
+    Told(Fault),
+    Absent,
+}
+
 pub(crate) async fn dynamic(
     core: Arc<Core>,
     store: StoreContextMut<'_, SharedCtx>,
     import: Arc<Import>,
+    declared: ComponentFunc,
     params: &[Val],
     results: &mut [Val],
 ) -> wasmtime::Result<()> {
     let values = match attempt(core, store, import, params).await? {
         Ok(values) => values,
-        Err(fault) => vec![fault.encode()],
+        Err(Refusal::Told(fault)) => vec![fault.encode()],
+        Err(Refusal::Absent) => vec![absent(&declared)?],
     };
     if values.len() != results.len() {
         return Err(wasmtime::format_err!("provider result count differs"));
@@ -103,6 +125,20 @@ pub(crate) async fn dynamic(
     Ok(())
 }
 
+fn absent(declared: &ComponentFunc) -> wasmtime::Result<Val> {
+    let failure = match declared.results().next() {
+        Some(Type::Result(result)) => result.err(),
+        _ => None,
+    };
+    let has_the_case = matches!(failure, Some(Type::Variant(cases))
+        if cases.cases().any(|case| case.name == UNAVAILABLE && case.ty.is_none()));
+    if !has_the_case {
+        return Err(wasmtime::format_err!("{}", Error::Absent));
+    }
+    let failure = Val::Variant(UNAVAILABLE.to_owned(), None);
+    Ok(Val::Result(Err(Some(Box::new(failure)))))
+}
+
 pub(crate) async fn dispatch<C: Crossing>(
     core: Arc<Core>,
     store: StoreContextMut<'_, SharedCtx>,
@@ -111,7 +147,10 @@ pub(crate) async fn dispatch<C: Crossing>(
 ) -> wasmtime::Result<Reply<C>> {
     attempt(core, store, import, carried)
         .await?
-        .map_err(|fault| wasmtime::format_err!("{}", fault.message))
+        .map_err(|refusal| match refusal {
+            Refusal::Told(fault) => wasmtime::format_err!("{}", fault.message),
+            Refusal::Absent => wasmtime::format_err!("{}", Error::Absent),
+        })
 }
 
 async fn attempt<C: Crossing>(
@@ -119,12 +158,12 @@ async fn attempt<C: Crossing>(
     mut store: StoreContextMut<'_, SharedCtx>,
     import: Arc<Import>,
     carried: C,
-) -> wasmtime::Result<Result<Reply<C>, Fault>> {
+) -> wasmtime::Result<Result<Reply<C>, Refusal>> {
     let id = &store.data().active_ctx.store_id;
     let Some(frame) = core.frame(id) else {
         let told = core.missing_frame(id).filter(|_| import.tells_failures);
         return told
-            .map(Err)
+            .map(|fault| Err(Refusal::Told(fault)))
             .ok_or_else(|| wasmtime::format_err!("no invocation context"));
     };
     let request = frame.hop(&import.interface, &import.function);
@@ -142,7 +181,10 @@ async fn attempt<C: Crossing>(
             recording.finish(Err(error.clone()));
             if let Some(kind) = told.filter(|_| import.tells_failures) {
                 frame.chain.forget_failure();
-                return Ok(Err(Fault::new(kind, error.to_string())));
+                return Ok(Err(Refusal::Told(Fault::new(kind, error.to_string()))));
+            }
+            if matches!(error, Error::Absent) {
+                return Ok(Err(Refusal::Absent));
             }
             frame.chain.fail(error.clone());
             Err(wasmtime::format_err!("{error}"))
@@ -164,10 +206,21 @@ async fn route<C: Crossing>(
     if frame.path.len() >= core.limits.max_call_depth {
         return Err(Error::Budget(Resource::CallDepth).into());
     }
+    let generation = &frame.chain.generation;
+    if generation.is_absent(&recording.subject.request) {
+        return Err(Failure::absent());
+    }
     let provider = core
         .authorizer
         .authorize(&recording.subject.request)
-        .await?;
+        .await
+        .map_err(|denial| {
+            if denial.is_provider_gone && generation.is_optional(&recording.subject.request) {
+                Failure::absent()
+            } else {
+                Failure::from(denial)
+            }
+        })?;
     recording.subject.provider = Some(provider.clone());
     if frame.path.contains(&provider.plugin) {
         return Err(Error::Incompatible("a plugin cannot be entered twice".into()).into());

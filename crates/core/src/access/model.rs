@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::net::innermost;
 
-pub const SUITE_APPS: [&str; 6] = ["files", "chat", "contacts", "mail", "ai", "admin"];
+pub const SUITE_APPS: [&str; 4] = ["files", "people", "ai", "admin"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

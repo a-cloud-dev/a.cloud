@@ -52,19 +52,21 @@ describe('a column for the list of an app', () => {
     expect(sent).toEqual([['back', null]])
   })
 
-  const bars = () => [...(main()?.querySelectorAll('header, [data-slot="column-bar"]') ?? [])]
-  const inBar = (bar: Element | undefined) => [bar?.querySelector('button')?.getAttribute('aria-label'), bar?.querySelector('h1, span.truncate')?.textContent]
+  const bar = () => document.querySelector('[data-slot="page-bar"]')
+  const headings = () => [...(main()?.querySelectorAll('h1') ?? [])].map((one) => one.textContent)
 
   test.each([
     ['a page', {}, [], 'Harbour'],
     ['a page with its own header', {}, [[6, 'AppHeader', { title: 'Berth 4' }, [], []]], 'Berth 4'],
     ['a page whose content takes the height', { fill: true }, [], 'Harbour'],
     ['a filled page with its own header', { fill: true }, [[6, 'AppHeader', { title: 'Berth 4' }, [], []]], 'Berth 4'],
-  ] satisfies [string, Record<string, boolean>, WireNode[], string][])('has one bar over what is open on a phone, with the way back and the title: %s', async (_, props, header, title) => {
+  ] satisfies [string, Record<string, boolean>, WireNode[], string][])('has the way back in the one bar of a phone, and the title once in the content: %s', async (_, props, header, title) => {
     phone(true)
     await draw([...rooms(true), ...header], {}, { title: 'Harbour', ...props }, [2, ...header.map(([id]) => id), 5])
 
-    expect(bars().map(inBar)).toEqual([['Back to Rooms', title]])
+    expect(bar()?.querySelector('button')?.getAttribute('aria-label')).toBe('Back to Rooms')
+    expect(headings()).toEqual([title])
+    expect(main()?.querySelector('.border-b')).toBeNull()
   })
 
   test('adds no way back beside the column', async () => {
@@ -72,7 +74,32 @@ describe('a column for the list of an app', () => {
     await page(true)
 
     expect(button('Back to Rooms')).toBeUndefined()
-    expect(bars()).toHaveLength(1)
+  })
+
+  const talk = (props: Record<string, string>): WireNode[] => [
+    [2, 'AppHeader', { title: 'Mira', ...props }, ['back'], []],
+    [3, 'Text', {}, [], ['The messages of Mira']],
+  ]
+
+  test.each([
+    ['with the name of its list', { back: 'Chats' }, 'Back to Chats'],
+    ['without a name', {}, 'Back'],
+  ])('a page that draws its own list leads back from its header %s', async (_, props, label) => {
+    phone(true)
+    const { sent } = await draw(talk(props), {}, { title: 'Chat', fill: true }, [2, 3])
+
+    const first = bar()?.querySelector('button')
+    expect(first?.getAttribute('aria-label')).toBe(label)
+    expect(bar()?.textContent).toContain('Mira')
+    await click(first)
+    expect(sent).toEqual([['back', null]])
+  })
+
+  test('the header of such a page has no way back on a wide screen', async () => {
+    phone(false)
+    await draw(talk({ back: 'Chats' }), {}, { title: 'Chat', fill: true }, [2, 3])
+
+    expect(button('Back to Chats')).toBeUndefined()
   })
 
   const grouped: WireNode[] = [

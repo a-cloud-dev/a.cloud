@@ -24,7 +24,7 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::work::contained;
-use crate::config::{ClusterConfig, PortsConfig, own_ports};
+use crate::config::{ClusterConfig, PortsConfig, own_port};
 use certificate::Certificate;
 
 const LOOK: Duration = Duration::from_millis(250);
@@ -52,7 +52,7 @@ pub(super) struct Parts {
     app: OnceLock<Application>,
     outward: OnceLock<Arc<Outward>>,
     settings: PortsConfig,
-    own_ports: [u16; 6],
+    own_port: u16,
     fixed_zone: Option<String>,
     certificate: Arc<Certificate>,
     zones: Arc<ArcSwap<ZoneSnapshot>>,
@@ -78,7 +78,7 @@ impl Parts {
             app: OnceLock::new(),
             outward: OnceLock::new(),
             settings,
-            own_ports: own_ports(),
+            own_port: own_port(),
             fixed_zone: laravel::config()
                 .section::<ClusterConfig>()
                 .effective_zone(),

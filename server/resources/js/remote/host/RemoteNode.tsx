@@ -1,4 +1,4 @@
-import { Suspense, useSyncExternalStore, type ReactNode } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
@@ -41,11 +41,9 @@ import { RichTextPart } from './rich.tsx'
 import { RemoteCrumbs } from './crumbs.tsx'
 import { RemoteDiff } from './diff.tsx'
 import { RemoteSurface } from './surface.tsx'
-import { RemoteCall } from './call/RemoteCall.tsx'
 import { RemoteDrawing } from './drawings.tsx'
 import { PartBoundary } from './PartBoundary.tsx'
 import { RemoteFileActions } from './fileActions.tsx'
-import { RemoteMailBody } from './lazyParts.ts'
 import { RemoteNotice } from './notice.tsx'
 
 export function RemoteNode({ session, id }: { session: Session; id: number }): ReactNode {
@@ -89,7 +87,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'NavSection':
       return (
         <NavSectionPart session={session} node={node}>
-          {children}
+          {node.children.map((child, index) => (typeof child === 'string' ? child : <RemoteNode key={`${index}:${session.node(child)?.type}`} session={session} id={child} />))}
         </NavSectionPart>
       )
     case 'NavItem':
@@ -135,7 +133,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
         <RemoteList session={session} id={id} props={node.props} events={node.events} rows={node.children} draw={(row) => (typeof row === 'string' ? row : <RemoteNode key={row} session={session} id={row} />)} />
       )
     case 'ListItem':
-      return <RemoteListItem session={session} id={id} node={node} files={files} />
+      return <RemoteListItem session={session} id={id} node={node} files={files} below={children} />
     case 'Stack':
       return (
         <Stack gap={node.props.gap} columns={node.props.columns} aside={node.props.aside && children.length > 1 ? children.at(-1) : undefined}>
@@ -270,14 +268,6 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
           {children}
         </RemoteDrawing>
       )
-    case 'MailBody':
-      return (
-        <Suspense fallback={<div className="h-40 w-full" />}>
-          <RemoteMailBody plugin={session.plugin.id} message={node.props.message} />
-        </Suspense>
-      )
-    case 'CallRoom':
-      return <RemoteCall session={session} id={id} props={node.props} listens={listens} />
     case 'PeopleField':
       return <RemotePeopleField session={session} id={id} props={node.props} events={node.events} />
     case 'NameField':
