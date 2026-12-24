@@ -4,12 +4,12 @@ use serde_json::Value;
 use sqlx::pool::PoolConnection;
 use sqlx::postgres::PgArguments;
 use sqlx::{Executor, Postgres};
-use tokio::sync::OwnedSemaphorePermit;
 
 use super::bounded::Bounded;
 use super::errors;
 use super::gate;
 use super::run::{Failure, fetch};
+use super::turns::Place;
 use super::values::{Rows, SqlValue, arguments};
 use super::{SqlHost, SqlLimits};
 use crate::capabilities::{CapabilityError, CapabilityResult, Invocation};
@@ -24,7 +24,7 @@ pub(super) struct Held {
     pub(super) is_settled: bool,
     pub(super) bounded: Arc<Bounded>,
     pub(super) trips_before: usize,
-    pub(super) _permits: [OwnedSemaphorePermit; 2],
+    pub(super) _places: [Place; 2],
 }
 
 impl Drop for Held {

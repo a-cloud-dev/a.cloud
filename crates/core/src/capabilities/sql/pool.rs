@@ -3,9 +3,9 @@ use std::time::Instant;
 
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Executor, PgPool};
-use tokio::sync::Semaphore;
 
 use super::bounded::Bounded;
+use super::turns::Queue;
 use super::{Login, SqlHost, locked};
 use crate::capabilities::{CapabilityError, CapabilityResult};
 
@@ -49,9 +49,7 @@ impl SqlHost {
         let login = Login {
             pool: self.open_pool(options, schema),
             bounded: Arc::new(bounded),
-            turns: Arc::new(Semaphore::new(
-                self.inner.limits.connections_per_login as usize,
-            )),
+            turns: Queue::of(self.inner.limits.connections_per_login as usize),
             used: Arc::new(Mutex::new(Instant::now())),
         };
         Ok(locked(&self.inner.pools)

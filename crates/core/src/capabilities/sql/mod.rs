@@ -13,6 +13,7 @@ mod release;
 mod roles;
 mod run;
 mod session;
+mod turns;
 mod values;
 mod verify;
 
@@ -27,7 +28,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
-use tokio::sync::Semaphore;
 
 use crate::Cloud;
 
@@ -85,7 +85,7 @@ struct Inner {
     vault: Arc<dyn SecretVault>,
     limits: SqlLimits,
     pools: Mutex<HashMap<(String, String), Login>>,
-    active: Arc<Semaphore>,
+    active: turns::Queue,
     opening: tokio::sync::Mutex<()>,
     sizes: Mutex<HashMap<String, (Instant, i64)>>,
 }
@@ -99,7 +99,7 @@ pub struct SqlHost {
 struct Login {
     pool: PgPool,
     bounded: Arc<bounded::Bounded>,
-    turns: Arc<Semaphore>,
+    turns: turns::Queue,
     used: Arc<Mutex<Instant>>,
 }
 
@@ -117,7 +117,7 @@ impl SqlHost {
     pub fn new(cloud: &Cloud, vault: Arc<dyn SecretVault>, limits: SqlLimits) -> Self {
         Self {
             inner: Arc::new(Inner {
-                active: Arc::new(Semaphore::new(limits.max_open)),
+                active: turns::Queue::of(limits.max_open),
                 opening: tokio::sync::Mutex::default(),
                 db: cloud.db.clone(),
                 owner: cloud.owner.clone(),
