@@ -2922,3 +2922,25 @@ tests = [
 [feature.ui]
 route = "/admin/store"
 control = "Permission rows of the app before it is installed"
+
+[[feature]]
+id = "shell.news"
+area = "shell"
+title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
+status = "done"
+endpoints = ["GET /news/stream"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load"]
+[feature.ui]
+route = "/home"
+control = "Notifications bell"
+
+[[feature]]
+id = "store.optional-apps"
+area = "store"
+title = "An optional app that is missing, switched off or of another shape never blocks an installation: the call answers unavailable, the apps bind by themselves once both fit, and the administrator sees what an app works without"
+status = "done"
+endpoints = ["GET /admin/apps/{id}"]
+tests = ["server/tests/component_http/store_peers.rs::an_app_that_is_not_there_answers_unavailable_and_binds_when_it_arrives", "server/tests/component_http/store_peers.rs::an_optional_app_of_another_shape_blocks_neither_side_and_binds_once_they_fit"]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Callout that says which app it works without"

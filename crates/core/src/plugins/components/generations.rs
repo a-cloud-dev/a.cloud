@@ -22,6 +22,10 @@ const LOAD_UNBOUND: &str = "SELECT m.plugin_id, i.interface_id
         WHERE (e.scope, e.generation, e.consumer, e.interface_id)
             = (m.scope, m.generation, m.plugin_id, i.interface_id))";
 
+const LOAD_OPTIONAL: &str = "SELECT m.plugin_id, i.interface_id
+    FROM plugin_component_members m
+    JOIN plugin_component_imports i ON (i.plugin_id, i.digest) = (m.plugin_id, m.digest)
+    WHERE m.scope = $1 AND m.generation = $2 AND NOT i.required";
 const LOAD_EDGES: &str = include_str!("../../../sql/plugins/load_component_edges.sql");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -203,6 +207,11 @@ pub(super) async fn load_graph(
         .bind(generation)
         .fetch_all(&mut *tx)
         .await?;
+    let optional: Vec<(String, String)> = sqlx::query_as(LOAD_OPTIONAL)
+        .bind(scope)
+        .bind(generation)
+        .fetch_all(&mut *tx)
+        .await?;
     let edges: Vec<BoundEdge> = sqlx::query_as(LOAD_EDGES)
         .bind(scope)
         .bind(generation)
@@ -216,6 +225,7 @@ pub(super) async fn load_graph(
         order,
         edges,
         unbound: unbound.into_iter().collect(),
+        optional: optional.into_iter().collect(),
     };
     Ok(Some((rollback_of, graph)))
 }

@@ -76,7 +76,17 @@ pub(crate) async fn show(
     let (secrets, secret_hosts) = keys::listed(&cloud, &record, &found.language).await?;
     let servers = servers::listed(&cloud, &record, &found.language).await?;
     let opens = opens::listed(&cloud, &record).await?;
+    let missed = match runtime.flight().await {
+        Ok(flight) => flight.works_without(&id).await,
+        Err(_) => Vec::new(),
+    };
+    let works_without = missed
+        .iter()
+        .filter_map(|peer| found.apps.iter().find(|app| &app.id == peer))
+        .map(|app| views::card(app, &found.language).name)
+        .collect();
     let app = AdminAppView {
+        works_without,
         is_enabled: !card.is_off,
         installed_version: record.version.clone(),
         card,

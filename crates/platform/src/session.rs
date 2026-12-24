@@ -76,6 +76,24 @@ async fn shared(
     }
 }
 
+async fn content(
+    name: &str,
+    transaction: &mut PlatformTransaction,
+    held: live::Call<'_>,
+    (function, args): (&str, &[Val]),
+) -> Result<Option<Val>, Fault> {
+    if name == "live" {
+        return live::call(transaction, held, function, args).await;
+    }
+    let call = files::Call {
+        capabilities: held.capabilities,
+        invocation: held.invocation,
+        in_transaction: transaction.is_open(),
+        blobs: held.blobs,
+    };
+    call.run(function, args).await
+}
+
 #[async_trait]
 impl PlatformSession for Session {
     async fn call(&mut self, request: PlatformRequest<'_>) -> Result<Option<Val>, Fault> {
@@ -109,14 +127,13 @@ impl PlatformSession for Session {
                 };
                 self.gateway.call(exchange, function, args).await
             }
-            "files" => {
-                let call = files::Call {
+            name @ ("files" | "live") => {
+                let held = live::Call {
                     capabilities,
                     invocation,
-                    in_transaction: ready.transaction.is_open(),
                     blobs: self.blobs.of_call(),
                 };
-                call.run(function, args).await
+                content(name, &mut ready.transaction, held, (function, args)).await
             }
             "secrets" if function == "sign-jwt" => {
                 secrets::sign(capabilities, invocation, args).await
@@ -125,7 +142,6 @@ impl PlatformSession for Session {
             name @ ("identity" | "config" | "directory" | "servers" | "webhooks") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
-            "live" => live::call(&mut ready.transaction, function, args).await,
             "mail-submission" => {
                 let call = self.blobs.of_call();
                 outgoing::call(capabilities, invocation, call, function, args).await

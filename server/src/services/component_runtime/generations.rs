@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, PoisonError, atomic::Ordering};
 use std::time::{Duration, Instant};
 
@@ -43,6 +43,7 @@ pub(super) struct Serving {
     pub(super) id: GenerationId,
     pub(super) http_plugins: HashSet<String>,
     pub(super) page_plugins: HashSet<String>,
+    pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
     users: TaskTracker,
 }
@@ -215,6 +216,11 @@ impl Engine {
                     .iter()
                     .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
                     .collect(),
+                optional: graph
+                    .optional
+                    .iter()
+                    .map(|(plugin, name)| (PluginId::new(plugin.as_str()), name.clone()))
+                    .collect(),
             })
             .await
             .map_err(RuntimeFailure::Prepare)?;
@@ -227,10 +233,22 @@ impl Engine {
         };
         let http_plugins = exporting(HANDLER_INTERFACE);
         let page_plugins = exporting(PAGE_INTERFACE);
+        let works_without = prepared
+            .iter()
+            .filter(|plugin| !plugin.works_without.is_empty())
+            .map(|plugin| {
+                let peers = plugin.works_without.iter();
+                (
+                    plugin.plugin.as_str().to_owned(),
+                    peers.map(|peer| peer.as_str().to_owned()).collect(),
+                )
+            })
+            .collect();
         let serve_plugins = exporting(SERVE_INTERFACE);
         Ok(Serving {
             number,
             id,
+            works_without,
             http_plugins,
             page_plugins,
             serve_plugins,

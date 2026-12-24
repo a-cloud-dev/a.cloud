@@ -46,6 +46,7 @@ async fn a_failed_prepare_is_not_cached_and_bytes_cannot_be_swapped() {
         artifacts: vec![artifact],
         edges: vec![],
         unbound: Vec::new(),
+        optional: Vec::new(),
     };
 
     let failed = world.runtime.prepare(spec(broken)).await;
@@ -157,6 +158,7 @@ async fn shutdown_retires_every_generation() {
         artifacts: vec![artifact("a", &bytes)],
         edges: vec![],
         unbound: Vec::new(),
+        optional: Vec::new(),
     };
     runtime.prepare(spec).await.unwrap();
     let probe = runtime.probe(&digest("a", &bytes)).unwrap();

@@ -27,6 +27,7 @@ mod iam;
 mod instance_settings;
 mod interface_fixes;
 mod network_zones;
+mod news_stream;
 mod nextcloud;
 mod pages;
 mod paging;
