@@ -23,7 +23,7 @@ mod screens {
     use acloud::Subject;
     use acloud::blobs::{self, Blob};
     use acloud::live;
-    use acloud::pages::{Answer, Presentation, files, invalid, redirect, show};
+    use acloud::pages::{Answer, Presentation, data, files, invalid, redirect, show};
     use acloud::prelude::*;
     use acloud::sharing::Grantee;
 
@@ -49,6 +49,11 @@ mod screens {
         Note::item(note.id).register()?;
         live::changed(Subject::new("list", "notes"))?;
         Ok(redirect("/"))
+    }
+
+    #[get("/count", read_only)]
+    fn count() -> Result<Answer> {
+        data(&Note::query().allowed_to("view")?.all()?.len())
     }
 
     #[get("/{id}", read_only)]

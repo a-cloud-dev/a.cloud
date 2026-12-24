@@ -118,7 +118,7 @@ impl ApiError {
 
 impl From<acloud_core::Error> for ApiError {
     fn from(error: acloud_core::Error) -> Self {
-        use acloud_core::Error;
+        use acloud_core::{BrokenBody, Error};
         match error {
             Error::NotFound => Self::not_found("Not found"),
             Error::Forbidden => Self::forbidden("You are not allowed to do that"),
@@ -139,6 +139,13 @@ impl From<acloud_core::Error> for ApiError {
                 "M_UNKNOWN",
                 "The room changed in the meantime, try again",
             ),
+            Error::Body(broken) => {
+                let status = match broken {
+                    BrokenBody::TimedOut => StatusCode::REQUEST_TIMEOUT,
+                    BrokenBody::CutShort => StatusCode::BAD_REQUEST,
+                };
+                Self::new(status, "M_UNKNOWN", broken.to_string())
+            }
             other => {
                 tracing::error!(error = %other, "matrix request failed");
                 Self::unknown("Internal server error")

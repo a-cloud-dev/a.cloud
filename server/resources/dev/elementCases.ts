@@ -22,7 +22,9 @@ const rows = (id: number, label: string, from: number, extra: object): WireNode[
 
 const entry = (id: string, title: string, day: string, extra: object = {}) => ({ id, title, start: day, end: day, allDay: true, ...extra })
 
-export const CASES: Record<string, { children: number[]; wires: WireNode[] }> = {
+type Case = { children: number[]; wires: WireNode[]; notice?: boolean }
+
+export const CASES: Record<string, Case> = {
   rows: {
     children: [2, 30, 40],
     wires: [
@@ -51,4 +53,9 @@ export const CASES: Record<string, { children: number[]; wires: WireNode[] }> = 
       [2, 'Calendar', { label: 'Team', view: 'month', date: '2027-01-05', timeZone: 'UTC', entries: [entry('a', 'Dry dock', '2027-01-05'), entry('b', 'Inspection', '2027-01-05'), { id: 'c', title: 'Call', start: '2027-01-05T09:00:00Z', end: '2027-01-05T10:00:00Z' }] }, ['open'], []],
     ],
   },
+}
+
+for (const name of ['calendar', 'table', 'timeline'] as const) {
+  const found = CASES[name]
+  if (found) CASES[`called-${name}`] = { ...found, notice: true }
 }

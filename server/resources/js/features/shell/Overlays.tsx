@@ -4,10 +4,12 @@ import { visibleApps } from '@/apps/registry'
 import { OpenWithHost } from '@/features/opening/light'
 import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/hooks/theme'
+import { notificationState } from '@/ui/hooks/browserNotifications'
 import { accessStateFor } from '@/ui/useAccess'
 import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openOverlay, useOverlay } from './overlayState'
+import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
 
 const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
@@ -23,7 +25,7 @@ export function Overlays() {
   const assistantOpen = useAssistantOpen()
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
-  usePoll(POLL_MS, { only: ['notifications'] })
+  usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {
@@ -46,6 +48,7 @@ export function Overlays() {
   return (
     <Suspense fallback={null}>
       <OpenWithHost />
+      <Arrivals />
       {overlay === 'palette' ? <Palette /> : null}
       {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} title={t('shell.hotkeys.title')} closeLabel={t('common.close')} /> : null}
     </Suspense>

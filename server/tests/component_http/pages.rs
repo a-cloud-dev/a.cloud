@@ -139,6 +139,20 @@ async fn serves_the_file_to_its_viewer_only(world: &World, other: &Account, note
     assert_eq!(status(world, &world.member, &forged).await, 403);
 }
 
+async fn keeps_data_out_of_the_address_bar(world: &World) {
+    let count = format!("{HOME}/count");
+    let asked = world
+        .app
+        .get(&count)
+        .acting_as(&world.member)
+        .header("x-acloud-zone", "admin")
+        .header("x-plugin-call", "1")
+        .await;
+    asked.assert_ok();
+    assert!(asked.json()["data"].is_number());
+    assert_eq!(status(world, &world.member, &count).await, 404);
+}
+
 async fn serves_the_bundle_compressed(world: &World, bundle: &str) {
     for (accepts, coding) in [
         (Some("gzip, deflate, br"), Some("br")),
@@ -210,6 +224,7 @@ async fn a_page_of_a_plugin_shows_its_table_takes_a_form_and_keeps_others_out() 
 
     let bundle = plugin["bundle"].as_str().expect("the bundle");
     serves_the_bundle_compressed(&world, bundle).await;
+    keeps_data_out_of_the_address_bar(&world).await;
     let forged = format!("{HOME}/bundle/{}.js", "0".repeat(64));
     assert_eq!(status(&world, &world.member, &forged).await, 404);
     assert_eq!(status(&world, &world.member, "/apps/absent").await, 404);

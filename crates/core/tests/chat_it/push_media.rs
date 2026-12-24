@@ -199,7 +199,7 @@ async fn a_mention_reaches_the_bell_unless_chat_is_muted(db: PgPool) {
     };
 
     mention("@bob first").await;
-    let seen = s.cloud.notifications.list(bob, 10).await.unwrap();
+    let seen = s.cloud.notifications.list(bob, 10, None).await.unwrap();
     assert_eq!(
         (seen.len(), seen[0].app.as_str(), seen[0].kind.as_str()),
         (1, "chat", "mention")
@@ -212,7 +212,15 @@ async fn a_mention_reaches_the_bell_unless_chat_is_muted(db: PgPool) {
         .await
         .unwrap();
     mention("@bob second").await;
-    assert_eq!(s.cloud.notifications.list(bob, 10).await.unwrap().len(), 1);
+    assert_eq!(
+        s.cloud
+            .notifications
+            .list(bob, 10, None)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     assert!(
         s.cloud
             .notifications

@@ -26,6 +26,8 @@ pub enum Error {
     Locked,
     #[error("the file changed in the meantime")]
     Changed,
+    #[error(transparent)]
+    Body(#[from] crate::client_body::BrokenBody),
     #[error("storage failure")]
     Io(#[from] io::Error),
     #[error("database failure")]

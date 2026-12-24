@@ -117,6 +117,15 @@ impl Profiles {
         Ok(())
     }
 
+    pub async fn remember_language(&self, user: i64, language: &str) -> Result<()> {
+        sqlx::query("UPDATE users SET language = $2 WHERE id = $1 AND language <> $2")
+            .bind(user)
+            .bind(language)
+            .execute(&self.db)
+            .await?;
+        Ok(())
+    }
+
     pub async fn set_identity(
         &self,
         user: i64,

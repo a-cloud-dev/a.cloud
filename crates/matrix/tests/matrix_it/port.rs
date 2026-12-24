@@ -279,3 +279,27 @@ async fn mentions_and_invitations_name_each_person_and_refuse_a_stranger(db: PgP
         .await;
     assert_eq!(refused, Err(CapabilityError::NotFound));
 }
+
+#[sqlx::test(migrations = "../core/migrations")]
+async fn a_file_as_large_as_an_upload_may_be_can_be_sent(db: PgPool) {
+    let port = port(db).await;
+    let room = port.team().await;
+    let chat = &port.capabilities;
+    let ann = of(port.ann);
+    let mut call = CallBlobs::default();
+    let mut upload = chat.start_upload("film.mp4", "video/mp4").unwrap();
+    let part = vec![7_u8; 1024 * 1024];
+    for _ in 0..101 {
+        upload.write(&part).await.unwrap();
+    }
+    let blob = chat.finish_upload(&ann, upload, &mut call).await.unwrap();
+    let mut message = words(&room, "", "film");
+    message.content = ChatContent::File {
+        blob: blob.id,
+        caption: String::new(),
+    };
+
+    let sent = chat.chat_send(&ann, &[message], &call).await;
+
+    assert!(sent.is_ok(), "{:?}", sent.err());
+}

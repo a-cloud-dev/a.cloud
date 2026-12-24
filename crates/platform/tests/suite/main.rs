@@ -35,6 +35,8 @@ mod harness;
 #[cfg(test)]
 mod invitations;
 #[cfg(test)]
+mod languages;
+#[cfg(test)]
 mod lifetime;
 #[cfg(test)]
 mod lists;

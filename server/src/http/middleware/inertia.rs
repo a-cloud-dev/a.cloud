@@ -24,11 +24,17 @@ impl inertia::Middleware for HandleInertiaRequests {
         let account: Option<Account> = request.user().await?;
         let cloud = laravel::resolve::<Cloud>().await?;
         let signed_in = account.as_ref().map(|account| account.user.id);
+        let language = language_of(request);
+        if let Some(user_id) = signed_in.filter(|_| states_a_language(request)) {
+            cloud.profiles.remember_language(user_id, language).await?;
+        }
         let feed_cloud = cloud.clone();
         let notifications = inertia::defer(
             async move || -> laravel::Result<Option<acloud_api::NotificationFeed>> {
                 match signed_in {
-                    Some(user_id) => Ok(Some(notification_feed::feed(&feed_cloud, user_id).await?)),
+                    Some(user_id) => Ok(Some(
+                        notification_feed::feed(&feed_cloud, user_id, language).await?,
+                    )),
                     None => Ok(None),
                 }
             },
@@ -39,7 +45,6 @@ impl inertia::Middleware for HandleInertiaRequests {
         let access = zone::access_context_view(&zone.snapshot, &zone.trust);
         let caller = account.as_ref().map(|account| caller(account, &zone));
         let listed = Arc::new(opening::AppList::new());
-        let language = language_of(request);
         let openers = openers_prop(request, &cloud, caller.clone(), signed_in, &listed);
         let apps_cloud = cloud.clone();
         let installed_apps = inertia::lazy(async move || {
@@ -112,6 +117,13 @@ fn openers_prop(
 
 fn language_of(request: &Request) -> &'static str {
     plugin_page::language(request.header("cookie"), request.header("accept-language"))
+}
+
+fn states_a_language(request: &Request) -> bool {
+    request.header("accept-language").is_some()
+        || request
+            .header("cookie")
+            .is_some_and(|cookies| cookies.contains("acloud.locale="))
 }
 
 fn shows_files(path: &str) -> bool {

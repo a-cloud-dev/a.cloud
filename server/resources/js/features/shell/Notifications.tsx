@@ -1,37 +1,16 @@
-import { useState } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import type { NotificationItem } from '@/types/api'
 import { appLabel } from '@/apps/registry'
 import { useInstalledApps } from '@/apps/installed'
 import { call } from '@/http/client'
-import { useFormat, useT, type Translator } from '@/i18n'
-import { deviceLabel } from '@/i18n/device'
+import { useFormat, useT } from '@/i18n'
 import { Button, IconButton } from '@/ui/Button'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { Popover } from '@/ui/Popover'
 import { cn } from '@/ui/cn'
 import { BellIcon, SettingsIcon } from 'lucide-react'
-
-const CALENDAR_KINDS = ['invite', 'update', 'cancel'] as const
-const REPLIES = ['accepted', 'declined', 'tentative'] as const
-
-function textOf(item: NotificationItem, t: Translator): string {
-  const { details } = item
-  if (item.app === 'account' && item.kind === 'new_device') {
-    return t('notices.newDevice', { device: deviceLabel(t, details.userAgent ?? '') ?? t('sessions.unknownDevice'), ip: details.address ?? '' })
-  }
-  if (item.app === 'files' && item.kind === 'shared') return t('shell.notifications.files.shared', { by: details.by ?? '', name: details.name ?? '' })
-  if (item.app === 'chat' && item.kind === 'call') return t('shell.notifications.chat.call', { from: details.from ?? '' })
-  if (item.app === 'mail' && item.kind === 'received') return t('shell.notifications.mail.received', { from: details.from ?? '', subject: details.subject ?? '' })
-  if (item.app === 'calendar') {
-    const params = { who: details.who ?? '—', title: details.title ?? '' }
-    const plain = CALENDAR_KINDS.find((kind) => kind === item.kind)
-    if (plain) return t(`shell.notifications.calendar.${plain}`, params)
-    const reply = REPLIES.find((status) => item.kind === 'reply' && status === details.status)
-    if (reply) return t(`shell.notifications.calendar.reply${reply}`, params)
-  }
-  return item.title
-}
+import { textOf } from './noticeText'
+import { openOverlay, useOverlay } from './overlayState'
 
 function groupsOf(items: readonly NotificationItem[]): [string, NotificationItem[]][] {
   return [...items.reduce((found, item) => found.set(item.app, [...(found.get(item.app) ?? []), item]), new Map<string, NotificationItem[]>())]
@@ -41,7 +20,8 @@ export function Notifications() {
   const t = useT()
   const format = useFormat()
   const installed = useInstalledApps()
-  const [open, setOpen] = useState(false)
+  const open = useOverlay() === 'notifications'
+  const setOpen = (next: boolean) => openOverlay(next ? 'notifications' : null)
   const feed = usePage().props.notifications
   const unread = feed?.unread ?? 0
   const items = feed?.items ?? []

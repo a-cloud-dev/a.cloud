@@ -25,6 +25,7 @@ import { SideCreate } from './CreateMenu'
 import { Overlays } from './Overlays'
 import { UserMenu } from './UserMenu'
 import { MenuIcon, SettingsIcon } from 'lucide-react'
+import { PageMain } from '@/ui/PageMain'
 
 type Props = {
   app: SwitcherApp
@@ -88,9 +89,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             ) : null}
           </Drawer>
         )}
-        <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-hidden bg-background outline-none">
-          {children}
-        </main>
+        <PageMain>{children}</PageMain>
         {me ? <Assistant /> : null}
       </div>
       {phone && bar.bottom ? <BottomNav items={bar.bottom} label={t('app.bottomNav')} /> : null}

@@ -3207,3 +3207,48 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}"
 control = "FilePicker"
+
+[[feature]]
+id = "shell.notifications.arrivals"
+area = "shell"
+title = "A new notification shows itself on an open page as a card with Open, once over all tabs, several as one, and in a hidden tab through the system only if the person allowed that"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::what was there at first is known, a new one is shown once with its text and can be opened",
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::two tabs show it once",
+  "server/resources/js/features/shell/Arrivals.dom.test.tsx::with that permission a hidden tab shows it through the system",
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+]
+[feature.ui]
+route = "/home"
+control = "Card at the top right"
+
+[[feature]]
+id = "plugins.reader-language"
+area = "plugins"
+title = "Apps speak the language of the person: they learn which one it is, and what they announce is read in the language of its reader"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/account_profile.rs::the_language_a_person_reads_in_is_kept_for_what_apps_say_to_them",
+  "crates/platform/tests/suite/languages.rs::a_plugin_learns_the_language_of_the_person",
+  "crates/platform/tests/suite/languages.rs::a_notice_is_read_in_the_language_of_its_reader",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page of an installed app and the notification bell"
+
+[[feature]]
+id = "files.upload.broken-body"
+area = "files"
+title = "An upload that stalls is answered with 408 and one cut short with 400, over WebDAV, chunks, the web, plugins and chat, without an error in the log"
+status = "done"
+endpoints = []
+tests = [
+  "server/tests/stalled_upload.rs::an_upload_that_stalls_or_is_cut_short_is_the_fault_of_the_client",
+  "server/tests/component_http/broken_upload.rs::a_broken_upload_to_a_plugin_is_the_fault_of_the_client",
+]
+[feature.ui]
+route = "/files"
+control = "Upload"

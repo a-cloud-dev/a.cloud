@@ -196,12 +196,9 @@ fn respond(
         PageAnswer::Done if asked == Asked::Call => Ok(StatusCode::NO_CONTENT.into_response()),
         PageAnswer::Done => Ok(Redirect::back().into_response()),
         PageAnswer::Invalid(failures) => Err(invalid(failures)),
-        PageAnswer::NotFound => Err(Failure::from(laravel::abort(404))),
+        PageAnswer::NotFound | PageAnswer::Data(_) => Err(Failure::from(laravel::abort(404))),
         PageAnswer::Denied => Err(Failure::from(laravel::abort(403))),
-        PageAnswer::Page(_)
-        | PageAnswer::Redirect(_)
-        | PageAnswer::Data(_)
-        | PageAnswer::Failed => Err(failed()),
+        PageAnswer::Page(_) | PageAnswer::Redirect(_) | PageAnswer::Failed => Err(failed()),
     }
 }
 

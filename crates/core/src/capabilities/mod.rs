@@ -27,7 +27,7 @@ pub use authorization::{
     Accessible, AccessiblePage, Grantee, MAX_PAGE, Member, Resource, ResourceShare, RoomGuard,
     RoomRight, RoomRights, Watcher,
 };
-pub use blobs::{BlobUpload, CallBlobs, PluginBlob};
+pub use blobs::{BlobUpload, CallBlobs, MAX_UPLOAD_BYTES, PluginBlob};
 pub use channel::{
     Appended, Backlog, LIVE_ROOMS, LiveDocument, LiveMember, LiveOp, LiveRooms, MAX_BATCH_BYTES,
     MAX_BATCH_OPS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, MAX_SNAPSHOT_BYTES, Membership, Room,

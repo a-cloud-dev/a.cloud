@@ -1,4 +1,4 @@
-use acloud_core::Error as CoreError;
+use acloud_core::{BrokenBody, Error as CoreError};
 use laravel::http::{IntoResponse, Response};
 use laravel::validation::InvalidInput;
 
@@ -52,6 +52,13 @@ impl From<CoreError> for Failure {
             CoreError::Locked => laravel::abort_with(LOCKED, "locked"),
             CoreError::Changed => {
                 laravel::abort_with(PRECONDITION_FAILED, "the file changed in the meantime")
+            }
+            CoreError::Body(broken) => {
+                let status = match broken {
+                    BrokenBody::TimedOut => 408,
+                    BrokenBody::CutShort => 400,
+                };
+                laravel::abort_with(status, broken.to_string())
             }
             other => laravel::Error::new(500, other),
         })
