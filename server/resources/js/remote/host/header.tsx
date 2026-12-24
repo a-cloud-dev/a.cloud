@@ -9,6 +9,7 @@ import { useFolding } from '@/ui/hooks/useFolding'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { chooseItem, menuEntries } from './actions.tsx'
+import { followLink, linkOf } from './linkOf.ts'
 import { ColumnWayBack } from './listColumn.tsx'
 import { NamedByFrame } from './named.ts'
 import type { Session } from './session.ts'
@@ -34,13 +35,14 @@ function useFolded(session: Session) {
     if (node.type === 'Menu') return [{ kind: 'heading', id, label: node.props.label }, ...menuEntries(node.props, chooseItem(session, node.id, node.events, copy))]
     if (node.type === 'Button') {
       const label = node.children.filter((child) => typeof child === 'string').join('')
-      return [{ id, label, danger: node.props.variant === 'danger', disabled: node.props.disabled, onSelect: press }]
+      const href = linkOf(session, node.props.to)
+      return [{ id, label, danger: node.props.variant === 'danger', disabled: node.props.disabled, onSelect: href === null ? press : () => followLink(session, href) }]
     }
     const { icon, label, pressed, disabled, to } = node.props
-    const href = to === undefined ? null : session.link(to)
+    const href = linkOf(session, to)
     const select = () => {
       if (node.props.copy !== undefined) void copy(node.props.copy)
-      if (href !== null) session.follow(href)
+      if (href !== null) followLink(session, href)
       else press()
     }
     return [{ id, label, icon: PLUGIN_ICON_GLYPHS[icon], checked: pressed, disabled, onSelect: select }]

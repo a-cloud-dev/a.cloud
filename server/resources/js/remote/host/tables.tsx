@@ -141,6 +141,7 @@ export function RemoteTable({ session, id, props, events }: Props) {
       href={(line) => (line.to === undefined ? undefined : (session.link(line.to) ?? undefined))}
       onPress={listens('press') ? (line) => void session.emit(id, 'press', line.id) : undefined}
       actions={acting ? (line, narrow) => rowButtons({ session, id, props, events }, t, line, narrow) : undefined}
+      actionsLabel={t('plugin.table.actions')}
       narrowActions={1 + Math.max(0, ...props.rows.map((line) => line.actions?.filter((action) => action.pressed).length ?? 0))}
       selection={
         props.selectable

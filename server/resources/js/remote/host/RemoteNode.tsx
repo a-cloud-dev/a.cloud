@@ -18,6 +18,7 @@ import { RemoteNameField } from './names.tsx'
 import { RemotePeopleField } from './people.tsx'
 import { RemoteColourField, sectionButtons } from './planning.tsx'
 import { RemoteTable } from './tables.tsx'
+import { isOutside } from '@/ui/OutsideLink'
 import { RemoteButton } from './buttons.tsx'
 import { RemoteSearchField, RemoteToggleChip } from './toolbar.tsx'
 import { InProperty } from './property.ts'
@@ -123,7 +124,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return <IconButtonPart session={session} node={node} />
     case 'Section':
       return (
-        <ColumnSection title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
+        <ColumnSection title={node.props.title} hint={node.props.hint} facts={node.props.facts ? <Marks session={session} marks={node.props.facts} links wrap /> : undefined} actions={sectionButtons(session, id, node.props.actions, node.events)}>
           {children}
         </ColumnSection>
       )
@@ -158,9 +159,9 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
     case 'Avatar':
       return <AvatarMark session={session} {...node.props} />
     case 'StatusChip':
-      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links />
+      return <MarkView session={session} mark={{ kind: 'chip', ...node.props }} links={!isOutside(node.props.to ?? '')} />
     case 'Tag':
-      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links />
+      return <MarkView session={session} mark={{ kind: 'tag', ...node.props }} links={!isOutside(node.props.to ?? '')} />
     case 'ProgressBar':
       return <ProgressBar value={node.props.value} label={node.props.label} />
     case 'TextField':

@@ -3,16 +3,17 @@ use std::sync::LazyLock;
 use axum::Extension;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use laravel::http::StatusCode;
-use laravel::http::header::{HeaderName, HeaderValue};
+use laravel::http::header::{self, HeaderName, HeaderValue};
 use laravel::prelude::*;
 use sha2::{Digest, Sha256};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
 use crate::http::handlers::plugin_api;
+use crate::http::middleware::precompressed::accepted;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
 use crate::services::component_runtime::ComponentRuntime;
-use crate::support::Account;
+use crate::support::{Account, bundle_encodings};
 
 const LAUNCHER: &str = include_str!("../../../resources/js/remote/realm/launcher.js");
 
@@ -55,6 +56,7 @@ pub(crate) async fn bundle(
     Extension(zone): Extension<ResolvedZone>,
     Params((plugin, file)): Params<(String, String)>,
     runtime: Inject<ComponentRuntime>,
+    request: Request,
 ) -> Result<Response> {
     let digest = file
         .strip_suffix(".js")
@@ -66,15 +68,25 @@ pub(crate) async fn bundle(
         .page_bundle(&plugin, &plugin_api::caller(&account, &zone), digest)
         .await
         .map_err(runtime_failure)?;
-    with_headers(
-        Response::new((StatusCode::OK, bytes)),
+    let kept = bundle_encodings::kept(digest, bytes)
+        .await
+        .map_err(|error| Failure::from(laravel::Error::new(500, error)))?;
+    let (body, coding) = kept.chosen(|coding| accepted(&request, coding));
+    let mut response = with_headers(
+        Response::new((StatusCode::OK, body)),
         &[
             ("content-type", "application/octet-stream"),
             ("content-security-policy", "default-src 'none'; sandbox"),
             ("x-content-type-options", "nosniff"),
             ("cache-control", "private, max-age=31536000, immutable"),
         ],
-    )
+    )?;
+    let headers = response.headers_mut();
+    headers.append(header::VARY, HeaderValue::from_static("accept-encoding"));
+    if let Some(coding) = coding {
+        headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static(coding));
+    }
+    Ok(response)
 }
 
 fn with_headers(mut response: Response, headers: &[(&'static str, &str)]) -> Result<Response> {

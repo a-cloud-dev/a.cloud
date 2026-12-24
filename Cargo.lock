@@ -41,6 +41,7 @@ dependencies = [
  "brotli 8.0.4",
  "bytes",
  "ed25519-dalek",
+ "flate2",
  "futures-util",
  "hex",
  "http-body-util",

@@ -73,7 +73,7 @@ export function AllDayGhosts(props: Common) {
   if (!span) return null
   const count = props.days.length
   return (
-    <div className={cn(ghostClass, 'pt-0 leading-5')} style={{ top: 4, left: `calc(${(span.from / count) * 100}% + 2px)`, width: `calc(${((span.to - span.from + 1) / count) * 100}% - 4px)`, height: LANE_HEIGHT - 2 }} aria-hidden="true">
+    <div className={cn(ghostClass, 'pt-0 leading-5')} style={{ top: 4, left: `calc(${(span.from / count) * 100}% + 2px)`, width: `calc(${((span.to - span.from + 1) / count) * 100}% - 4px)`, height: LANE_HEIGHT - 4 }} aria-hidden="true">
       <SignalBar signal={ghost.color} />
       <span className="block truncate font-medium">{ghost.title}</span>
     </div>
