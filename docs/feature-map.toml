@@ -631,17 +631,6 @@ route = "/account/agents"
 control = "Agent access form, access list, call list"
 
 [[feature]]
-id = "sync.contacts"
-area = "sync clients"
-title = "Sync contacts with phones and Thunderbird over CardDAV"
-status = "done"
-endpoints = ["PROPFIND /remote.php/dav/addressbooks/users/{user}", "PUT /remote.php/dav/addressbooks/users/{user}", "REPORT /remote.php/dav/addressbooks/users/{user}", "GET /.well-known/carddav"]
-tests = ["crates/dav/tests/dav/carddav.rs::contacts_are_stored_served_listed_and_guarded_by_etags", "crates/dav/tests/dav/carddav.rs::address_books_can_be_created_changed_and_removed", "crates/dav/tests/dav/carddav_reports.rs::address_books_can_be_searched", "crates/dav/tests/dav/carddav_reports.rs::sync_collection_reports_changes_and_deletions_since_a_token", "crates/dav/tests/dav/carddav_sharing.rs::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"]
-[feature.ui]
-route = "/account/apps"
-control = "Connected apps list shows the client"
-
-[[feature]]
 id = "home.start"
 area = "account"
 title = "The start page Today: what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"

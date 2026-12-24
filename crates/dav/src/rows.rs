@@ -49,12 +49,6 @@ pub(crate) struct VirtualRow<'a> {
 }
 
 impl VirtualRow<'_> {
-    fn address_book_home(&self, out: &mut String) {
-        out.push_str("<card:addressbook-home-set><d:href>/remote.php/dav/addressbooks/users/");
-        encode_segment(out, self.name);
-        out.push_str("/</d:href></card:addressbook-home-set>");
-    }
-
     fn write_declared(&self, namespace: &str, name: &str, out: &mut String) -> bool {
         let Kind::Principal(_, declared) = self.kind else {
             return false;
@@ -85,7 +79,6 @@ impl Resource for VirtualRow<'_> {
                 text_element(out, "d:displayname", display);
             }
             (Known::DisplayName, Kind::Collection) => text_element(out, "d:displayname", self.name),
-            (Known::AddressbookHomeSet, Kind::Principal(..)) => self.address_book_home(out),
             (Known::CurrentUserPrincipal | Known::PrincipalUrl, _) => {
                 let tag = if prop == Known::PrincipalUrl {
                     "d:principal-URL"

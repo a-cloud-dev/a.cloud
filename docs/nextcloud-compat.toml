@@ -116,7 +116,7 @@ test = "crates/dav/tests/dav :: propfind::legacy_endpoint_uses_its_own_hrefs"
 behaviour = "/remote.php/dav/ and the principal answer minimal PROPFINDs including current-user-principal"
 upstream = "apps/dav/lib/Connector/Sabre/Principal.php"
 test = "crates/dav/tests/dav :: propfind::dav_root_and_principal_answer_minimally"
-differs = "Only resourcetype, displayname and principal URLs; no addressbook discovery"
+differs = "Only resourcetype, displayname, principal URLs and what installed apps declare for calendars and address books"
 
 [[dav]]
 behaviour = "oc:favorite is read and set by PROPPATCH (200 on set, 204 on remove) and filtered by REPORT oc:filter-files below the report target"
@@ -558,73 +558,9 @@ test = "crates/dav/tests/dav :: checksum_trust::an_assembled_upload_never_carrie
 differs = "Upstream stores the checksum header on the assembled file"
 
 [[dav]]
-behaviour = "/.well-known/carddav answers 301 to /remote.php/dav/"
-upstream = "apps/dav/lib/CardDAV/Plugin.php; .htaccess"
-test = "crates/dav/tests/dav :: carddav::the_well_known_url_redirects_to_the_dav_root"
-
-[[dav]]
-behaviour = "Principals list addressbook-home-set (/remote.php/dav/addressbooks/users/{user}/); the home lists the address books at the same URLs as Nextcloud"
-upstream = "apps/dav/lib/CardDAV/AddressBookRoot.php"
-test = "crates/dav/tests/dav :: carddav::a_client_can_discover_the_home_and_the_default_address_book"
-differs = "Properties for calendars are listed only when an installed app declares them"
-
-[[dav]]
 behaviour = "Every user has a default address book contacts, created on first use; it cannot be deleted"
 upstream = "apps/dav/lib/CardDAV/CardDavBackend.php"
 test = "crates/core/tests/it :: collections::everybody_gets_one_default_address_book"
-
-[[dav]]
-behaviour = "Address books can be created with extended MKCOL, renamed and recoloured with PROPPATCH, and deleted; at most 100 per user"
-upstream = "apps/dav/lib/CardDAV/AddressBook.php"
-test = "crates/dav/tests/dav :: carddav::address_books_can_be_created_changed_and_removed"
-differs = "Other properties than name, description and colour are refused with 403"
-
-[[dav]]
-behaviour = "Cards are stored as the original text with extracted uid; PUT answers 201 or 204 with an ETag, If-Match and If-None-Match: * are enforced with 412, GET serves the text with the ETag"
-upstream = "apps/dav/lib/CardDAV/CardDavBackend.php"
-test = "crates/dav/tests/dav :: carddav::contacts_are_stored_served_listed_and_guarded_by_etags"
-differs = "Cards are limited to 1 MiB (413) and 50000 per address book"
-
-[[dav]]
-behaviour = "A second card with the same UID in one address book is refused with 409 no-uid-conflict; an invalid vCard is 400"
-upstream = "apps/dav/lib/CardDAV/Plugin.php"
-test = "crates/dav/tests/dav :: carddav::bad_contacts_and_clashing_uids_are_refused"
-differs = "The precondition elements valid-address-data and no-uid-conflict are named in the message, not in an XML precondition body"
-
-[[dav]]
-behaviour = "The ctag (getctag) and the sync token are http://sabre.io/ns/sync/N and change with every write and delete"
-upstream = "apps/dav/lib/CardDAV/AddressBook.php; apps/dav/lib/CardDAV/CardDavBackend.php (getChangesForAddressBook)"
-test = "crates/dav/tests/dav :: carddav::the_ctag_and_sync_token_move_with_every_change"
-differs = "The first token is 0, Sabre starts at 1"
-
-[[dav]]
-behaviour = "REPORT addressbook-multiget returns the cards named by href and 404 for the rest"
-upstream = "apps/dav/lib/CardDAV/Plugin.php (Sabre CardDAV multiget)"
-test = "crates/dav/tests/dav :: carddav_reports::multiget_returns_what_exists_and_404_for_the_rest"
-
-[[dav]]
-behaviour = "REPORT sync-collection (RFC 6578) returns changes and deletions since a token and the new token; an unknown token is 403 valid-sync-token"
-upstream = "apps/dav/lib/CardDAV/Plugin.php (Sabre sync plugin)"
-test = "crates/dav/tests/dav :: carddav_reports::sync_collection_reports_changes_and_deletions_since_a_token"
-differs = "sync-level 1 only, the nresults limit is ignored and the answer is complete; the log is pruned hourly (30 days or the last 10000 changes per collection) and a token older than the pruned part is 403 valid-sync-token"
-
-[[dav]]
-behaviour = "REPORT addressbook-query (prop-filter with text-match, allof and anyof, limit) and addressbook-multiget; cards are served as text/vcard"
-upstream = "apps/dav/lib/CardDAV/Plugin.php; apps/dav/lib/CardDAV/CardDavBackend.php (searchPrincipalUri)"
-test = "crates/dav/tests/dav :: carddav_reports::address_books_can_be_searched"
-differs = "Param-filters are ignored, vCard 3.0 and 4.0 are served as stored without conversion"
-
-[[dav]]
-behaviour = "Address books of other people are not reachable (404)"
-upstream = "apps/dav/lib/DAV/Sharing/Plugin.php"
-test = "crates/dav/tests/dav :: carddav_reports::other_users_cannot_reach_an_address_book"
-differs = "Upstream answers 403 from its ACL plugin, a.cloud 404 as for files"
-
-[[dav]]
-behaviour = "COPY and MOVE of a card to another address book of the same person, with Destination and Overwrite, answer 201 or 204 with the new ETag"
-upstream = "apps/dav/lib/CardDAV/Card.php (Sabre move and copy)"
-test = "crates/dav/tests/dav :: carddav_reports::contacts_can_be_copied_and_moved_between_the_address_books_of_one_person"
-differs = "Only cards, only within the caller's own address books; a UID already present in the target is 409, Overwrite F on an existing target is 412, a target of another user is 403; the new object gets a fresh ETag"
 
 [[dav]]
 behaviour = "Deleting a user deletes the address books, cards and change log"
@@ -714,16 +650,4 @@ behaviour = "Capabilities announce groupfolders with hasGroupFolders"
 upstream = "groupfolders:lib/AppInfo/Capabilities.php"
 test = "server/tests/team_folders.rs::capabilities_announce_group_folders"
 differs = "hasGroupFolders is always true instead of depending on the user"
-
-[[dav]]
-behaviour = "An address book shared with a person or a group appears in the sharee's home as {uri}_shared_by_{owner}, with the display name 'Name (Owner)', oc:owner-principal, oc:read-only and a current-user-privilege-set that follows the role; the owner sees oc:invite with every sharee and cs:allowed-sharing-modes"
-upstream = "apps/dav/lib/CardDAV/CardDavBackend.php (getAddressBooksForUser, _shared_by_), apps/dav/lib/DAV/Sharing/Xml/Invite.php"
-test = "crates/dav/tests/dav :: carddav_sharing::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"
-differs = "Three roles instead of two: view (read-only), edit (read-write) and manage (also shares, at most up to edit); sharing is set in the web or through the api, the sharing POST of Sabre (share-resource) is not offered"
-
-[[dav]]
-behaviour = "DELETE of a shared address book by the sharee only removes the share"
-upstream = "apps/dav/lib/CardDAV/AddressBook.php (delete, isShared)"
-test = "crates/dav/tests/dav :: carddav_sharing::a_shared_address_book_shows_up_for_the_sharee_with_the_right_privileges"
-differs = "COPY and MOVE to or from shared address books are refused"
 
