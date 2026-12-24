@@ -32,9 +32,9 @@ export function createSurfaceRoutes() {
         focusing.delete(node)
       }
     },
-    clear: () => {
-      held.clear()
-      wanted.clear()
+    clear: (keeps: (node: number) => boolean = () => false) => {
+      ;[...held.keys()].filter((node) => !keeps(node)).forEach((node) => held.delete(node))
+      ;[...wanted].filter((node) => !keeps(node)).forEach((node) => wanted.delete(node))
     },
   }
 }

@@ -7,6 +7,8 @@ function evenOut(list: HTMLElement): void {
   for (const lead of leads) lead.style.minWidth = ''
   const widest = Math.min(WIDEST, Math.max(0, ...leads.map((lead) => Math.ceil(lead.getBoundingClientRect().width))))
   for (const lead of leads) lead.style.minWidth = widest > 0 ? `${widest}px` : ''
+  if (widest > 0) list.style.setProperty('--lead', `${widest}px`)
+  else list.style.removeProperty('--lead')
 }
 
 export function useEvenLeads(listRef: RefObject<HTMLElement | null>): void {

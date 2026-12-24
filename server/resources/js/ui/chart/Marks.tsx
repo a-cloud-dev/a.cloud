@@ -7,24 +7,24 @@ const BAR_WIDEST = 24
 const STACK_WIDEST = 32
 const BAR_GAP = 2
 
-type Props = { kind: ChartKind; stacked: boolean; series: readonly DrawnSeries[]; frame: Frame }
+type Props = { kind: ChartKind; stacked: boolean; step?: boolean; series: readonly DrawnSeries[]; frame: Frame }
 
-function Lines({ series, frame }: Pick<Props, 'series' | 'frame'>) {
+function Lines({ series, frame, step }: Pick<Props, 'series' | 'frame' | 'step'>) {
   return series.map(({ id, values, look }) => (
     <g key={id} data-series={id}>
-      <path d={linePath(values, frame)} fill="none" stroke={look.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={look.dash} />
+      <path d={linePath(values, frame, step)} fill="none" stroke={look.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={look.dash} />
     </g>
   ))
 }
 
-function Areas({ series, frame, stacked }: Pick<Props, 'series' | 'frame' | 'stacked'>) {
+function Areas({ series, frame, stacked, step }: Pick<Props, 'series' | 'frame' | 'stacked' | 'step'>) {
   const layers = stacked ? stack(series.map((each) => each.values)) : series.map((each) => stack([each.values])[0] ?? [])
   return series.map(({ id, look }, at) => {
     const spans: Span[] = (layers[at] ?? []).slice(0, frame.xs.length)
     return (
       <g key={id} data-series={id}>
-        <path d={areaPath(spans, frame)} fill={look.color} fillOpacity={stacked ? 0.3 : 0.12} />
-        <path d={linePath(spans.map((span) => span[1]), frame)} fill="none" stroke={look.color} strokeWidth={2} strokeLinejoin="round" strokeDasharray={look.dash} />
+        <path d={areaPath(spans, frame, step)} fill={look.color} fillOpacity={stacked ? 0.3 : 0.12} />
+        <path d={linePath(spans.map((span) => span[1]), frame, step)} fill="none" stroke={look.color} strokeWidth={2} strokeLinejoin="round" strokeDasharray={look.dash} />
       </g>
     )
   })
@@ -64,15 +64,17 @@ function Points({ series, frame }: Pick<Props, 'series' | 'frame'>) {
   ))
 }
 
-export function Marks({ kind, stacked, series, frame }: Props) {
+export function Marks({ kind, stacked, step, series, frame }: Props) {
   switch (kind) {
     case 'line':
-      return <Lines series={series} frame={frame} />
+      return <Lines series={series} frame={frame} step={step} />
     case 'area':
-      return <Areas series={series} frame={frame} stacked={stacked} />
+      return <Areas series={series} frame={frame} stacked={stacked} step={step} />
     case 'bar':
       return <Bars series={series} frame={frame} stacked={stacked} />
     case 'points':
       return <Points series={series} frame={frame} />
+    case 'ring':
+      return null
   }
 }

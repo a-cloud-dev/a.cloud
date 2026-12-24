@@ -38,6 +38,7 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
     PluginStoreView::export_all(config)?;
     CreateRegistryRequest::export_all(config)?;
     ChooseFileRequest::export_all(config)?;
+    ChooseNewFolderRequest::export_all(config)?;
     GivenFileView::export_all(config)?;
 
     Ok(())
@@ -49,6 +50,14 @@ pub fn export_plugin_types(config: &Config) -> Result<(), ExportError> {
 pub struct ChooseFileRequest {
     #[ts(type = "number")]
     pub node: i64,
+    pub write: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct ChooseNewFolderRequest {
+    pub name: String,
     pub write: bool,
 }
 

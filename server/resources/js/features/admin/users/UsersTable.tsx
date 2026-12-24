@@ -8,7 +8,7 @@ import { ProgressBar } from '@/ui/ProgressBar'
 import { HOVER_ACTION, ROW_CLASS } from '@/ui/Toolbar'
 import { openRow } from '@/ui/hooks/useListKeys'
 import { StatusChip, Tag } from '@/ui/kit'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
+import { ActionCell, ActionHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/Table'
 import { EllipsisVerticalIcon, ExternalLinkIcon, PencilIcon, RotateCcwKeyIcon, Trash2Icon } from 'lucide-react'
 
 export type RowAction = 'edit' | 'reset' | 'delete'
@@ -57,7 +57,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
         </div>
       </TableCell>
       <TableCell className="hidden text-muted-foreground md:table-cell">{format.date(user.createdAt)}</TableCell>
-      <TableCell className="w-12 text-right">
+      <ActionCell className="w-12 text-right">
         <div className={HOVER_ACTION}>
           <Menu
             align="end"
@@ -71,7 +71,7 @@ function Row({ user, onAct }: { user: AdminUser; onAct: (kind: RowAction) => voi
             ]}
           />
         </div>
-      </TableCell>
+      </ActionCell>
     </TableRow>
   )
 }
@@ -88,7 +88,7 @@ export function UsersTable({ users, onAct }: { users: AdminUser[]; onAct: (user:
           <TableHead className="hidden md:table-cell">{t('admin.users.col.status')}</TableHead>
           <TableHead className="hidden md:table-cell">{t('admin.users.col.storage')}</TableHead>
           <TableHead className="hidden md:table-cell">{t('admin.users.col.created')}</TableHead>
-          <TableHead />
+          <ActionHead />
         </TableRow>
       </TableHeader>
       <TableBody>

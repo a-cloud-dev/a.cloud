@@ -20,6 +20,7 @@ pub(crate) mod names;
 pub mod paging;
 pub use names::{FORBIDDEN_CHARACTERS, FORBIDDEN_EXTENSIONS, FORBIDDEN_NAMES};
 mod entries;
+mod folders;
 mod read;
 mod relocate;
 mod resolve;
@@ -33,6 +34,7 @@ mod versions;
 mod window;
 pub use window::{Window, window_of_entries};
 mod write;
+pub(crate) use folders::Naming;
 pub use write::Session;
 
 use crate::blobs::{Blobs, StoredBlob};

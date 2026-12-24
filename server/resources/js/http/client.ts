@@ -1,6 +1,6 @@
 import { http } from '@inertiajs/react'
 import { HttpCancelledError, HttpResponseError } from '@inertiajs/core'
-import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, MailDomainView, MailDomainSetup, MailDnsCheckView, IamRuleRequest, IamRuleView, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest } from '@/types/api'
+import type { SearchSettings, UpdateSearchEmbeddings, CreateAgentTokenRequest, CreatedAgentToken, DeletionPlanView, ApiError, FileEntry, FileList, FileVersion, FolderView, ShareTargets, ShareView, CreateShareRequest, UpdateShareRequest, CreatedAppToken, CreateAppTokenRequest, MailDomainView, MailDomainSetup, MailDnsCheckView, IamRuleRequest, IamRuleView, IamAccessCheckRequest, IamAccessCheckView, IamWhoCanRequest, IamWhoCanEntry, IamWhatCanView, ImportUsersRequest, ImportUsersResult, CreateInvitationRequest, CreatedInvitation, ChooseFileRequest, ChooseNewFolderRequest } from '@/types/api'
 import { withQuery } from './url'
 import { CONFIRMATION_REQUIRED, askConfirmation } from './confirmation'
 
@@ -100,6 +100,7 @@ export const httpApi = {
   whoCan: (body: IamWhoCanRequest) => call<IamWhoCanEntry[]>('post', '/admin/iam/who-can', body),
   accessOf: (userId: number) => call<IamWhatCanView>('get', `/admin/iam/users/${userId}/access`),
   chooseFile: (plugin: string, body: ChooseFileRequest) => call<void>('post', `/apps/${plugin}/choices`, body),
+  chooseNewFolder: (plugin: string, body: ChooseNewFolderRequest) => call<FileEntry>('post', `/apps/${plugin}/choices/folders`, body),
   createToken: (body: CreateAppTokenRequest) => confirmed(() => call<CreatedAppToken>('post', '/account/apps', body)),
 }
 

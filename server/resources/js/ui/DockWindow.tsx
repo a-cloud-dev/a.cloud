@@ -17,6 +17,7 @@ type Props = {
   onClose?: () => void
   note?: string
   takesFocus?: boolean
+  away?: boolean
   texts: DockTexts
   footer?: ReactNode
   children: ReactNode
@@ -32,7 +33,7 @@ const SIZES: Record<DockSize, string> = {
   large: 'max-md:fixed max-md:inset-0 md:fixed md:inset-10 md:z-10 md:rounded-lg',
 }
 
-function Header({ title, size, onSize, onClose, note, texts, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
+function Header({ title, size, onSize, onClose, note, texts, titleRef }: Omit<Props, 'children' | 'footer' | 'takesFocus' | 'away'> & { titleRef: React.RefObject<HTMLButtonElement | null> }) {
   const small = size === 'small'
   const large = size === 'large'
   return (
@@ -55,14 +56,14 @@ function Header({ title, size, onSize, onClose, note, texts, titleRef }: Omit<Pr
 }
 
 export function DockWindow(props: Props) {
-  const { title, size, onSize, takesFocus = false, footer, children } = props
+  const { title, size, onSize, takesFocus = false, away = false, footer, children } = props
   const frame = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLButtonElement>(null)
   const small = size === 'small'
   const phone = useMediaQuery(FILLS_PHONE)
   const onFocus = useDockFocus({ frame, body, title: titleRef }, small, takesFocus)
-  useBackCloses(phone && !small, () => onSize('small'))
+  useBackCloses(!away && phone && !small, () => onSize('small'))
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const own = event.target instanceof Node && event.currentTarget.contains(event.target)
     if (event.key !== 'Escape' || !own || small || event.defaultPrevented || event.nativeEvent.isComposing) return
@@ -70,7 +71,7 @@ export function DockWindow(props: Props) {
     onSize(size === 'large' ? 'normal' : 'small')
   }
   return (
-    <div ref={frame} role="dialog" aria-label={title} tabIndex={-1} data-slot="dock-window" data-size={size} onKeyDown={onKeyDown} className={cn(FRAME, SIZES[size])}>
+    <div ref={frame} role="dialog" aria-label={title} tabIndex={-1} data-slot="dock-window" data-size={size} data-away={away || undefined} onKeyDown={onKeyDown} className={cn(FRAME, SIZES[size], away && '!hidden')}>
       <Header {...props} titleRef={titleRef} />
       <div ref={body} data-slot="dock-body" hidden={small} onFocus={onFocus} className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0 [&>button]:self-start', small && 'hidden')}>
         {children}

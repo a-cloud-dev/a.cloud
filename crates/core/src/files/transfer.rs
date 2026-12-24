@@ -34,7 +34,11 @@ fn candidates(base: &str) -> Vec<String> {
     names
 }
 
-async fn free_name(conn: &mut PgConnection, parent_id: i64, label: &str) -> Result<String> {
+pub(super) async fn free_name(
+    conn: &mut PgConnection,
+    parent_id: i64,
+    label: &str,
+) -> Result<String> {
     let wanted = candidates(&validate_name(label)?);
     first_free(conn, parent_id, label, wanted).await
 }

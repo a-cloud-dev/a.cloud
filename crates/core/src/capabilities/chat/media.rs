@@ -1,7 +1,7 @@
 use futures_util::StreamExt;
 
 use crate::capabilities::{
-    BlobUpload, CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob,
+    CallBlobs, Capabilities, CapabilityError, CapabilityResult, Invocation, PluginBlob,
 };
 
 impl Capabilities {
@@ -22,7 +22,7 @@ impl Capabilities {
         }
         let media = chat.store.media(id).await?;
         let name = media.filename.clone().unwrap_or_else(|| "file".to_owned());
-        let mut upload = BlobUpload::start(&name, &media.content_type)?;
+        let mut upload = self.start_upload(&name, &media.content_type)?;
         let size = media.size.unsigned_abs();
         let mut stream = chat.store.read_media(&media, 0, size).await?;
         while let Some(chunk) = stream.next().await {

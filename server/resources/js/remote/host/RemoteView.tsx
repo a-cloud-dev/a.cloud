@@ -3,6 +3,8 @@ import { usePage } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
+import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
+import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useMirror } from '@/ui/hooks/useMirror'
 import { RemoteNode } from './RemoteNode.tsx'
 import { sessionFor, type PluginRef, type Shown } from './session.ts'
@@ -10,6 +12,8 @@ import { sessionFor, type PluginRef, type Shown } from './session.ts'
 export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown }) {
   const session = sessionFor(plugin)
   const { tree, failure } = useSyncExternalStore(session.subscribe, session.state)
+  const phone = useIsPhone()
+  useLoadOnChange(String(phone), () => session.narrowed(phone))
   useMirror(
     session,
     shown.data,

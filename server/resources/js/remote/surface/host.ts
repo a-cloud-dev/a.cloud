@@ -17,7 +17,7 @@ export type SurfaceHandlers = {
   fontList: () => Promise<FontEntry[]>
   font: (wanted: FontWanted) => Promise<FontPart[] | null>
   open: (address: string) => Promise<void>
-  download: (name: string) => Promise<void>
+  download: (name: string, blob?: Blob) => Promise<void>
   painted: () => void
   live: (op: LiveOp, kind: string, room: string, data: unknown, tell: (message: RoomMessage) => void) => Promise<unknown>
   fail: (reason: string) => void
@@ -88,7 +88,7 @@ export function createSurfaceHost(port: Port, handlers: SurfaceHandlers) {
       case 'open':
         return answer(message.id, () => handlers.open(message.address))
       case 'download':
-        return answer(message.id, () => handlers.download(message.name))
+        return answer(message.id, () => handlers.download(message.name, message.blob))
       case 'live':
         return answer(message.id, () =>
           handlers.live(message.op, message.kind, message.room, message.data, (heard) => post({ t: 'live', kind: message.kind, room: message.room, message: heard })),

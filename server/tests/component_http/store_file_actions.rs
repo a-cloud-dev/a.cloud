@@ -5,7 +5,7 @@ use crate::component_http::store_drive::{PLUGIN, choose, gallery, save};
 use crate::component_http::store_world::Shelf;
 use crate::component_http::world::World;
 
-async fn gallery_world() -> World {
+pub async fn gallery_world() -> World {
     let world = World::new().await;
     let shelf = Shelf::open().await;
     shelf.publish(&[gallery()]);
@@ -14,12 +14,12 @@ async fn gallery_world() -> World {
     world
 }
 
-struct Answer {
-    status: u16,
-    body: Value,
+pub struct Answer {
+    pub status: u16,
+    pub body: Value,
 }
 
-async fn look(world: &World, account: &app::support::Account, node: i64) -> Answer {
+pub async fn look(world: &World, account: &app::support::Account, node: i64) -> Answer {
     let response = world
         .app
         .get(format!("/account/app-files/{PLUGIN}/{node}"))

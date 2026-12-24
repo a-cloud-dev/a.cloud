@@ -270,8 +270,38 @@ pub struct AdminAppView {
     pub revision: i64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub enum InstallationState {
+    Preparing,
+    Installed,
+    Changed,
+    Refused,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct InstallationView {
+    pub id: String,
+    pub name: String,
+    pub state: InstallationState,
+    pub reason: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct StorePreparingView {
+    pub preparing: bool,
+    pub message: String,
+}
+
 pub fn export_store_types(config: &Config) -> Result<(), ExportError> {
     StorePageView::export_all(config)?;
+    InstallationView::export_all(config)?;
+    StorePreparingView::export_all(config)?;
     StoreAppView::export_all(config)?;
     InstallAppRequest::export_all(config)?;
     AppVersionRequest::export_all(config)?;

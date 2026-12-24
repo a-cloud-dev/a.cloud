@@ -3,10 +3,8 @@ import { XIcon } from 'lucide-react'
 import { AiPanel } from '@/features/ai/light'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
-import { Drawer } from '@/ui/Drawer'
-import { ResizablePane } from '@/ui/ResizablePane'
+import { SidePane, useSidePane } from '@/ui/SidePane'
 import { Skeleton } from '@/ui/Skeleton'
-import { useIsTablet } from '@/ui/hooks/useMediaQuery'
 import { setAssistantOpen } from './assistantState'
 
 function Body() {
@@ -24,28 +22,19 @@ function Body() {
   )
 }
 
+const PANEL = { default: 336, min: 280, max: 560 }
+
 export function AssistantDock() {
   const t = useT()
-  const tablet = useIsTablet()
-  if (tablet) {
-    return (
-      <Drawer open side="right" title={t('shell.ai.title')} className="p-0 pb-0" onOpenChange={(open) => !open && setAssistantOpen(false)}>
-        <Body />
-      </Drawer>
-    )
-  }
+  const pane = useSidePane(PANEL, true)
   return (
-    <ResizablePane
-      storageKey="assistant"
-      side="right"
-      defaultWidth={336}
-      minWidth={280}
-      maxWidth={560}
-      aria-label={t('shell.ai.title')}
-      data-testid="assistant-panel"
-      className="border-l border-border bg-sidebar"
-    >
-      <Body />
-    </ResizablePane>
+    <>
+      {pane.anchor}
+      {pane.known ? (
+        <SidePane pane={pane} storageKey="assistant" label={t('shell.ai.title')} testId="assistant-panel" className="bg-sidebar" onClose={() => setAssistantOpen(false)}>
+          <Body />
+        </SidePane>
+      ) : null}
+    </>
   )
 }

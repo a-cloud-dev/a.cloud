@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::io::Cursor;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 use acloud_plugins::sdk::build_signed_registry_index;
@@ -19,6 +20,13 @@ pub const REGISTRY: &str = "fixtures";
 pub const ICON: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#345"/></svg>"##;
 
 type Files = Arc<RwLock<HashMap<String, Vec<u8>>>>;
+
+#[derive(Clone)]
+struct Served {
+    files: Files,
+    held: tokio::sync::watch::Sender<bool>,
+    downloads: Arc<AtomicUsize>,
+}
 
 pub struct Release {
     pub id: &'static str,
@@ -95,6 +103,8 @@ pub struct Shelf {
     pub url: String,
     pub files: Files,
     signer: SigningKey,
+    held: tokio::sync::watch::Sender<bool>,
+    downloads: Arc<AtomicUsize>,
     serving: tokio::task::JoinHandle<()>,
 }
 
@@ -106,8 +116,12 @@ impl Drop for Shelf {
 
 const MOVED_TO: &[u8] = b"moved-to:";
 
-async fn serve(State(files): State<Files>, uri: Uri) -> Response {
-    match files.read().expect("files").get(uri.path()) {
+async fn serve(State(served): State<Served>, uri: Uri) -> Response {
+    if uri.path().ends_with(".acpkg") {
+        served.downloads.fetch_add(1, Ordering::SeqCst);
+        let _ = served.held.subscribe().wait_for(|held| !held).await;
+    }
+    match served.files.read().expect("files").get(uri.path()) {
         Some(bytes) => match bytes.strip_prefix(MOVED_TO) {
             Some(target) => Redirect::temporary(&String::from_utf8_lossy(target)).into_response(),
             None => bytes.clone().into_response(),
@@ -123,7 +137,14 @@ impl Shelf {
             .expect("bind registry");
         let url = format!("http://{}", listener.local_addr().expect("address"));
         let files = Files::default();
-        let router = Router::new().fallback(serve).with_state(files.clone());
+        let held = tokio::sync::watch::Sender::new(false);
+        let downloads = Arc::new(AtomicUsize::new(0));
+        let served = Served {
+            files: files.clone(),
+            held: held.clone(),
+            downloads: downloads.clone(),
+        };
+        let router = Router::new().fallback(serve).with_state(served);
         let serving = tokio::spawn(async move {
             let _ = axum::serve(listener, router).await;
         });
@@ -131,8 +152,18 @@ impl Shelf {
             url,
             files,
             signer: SigningKey::from_bytes(&[42; 32]),
+            held,
+            downloads,
             serving,
         }
+    }
+
+    pub fn hold_packages(&self, held: bool) {
+        self.held.send_replace(held);
+    }
+
+    pub fn downloads(&self) -> usize {
+        self.downloads.load(Ordering::SeqCst)
     }
 
     pub fn key(&self) -> String {

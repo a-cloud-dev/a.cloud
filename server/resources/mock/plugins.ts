@@ -13,7 +13,7 @@ const fixtures = fileURLToPath(new URL('../../public/build/plugin-fixtures/', im
 const manifests = fileURLToPath(new URL('../e2e-plugins/manifests/', import.meta.url))
 const BUNDLES: Record<string, string> = { notes: 'notes', harbour: 'harbour', showcase: 'showcase', loop: 'trouble', memory: 'trouble', visits: 'trouble', escape: 'trouble', unknown: 'trouble', tampered: 'notes', flood: 'flood', easel: 'easel', trap: 'trouble', noise: 'trouble' }
 
-const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/suite-plugins/projects/assets/icon.svg', import.meta.url)) }
+const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../public/store-icon.svg', import.meta.url)) }
 
 let data = createPluginData()
 let log: string[] = []
@@ -119,7 +119,7 @@ export function pluginPage(session: Session, url: URL, only: readonly string[] =
   const files = Object.fromEntries(id === 'easel' ? [['sample', `/apps/${id}/files/sample`]] : received)
   const manifest = manifestOf(bundle)
   const logo = logoOf(id)
-  const installedApps = logo ? [{ id, name: manifest.name, logo }] : []
+  const installedApps = logo || id === 'easel' ? [{ id, name: manifest.name, logo, apps: [] }] : []
   return { component: 'plugins/View', props: { plugin: { id, ...manifest, digest, bundle: `/apps/${id}/bundle/${digest}.js`, logo, assets: manifest.surfaces ? SURFACE_ASSETS : null }, installedApps, files, ...page } }
 }
 

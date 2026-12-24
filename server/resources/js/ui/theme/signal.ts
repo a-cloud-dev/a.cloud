@@ -84,3 +84,16 @@ export const AVATAR_BG: Record<Signal, string> = {
   teal: 'bg-[color-mix(in_srgb,var(--signal-teal),black_22%)] text-white dark:bg-signal-teal dark:text-background',
   pink: 'bg-[color-mix(in_srgb,var(--signal-pink),black_22%)] text-white dark:bg-signal-pink dark:text-background',
 }
+
+export const SIGNAL_TINT: Record<Signal, string> = {
+  gray: 'bg-signal-gray/22',
+  amber: 'bg-signal-amber/22',
+  indigo: 'bg-signal-indigo/22',
+  green: 'bg-signal-green/22',
+  blue: 'bg-signal-blue/22',
+  red: 'bg-signal-red/22',
+  violet: 'bg-signal-violet/22',
+  orange: 'bg-signal-orange/22',
+  teal: 'bg-signal-teal/22',
+  pink: 'bg-signal-pink/22',
+}

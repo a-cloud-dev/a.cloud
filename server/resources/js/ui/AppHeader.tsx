@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from './shadcn/utils'
 
 type Props = {
@@ -9,18 +9,23 @@ type Props = {
   sticky?: boolean
   gap?: 'tight' | 'normal'
   actions?: ReactNode
+  wrap?: boolean
+  ref?: Ref<HTMLElement>
   children?: ReactNode
 }
 
-export function AppHeader({ title, leading, heading: Heading = 'h1', live, sticky, gap = 'tight', actions, children }: Props) {
+const TABS_GIVE_WAY_FIRST = '[&>[data-slot=tabs]]:min-w-40 [&>[data-slot=tabs]]:shrink-[9999]'
+const TABS_ON_THEIR_OWN_ROW = '[&>[data-slot=tabs]]:order-last [&>[data-slot=tabs]]:w-full'
+
+export function AppHeader({ title, leading, heading: Heading = 'h1', live, sticky, gap = 'tight', actions, wrap, ref, children }: Props) {
   return (
-    <header data-slot="app-header" className={cn('flex h-toolbar shrink-0 items-center border-b border-border bg-background px-4 md:px-6', gap === 'tight' ? 'gap-2' : 'gap-3', sticky && 'sticky top-0 z-10')}>
+    <header ref={ref} data-slot="app-header" className={cn('flex h-toolbar shrink-0 items-center border-b border-border bg-background px-4 md:px-6', gap === 'tight' ? 'gap-2' : 'gap-3', sticky && 'sticky top-0 z-10', TABS_GIVE_WAY_FIRST, wrap && cn('h-auto min-h-toolbar flex-wrap py-1', TABS_ON_THEIR_OWN_ROW))}>
       {leading}
-      <Heading aria-live={live ? 'polite' : undefined} className="min-w-0 truncate text-base font-semibold">
+      <Heading data-slot="header-title" aria-live={live ? 'polite' : undefined} className="min-w-0 truncate text-base font-semibold">
         {title}
       </Heading>
       {children}
-      {actions ? <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {actions ? <div className={cn('ml-auto flex items-center gap-2', wrap ? 'max-w-full min-w-0 flex-wrap justify-end' : 'shrink-0')}>{actions}</div> : null}
     </header>
   )
 }

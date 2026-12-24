@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { NamedByFrame } from './named.ts'
-import { From } from './shell.tsx'
+import { From } from './header.tsx'
 
 const roots: (() => void)[] = []
 

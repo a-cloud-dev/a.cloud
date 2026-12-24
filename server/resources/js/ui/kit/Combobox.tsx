@@ -7,12 +7,12 @@ import { ChevronDownIcon } from 'lucide-react'
 
 export type ComboOption = { value: string; label: ReactNode; text: string }
 
-type Props = { label: string; value: string; options: readonly ComboOption[]; onChange: (value: string) => void; onHighlight?: (value: string | null) => void; width?: number | string; popupWidth?: number; lead?: ReactElement; variant?: 'outlined' | 'plain'; disabled?: boolean; labelled?: boolean }
+type Props = { label: string; value: string; options: readonly ComboOption[]; onChange: (value: string) => void; onHighlight?: (value: string | null) => void; onTyped?: (text: string) => void; typedWins?: boolean; width?: number | string; popupWidth?: number; lead?: ReactElement; variant?: 'outlined' | 'plain'; disabled?: boolean; labelled?: boolean }
 
 type State = { open: boolean; text: string | null; index: number }
 const merge = (state: State, change: Partial<State>): State => ({ ...state, ...change })
 
-export function Combobox({ label, value, options, onChange, onHighlight, width = 160, popupWidth, lead, variant = 'outlined', disabled, labelled }: Props) {
+export function Combobox({ label, value, options, onChange, onHighlight, onTyped, typedWins, width = 160, popupWidth, lead, variant = 'outlined', disabled, labelled }: Props) {
   const listId = useId()
   const [state, patch] = useReducer(merge, { open: false, text: null, index: 0 })
   const current = options.find((option) => option.value === value)
@@ -30,6 +30,16 @@ export function Combobox({ label, value, options, onChange, onHighlight, width =
     const index = Math.min(shown.length - 1, Math.max(0, next))
     patch({ open: true, index })
     onHighlight?.(shown[index]?.value ?? null)
+  }
+  const commit = () => {
+    const typed = state.text?.trim()
+    const exact = shown.find((option) => option.text.toLowerCase() === typed?.toLowerCase())
+    if (onTyped && typed && !exact && state.index === 0 && (typedWins || shown.length === 0)) {
+      close()
+      return onTyped(typed)
+    }
+    const option = exact && state.index === 0 ? exact : shown[state.index]
+    if (option) pick(option)
   }
   return (
     <Popover
@@ -65,8 +75,7 @@ export function Combobox({ label, value, options, onChange, onHighlight, width =
               }
               if (event.key === 'Enter' && state.open) {
                 event.preventDefault()
-                const option = shown[state.index]
-                if (option) pick(option)
+                commit()
               }
               if (event.key === 'Escape' && state.open) {
                 event.preventDefault()

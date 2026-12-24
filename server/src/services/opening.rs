@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use tokio::sync::OnceCell;
 
 use crate::http::middleware::inertia::installed_apps;
+use crate::support::plugin_page;
 
 pub(crate) struct Opening {
     pub app: InstalledApp,
@@ -101,6 +102,14 @@ fn defaults(found: &[Opening], mut chosen: Vec<OpenDefault>) -> BTreeMap<String,
         .collect()
 }
 
+fn icon_of(app: &InstalledApp, opens: &[OpensSection], extension: &str) -> Option<String> {
+    let section = opens
+        .iter()
+        .find(|one| one.extensions.iter().any(|own| own == extension))?;
+    let href = plugin_page::address(&app.id, &section.path.replace("{file}", "0"))?;
+    plugin_page::app_at(&app.apps, &href).map(|entry| entry.icon.clone())
+}
+
 fn view(one: Opening) -> OpenerApp {
     let extensions: BTreeSet<String> = one
         .opens
@@ -112,20 +121,22 @@ fn view(one: Opening) -> OpenerApp {
         .iter()
         .flat_map(|section| section.types.iter().cloned())
         .collect();
+    let creates = one
+        .creates
+        .into_iter()
+        .map(|create| OpenerCreate {
+            icon: icon_of(&one.app, &one.opens, &create.extension),
+            extension: create.extension,
+            names: create.names,
+        })
+        .collect();
     OpenerApp {
         id: one.app.id,
         name: one.app.name,
         logo: one.app.logo,
         extensions: extensions.into_iter().collect(),
         types: types.into_iter().collect(),
-        creates: one
-            .creates
-            .into_iter()
-            .map(|create| OpenerCreate {
-                extension: create.extension,
-                names: create.names,
-            })
-            .collect(),
+        creates,
     }
 }
 

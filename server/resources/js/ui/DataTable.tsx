@@ -2,9 +2,11 @@ import { useRef, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { ActionCell, ActionHead } from './ActionCell'
 import { IconButton } from './Button'
 import { fittingColumns, leastWidth } from './fittingColumns'
 import { useElementSize } from './hooks/useElementSize'
+import { useIsNarrowTable } from './hooks/useMediaQuery'
 import { withRange } from './listMove'
 import { RowCheck } from './RowCheck'
 import { SortButton } from './StateButtons'
@@ -35,7 +37,9 @@ type Props<R extends { id: string }> = {
   href?: (row: R) => string | undefined
   current?: string
   onPress?: (row: R) => void
-  actions?: (row: R) => ReactNode
+  actions?: (row: R, narrow: boolean) => ReactNode
+  narrowActions?: number
+  actionsLabel?: string
   selection?: Selection<R>
   paging?: Paging
   entry?: ReactNode
@@ -43,11 +47,14 @@ type Props<R extends { id: string }> = {
 
 const ROW_HEIGHT = 36
 const FIRST_VIEW = { width: 800, height: 600 }
+const NARROW_SLOT = 32
+const NARROW_PAD = 16
+const REVEAL = 'flex justify-end gap-1 [&>*]:transition-opacity can-hover:[&>:not([aria-pressed=true],[data-state=open])]:opacity-0 group-hover:[&>*]:opacity-100! group-focus-within:[&>*]:opacity-100! data-current:[&>*]:opacity-100!'
 const WIDTH = { choose: 40, actions: 112 }
 const HELD = 'sticky z-[1] bg-card group-hover:bg-sidebar group-data-[state=selected]:bg-selected'
 const PRESS = 'inline-block max-w-full cursor-pointer align-middle truncate rounded-sm text-left text-foreground no-underline outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40'
 
-function Head<R extends { id: string }>({ columns, rows, actions, selection }: Props<R>) {
+function Head<R extends { id: string }>({ columns, rows, actions, actionsLabel, selection, narrow, actionsWidth }: Props<R> & { narrow: boolean; actionsWidth: number }) {
   const chosen = new Set(selection?.selected)
   const all = rows.length > 0 && rows.every((row) => chosen.has(row.id))
   return (
@@ -67,13 +74,13 @@ function Head<R extends { id: string }>({ columns, rows, actions, selection }: P
             {column.sort ? <SortButton end={column.end} label={column.title} direction={column.sort.direction} onClick={column.sort.toggle} /> : column.title}
           </TableHead>
         ))}
-        {actions ? <TableHead className="w-28" /> : null}
+        {actions ? <ActionHead width={actionsWidth} narrow={narrow} label={actionsLabel} /> : null}
       </tr>
     </TableHeader>
   )
 }
 
-function Line<R extends { id: string }>({ row, at, columns, struck, href, current, onPress, actions, selection, choose }: Props<R> & { row: R; at: number; choose: Choose }) {
+function Line<R extends { id: string }>({ row, at, columns, struck, href, current, onPress, actions, selection, choose, narrow }: Props<R> & { row: R; at: number; choose: Choose; narrow: boolean }) {
   const link = href?.(row)
   const pressable = link !== undefined || onPress !== undefined
   const checked = selection?.selected.includes(row.id) ?? false
@@ -109,9 +116,11 @@ function Line<R extends { id: string }>({ row, at, columns, struck, href, curren
         </TableCell>
       ))}
       {actions ? (
-        <TableCell>
-          <span className="flex justify-end gap-1">{actions(row)}</span>
-        </TableCell>
+        <ActionCell className={narrow ? 'px-2' : undefined}>
+          <span data-slot="row-actions" data-current={open || checked || undefined} className={narrow ? 'flex justify-end' : REVEAL}>
+            {actions(row, narrow)}
+          </span>
+        </ActionCell>
       ) : null}
     </TableRow>
   )
@@ -138,7 +147,9 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
   'use no memo'
   const { label, rows, actions, selection, paging, entry } = props
   const scroll = useRef<HTMLDivElement>(null)
-  const extra = (selection ? WIDTH.choose : 0) + (actions ? WIDTH.actions : 0)
+  const narrow = useIsNarrowTable()
+  const actionsWidth = narrow ? NARROW_PAD + NARROW_SLOT * (props.narrowActions ?? 1) : WIDTH.actions
+  const extra = (selection ? WIDTH.choose : 0) + (actions ? actionsWidth : 0)
   const width = useElementSize(scroll).width
   const columns = fittingColumns(props.columns, width === 0 ? 0 : width - extra)
   const anchor = useRef<string | null>(null)
@@ -163,12 +174,12 @@ export function DataTable<R extends { id: string }>(props: Props<R>) {
     <div data-slot="data-table" className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
       <div ref={scroll} className="scroll-thin max-h-[calc(100dvh-16rem)] min-h-0 overflow-auto">
         <table aria-label={label} aria-rowcount={rows.length + 1} className="w-full table-fixed border-collapse text-sm" style={{ minWidth }}>
-          <Head {...props} columns={columns} />
+          <Head {...props} columns={columns} narrow={narrow} actionsWidth={actionsWidth} />
           <tbody>
             <Gap height={shown[0]?.start ?? 0} span={span} />
             {shown.map((item) => {
               const row = rows[item.index]
-              return row ? <Line key={row.id} {...props} columns={columns} row={row} at={item.index} choose={choose} /> : null
+              return row ? <Line key={row.id} {...props} columns={columns} row={row} at={item.index} choose={choose} narrow={narrow} /> : null
             })}
             <Gap height={virtualizer.getTotalSize() - (shown.at(-1)?.end ?? 0)} span={span} />
           </tbody>

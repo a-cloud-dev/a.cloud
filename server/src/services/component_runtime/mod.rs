@@ -14,6 +14,7 @@ mod flight;
 mod generations;
 mod headers;
 mod install;
+mod installations;
 mod page;
 mod page_files;
 mod page_wire;
@@ -30,6 +31,7 @@ pub(crate) use flight::Flight;
 pub(crate) use generations::{Status, Switch, Target};
 pub(crate) use headers::{RefusedResponse, forwarded_headers, response_headers};
 pub(crate) use install::{AppInstall, Code};
+pub(crate) use installations::{Asked, Installation, Installations, Outcome, Verdict, within};
 pub(crate) use page_wire::PageVisit;
 pub(crate) use platform::{PendingMigration, SchemaFailure};
 pub(crate) use tools::ToolFailure;
@@ -44,11 +46,19 @@ enum State {
 }
 
 #[derive(Clone)]
-pub(crate) struct ComponentRuntime(Arc<Mutex<State>>, Arc<RwLock<()>>);
+pub(crate) struct ComponentRuntime(Arc<Mutex<State>>, Arc<RwLock<()>>, Installations);
 
 impl ComponentRuntime {
     pub(crate) fn new() -> Self {
-        Self(Arc::new(Mutex::new(State::Idle)), Arc::new(RwLock::new(())))
+        Self(
+            Arc::new(Mutex::new(State::Idle)),
+            Arc::new(RwLock::new(())),
+            Installations::default(),
+        )
+    }
+
+    pub(crate) fn installations(&self) -> &Installations {
+        &self.2
     }
 
     pub(crate) fn register(&self, builder: ApplicationBuilder) -> ApplicationBuilder {

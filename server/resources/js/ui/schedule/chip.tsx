@@ -14,5 +14,5 @@ export function chipClass(entry: ScheduleEntry, selected: boolean, dragging = fa
 }
 
 export function SignalBar({ signal }: { signal: Signal }) {
-  return <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1', SIGNAL_BG[signal])} />
+  return <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1 rounded-l-sm', SIGNAL_BG[signal])} />
 }

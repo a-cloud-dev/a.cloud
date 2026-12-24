@@ -12,7 +12,7 @@ import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { Icon } from '@/ui/Icon'
 import { Properties, Property } from '@/ui/kit'
 import { Tabs } from '@/ui/Tabs'
-import { ResizablePane } from '@/ui/ResizablePane'
+import { SidePane, useSidePane } from '@/ui/SidePane'
 import { fileKind } from '@/ui/fileKind'
 import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
 import { ActivityTab } from './ActivityTab'
@@ -110,12 +110,18 @@ function AccessTab({ entry, onShare }: { entry: FileEntry; onShare: (entry: File
   )
 }
 
+const PANEL = { default: 480, min: 280, max: 640 }
+
 export function DetailsPanel({ entry, tab, onTab, onClose, onShare }: Props) {
   const t = useT()
   const tabs: readonly Panel[] = entry.isDir ? ['details', 'comments', 'activity', 'access'] : ['details', 'versions', 'comments', 'activity', 'access']
   const active = tabs.includes(tab) ? tab : 'details'
+  const pane = useSidePane(PANEL, true)
   return (
-    <ResizablePane storageKey="files-details" side="right" defaultWidth={480} minWidth={280} maxWidth={640} aria-label={t('files.action.details')} className="border-l border-border bg-background">
+    <>
+      {pane.anchor}
+      {pane.known ? (
+    <SidePane pane={pane} storageKey="files-details" label={t('files.action.details')} onClose={onClose}>
       <header className="flex items-center gap-2 py-2 pr-2 pl-4">
         <FileTypeIcon mime={entry.mime} name={entry.name} isDir={entry.isDir} size={20} />
         <h2 title={entry.name} className="min-w-0 flex-1 truncate text-base font-semibold">{entry.name}</h2>
@@ -129,6 +135,8 @@ export function DetailsPanel({ entry, tab, onTab, onClose, onShare }: Props) {
         {active === 'activity' ? <ActivityTab key={entry.id} entry={entry} /> : null}
         {active === 'access' ? <AccessTab entry={entry} onShare={onShare} /> : null}
       </div>
-    </ResizablePane>
+    </SidePane>
+      ) : null}
+    </>
   )
 }

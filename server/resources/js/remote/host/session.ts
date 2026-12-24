@@ -13,6 +13,7 @@ import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
 import { unsavedIn } from './kept.ts'
+import { fileAddress, targets } from './pageFiles.ts'
 
 type Told = Omit<PageManifest, 'name' | 'nav'> & { name: string; nav: (Omit<PageManifest['nav'][number], 'label'> & { label: string })[] }
 
@@ -33,7 +34,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
   let busy = false
+  let isAway = false
   let running = 0
+  let narrow = false
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
     answered: () => state.ack,
@@ -119,6 +122,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 
   const visit = (message: Extract<GuestMessage, { t: 'visit' }>) => {
+    if (isAway) return post({ t: 'visited', i: message.i, id: message.id, errors: { visit: 'away' } })
     const url = target(message.path)
     if (url === null) return
     const recent = within(visits, VISITS_PER_WINDOW)
@@ -172,8 +176,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!shown) return
     remembered = readRemembered(stored())
     const { view, data, errors, locale } = shown
-    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL })
+    post({ t: 'mount', i: instance, view, data, errors, locale, remembered, kit: UI_LEVEL, narrow })
   }
+
+  const speaks = ({ i, node }: { i: number; node: number }) => i === instance || keptTree(state.tree).nodes.has(node)
 
   const receive = (message: GuestMessage) => {
     if (message.t === 'ready') {
@@ -191,9 +197,9 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       call(message)
     } else if (message.t === 'remember' && message.i === instance) {
       remember(message.key, message.value)
-    } else if (message.t === 'surface' && message.i === instance) {
+    } else if (message.t === 'surface' && speaks(message)) {
       surfaces.send(message.node, message.type, message.data)
-    } else if (message.t === 'surfaceFocus' && message.i === instance) {
+    } else if (message.t === 'surfaceFocus' && speaks(message)) {
       surfaces.focus(message.node)
     }
   }
@@ -224,13 +230,22 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     follow: (href: string) => router.visit(href),
     pageFiles: () => shown?.files,
     surface: surfaces.attach,
+    stay: (away: boolean) => {
+      isAway = away
+    },
     sequence: () => sequence,
+    narrowed: (next: boolean) => {
+      if (next === narrow) return
+      narrow = next
+      post({ t: 'narrow', narrow })
+    },
     mount: (next: Shown) => {
       shown = next
       instance += 1
       moves.drop()
-      surfaces.clear()
-      set({ tree: keptTree(state.tree), failure: null })
+      const tree = keptTree(state.tree)
+      surfaces.clear((node) => tree.nodes.has(node))
+      set({ tree, failure: null })
       if (ready) mountRealm()
       else boot()
     },
@@ -261,17 +276,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   }
 }
 
-function targets(shown: Shown | null): string {
-  return Object.entries(shown?.files ?? {})
-    .map(([key, url]) => `${key} ${url.split('?')[0]}`)
-    .sort()
-    .join('\n')
-}
-
-export function fileAddress(files: Shown['files'], key: string | undefined): string | undefined {
-  const url = key !== undefined && files && Object.hasOwn(files, key) ? files[key] : undefined
-  return url?.startsWith('/') && !url.startsWith('//') ? url : undefined
-}
+export { fileAddress }
 
 export type Session = ReturnType<typeof createSession>
 

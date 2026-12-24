@@ -33,9 +33,11 @@ axum.workspace = true
 blake3.workspace = true
 bytes.workspace = true
 brotli = "8"
+flate2 = "1"
 futures-util.workspace = true
 rlimit = "0.11"
 tokio-io-timeout = "1"
+hyper = "1"
 hyper-util = { version = "0.1", features = ["server-auto", "server-graceful", "tokio", "service"] }
 base64.workspace = true
 http-body-util.workspace = true
@@ -96,6 +98,9 @@ name = "ai"
 
 [[test]]
 name = "generated_types"
+
+[[test]]
+name = "idle"
 
 [[test]]
 name = "m3_extensions_ai"

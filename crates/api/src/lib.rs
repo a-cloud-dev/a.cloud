@@ -94,7 +94,7 @@ pub use identity::{
     export_identity_types,
 };
 pub use instance::{
-    DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
+    AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
     NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
     export_instance_types,
 };
@@ -118,8 +118,8 @@ pub use opening::{
     OpenerDefaultRequest, Openers, export_opening_types,
 };
 pub use plugins::{
-    ChooseFileRequest, CreateRegistryRequest, GivenFileView, PluginRegistryView, PluginStoreView,
-    export_plugin_types,
+    ChooseFileRequest, ChooseNewFolderRequest, CreateRegistryRequest, GivenFileView,
+    PluginRegistryView, PluginStoreView, export_plugin_types,
 };
 pub use preferences::{Preferences, ThemeRequest, export_preference_types};
 pub use search::{
@@ -138,10 +138,11 @@ pub use sharing::{
 pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
 pub use store::{
     AdminAppVersionView, AdminAppView, AdminSecretView, AppVersionRequest, InstallAppRequest,
-    StoreAppState, StoreAppView, StoreCardView, StoreChoice, StoreChoiceView, StoreConnectionView,
-    StoreOfferView, StorePageView, StorePermission, StorePermissionView, StorePictureView,
-    StoreRefusal, StoreRefusalKind, StoreReleaseView, StoreSection, StoreSubscription,
-    StoreSubscriptionView, StoreTurnedOff, export_store_types,
+    InstallationState, InstallationView, StoreAppState, StoreAppView, StoreCardView, StoreChoice,
+    StoreChoiceView, StoreConnectionView, StoreOfferView, StorePageView, StorePermission,
+    StorePermissionView, StorePictureView, StorePreparingView, StoreRefusal, StoreRefusalKind,
+    StoreReleaseView, StoreSection, StoreSubscription, StoreSubscriptionView, StoreTurnedOff,
+    export_store_types,
 };
 pub use teams::{
     CreateTeamFolderRequest, SetTeamGroupRequest, TeamFolderView, TeamGroupView, TeamRole,

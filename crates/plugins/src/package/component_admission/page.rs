@@ -14,7 +14,7 @@ const MAX_SURFACES: usize = 8;
 const MAX_NAME: usize = 32;
 const MAX_LABEL: usize = 60;
 const MAX_PATH: usize = 2000;
-const ICONS: [&str; 12] = [
+pub(super) const ICONS: [&str; 12] = [
     "app", "note", "board", "list", "check", "inbox", "calendar", "people", "folder", "chart",
     "tag", "settings",
 ];

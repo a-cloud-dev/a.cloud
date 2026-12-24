@@ -85,6 +85,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const classes = cn(block && 'w-full', align === 'start' && 'justify-start gap-2 px-2', SHAPES[variant], TONES[tone], large && 'h-10', square && 'w-control px-0 text-md', wrap && 'h-auto justify-start py-2 text-left whitespace-normal', flush && '-ml-2', className)
   const size = compact ? 'sm' : 'default'
+  const bare = VARIANTS[variant] === 'ghost' && !square && !flush && align === 'center'
+  const edge = bare ? (compact ? 'compact' : 'text') : undefined
   const content = (
     <>
       {icon ? <Icon icon={icon} size={16} /> : null}
@@ -94,7 +96,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
   if (href) {
     return (
-      <Base asChild variant={VARIANTS[variant]} size={size} className={classes}>
+      <Base asChild data-edge={edge} variant={VARIANTS[variant]} size={size} className={classes}>
         <Anchor href={href} download={download} target={target}>
           {content}
         </Anchor>
@@ -102,7 +104,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     )
   }
   return (
-    <Base ref={ref} type={type} variant={VARIANTS[variant]} size={size} className={classes} {...rest}>
+    <Base ref={ref} data-edge={edge} type={type} variant={VARIANTS[variant]} size={size} className={classes} {...rest}>
       {content}
     </Base>
   )
@@ -146,7 +148,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   ref,
 ) {
   const button = (
-    <Base ref={ref} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={count ? `${label}, ${count}` : label} className={cn(ICON_TONES[tone], (dot || count) && 'relative', className)} {...rest}>
+    <Base ref={ref} data-edge={small ? 'small-icon' : 'icon'} type={type} variant="ghost" size={small ? 'icon-sm' : 'icon'} aria-label={count ? `${label}, ${count}` : label} className={cn(ICON_TONES[tone], (dot || count) && 'relative', className)} {...rest}>
       <Icon icon={icon} filled={filled} size={small ? 16 : 18} />
       {dot ? <span aria-hidden="true" data-slot="button-dot" className="absolute top-1 right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" /> : null}
       <Count of={count} />

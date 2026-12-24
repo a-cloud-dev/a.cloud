@@ -322,22 +322,41 @@ async fn suggested(
     (response.status().as_u16(), names)
 }
 
-#[laravel::test(app = support::app)]
-async fn suggestions_are_narrowed_to_what_a_picker_asks_for(app: Application) {
-    let account = support::member(&app, "alice", false).await;
+async fn untyped(app: &Application, account: &app::support::Account, extra: &str) -> Vec<String> {
+    let response = app
+        .get(format!("/files/suggest{extra}"))
+        .acting_as(account)
+        .header("accept", "application/json")
+        .await;
+    let body: serde_json::Value = serde_json::from_str(&response.text()).unwrap_or_default();
+    body["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+async fn pickable(app: &Application) -> app::support::Account {
+    let account = support::member(app, "alice", false).await;
     for name in ["pick.txt", "pick.png", "pick.pdf"] {
-        upload(&app, &account, name, b"x".to_vec(), "")
+        upload(app, &account, name, b"x".to_vec(), "")
             .await
             .assert_created();
     }
-    let parent = root_of(&app, account.user.id).await;
+    let parent = root_of(app, account.user.id).await;
     let cloud = app.resolve::<Cloud>().await;
     cloud
         .files
         .create_dir(account.user.id, parent, "pick folder")
         .await
         .expect("folder");
+    account
+}
 
+#[laravel::test(app = support::app)]
+async fn suggestions_are_narrowed_to_what_a_picker_asks_for(app: Application) {
+    let account = pickable(&app).await;
     let narrowed: [(&str, &[&str]); 3] = [
         ("&kind=folder", &["pick folder"]),
         ("&kind=file&accept=image/*", &["pick.png"]),
@@ -354,6 +373,17 @@ async fn suggestions_are_narrowed_to_what_a_picker_asks_for(app: Application) {
         );
     }
     assert_eq!(suggested(&app, &account, "").await.1.len(), 4);
+}
+
+#[laravel::test(app = support::app)]
+async fn a_picker_shows_the_last_used_ones_and_refuses_what_it_does_not_know(app: Application) {
+    let account = pickable(&app).await;
+    assert_eq!(
+        untyped(&app, &account, "?kind=folder").await,
+        ["pick folder"]
+    );
+    assert_eq!(untyped(&app, &account, "?kind=file").await.len(), 3);
+    assert!(untyped(&app, &account, "").await.is_empty());
     for refused in ["&accept=*/*", "&kind=link"] {
         assert_eq!(suggested(&app, &account, refused).await.0, 422, "{refused}");
     }
