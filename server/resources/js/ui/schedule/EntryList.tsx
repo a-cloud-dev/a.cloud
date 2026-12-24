@@ -1,5 +1,6 @@
 import { CheckIcon, XIcon } from 'lucide-react'
 import { IconButton } from '../Button'
+import { ROUND_ACTION_ROOM } from '../RoundAction'
 import { cn } from '../cn'
 import { Dot } from '../kit/Dot'
 import { RowButton } from '../kit/RowButton'
@@ -23,7 +24,7 @@ export function EntryList({ days, today, items, emptyText, onOpen, onAction }: P
   const groups = days.map((day) => ({ day, items: items.filter((item) => item.startDay <= day && item.endDay > day).sort(compareItems) })).filter((group) => group.items.length > 0)
   if (groups.length === 0) return <p className="p-6 text-sm text-muted-foreground">{emptyText}</p>
   return (
-    <ul className="scroll-thin h-full overflow-y-auto" aria-label={labels.list}>
+    <ul className={cn('scroll-thin h-full overflow-y-auto', ROUND_ACTION_ROOM)} aria-label={labels.list}>
       {groups.map((group) => (
         <li key={group.day} className="flex gap-4 border-b border-border px-4 py-2 md:px-6">
           <div className={cn('flex w-12 flex-none flex-col md:w-36 md:flex-row md:items-center md:gap-3', group.day === today ? 'text-primary' : 'text-foreground')}>

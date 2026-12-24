@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { SearchIcon } from 'lucide-react'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
+import { cn } from '@/ui/cn'
 import { BAR_SLOT, slotTarget } from '@/ui/hooks/slot'
 import { isApplePlatform } from '@/ui/hooks/platform'
 import { openOverlay } from './overlayState'
@@ -15,10 +16,10 @@ export function SearchButton({ label }: { label: string }) {
   )
 }
 
-export function BarSearch({ children }: { children?: ReactNode }) {
+export function BarSearch({ open = false, children }: { open?: boolean; children?: ReactNode }) {
   const t = useT()
   return (
-    <div className="mx-auto hidden w-full max-w-140 min-w-0 md:flex">
+    <div className={cn('mx-auto w-full max-w-140 min-w-0 md:flex', open ? 'flex' : 'hidden')}>
       {children ?? (
         <>
           <div ref={slotTarget(BAR_SLOT)} className="peer flex min-w-0 flex-1 empty:hidden" />

@@ -95,7 +95,7 @@
         tell('theme', theme)
       },
       focus: () => {
-        giveFocus()
+        if (document.hasFocus()) giveFocus()
         addEventListener('focus', giveFocus, { once: true, signal: AbortSignal.timeout(LATE_FOCUS_MS) })
       },
       message: ({ type, data }) => {

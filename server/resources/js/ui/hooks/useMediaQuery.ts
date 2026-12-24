@@ -24,6 +24,12 @@ export function useIsPhone(): boolean {
   return useMediaQuery(PHONE_QUERY)
 }
 
+export const SMALL_QUERY = '(max-width: 767px)'
+
+export function useIsSmall(): boolean {
+  return useMediaQuery(SMALL_QUERY)
+}
+
 export function useIsTablet(): boolean {
   return useMediaQuery(TABLET_QUERY)
 }

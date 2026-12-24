@@ -3,7 +3,7 @@ import { useT } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { Properties, Property } from '@/ui/kit/Properties'
 import { ProgressBar } from '@/ui/ProgressBar'
-import { Row, Spacer, Stack } from '@/ui/Stack'
+import { formClass, Row, Spacer, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
 import { RemoteDialog } from './RemoteDialog.tsx'
 import { RemoteDockWindow } from './dock.tsx'
@@ -202,7 +202,7 @@ function DrawnNode({ session, id }: { session: Session; id: number }): ReactNode
       return (
         <form
           aria-label={node.props.label}
-          className="flex w-full max-w-xl flex-col items-start gap-3"
+          className={formClass}
           onSubmit={(event) => {
             event.preventDefault()
             if (session.uploads.count() === 0) press('submit')?.()

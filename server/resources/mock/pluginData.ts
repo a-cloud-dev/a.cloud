@@ -19,6 +19,12 @@ const cardsOf = (count: number): Card[] =>
     meta: `DEMO-${index + 1}`,
   }))
 
+const SENDERS = ['Lea Winter', 'Jonas Beck', 'Mira Sand', 'Paul Adler', 'Nora Fink']
+const SUBJECTS = ['Tide tables for March', 'Harbour dues', 'The new pier', 'Rooms for the offsite', 'Minutes of Monday']
+const LETTERS = Array.from({ length: 30 }, (_, index) => ({ id: index + 1, from: SENDERS[index % 5] ?? '', subject: `${SUBJECTS[(index * 2) % 5]} ${index + 1}` }))
+
+const inbox = (query: string) => ({ query, letters: LETTERS.filter((letter) => `${letter.from} ${letter.subject}`.toLowerCase().includes(query.toLowerCase())) })
+
 export const createPluginData = (): PluginData => ({
   notes: [
     { id: 1, title: 'Plan the offsite', body: 'Rooms, food, train times.', kind: 'task', done: false },
@@ -43,6 +49,7 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
       data.cards ??= cardsOf(Math.min(Number(query.get('cards') ?? 300), 2000))
       return { view: 'Board', data: { columns: COLUMNS, cards: data.cards } }
     }
+    if (route === '/inbox') return { view: 'Inbox', data: inbox(query.get('q') ?? '') }
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
   }

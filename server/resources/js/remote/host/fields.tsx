@@ -37,7 +37,7 @@ export function RemoteTextField({ session, id, props, events }: Bound<'TextField
   return props.multiline ? (
     <TextareaField {...shared} {...held} rows={6} onChange={commits ? undefined : (event) => change(event.target.value)} />
   ) : (
-    <TextField {...shared} {...held} autoComplete="off" onChange={commits ? undefined : (event) => change(event.target.value)} />
+    <TextField {...shared} {...held} line={props.variant === 'line'} autoComplete="off" onChange={commits ? undefined : (event) => change(event.target.value)} />
   )
 }
 
