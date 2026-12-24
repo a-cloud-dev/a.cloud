@@ -7,7 +7,8 @@ use crate::{Error, Result};
 
 const GONE_AFTER_SECONDS: i64 = 30;
 
-const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1";
+const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1
+    RETURNING tenant, plugin_id, kind, resource_id";
 const JOIN: &str = "INSERT INTO plugin_live_members
     (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
@@ -64,11 +65,7 @@ impl LiveRooms {
         person: i64,
         digest: &str,
     ) -> Result<String> {
-        let now = unix_now();
-        sqlx::query(EXPIRE)
-            .bind(now - GONE_AFTER_SECONDS)
-            .execute(&self.db)
-            .await?;
+        self.expire().await?;
         let member = random_token(16);
         let done = sqlx::query(JOIN)
             .bind(&member)
@@ -79,7 +76,7 @@ impl LiveRooms {
             .bind(&room.id)
             .bind(person)
             .bind(digest)
-            .bind(now)
+            .bind(unix_now())
             .bind(MAX_MEMBERS)
             .execute(&self.db)
             .await?;
@@ -102,6 +99,14 @@ impl LiveRooms {
     pub async fn drop_stream(&self, stream: &str) -> Result<()> {
         let left: Vec<Place> = sqlx::query_as(DROP_STREAM)
             .bind(stream)
+            .fetch_all(&self.db)
+            .await?;
+        self.gone(left).await
+    }
+
+    pub async fn expire(&self) -> Result<()> {
+        let left: Vec<Place> = sqlx::query_as(EXPIRE)
+            .bind(unix_now() - GONE_AFTER_SECONDS)
             .fetch_all(&self.db)
             .await?;
         self.gone(left).await
