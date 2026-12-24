@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react'
-import { PageTitle } from '@/ui/AppHeader'
+import { PageTitle } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Icon } from '@/ui/Icon'
 import { useT } from '@/i18n'

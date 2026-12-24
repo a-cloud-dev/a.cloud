@@ -14,6 +14,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
     }
     let packages = repo.list(VENDOR, &["tgz"])?;
     for path in &packages {
+        findings.scanned += 1;
         if earlier_contents(repo, path)? {
             findings.push(Violation::new(
                 path,
@@ -24,6 +25,7 @@ pub fn run(repo: &Repo) -> Result<Findings> {
         }
     }
     if let Some(lock) = repo.read(LOCK)? {
+        findings.scanned += 1;
         for line in misnamed(&lock) {
             findings.push(Violation::new(
                 LOCK,
@@ -149,7 +151,10 @@ mod tests {
 
     #[test]
     fn a_version_keeps_its_content() {
-        assert!(!repository(&["one"]).1.failed());
+        let (_, findings) = repository(&["one"]);
+
+        assert!(!findings.failed());
+        assert_eq!(findings.scanned, 1);
     }
 
     #[test]

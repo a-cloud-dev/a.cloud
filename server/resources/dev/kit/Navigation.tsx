@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ClockIcon, FilterIcon, FolderIcon, HardDriveIcon, StarIcon, TagIcon } from 'lucide-react'
-import { AppHeader } from '@/ui/AppHeader'
+import { PageHead } from '@/ui/PageHead'
 import { Button } from '@/ui/Button'
 import { Crumbs } from '@/ui/Crumbs'
 import { Dot } from '@/ui/kit'
@@ -34,7 +34,7 @@ export function Navigation() {
         <Wide><Tabs label="Panel" value={tab} divided tabs={[{ id: 'info', label: 'Info' }, { id: 'activity', label: 'Activity' }, { id: 'versions', label: 'Versions' }]} onChange={setTab} /></Wide>
       </Cell>
       <Cell title="Header and path">
-        <Wide><AppHeader heading="h2" title="Users" actions={<Button variant="filled" compact>Add user</Button>} /></Wide>
+        <Wide><PageHead title="Users" actions={<Button variant="filled" compact>Add user</Button>} /></Wide>
         <Wide><Crumbs label="Path" items={[{ id: 'a', label: 'My files', href: '#a' }, { id: 'b', label: 'Website', href: '#b' }, { id: 'c', label: 'Drafts' }]} /></Wide>
       </Cell>
       <Cell title="Steps">

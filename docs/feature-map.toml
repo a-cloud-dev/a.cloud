@@ -1396,7 +1396,7 @@ tests = [
   "server/resources/e2e/elements.spec.ts::rows at ${width} px, ${theme}",
   "server/resources/js/remote/host/leading.dom.test.tsx::an icon button opens a number with the shell, a web page in a tab of its own",
   "server/resources/js/ui/UploadField.dom.test.tsx::tells the page once, when all files are there",
-  "server/resources/js/remote/host/header.dom.test.tsx::actions stand at the right edge, behind everything the shell says itself",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons stand in the one bar, and the title with the rest in the content",
   "server/resources/js/remote/host/tables.dom.test.tsx::on a narrow screen the actions of a row are one button with a menu, a set one stays beside it",
   "server/resources/js/remote/host/tables.dom.test.tsx::the actions of the open row are marked to stay in sight",
   "server/resources/js/remote/host/lists.dom.test.tsx::the actions of the chosen row are marked to stay in sight, a set one stands apart",
@@ -2344,6 +2344,63 @@ route = "/apps/{plugin}"
 control = "DockWindow"
 
 [[feature]]
+id = "plugins.pages.last-words"
+area = "plugins"
+title = "The last words of somebody who leaves a shared text are kept in the room and reach the app, and an app can store the text now"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before leaving are in the text, and the app hears them once",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before a reload are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::words typed right before the tab closes are in the text",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now answers with the last letter although its echo is still out",
+  "server/resources/e2e-plugins/leaving.spec.ts::storing now says when there is no connection",
+  "server/resources/js/http/changes.dom.test.tsx::the stream stays open for somebody who leaves the page and still sends",
+  "server/resources/js/http/changes.dom.test.tsx::a hidden tab gives what was typed a moment before it closes the stream",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app that missed the last words hears them once after joining",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::an app with the text of the room hears nothing on joining",
+  "server/resources/js/remote/host/editors.dom.test.tsx::storing now is answered by the editor on the page, and refused without one",
+  "server/resources/js/remote/host/editors.dom.test.tsx::what an app writes after an editor left waits for its last words, and nothing else does",
+  "server/resources/js/remote/host/editors.dom.test.tsx::an editor in a window that stays holds up nothing",
+  "server/resources/js/ui/RichText/collab/behind.dom.test.tsx::the one through whom the app hears of last words has stored them",
+  "server/resources/js/ui/RichText/collab/lastWords.dom.test.tsx::somebody who leaves before the echo of the last letter still stores the text",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText with a session and useEditor"
+
+[[feature]]
+id = "plugins.pages.unsaved"
+area = "plugins"
+title = "A page of an app with something unsaved asks before a link, back, reload and closing"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before a link",
+  "server/resources/e2e-plugins/leaving.spec.ts::back asks, and goes back only when told",
+  "server/resources/e2e-plugins/leaving.spec.ts::a page with something unsaved asks before the way back and the way forward",
+  "server/resources/e2e-plugins/leaving.spec.ts::nothing asks when the answer was sent",
+  "server/resources/js/remote/host/editors.dom.test.tsx::a letter the app has not answered yet counts as unsaved",
+  "server/resources/js/ui/hooks/useBackCloses.dom.test.tsx::back returns to a page that asks, asks there, and goes on when told",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page unsaved"
+
+[[feature]]
+id = "plugins.pages.row-below"
+area = "plugins"
+title = "A row of an app has room below it for a question, and needs no second line for marks that are hidden"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a row whose marks are all hidden has one line, and what belongs to it stands below",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "ListItem below"
+
+[[feature]]
 id = "plugins.pages.kept"
 area = "plugins"
 title = "A docked window of an app keeps running while the person is in another app: a small pill leads back and ends it"
@@ -2381,6 +2438,7 @@ status = "done"
 endpoints = []
 tests = [
   "server/resources/js/layouts/nav.dom.test.tsx::without nav the side bar is the column it was",
+  "server/resources/js/remote/host/standing.dom.test.tsx::the navigation of an app keeps its elements from page to page, the page itself does not",
   "server/resources/js/layouts/nav.dom.test.tsx::a strip names every entry under its icon, with counts and dots, and no headings",
   "server/resources/js/layouts/nav.dom.test.tsx::a wide side bar stays behind the menu button under 1024",
   "server/resources/js/layouts/nav.dom.test.tsx::on a phone the entries stand in the bottom bar, five of them and the rest under More",
@@ -2606,10 +2664,38 @@ area = "plugins"
 title = "Buttons in the head of an app that do not fit go into a menu, the main button stays"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::the head of an app is one row at ${width}: its views give way before its name"]
+tests = ["server/resources/js/remote/host/header.dom.test.tsx::what does not fit goes into a menu by itself, and the main button stays", "server/resources/e2e-plugins/pages.spec.ts::a page has one bar at ${width}: its name is the heading, its buttons stay in the bar"]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "AppHeader"
+
+[[feature]]
+id = "plugins.pages.one-bar"
+area = "plugins"
+title = "A page has one bar: its title is the heading of the content and stands in the bar once it has scrolled away, a filled page has it there from the start, and a page whose content brings its own title draws it once"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/PageHead.dom.test.tsx::the title stands in the bar once the heading has scrolled away",
+  "server/resources/js/remote/host/header.dom.test.tsx::the title of a filled page stands in the bar, and what is no button above the content",
+  "server/resources/js/remote/host/header.dom.test.tsx::a page whose content brings its own title draws it once",
+  "server/resources/js/remote/host/header.dom.test.tsx::buttons before a Spacer stay with the content on %s",
+  "server/resources/js/remote/host/column.dom.test.tsx::has the way back in the one bar of a phone, and the title once in the content: %s",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "PageBar"
+
+[[feature]]
+id = "ui.dialog-from-menu"
+area = "ui"
+title = "A dialog opened from a menu gives the keyboard back to the button of the menu"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/menuDialog.dom.test.tsx::a dialog opened from %s gives the keyboard back to the button of the menu", "server/resources/e2e-plugins/pages.spec.ts::a title that has scrolled away stands in the bar, and a dialog from a menu there gives the keyboard back"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Dialog"
 
 [[feature]]
 id = "plugins.pages.strip-tablet"
@@ -2765,6 +2851,35 @@ tests = [
 [feature.ui]
 route = "/store"
 control = "Callout over the store that says what is being prepared and how it ended"
+
+[[feature]]
+id = "plugins.pages.quick-presses"
+area = "plugins"
+title = "Of two entries of an app pressed at once the last one opens, however late the first answers, while changes run one after the other and none is lost"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/visits.test.ts::the last press to read a page wins at once and the answer before is thrown away",
+  "server/resources/js/remote/host/visits.test.ts::changes wait for each other and each runs once, in order",
+  "server/resources/e2e-plugins/presses.spec.ts::of two conversations pressed at once the last one opens, with ${slow} answering late",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "List of an app"
+
+[[feature]]
+id = "plugins.pages.notice-above-windows"
+area = "plugins"
+title = "A notice of an app, such as a call, lies above everything that sticks on the page and above the open windows of apps, and can be answered there"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/e2e/elements.spec.ts::a card lies above the heads of a page in Firefox",
+  "server/resources/e2e-plugins/presses.spec.ts::a call shows above an open window of an app on a phone and can be answered",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Notice at the top right"
 
 [[feature]]
 id = "admin.sending"

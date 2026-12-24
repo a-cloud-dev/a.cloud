@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { Item } from '@/ui/List'
@@ -11,9 +12,9 @@ import { linkOf } from './linkOf.ts'
 import { Marks } from './marks.tsx'
 import { fileAddress, type Session } from './session.ts'
 
-type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'ListItem' }>; files: Record<string, string> | undefined }
+type Props = { session: Session; id: number; node: Extract<TreeNode, { type: 'ListItem' }>; files: Record<string, string> | undefined; below: ReactNode[] }
 
-export function RemoteListItem({ session, id, node, files }: Props) {
+export function RemoteListItem({ session, id, node, files, below }: Props) {
   const t = useT()
   const [checked, check] = useDraft(session, id, node.props.checked ?? false, node.events.includes('check'), 'check')
   const source = fileAddress(files, node.props.file)
@@ -33,6 +34,8 @@ export function RemoteListItem({ session, id, node, files }: Props) {
       meta={node.props.meta}
       leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
+      endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
+      below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}
       oneLine={node.props.oneLine}
       trailing={
         actions.kept || node.props.copy ? (

@@ -9,7 +9,8 @@ Apps are built from finished components in `server/resources/js/ui`. An app deci
 | Top bar, middle | Search of the current app; without one, search everywhere | `<AppSearch … />` from `@/ui/AppSearch`, never a search field of its own elsewhere |
 | Top of the sidebar | One create button with the main action of the app; the arrow holds everything else | `useAppPrimary({ label, icon, run })`; more entries with `useContributeNewEntries` |
 | Top bar, gear | Settings of the current app | `useAppSettings(open)` |
-| First line of the content | Title left, actions right | `Page` for reading and settings pages, `AppHeader` for apps that fill the window |
+| First line of the content | The title as a heading, without a surface or a line; it scrolls away and then stands in the top bar | `Page`, or `PageHead` where the page draws its own scroll area. Never a second bar |
+| Top bar, right | What is done with the page: one main button, the rest as icons or under More | `useAppPage`; for an app the buttons in its `AppHeader` |
 | Sidebar | Places in the app | `SideList`, `NavItem`, `NavSection` |
 
 There is exactly one filled button per view: the create button, or the confirming button of a form or dialog. Other actions are `outlined`, `text` or icons.

@@ -1,7 +1,7 @@
 import { harbourBoard } from './harbourData.ts'
 type Note = { id: number; title: string; body: string; kind: string; done: boolean }
 type Card = { id: string; column: string; title: string; meta: string }
-export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[] }
+export type PluginData = { notes: Note[]; cards: Card[] | null; received: string[]; draft: { text: unknown; saves: number }; answers: string[] }
 export type Outcome = { data: PluginData; errors: Record<string, string>; location: string }
 
 const COLUMNS = [
@@ -32,6 +32,8 @@ export const createPluginData = (): PluginData => ({
   ],
   cards: null,
   received: [],
+  draft: { text: null, saves: 0 },
+  answers: [],
 })
 
 export const pluginTotal = (data: PluginData): number => data.notes.length
@@ -50,6 +52,9 @@ export function pluginData(data: PluginData, id: string, route: string, query: U
       return { view: 'Board', data: { columns: COLUMNS, cards: data.cards } }
     }
     if (route === '/inbox') return { view: 'Inbox', data: inbox(query.get('q') ?? '') }
+    if (route.startsWith('/talk/')) return { view: 'Talk', data: { open: route.slice('/talk/'.length), names: ['Lea', 'Jonas', 'Mira'] } }
+    if (route === '/draft') return { view: 'Draft', data: { draft: data.draft } }
+    if (route === '/answer') return { view: 'Answer', data: { answers: data.answers } }
     const note = data.notes.find((entry) => `/${entry.id}` === route)
     return note ? { view: 'Editor', data: { note } } : null
   }
@@ -83,6 +88,8 @@ export function pluginAction(data: PluginData, path: string, body: Record<string
     const cards = move(data.cards ?? [], String(body.card), String(body.column), Number(body.index))
     return { data: { ...data, cards }, errors: {}, location: '/apps/showcase/board' }
   }
+  if (path === '/apps/showcase/draft') return { data: { ...data, draft: { text: body.text, saves: data.draft.saves + 1 } }, errors: {}, location: path }
+  if (path === '/apps/showcase/answer') return { data: { ...data, answers: [...data.answers, String(body.text)] }, errors: {}, location: path }
   const note = /^\/apps\/showcase\/(\d+)$/.exec(path)
   if (note) {
     const id = Number(note[1])

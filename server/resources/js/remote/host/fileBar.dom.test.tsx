@@ -30,7 +30,7 @@ function Structure() {
 function Bar({ phone }: { phone: boolean }) {
   const { file } = useAppBar()
   return file ? (
-    <FileRow file={file} texts={texts} phone={phone} search={() => null} rest={[]}>
+    <FileRow file={file} texts={texts} phone={phone} field={null} lens={null} rest={[]}>
       {null}
     </FileRow>
   ) : (

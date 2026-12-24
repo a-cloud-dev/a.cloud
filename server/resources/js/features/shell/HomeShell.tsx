@@ -28,7 +28,7 @@ export function HomeShell({ apps, bottomItems, children }: Props) {
         <Brand icon={<LogoMark size={24} />} name={props.product} href="/home" />
         {me ? <BarSearch /> : null}
         <BarEnd>
-          {me ? <BarActions create /> : null}
+          {me ? <BarActions create lens /> : null}
           {me ? <AppSwitcher apps={apps} current="home" /> : null}
           {me ? <UserMenu me={me} /> : null}
         </BarEnd>

@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { openerOf } from './returnFocus'
 
 const FALLBACK = 'main'
 
@@ -6,7 +7,7 @@ export function useReturnFocus(): { remember: () => void; restore: (event: Event
   const previous = useRef<HTMLElement | null>(null)
   return {
     remember: () => {
-      previous.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+      previous.current = openerOf(document.activeElement)
     },
     restore: (event: Event) => {
       const wanted = previous.current

@@ -22,22 +22,13 @@ export function ListColumn({ label, storageKey, actions, full, hidden, children 
       aria-label={label}
       className={cn('min-h-0 bg-background', full ? 'min-w-0 flex-1 shrink' : 'border-r border-border', hidden && 'hidden')}
     >
-      <header className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border pr-2 pl-4">
-        <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
-        {actions}
-      </header>
       <div className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [&>*]:shrink-0 [&_[data-slot=item-text]]:basis-24', ROUND_ACTION_ROOM)}>
+        <header className="flex min-h-control items-center gap-2 pr-0 pl-2">
+          <h2 title={label} className="min-w-0 flex-1 truncate text-base font-semibold">{label}</h2>
+          {actions}
+        </header>
         {children}
       </div>
     </ResizablePane>
-  )
-}
-
-export function ColumnBar({ back, title }: { back: ReactNode; title: string }) {
-  return (
-    <div data-slot="column-bar" className="flex h-toolbar shrink-0 items-center gap-2 border-b border-border px-2">
-      {back}
-      <span className="min-w-0 truncate text-base font-semibold">{title}</span>
-    </div>
   )
 }

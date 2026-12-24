@@ -1,7 +1,10 @@
-import type { KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
 import { AutoTextarea } from './AutoTextarea'
 import { Button } from './Button'
 import { focusNextEditable } from './hooks/focusNext'
+import { useAppPassed } from './hooks/appBar'
+import { usePassed } from './hooks/usePassed'
+import { PageHeading } from './PageHeading'
 
 type Props = {
   label: string
@@ -14,6 +17,18 @@ type Props = {
   mark?: string
   markLabel?: string
   onMark?: () => void
+  level?: 'h1' | 'h2'
+}
+
+export function PageTitleField(props: Omit<Props, 'level'>) {
+  const ref = useRef<HTMLDivElement>(null)
+  useAppPassed(usePassed(ref) ? props.value : null)
+  return (
+    <div ref={ref} data-slot="page-title">
+      {props.readOnly ? null : <PageHeading title={props.value} />}
+      <TitleField {...props} level="h1" />
+    </div>
+  )
 }
 
 const FACE = 'block w-full min-w-0 px-0 py-1 text-2xl font-semibold tracking-tight break-words text-foreground'
@@ -33,12 +48,12 @@ export function TitleField({ mark, markLabel, onMark, ...props }: Props) {
   )
 }
 
-function Field({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit }: Omit<Props, 'mark' | 'markLabel' | 'onMark'>) {
+function Field({ label, value, placeholder, readOnly = false, autoFocus, onChange, onCommit, level: Level = 'h2' }: Omit<Props, 'mark' | 'markLabel' | 'onMark'>) {
   if (readOnly) {
     return (
-      <h2 data-slot="title-field" className={`m-0 min-h-10 ${FACE}`}>
+      <Level data-slot="title-field" className={`m-0 min-h-10 ${FACE}`}>
         {value}
-      </h2>
+      </Level>
     )
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
