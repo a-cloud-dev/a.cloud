@@ -1,4 +1,4 @@
-use acloud_core::mail::{AddressKind, AppendOptions};
+use acloud_core::mail::{AddressKind, AppendOptions, Flags};
 use bytes::Bytes;
 
 use crate::harness::{Env, NOTES};
@@ -34,6 +34,24 @@ async fn mail_env() -> (Env, i64) {
         .await
         .unwrap();
     (env, inbox.id)
+}
+
+const ANSWER: &str = "From: ada@example.test\r\nTo: Grace <grace@example.org>\r\n\
+Subject: Re: Lunch\r\nMessage-ID: <two@example.test>\r\nIn-Reply-To: <one@example.org>\r\n\
+References: <one@example.org>\r\n\r\nYes, at noon.\r\n";
+const ADVERT: &str = "From: shop@example.org\r\nTo: ada@example.test\r\n\
+Subject: Sale\r\nMessage-ID: <three@example.org>\r\n\r\nCheap.\r\n";
+
+async fn put(env: &Env, mailbox: &str, raw: &'static str, (flags, at): (Flags, i64)) {
+    let mail = &env.cloud.mail;
+    let place = mail.mailbox_named(env.ada, mailbox).await.unwrap();
+    let options = AppendOptions {
+        flags,
+        internal_date: Some(at),
+    };
+    mail.append(env.ada, place.id, Bytes::from(raw), options)
+        .await
+        .unwrap();
 }
 
 fn after_ok(line: &str) -> &str {
@@ -232,4 +250,36 @@ async fn a_message_is_drawn_as_blocks_quoted_in_a_reply_and_hidden_from_others()
     );
     assert!(written[0].contains("> Lunch at noon?"), "{}", written[0]);
     assert_eq!(bob, ["err:not-found:", "err:denied:"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_marked_conversation_stays_in_its_list_after_an_answer() {
+    let env = Env::new().await;
+    let marked = Flags {
+        flagged: true,
+        keywords: vec!["work".to_owned()],
+        ..Flags::default()
+    };
+    let read = Flags {
+        seen: true,
+        ..Flags::default()
+    };
+    put(&env, "INBOX", LETTER, (marked.clone(), 1_000)).await;
+    put(&env, "Sent", ANSWER, (read, 2_000)).await;
+    put(&env, "Junk", ADVERT, (marked, 3_000)).await;
+
+    let lines = env
+        .notes(&[
+            &["marked", "starred"],
+            &["marked", "unread"],
+            &["marked", "label=work"],
+            &["marked", "label=home"],
+        ])
+        .await;
+
+    for line in &lines[..3] {
+        assert!(line.contains(":Re: Lunch:1/2:"), "{line}");
+        assert!(!line.contains("Sale"), "{line}");
+    }
+    assert_eq!(lines[3], "ok:#");
 }
