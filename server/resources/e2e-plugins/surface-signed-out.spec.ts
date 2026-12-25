@@ -24,13 +24,15 @@ test('whoever writes in a surface keeps the words when a file is asked for after
   await expect(body(page)).toHaveText(WORDS)
 })
 
-test('a surface whose document is gone says so instead of loading for ever', async ({ page }) => {
+test('a surface whose document is gone says that the app was updated and reloads the page', async ({ page }) => {
   await enter(page)
   await page.route('**/plugin-surface/**', (route) => route.fulfill({ status: 404, body: 'Not found' }))
   await page.goto('/apps/easel')
 
-  await expect(page.getByRole('alert').getByText('This app page stopped')).toBeVisible()
+  const notice = page.getByRole('alert')
+  await expect(notice.getByText('This app was updated')).toBeVisible()
+  await expect(notice.getByText('Keep your work and reload the page.')).toBeVisible()
   await page.unroute('**/plugin-surface/**')
-  await page.getByRole('button', { name: 'Load again' }).click()
+  await notice.getByRole('button', { name: 'Reload the page' }).click()
   await expect(body(page)).toBeVisible()
 })
