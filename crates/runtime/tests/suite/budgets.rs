@@ -94,6 +94,7 @@ async fn run(limits: Limits, hops: usize, queries: u32) -> acloud_runtime::Resul
         edges: vec![edge],
         unbound: Vec::new(),
         optional: Vec::new(),
+        kept: Vec::new(),
     };
     runtime.prepare(spec).await.unwrap();
     let request = call("g", "a", "front", queries);

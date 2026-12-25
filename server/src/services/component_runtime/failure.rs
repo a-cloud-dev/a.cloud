@@ -18,6 +18,8 @@ pub(crate) enum RuntimeFailure {
     Prepare(acloud_runtime::Error),
     #[error("a staged component blob failed content verification")]
     Corrupt,
+    #[error("no app is installed")]
+    NoApps,
     #[error("no component generation is serving")]
     NotServing,
     #[error("the component runtime is not running")]

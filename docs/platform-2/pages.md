@@ -54,7 +54,9 @@ A surface is the part of a page a plugin draws itself: an editor, a canvas, a vi
 | Right to have one | `acloud:surface`, granted by an administrator | See the limit below |
 | Messages | Over a `MessagePort`: the `data` property and theme in, `send`/`onMessage` with the page code, `read` of the files the element names, `upload`. At most 200 per second and 256 000 characters each, a message of another shape closes the surface | Drawing and typing need no message at all |
 | Leaving | A second load of the frame closes the surface | The page of the shell refuses other origins with `default-src 'self'` |
+| A frame that does not answer | The start script answers at once. After a second without an answer the page asks for the document itself: 401 leads to the sign-in, or, while somebody has unsaved work on the page, says so and opens the page on a new tab, which leads to the sign-in and back; anything else ends the surface with a button to load it again | The frame cannot be read, and a refused document looks like one that still loads |
 | Shortcuts | The global ones of the shell are forwarded from the surface | Command palette works from inside an editor |
+| Somebody writes in it | The start script says `writing`, at most once a second, on input, compositions, paste and keys that write, also when the script of the plugin cancels them; and `left` when the field is left. Never what was written | An update of the app waits for it as for a field: until it is left, a minute after the last word, and ten minutes in all, because the frame is not trusted. Without the keyboard in the frame the shell does not believe it |
 
 ### Reach of a surface
 
@@ -76,6 +78,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
+| After an update | The bundle, the surfaces and the files of an edition stay reachable for 15 minutes after it was replaced, at most five editions of an app. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app switched off or a maker no longer trusted ends it at once | A page that waits with an update still asks for files of its own edition. It waits for a surface ten minutes at most, a test keeps that below the 15 |
 | Compression | Brotli once at install, served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |
@@ -134,7 +137,8 @@ The kind `file` needs no declaration: the file must be given to the plugin, read
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Connection | The one event stream of the page, shared with `watch`; joins and writes are `POST /apps/{plugin}/live/{kind}/{id}/{join,ops,presence,signal,snapshot,leave}` | A browser holds six connections per origin over HTTP/1.1 |
-| Hidden tabs | Close their stream and join again when seen, after what they have | Tabs in the background take no connection. Six windows of one browser visible at once on HTTP/1.1 take all six and the seventh waits: an accepted limit, serve HTTP/2 (TLS through the proxy of `deploy`), which has none |
+| Hidden tabs | A tab in a room keeps its stream and its seat; any other tab closes its stream and catches up when seen | Who only looks at another window is still there. Six tabs with a stream on HTTP/1.1 take all connections and the seventh waits: an accepted limit, serve HTTP/2 (TLS through the proxy of `deploy`), which has none |
+| Who is there | A closed window leaves at once. While somebody else is in the room the server asks over the stream every 20 seconds (`ask`) and the page answers with `presence` without a state; after 45 seconds without a sign the seat goes, at the next look ten seconds later at most. A page that finds its seat gone joins again | A line that dies silently looks open to the server. The question comes from the server because timers of a hidden tab are slowed |
 | Order | One version counter per room under a row lock; `ops` names the version it was written on and is `behind` otherwise; a batch id makes a resend harmless | Central order, as collaborative editors expect |
 | Late join | Operations after `after`, or the snapshot and what follows it. An `after` beyond the version, as after `clear`, gets the whole state; versions never go back while the room exists | |
 | Seeding | Raises the version by one and tells everyone, so whoever has the empty state is behind | Nobody keeps a text without the seed |
@@ -174,7 +178,7 @@ A room whose thing does not decide alone, such as a wiki page that its space and
 
 Nothing of this is loaded without `session`: with it, one more chunk of 43 kB compressed (Yjs, y-prosemirror and y-protocols, all MIT).
 
-Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50 pages), one Mac under a load of 40, debug server: own keystroke to own screen median 10 ms, p95 22 ms; to another screen median 182 ms, p95 711 ms; opening the page 1.1 s. `server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing; it needs two instances (`ACLOUD_SECOND_URL`) and a registry with the probe plugin (`ACLOUD_LIVE_REGISTRY`, `ACLOUD_LIVE_REGISTRY_KEY`).
+Measured on 2026-12-23, five people on two instances in 450 paragraphs (about 50 pages), one Mac under a load of 40, debug server: own keystroke to own screen median 10 ms, p95 22 ms; to another screen median 182 ms, p95 711 ms; opening the page 1.1 s. `server/resources/e2e/plugin-together.spec.ts` proves typing at once, going offline, undo and withdrawn writing.
 
 ## Limits
 

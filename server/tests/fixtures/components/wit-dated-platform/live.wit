@@ -1,0 +1,17 @@
+package acloud:platform@1.0.0;
+
+interface live {
+    record subject {
+        kind: string,
+        id: string,
+    }
+
+    record document {
+        version: u64,
+        snapshot: option<string>,
+        snapshot-version: u64,
+        snapshot-by: option<string>,
+    }
+
+    read: func(about: subject) -> result<document, string>;
+}

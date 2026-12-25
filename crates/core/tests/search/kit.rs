@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use acloud_core::search::{Answer, Hit, Mode, Request};
+use acloud_core::search::{Answer, Hit, Mode, Patience, Request};
 use acloud_core::secret::unix_now;
 
 pub use crate::common::*;
@@ -10,6 +10,7 @@ pub fn request(user: i64, query: &str, mode: Mode) -> Request {
         user,
         query: query.to_owned(),
         mode,
+        patience: Patience::Longer,
         kinds: Vec::new(),
         limit: 50,
         offset: 0,
@@ -55,6 +56,10 @@ pub fn titles(answer: &Answer) -> Vec<String> {
 pub async fn has_vectors(w: &World) -> bool {
     let is_ready = w.cloud.search.vectors_ready().await.expect("an answer");
     if !is_ready {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "this PostgreSQL has no pgvector 0.8, and in CI that proof must run: docs/ci.md"
+        );
         let test = std::thread::current();
         let name = test.name().unwrap_or("a test");
         let told = writeln!(

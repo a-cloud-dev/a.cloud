@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { ADMIN, PNG, row, seedWorkspace } from './helpers'
 
 test.use({ locale: 'de-DE' })

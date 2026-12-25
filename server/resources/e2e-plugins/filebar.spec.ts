@@ -40,6 +40,54 @@ test('a menu of the bar shows what is on and gives the keyboard back', async ({ 
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
 
+for (const by of ['mouse', 'keyboard'] as const) {
+  test(`a style chosen in the ribbon by ${by} leaves the keyboard in the text`, async ({ page }) => {
+    await page.goto('/apps/easel/styles')
+    await expect(letter(page)).toBeFocused()
+    const style = page.getByRole('button', { name: /^Style: / })
+    const heading = page.getByRole('menuitemradio', { name: 'Heading' }).or(page.getByRole('menuitem', { name: 'Heading' }))
+    if (by === 'mouse') {
+      await style.click()
+      await heading.click()
+    } else {
+      await style.press('Enter')
+      await heading.press('Enter')
+    }
+    await expect(style).toHaveText('Heading')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(letter(page)).toBeFocused()
+    await page.keyboard.type('Dear Lea')
+    await expect(letter(page)).toHaveText('Dear Lea')
+  })
+}
+
+const lateSurface = (page: Page) =>
+  page.route('**/plugin-surface/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+
+test('a letter that loads late leaves an open menu open', async ({ page }) => {
+  await lateSurface(page)
+  await page.goto(LETTER)
+  await bar(page).getByRole('button', { name: 'More for this letter' }).press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(letter(page)).toBeVisible()
+  await page.waitForTimeout(1000)
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(letter(page)).not.toBeFocused()
+})
+
+test('a letter that loads late takes nothing from a name being typed', async ({ page }) => {
+  await lateSurface(page)
+  await page.goto(LETTER)
+  await bar(page).getByRole('button', { name: 'Letter to Lea.docx' }).press('Enter')
+  await page.keyboard.type('Harbour dues of the whole', { delay: 100 })
+  await expect(letter(page)).toBeVisible()
+  await page.keyboard.type(' year', { delay: 100 })
+  await expect(bar(page).getByRole('textbox', { name: 'Name' })).toHaveValue(/Harbour dues of the whole year/)
+})
+
 test('the name is changed where it stands', async ({ page }) => {
   await page.goto(LETTER)
   await bar(page).getByRole('button', { name: 'Letter to Lea.docx' }).click()

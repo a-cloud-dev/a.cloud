@@ -60,6 +60,12 @@ describe('icons', () => {
     expect(html).toContain('width="16"')
   })
 
+  test('the types of a file have marks of different colours', () => {
+    const colours = ['document', 'pdf', 'presentation', 'spreadsheet'].map((type) => /<path[^>]*fill="(#\w+)"/.exec(readFileSync(fileURLToPath(new URL(`./marks/${type}.svg`, import.meta.url)), 'utf8'))?.[1])
+    expect(new Set(colours).size).toBe(4)
+    expect(colours[1]).toBe('#D3203A')
+  })
+
   test('glyph draws an svg and never returns text', () => {
     const html = renderWithTheme(<>{glyph(lucide.LayoutGridIcon)}</>)
     expect(drawnIcons(html)).toHaveLength(1)

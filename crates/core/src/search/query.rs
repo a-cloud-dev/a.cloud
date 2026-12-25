@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use sqlx::FromRow;
 
 use super::answer::{facets_of, groups_of};
-use super::fuse::{TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
+use super::fuse::{Fused, TITLE_WEIGHT, VECTOR_WEIGHT, WORD_WEIGHT, fuse};
 use super::lanes::{Candidate, Filter, kind_codes};
 use super::model::{Answer, Facets, Group, Hit, Mode, Request};
 use super::operators::{self, Parsed};
@@ -153,27 +153,29 @@ impl Search {
         }
         let filter = self.filter_for(request, &parsed, &wanted).await?;
         let granted = self.granted(request.user).await?;
-        let budget = if request.mode == Mode::Instant {
+        let usual = if request.mode == Mode::Instant {
             INSTANT_BUDGET
         } else {
             LANE_BUDGET
         };
         let (titles, words, vectors) = self
-            .run_lanes(request, &granted, &filter, &parsed, budget)
+            .run_lanes(
+                request,
+                &granted,
+                &filter,
+                &parsed,
+                request.patience.or_longer(usual),
+            )
             .await;
         let mut late = Vec::new();
         let titles = lane_or_late(titles, &mut late, &wanted);
         let words = lane_or_late(words, &mut late, &wanted);
         let semantic = matches!(vectors, Some(Ok(Some(_))));
-        let vectors = match vectors {
-            Some(Ok(Some(found))) => found,
-            _ => Vec::new(),
-        };
-        let fused = fuse(&[
-            (TITLE_WEIGHT, &titles),
-            (WORD_WEIGHT, &words),
-            (VECTOR_WEIGHT, &vectors),
-        ]);
+        if request.mode == Mode::Full && vectors.is_none() {
+            name_late(&mut late, &wanted);
+        }
+        let vectors = vectors.and_then(Result::ok).flatten().unwrap_or_default();
+        let fused = self.fused(request.user, titles, words, vectors).await?;
         let (verified, mut pool) = self.verified(request.user, &fused).await?;
         let mut hits = self
             .hits_for(
@@ -194,6 +196,30 @@ impl Search {
             late,
         };
         Ok(page(request, parsed, hits, pool, outcome, started))
+    }
+
+    async fn fused(
+        &self,
+        user: i64,
+        titles: Vec<Candidate>,
+        mut words: Vec<Candidate>,
+        mut vectors: Vec<Candidate>,
+    ) -> Result<Vec<Fused>> {
+        let is_file = |found: &Candidate| found.kind == Kind::File.code();
+        let by_content = words.iter().chain(&vectors);
+        let files: Vec<i64> = by_content
+            .filter(|found| is_file(found))
+            .map(|found| found.ref_id)
+            .collect();
+        let hidden = self.files.unreadable(user, &files).await?;
+        for lane in [&mut words, &mut vectors] {
+            lane.retain(|found| !is_file(found) || !hidden.contains(&found.ref_id));
+        }
+        Ok(fuse(&[
+            (TITLE_WEIGHT, &titles),
+            (WORD_WEIGHT, &words),
+            (VECTOR_WEIGHT, &vectors),
+        ]))
     }
 
     async fn run_lanes(
@@ -278,20 +304,24 @@ impl Search {
 
 type LaneResult = Option<std::result::Result<Result<Vec<Candidate>>, tokio::time::error::Elapsed>>;
 
+fn name_late(late: &mut Vec<Kind>, wanted: &[Kind]) {
+    let kinds: Vec<Kind> = if wanted.is_empty() {
+        Kind::ALL.into_iter().filter(|k| k.is_indexed()).collect()
+    } else {
+        wanted.to_vec()
+    };
+    for kind in kinds {
+        if !late.contains(&kind) {
+            late.push(kind);
+        }
+    }
+}
+
 fn lane_or_late(lane: LaneResult, late: &mut Vec<Kind>, wanted: &[Kind]) -> Vec<Candidate> {
     match lane {
         Some(Ok(Ok(found))) => found,
         Some(_) => {
-            let kinds: Vec<Kind> = if wanted.is_empty() {
-                Kind::ALL.into_iter().filter(|k| k.is_indexed()).collect()
-            } else {
-                wanted.to_vec()
-            };
-            for kind in kinds {
-                if !late.contains(&kind) {
-                    late.push(kind);
-                }
-            }
+            name_late(late, wanted);
             Vec::new()
         }
         None => Vec::new(),

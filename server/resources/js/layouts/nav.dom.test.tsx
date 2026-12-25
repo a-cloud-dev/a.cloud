@@ -1,7 +1,7 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
-import { NavItem, NavSection, Page } from '@a-cloud/ui'
+import { NavItem, NavSection, Page, useState } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
 import { guestMessage } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
@@ -31,10 +31,16 @@ const ENTRIES = [
   { label: 'Calls', to: '/calls' },
 ]
 
-type Data = { nav?: 'strip' | 'none'; fill?: boolean; entries: typeof ENTRIES }
+type Entry = { label: string; to?: string; count?: number; strong?: boolean; active?: boolean }
+type Data = { nav?: 'strip' | 'none'; fill?: boolean; entries: readonly Entry[] }
+
+function Acting({ label }: Entry) {
+  const [on, setOn] = useState(false)
+  return createElement(NavItem, { label, pressed: on, onPress: () => setOn(!on) })
+}
 
 function Chat({ nav, fill, entries }: Data) {
-  return createElement(Page, { title: 'Chat', nav, fill }, entries.length === 0 ? null : createElement(NavSection, { title: 'Workspace' }, entries.map((entry) => createElement(NavItem, { key: entry.to, ...entry }))))
+  return createElement(Page, { title: 'Chat', nav, fill }, entries.length === 0 ? null : createElement(NavSection, { title: 'Workspace' }, entries.map((entry) => entry.to === undefined ? createElement(Acting, { key: entry.label, ...entry }) : createElement(NavItem, { key: entry.to, ...entry }))))
 }
 
 const pages = { views: { home: Chat } }
@@ -137,6 +143,44 @@ test('on a phone the entries stand in the bottom bar, five of them and the rest 
   expect(link(document.querySelector('[data-slot="sheet-content"]'), 'Files')?.getAttribute('href')).toBe('/files')
 })
 
+test('the drawer closes on every press of an entry, also the open one', async () => {
+  await open({ entries: [{ label: 'Chat', to: '/chat', active: true }] }, 900)
+  const drawer = () => document.querySelector('[data-slot="sheet-content"][data-state="open"], [data-slot="sheet-content"][data-open]')
+  await act(async () => document.querySelector<HTMLButtonElement>('header button[aria-expanded]')?.click())
+  await settle()
+  expect(link(drawer(), 'Chat')?.getAttribute('aria-current')).toBe('page')
+
+  await act(async () => link(drawer(), 'Chat')?.click())
+  await settle()
+
+  expect(drawer()).toBeNull()
+})
+
+test('an entry that acts stands in the bottom bar and is pressed there', async () => {
+  await open({ nav: 'strip', entries: [{ label: 'Tides' }] }, 375)
+  const button = () => bar()?.querySelector('button')
+  expect([button()?.textContent, button()?.getAttribute('aria-pressed')]).toEqual(['Tides', 'false'])
+
+  await act(async () => button()?.click())
+  await settle()
+
+  expect(button()?.getAttribute('aria-pressed')).toBe('true')
+})
+
+test('on a phone an entry that leads outside does so in the bottom bar and under More', async () => {
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  await open({ nav: 'strip', entries: [{ label: 'Tide tables', to: 'https://example.org/tides' }, ...ENTRIES, { label: 'Harbour office', to: 'https://example.org/office' }] }, 375)
+  expect(link(bar(), 'Tide tables')?.getAttribute('target')).toBe('_blank')
+
+  await act(async () => void bar()?.querySelector('button[aria-label="More"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  await settle()
+  await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === 'Harbour office')?.click())
+  await settle()
+
+  expect(opened).toHaveBeenCalledWith('https://example.org/office', '_blank', 'noopener,noreferrer')
+  opened.mockRestore()
+})
+
 test('none has no side column, and neither has a filling page without navigation', async () => {
   await open({ nav: 'none', entries: [] })
   expect(side()).toBeNull()
@@ -158,4 +202,27 @@ test('the shell has the width of the side bar before the page has drawn, from th
   unmount = () => act(() => root.unmount())
 
   expect(side()?.getAttribute('data-nav')).toBe('strip')
+})
+
+const WAITING = [
+  { outdated: 'easel', at: 1440 },
+  { outdated: 'easel', at: 375 },
+  { preparing: 'easel', at: 1440 },
+  { preparing: 'easel', at: 375 },
+]
+
+test.each(WAITING)('an app that cannot be shown keeps its name and logo in the bar, without an empty side bar: %o', async ({ at, ...state }) => {
+  width = at
+  shown.props = { ...state, me, installedApps: [{ id: 'easel', name: 'Easel', logo: '/easel.svg', apps: [] }] }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => root.render(createElement(SuiteLayout, null, null)))
+  unmount = () => act(() => root.unmount())
+
+  const header = container.querySelector('header')
+  expect(header?.querySelector('img[data-slot="app-mark"]')?.getAttribute('src')).toBe('/easel.svg')
+  expect(header?.querySelector('[role="img"][aria-label="Easel"]') ?? link(header, 'Easel')).toBeTruthy()
+  expect(side()).toBeNull()
+  expect(header?.querySelector('button[aria-label="Main menu"]')).toBeNull()
 })

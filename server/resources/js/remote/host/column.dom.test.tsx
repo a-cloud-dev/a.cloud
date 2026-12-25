@@ -1,5 +1,7 @@
+import { act } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
+import { watchBack } from '@/ui/hooks/useBackCloses'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 vi.mock('@inertiajs/react', async (original) => ({ ...(await original<typeof import('@inertiajs/react')>()), Head: () => null }))
@@ -67,6 +69,41 @@ describe('a column for the list of an app', () => {
     expect(bar()?.querySelector('button')?.getAttribute('aria-label')).toBe('Back to Rooms')
     expect(headings()).toEqual([title])
     expect(main()?.querySelector('.border-b')).toBeNull()
+  })
+
+  const steps = vi.spyOn(history, 'pushState')
+  const opened = async (address: string) => {
+    phone(true)
+    history.replaceState({}, '', '/apps/notes')
+    const { sent, update } = await page(false)
+    history.replaceState({}, '', address)
+    steps.mockClear()
+    update(...rooms(true))
+    return sent
+  }
+
+  test('back closes what was opened without a new address', async () => {
+    watchBack()
+    const sent = await opened('/apps/notes')
+
+    expect(steps).toHaveBeenCalledTimes(1)
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate', { state: null })))
+    expect(sent).toEqual([['back', null]])
+  })
+
+  test('back is left to the browser when what is open has an address of its own', async () => {
+    await opened('/apps/notes/rooms/4')
+
+    expect(steps).not.toHaveBeenCalled()
+  })
+
+  test('back leads out of an app that was opened at one of its things', async () => {
+    phone(true)
+    steps.mockClear()
+    await page(true)
+
+    expect(button('Back to Rooms')).toBeDefined()
+    expect(steps).not.toHaveBeenCalled()
   })
 
   test('adds no way back beside the column', async () => {

@@ -52,6 +52,9 @@ for (const way of ['the arrow', 'the browser'])
     await expect(page.getByText('Open: none')).toBeVisible()
     await expect(page).toHaveURL(/\/talk\/none$/)
     await expect(arrow).toHaveCount(0)
+    if (way === 'the arrow') return
+    await page.goBack()
+    await expect(page).toHaveURL(/\/talk\/Lea$/)
   })
 
 test('a call shows above an open window of an app on a phone and can be answered', async ({ page }, info) => {

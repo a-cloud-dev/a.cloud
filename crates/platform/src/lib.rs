@@ -35,7 +35,7 @@ pub use outward::{Border, Outward, Surroundings};
 pub use rustls::ClientConfig;
 pub use search::entry_page;
 
-pub const WIT: [(&str, &str); 20] = [
+pub const WIT: [(&str, &str); 21] = [
     ("types", include_str!("../wit/types.wit")),
     ("webhooks", include_str!("../wit/webhooks.wit")),
     ("transactions", include_str!("../wit/transactions.wit")),
@@ -44,6 +44,7 @@ pub const WIT: [(&str, &str); 20] = [
     ("sql", include_str!("../wit/sql.wit")),
     ("config", include_str!("../wit/config.wit")),
     ("log", include_str!("../wit/log.wit")),
+    ("peers", include_str!("../wit/peers.wit")),
     ("events", include_str!("../wit/events.wit")),
     ("jobs", include_str!("../wit/jobs.wit")),
     ("notifications", include_str!("../wit/notifications.wit")),
@@ -151,7 +152,11 @@ impl PlatformProvider for Platform {
             self.capabilities.clone(),
             &self.sql,
             core_invocation(invocation),
-            (invocation.files.clone(), invocation.caller.read_only),
+            (
+                invocation.files.clone(),
+                invocation.caller.read_only,
+                &invocation.chain,
+            ),
             self.gateway.clone(),
         ))
     }

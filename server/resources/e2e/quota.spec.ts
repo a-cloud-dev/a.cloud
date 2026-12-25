@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { ADMIN, loginForm, signIn, unique } from './helpers'
 
-test.use({ storageState: { cookies: [], origins: [] } })
+test.use({ storageState: SIGNED_OUT })
 
 test('a user over the storage limit sees why the upload failed', async ({ page, browser }) => {
   await loginForm(page, ADMIN.login, ADMIN.password)
@@ -32,6 +32,6 @@ test('a user over the storage limit sees why the upload failed', async ({ page, 
 test('signing out and back in works', async ({ page }) => {
   await signIn(page)
   await page.getByRole('button', { name: /Account of|Konto von/ }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login/)
 })

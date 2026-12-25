@@ -4,7 +4,7 @@ export type AccessContextView = { zone: ZoneSummary, apps: { [key in string]: Ta
 
 export type AdminAppVersionView = { digest: string, version: string, isCurrent: boolean, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, };
 
-export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, opens: Array<AdminOpenerView>, revision: number, };
+export type AdminAppView = { card: StoreCardView, installedVersion: string, isEnabled: boolean, permissions: Array<StorePermissionView>, subscriptions: Array<StoreSubscriptionView>, turnedOff: Array<StoreTurnedOff>, worksWithout: Array<string>, needsUpdate: boolean, versions: Array<AdminAppVersionView>, secrets: Array<AdminSecretView>, secretHosts: Array<string>, keys: Array<AdminKeyView>, servers: Array<AdminServerNeedView>, settings: Array<AdminSettingView>, opens: Array<AdminOpenerView>, revision: number, };
 
 export type AdminKeyView = { tenant: string, name: string, label: string, public: string, createdAt: number, };
 
@@ -28,7 +28,15 @@ export type AdminServerView = { host: string, port: number, inNetwork: boolean, 
 
 export type AdminSessionView = { id: number, device: string, ip: string, method: string, createdAt: number, lastSeenAt: number, isSso: boolean, };
 
+export type AdminSettingChoiceView = { value: string, label: string, };
+
+export type AdminSettingKind = "text" | "number" | "switch" | "choice";
+
+export type AdminSettingView = { name: string, label: string, hint: string | null, example: string | null, kind: AdminSettingKind, required: boolean, isMissing: boolean, value: string | number | boolean | null, choices: Array<AdminSettingChoiceView>, };
+
 export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
+
+export type AgendaEntry = { app: string, title: string, detail: string, href: string, startsAt: number | null, isOngoing: boolean, };
 
 export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
@@ -280,7 +288,7 @@ export type InstallAppRequest = { registryId: string, sha256: string, expectedRe
 
 export type InstallationState = "preparing" | "installed" | "changed" | "refused";
 
-export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, };
+export type InstallationView = { id: string, name: string, state: InstallationState, reason: string | null, needs: Array<string>, };
 
 export type InstalledApp = { id: string, name: string, logo: string | null, apps: Array<AppEntry>, };
 
@@ -302,7 +310,7 @@ export type LiveLeaveRequest = { member: string, };
 
 export type LiveMemberView = { member: string, person: string, name: string, state: string | null, };
 
-export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
+export type LiveMessage = { "t": "joined", room: LiveRoomRef, member: string, version: number, write: boolean, snapshot: LiveSnapshot | null, ops: Array<LiveOpView>, } | { "t": "ops", room: LiveRoomRef, ops: Array<LiveOpView>, } | { "t": "presence", room: LiveRoomRef, members: Array<LiveMemberView>, } | { "t": "signal", room: LiveRoomRef, from: string, data: string, } | { "t": "rights", room: LiveRoomRef, write: boolean, } | { "t": "ask", room: LiveRoomRef, } | { "t": "closed", room: LiveRoomRef, reason: LiveClosed, };
 
 export type LiveOpView = { seq: number, by: string, batch: string, data: string, };
 
@@ -312,7 +320,7 @@ export type LiveOpsRequest = { member: string, after: number, batch: string, ops
 
 export type LiveOutcome = "stored" | "behind" | "full";
 
-export type LivePresenceRequest = { member: string, state: string, };
+export type LivePresenceRequest = { member: string, state: string | null, };
 
 export type LiveRoomRef = { kind: string, id: string, };
 
@@ -484,7 +492,7 @@ export type StoreAppState = "available" | "installed" | "update";
 
 export type StoreAppView = { card: StoreCardView, description: string, publisher: string, screenshots: Array<StorePictureView>, videoUrl: string | null, releases: Array<StoreReleaseView>, permissions: Array<StorePermissionView>, languages: Array<string>, categories: Array<string>, updates: number, offer: StoreOfferView | null, };
 
-export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, };
+export type StoreCardView = { id: string, name: string, summary: string, category: string, version: string, iconUrl: string | null, screenshot: StorePictureView | null, state: StoreAppState, isOff: boolean, openUrl: string | null, needs: Array<string>, };
 
 export type StoreChoice = { interface: string, provider: string, };
 
@@ -493,6 +501,8 @@ export type StoreChoiceView = { interface: string, required: boolean, candidates
 export type StoreConnectionView = { name: string, title: string, hint: string, isChanging: boolean, isPersonal: boolean, edge: ComponentEdgeView, isNew: boolean, isTurnedOff: boolean, };
 
 export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
+
+export type StoreOutdatedRefusal = { needsUpdate: string, generation: string, };
 
 export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, removed: Array<AdminRemovedAppView>, };
 

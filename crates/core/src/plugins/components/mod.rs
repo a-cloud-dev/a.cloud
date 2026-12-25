@@ -5,6 +5,7 @@ mod assets;
 mod audit;
 mod capabilities;
 mod claims;
+mod earlier;
 mod error;
 mod generations;
 mod grants;
@@ -33,6 +34,7 @@ pub use artifacts::{ComponentArtifact, ComponentStaging};
 pub use assets::{AssetVariant, LiveAsset, StoredAsset};
 pub use capabilities::SERVICE_IDENTITY_CAPABILITY;
 pub use claims::{PrincipalClaim, ServedPath};
+pub use earlier::{EARLIER_EDITION_SECONDS, EARLIER_EDITIONS};
 pub use error::ComponentError;
 pub use generations::{Generation, KEPT_EARLIER_GENERATIONS};
 pub use grants::{

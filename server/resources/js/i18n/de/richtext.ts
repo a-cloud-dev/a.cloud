@@ -137,6 +137,8 @@ export const deRichtext: Record<keyof typeof enRichtext, string> = {
   'rt.tooLarge': 'Das passt nicht mehr in diesen Text. Er hat seine maximale Größe fast erreicht.',
   'rt.nearlyFull': 'Dieser Text ist fast voll. Schreibe bald in einem neuen weiter.',
   'rt.tooLong': 'Dieser Text ist etwa {n} Zeichen zu lang zum Speichern. Es geht nichts verloren: Kürze ihn oder kopiere einen Teil in einen neuen.',
+  'rt.closed.updated': 'Diese App wurde aktualisiert. Lade die Seite neu, um weiterzuschreiben.',
+  'rt.closed.revoked': 'Du kannst hier nicht mehr schreiben. Dein Zugriff wurde geändert.',
   'rt.upload.type': 'Nur Bilder in den Formaten PNG, JPEG, GIF und WebP können eingefügt werden.',
   'rt.upload.size': 'Dieses Bild ist größer als 10 MB und kann nicht eingefügt werden.',
 }

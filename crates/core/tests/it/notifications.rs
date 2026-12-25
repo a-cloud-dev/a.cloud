@@ -146,3 +146,44 @@ async fn a_muted_app_pushes_nothing_to_that_person_only(db: PgPool) {
             .is_err()
     );
 }
+
+#[sqlx::test]
+async fn a_badge_signal_that_fails_keeps_the_notice(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    sqlx::query("ALTER TABLE suite_notifications RENAME COLUMN plugin_tenant TO moved")
+        .execute(&w.db)
+        .await
+        .unwrap();
+
+    sqlx::query(
+        "INSERT INTO suite_notifications (user_id, app, kind, title, created_at, moved)
+         VALUES ($1, 'chat', 'note', 'One', 0, 'default')",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
+
+    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 1);
+}
+
+#[sqlx::test]
+async fn a_notice_of_an_app_tells_its_person_to_count_again(db: PgPool) {
+    let w = world(db);
+    let ann = user(&w, "ann").await;
+    let mut heard = w.cloud.news.follow(ann).await.unwrap();
+
+    sqlx::query(
+        "INSERT INTO suite_notifications (user_id, app, kind, title, created_at, plugin_tenant)
+         VALUES ($1, 'chat', 'note', 'One', 0, 'default')",
+    )
+    .bind(ann)
+    .execute(&w.db)
+    .await
+    .unwrap();
+
+    let told = heard.wait_for(|now| now.badges.contains_key("chat"));
+    let told = tokio::time::timeout(std::time::Duration::from_secs(5), told).await;
+    assert!(told.is_ok_and(|one| one.is_ok()));
+}

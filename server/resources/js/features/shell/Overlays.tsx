@@ -13,11 +13,15 @@ import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/hooks/recentItems'
+import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
+import { readyView } from '@/ui/readyView'
+import { whenIdle } from '@/ui/timers'
 
-const Palette = lazy(() => import('./Palette').then((m) => ({ default: m.Palette })))
+const palette = readyView(() => import('./Palette').then((m) => m.Palette))
 const HotkeyHelp = lazy(() => import('@/ui/HotkeyHelp').then((m) => ({ default: m.HotkeyHelp })))
 
 const POLL_MS = 60_000
+const READY_MS = 3000
 const GO_KEYS: Record<string, string> = { home: 'g h', files: 'g f' }
 
 export function Overlays() {
@@ -27,8 +31,11 @@ export function Overlays() {
   const assistantOpen = useAssistantOpen()
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
+  useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
   usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
-  useNews(String(props.me?.id ?? ''), () => router.reload({ only: ['notifications'] }))
+  useNews(String(props.me?.id ?? ''), (app) =>
+    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges'], headers: { 'x-acloud-badge': app } }),
+  )
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {
@@ -52,7 +59,7 @@ export function Overlays() {
     <Suspense fallback={null}>
       <OpenWithHost />
       <Arrivals />
-      {overlay === 'palette' ? <Palette /> : null}
+      {overlay === 'palette' ? <palette.View /> : null}
       {overlay === 'help' ? <HotkeyHelp open onOpenChange={(next) => openOverlay(next ? 'help' : null)} title={t('shell.hotkeys.title')} closeLabel={t('common.close')} /> : null}
     </Suspense>
   )

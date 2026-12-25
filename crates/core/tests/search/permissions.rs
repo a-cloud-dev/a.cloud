@@ -1,3 +1,4 @@
+use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use sqlx::PgPool;
 
 use crate::kit::*;
@@ -83,4 +84,41 @@ async fn a_shared_folder_shows_its_files_and_nothing_else(db: PgPool) {
     let kinds: Vec<&str> = answer.groups.iter().map(|g| g.kind.name()).collect();
     assert_eq!(kinds, ["file"]);
     assert!(answer.groups[0].hits[0].snippet.is_some());
+}
+
+#[sqlx::test]
+async fn who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text(db: PgPool) {
+    let s = scene(db).await;
+    share_with(
+        &s.w,
+        s.alice,
+        s.docs,
+        s.bob,
+        acloud_core::files::Permissions::READ,
+    )
+    .await;
+    let rule = RuleFields {
+        name: "No reading".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.node.read".to_owned()],
+        principal: Some(Principal::User(s.bob)),
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    let by_text = "secret plan";
+    assert_eq!(hits(&find(&s.w, s.bob, by_text).await).len(), 1);
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE id = $1")
+        .bind(s.alice)
+        .execute(&s.w.db)
+        .await
+        .unwrap();
+    s.w.cloud.iam.create_rule(s.alice, &rule).await.unwrap();
+
+    assert_blind(&find(&s.w, s.bob, by_text).await);
+    let named = find(&s.w, s.bob, CANARY).await;
+    assert_eq!(hits(&named).len(), 1);
+    assert!(hits(&named)[0].snippet.is_none());
+    assert_eq!(hits(&find(&s.w, s.alice, by_text).await).len(), 1);
 }

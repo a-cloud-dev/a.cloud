@@ -23,6 +23,15 @@ use crate::support::Account;
 use crate::support::plugin_page::{self, Asked, PageAnswer, PluginRef, ShownPage, address};
 
 const MAX_PATH_BYTES: usize = 2048;
+const VIEW: &str = "plugins/View";
+const OF_THE_PAGE: [&str; 6] = ["data", "files", "plugin", "preparing", "view", "watching"];
+
+fn not_opened(error: RuntimeFailure) -> Failure {
+    match error {
+        RuntimeFailure::NoApps => Failure::from(laravel::abort(404)),
+        other => runtime_failure(other),
+    }
+}
 
 struct Incoming {
     parts: Parts,
@@ -88,8 +97,18 @@ async fn visit(
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
+    let is_new = is_new_to_the_page(&headers, &page);
+    if is_visit && !is_new && is_for_the_shell(&headers) {
+        return Ok(inertia::render(VIEW, props! {}).into_response());
+    }
+    if is_visit && flight.needs_update(plugin).await {
+        return Ok(outdated(plugin));
+    }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
+    }
+    if is_new {
+        request.only.clear();
     }
     let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let drawn = now_millis();
@@ -114,6 +133,7 @@ async fn visit(
             ),
         )?,
         watching,
+        is_new,
     };
     respond(shown, asked, answer, &caller)
 }
@@ -129,12 +149,12 @@ async fn opened(
         return Ok(None);
     }
     match flight.open_page(plugin, caller).await {
-        Err(RuntimeFailure::NoEndpoint)
+        Err(RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint)
             if is_visit && runtime.installations().is_preparing(plugin) =>
         {
             Ok(None)
         }
-        opened => Ok(Some(opened.map_err(runtime_failure)?)),
+        opened => Ok(Some(opened.map_err(not_opened)?)),
     }
 }
 
@@ -146,14 +166,41 @@ async fn is_loaded_soon(flight: &Flight) -> bool {
 
 fn preparing(plugin: &str) -> Response {
     inertia::render(
-        "plugins/View",
+        VIEW,
         props! { preparing => inertia::always(plugin.to_owned()) },
+    )
+    .into_response()
+}
+
+fn outdated(plugin: &str) -> Response {
+    inertia::render(
+        "plugins/View",
+        props! { outdated => inertia::always(plugin.to_owned()) },
     )
     .into_response()
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
+}
+
+fn is_new_to_the_page(headers: &HeaderMap, page: &ComponentPageRef) -> bool {
+    header(headers, "x-plugin-edition").is_some_and(|shown| shown != plugin_page::edition(page))
+}
+
+fn is_for_the_shell(headers: &HeaderMap) -> bool {
+    let wanted = header(headers, "x-inertia-partial-data").unwrap_or_default();
+    let mut names = wanted
+        .split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .peekable();
+    header(headers, "x-inertia-partial-component") == Some(VIEW)
+        && names.peek().is_some()
+        && names.all(|name| {
+            let first = name.split('.').next().unwrap_or(name);
+            !OF_THE_PAGE.contains(&first)
+        })
 }
 
 fn asked(headers: &HeaderMap) -> Asked {
@@ -205,6 +252,7 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
 struct Shown {
     plugin: PluginRef,
     watching: Option<Watching>,
+    is_new: bool,
 }
 
 fn respond(
@@ -231,17 +279,26 @@ fn respond(
 }
 
 fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
-    let Shown { plugin, watching } = shown;
+    let Shown {
+        plugin,
+        watching,
+        is_new,
+    } = shown;
     let files = links(&plugin.id, caller, &page.files)?;
     let data = json(&page.props)?;
+    let data = if is_new {
+        inertia::always(data)
+    } else {
+        inertia::IntoProp::into_prop(data)
+    };
     Ok(inertia::render(
-        "plugins/View",
+        VIEW,
         props! {
             plugin => inertia::always(plugin),
             view => inertia::always(page.name),
             files => inertia::always(files),
             watching => inertia::always(watching),
-            data,
+            data => data,
         },
     )
     .into_response())

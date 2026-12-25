@@ -45,6 +45,7 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
     <BarRow
       of="page"
       target={page ?? empty}
+      start={page?.start}
       end={page?.end ?? NOTHING}
       content={title ?? ''}
       more={t('shell.nav.more')}
@@ -54,7 +55,7 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
         <>
           {page?.back ? <IconButton icon={ArrowLeftIcon} label={page.back.label} tipAlign="start" onClick={page.back.go} /> : menu}
           {page?.back ? null : <InstanceMark />}
-          {bare ? <span role="img" aria-label={app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} href={app.href} />}
+          {bare ? <span role="img" aria-label={app.spoken ?? app.label} className="inline-flex shrink-0">{app.icon}</span> : <Brand icon={app.icon} name={app.label} spoken={app.spoken} href={app.href} />}
         </>
       }
       name={() =>

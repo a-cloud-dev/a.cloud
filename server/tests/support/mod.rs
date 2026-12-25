@@ -9,7 +9,12 @@ pub const PASSWORD: &str = "correct horse battery";
 const HOME_PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub fn app() -> Application {
+    app_with_envs([])
+}
+
+pub fn app_with_envs<const N: usize>(envs: [(&str, &str); N]) -> Application {
     app::testing::configure()
+        .with_envs(envs)
         .with_services(|services| {
             services.singleton(async |app| {
                 isolated_cloud(app.config().section::<app::config::CloudConfig>()).await

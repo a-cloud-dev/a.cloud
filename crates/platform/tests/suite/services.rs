@@ -109,7 +109,7 @@ async fn settings_are_declared_typed_and_written_by_operators_only() {
         let capabilities = env.capabilities.clone();
         async move {
             capabilities
-                .write_setting(SCOPE, NOTES, "limit", Some(&value), user)
+                .write_settings(SCOPE, NOTES, &[("limit".to_owned(), Some(value))], user)
                 .await
         }
     };

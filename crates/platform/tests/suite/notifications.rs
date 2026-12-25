@@ -1,3 +1,8 @@
+use acloud_core::files::Permissions;
+use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
+
+use crate::drive::{give, own_file, share};
+use crate::everyone::set_disabled;
 use crate::harness::{Env, NOTES, OTHER, activate};
 use crate::manifest::manifest;
 use crate::staging::stage;
@@ -113,4 +118,92 @@ async fn the_choice_survives_an_update_and_an_app_without_notices_is_not_listed(
         [("files".to_owned(), true), (NOTES.to_owned(), false)]
     );
     assert!(settings.set_enabled(env.bob, OTHER, false).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_people_who_may_open_a_file_are_told_about_it() {
+    let env = Env::new().await;
+    let (ada, bob) = (env.ada.to_string(), env.bob.to_string());
+    let node = own_file(&env, env.ada, "plan.pdf").await;
+    let about = format!("files.entry/{node}");
+    let send: &[&str] = &["notify", "shared", &about, "", &ada, &bob];
+
+    assert_eq!(env.notes(&[send]).await, ["err:not-found:"]);
+    give(&env, env.ada, node, false).await.unwrap();
+    assert_eq!(env.notes(&[send]).await, ["ok:1"]);
+    assert!(bell(&env, env.bob).await.is_empty());
+
+    let shared = share(&env, node, Permissions::READ).await;
+    assert_eq!(env.notes(&[send]).await, ["ok:2"]);
+    assert_eq!(bell(&env, env.bob).await.len(), 1);
+    set_disabled(&env, true).await;
+    assert_eq!(env.notes(&[send]).await, ["ok:1"]);
+    set_disabled(&env, false).await;
+
+    env.cloud.shares.delete(env.ada, shared).await.unwrap();
+    assert_eq!(env.notes(&[send]).await, ["ok:1"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_is_not_told_to_everyone_and_foreign_numbers_tell_nothing() {
+    let env = Env::new().await;
+    let ada = env.ada.to_string();
+    let mine = own_file(&env, env.ada, "plan.pdf").await;
+    let theirs = own_file(&env, env.bob, "secret.pdf").await;
+    give(&env, env.ada, mine, false).await.unwrap();
+    let [mine, theirs] = [mine, theirs].map(|node| format!("files.entry/{node}"));
+
+    let lines = env
+        .notes(&[
+            &["notify", "shared", &mine, "", "everyone"],
+            &["notify", "shared", &theirs, "", &ada],
+            &["notify", "shared", "files.entry/999999", "", &ada],
+        ])
+        .await;
+
+    assert!(lines[0].starts_with("err:invalid:"), "{lines:?}");
+    assert_eq!(lines[1..], ["err:not-found:", "err:not-found:"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_that_keeps_a_group_from_files_keeps_its_people_from_hearing_of_one() {
+    let env = Env::new().await;
+    let (ada, bob) = (env.ada.to_string(), env.bob.to_string());
+    let node = own_file(&env, env.ada, "plan.pdf").await;
+    give(&env, env.ada, node, false).await.unwrap();
+    share(&env, node, Permissions::READ).await;
+    let group = env.cloud.groups.create("Outside").await.unwrap().id;
+    env.cloud
+        .groups
+        .set_members(group, &[env.bob])
+        .await
+        .unwrap();
+    let about = format!("files.entry/{node}");
+    let send: &[&str] = &["notify", "shared", &about, "", &ada, &bob];
+    assert_eq!(env.notes(&[send]).await, ["ok:2"]);
+
+    let keeps_out = RuleFields {
+        name: "Nothing from Files".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.node.read".to_owned()],
+        principal: Some(Principal::Group(group)),
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    env.cloud
+        .iam
+        .create_rule(env.ada, &keeps_out)
+        .await
+        .unwrap();
+
+    assert!(
+        env.cloud
+            .files
+            .find(env.bob, node)
+            .await
+            .is_ok_and(|entry| !entry.permissions.allows(Permissions::READ))
+    );
+    assert_eq!(env.notes(&[send]).await, ["ok:1"]);
 }

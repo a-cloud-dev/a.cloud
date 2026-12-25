@@ -22,7 +22,7 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
   const selected = options.filter((option) => value.includes(option.id))
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((item) => item !== id) : [...value, id])
   return (
-    <div className="grid w-full min-w-0 gap-1">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-1">
       {name ? <input type="hidden" name={name} value={value.join(',')} /> : null}
       <span id={labelId} className={hideLabel ? 'sr-only' : 'text-xs text-muted-foreground'}>{label}</span>
       <Popover
@@ -44,9 +44,9 @@ export function MultiSelectField({ label, hideLabel, plain, options, value, onCh
           >
             <span id={`${labelId}-value`} className="flex min-w-0 flex-1 flex-wrap gap-1">
               {selected.map((option) => (
-                <span key={option.id} className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted px-1.5 text-sm">
+                <span key={option.id} className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-muted px-1.5 text-sm">
                   {option.lead}
-                  {option.label}
+                  <span className="truncate" title={option.label}>{option.label}</span>
                 </span>
               ))}
               {plain && selected.length === 0 ? <span className="text-subtle">{'\u2014'}</span> : null}

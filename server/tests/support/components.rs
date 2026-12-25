@@ -54,9 +54,16 @@ pub(crate) enum Fixture {
     Asker,
     Diary,
     ReshapedDiary,
+    DatedDiary,
+    WhoDiary,
+    CountedGallery,
     Served,
     Hooked,
     Badge,
+    Today,
+    StuckToday,
+    RefusingToday,
+    CrashingToday,
 }
 
 impl Fixture {
@@ -81,9 +88,16 @@ impl Fixture {
             Self::Asker => ("asker", "asker"),
             Self::Diary => ("diary", "diary"),
             Self::ReshapedDiary => ("reshaped-diary", "diary,reshaped"),
+            Self::DatedDiary => ("dated-diary", "diary,dated"),
+            Self::WhoDiary => ("who-diary", "diary,who"),
+            Self::CountedGallery => ("counted-gallery", "gallery,counted"),
             Self::Served => ("served", "served"),
             Self::Hooked => ("hooked", "hooked"),
             Self::Badge => ("badge", "badge"),
+            Self::Today => ("today", "today"),
+            Self::StuckToday => ("stuck-today", "today,stuck"),
+            Self::RefusingToday => ("refusing-today", "today,refusing"),
+            Self::CrashingToday => ("crashing-today", "today,crashing"),
         }
     }
 

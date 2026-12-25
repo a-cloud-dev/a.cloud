@@ -1,8 +1,11 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use bcrypt::Version;
+
 use crate::{Error, Result};
 
 const BCRYPT_COST: u32 = 12;
+const FRAMEWORK_VERSION: Version = Version::TwoY;
 pub const MIN_PASSWORD_LENGTH: usize = 10;
 pub const MIN_FLOOR_LENGTH: usize = 8;
 pub const MAX_MINIMUM_LENGTH: usize = 64;
@@ -46,8 +49,9 @@ pub(crate) async fn hash_password(password: String) -> Result<String> {
         ));
     }
     Ok(
-        tokio::task::spawn_blocking(move || bcrypt::hash(password, BCRYPT_COST))
+        tokio::task::spawn_blocking(move || bcrypt::hash_with_result(password, BCRYPT_COST))
             .await
-            .map_err(|_| Error::WorkerStopped)??,
+            .map_err(|_| Error::WorkerStopped)??
+            .format_for_version(FRAMEWORK_VERSION),
     )
 }

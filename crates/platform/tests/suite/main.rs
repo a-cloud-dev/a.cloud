@@ -56,6 +56,7 @@ mod outward;
 #[cfg(test)]
 mod own_keys;
 #[cfg(test)]
+mod peers;
 mod people;
 #[cfg(test)]
 mod previews;
@@ -63,6 +64,7 @@ mod previews;
 mod reading;
 #[cfg(test)]
 mod recovery;
+mod removal;
 #[cfg(test)]
 mod roles;
 #[cfg(test)]

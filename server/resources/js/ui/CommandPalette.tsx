@@ -3,6 +3,7 @@ import { IconButton } from './Button'
 import { glyph, type LucideIcon } from './Icon'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './shadcn/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './shadcn/dialog'
+import { useReturnFocus } from './hooks/useReturnFocus'
 
 export type PaletteAction = { id: string; label: string; icon: LucideIcon; onSelect: () => void }
 export type PaletteItem = { id: string; label: string; hint?: string; icon?: LucideIcon | ReactElement; keywords?: string[]; actions?: readonly PaletteAction[]; onSelect: () => void }
@@ -23,12 +24,13 @@ type Props = {
 }
 
 export function CommandPalette({ open, onOpenChange, title, placeholder, empty, query, onQueryChange, groups, busy, footer, closeOnPick = true }: Props) {
+  const focus = useReturnFocus()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined}>
+      <DialogContent className="top-24 translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" aria-describedby={undefined} onOpenAutoFocus={focus.remember} onCloseAutoFocus={focus.restore}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{placeholder}</DialogDescription>
-        <Command shouldFilter={false} loop>
+        <Command label={title} shouldFilter={false} loop>
           <CommandInput value={query} onValueChange={onQueryChange} placeholder={placeholder} aria-busy={busy} />
           <CommandList>
             {busy ? null : <CommandEmpty>{empty}</CommandEmpty>}
@@ -72,8 +74,8 @@ export function CommandPalette({ open, onOpenChange, title, placeholder, empty, 
               </CommandGroup>
             ))}
           </CommandList>
-          {footer}
         </Command>
+        {footer}
       </DialogContent>
     </Dialog>
   )

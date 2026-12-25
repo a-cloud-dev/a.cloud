@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppKeys, AppMark, appHref, AppServers, OwnKeys, AppVersions, Installations, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, AppNeeds, appHref, AppServers, AppSettings, OwnKeys, AppVersions, Installations, isPreparing, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -16,7 +16,6 @@ import { Page } from '@/ui/Page'
 import { StatusChip } from '@/ui/kit/StatusChip'
 import { TabLinks } from '@/ui/kit/TabLinks'
 
-const used = (app: AdminAppView) => app.versions.find((version) => version.isCurrent)?.connections.filter((view) => view.edge.consumer === app.card.id)
 
 type Tab = { id: string; label: MessageKey; shown: boolean; body: () => ReactNode }
 
@@ -48,7 +47,8 @@ function KeysTab({ app }: { app: AdminAppView }) {
 
 function tabsOf(app: AdminAppView): Tab[] {
   const all: Tab[] = [
-    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} connections={used(app)} events={app.subscriptions} /> },
+    { id: 'permissions', label: 'store.permissions', shown: true, body: () => <PermissionList entries={app.permissions} events={app.subscriptions} /> },
+    { id: 'settings', label: 'store.settings', shown: app.settings.length > 0, body: () => <AppSettings key={app.card.id} id={app.card.id} settings={app.settings} /> },
     { id: 'servers', label: 'store.servers', shown: app.servers.length > 0, body: () => <AppServers id={app.card.id} needs={app.servers} /> },
     { id: 'keys', label: 'store.keys', shown: app.secrets.length + app.keys.length > 0, body: () => <KeysTab app={app} /> },
     { id: 'opens', label: 'store.opens', shown: app.opens.length > 0, body: () => <DefaultFor app={app} /> },
@@ -106,7 +106,9 @@ export default function App({ app, installations }: { app: AdminAppView; install
       <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-4 md:py-4">
         <Crumbs items={trail} label={t('store.crumbs')} />
         <Header app={app} />
-        <Installations list={installations} />
+        <Installations list={installations} about={id} />
+        {active?.id === 'settings' || isPreparing(installations, id) ? null : <AppNeeds id={id} name={app.card.name} needs={app.card.needs} />}
+        {app.needsUpdate ? <Callout>{t('store.needsUpdate')}</Callout> : null}
         {app.worksWithout.map((name) => (
           <Callout key={name}>{t('store.worksWithout', { name })}</Callout>
         ))}

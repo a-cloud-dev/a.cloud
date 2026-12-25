@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { ADMIN, row, seedWorkspace } from './helpers'
 
-test.use({ locale: 'de-DE', storageState: { cookies: [], origins: [] } })
+test.use({ locale: 'de-DE', storageState: SIGNED_OUT })
 
 test('the interface follows the browser language and uses du', async ({ page }) => {
   await page.goto('/login')

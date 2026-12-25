@@ -3,6 +3,7 @@ mod backup;
 mod clock;
 mod concurrency;
 mod connections;
+mod earlier;
 mod grants;
 mod install;
 mod publisher;

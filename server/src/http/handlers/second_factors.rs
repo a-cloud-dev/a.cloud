@@ -7,8 +7,8 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
 use crate::http::{Failure, Result};
-use crate::identity::challenge::{self, PENDING_KEY, PendingLogin};
-use crate::identity::login::{Arrival, SignIn, sign_in};
+use crate::identity::challenge;
+use crate::identity::login::Arrival;
 use crate::identity::{totp, vault};
 use crate::support::Account;
 
@@ -22,7 +22,7 @@ pub struct CodeInput {
 }
 
 pub async fn show(session: Session, cloud: Inject<Cloud>) -> Result<Response> {
-    let Some(pending) = challenge::current(&session) else {
+    let Some(pending) = challenge::current(&session, &cloud).await? else {
         return Ok(Redirect::to("/login").into_response());
     };
     let has_totp = cloud
@@ -51,7 +51,7 @@ pub async fn store(
     cloud: Inject<Cloud>,
     input: ValidRequest<CodeInput>,
 ) -> Result<Redirect> {
-    let Some(pending) = challenge::current(&session) else {
+    let Some(pending) = challenge::current(&session, &cloud).await? else {
         return Ok(Redirect::to("/login"));
     };
     let key = format!("challenge:{}|{}", pending.user_id, input.request().ip());
@@ -76,7 +76,8 @@ pub async fn store(
         return Err(Failure::invalid("code", "code_invalid"));
     }
     cloud.identity.factors.forgive(&guess).await?;
-    complete(&auth, &session, &cloud, &input, &pending, "totp").await
+    let arrival = Arrival::of(input.request());
+    challenge::complete(&auth, &session, &cloud, &arrival, "totp").await
 }
 
 async fn refuse(cloud: &Cloud, input: &ValidRequest<CodeInput>, user_id: i64, reason: &str) {
@@ -84,37 +85,6 @@ async fn refuse(cloud: &Cloud, input: &ValidRequest<CodeInput>, user_id: i64, re
         let arrival = Arrival::of(input.request());
         crate::identity::login::refused(cloud, &arrival, &user.username, "totp", reason).await;
     }
-}
-
-pub async fn complete(
-    auth: &Auth<Account>,
-    session: &Session,
-    cloud: &Cloud,
-    input: &ValidRequest<CodeInput>,
-    pending: &PendingLogin,
-    factor: &str,
-) -> Result<Redirect> {
-    session.forget(PENDING_KEY);
-    let account = Account::from(cloud.users.credentials(pending.user_id).await?);
-    let method = format!("{}+{factor}", pending.method);
-    let sign = SignIn {
-        account: &account,
-        method: &method,
-        remember: pending.remember,
-        sso: pending
-            .sso
-            .as_ref()
-            .map(|held| acloud_core::identity::SsoSession {
-                provider_id: held.provider_id,
-                issuer: held.issuer.clone(),
-                subject: held.subject.clone(),
-                provider_sid: held.provider_sid.clone(),
-                id_token_sealed: held.id_token_sealed.clone(),
-            }),
-    };
-    sign_in(auth, session, cloud, &Arrival::of(input.request()), sign).await?;
-
-    Ok(crate::identity::login::landing(session))
 }
 
 pub async fn code_is_valid(cloud: &Cloud, user_id: i64, code: &str) -> laravel::Result<bool> {

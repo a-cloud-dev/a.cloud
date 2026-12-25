@@ -70,14 +70,15 @@ impl Groups {
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
-        sqlx::query("DELETE FROM group_members WHERE group_id = $1")
+        sqlx::query("DELETE FROM group_members WHERE group_id = $1 AND NOT (user_id = ANY($2))")
             .bind(id)
+            .bind(user_ids)
             .execute(&mut *tx)
             .await?;
         sqlx::query(
             "INSERT INTO group_members (group_id, user_id)
              SELECT groups.id, users.id FROM groups, users
-             WHERE groups.id = $1 AND users.id = ANY($2)",
+             WHERE groups.id = $1 AND users.id = ANY($2) ON CONFLICT DO NOTHING",
         )
         .bind(id)
         .bind(user_ids)
@@ -106,13 +107,14 @@ impl Groups {
         .bind(user_id)
         .fetch_one(&mut *tx)
         .await?;
-        sqlx::query("DELETE FROM group_members WHERE user_id = $1")
+        sqlx::query("DELETE FROM group_members WHERE user_id = $1 AND NOT (group_id = ANY($2))")
             .bind(user_id)
+            .bind(group_ids)
             .execute(&mut *tx)
             .await?;
         sqlx::query(
             "INSERT INTO group_members (group_id, user_id)
-             SELECT id, $1 FROM groups WHERE id = ANY($2)",
+             SELECT id, $1 FROM groups WHERE id = ANY($2) ON CONFLICT DO NOTHING",
         )
         .bind(user_id)
         .bind(group_ids)

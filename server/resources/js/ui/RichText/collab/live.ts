@@ -8,8 +8,10 @@ import { isTooLong } from '../document/size'
 import { validateDocument, type Problem } from '../document/validate'
 import type { RichTextLabels } from '../labels'
 import type { DocNode } from '../model/wire'
+import { placeIn } from './ownPlace'
 import { collabPlugins, contentOf, seedUpdate } from './plugins'
 import { Presence } from './presence'
+import { comesBackTo, placeLeftIn } from './returning'
 import type { CollabJoin } from './room'
 import { CollabSession } from './session'
 import type { SharedEditing } from './shared'
@@ -24,7 +26,7 @@ export type LiveSources = {
   newName: () => string
 }
 
-export type LiveEditor = { presence: Presence; text: RichTextSession }
+export type LiveEditor = { presence: Presence; text: RichTextSession; isBack: boolean }
 
 function sessionOf(sources: LiveSources, shared?: SharedEditing): RichTextSession {
   return new RichTextSession({ value: sources.value(), readOnly: shared === undefined, labels: sources.labels(), lang: documentLanguage(), onNavigate: followLink, shared })
@@ -85,11 +87,17 @@ export function createLiveText(sources: LiveSources) {
     save: tell,
     caughtUp: compare,
     newName: sources.newName,
+    outdated: () => {
+      const engine = editor?.text.rich?.engine
+      const place = engine?.getView()?.hasFocus() ? placeIn(engine.getState()) : null
+      if (place) comesBackTo(sources.place, place)
+    },
   })
   const open = (): LiveEditor => {
     editor?.presence.stop()
     const presence = new Presence(collab.doc, (state) => collab.announce(state))
-    editor = { presence, text: sessionOf(sources, collabPlugins(collab.doc, presence)) }
+    const before = placeLeftIn(sources.place)
+    editor = { presence, text: sessionOf(sources, collabPlugins(collab.doc, presence, before)), isBack: before !== null }
     if (toCompare) compare()
     return editor
   }

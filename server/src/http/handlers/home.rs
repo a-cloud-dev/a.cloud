@@ -1,9 +1,16 @@
+use acloud_api::{AgendaEntry, HomeView};
 use acloud_core::Cloud;
 use acloud_core::home::Reader;
+use acloud_core::profile::Day;
+use acloud_runtime::Caller;
+use axum::Extension;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 
 use crate::http::Result;
+use crate::http::handlers::plugin_api::caller;
+use crate::http::middleware::zone::ResolvedZone;
+use crate::services::component_runtime::ComponentRuntime;
 use crate::support::{Account, home_views, places};
 
 #[laravel::input]
@@ -14,10 +21,51 @@ pub struct StartPage {
     page: String,
 }
 
-pub async fn show(
+#[laravel::query]
+pub struct Place {
+    tz: Option<String>,
+}
+
+pub(crate) async fn show(
     Authenticated(account): Authenticated<Account>,
+    Query(place): Query<Place>,
+    Extension(zone): Extension<ResolvedZone>,
     cloud: Inject<Cloud>,
+    runtime: Inject<ComponentRuntime>,
 ) -> Result<Page> {
+    let reader = caller(&account, &zone);
+    let person = account.user.id;
+    let day_cloud = Cloud::clone(&cloud);
+    let runtime = ComponentRuntime::clone(&runtime);
+    let agenda = inertia::optional(async move || -> laravel::Result<Vec<AgendaEntry>> {
+        let zone = place.tz.as_deref().unwrap_or_default();
+        let day = day_cloud.profiles.today(person, zone).await?;
+        Ok(agenda_of(&runtime, &reader, day).await)
+    });
+    let cloud = Cloud::clone(&cloud);
+    let home = inertia::lazy(async move || home_of(&cloud, &account).await);
+
+    Ok(inertia::render(
+        "home/Home",
+        props! { home => home, agenda => agenda },
+    ))
+}
+
+async fn agenda_of(runtime: &ComponentRuntime, reader: &Caller, day: Day) -> Vec<AgendaEntry> {
+    let found = match runtime.flight().await {
+        Ok(flight) => flight.agenda(reader, day).await,
+        Err(stopped) => Err(stopped),
+    };
+    match found {
+        Ok(items) => home_views::agenda(items, day),
+        Err(error) => {
+            tracing::warn!(%error, "no app was asked for the day");
+            Vec::new()
+        }
+    }
+}
+
+async fn home_of(cloud: &Cloud, account: &Account) -> laravel::Result<HomeView> {
     let user = &account.user;
     let parts = cloud
         .home
@@ -28,10 +76,10 @@ pub async fn show(
         .await;
     let mut home = home_views::home(parts, user.start_page.clone());
     if let Some(recent) = home.recent.as_mut() {
-        places::fill(&cloud, user.id, recent).await;
+        places::fill(cloud, user.id, recent).await;
     }
 
-    Ok(inertia::render("home/Home", props! { home }))
+    Ok(home)
 }
 
 #[laravel::auth::page(home)]

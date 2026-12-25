@@ -31,7 +31,7 @@ export function AppsRow() {
             )
           }
           return (
-            <Tile key={app.id} href={app.href} flush className="flex h-control items-center gap-2 px-3 font-medium">
+            <Tile key={app.id} href={app.href} label={app.spoken} flush className="flex h-control items-center gap-2 px-3 font-medium has-data-wide:gap-5">
               {app.mark(20)}
               <span className="truncate">{app.label}</span>
             </Tile>

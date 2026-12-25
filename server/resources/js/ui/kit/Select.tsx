@@ -43,7 +43,6 @@ export function Select<T extends string>({ label, value, options, onChange, onHi
       <Menu
         open={open}
         onOpenChange={setOpen}
-        restoreFocus={false}
         trigger={<ToolbarButton label={label} tooltip={tooltip} disabled={disabled} icon={property || pill ? current?.icon : undefined} text={current?.text ?? (typeof current?.label === 'string' ? current.label : '')} menu width={width ?? (field ? 120 : pill ? 96 : undefined)} className={cn(mode, fill && 'w-full')} style={fill ? { minWidth: 0, maxWidth: width } : undefined} />}
         entries={entries}
       />

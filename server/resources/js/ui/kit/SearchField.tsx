@@ -1,5 +1,6 @@
-import type { FormEvent, InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
+import type { InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
 import { IconButton } from '../Button'
+import { isPlainEnter } from '../hooks/plainEnter'
 import { cn } from '../shadcn/utils'
 import { SearchIcon, XIcon } from 'lucide-react'
 
@@ -23,14 +24,16 @@ type Props = {
 }
 
 export function SearchField({ label, placeholder, clearLabel, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, trailing, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
+  const enter = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(event)
+    if (!isPlainEnter(event)) return
+    event.preventDefault()
+    onSubmit?.()
+  }
   return (
-    <form
+    <div
       role="search"
       data-slot="search-field"
-      onSubmit={(event: FormEvent) => {
-        event.preventDefault()
-        onSubmit?.()
-      }}
       className={cn(
         'flex h-control w-full items-center gap-2 border border-input bg-background pr-0.5 pl-2.5 text-base transition-[border-color,box-shadow] duration-100 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25',
         squareBottom ? 'rounded-t-lg' : 'rounded-md',
@@ -49,13 +52,13 @@ export function SearchField({ label, placeholder, clearLabel, value, defaultValu
         aria-label={label}
         enterKeyHint="search"
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
-        onKeyDown={onKeyDown}
+        onKeyDown={enter}
         onFocus={onFocus}
         className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
         {...inputProps}
       />
       {value && onClear && clearLabel ? <IconButton small icon={XIcon} label={clearLabel} onClick={onClear} /> : null}
       {trailing}
-    </form>
+    </div>
   )
 }

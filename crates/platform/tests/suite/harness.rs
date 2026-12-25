@@ -310,6 +310,7 @@ impl Env {
                 edges: Vec::new(),
                 unbound: Vec::new(),
                 optional: Vec::new(),
+                kept: Vec::new(),
             })
             .await
             .unwrap();
@@ -386,16 +387,5 @@ impl Env {
                 _ => panic!("unexpected item"),
             })
             .collect())
-    }
-}
-
-impl Env {
-    pub async fn remove(&self, plugin: &str) {
-        let plugins = &self.cloud.plugins;
-        plugins
-            .set_component_desired_enabled(plugin, false, None)
-            .await
-            .unwrap();
-        plugins.uninstall_component(plugin, None).await.unwrap();
     }
 }

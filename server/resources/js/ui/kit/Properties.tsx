@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
-import { isOutside, OutsideLink } from '../OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
+import { OutsideLink } from '../OutsideLink'
 import { cn } from '../shadcn/utils'
 
 export function Properties({ children, label, top }: { children: ReactNode; label?: string; top?: boolean }) {

@@ -252,7 +252,7 @@ async fn format_share(cloud: &Cloud, user_id: i64, share: &Share) -> laravel::Re
         "item_type": if node.is_dir { "folder" } else { "file" },
         "item_permissions": entry.permissions.bits(),
         "mimetype": node.mime,
-        "has_preview": !node.is_dir && thumbnails::can_thumbnail(&node.mime, node.size),
+        "has_preview": node.blob.is_some() && thumbnails::can_thumbnail(&node.mime, node.size),
         "storage_id": format!("home::{}", entry.owner_username),
         "storage": 1,
         "item_source": node.id,

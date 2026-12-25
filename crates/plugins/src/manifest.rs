@@ -40,19 +40,30 @@ pub struct CapabilitiesSection {
     pub scopes: Vec<String>,
 }
 
+pub type Texts = BTreeMap<String, String>;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChoiceSpec {
+    pub value: String,
+    pub name: Texts,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct ConfigFieldSpec {
     #[serde(rename = "type", default = "default_field_type")]
     pub field_type: String,
-    #[serde(default)]
-    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub name: Texts,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hint: Texts,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub example: Texts,
     #[serde(default)]
     pub required: bool,
     #[serde(default)]
     pub default: Option<String>,
-    #[serde(default)]
-    pub options: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<ChoiceSpec>,
 }
 
 fn default_field_type() -> String {

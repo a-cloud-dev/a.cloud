@@ -16,6 +16,7 @@ mod migration;
 mod nodes;
 mod performance;
 mod restrict;
+mod sharing;
 
 use acloud_core::iam::{Condition, Effect, Principal, Resource, Rule, RuleFields};
 

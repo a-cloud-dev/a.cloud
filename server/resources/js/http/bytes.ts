@@ -6,8 +6,18 @@ export class BytesFailure extends Error {
   }
 }
 
+const REFUSED_BY_STATUS = { Accept: 'application/json' }
+
+export async function statusOf(url: string): Promise<number> {
+  try {
+    return (await fetch(url, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', headers: REFUSED_BY_STATUS })).status
+  } catch {
+    return 0
+  }
+}
+
 export async function getBytes(url: string): Promise<Uint8Array> {
-  const response = await fetch(url, { credentials: 'same-origin' })
+  const response = await fetch(url, { credentials: 'same-origin', headers: REFUSED_BY_STATUS })
   if (!response.ok) throw new BytesFailure(response.status)
   return new Uint8Array(await response.arrayBuffer())
 }

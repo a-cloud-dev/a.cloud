@@ -2,7 +2,8 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import type { Mark, RowMark } from '@a-cloud/ui/marks'
 import { Avatar, NoAvatar } from '@/ui/Avatar'
-import { isOutside, OutsideLink } from '@/ui/OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
+import { OutsideLink } from '@/ui/OutsideLink'
 import { isDrawn } from '@/ui/drawnIcons'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { Icon } from '@/ui/Icon'
@@ -22,7 +23,7 @@ const AVATAR_SIZES = { small: 20, medium: 32, large: 64 }
 const MOST_DOTS = 10
 const DRAWN_SIZE = 20
 
-export function IconMark({ icon, label, signal, framed: isAsked }: Omit<Of<'icon'>, 'kind'>) {
+export function IconMark({ icon, label, signal, framed: isAsked, quiet = false }: Omit<Of<'icon'>, 'kind'> & { quiet?: boolean }) {
   const framed = isAsked && !isDrawn(icon)
   const glyph = <Icon icon={PLUGIN_ICON_GLYPHS[icon]} size={isDrawn(icon) ? DRAWN_SIZE : framed ? 14 : 16} />
   return (
@@ -33,7 +34,7 @@ export function IconMark({ icon, label, signal, framed: isAsked }: Omit<Of<'icon
             {glyph}
           </SignalIcon>
         ) : (
-          <span role="img" aria-label={label} className="inline-flex text-muted-foreground">
+          <span role={quiet ? undefined : 'img'} aria-label={quiet ? undefined : label} className="inline-flex text-muted-foreground">
             {glyph}
           </span>
         )}
@@ -42,12 +43,12 @@ export function IconMark({ icon, label, signal, framed: isAsked }: Omit<Of<'icon
   )
 }
 
-export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small' }: Omit<Of<'avatar'>, 'kind'> & { session: Session }) {
+export function AvatarMark({ session, name, label, colour, square, showName, file, size = 'small', quiet = false }: Omit<Of<'avatar'>, 'kind'> & { session: Session; quiet?: boolean }) {
   const files = useSyncExternalStore(session.subscribe, session.pageFiles)
   const src = fileAddress(files, file)
   const pixels = AVATAR_SIZES[size]
   const shown = name ?? label
-  const spoken = showName ? undefined : shown
+  const spoken = showName || quiet ? undefined : shown
   return (
     <span className="inline-flex items-center gap-2" style={{ minWidth: pixels }}>
       {name === undefined ? <NoAvatar size={pixels} label={spoken} /> : <Avatar name={name} size={pixels} label={spoken} color={colour} square={square} src={src} />}
@@ -55,6 +56,10 @@ export function AvatarMark({ session, name, label, colour, square, showName, fil
     </span>
   )
 }
+
+export const textsOf = (marks: readonly (Mark | RowMark)[]): string[] => marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : []))
+
+export const isSaid = (name: string | undefined, texts: readonly string[]): boolean => name !== undefined && texts.some((text) => text.includes(name))
 
 function linked(session: Session, to: string | undefined, content: ReactNode, links: boolean): ReactNode {
   const href = links ? linkOf(session, to) : null
@@ -67,7 +72,7 @@ function linked(session: Session, to: string | undefined, content: ReactNode, li
   )
 }
 
-export function MarkView({ session, mark, links, truncate = false, cell = false }: { session: Session; mark: Mark; links: boolean; truncate?: boolean; cell?: boolean }): ReactNode {
+export function MarkView({ session, mark, links, truncate = false, cell = false, beside = [] }: { session: Session; mark: Mark; links: boolean; truncate?: boolean; cell?: boolean; beside?: readonly string[] }): ReactNode {
   switch (mark.kind) {
     case 'text':
       return linked(
@@ -79,9 +84,9 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
         links,
       )
     case 'icon':
-      return <IconMark {...mark} />
+      return <IconMark {...mark} quiet={isSaid(mark.label, beside)} />
     case 'avatar':
-      return <AvatarMark session={session} {...mark} />
+      return <AvatarMark session={session} {...mark} quiet={isSaid(mark.name ?? mark.label, beside)} />
     case 'chip':
       return linked(session, mark.to, <StatusChip label={mark.label} signal={mark.signal} outlined={mark.outlined} tinted={mark.tinted} />, links)
     case 'tag':
@@ -114,13 +119,14 @@ export function MarkView({ session, mark, links, truncate = false, cell = false 
   }
 }
 
-type MarksProps = { session: Session; marks: readonly (Mark | RowMark)[]; links: boolean; truncate?: boolean; cell?: boolean; wrap?: boolean }
+type MarksProps = { session: Session; marks: readonly (Mark | RowMark)[]; links: boolean; beside?: string; truncate?: boolean; cell?: boolean; wrap?: boolean }
 
-export function Marks({ session, marks, links, truncate, cell, wrap }: MarksProps) {
+export function Marks({ session, marks, links, truncate, cell, wrap, beside }: MarksProps) {
+  const texts = [...(beside === undefined ? [] : [beside]), ...textsOf(marks)]
   return (
     <Row gap={2} wrap={wrap}>
       {marks.map((mark, index) => {
-        const shown = <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} />
+        const shown = <MarkView key={index} session={session} mark={mark} links={links} truncate={truncate} cell={cell} beside={texts} />
         return 'hideOnNarrow' in mark && mark.hideOnNarrow ? (
           <span key={index} className="inline-flex shrink-0 @max-lg/row:hidden">
             {shown}

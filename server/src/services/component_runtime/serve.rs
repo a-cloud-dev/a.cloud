@@ -2,7 +2,7 @@ use acloud_core::capabilities::{CapabilityError, CapabilityResult, PluginBlob};
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::engine::{Endpoint, SERVE_INTERFACE};
+use super::engine::{CALL_TIMEOUT, Endpoint, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::wire::{field, header, header_value, record};
@@ -117,6 +117,7 @@ impl Flight {
             missing: "answers no paths",
             exported: lease.serving.serve_plugins.contains(plugin),
             value_bytes: Some(SERVE_VALUE_BYTES),
+            timeout: CALL_TIMEOUT,
         };
         let files = match &request.body {
             Content::Blob(blob) => vec![blob.id.clone()],

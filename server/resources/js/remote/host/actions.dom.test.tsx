@@ -74,6 +74,18 @@ describe('actions of a plugin page', () => {
     expect(history()).toContain('Notes: Deleted')
   })
 
+  test('a message with a button goes with what it stands for, one without stays to be read', async () => {
+    const shown = () => toast.getToasts().map((entry) => ('title' in entry ? entry.title : ''))
+    await draw([[2, 'Toast', { message: 'Tide removed', action: 'Undo' }, ['action'], []]])
+    expect(shown()).toContain('Notes: Tide removed')
+    cleanup()
+    expect(shown()).not.toContain('Notes: Tide removed')
+
+    await draw([[2, 'Toast', { message: 'Tide saved' }, [], []]])
+    cleanup()
+    expect(shown()).toContain('Notes: Tide saved')
+  })
+
   test('a switch takes effect at once', async () => {
     const view = await draw([[2, 'Switch', { label: 'Show archived', checked: false }, ['change'], []]])
     await click(view.container.querySelector('[role="switch"]'))

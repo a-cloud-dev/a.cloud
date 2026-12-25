@@ -4,21 +4,22 @@ import { createServer, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { signIn } from './helpers'
 
-test.use({ actionTimeout: 30_000 })
-test.skip(process.env.E2E_REAL !== '1', 'needs the real server and the plugin engine')
+test.use({ actionTimeout: 30_000, world: 'plugin-engine' })
 
-const PLUGINS = ['chain-front', 'chain-middle', 'chain-tail'] as const
+const PROVIDERS_FIRST = ['chain-tail', 'chain-middle', 'chain-front'] as const
 const REGISTRY = `Engine fixtures ${Date.now().toString(36)}`
 const shots = process.env.E2E_SHOTS
+const LEFT_OUT = 'Not included'
 const MENU_WRAPPER = '<span data-slot="menu-trigger"'
 
 let directory = ''
 let base = ''
 let server: Server
-let index = 'index.json'
+let index = 'unheard.json'
 
 test.beforeAll(async () => {
   test.setTimeout(600_000)
@@ -78,17 +79,18 @@ async function press(page: Page, target: Locator): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
-async function chooseByKeyboard(page: Page, plugin: string): Promise<void> {
+async function chooseByKeyboard(page: Page, plugin: string, version: string): Promise<void> {
   const label = `Version of ${plugin} in the next generation`
   await press(page, page.getByRole('button', { name: label }))
   const menu = page.getByRole('menu', { name: label })
-  await expect(menu).toBeVisible()
-  await expect(menu.locator(':focus')).toContainText('Not included')
-  await page.keyboard.press('ArrowDown')
-  await expect(menu.locator(':focus')).toContainText('1.0.0')
+  await expect(menu.locator(':focus')).toBeVisible()
+  await page.keyboard.press('Home')
+  await expect(menu.locator(':focus')).toContainText(LEFT_OUT)
+  if (version !== LEFT_OUT) await page.keyboard.type(version)
+  await expect(menu.locator(':focus')).toContainText(version)
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
-  await expect(page.getByRole('button', { name: label })).toContainText('1.0.0')
+  await expect(page.getByRole('button', { name: label })).toContainText(version)
 }
 
 async function expectNoViolations(page: Page): Promise<void> {
@@ -98,25 +100,23 @@ async function expectNoViolations(page: Page): Promise<void> {
   expect(found).toEqual([])
 }
 
-async function expectState(page: Page, plugin: string, ...states: string[]): Promise<void> {
-  for (const name of [/^Installed/, /^Catalog/]) {
-    await tab(page, name)
-    for (const state of states) await expect(card(page, plugin).getByText(state, { exact: true })).toBeVisible()
-  }
+async function installFromStore(page: Page, plugin: string, action: 'Install' | 'Update', version: string): Promise<void> {
+  await page.goto(`/store/apps/${plugin}`)
+  await page.getByRole('link', { name: `${action}: ${plugin}` }).click()
+  await page.getByRole('dialog', { name: `${action} ${plugin}?` }).getByRole('button', { name: action, exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('link', { name: `${action}: ${plugin}` })).toHaveCount(0)
+  await expect(page.locator('dt:text-is("Version") + dd')).toHaveText(version)
 }
 
-async function choose(page: Page, plugin: string, version: string): Promise<void> {
-  const label = `Version of ${plugin} in the next generation`
-  await page.getByRole('button', { name: label }).click()
-  await page.getByRole('menu', { name: label }).getByText(new RegExp(`^${version.replaceAll('.', '\\.')} `)).click()
+async function syncFromIndex(page: Page, name: string): Promise<void> {
+  index = name
+  await page.goto('/admin/store')
+  await syncRegistry(page)
 }
 
-async function approveAll(page: Page): Promise<void> {
-  const open = card(page, 'Review before activating').getByRole('button', { name: /^Approve:/ })
-  for (let left = await open.count(); left > 0; left -= 1) {
-    await open.first().click()
-    await expect(open).toHaveCount(left - 1)
-  }
+async function openEngine(page: Page): Promise<void> {
+  await page.goto('/admin/store?tab=engine')
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -144,7 +144,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
     await page.getByRole('button', { name: 'Add registry' }).click()
     await expect(page.getByText(`Gone ${REGISTRY} was added, but its catalog could not be loaded. Sync to try again.`)).toBeVisible()
-    await expect(page.getByText('registry returned HTTP 404', { exact: false })).toBeVisible()
+    await expect(page.getByText('the registry answered with HTTP 404', { exact: false })).toBeVisible()
     await page.getByLabel('Registry name').fill(REGISTRY)
     await page.getByLabel('Index URL').fill(`${base}/index.json`)
     await page.getByLabel('Ed25519 public key (hex)').fill(readFileSync(join(directory, 'public.key'), 'utf8'))
@@ -157,71 +157,26 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await expect(trust).toBeChecked()
   })
 
-  await test.step('install from the catalog and switch on', async () => {
-    await tab(page, /^Catalog/)
-    for (const plugin of PLUGINS) {
-      await card(page, plugin).getByRole('button', { name: 'Install' }).click()
-      await expect(card(page, plugin).getByRole('button', { name: 'Install' })).toHaveCount(0)
-    }
-    await expectState(page, 'chain-tail', 'No version is active', 'Version 1.0.0 is ready to activate')
-    await tab(page, /^Installed/)
-    await expect(card(page, 'chain-tail').getByText('v1.0.0')).toHaveCount(0)
-    await tab(page, /^Plugin engine/)
-    for (const plugin of PLUGINS) {
-      const power = page.getByRole('switch', { name: `Switch ${plugin} on` })
-      await power.click()
-      await expect(power).toBeChecked()
-    }
+  await test.step('the store refuses an app that asks for something unheard of', async () => {
+    await page.goto('/store/apps/chain-tail?install=true')
+    const dialog = page.getByRole('dialog', { name: 'Install chain-tail?' })
+    await expect(dialog.getByText('This app cannot be installed: this server does not offer the permission vendor:unheard')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Install', exact: true })).toBeDisabled()
   })
 
-  await test.step('review, approve and activate with the keyboard only', async () => {
-    for (const plugin of PLUGINS) await chooseByKeyboard(page, plugin)
-    await press(page, page.getByRole('button', { name: 'Review changes' }))
-    const review = card(page, 'Review before activating')
-    await expect(review.getByText('This selection cannot be activated')).toBeVisible()
-    await expect(review.getByText('vendor:unheard', { exact: true })).toBeVisible()
-    await expect(review.getByText('Not supported', { exact: true })).toBeVisible()
-    await expect(review.getByRole('button', { name: /^Allow: .*vendor:unheard/ })).toHaveCount(0)
-    const activate = review.getByRole('button', { name: 'Activate', exact: true })
-    await expect(activate).toBeDisabled()
-    await press(page, review.getByRole('button', { name: 'Allow: chain-tail, acloud:platform/config' }))
-    await expect(review.getByText('Allowed', { exact: true })).toBeVisible()
-    const open = review.getByRole('button', { name: /^Approve:/ })
-    for (let left = await open.count(); left > 0; left -= 1) {
-      await press(page, open.first())
-      await expect(open).toHaveCount(left - 1)
-    }
-    await expect(activate).toBeEnabled()
-    await review.scrollIntoViewIfNeeded()
-    await shoot(page, 'review-light')
-    await press(page, activate)
-    await expectActive(page, 1)
+  await test.step('install from the store', async () => {
+    await syncFromIndex(page, 'index.json')
+    for (const plugin of PROVIDERS_FIRST) await installFromStore(page, plugin, 'Install', '1.0.0')
+    await openEngine(page)
+    await expectActive(page, 3)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail:lamp' })
-    await expectState(page, 'chain-tail', 'Version 1.0.0 is active')
-    await tab(page, /^Plugin engine/)
   })
 
-  await test.step('update one component and switch to it', async () => {
-    index = 'upgrade.json'
-    await tab(page, /^Registries/)
-    await syncRegistry(page)
-    await tab(page, /^Catalog/)
-    await card(page, 'chain-tail').getByRole('button', { name: 'Update' }).click()
-    await expect(card(page, 'chain-tail').getByRole('button', { name: 'Update' })).toHaveCount(0)
-    await expectState(page, 'chain-tail', 'Version 1.0.0 is active', 'Version 1.0.1 is ready to activate')
-    await shoot(page, 'staged-catalog-light')
-    await tab(page, /^Installed/)
-    await card(page, 'chain-tail').scrollIntoViewIfNeeded()
-    await shoot(page, 'staged-installed-light')
-    await page.emulateMedia({ colorScheme: 'dark' })
-    await shoot(page, 'staged-installed-dark')
-    await page.emulateMedia({ colorScheme: 'light' })
-    await card(page, 'chain-tail').getByRole('link', { name: 'Review and activate' }).click()
-    await expect(page.getByRole('tab', { name: 'Plugin engine' })).toHaveAttribute('aria-selected', 'true')
-    await expect(card(page, 'Review before activating').getByText('New version: chain-tail')).toBeVisible()
-    await approveAll(page)
-    await card(page, 'Review before activating').getByRole('button', { name: 'Activate', exact: true }).click()
-    await expectActive(page, 2)
+  await test.step('update one component from the store', async () => {
+    await syncFromIndex(page, 'upgrade.json')
+    await installFromStore(page, 'chain-tail', 'Update', '1.0.1')
+    await openEngine(page)
+    await expectActive(page, 4)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail2:lamp' })
   })
 
@@ -232,7 +187,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await expectNoViolations(page)
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.reload()
-    await expectActive(page, 2)
+    await expectActive(page, 4)
     await shoot(page, 'engine-dark')
     await expectNoViolations(page)
     await page.setViewportSize({ width: 375, height: 812 })
@@ -250,7 +205,7 @@ test('an administrator installs, approves, activates, revokes and rolls back com
     await page.emulateMedia({ colorScheme: 'light' })
   })
 
-  await test.step('revoke a connection', async () => {
+  await test.step('revoke the connections and a permission', async () => {
     const access = card(page, 'Current permissions and connections')
     const connections = access.getByRole('button', { name: /^Revoke: chain-middle → chain-tail/ })
     await expect(connections).toHaveCount(2)
@@ -262,20 +217,52 @@ test('an administrator installs, approves, activates, revokes and rolls back com
       await expect(connections).toHaveCount(left - 1)
     }
     expect((await answer(page)).status).toBe(403)
+    const permission = access.getByRole('button', { name: 'Revoke: chain-tail, acloud:platform/config' })
+    await permission.click()
+    await confirm(page, 'Revoke')
+    await expect(permission).toHaveCount(0)
   })
 
-  await test.step('a rollback needs the connection, then restores the earlier generation', async () => {
-    const history = card(page, 'Generations')
-    await history.getByRole('button', { name: 'Roll back to generation 1' }).click()
+  await test.step('a rollback without the connection is refused', async () => {
+    await card(page, 'Generations').getByRole('button', { name: 'Roll back to generation 3' }).click()
     await confirm(page, 'Roll back')
     await expect(page.getByText('The engine refused this. The earlier generation keeps running.')).toBeVisible()
-    await choose(page, 'chain-tail', '1.0.0')
-    await page.getByRole('button', { name: 'Review changes' }).click()
-    await approveAll(page)
-    await history.getByRole('button', { name: 'Roll back to generation 1' }).click()
-    await confirm(page, 'Roll back')
-    await expectActive(page, 3)
+    await expectActive(page, 4)
+  })
+
+  await test.step('review, approve and activate with the keyboard only', async () => {
+    await openEngine(page)
+    const review = card(page, 'Review before activating')
+    const activate = review.getByRole('button', { name: 'Activate', exact: true })
+    const refused = review.getByText('This selection cannot be activated')
+    await chooseByKeyboard(page, 'chain-tail', LEFT_OUT)
+    await press(page, page.getByRole('button', { name: 'Review changes' }))
+    await expect(refused).toBeVisible()
+    await expect(activate).toBeDisabled()
+    await chooseByKeyboard(page, 'chain-tail', '1.0.0')
+    await expect(activate).toBeDisabled()
+    await press(page, page.getByRole('button', { name: 'Review changes' }))
+    await expect(review.getByText('New version: chain-tail')).toBeVisible()
+    await expect(refused).toHaveCount(0)
+    const allow = review.getByRole('button', { name: 'Allow: chain-tail, acloud:platform/config' })
+    await press(page, allow)
+    await expect(allow).toHaveCount(0)
+    const open = review.getByRole('button', { name: /^Approve:/ })
+    await expect(open).toHaveCount(1)
+    await press(page, open)
+    await expect(open).toHaveCount(0)
+    await expect(activate).toBeEnabled()
+    await review.scrollIntoViewIfNeeded()
+    await shoot(page, 'review-light')
+    await press(page, activate)
+    await expectActive(page, 5)
     expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail:lamp' })
-    await expectState(page, 'chain-tail', 'Version 1.0.0 is active', 'Version 1.0.1 is ready to activate')
+  })
+
+  await test.step('with the connection the rollback restores the earlier generation', async () => {
+    await card(page, 'Generations').getByRole('button', { name: 'Roll back to generation 3' }).click()
+    await confirm(page, 'Roll back')
+    await expectActive(page, 6)
+    expect(await answer(page)).toEqual({ status: 200, body: 'front>middle>tail:lamp' })
   })
 })

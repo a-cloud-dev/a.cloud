@@ -49,7 +49,7 @@ Three other constructions were set aside. A custom setting that the host sets fo
 
 **Schema changes are part of the signed package.** Migrations are numbered files. The host applies them as a separate owner role of the plugin schema, in one transaction, before the activation switches the generation, and only creates or changes objects inside that schema. Migrations have to stay readable for the previous version, so that a rollback needs no reverse migration. A package that removes something does so one version later.
 
-**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. Backup and restore include plugin schemas and roles.
+**Removing a plugin keeps its data.** Deleting data is a separate, confirmed action. Backup and restore include plugin schemas and roles. Two limits hold in 0.7: a call that is still running on another server may write after its data was deleted, and if a server stops between removing an app and deleting its data, the app stays listed with "Delete data" until an administrator chooses it again.
 
 ## State
 
@@ -60,7 +60,7 @@ How to use it:
 - WIT: `crates/platform/wit`. All files declare `package acloud:platform@1.0.0`. A guest reads the directory as one package.
 - The embedder maps `Caller`: scope is the component scope, tenant is the tenant, `Identity::User` is the decimal user id. `GenerationId::numbered` carries the generation number.
 - A grant is the capability `acloud:platform/<name>` without version, declared in `capabilities.scopes` of the manifest. Staging refuses a platform import that is not listed there.
-- Settings are declared in the manifest as `config.instance.<name>.type` (`text`, `integer`, `boolean`) with an optional `default`. An administrator writes them with `PUT /admin/plugins/{id}/component-settings`. `secret` settings are refused.
+- Settings are declared in the manifest as `config.instance.<name>.type` (`text`, `integer`, `boolean`) with an optional `default`, `required`, `choices`, and `name`, `hint` and `example` per language. An administrator enters them on the page of the app, `PUT /admin/plugins/{id}/component-settings` writes them together. `secret` settings are refused and never listed.
 - Migrations are the files `migrations/<number>_<name>.sql` of the package, covered by its signature. The activation plan lists the ones that are waiting. The server applies them before it commits the generation.
 - A failed migration commits no generation and the previous one keeps serving. Each plugin migrates in its own transaction, so plugins migrated before the failing one keep their new schema. The same holds when the commit fails after the migrations.
 - A migration must leave the running version working, because both run side by side during an update. Allowed are new tables, new columns that may stay empty or have a default, indexes that are not unique, and changes of rows. Anything else on a table that already exists (drop, rename, change of type, new constraint) is refused with the number of the migration while the plugin is in use. Two ways out: release a version first that no longer uses the old part and declare `database.compatible_from` with its last migration, or switch the plugin off for the update. The check reads the statements; it cannot see that changed rows mean something else to the old version.

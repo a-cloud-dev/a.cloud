@@ -7,7 +7,7 @@ import { activeHref } from './activeHref'
 
 const ANY_ORIGIN = 'http://local'
 
-export function pluginTabs(plugin: PluginRef, path: string): NavTab[] {
+export function pluginTabs(plugin: PluginRef, path: string): (NavTab & { href: string })[] {
   const entries = plugin.nav.flatMap((entry) => {
     const href = pluginUrl(plugin.id, entry.path, ANY_ORIGIN)
     return href === null ? [] : [{ label: entry.label, icon: entry.icon, href }]

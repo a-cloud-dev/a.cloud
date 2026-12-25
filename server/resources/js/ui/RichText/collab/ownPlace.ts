@@ -2,7 +2,7 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from 'y-prosemirror'
 import * as Y from 'yjs'
 
-type Place = { anchor: Y.RelativePosition; head: Y.RelativePosition }
+export type Place = { anchor: Y.RelativePosition; head: Y.RelativePosition }
 
 const key = new PluginKey('richOwnPlace')
 
@@ -14,15 +14,20 @@ function behindWhatIsLeft(state: EditorState, at: number): Y.RelativePosition | 
   return found && Y.createRelativePositionFromTypeIndex(found.type, found.index, -1)
 }
 
-export function keepOwnPlace(): Plugin {
-  let place: Place | null = null
+export function placeIn(state: EditorState): Place | null {
+  const anchor = behindWhatIsLeft(state, state.selection.anchor)
+  const head = behindWhatIsLeft(state, state.selection.head)
+  return anchor && head ? { anchor, head } : null
+}
+
+export function keepOwnPlace(before: Place | null): Plugin {
+  let place = before
+  let isBack = before === null
   return new Plugin({
     key,
     view: () => ({
       update: ({ state }) => {
-        const anchor = behindWhatIsLeft(state, state.selection.anchor)
-        const head = behindWhatIsLeft(state, state.selection.head)
-        place = anchor && head ? { anchor, head } : null
+        if (isBack) place = placeIn(state)
       },
     }),
     appendTransaction: (transactions, _, state) => {
@@ -30,9 +35,12 @@ export function keepOwnPlace(): Plugin {
       const sync = ySyncPluginKey.getState(state)
       if (!sync?.binding || !(state.selection instanceof TextSelection)) return null
       const [anchor, head] = [place.anchor, place.head].map((at) => relativePositionToAbsolutePosition(sync.doc, sync.type, at, sync.binding.mapping))
+      const isReturning = !isBack
+      isBack = true
       if (typeof anchor !== 'number' || typeof head !== 'number') return null
       if (anchor === state.selection.anchor && head === state.selection.head) return null
-      return state.tr.setSelection(TextSelection.between(state.doc.resolve(anchor), state.doc.resolve(head)))
+      const tr = state.tr.setSelection(TextSelection.between(state.doc.resolve(anchor), state.doc.resolve(head)))
+      return isReturning ? tr.scrollIntoView() : tr
     },
   })
 }

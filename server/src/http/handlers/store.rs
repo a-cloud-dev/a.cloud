@@ -55,7 +55,7 @@ pub(crate) async fn index(
     if section == StoreSection::Installed {
         view.removed = removed_apps(&cloud).await?;
     }
-    let installations = installing::shown(&runtime, person.user.id);
+    let installations = installing::shown(&runtime, person.user.id, &found);
     Ok(inertia::render(
         "store/Store",
         props! { view, installations },
@@ -98,7 +98,7 @@ pub(crate) async fn show(
         .ok_or_else(|| Failure::from(laravel::abort(404)))?;
     let language = &found.language;
     let card = views::card(app, language);
-    let installations = installing::shown(&runtime, person.user.id);
+    let installations = installing::shown(&runtime, person.user.id, &found);
     let is_wanted = query.install.is_some() && !runtime.installations().is_preparing(&id);
     let wants_offer = is_wanted && card.state != StoreAppState::Installed;
     let offer = if wants_offer {

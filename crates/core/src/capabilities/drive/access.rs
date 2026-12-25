@@ -1,6 +1,6 @@
 use super::super::{Capabilities, CapabilityError, CapabilityResult, Invocation, Principal};
 use super::covering::{Asked, covers, needed_to_write};
-use super::refused;
+use super::{node_of, refused};
 use crate::files::{Entry, Permissions};
 
 pub(super) struct Access {
@@ -32,6 +32,17 @@ impl Capabilities {
             Err(crate::Error::NotFound | crate::Error::Forbidden) => Ok(None),
             Err(error) => Err(refused(error)),
         }
+    }
+
+    pub(in crate::capabilities) async fn opening(
+        &self,
+        invocation: &Invocation,
+        file: &str,
+        people: &[i64],
+    ) -> CapabilityResult<Vec<i64>> {
+        let node = node_of(file)?;
+        self.file_access(invocation, node).await?;
+        self.files()?.readers(node, people).await.map_err(refused)
     }
 
     pub(super) async fn file_access(

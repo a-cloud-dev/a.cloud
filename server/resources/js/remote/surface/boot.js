@@ -1,6 +1,12 @@
 ;(() => {
   const { entry, assets } = document.currentScript.dataset
   const LATE_FOCUS_MS = 1000
+  const TOLD_AGAIN_MS = 1000
+  const WRITTEN = ['beforeinput', 'input', 'compositionstart', 'compositionupdate', 'paste', 'cut']
+  const WRITING_KEYS = new Set(['Enter', 'Backspace', 'Delete', 'Process', 'Dead', 'Unidentified'])
+  const PRESSED = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'].map((type) => `input[type="${type}"]`)
+  const CONTROL = ['a[href]', 'button', 'select', 'summary', ...PRESSED].join()
+  const FIELD = 'input, textarea, [contenteditable]'
   const apply = Reflect.apply
   const getter = (type, name) => (type ? Object.getOwnPropertyDescriptor(type.prototype, name)?.get : undefined)
   const dataOf = getter(MessageEvent, 'data')
@@ -13,8 +19,37 @@
     run(event.ports[0], event.data)
   })
 
+  const tellWriting = (tellShell) => {
+    let place = null
+    let toldAt = 0
+    const innermost = (event) => event.composedPath()[0]
+    const is = (target, selector) => target instanceof Element && target.matches(selector)
+    const wrote = (event) => {
+      const target = innermost(event)
+      if (is(target, CONTROL)) return
+      place = target
+      if (toldAt !== 0 && performance.now() - toldAt < TOLD_AGAIN_MS) return
+      toldAt = performance.now()
+      tellShell({ t: 'writing' })
+    }
+    const pressed = (event) => {
+      const isShortcut = (event.ctrlKey || event.metaKey) && !event.getModifierState('AltGraph')
+      if (!isShortcut && (event.key.length === 1 || WRITING_KEYS.has(event.key))) wrote(event)
+    }
+    const left = (event) => {
+      if (toldAt === 0 || innermost(event) !== place || document.activeElement === event.target || is(event.relatedTarget, FIELD) && !is(event.relatedTarget, CONTROL)) return
+      toldAt = 0
+      tellShell({ t: 'left' })
+    }
+    WRITTEN.forEach((name) => addEventListener(name, wrote, true))
+    addEventListener('keydown', pressed, true)
+    addEventListener('focusout', left, true)
+  }
+
   const run = async (port, init) => {
     const tellShell = port.postMessage.bind(port)
+    tellShell({ t: 'started' })
+    tellWriting(tellShell)
     const root = document.documentElement
     const heard = { data: new Set(), theme: new Set(), message: new Set(), files: new Set(), focus: new Set() }
     let unheardFocus = false

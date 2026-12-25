@@ -12,3 +12,9 @@ export function every(run: () => void, ms: number): () => void {
   const id = setInterval(run, ms)
   return () => clearInterval(id)
 }
+
+export function whenIdle(run: () => void, atLatestMs: number): () => void {
+  if (typeof requestIdleCallback === 'undefined') return later(run, atLatestMs)
+  const id = requestIdleCallback(run, { timeout: atLatestMs })
+  return () => cancelIdleCallback(id)
+}

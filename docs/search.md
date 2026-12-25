@@ -111,6 +111,7 @@ Decisions with evidence:
 - **Fusion in Rust, not in SQL**: fusing in one SQL ran the lanes sequentially (hybrid p50 77 ms); as parallel queries the cost is that of the slowest lane (kNN with limit 50: 58 ms, words: 19 ms) [V]. The framework's RRF (`semantic.rs`) is the same formula.
 - **Meaning lane cutoff**: the nearest neighbours of a query are returned only when their cosine distance is below 0.85 (similarity above 0.15). Without it the lane always filled its quota with whatever was closest, so a search for "cat food" also listed an empty "Home" page. 0.15 removes unrelated text and keeps weak paraphrases; it is to be checked against the chosen production model before it is raised.
 - **Instant mode** (while typing) runs lane T only plus a cached "recent items" list, never W or V: no embedding, no ranking of bodies. Target p95 below 40 ms end to end on the server.
+- **Time limits**: every lane ends after 200 ms in instant mode and 400 ms in full mode. What was cut off is named in `late`, and the page offers "Search longer", which asks once more with `longer=true` and 5 s per lane. The assistant and `/mcp` always ask that way, because they cannot press the button.
 - **Reranker** (optional): a multilingual cross-encoder (for example `bge-reranker-v2-m3`, MIT, 568M parameters [A, model card not read]) on the top 30 costs hundreds of milliseconds on CPU [A]; off by default, on in the full results page only when the admin enables it. Not measured.
 
 ## 6. Measurements
@@ -260,7 +261,7 @@ Vector storage: `halfvec(384)` (recall 0.998 against float32 on the subset), cos
 
 Operators: `von:`, `an:`, `typ:`, `in:`, `vor:`, `nach:`, `am:`, date words in German and English, `"phrase"`, `-word`. Operators only narrow the result.
 
-The vector tests in `crates/core/tests/search/vectors.rs` return early when pgvector 0.8 is missing.
+The vector tests in `crates/core/tests/search/vectors.rs` need pgvector 0.8. Without it they say NOT RUN, and in CI they fail.
 
 Not built: answering questions from the hits.
 

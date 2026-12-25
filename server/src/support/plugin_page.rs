@@ -96,6 +96,11 @@ impl PluginRef {
     }
 }
 
+pub fn edition(page: &ComponentPageRef) -> String {
+    let assets = page.assets_digest.as_deref().unwrap_or_default();
+    format!("{}.{assets}", page.bundle_digest)
+}
+
 pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
     let chosen = cookies
         .into_iter()

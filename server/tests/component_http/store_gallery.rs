@@ -1,5 +1,5 @@
 use std::io::Cursor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use acloud_plugins::sdk::build_signed_registry_index;
 use acloud_plugins::sign_bytes;
@@ -59,9 +59,12 @@ fn pictured(id: &'static str, pictures: usize) -> Release {
 #[test]
 #[ignore = "writes the registry that resources/e2e/store-gallery.spec.ts serves"]
 fn writes_the_registry_of_the_gallery_browser_test() {
+    write_registry(&[pictured("desk-lamps", 4), pictured("one-picture", 1)]);
+}
+
+pub(super) fn write_registry(releases: &[Release]) {
     let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
-    let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
-    let releases = [pictured("desk-lamps", 4), pictured("one-picture", 1)];
+    let directory = PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
     let packages: Vec<_> = releases
         .iter()
         .map(|found| {
@@ -71,10 +74,13 @@ fn writes_the_registry_of_the_gallery_browser_test() {
             path
         })
         .collect();
+    write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &packages);
+}
+
+pub(super) fn write_index(directory: &Path, base: &str, packages: &[PathBuf]) {
     let signer = SigningKey::from_bytes(&[42; 32]);
-    let base = variable("ACLOUD_E2E_REGISTRY_URL");
     let (_, index, _) =
-        build_signed_registry_index("Fixtures", &base, &packages, &signer).expect("signed index");
+        build_signed_registry_index("Fixtures", base, packages, &signer).expect("signed index");
     let signature = sign_bytes(index.as_bytes(), &signer);
     for (name, content) in [
         ("index.json.sig", signature),

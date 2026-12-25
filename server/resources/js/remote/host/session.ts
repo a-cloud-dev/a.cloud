@@ -4,11 +4,10 @@ import type { Errors, GuestMessage, HostMessage, Json } from '@a-cloud/ui/protoc
 import { callPlugin } from '@/http/pluginCall'
 import { readRemembered, writeRemembered } from '@/http/pluginState'
 import type { Realm } from '../realm/realm.ts'
-import { CALLS_PER_WINDOW, REMEMBERED_KEYS, VISIT_WINDOW_MS } from '../limits.ts'
+import { CALLS_PER_WINDOW, REMEMBERED_KEYS } from '../limits.ts'
 import { pluginUrl } from './path.ts'
 import { createUploads } from './uploads.ts'
 import { createVisits, type Visit } from './visits.ts'
-import { asOwnVisit } from '@/ui/hooks/ownVisits'
 import { later } from '@/ui/timers'
 import { createMoves } from './moves.ts'
 import { createEditors } from './editors.ts'
@@ -16,7 +15,11 @@ import { createSurfaceRoutes } from './surfaceRoutes.ts'
 import { applyCommit, emptyTree, keptTree, type Tree } from '@a-cloud/ui/check'
 import { UI_LEVEL } from '@a-cloud/ui/contract'
 import { inSandbox, type Load } from './load.ts'
-import { unsavedIn } from './kept.ts'
+import { within } from './rate.ts'
+import { staysOpen } from './renewal.ts'
+import { createRunning } from './running.ts'
+import { headers, navigate } from './navigate.ts'
+import { createSettling } from './settling.ts'
 import { standingTree } from './standing.ts'
 import { fileAddress, targets } from './pageFiles.ts'
 
@@ -40,12 +43,12 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   let calls: number[] = []
   let remembered: Record<string, Json> = {}
   let isAway = false
-  let running = 0
+  const running = createRunning()
   let narrow = false
   const moves = createMoves({
     emit: (node, name, detail) => emit(node, name, detail),
     answered: () => state.ack,
-    running: () => running,
+    running: running.count,
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -60,11 +63,24 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     return sequence
   }
 
-  const answeredBy = (errors: Errors) => {
-    running -= 1
+  const answeredBy = (over: () => boolean, errors: Errors) => {
+    if (!over()) return
     moves.failed(errors)
+    settling.start()
     set({})
   }
+
+  const settling = createSettling({
+    isIdle: () => running.isNone() && !visits.isWaiting(),
+    ask: () => {
+      sequence += 1
+      post({ t: 'event', i: instance, node: 0, name: 'settled', detail: null, seq: sequence })
+      return sequence
+    },
+    answered: () => state.ack,
+    later,
+  })
+
   const surfaces = createSurfaceRoutes()
   const editors = createEditors()
 
@@ -80,12 +96,13 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
   const stop = () => {
     realm?.destroy()
     realm = null
-    running = 0
+    running.drop()
+    settling.drop()
     moves.drop()
     ready = false
     booting = false
     visits.drop()
-    state = { ...state, visiting: false }
+    state = { ...state, visiting: false, ack: sequence }
   }
 
   const fail = (reason: string) => {
@@ -96,33 +113,6 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
   const own = (path: string) => pluginUrl(plugin.id, path, location.origin)
 
-  const headers = (files: string[] | undefined): Record<string, string> => (files?.length ? { 'X-Plugin-Files': files.join(',') } : {})
-
-  const navigate = (url: string, { method, data, only, files, background }: Extract<GuestMessage, { t: 'visit' }>): Promise<Errors> =>
-    new Promise((resolve) => {
-      let errors: Errors = {}
-      asOwnVisit(() => router.visit(url, {
-        method,
-        data,
-        headers: headers(files),
-        only: only ? [...only.map((name) => `data.${name}`), 'errors'] : [],
-        async: background ?? false,
-        showProgress: !background,
-        preserveState: true,
-        preserveScroll: true,
-        onError: (failures) => {
-          errors = failures
-        },
-        onFinish: () => resolve(errors),
-      }))
-    })
-
-  const within = (times: number[], limit: number): number[] | null => {
-    const now = performance.now()
-    const recent = [...times.filter((at) => now - at < VISIT_WINDOW_MS), now]
-    return recent.length > limit ? null : recent
-  }
-
   const target = (path: string): string | null => {
     const url = own(path)
     if (url === null) fail(`visit outside of the plugin: ${path}`)
@@ -131,14 +121,17 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
 
   const visits = createVisits({
     start: (message) => {
-      running += 1
+      const over = running.begin()
       return navigate(target(message.path) ?? location.href, message).then((errors) => {
-        answeredBy(errors)
+        answeredBy(over, errors)
         return errors
       })
     },
     answer: (message, errors) => post({ t: 'visited', i: message.i, id: message.id, errors }),
-    visiting: (is) => set({ visiting: is }),
+    visiting: (is) => {
+      if (!is) settling.start()
+      set({ visiting: is })
+    },
     fail: (reason) => fail(reason),
     now: () => performance.now(),
     later,
@@ -156,10 +149,10 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     if (!recent) return fail('too many calls')
     calls = recent
     const only: Record<string, string> = message.only ? { 'X-Plugin-Only': message.only.join(',') } : {}
-    running += 1
+    const over = running.begin()
     void editors.wordsFirst(plugin.id, message.method).then(() => callPlugin({ method: message.method, url, data: message.data, headers: { ...headers(message.files), ...only } })).then(({ value, errors }) => {
       post({ t: 'visited', i: message.i, id: message.id, errors, value })
-      answeredBy(errors)
+      answeredBy(over, errors)
     })
   }
 
@@ -187,7 +180,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       mountRealm()
     } else if (message.t === 'commit' && message.i === instance) {
       try {
-        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: message.ack, standing: false })
+        set({ tree: applyCommit(state.tree, message, (path) => own(path) !== null), ack: Math.max(state.ack, message.ack), standing: false })
       } catch (cause) {
         fail(cause instanceof Error ? cause.message : String(cause))
       }
@@ -241,6 +234,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
     },
     sequence: () => sequence,
     typing: () => typed > state.ack,
+    isBusy: settling.isBusy,
     narrowed: (next: boolean) => {
       if (next === narrow) return
       narrow = next
@@ -250,6 +244,7 @@ export function createSession(plugin: PluginRef, load: Load = inSandbox) {
       shown = next
       instance += 1
       moves.drop()
+      settling.drop()
       const tree = standingTree(state.tree)
       surfaces.clear((node) => tree.nodes.has(node))
       editors.turn((node) => tree.nodes.has(node))
@@ -292,7 +287,7 @@ const sessions = new Map<string, Session>()
 
 export function sessionFor(plugin: PluginRef, load?: Load): Session {
   const existing = sessions.get(plugin.id)
-  if (existing && ((existing.plugin.digest === plugin.digest && existing.plugin.assets === plugin.assets) || unsavedIn(existing.state().tree))) return existing
+  if (existing && staysOpen(existing, plugin)) return existing
   existing?.destroy()
   const created = createSession(plugin, load)
   sessions.set(plugin.id, created)

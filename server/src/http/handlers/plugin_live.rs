@@ -39,8 +39,7 @@ pub struct Ops {
 pub struct Presence {
     #[validate(required)]
     member: String,
-    #[validate(required)]
-    state: String,
+    state: Option<String>,
 }
 
 #[laravel::input]
@@ -235,11 +234,16 @@ pub(crate) async fn presence(
     place
         .member((&cloud, &runtime), &input.member, Needs::Read)
         .await?;
-    cloud
-        .live_rooms
-        .presence(&place.room, &input.member, &input.state)
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+    let rooms = &cloud.live_rooms;
+    let is_seated = match &input.state {
+        Some(state) => rooms.presence(&place.room, &input.member, state).await?,
+        None => rooms.seen(&input.member).await?,
+    };
+    if is_seated {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(status(410))
+    }
 }
 
 pub(crate) async fn signal(

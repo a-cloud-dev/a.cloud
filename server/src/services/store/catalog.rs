@@ -7,6 +7,7 @@ use acloud_core::plugins::{
 use acloud_plugins::listing::Listing;
 use acloud_plugins::{PluginManifest, RegistryIndex, RegistryPackageEntry};
 use axum::http::HeaderMap;
+use serde_json::Value;
 
 use super::language;
 use super::sync::owner;
@@ -28,6 +29,7 @@ pub(crate) struct App {
     pub(crate) installed: Option<InstalledPlugin>,
     pub(crate) offered: Option<Offered>,
     pub(crate) has_page: bool,
+    pub(crate) settings: BTreeMap<String, Value>,
 }
 
 impl App {
@@ -57,12 +59,13 @@ pub(crate) async fn load_for(
 }
 
 pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
-    let (records, mut registries, settings, kept, pages) = tokio::try_join!(
+    let (records, mut registries, instance, kept, pages, mut entered) = tokio::try_join!(
         cloud.plugins.list_plugins(),
         cloud.plugins.list_registries(),
         cloud.instance.read(),
         cloud.plugins.list_artwork(INSTALLED_ARTWORK),
         cloud.plugins.live_component_pages(DEFAULT_COMPONENT_SCOPE),
+        cloud.plugins.component_settings(DEFAULT_COMPONENT_SCOPE),
     )?;
     registries.sort_by(|a, b| a.id.cmp(&b.id));
     let unreachable = registries
@@ -91,11 +94,14 @@ pub(crate) async fn load(cloud: &Cloud) -> Result<Catalog, acloud_core::Error> {
             app.has_page = true;
         }
     }
+    for app in apps.values_mut() {
+        app.settings = entered.remove(&app.id).unwrap_or_default();
+    }
     Ok(Catalog {
         apps: apps.into_values().collect(),
         highlighted,
         unreachable,
-        language: settings.language,
+        language: instance.language,
     })
 }
 
@@ -129,6 +135,7 @@ fn installed_app(record: InstalledPlugin, kept: &[PluginArtwork]) -> App {
         installed: Some(record),
         offered: None,
         has_page: false,
+        settings: BTreeMap::new(),
     }
 }
 
@@ -150,6 +157,7 @@ fn offer_entry(
         installed: None,
         offered: None,
         has_page: false,
+        settings: BTreeMap::new(),
     });
     let source = app
         .installed

@@ -292,6 +292,22 @@ pub(crate) async fn config(
     }))))
 }
 
+pub(crate) async fn peers(
+    capabilities: &Capabilities,
+    invocation: &Invocation,
+    function: &str,
+    args: &[Val],
+) -> Result<Option<Val>, Fault> {
+    let ("is-installed", [plugin]) = (function, args) else {
+        return Err(malformed());
+    };
+    let found = capabilities
+        .is_peer_installed(invocation, text(plugin)?)
+        .await
+        .map_err(fault)?;
+    Ok(Some(Val::Bool(found)))
+}
+
 fn level(value: &Val) -> Result<Level, Fault> {
     match value {
         Val::Enum(name) => match name.as_str() {

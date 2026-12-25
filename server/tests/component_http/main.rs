@@ -4,8 +4,12 @@
 mod fixtures;
 
 mod admin;
+mod agenda;
+mod badge_news;
+mod badges;
 #[cfg(test)]
 mod broken_upload;
+mod caller;
 mod chain;
 mod clock;
 mod export;
@@ -18,6 +22,7 @@ mod live_guards;
 mod live_leaving;
 mod live_news;
 mod live_page;
+mod live_shell;
 mod load;
 mod pages;
 mod part_client;
@@ -51,9 +56,11 @@ mod store_refusals;
 mod store_remove;
 mod store_security;
 mod store_servers;
+mod store_settings;
 mod store_signing;
 mod store_slow;
 mod store_switched_off;
+mod store_unfit;
 mod store_world;
 mod surface;
 mod tools;

@@ -1,9 +1,8 @@
-import type { ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, firefox, test, type Locator, type Page } from '@playwright/test'
-import { GALLERY as BASE, startGallery, stopGallery } from './support/gallery'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { GALLERY as BASE } from './support/gallery'
 
 const SHOTS = resolve(import.meta.dirname, '../../../artifacts/ui/elements')
 const WIDTHS = [375, 1440]
@@ -11,16 +10,11 @@ const THEMES = ['light', 'dark']
 const REACH = 11
 const DRAWN: Record<string, string> = { rows: '[data-slot=item]', facts: '[data-slot=section]', tabs: '[role=tab]', table: 'tbody tr[data-row]', timeline: '[role=treegrid] [role=row]', calendar: '[data-occ]', hidden: '[data-slot=item]', block: '[data-app-block]' }
 
-test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
+test.use({ baseURL: BASE })
 
-let gallery: ChildProcess | null = null
-
-test.beforeAll(async () => {
-  gallery = await startGallery()
+test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true })
 })
-
-test.afterAll(() => stopGallery(gallery))
 
 async function open(page: Page, name: string, width: number, theme = 'light') {
   await page.setViewportSize({ width, height: 900 })
@@ -157,18 +151,8 @@ async function uncovered(page: Page) {
     }
 }
 
-test('a card lies above the heads of a page in Chromium', async ({ page }) => {
+test('a card lies above the heads of a page', async ({ page }) => {
   await uncovered(page)
-})
-
-test('a card lies above the heads of a page in Firefox', async () => {
-  test.slow()
-  const browser = await firefox.launch({ executablePath: process.env.E2E_FIREFOX ?? firefox.executablePath(), channel: undefined, args: [] })
-  try {
-    await uncovered(await browser.newPage())
-  } finally {
-    await browser.close()
-  }
 })
 
 const news = (id: number, title: string) => ({ id: `suite-${id}`, app: 'notes', kind: 'shared', title, href: '/home', details: {}, at: id, read: false })

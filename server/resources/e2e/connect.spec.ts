@@ -1,5 +1,7 @@
-import { expect, test } from '@playwright/test'
+import { SIGNED_OUT, expect, test } from './fixtures'
 import { signIn } from './helpers'
+
+test.use({ storageState: SIGNED_OUT })
 
 test('connecting an app in the browser hands the client its app password', async ({ page, request }) => {
   await signIn(page)

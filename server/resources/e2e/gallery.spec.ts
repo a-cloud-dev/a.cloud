@@ -1,24 +1,18 @@
-import type { ChildProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { GALLERY as BASE, startGallery, stopGallery } from './support/gallery'
+import { GALLERY as BASE } from './support/gallery'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const SHOTS = resolve(ROOT, '../artifacts/ui/gallery')
 
-test.use({ storageState: { cookies: [], origins: [] }, baseURL: BASE })
+test.use({ baseURL: BASE })
 test.describe.configure({ mode: 'serial' })
 
-let gallery: ChildProcess | null = null
-
-test.beforeAll(async () => {
-  gallery = await startGallery()
+test.beforeAll(() => {
   mkdirSync(SHOTS, { recursive: true })
 })
-
-test.afterAll(() => stopGallery(gallery))
 
 async function unreadable(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze()

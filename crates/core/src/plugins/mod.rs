@@ -13,12 +13,13 @@ pub use components::{
     ComponentFailure, ComponentGrant, ComponentGrantRecord, ComponentHop, ComponentImport,
     ComponentInstall, ComponentPage, ComponentPageRef, ComponentPlan, ComponentRefusal,
     ComponentRefusals, ComponentStaging, ComponentSubscription, Cutover, DEFAULT_COMPONENT_SCOPE,
-    Generation, Graph, InstalledComponent, KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LeftData,
-    LiveAsset, LivePage, MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES,
-    MAX_COMPONENT_NODES, OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim,
-    RequestedCapability, ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, ServedPath,
-    ServedTable, StoredAsset, capability_sentence, component_interface_offers, is_known_capability,
-    is_port_capability, platform_event_sentence, port_capability, resolve_components,
+    EARLIER_EDITION_SECONDS, EARLIER_EDITIONS, Generation, Graph, InstalledComponent,
+    KEPT_EARLIER_GENERATIONS, KNOWN_CAPABILITIES, LeftData, LiveAsset, LivePage,
+    MAX_COMPONENT_DEPTH, MAX_COMPONENT_EDGES, MAX_COMPONENT_INTERFACES, MAX_COMPONENT_NODES,
+    OfferingApp, OpenPort, OutgoingRight, PermanentPart, PrincipalClaim, RequestedCapability,
+    ResolveError, Rollback, SERVICE_IDENTITY_CAPABILITY, ServedPath, ServedTable, StoredAsset,
+    capability_sentence, component_interface_offers, is_known_capability, is_port_capability,
+    platform_event_sentence, port_capability, resolve_components,
 };
 pub use model::{InstalledPlugin, PluginArtwork, PluginRegistry, is_registry_key};
 pub use rights::{

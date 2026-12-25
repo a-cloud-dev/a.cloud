@@ -32,7 +32,7 @@ export function RemoteListItem({ session, id, node, files, below }: Props) {
       title={node.props.struck ? <Text struck>{marked(node.props.title)}</Text> : marked(node.props.title)}
       description={node.props.description && marked(node.props.description)}
       meta={node.props.meta}
-      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} /> : undefined}
+      leading={node.props.leading ? <Marks session={session} marks={node.props.leading} links={!pressable} beside={node.props.title} /> : undefined}
       ends={marks ? <span data-ends className="contents">{marks}</span> : null}
       endsWide={node.props.trailing?.every((mark) => 'hideOnNarrow' in mark && mark.hideOnNarrow === true)}
       below={below.length > 0 ? <div className="flex flex-col gap-3 p-3">{below}</div> : undefined}

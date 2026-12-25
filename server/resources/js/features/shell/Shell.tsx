@@ -83,7 +83,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             phone={phone}
             settings={settings}
             search={search}
-            menu={<IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
+            menu={nav === null ? null : <IconButton icon={MenuIcon} label={t('app.menu')} onClick={() => (bar.column ? setCollapsed(!collapsed) : setOpenAt(drawerOpen ? null : url))} aria-expanded={bar.column ? !collapsed : drawerOpen} tipAlign="start" />}
           >
             {me ? <BarActions create={canCreate && (!bar.column || collapsed)} /> : null}
             {me && !phone ? <IconButton icon={SettingsIcon} label={settings ? t('app.settingsOf', { app: app.label }) : t('app.settings')} onClick={settings ?? (() => router.visit('/account'))} /> : null}
@@ -100,7 +100,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             {bar.moved.length > 0 ? (
               <NavSection>
                 {bar.moved.map((item) => (
-                  <NavItem key={item.href} {...item} />
+                  <NavItem key={item.href ?? item.label} {...item} />
                 ))}
               </NavSection>
             ) : null}

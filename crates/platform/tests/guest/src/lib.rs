@@ -5,7 +5,7 @@ wit_bindgen::generate!({
 });
 
 use self::acloud::platform::{
-    authorization, config, events, identity, jobs, log, notifications, sql, transactions, types,
+    authorization, config, events, identity, jobs, log, notifications, peers, sql, transactions, types,
 };
 use self::exports::acloud::platform::{event_handler, job_handler};
 use self::services::{finding, named, people, storing};
@@ -345,6 +345,9 @@ fn other(step: &[&str]) -> Result<String, String> {
                 None => "none".to_owned(),
             })
             .map_err(errors!(config)),
+        ["installed", plugin] => peers::is_installed(plugin)
+            .map(|found| found.to_string())
+            .map_err(errors!(peers)),
         ["log", message] => log::write(log::Level::Info, message, &[])
             .map(|()| String::new())
             .map_err(errors!(log)),

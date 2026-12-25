@@ -11,7 +11,10 @@ import { ConfirmHost } from '@/confirmHost'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { keepFocus } from '@/ui/hooks/keptFocus'
+import { sayPages } from '@/ui/hooks/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
+import { watchLoadedPages } from '@/features/files/light'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
@@ -42,11 +45,18 @@ router.on('before', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
+watchLoadedPages()
+router.on('finish', (event) => {
+  if (event.detail.visit.method !== 'get') router.flushAll()
+})
+
 router.on('networkError', () => notifyError(tNow('error.network')))
 
 tellServer(getLocale())
 
 watchBack()
+keepFocus()
+sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,

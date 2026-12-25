@@ -1,13 +1,15 @@
-import { expect, test, type Page } from '@playwright/test'
-import { makeFolder, putFile, rootFolderId, row, signIn, unique } from './helpers'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+import { makeFolder, putFile, rootFolderId, signIn, unique } from './helpers'
 
-test.use({ locale: 'en-US' })
 test.setTimeout(120_000)
 test.describe.configure({ mode: 'serial' })
 
 const COUNT = 1200
 
 let seeded: string | null = null
+
+const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name })
 
 async function seedBigFolder(page: Page): Promise<string> {
   if (seeded !== null) {
@@ -36,20 +38,20 @@ async function scrollTo(page: Page, name: string): Promise<void> {
   await expect
     .poll(
       async () => {
-        if (await row(page, name).isVisible()) return true
+        if (await page.evaluate((wanted) => [...document.querySelectorAll('[role=row]')].some((one) => one.textContent.includes(wanted)), name)) return true
         await page.mouse.wheel(0, 6000)
         return false
       },
       { timeout: 60_000, intervals: [150] },
     )
     .toBe(true)
+  await expect(row(page, name)).toBeVisible()
 }
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser, cloud }) => {
   test.setTimeout(900_000)
-  const context = await browser.newContext({ baseURL: process.env.E2E_BASE_URL ?? `http://localhost:${process.env.E2E_PORT ?? '4020'}`, locale: 'en-US' })
+  const context = await browser.newContext({ baseURL: cloud.url, storageState: cloud.admin, locale: 'en-US' })
   const page = await context.newPage()
-  await signIn(page)
   await seedBigFolder(page)
   await context.close()
 })
@@ -67,6 +69,15 @@ test('a filter asks the server and finds files that are not on the first page', 
   await expect(row(page, 'f00000.txt')).toHaveCount(0)
   await page.getByRole('button', { name: /Reset|Clear/ }).click()
   await expect(row(page, 'f00000.txt')).toBeVisible()
+})
+
+test('a long folder opens with its first page and loads the rest down to its last file', async ({ page }) => {
+  await seedBigFolder(page)
+  await expect(row(page, 'f00000.txt')).toBeVisible()
+  expect(await page.getByRole('row').count()).toBeLessThan(COUNT / 2)
+  await scrollTo(page, 'zz-report-3.pdf')
+  await expect(page.getByRole('row')).toHaveCount(COUNT + 1)
+  await expect(page.getByRole('grid')).toHaveAttribute('aria-rowcount', String(COUNT + 1))
 })
 
 test('rename, star and delete on a later page show at once and stay right', async ({ page }) => {

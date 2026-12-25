@@ -109,6 +109,7 @@ impl Broker {
             }],
             unbound: Vec::new(),
             optional: Vec::new(),
+            kept: Vec::new(),
         };
         runtime.prepare(spec).await.unwrap();
         Self {

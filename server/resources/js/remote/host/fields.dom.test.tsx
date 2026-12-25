@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import { cleanup, click, draw } from './testing.dom.tsx'
+import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
 
 afterEach(() => cleanup())
 
@@ -55,11 +55,43 @@ describe('a toolbar in one line', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'print')
       field.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await act(async () => void field.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await key(field, 'Enter')
     await click(view.container.querySelector('[data-slot="toggle-chip"]'))
 
     expect(view.sent).toEqual([['change', 'print'], ['submit', 'print'], ['change', true]])
     expect(view.container.querySelector('[data-slot="toggle-chip"]')?.getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('a search field in a form', () => {
+  const inside: WireNode[] = [
+    [2, 'Form', { label: 'Move' }, ['submit'], [3]],
+    [3, 'SearchField', { label: 'Find a page', value: '' }, ['change', 'submit'], []],
+  ]
+
+  test('keeps Enter for itself and leaves the form as it is', async () => {
+    const view = await draw(inside)
+    const field = input(view.container)
+    await key(field, 'Enter')
+
+    expect(field.form?.getAttribute('aria-label')).toBe('Move')
+    expect(view.sent).toEqual([['submit', '']])
+  })
+})
+
+describe('the line for a new row in a form', () => {
+  test('adds on Enter and leaves the form as it is', async () => {
+    const view = await draw([
+      [2, 'Form', { label: 'Move' }, ['submit'], [3]],
+      [3, 'Table', { label: 'Stops', columns: [{ key: 'stop', title: 'Stop' }], rows: [], adding: 'Add a stop' }, ['add'], []],
+    ])
+    const field = input(view.container)
+    await typeIn(field, 'Pier 4')
+    await key(field, 'Enter')
+
+    expect(field.form?.getAttribute('aria-label')).toBe('Move')
+    expect(view.sent).toEqual([['add', 'Pier 4']])
+    expect(field.value).toBe('')
   })
 })
 
@@ -96,7 +128,37 @@ describe('the rows of a thing', () => {
     act(() => input(view.container).blur())
     expect(view.sent).toEqual([['commit', '8']])
 
+    await view.answer()
     view.update([4, 'TextField', { label: 'Points', value: '13' }, ['commit'], []])
+    expect(input(view.container).value).toBe('13')
+  })
+
+  test('an older value that arrives while the person writes again changes neither the words nor the focus', async () => {
+    const view = await draw(panel('TextField', { label: 'Points', value: '3', autoFocus: true }, ['commit']))
+    type(input(view.container), '8')
+    act(() => input(view.container).blur())
+    expect(document.activeElement).not.toBe(input(view.container))
+    await view.answer()
+    type(input(view.container), '85')
+    const field = input(view.container)
+
+    view.update([4, 'TextField', { label: 'Points', value: '8', autoFocus: true }, ['commit'], []])
+    expect(input(view.container)).toBe(field)
+    expect([field.value, document.activeElement]).toEqual(['85', field])
+
+    act(() => field.blur())
+    expect(view.sent.at(-1)).toEqual(['commit', '85'])
+    expect(input(view.container).value).toBe('85')
+  })
+
+  test('a newer value waits until the person leaves the field', async () => {
+    const view = await draw(panel('TextField', { label: 'Points', value: '3' }, ['commit']))
+    act(() => input(view.container).focus())
+    view.update([4, 'TextField', { label: 'Points', value: '13' }, ['commit'], []])
+    expect(input(view.container).value).toBe('3')
+
+    act(() => input(view.container).blur())
+    expect(view.sent).toEqual([])
     expect(input(view.container).value).toBe('13')
   })
 

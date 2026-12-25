@@ -31,7 +31,7 @@ pub enum Error {
     #[error("storage failure")]
     Io(#[from] io::Error),
     #[error("database failure")]
-    Database(sqlx::Error),
+    Database(#[source] sqlx::Error),
     #[error("password hashing failed")]
     Hashing(#[from] bcrypt::BcryptError),
     #[error("a background worker stopped")]
@@ -85,3 +85,20 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+
+    use super::Error;
+
+    #[test]
+    fn a_database_failure_names_its_cause() {
+        let failure = Error::from(sqlx::Error::WorkerCrashed);
+
+        assert_eq!(
+            failure.source().map(ToString::to_string),
+            Some(sqlx::Error::WorkerCrashed.to_string())
+        );
+    }
+}

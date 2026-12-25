@@ -208,10 +208,7 @@ impl Watch {
                     self.report(line.runtime, &changed, line.sender).await
                 }
                 heard = feed.next() => rooms.take_in(line, heard).await,
-                _ = sweeps.tick() => {
-                    rooms.sweep(line).await;
-                    true
-                }
+                _ = sweeps.tick() => rooms.sweep(line).await,
             };
             if !goes_on {
                 return;

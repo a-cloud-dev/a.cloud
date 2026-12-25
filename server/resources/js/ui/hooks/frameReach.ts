@@ -1,8 +1,9 @@
-import { isOutside } from '../OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
 import { later } from '../timers'
 
 const TYPED = 'input, textarea, select, [contenteditable="true"]'
 const SCOPE = '[role="dialog"], [data-slot="page"]'
+const LAYERS = '[role="dialog"]:not([data-slot="dock-window"]), [role="menu"], [data-slot="popover-content"]'
 const SETTLING_MS = 250
 const TRIES = 3
 const SAVING_MS = 60_000
@@ -10,11 +11,13 @@ const SAVING_MS = 60_000
 let acted = 0
 let moved = 0
 let order = 0
+let typed = 0
 
 const isTyped = (target: EventTarget | null): boolean => target instanceof Element && target.matches(TYPED)
 
 if (typeof document !== 'undefined') {
   document.addEventListener('focusin', (event) => void (isTyped(event.target) && (moved = ++order)), true)
+  document.addEventListener('input', () => void (typed = ++order), true)
   document.addEventListener('click', (event) => void (!isTyped(event.target) && (acted = ++order)), true)
   document.addEventListener(
     'keydown',
@@ -42,6 +45,14 @@ export function focusFrame(frame: HTMLIFrameElement, focused: () => void, tries 
   if (opened().some((layer) => !over.includes(layer))) return
   if (takeFocus(frame)) focused()
   else if (tries > 0) later(() => focusFrame(frame, focused, tries - 1, over), SETTLING_MS)
+}
+
+const isTakenElsewhere = (frame: Element): boolean =>
+  (isTyped(document.activeElement) && typed > acted) || [...document.querySelectorAll(LAYERS)].some((layer) => !layer.contains(frame))
+
+export function offerFocus(frame: HTMLIFrameElement, focused: () => void, tries = TRIES): void {
+  if (!isTakenElsewhere(frame) && takeFocus(frame)) focused()
+  else if (tries > 0) later(() => offerFocus(frame, focused, tries - 1), SETTLING_MS)
 }
 
 export const wasClickedIn = (frame: Element): boolean =>
