@@ -3,8 +3,9 @@ import type { PropsOf } from '@a-cloud/ui/contract'
 import { Button, IconButton } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
 import { Switch } from '@/ui/Fields'
-import { notify } from '@/ui/hooks/snackbar'
+import { dismissSnackbar, notify } from '@/ui/hooks/snackbar'
 import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
+import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { Menu, type MenuEntry } from '@/ui/Menu'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { useDraft } from './draft.ts'
@@ -53,7 +54,9 @@ export function RemoteEmpty({ props, children }: { props: PropsOf<'Empty'>; chil
 export function RemoteToast({ session, id, props, events }: { session: Session; id: number; props: PropsOf<'Toast'>; events: readonly string[] }) {
   const { name, id: plugin } = session.plugin
   const action = props.action && events.includes('action') ? { label: props.action, run: () => void session.emit(id, 'action', null) } : undefined
-  useLoadOnChange(props.message, () => notify(`${name}: ${props.message}`, { id: `plugin:${plugin}`, action }))
+  const shown = `plugin:${plugin}`
+  useLoadOnChange(props.message, () => notify(`${name}: ${props.message}`, { id: shown, action }))
+  useWhileMounted(() => () => (action ? dismissSnackbar(shown) : undefined), props.action)
   return null
 }
 
