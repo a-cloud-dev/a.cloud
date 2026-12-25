@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Spacer, Surface, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
+import { AppHeader, Button, definePlugin, Dialog, DockWindow, FileBar, NavItem, NavSection, Page, Ribbon, Spacer, Surface, Text, TextField, useShared, useSurface, useVisit } from '@a-cloud/ui'
 
 type Props = { surface: string; sink: string; core: string }
 
@@ -111,6 +111,30 @@ function Letter({ quiet }: { quiet: boolean }) {
   )
 }
 
+const STYLES = [
+  { value: 'text', label: 'Plain text' },
+  { value: 'heading', label: 'Heading' },
+]
+
+function Styles() {
+  const editor = useSurface()
+  const [style, setStyle] = useState('text')
+  return (
+    <Page title="Styles">
+      <Ribbon
+        label="Tools"
+        tabs={[{ id: 'start', label: 'Start', groups: [{ id: 'styles', label: 'Styles', icon: 'document', shrink: 1, controls: [{ kind: 'select', id: 'style', label: 'Style', options: STYLES }] }] }]}
+        values={{ style: { value: style } }}
+        onCommand={({ value }) => {
+          setStyle(value ?? 'text')
+          editor.focus()
+        }}
+      />
+      <Surface name="letter" label="Letter" surface={editor} height="fill" autoFocus data={{ quiet: true }} />
+    </Page>
+  )
+}
+
 function Sheet() {
   return (
     <Page title="Sheet">
@@ -149,4 +173,4 @@ function Year({ year }: { year: number }) {
   )
 }
 
-definePlugin({ views: { Easel, Whole, Timer, Letter, Sheet, Year }, windows: Tea })
+definePlugin({ views: { Easel, Whole, Timer, Letter, Styles, Sheet, Year }, windows: Tea })
