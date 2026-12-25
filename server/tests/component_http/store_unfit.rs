@@ -239,6 +239,8 @@ async fn whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_updat
         page.component("plugins/View");
         assert_eq!(page.prop("outdated"), Some(&json!("diary")));
         assert_eq!(page.prop("plugin"), None);
+        let listed = page.prop("installedApps").and_then(|apps| apps.as_array());
+        assert!(listed.is_some_and(|apps| apps.iter().any(|app| app["id"] == "diary")));
     }
     let call = world
         .app

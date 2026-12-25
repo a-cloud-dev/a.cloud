@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react'
-import { useInstalledApps } from '@/apps/installed'
+import { useAppLookup } from '@/apps/installed'
 import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
@@ -8,7 +8,7 @@ import { Page } from '@/ui/Page'
 export function NeedsUpdate({ plugin }: { plugin: string }) {
   const t = useT()
   const isAdmin = usePage().props.me?.isAdmin === true
-  const name = useInstalledApps().find((app) => app.id === plugin)?.name ?? t('plugin.preparing.unnamed')
+  const name = useAppLookup()(plugin).name
   return (
     <Page>
       <Head title={name} />

@@ -1,5 +1,5 @@
 import { Head, usePoll } from '@inertiajs/react'
-import { useInstalledApps } from '@/apps/installed'
+import { useAppLookup } from '@/apps/installed'
 import { useT } from '@/i18n'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
@@ -9,7 +9,7 @@ const LOOK_AGAIN_MS = 1500
 
 export function GettingReady({ plugin }: { plugin: string }) {
   const t = useT()
-  const name = useInstalledApps().find((app) => app.id === plugin)?.name ?? t('plugin.preparing.unnamed')
+  const name = useAppLookup()(plugin).name
   usePoll(LOOK_AGAIN_MS)
   return (
     <Page>

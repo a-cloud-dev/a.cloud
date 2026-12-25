@@ -10,18 +10,22 @@ import { PluginNavigation } from '@/remote/host/navigation'
 import { PluginWindows } from '@/remote/host/windows'
 import { PluginNav, pluginTabs } from './pluginShell'
 import { NavSlot } from '@/apps/NavSlot'
-import { currentEntry, entryApp, pluginApp, useInstalledApps } from '@/apps/installed'
+import { currentEntry, entryApp, pluginApp, useAppLookup } from '@/apps/installed'
 import { Reader } from '@/remote/host/listColumn'
 
 export default function SuiteLayout({ children }: { children: ReactNode }) {
   const t = useT()
-  const { url, props, component } = usePage<{ plugin?: PluginRef }>()
+  const { url, props, component } = usePage<{ plugin?: PluginRef; outdated?: string; preparing?: string }>()
   const path = new URL(url, 'http://local').pathname
-  const page = component === 'plugins/View' ? props.plugin : undefined
+  const isPlugin = component === 'plugins/View'
+  const page = isPlugin ? props.plugin : undefined
+  const lookup = useAppLookup()
+  const missing = isPlugin ? (props.outdated ?? props.preparing) : undefined
+  const absent = missing === undefined ? undefined : lookup(missing)
+  const own = page ?? absent
   const app = appForPath(path)
   const { apps, describe } = useLauncher()
-  const installed = useInstalledApps()
-  const entry = page ? currentEntry(installed.find((one) => one.id === page.id)?.apps ?? [], path) : undefined
+  const entry = own ? currentEntry(lookup(own.id).apps, path) : undefined
   const { Nav, Search, Contribute, Extras } = app
   return (
     <>
@@ -29,13 +33,13 @@ export default function SuiteLayout({ children }: { children: ReactNode }) {
         <link head-key="favicon" rel="icon" type="image/svg+xml" href={markUrl()} />
       </Head>
       <Shell
-        app={page ? (entry ? entryApp(page.id, entry) : pluginApp(page)) : describe(app)}
+        app={own ? (entry ? entryApp(own.id, entry) : pluginApp(own)) : describe(app)}
         canCreate={app.hasNoCreate !== true}
         apps={apps}
         planned={page ? pluginTabs(page, path) : undefined}
-        side={page?.side}
+        side={absent ? 'none' : page?.side}
         nav={
-          page ? (
+          absent ? null : page ? (
             <>
               <PluginNav plugin={page} path={path} />
               <NavSlot />

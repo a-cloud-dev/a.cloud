@@ -1968,6 +1968,7 @@ tests = [
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app in the list names what it needs and leads there",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that needs nothing shows its summary without a warning sign",
   "server/resources/js/features/store/Installations.dom.test.tsx::an installed app that needs something names it with a way there",
   "server/resources/e2e/app-settings.spec.ts::an administrator enters what an installed app needs",
 ]
@@ -3248,6 +3249,7 @@ tests = [
   "server/tests/component_http/store_unfit.rs::whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update",
   "server/resources/js/pages/plugins/View.dom.test.tsx::an administrator reads that an app needs an update and gets to it in the App Store",
   "server/resources/js/pages/plugins/View.dom.test.tsx::everybody else is sent to their administrator",
+  "server/resources/js/layouts/nav.dom.test.tsx::an app that cannot be shown keeps its name and logo in the bar, without an empty side bar: %o",
   "server/resources/e2e-plugins/outdated.spec.ts::an administrator gets from an outdated app to it in the App Store",
 ]
 [feature.ui]
