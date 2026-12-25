@@ -1,4 +1,5 @@
 use acloud_base::settings;
+use acloud_files::history::record;
 use sqlx::PgConnection;
 
 use super::prune::{members_of, prune_resharers};
@@ -114,7 +115,7 @@ impl Shares {
         let id = insert(&mut locked.tx, user_id, node_id, grantee, &terms, password).await?;
         let share = fetch(&mut locked.tx, id).await?;
         let label = grantee_label(&mut locked.tx, grantee).await?;
-        crate::files::record_in(&mut locked.tx, node_id, user_id, "shared", Some(&label)).await?;
+        record(&mut locked.tx, node_id, user_id, "shared", Some(&label)).await?;
         locked.tx.commit().await?;
         Ok(share)
     }
@@ -196,7 +197,7 @@ impl Shares {
             super::Grantee::Group(group) => group.name.clone(),
             super::Grantee::Link { .. } => "link".to_owned(),
         };
-        crate::files::record_in(&mut locked.tx, node_id, user_id, "unshared", Some(&label)).await?;
+        record(&mut locked.tx, node_id, user_id, "unshared", Some(&label)).await?;
         locked.tx.commit().await?;
         Ok(())
     }

@@ -1,6 +1,7 @@
 use acloud_core::files::{Permissions, Put};
 use acloud_core::iam::{Condition, Effect, Principal, RuleFields};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::history::versions;
 use axum::http::StatusCode;
 use sqlx::PgPool;
 
@@ -130,7 +131,7 @@ async fn who_may_write_and_not_read_overwrites_the_file_itself_and_not_its_name(
         .await;
     assert!(saved.is_ok());
     let owner = denied.harness.user.id;
-    let versions = cloud.files.versions(owner, denied.node).await.unwrap();
+    let versions = versions(cloud, owner, denied.node).await.unwrap();
     assert_eq!(versions.len(), 1);
     let read = denied.harness.get_text(&files("docs/a.txt")).await;
     assert_eq!(read, "new");

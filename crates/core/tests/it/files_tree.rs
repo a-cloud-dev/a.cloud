@@ -1,6 +1,7 @@
 use crate::common::*;
 use acloud_base::Error;
 use acloud_core::files::{Condition, Put};
+use acloud_core::testing::history;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -190,9 +191,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     assert_eq!(ok.entry.node.id, first.node.id);
     assert_eq!(ok.entry.node.mtime, 5);
     assert_eq!(
-        w.cloud
-            .files
-            .versions(ann, first.node.id)
+        history::versions(&w.cloud, ann, first.node.id)
             .await
             .unwrap()
             .len(),
@@ -200,9 +199,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     );
     file(&w, ann, root, "f.txt", "two").await;
     assert_eq!(
-        w.cloud
-            .files
-            .versions(ann, first.node.id)
+        history::versions(&w.cloud, ann, first.node.id)
             .await
             .unwrap()
             .len(),
@@ -211,7 +208,9 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
     for index in 0..25 {
         file(&w, ann, root, "f.txt", &format!("v{index}")).await;
     }
-    let versions = w.cloud.files.versions(ann, first.node.id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, first.node.id)
+        .await
+        .unwrap();
     assert_eq!(versions.len(), 20);
     let restored = w
         .cloud

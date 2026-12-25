@@ -1,23 +1,9 @@
-use std::time::Duration;
-
 use crate::common::*;
-use acloud_base::{Actor, Ctx, Db, Error, Keys};
+use acloud_base::{Actor, Ctx, Error, Keys};
 use acloud_core::files::Permissions;
 use acloud_files::locks::{self, MAX_TIMEOUT, NewLock, Spot};
 use acloud_files::properties::{self, Change, Property};
 use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
-
-async fn one_connection(pool: &PgPool) -> Db {
-    let options = pool.connect_options().as_ref().clone();
-    let single = PgPoolOptions::new()
-        .max_connections(1)
-        .acquire_timeout(Duration::from_secs(2))
-        .connect_with(options)
-        .await
-        .unwrap();
-    Db::new(single)
-}
 
 const fn exclusive(node_id: i64) -> NewLock<'static> {
     NewLock {

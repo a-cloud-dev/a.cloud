@@ -2,6 +2,7 @@ use acloud_base::Error;
 use acloud_core::files::Permissions;
 use acloud_core::shares::{Grantee, NewGrantee};
 use acloud_core::teams::EDITOR;
+use acloud_core::testing::history;
 use acloud_core::users::deletion::{Fate, Outcome};
 use acloud_core::users::expiry::expiry_cutoff;
 use sqlx::PgPool;
@@ -98,9 +99,7 @@ async fn transferring_to_a_person_keeps_files_versions_shares_and_links_working(
     let moved = w.cloud.files.find(cat, leaver.note).await.unwrap();
     assert_eq!(moved.node.owner_id, cat);
     assert_eq!(
-        w.cloud
-            .files
-            .versions(cat, leaver.note)
+        history::versions(&w.cloud, cat, leaver.note)
             .await
             .unwrap()
             .len(),

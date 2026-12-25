@@ -42,7 +42,7 @@ pub use channel::{
 pub use directory::{Party, PartyRef};
 pub use drive::{
     DefaultFor, FileGrant, FilePage, FolderGrant, GivenFile, Giving, Keep, LiveOpener, OpenDefault,
-    PluginEntry,
+    PluginEntry, PreviewPainter,
 };
 pub use finding::FoundEntry;
 pub use grant::FREE_INTERFACES;
@@ -136,7 +136,7 @@ pub struct Capabilities {
     blobs: Option<std::sync::Arc<crate::Blobs>>,
     vault: Option<std::sync::Arc<dyn sql::SecretVault>>,
     files: Option<crate::files::Files>,
-    painter: Option<std::sync::Arc<dyn crate::files::PreviewPainter>>,
+    painter: Option<std::sync::Arc<dyn PreviewPainter>>,
     public_url: std::sync::Arc<str>,
 }
 

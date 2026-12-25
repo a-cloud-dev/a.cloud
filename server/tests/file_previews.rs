@@ -37,13 +37,11 @@ async fn a_picture_from_an_app_is_shown_to_readers_of_the_file_until_it_changes(
         .await
         .assert_status(404);
 
-    let previews = acloud_core::files::Previews {
+    let previews = acloud_files::previews::Previews {
         small: b"small picture".to_vec(),
         large: b"large picture".to_vec(),
     };
-    cloud
-        .files
-        .keep_preview(id, &version, previews)
+    acloud_core::testing::history::keep_preview(&cloud, id, &version, &previews)
         .await
         .expect("kept");
 

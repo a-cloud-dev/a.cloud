@@ -2,6 +2,7 @@ use crate::common::*;
 use acloud_base::Error;
 use acloud_core::files::{Permissions, Target};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::history;
 use sqlx::PgPool;
 
 fn target(parent_id: i64, name: &str) -> Target {
@@ -242,9 +243,7 @@ async fn copies_get_no_shares_stars_or_versions(db: PgPool) {
         .entry;
     assert!(!copy.is_starred && !copy.is_shared);
     assert!(
-        w.cloud
-            .files
-            .versions(ann, copy.node.id)
+        history::versions(&w.cloud, ann, copy.node.id)
             .await
             .unwrap()
             .is_empty()

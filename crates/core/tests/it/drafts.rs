@@ -1,5 +1,6 @@
 use crate::common::*;
 use acloud_core::files::{Permissions, Put, Session};
+use acloud_core::testing::history;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -31,7 +32,7 @@ async fn save(
 }
 
 async fn version_count(w: &World, user: i64, node: i64) -> usize {
-    w.cloud.files.versions(user, node).await.unwrap().len()
+    history::versions(&w.cloud, user, node).await.unwrap().len()
 }
 
 #[sqlx::test]
@@ -67,7 +68,7 @@ async fn autosaves_of_one_person_replace_their_running_version_and_checkpoints_s
         2,
         "a checkpoint starts a new version"
     );
-    let versions = w.cloud.files.versions(ann, id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, id).await.unwrap();
     let oldest = versions.last().unwrap();
     assert_eq!(
         oldest.size,
@@ -189,7 +190,7 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
     );
     assert!(w.cloud.files.blobs().open_blob(&current).await.is_ok());
 
-    let versions = w.cloud.files.versions(ann, id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, id).await.unwrap();
     w.cloud
         .files
         .restore_version(ann, versions[0].id)

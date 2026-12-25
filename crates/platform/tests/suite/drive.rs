@@ -4,6 +4,7 @@ use acloud_core::capabilities::{
 };
 use acloud_core::files::{Permissions, Put};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
+use acloud_core::testing::history::versions;
 use acloud_core::testing::locks::lock as take_lock;
 use acloud_core::testing::plugin_store as store;
 use acloud_files::locks::NewLock;
@@ -247,10 +248,7 @@ async fn writing_needs_the_write_choice_the_expected_version_and_no_foreign_lock
     assert_eq!(lines[4], "err:conflict:the name is taken");
     assert!(lines[5].starts_with("err:invalid:"), "{}", lines[5]);
     assert_eq!(lines[7], "err:invalid:not inside a transaction");
-    assert_eq!(
-        env.cloud.files.versions(env.ada, node).await.unwrap().len(),
-        1
-    );
+    assert_eq!(versions(&env.cloud, env.ada, node).await.unwrap().len(), 1);
 
     share(&env, given, Permissions::EDITOR).await;
     give(&env, env.bob, node, true).await.unwrap();
@@ -289,10 +287,7 @@ async fn autosaves_replace_the_running_version_and_a_kept_version_stays() {
     assert_eq!(save(&env, node, &id, "file-autosave", "typing 3").await, 3);
     assert_eq!(save(&env, node, &id, "file-autosave", "typing 4").await, 3);
 
-    let sizes: Vec<i64> = env
-        .cloud
-        .files
-        .versions(env.ada, node)
+    let sizes: Vec<i64> = versions(&env.cloud, env.ada, node)
         .await
         .unwrap()
         .iter()
@@ -306,7 +301,7 @@ async fn save(env: &Env, node: i64, id: &str, step: &str, text: &str) -> usize {
     let upload: &[&str] = &["upload", "x", text];
     let lines = env.notes(&[upload, &[step, id, &found.node.etag]]).await;
     assert!(lines[1].starts_with("ok:file:"), "{}", lines[1]);
-    env.cloud.files.versions(env.ada, node).await.unwrap().len()
+    versions(&env.cloud, env.ada, node).await.unwrap().len()
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -45,12 +45,6 @@ impl Files {
             .ok_or(Error::NotFound)
     }
 
-    pub(super) async fn require_readable(&self, user_id: i64, node_id: i64) -> Result<Entry> {
-        let entry = self.find(user_id, node_id).await?;
-        entry.permissions.require(Permissions::READ)?;
-        Ok(entry)
-    }
-
     pub(crate) async fn unreadable(&self, user_id: i64, nodes: &[i64]) -> Result<HashSet<i64>> {
         let lens = self.iam.file_lens(user_id).await?;
         if lens.is_plain() || nodes.is_empty() {

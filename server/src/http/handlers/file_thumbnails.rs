@@ -1,5 +1,6 @@
 use acloud_base::Error;
 use acloud_core::Cloud;
+use acloud_files::previews::{self, Size};
 use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use laravel::prelude::*;
@@ -82,11 +83,16 @@ async fn preview_response(
     size: u32,
     headers: &HeaderMap,
 ) -> Result<Response> {
-    let bytes = cloud
-        .files
-        .preview(node.id, &node.etag, size == 1024)
+    let size = if size == 1024 {
+        Size::Large
+    } else {
+        Size::Small
+    };
+    let mut c = cloud.base.connection().await?;
+    let bytes = previews::show(&mut c, node.id, &node.etag, size)
         .await?
         .ok_or(Error::NotFound)?;
+    drop(c);
     let tag = format!("\"{}\"", blake3::hash(&bytes).to_hex());
     let base = Response::builder()
         .header(header::ETAG, &tag)

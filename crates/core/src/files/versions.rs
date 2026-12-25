@@ -1,7 +1,8 @@
 use super::txn::bump;
-use super::{Entry, Files, Permissions, Version, read};
+use super::{Entry, Files, Permissions, read};
 use crate::{Error, Result};
 use acloud_files::locks::Spot;
+use acloud_files::versions::Version;
 
 const MAX_VERSIONS: i64 = 20;
 
@@ -11,10 +12,6 @@ const PUSH_CURRENT: &str = include_str!("../../sql/files/push_current_version.sq
 
 const SWAP_CONTENT: &str = include_str!("../../sql/files/swap_content.sql");
 
-const FIND_VERSION: &str = "SELECT id, node_id, blob, size, mtime FROM versions WHERE id = $1";
-
-const LIST_VERSIONS: &str = include_str!("../../sql/files/list_versions.sql");
-
 #[derive(sqlx::FromRow)]
 struct Taken {
     #[sqlx(flatten)]
@@ -23,25 +20,6 @@ struct Taken {
 }
 
 impl Files {
-    pub async fn versions(&self, user_id: i64, node_id: i64) -> Result<Vec<Version>> {
-        self.require_readable(user_id, node_id).await?;
-        Ok(sqlx::query_as(LIST_VERSIONS)
-            .bind(node_id)
-            .fetch_all(&self.db)
-            .await?)
-    }
-
-    pub async fn version(&self, user_id: i64, version_id: i64) -> Result<(Entry, Version)> {
-        let version: Version = sqlx::query_as(FIND_VERSION)
-            .bind(version_id)
-            .fetch_optional(&self.db)
-            .await?
-            .ok_or(Error::NotFound)?;
-        let entry = self.require_readable(user_id, version.node_id).await?;
-
-        Ok((entry, version))
-    }
-
     pub async fn restore_version(&self, user_id: i64, version_id: i64) -> Result<Entry> {
         let node_id: i64 = sqlx::query_scalar("SELECT node_id FROM versions WHERE id = $1")
             .bind(version_id)

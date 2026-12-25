@@ -3,9 +3,10 @@ use super::names::validate_name;
 use super::transfer::free_name;
 use super::txn::{Locked, bump};
 use super::write::require_live_dir;
-use super::{Entry, Files, Permissions, read, record_in};
+use super::{Entry, Files, Permissions, read};
 use crate::secret::unix_now;
 use crate::{Error, Result};
+use acloud_files::history::record;
 use acloud_files::locks::Spot;
 
 #[derive(Clone, Copy)]
@@ -61,7 +62,7 @@ impl Files {
             .await
             .map_err(|error| Error::from(error).or_exists(name))?;
         bump(&mut locked.tx, parent_id, 0).await?;
-        record_in(&mut locked.tx, id, user_id, "created", None).await?;
+        record(&mut locked.tx, id, user_id, "created", None).await?;
         let entry = read::find(&mut locked.tx, user_id, id).await?;
         Ok((locked, entry))
     }

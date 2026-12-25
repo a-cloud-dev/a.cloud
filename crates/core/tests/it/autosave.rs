@@ -1,5 +1,6 @@
 use crate::common::*;
 use acloud_core::files::{Permissions, Session};
+use acloud_core::testing::history;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -23,7 +24,10 @@ async fn autosave(w: &World, person: i64, node: i64, body: &str) -> String {
 }
 
 async fn versions(w: &World, person: i64, node: i64) -> usize {
-    w.cloud.files.versions(person, node).await.unwrap().len()
+    history::versions(&w.cloud, person, node)
+        .await
+        .unwrap()
+        .len()
 }
 
 async fn clean_up(w: &World, hashes: &[String]) {

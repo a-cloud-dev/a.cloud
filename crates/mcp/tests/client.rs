@@ -205,7 +205,13 @@ async fn writes_keep_versions_and_deleting_only_reaches_the_trash(pool: PgPool) 
         json!({"parent_id": docs, "name": "a.txt", "content": "two", "overwrite": true}),
     )
     .await;
-    assert_eq!(cloud.files.versions(user, id).await.unwrap().len(), 1);
+    assert_eq!(
+        acloud_core::testing::history::versions(cloud, user, id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     let outside = call(
         &client,
         "create_folder",

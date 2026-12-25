@@ -1,20 +1,14 @@
 use std::sync::Arc;
 
 use acloud_base::{Ctx, Keys};
+use acloud_files::history;
 use acloud_files::locks::{Spot, require_free};
 use sqlx::PgPool;
 
-mod activity;
-pub use activity::Activity;
-pub(crate) use activity::record_in;
-mod comments;
-pub use comments::Comment;
 mod limits;
 mod mounts;
 mod places;
-mod previews;
 pub use places::Place;
-pub use previews::{PreviewPainter, Previews};
 pub use read::PlaceFilter;
 mod picking;
 pub use picking::Picking;
@@ -126,15 +120,6 @@ pub struct Crumb {
     pub name: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
-pub struct Version {
-    pub id: i64,
-    pub node_id: i64,
-    pub blob: String,
-    pub size: i64,
-    pub mtime: i64,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Usage {
     pub used: i64,
@@ -222,6 +207,10 @@ impl Files {
         spots: &[Spot],
     ) -> Result<()> {
         require_free(&mut locked.tx, &self.ctx(user_id), spots).await
+    }
+
+    pub(crate) async fn record(&self, node_id: i64, actor: i64, kind: &str) -> Result<()> {
+        history::record(&mut *self.db.acquire().await?, node_id, actor, kind, None).await
     }
 
     fn ctx(&self, user_id: i64) -> Ctx<'_> {

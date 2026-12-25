@@ -1,3 +1,4 @@
+use acloud_files::history::record;
 use acloud_files::locks::Spot;
 use std::collections::HashSet;
 
@@ -6,7 +7,7 @@ use sqlx::PgConnection;
 use super::limits::require_subtree_depth;
 use super::names::restored_candidates;
 use super::txn::bump;
-use super::{Entry, Files, Permissions, read, record_in};
+use super::{Entry, Files, Permissions, read};
 use crate::secret::unix_now;
 use crate::{Error, Result, shares};
 
@@ -76,7 +77,7 @@ impl Files {
                 .await?;
             super::relocate::trash_existing(&mut locked.tx, &held.node, unix_now()).await?;
             bump(&mut locked.tx, parent_id, 0).await?;
-            record_in(&mut locked.tx, node_id, user_id, "trashed", None).await?;
+            record(&mut locked.tx, node_id, user_id, "trashed", None).await?;
         }
         locked.tx.commit().await?;
         Ok(())
@@ -116,7 +117,7 @@ impl Files {
             .execute(&mut *locked.tx)
             .await?;
         bump(&mut locked.tx, destination, node.size).await?;
-        record_in(&mut locked.tx, node_id, user_id, "restored", None).await?;
+        record(&mut locked.tx, node_id, user_id, "restored", None).await?;
         let entry = read::find(&mut locked.tx, user_id, node_id).await?;
         locked.tx.commit().await?;
         Ok(entry)

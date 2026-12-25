@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use acloud_base::Error;
 use acloud_core::files::{Condition, Permissions, Put, Target};
+use acloud_core::testing::history;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use sqlx::PgPool;
@@ -30,7 +31,7 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
     let deadline = Instant::now() + Duration::from_secs(6);
     let mut handles = Vec::new();
     for seed in 0..8_u64 {
-        let files = w.cloud.files.clone();
+        let (cloud, files) = (w.cloud.clone(), w.cloud.files.clone());
         let (users, roots, shared, db) =
             (users.clone(), roots.clone(), shared.clone(), w.db.clone());
         handles.push(tokio::spawn(async move {
@@ -90,7 +91,7 @@ async fn random_concurrent_operations_keep_every_counter_and_size_consistent(db:
                     5 => files.relocate(me, pick(&mut rng), target).await.map(|_| ()),
                     6 => files.copy(me, pick(&mut rng), target).await.map(|_| ()),
                     7 => files.purge(me, pick(&mut rng)).await,
-                    _ => match files.versions(me, pick(&mut rng)).await {
+                    _ => match history::versions(&cloud, me, pick(&mut rng)).await {
                         Ok(found) if !found.is_empty() => {
                             files.restore_version(me, found[0].id).await.map(|_| ())
                         }

@@ -1,6 +1,7 @@
 use crate::common::*;
 use acloud_base::Error;
 use acloud_core::files::{Permissions, Put, Target};
+use acloud_core::testing::history;
 use bytes::Bytes;
 use sqlx::PgPool;
 
@@ -261,14 +262,18 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
         .await
         .unwrap();
     assert_eq!(copy.entry.node.checksum.as_deref(), Some("MD5:ff"));
-    let versions = w.cloud.files.versions(ann, first.node.id).await.unwrap();
+    let versions = history::versions(&w.cloud, ann, first.node.id)
+        .await
+        .unwrap();
     let old = versions
         .iter()
         .find(|version| version.size == 3 && version.blob == first.node.blob.clone().unwrap())
         .unwrap();
     let restored = w.cloud.files.restore_version(ann, old.id).await.unwrap();
     assert_eq!(restored.node.checksum.as_deref(), Some("SHA1:ab12"));
-    let back = w.cloud.files.versions(ann, first.node.id).await.unwrap();
+    let back = history::versions(&w.cloud, ann, first.node.id)
+        .await
+        .unwrap();
     assert!(back.iter().any(|version| version.size == 5));
 }
 

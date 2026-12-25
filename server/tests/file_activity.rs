@@ -71,9 +71,7 @@ async fn the_life_of_a_file_is_listed_newest_first(app: Application) {
         .await
         .expect("rename");
     share_with(&cloud, alice.user.id, file, bob.user.id).await;
-    cloud
-        .files
-        .add_comment(bob.user.id, file, "nice")
+    acloud_core::testing::history::comment(&cloud, bob.user.id, file, "nice")
         .await
         .expect("comment");
     cloud.files.trash(alice.user.id, file).await.expect("trash");

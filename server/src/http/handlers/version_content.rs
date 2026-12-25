@@ -1,5 +1,7 @@
+use acloud_base::{Ctx, only};
 use acloud_core::Cloud;
 use acloud_dav::ClientAddress;
+use acloud_files::versions::{self, Of};
 use axum::Extension;
 use axum::http::{HeaderMap, Method};
 use axum::response::Response;
@@ -21,7 +23,11 @@ pub async fn show(
     let transfer = cloud
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;
-    let (entry, version) = cloud.files.version(account.user.id, id).await?;
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let version = only(versions::list(&mut c, &ctx, Of::Ids(&[id])).await?)?;
+    drop(c);
+    let entry = cloud.files.find(account.user.id, version.node_id).await?;
     let stored = Stored {
         name: &entry.name,
         mime: &entry.node.mime,

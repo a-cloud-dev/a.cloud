@@ -1,9 +1,12 @@
-use acloud_base::Error;
+use std::time::Duration;
+
+use acloud_base::{Db, Error};
 use acloud_core::Cloud;
 use acloud_core::files::{Condition, Entry, Permissions, Put, Written};
 use acloud_core::shares::{NewGrantee, PasswordChange, Share, ShareTerms};
 use bytes::Bytes;
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tempfile::TempDir;
 
 pub struct World {
@@ -15,7 +18,7 @@ pub struct World {
 pub fn world(db: PgPool) -> World {
     let dir = tempfile::tempdir().expect("tempdir");
     let mut cloud = Cloud::with_pool(db.clone(), dir.path()).expect("cloud");
-    cloud.home = cloud.home.with_patience(std::time::Duration::from_secs(20));
+    cloud.home = cloud.home.with_patience(Duration::from_secs(20));
     World {
         cloud,
         db,
@@ -138,4 +141,15 @@ pub async fn size(world: &World, user: i64, node: i64) -> i64 {
 
 pub fn path(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
+}
+
+pub async fn one_connection(pool: &PgPool) -> Db {
+    let options = pool.connect_options().as_ref().clone();
+    let single = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(2))
+        .connect_with(options)
+        .await
+        .expect("one connection");
+    Db::new(single)
 }

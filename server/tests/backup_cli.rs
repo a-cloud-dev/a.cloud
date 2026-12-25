@@ -112,9 +112,7 @@ async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Ve
             assert_eq!(&on_disk, body);
         }
     }
-    let versions = target
-        .files
-        .versions(user, expected[3].0)
+    let versions = acloud_core::testing::history::versions(target, user, expected[3].0)
         .await
         .expect("versions");
     assert_eq!(versions.len(), 1);

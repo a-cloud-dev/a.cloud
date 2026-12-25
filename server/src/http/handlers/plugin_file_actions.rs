@@ -1,6 +1,8 @@
+use acloud_base::{Ctx, only};
 use acloud_core::Cloud;
 use acloud_core::capabilities::Giving;
 use acloud_core::files::{Entry, Target};
+use acloud_files::versions::{self, Of};
 use axum::Extension;
 use axum::http::HeaderMap;
 use laravel::prelude::*;
@@ -89,8 +91,11 @@ pub(crate) async fn restore(
 ) -> Result<StatusCode> {
     refuse_other_sites(&headers)?;
     given(&cloud, &account, &zone, &plugin, node).await?;
-    let versions = cloud.files.versions(account.user.id, node).await?;
-    if !versions.iter().any(|held| held.id == version) {
+    let mut c = cloud.base.connection().await?;
+    let ctx = Ctx::person(account.user.id, &cloud.iam);
+    let held = only(versions::list(&mut c, &ctx, Of::Ids(&[version])).await?)?;
+    drop(c);
+    if held.node_id != node {
         return Err(Failure::from(laravel::abort(404)));
     }
     cloud

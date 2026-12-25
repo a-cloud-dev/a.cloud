@@ -4,9 +4,6 @@ attempts = ["login_attempts"]
 backup = ["backup_runs"]
 files = [
     "dead_blobs",
-    "file_activity",
-    "file_comments",
-    "node_previews",
     "nodes",
     "shares",
     "stars",

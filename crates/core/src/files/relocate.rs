@@ -1,3 +1,4 @@
+use acloud_files::history::record;
 use acloud_files::locks::Spot;
 use sqlx::PgConnection;
 
@@ -7,7 +8,7 @@ use super::limits::{
 use super::names::validate_name;
 use super::txn::{Held, Locked, bump};
 use super::write::{EXISTING, check_quota, mime_for, require_live_dir};
-use super::{Files, Node, Permissions, Target, Written, read, record_in};
+use super::{Files, Node, Permissions, Target, Written, read};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -162,7 +163,7 @@ impl Files {
         clear_target(&mut locked, &prepared, &target).await?;
         apply_move(&mut locked.tx, &prepared, &target, user_id).await?;
         let kind = if is_rename { "renamed" } else { "moved" };
-        record_in(&mut locked.tx, node_id, user_id, kind, Some(&target.name)).await?;
+        record(&mut locked.tx, node_id, user_id, kind, Some(&target.name)).await?;
         let entry = read::find(&mut locked.tx, user_id, node_id).await?;
         locked.tx.commit().await?;
         Ok(Written {
@@ -216,7 +217,7 @@ impl Files {
             .fetch_one(&mut *locked.tx)
             .await?;
         bump(&mut locked.tx, target.parent_id, size).await?;
-        record_in(&mut locked.tx, new_id, user_id, "created", None).await?;
+        record(&mut locked.tx, new_id, user_id, "created", None).await?;
         let entry = read::find(&mut locked.tx, user_id, new_id).await?;
         locked.tx.commit().await?;
         Ok(Written {

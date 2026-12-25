@@ -137,7 +137,7 @@ impl Files {
             Ok(_) => {}
         }
         let written = saved.map(|(written, _)| written)?;
-        self.record(written.entry.node.id, user_id, "updated", None)
+        self.record(written.entry.node.id, user_id, "updated")
             .await?;
         Ok(written)
     }
@@ -201,8 +201,7 @@ impl Files {
         } else {
             "updated"
         };
-        self.record(written.entry.node.id, user_id, kind, None)
-            .await?;
+        self.record(written.entry.node.id, user_id, kind).await?;
         Ok(written)
     }
 

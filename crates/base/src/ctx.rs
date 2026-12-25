@@ -66,6 +66,14 @@ impl Lens {
         Self(left)
     }
 
+    pub fn left_of(&self, held: i32) -> i32 {
+        usize::try_from(held)
+            .ok()
+            .and_then(|held| self.0.get(held))
+            .copied()
+            .unwrap_or_default()
+    }
+
     pub const fn table(&self) -> &[i32] {
         &self.0
     }

@@ -6,6 +6,7 @@ mod listing;
 pub mod locks;
 pub mod previews;
 pub mod properties;
+mod seen;
 pub mod shares;
 pub mod teams;
 mod trash;

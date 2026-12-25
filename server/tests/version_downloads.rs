@@ -25,9 +25,7 @@ async fn an_older_version_downloads_for_the_owner_and_nobody_else(app: Applicati
     let root = cloud.files.root(alice.user.id).await.expect("root");
     let file = put(&cloud, alice.user.id, root.node.id, "first draft").await;
     put(&cloud, alice.user.id, root.node.id, "second draft").await;
-    let versions = cloud
-        .files
-        .versions(alice.user.id, file)
+    let versions = acloud_core::testing::history::versions(&cloud, alice.user.id, file)
         .await
         .expect("versions");
     let old = versions.first().expect("an older version").id;
