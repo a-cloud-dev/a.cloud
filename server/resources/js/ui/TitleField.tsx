@@ -75,7 +75,7 @@ function Field({ label, value, placeholder, readOnly = false, autoFocus, onChang
       autoFocus={autoFocus}
       defaultValue={onChange ? undefined : kept.text}
       value={onChange ? value : undefined}
-      onChange={onChange ? (event) => onChange(event.target.value.replaceAll('\n', ' ')) : undefined}
+      onChange={onChange ? (event) => onChange(event.target.value.replaceAll('\n', ' ')) : (event) => kept.write(event.target.value)}
       onFocus={(event) => kept.enter(event.target.value)}
       onBlur={(event) => {
         const next = event.target.value.replaceAll('\n', ' ')

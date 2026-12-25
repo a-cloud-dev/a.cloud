@@ -3,10 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Button, Page, Text, TextField, useState } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
-import { guestMessage, type WireNode } from '@a-cloud/ui/protocol'
+import { guestMessage } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
-import { applyCommit, emptyTree } from '@a-cloud/ui/check'
-import { holdsWork } from './kept.ts'
+import { holdsWork } from './renewal.ts'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 
@@ -35,7 +34,12 @@ function Sheet() {
   return createElement(Page, { title: 'Sheet', unsaved: !isKept }, createElement(TextField, { label: 'Words', value: text, onChange: write }), createElement(Button, { onPress: () => setKept(true), children: 'Keep' }))
 }
 
-const app = { views: { note: Note, sheet: Sheet } }
+function Finder() {
+  const [text, setText] = useState('')
+  return createElement(Page, { title: 'Finder' }, createElement(TextField, { label: 'Words', value: text, onChange: setText }))
+}
+
+const app = { views: { note: Note, sheet: Sheet, finder: Finder } }
 definePlugin(app)
 
 const older: PluginRef = { id: 'sheets', name: 'Sheets', icon: 'note', nav: [], bundle: '/apps/sheets/bundle/x.js', digest: 'older' }
@@ -116,8 +120,8 @@ test('a page with nothing to lose takes the update at once', async () => {
 
 const edition = () => sessionFor(newer).plugin.digest
 
-async function writing() {
-  const view = await opened('note')
+async function writing(shown = 'note') {
+  const view = await opened(shown)
   await type('half a sentence')
   await view.show(newer)
   return view
@@ -144,21 +148,59 @@ test('an update comes after the field is left, also when the server answers righ
   expect(edition()).toBe('newer')
 })
 
-test('an update comes when nobody has written for a minute', async () => {
-  await writing()
-
+const aMinuteLater = () => {
   const now = performance.now()
   vi.spyOn(performance, 'now').mockReturnValue(now + 60_001)
-  expect(edition()).toBe('newer')
+  const reached = edition()
   vi.mocked(performance.now).mockRestore()
+  return reached
+}
+
+test('an update comes when nobody has written for a minute and the app has heard every letter', async () => {
+  await writing('finder')
+
+  expect(aMinuteLater()).toBe('newer')
 })
 
-test('a text that several people share takes the update at once, also while somebody writes', async () => {
+test('words the app hears only when the field is left outlive any pause', async () => {
   await writing()
-  const nodes: WireNode[] = [[1, 'Page', { title: 'x' }, [], [2]], [2, 'RichText', { label: 'Text', value: { type: 'doc', content: [{ type: 'paragraph' }] }, session: { kind: 'draft', id: '1' } }, ['change'], []]]
-  const tree = applyCommit(emptyTree, { nodes, roots: [1] }, () => true)
-  const session = sessionFor(older)
 
-  expect(holdsWork(session)).toBe(true)
-  expect(holdsWork({ ...session, state: () => ({ ...session.state(), tree }) })).toBe(false)
+  expect(aMinuteLater()).toBe('older')
+
+  await leave()
+  await wait(400)
+  expect(edition()).toBe('newer')
+})
+
+test('an update waits while the window of the browser is behind another one', async () => {
+  await writing('finder')
+
+  await act(async () => void field()?.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+  await wait(400)
+
+  expect(edition()).toBe('older')
+})
+
+test('a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not', async () => {
+  const { show } = await opened('finder')
+  const shared = document.body.appendChild(document.createElement('div'))
+  shared.dataset.sharedText = ''
+  const words = shared.appendChild(document.createElement('textarea'))
+  words.dispatchEvent(new Event('input', { bubbles: true }))
+  expect(holdsWork(sessionFor(older))).toBe(false)
+
+  await type('Pier 4')
+  await show(newer)
+
+  expect(edition()).toBe('older')
+})
+
+test.each(['number', 'date', 'email'])('an update waits while somebody writes in a field of the kind %s', async (kind) => {
+  await opened('finder')
+  const input = Object.assign(document.createElement('input'), { type: kind })
+  document.body.append(input)
+
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+
+  expect(holdsWork(sessionFor(older))).toBe(true)
 })

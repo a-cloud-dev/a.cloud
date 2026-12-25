@@ -4,7 +4,8 @@ import { usePage } from '@inertiajs/react'
 import { useLeaveGuard } from '@/ui/hooks/useLeaveGuard'
 import { useUnsavedPage } from '@/ui/hooks/useUnsavedPage'
 import type { Session } from './session.ts'
-import { holdsWords, useHoldsWords } from './words.ts'
+import { keptWindow } from './kept.ts'
+import { holdsPageWords, holdsWords, useHoldsWords } from './words.ts'
 
 type Props = { asks: (url: URL) => boolean; name?: string; onDiscard: () => void }
 
@@ -30,7 +31,9 @@ export function PageGuard({ session, unsaved }: Page) {
   return isWritten || unsaved !== undefined ? <AskingGuard session={session} unsaved={unsaved} /> : null
 }
 
+const losesWords = (session: Session): boolean => holdsPageWords(session) || (holdsWords(session) && !keptWindow(session.state().tree))
+
 function AskingGuard({ session, unsaved }: Page) {
-  const { asked, stay, leave } = useUnsavedPage(usePage().url, () => holdsWords(session) || (unsaved !== undefined && (unsaved || session.typing())))
+  const { asked, stay, leave } = useUnsavedPage(usePage().url, () => losesWords(session) || (unsaved !== undefined && (unsaved || session.typing())))
   return asked ? <Question name={session.plugin.name} onLeave={leave} onStay={stay} /> : null
 }

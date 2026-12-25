@@ -2,12 +2,15 @@ import { later } from '../timers'
 
 const PAUSE_MS = 60_000
 const LEFT_MS = 300
+const KEEPS_ITS_WORDS = '[data-shared-text]'
 
 let until = 0
 let field: Node | null = null
 
+const PRESSED = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'])
+
 const isField = (target: EventTarget | null): target is HTMLElement =>
-  target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.selectionStart !== null) || (target instanceof HTMLElement && target.isContentEditable)
+  target instanceof HTMLElement && target.closest(KEEPS_ITS_WORDS) === null && (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !PRESSED.has(target.type)) || target.isContentEditable)
 
 export const isWriting = (): boolean => field?.isConnected === true && performance.now() < until
 
@@ -24,8 +27,8 @@ export function watchWriting(over: () => void): () => void {
     field = target
     wait(PAUSE_MS)
   }
-  const left = ({ relatedTarget }: FocusEvent) => {
-    if (!isWriting()) return
+  const left = ({ target, relatedTarget }: FocusEvent) => {
+    if (!isWriting() || document.activeElement === target) return
     if (isField(relatedTarget)) field = relatedTarget
     else wait(LEFT_MS)
   }

@@ -2456,8 +2456,13 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a page with nothing to lose takes the update at once",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field, and comes when they have left it",
   "server/resources/js/remote/host/updated.dom.test.tsx::an update comes after the field is left, also when the server answers right then",
-  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes when nobody has written for a minute",
-  "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes when nobody has written for a minute and the app has heard every letter",
+  "server/resources/js/remote/host/updated.dom.test.tsx::words the app hears only when the field is left outlive any pause",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while the window of the browser is behind another one",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field of the kind %s",
+  "server/resources/js/remote/host/renewal.dom.test.tsx::a page waits for the answer to what it sent, and holds nothing afterwards",
+  "server/resources/js/remote/host/renewal.dom.test.tsx::an app that stopped in the middle of a call and was started again does not hold back updates for ever",
+  "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
 ]
@@ -3141,6 +3146,9 @@ tests = [
   "server/resources/js/remote/host/words.dom.test.tsx::an editor that was only opened holds nothing",
   "server/resources/js/remote/host/words.dom.test.tsx::a comment that is being written asks before the page is left",
   "server/resources/js/remote/host/words.dom.test.tsx::half a row in the line for a new one outlives an update",
+  "server/resources/js/remote/host/words.dom.test.tsx::a letter written in a window outlives an update",
+  "server/resources/js/remote/host/words.dom.test.tsx::a letter in a window that closes with the page asks before the page is left",
+  "server/resources/js/remote/host/words.dom.test.tsx::a letter in a window that stays open beside other apps does not ask",
 ]
 [feature.ui]
 route = "/apps/{plugin}"

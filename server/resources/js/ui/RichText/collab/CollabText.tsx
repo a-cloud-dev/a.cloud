@@ -30,7 +30,7 @@ function Shared({ live, ...props }: CollabTextProps & { live: LiveText }) {
   const state = useSyncExternalStore(live.collab.subscribe, live.collab.current)
   if (!state.isReady) return <RichText {...props} readOnly />
   return (
-    <div className={styles.together}>
+    <div data-shared-text className={styles.together}>
       <People members={state.members} self={state.self} />
       {state.closed && (
         <p role="status" className="px-2 py-1 text-sm text-destructive">

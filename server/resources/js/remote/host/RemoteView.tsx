@@ -27,7 +27,7 @@ export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown 
   )
   if (failure !== null) return <Stopped name={plugin.name} reason={failure} retry={session.retry} />
   return (
-    <WrittenHere value={wordsOf(session)}>
+    <WrittenHere value={wordsOf(session, 'page')}>
       {tree.roots.filter((id) => tree.nodes.get(id)?.type !== 'Windows').map((id) => (
         <RemoteNode key={id} session={session} id={id} />
       ))}

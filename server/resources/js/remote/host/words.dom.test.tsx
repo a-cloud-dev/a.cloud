@@ -1,20 +1,26 @@
-import { act, createElement } from 'react'
+import { act, createElement, Fragment } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { Page, RichText, Table, Text, useState } from '@a-cloud/ui'
+import { DockWindow, Page, RichText, Table, Text, useState } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
 import { guestMessage } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
 import { RemoteView } from './RemoteView.tsx'
+import { PluginWindows } from './windows.tsx'
+import { WindowHost } from './WindowHost.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 
 const before = vi.hoisted(() => new Set<(event: object) => void>())
+const letter = vi.hoisted((): { keep?: { to: string } } => ({}))
 
 vi.mock('@inertiajs/react', async (original) => ({
   ...(await original<typeof import('@inertiajs/react')>()),
   Head: () => null,
   usePage: () => ({ props: {}, url: '/apps/sheets' }),
-  router: { on: (_: string, listener: (event: object) => void) => (before.add(listener), () => before.delete(listener)), visit: vi.fn() },
+  router: { on: (name: string, listener: (event: object) => void) => {
+      if (name === 'before') before.add(listener)
+      return () => before.delete(listener)
+    }, visit: vi.fn() },
 }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -36,7 +42,9 @@ function Talk() {
   )
 }
 
-const app = { views: { sheet: Talk } }
+const Letter = () => createElement(DockWindow, { title: 'Letter', ...letter }, createElement(RichText, { label: 'Letter', placeholder: 'Write a letter', value: null, onSave: (doc) => heard(JSON.stringify(doc)) }))
+
+const app = { views: { sheet: Talk }, windows: Letter }
 definePlugin(app)
 
 const older: PluginRef = { id: 'sheets', name: 'Sheets', icon: 'note', nav: [], bundle: '/apps/sheets/bundle/x.js', digest: 'older' }
@@ -57,6 +65,7 @@ afterEach(() => {
   sessionFor(newer).destroy()
   document.body.replaceChildren()
   heard.mockClear()
+  delete letter.keep
 })
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)))
@@ -69,7 +78,7 @@ async function opened() {
   stops.push(() => act(() => root.unmount()))
   const shown = { view: 'sheet', data: {}, errors: {}, locale: 'en' }
   const show = async (plugin: PluginRef) => {
-    await act(async () => root.render(createElement(RemoteView, { plugin, shown })))
+    await act(async () => root.render(createElement(Fragment, null, createElement(RemoteView, { plugin, shown }), createElement(PluginWindows, { plugin }), createElement(WindowHost))))
     await settle()
   }
   await show(older)
@@ -82,8 +91,8 @@ async function press(name: string) {
   await settle()
 }
 
-async function comment(words: string) {
-  await press('Add a comment')
+async function comment(words: string, opener = 'Add a comment') {
+  await press(opener)
   const editor = document.querySelector<HTMLElement>('[contenteditable="true"]')
   const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: (type: string) => (type === 'text/plain' ? words : ''), files: [], items: [], types: ['text/plain'] } })
   await act(async () => void editor?.dispatchEvent(paste))
@@ -166,5 +175,33 @@ describe('words the app has not heard yet', () => {
     await act(async () => field?.blur())
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 400)))
     expect(digest()).toBe('newer')
+  })
+
+  test('a letter written in a window outlives an update', async () => {
+    const show = await opened()
+    await comment('Dear harbour master', 'Write a letter')
+
+    await show(newer)
+    expect(document.querySelector('[contenteditable="true"]')?.textContent).toBe('Dear harbour master')
+    expect(digest()).toBe('older')
+
+    await press('Save')
+    expect(heard.mock.calls[0]?.[0]).toContain('Dear harbour master')
+    expect(digest()).toBe('newer')
+  })
+
+  test('a letter in a window that closes with the page asks before the page is left', async () => {
+    await opened()
+    await comment('Dear harbour master', 'Write a letter')
+
+    expect(await leaves()).toBe(true)
+  })
+
+  test('a letter in a window that stays open beside other apps does not ask', async () => {
+    letter.keep = { to: '/' }
+    await opened()
+    await comment('Dear harbour master', 'Write a letter')
+
+    expect(await leaves()).toBe(false)
   })
 })
