@@ -59,9 +59,9 @@ impl Access {
         if let Some(kept) = self.kept.current() {
             return Ok(kept);
         }
-        let proven = self.kept.proven();
+        let asked = self.kept.moment();
         let fresh = Arc::new(self.load_snapshot().await?);
-        self.kept.keep(proven, &fresh);
+        self.kept.keep(asked, &fresh);
         Ok(fresh)
     }
 

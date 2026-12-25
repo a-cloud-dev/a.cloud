@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use arc_swap::ArcSwapOption;
@@ -137,15 +138,32 @@ impl Standing {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Moment {
+    revision: Option<i64>,
+    forgotten: u64,
+}
+
+impl Moment {
+    pub(crate) const fn at(self, revision: i64) -> Self {
+        Self {
+            revision: Some(revision),
+            ..self
+        }
+    }
+}
+
 pub(crate) struct Kept<T> {
     proof: Proof,
-    value: Arc<ArcSwapOption<(i64, Arc<T>)>>,
+    forgotten: Arc<AtomicU64>,
+    value: Arc<ArcSwapOption<(Moment, Arc<T>)>>,
 }
 
 impl<T> Clone for Kept<T> {
     fn clone(&self) -> Self {
         Self {
             proof: self.proof.clone(),
+            forgotten: Arc::clone(&self.forgotten),
             value: Arc::clone(&self.value),
         }
     }
@@ -161,30 +179,54 @@ impl<T> Kept<T> {
     pub(crate) fn under(proof: Proof) -> Self {
         Self {
             proof,
+            forgotten: Arc::default(),
             value: Arc::default(),
         }
     }
 
-    pub(crate) fn proven(&self) -> Option<i64> {
-        self.proof.revision()
-    }
-
-    pub(crate) fn current(&self) -> Option<Arc<T>> {
-        let revision = self.proven()?;
-        let kept = self.value.load();
-        kept.as_ref()
-            .filter(|kept| kept.0 == revision)
-            .map(|kept| Arc::clone(&kept.1))
-    }
-
-    pub(crate) fn keep(&self, revision: Option<i64>, value: &Arc<T>) {
-        if let Some(revision) = revision {
-            self.value
-                .store(Some(Arc::new((revision, Arc::clone(value)))));
+    pub(crate) fn moment(&self) -> Moment {
+        Moment {
+            revision: self.proof.revision(),
+            forgotten: self.forgotten.load(Ordering::SeqCst),
         }
     }
 
+    pub(crate) fn current(&self) -> Option<Arc<T>> {
+        let now = self.moment();
+        now.revision?;
+        let kept = self.value.load();
+        kept.as_ref()
+            .filter(|kept| kept.0 == now)
+            .map(|kept| Arc::clone(&kept.1))
+    }
+
+    pub(crate) fn keep(&self, asked: Moment, value: &Arc<T>) {
+        self.value.store(Some(Arc::new((asked, Arc::clone(value)))));
+    }
+
     pub(crate) fn forget(&self) {
-        self.value.store(None);
+        self.forgotten.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_was_being_loaded_when_it_changed_is_not_kept() {
+        let proof = Proof::default();
+        proof.show(Some(Proven::asked_now()(1)));
+        let kept = Kept::under(proof);
+        let before = kept.moment();
+        kept.forget();
+        let after = kept.moment();
+        kept.keep(after, &Arc::new("new"));
+
+        kept.keep(before, &Arc::new("old"));
+
+        assert_ne!(kept.current().as_deref(), Some(&"old"));
+        kept.keep(after, &Arc::new("new"));
+        assert_eq!(kept.current().as_deref(), Some(&"new"));
     }
 }
