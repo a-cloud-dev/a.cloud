@@ -19,7 +19,7 @@ pub const WITHDRAWN: Duration = Duration::from_secs(4);
 pub const FIRST: &str = "127.0.0.1";
 pub const SECOND: &str = "::1";
 const LOOK: Duration = Duration::from_millis(50);
-const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
+pub const SCHEMA: &[u8] = include_bytes!("../fixtures/components/sql/0001_notes.sql");
 
 trait Wire: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Wire for T {}

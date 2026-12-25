@@ -12,7 +12,7 @@ use crate::component_http::live::{Editing, PLUGIN, Page, editing};
 use crate::component_http::part_client::{SCANNER, SECOND, Site, WITHDRAWN};
 
 const A_SHORT_STALL: Duration = Duration::from_secs(2);
-const A_LONG_STALL: Duration = Duration::from_secs(12);
+pub(super) const A_LONG_STALL: Duration = Duration::from_secs(12);
 const NO_BUS: &[(&str, &str)] = &[];
 
 async fn silent_nats() -> String {
@@ -26,12 +26,12 @@ async fn silent_nats() -> String {
     format!("nats://{address}")
 }
 
-async fn mute(node: &Application) {
+pub(super) async fn mute(node: &Application) {
     let cloud = node.resolve::<Cloud>().await;
     mute_notifications(&cloud.owner).await.expect("silence");
 }
 
-async fn stall(node: &Application, lasting: Duration) {
+pub(super) async fn stall(node: &Application, lasting: Duration) {
     let cloud = node.resolve::<Cloud>().await;
     let stalled = stall_rights(cloud.owner.clone(), lasting).await;
     stalled.expect("a stalled database");

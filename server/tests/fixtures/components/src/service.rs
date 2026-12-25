@@ -24,6 +24,25 @@ wit_bindgen::generate!({
 use self::acloud::platform::{identity, live, sql, transactions};
 use self::acloud::service::connections::{self as server, Event};
 
+#[cfg(feature = "dated")]
+mod dated {
+    wit_bindgen::generate!({
+        path: ["wit-dated-platform", "wit-dated-part"],
+        world: "vendor:dated/part@1.0.0",
+        generate_all,
+    });
+
+    use self::acloud::platform::live;
+
+    pub fn ask_for_a_room() {
+        let about = live::Subject {
+            kind: "day".to_owned(),
+            id: "today".to_owned(),
+        };
+        drop(live::read(&about));
+    }
+}
+
 const MIB: usize = 1024 * 1024;
 
 #[derive(Default)]
@@ -41,6 +60,8 @@ struct Part;
 impl exports::acloud::service::part::Guest for Part {
     fn run() {
         assert!(!cfg!(feature = "broken"), "cannot begin");
+        #[cfg(feature = "dated")]
+        dated::ask_for_a_room();
         let mut talks: HashMap<u64, Talk> = HashMap::new();
         let mut steps: HashMap<u64, u64> = HashMap::new();
         loop {

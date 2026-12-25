@@ -100,6 +100,27 @@ async fn withdrawing_ends_an_answer_that_is_still_arriving() {
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_database_an_answer_that_is_still_arriving_ends() {
+    let web = Web::start().await;
+    let (env, _dir) = ready(&web).await;
+    let _rights = leased(&env).await;
+    let url = web.url(OWN, "/drip");
+    let asked = get(&env, &url, &[]);
+    let lost = async {
+        while web.seen().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        env.cloud.db.close().await;
+        Instant::now()
+    };
+
+    let (line, since) = tokio::join!(asked, lost);
+
+    assert!(line.starts_with("err:"), "{line}");
+    assert!(since.elapsed() < PROMPT, "{:?}", since.elapsed());
+}
+
 async fn leased(env: &Env) -> Rights {
     let rights = env.cloud.plugins.rights();
     while rights.leased_revision().is_none() {

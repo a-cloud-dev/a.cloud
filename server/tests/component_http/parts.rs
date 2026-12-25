@@ -9,6 +9,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 use tower::ServiceExt;
 
+use crate::component_http::clock::mute;
 use crate::component_http::part_client::{Client, FIRST, SCANNER, SECOND, Site, WITHDRAWN};
 use crate::support::basic;
 
@@ -256,4 +257,21 @@ async fn the_dialog_offers_the_apps_with_a_port_and_no_other() {
         .page("/account/apps", "account/Apps", "apps")
         .await;
     assert_eq!(apps, json!([]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password() {
+    let site = Site::open("always").await;
+    mute(&site.world.app).await;
+    let _second = site.second_node().await;
+    let (token, secret) = password(&site).await;
+    let mut client = signed_in(&site, SECOND, &secret).await;
+    let mut stranger = site.connect(SECOND).await;
+
+    let cloud = site.world.app.resolve::<Cloud>().await;
+    let owner = site.world.member.user.id;
+    cloud.tokens.revoke(owner, token.id).await.expect("revoked");
+
+    assert!(client.is_closed_within(WITHDRAWN).await);
+    assert_eq!(stranger.ask("echo on").await, "on");
 }

@@ -31,6 +31,7 @@ mod parts_crowded;
 mod parts_ending;
 mod parts_news;
 mod parts_outgoing;
+mod parts_unfit;
 mod parts_work;
 mod platform;
 mod rules;

@@ -1,8 +1,10 @@
 use std::time::Duration;
 
+use acloud_core::Cloud;
 use serde_json::json;
 
-use crate::component_http::part_client::{FIRST, SCANNER, Site};
+use crate::component_http::clock::mute;
+use crate::component_http::part_client::{FIRST, SCANNER, Site, WITHDRAWN};
 
 const WORKERS: &str = "[[workers]]\nname = \"delivery\"\n";
 const PAUSE: Duration = Duration::from_millis(600);
@@ -41,4 +43,22 @@ async fn work_that_fails_is_shown_on_the_health_page_until_it_goes_on() {
     client.say("trouble delivery").await;
 
     site.health_until("ok").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time() {
+    let site = Site::reaching(WORKERS).await;
+    let second = site.second_node().await;
+    mute(&site.world.app).await;
+    let mut client = site.connect(FIRST).await;
+
+    let elsewhere = second.resolve::<Cloud>().await;
+    elsewhere
+        .plugins
+        .set_component_desired_enabled(SCANNER, false, None)
+        .await
+        .expect("switched off");
+
+    assert!(client.is_closed_within(WITHDRAWN).await);
+    assert!(site.health().await["status"].is_null());
 }
