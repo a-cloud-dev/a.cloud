@@ -5,8 +5,10 @@ use acloud_api::{
 use acloud_core::Cloud;
 use acloud_core::agents::{AgentApp, AgentCall, AgentToken, NewAgentToken, READ, WRITE};
 use axum::Extension;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::plugin_api::caller;
 use crate::http::middleware::zone::ResolvedZone;
@@ -15,6 +17,7 @@ use crate::identity::confirm;
 use crate::services::agent_tools::offering_apps;
 use crate::services::component_runtime::ComponentRuntime;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 const CALLS_SHOWN: i64 = 50;
 
@@ -101,8 +104,27 @@ pub(crate) async fn index(
     runtime: Inject<ComponentRuntime>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let user = account.user.id;
-    let apps = offering_apps(&runtime, &caller(&account, &zone)).await;
+    Ok(inertia::render(
+        "account/Agents",
+        lazy_page(
+            &["tokens", "calls", "folders", "apps", "endpoint"],
+            agent_data(
+                Cloud::clone(&cloud),
+                ComponentRuntime::clone(&runtime),
+                caller(&account, &zone),
+                account.user.id,
+            ),
+        ),
+    ))
+}
+
+async fn agent_data(
+    cloud: Cloud,
+    runtime: ComponentRuntime,
+    caller: acloud_runtime::Caller,
+    user: i64,
+) -> Result<Value> {
+    let apps = offering_apps(&runtime, &caller).await;
     let tokens: Vec<AgentTokenView> = cloud
         .agents
         .list(user)
@@ -131,10 +153,9 @@ pub(crate) async fn index(
         .collect();
     let endpoint = format!("{}/mcp", laravel::config().app.url.trim_end_matches('/'));
 
-    Ok(inertia::render(
-        "account/Agents",
-        props! { tokens, calls, folders, apps, endpoint },
-    ))
+    Ok(
+        json!({ "tokens": tokens, "calls": calls, "folders": folders, "apps": apps, "endpoint": endpoint }),
+    )
 }
 
 pub(crate) async fn store(

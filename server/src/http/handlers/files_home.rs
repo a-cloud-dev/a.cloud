@@ -3,11 +3,14 @@ use std::collections::HashSet;
 use acloud_api::{FilesHome, Person, Suggestion, SuggestionReason};
 use acloud_core::Cloud;
 use acloud_core::files::Entry;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel::task;
 
+use serde_json::{Value, json};
+
 use crate::http::Result;
+use crate::support::props::lazy_page;
 use crate::support::{Account, places, views};
 
 const RECENT_FETCH: i64 = 40;
@@ -19,7 +22,13 @@ pub async fn show(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
-    let me = account.user.id;
+    Ok(inertia::render(
+        "files/Home",
+        lazy_page(&["home"], home_data(Cloud::clone(&cloud), account.user.id)),
+    ))
+}
+
+async fn home_data(cloud: Cloud, me: i64) -> Result<Value> {
     let (recent, shared) = task::join!(
         cloud.files.recent(me, RECENT_FETCH),
         cloud.files.shared_with(me)
@@ -37,7 +46,7 @@ pub async fn show(
     }
     let home = FilesHome { folders, files };
 
-    Ok(inertia::render("files/Home", props! { home }))
+    Ok(json!({ "home": home }))
 }
 
 async fn folders_in_use(cloud: &Cloud, me: i64, recent: &[Entry]) -> Vec<acloud_api::FileEntry> {

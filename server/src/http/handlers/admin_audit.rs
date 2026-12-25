@@ -4,13 +4,16 @@ use acloud_core::identity::{AuditFilter, Outcome};
 use axum::body::Body;
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::Result;
 use crate::identity::audit::{self, Actor, Object};
 use crate::identity::login::Arrival;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 const PAGE: i64 = 100;
 
@@ -103,7 +106,16 @@ pub async fn export(
 }
 
 pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result<Page> {
-    let filter = filter_of(&search);
+    Ok(inertia::render(
+        "admin/Audit",
+        lazy_page(
+            &["page", "settings"],
+            audit_data(Cloud::clone(&cloud), filter_of(&search)),
+        ),
+    ))
+}
+
+async fn audit_data(cloud: Cloud, filter: AuditFilter) -> Result<Value> {
     let rows = cloud.identity.audit.search(&filter, PAGE + 1).await?;
     let has_more = rows.len() > usize::try_from(PAGE).unwrap_or(100);
     let events: Vec<AuditEventView> = rows
@@ -128,7 +140,7 @@ pub async fn index(Query(search): Query<Search>, cloud: Inject<Cloud>) -> Result
         retention_days: cloud.identity.audit.retention_days().await?,
     };
 
-    Ok(inertia::render("admin/Audit", props! { page, settings }))
+    Ok(json!({ "page": page, "settings": settings }))
 }
 
 pub async fn update_settings(

@@ -4,10 +4,13 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::iam::Principal;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::Result;
+use crate::support::props::lazy_page;
 use crate::support::{Account, iam_views as views};
 
 #[laravel::input]
@@ -94,15 +97,25 @@ pub async fn page(
     Authenticated(account): Authenticated<Account>,
     cloud: Inject<Cloud>,
 ) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Permissions",
+        lazy_page(
+            &["catalogue", "rules", "resources", "people", "groups"],
+            rule_data(Cloud::clone(&cloud), account.user.id),
+        ),
+    ))
+}
+
+async fn rule_data(cloud: Cloud, actor: i64) -> Result<Value> {
     let catalogue = views::catalogue(&cloud.iam.plugin_kinds().await?);
     let rules: Vec<IamRuleView> = cloud
         .iam
-        .list_rules(account.user.id)
+        .list_rules(actor)
         .await?
         .iter()
         .map(views::rule)
         .collect();
-    let choices = cloud.iam.choices(account.user.id).await?;
+    let choices = cloud.iam.choices(actor).await?;
     let resources: Vec<IamResourceOption> = choices.resources.iter().map(views::option).collect();
     let people: Vec<Person> = choices.people.iter().map(views::person).collect();
     let groups: Vec<GroupView> = cloud
@@ -113,10 +126,9 @@ pub async fn page(
         .map(crate::support::views::group)
         .collect();
 
-    Ok(inertia::render(
-        "admin/Permissions",
-        props! { catalogue, rules, resources, people, groups },
-    ))
+    Ok(
+        json!({ "catalogue": catalogue, "rules": rules, "resources": resources, "people": people, "groups": groups }),
+    )
 }
 
 pub async fn store(

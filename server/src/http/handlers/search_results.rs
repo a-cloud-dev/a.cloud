@@ -1,9 +1,12 @@
 use acloud_core::Cloud;
 use acloud_core::files::PlaceFilter;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::Result;
+use crate::support::props::lazy_page;
 use crate::support::{Account, places, views};
 
 const LIMIT: i64 = 100;
@@ -22,21 +25,33 @@ pub async fn index(
 ) -> Result<Page> {
     let query = search.q.trim().to_owned();
     let place = place_filter(search.place.as_deref())?;
+    Ok(inertia::render(
+        "files/Collection",
+        lazy_page(
+            &["collection", "query", "entries"],
+            found_data(Cloud::clone(&cloud), account.user.id, query, place),
+        ),
+    ))
+}
+
+async fn found_data(
+    cloud: Cloud,
+    user_id: i64,
+    query: String,
+    place: PlaceFilter,
+) -> Result<Value> {
     let found = if query.is_empty() {
         Vec::new()
     } else {
         cloud
             .files
-            .search_in(account.user.id, &query, LIMIT, place)
+            .search_in(user_id, &query, LIMIT, place)
             .await?
     };
     let mut entries = views::file_entries(&found);
-    places::fill(&cloud, account.user.id, &mut entries).await;
+    places::fill(&cloud, user_id, &mut entries).await;
 
-    Ok(inertia::render(
-        "files/Collection",
-        props! { collection => "search", query, entries },
-    ))
+    Ok(json!({ "collection": "search", "query": query, "entries": entries }))
 }
 
 fn place_filter(wanted: Option<&str>) -> Result<PlaceFilter> {

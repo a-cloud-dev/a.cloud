@@ -1,14 +1,17 @@
 use acloud_api::{EnrolledUser, ProviderView, SsoSettings};
 use acloud_core::Cloud;
 use acloud_core::identity::{Provider, ProviderForm, SecretChange, TwoFactorPolicy};
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
+
+use serde_json::{Value, json};
 
 use crate::http::handlers::admin_security;
 use crate::http::{Failure, Result};
 use crate::identity::oidc::Oidc;
 use crate::identity::vault;
 use crate::support::Account;
+use crate::support::props::lazy_page;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -64,6 +67,16 @@ pub struct SettingsInput {
 }
 
 pub async fn index(cloud: Inject<Cloud>) -> Result<Page> {
+    Ok(inertia::render(
+        "admin/Sso",
+        lazy_page(
+            &["providers", "settings", "enrolled", "security"],
+            sso_data(Cloud::clone(&cloud)),
+        ),
+    ))
+}
+
+async fn sso_data(cloud: Cloud) -> Result<Value> {
     let providers: Vec<ProviderView> = cloud
         .identity
         .providers
@@ -96,10 +109,9 @@ pub async fn index(cloud: Inject<Cloud>) -> Result<Page> {
 
     let security = admin_security::overview(&cloud).await?;
 
-    Ok(inertia::render(
-        "admin/Sso",
-        props! { providers, settings, enrolled, security },
-    ))
+    Ok(
+        json!({ "providers": providers, "settings": settings, "enrolled": enrolled, "security": security }),
+    )
 }
 
 pub async fn store(

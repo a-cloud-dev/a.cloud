@@ -6,6 +6,7 @@ import { useT } from '@/i18n'
 import { useAccountTheme } from '@/ui/hooks/theme'
 import { notificationState } from '@/ui/hooks/browserNotifications'
 import { accessStateFor } from '@/ui/useAccess'
+import { useAfterHistoryStep } from '@/ui/hooks/useAfterHistoryStep'
 import { useHotkeyDispatcher, useRegisterHotkeys, type Hotkey } from '@/ui/hooks/hotkeys'
 import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
@@ -24,6 +25,11 @@ const POLL_MS = 60_000
 const READY_MS = 3000
 const GO_KEYS: Record<string, string> = { home: 'g h', files: 'g f' }
 
+function Polling() {
+  usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
+  return null
+}
+
 export function Overlays() {
   const t = useT()
   const { props } = usePage()
@@ -32,10 +38,10 @@ export function Overlays() {
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
-  usePoll(POLL_MS, { only: ['notifications'] }, { keepAlive: notificationState() === 'granted' })
-  useNews(String(props.me?.id ?? ''), (app) =>
-    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges'], headers: { 'x-acloud-badge': app } }),
+  const isLive = useNews(String(props.me?.id ?? ''), (app) =>
+    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges', 'notifications'], headers: { 'x-acloud-badge': app } }),
   )
+  useAfterHistoryStep(() => router.reload({ only: ['notifications'] }))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()
   const hotkeys: Hotkey[] = (() => {
@@ -57,6 +63,7 @@ export function Overlays() {
   useRegisterHotkeys(hotkeys)
   return (
     <Suspense fallback={null}>
+      {isLive ? null : <Polling />}
       <OpenWithHost />
       <Arrivals />
       {overlay === 'palette' ? <palette.View /> : null}

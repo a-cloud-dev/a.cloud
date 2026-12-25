@@ -20,7 +20,7 @@ export function NotificationsView({ apps }: { apps: NotificationPreference[] }) 
               <Item
                 key={entry.app}
                 title={appLabel(entry.app, t, installed)}
-                trailing={<Switch checked={entry.enabled} label={appLabel(entry.app, t, installed)} onChange={(enabled) => router.put('/account/notifications', { app: entry.app, enabled }, { preserveScroll: true, preserveState: true })} />}
+                trailing={<Switch checked={entry.enabled} label={appLabel(entry.app, t, installed)} onChange={(enabled) => router.put('/account/notifications', { app: entry.app, enabled }, { preserveScroll: true, preserveState: true, only: ['apps', 'notifications'] })} />}
               />
             ))}
           </List>

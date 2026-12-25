@@ -3287,10 +3287,21 @@ area = "shell"
 title = "A notice reaches the open windows within a second, over one stream per browser, and the stream ends with the session"
 status = "done"
 endpoints = ["GET /news/stream"]
-tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load"]
+tests = ["server/tests/news_stream.rs::a_notice_written_elsewhere_is_heard_within_a_second", "server/tests/news_stream.rs::an_ended_session_closes_its_stream_at_once", "server/tests/news_stream.rs::a_deactivated_account_closes_its_stream_at_once", "server/resources/e2e/news.spec.ts::7 windows of one browser share one news stream and all load", "server/resources/js/http/news.test.ts::the first hello of a page loads nothing, the hello after a gap does", "server/resources/js/features/shell/Overlays.dom.test.tsx::the notices are asked for by the clock only while the stream is down"]
 [feature.ui]
 route = "/home"
 control = "Notifications bell"
+
+[[feature]]
+id = "shell.kept-props"
+area = "shell"
+title = "What a browser already has is not sent again, and a change to it shows on the next visit without a reload by hand"
+status = "done"
+endpoints = ["GET /home"]
+tests = ["server/tests/component_http/once.rs::what_a_browser_keeps_is_not_sent_again_and_access_is", "server/tests/component_http/once.rs::a_renamed_instance_shows_on_the_next_visit", "server/tests/component_http/once.rs::an_app_switched_off_leaves_the_list_on_the_next_visit", "server/tests/component_http/once.rs::a_right_taken_away_shows_on_the_next_visit"]
+[feature.ui]
+route = "/home"
+control = "App switcher"
 
 [[feature]]
 id = "store.optional-apps"

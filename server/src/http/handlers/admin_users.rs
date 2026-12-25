@@ -9,10 +9,13 @@ use acloud_core::identity::AuditFilter;
 use acloud_core::users::UserFilter;
 use acloud_core::users::import::{self, Outcome};
 use acloud_core::users::invitations::Invitation;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 
+use serde_json::{Value, json};
+
 use crate::http::{Failure, Result};
+use crate::support::props::lazy_page;
 use crate::support::views;
 
 const EVENTS: i64 = 20;
@@ -117,6 +120,17 @@ async fn events_of(cloud: &Cloud, username: &str) -> Result<Vec<acloud_api::Audi
 
 pub async fn show(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Page> {
     let found = cloud.users.find(id).await?;
+    Ok(inertia::render(
+        "admin/User",
+        lazy_page(
+            &["detail", "groups", "users", "teams"],
+            detail_data(Cloud::clone(&cloud), found),
+        ),
+    ))
+}
+
+async fn detail_data(cloud: Cloud, found: acloud_core::users::User) -> Result<Value> {
+    let id = found.id;
     let (usage, user_groups, all_groups, sessions, factors, events, raw_people, raw_teams) = tokio::try_join!(
         async { Ok::<_, crate::http::Failure>(cloud.files.usage(id).await?) },
         async { Ok::<_, crate::http::Failure>(cloud.groups.of_user(id).await?) },
@@ -163,10 +177,7 @@ pub async fn show(Params(id): Params<i64>, cloud: Inject<Cloud>) -> Result<Page>
         .map(views::team_folder)
         .collect();
 
-    Ok(inertia::render(
-        "admin/User",
-        props! { detail, groups => every_group, users => people, teams },
-    ))
+    Ok(json!({ "detail": detail, "groups": every_group, "users": people, "teams": teams }))
 }
 
 pub async fn set_groups(
