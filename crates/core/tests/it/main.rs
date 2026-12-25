@@ -20,6 +20,7 @@ mod files_tree_3;
 mod hardening;
 mod hidden_text;
 mod home;
+mod instance;
 mod jobs;
 mod leftovers;
 mod limits;
