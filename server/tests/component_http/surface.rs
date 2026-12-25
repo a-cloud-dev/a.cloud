@@ -268,6 +268,9 @@ async fn large_files_are_compressed(world: &World, base: &str) {
 const PROBE_PAGE: &str = r#"{"name":"Page probe","icon":"note","nav":[],"surfaces":{"first":{"script":"first.js"},"second":{"script":"second.js"}}}"#;
 const FIRST_SHEET: &str = include_str!("../../resources/e2e-plugins/surface/first.js");
 const SECOND_SHEET: &str = include_str!("../../resources/e2e-plugins/surface/second.js");
+const LATER: &str = "export const edition = 'edition-name'\n";
+const WORKER: &str = "onmessage = () => postMessage('worker of edition-name')\n";
+const LATER_FONT: &[u8] = include_bytes!("../../../site/fonts/inter.woff2");
 
 fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
     let signer = SigningKey::from_bytes(&[42; 32]);
@@ -283,14 +286,18 @@ fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
         .replacen("scopes = [", "scopes = [\"acloud:surface\", ", 1);
     files.insert("component.wasm".to_owned(), admitted.component().to_vec());
     let named = |text: &str| text.replace("edition-name", version).into_bytes();
-    files.insert("page/page.js".to_owned(), named(page));
-    files.insert("page/page.json".to_owned(), named(PROBE_PAGE));
-    files.insert("assets/first.js".to_owned(), named(FIRST_SHEET));
-    files.insert("assets/second.js".to_owned(), named(SECOND_SHEET));
-    files.insert(
-        "assets/later.js".to_owned(),
-        named("export const edition = 'edition-name'\n"),
-    );
+    for (path, bytes) in [
+        ("page/page.js", named(page)),
+        ("page/page.json", named(PROBE_PAGE)),
+        ("assets/first.js", named(FIRST_SHEET)),
+        ("assets/second.js", named(SECOND_SHEET)),
+        ("assets/later.js", named(LATER)),
+        ("assets/worker.js", named(WORKER)),
+        ("assets/later.woff2", LATER_FONT.to_vec()),
+        ("assets/later.wasm", ENGINE.to_vec()),
+    ] {
+        files.insert(path.to_owned(), bytes);
+    }
     let files: Vec<(&str, &[u8])> = files
         .iter()
         .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
@@ -299,7 +306,7 @@ fn probe_as(version: &str, probe: &[u8], page: &str) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "writes the registries that resources/e2e/earlier-edition.spec.ts serves one after the other"]
+#[ignore = "writes the registries that earlier-edition.spec.ts and surface-sign-in.spec.ts serve"]
 fn writes_the_editions_of_the_browser_test() {
     let variable = |name: &str| std::env::var(name).expect("the browser test sets it");
     let directory = PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
