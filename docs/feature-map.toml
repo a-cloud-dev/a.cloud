@@ -2997,6 +2997,21 @@ route = "/files"
 control = "Upload"
 
 [[feature]]
+id = "plugins.peer-installed"
+area = "plugins"
+title = "An app learns whether another app it names in its manifest is installed and switched on, and nothing about an app it does not name"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/peers.rs::an_app_learns_whether_an_app_it_names_is_installed",
+  "crates/platform/tests/suite/peers.rs::an_app_that_is_switched_off_does_not_count_as_installed",
+  "crates/platform/tests/suite/peers.rs::nothing_is_said_about_an_app_the_plugin_does_not_name",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "A control that needs another app is not shown while that app is missing"
+
+[[feature]]
 id = "plugins.slow-install"
 area = "plugins"
 title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself"

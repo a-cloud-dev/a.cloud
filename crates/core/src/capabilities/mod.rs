@@ -14,6 +14,7 @@ mod live;
 mod log;
 mod notices;
 mod outgoing;
+mod peers;
 mod reservations;
 mod rights_changes;
 mod secret_admin;

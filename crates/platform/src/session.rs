@@ -69,6 +69,7 @@ async fn shared(
     match name {
         "identity" => access::identity(capabilities, invocation, function, args).await,
         "config" => access::config(capabilities, invocation, function, args).await,
+        "peers" => access::peers(capabilities, invocation, function, args).await,
         "directory" => directory::call(capabilities, invocation, function, args).await,
         "servers" => servers::call(capabilities, invocation, function, args).await,
         "webhooks" => webhooks::call(capabilities, invocation, function, args).await,
@@ -139,7 +140,7 @@ impl PlatformSession for Session {
                 secrets::sign(capabilities, invocation, args).await
             }
             "secrets" => secrets::call(&mut ready.transaction, function, args).await,
-            name @ ("identity" | "config" | "directory" | "servers" | "webhooks") => {
+            name @ ("identity" | "config" | "peers" | "directory" | "servers" | "webhooks") => {
                 shared(name, capabilities, invocation, (function, args)).await
             }
             "mail-submission" => {

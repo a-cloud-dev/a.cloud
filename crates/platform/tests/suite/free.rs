@@ -2,7 +2,7 @@ use acloud_core::capabilities::CapabilityError;
 use acloud_core::plugins::ComponentGrant;
 use acloud_core::testing::plugin_sql as stmt;
 
-use crate::harness::{Env, INTERFACES, NOTES, SCOPE};
+use crate::harness::{Env, INTERFACES, NOTES, OTHER, SCOPE};
 use crate::lists::acting;
 
 async fn revoke(env: &Env, interface: &str) {
@@ -21,7 +21,7 @@ async fn revoke(env: &Env, interface: &str) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn log_and_transactions_need_no_grant() {
+async fn log_transactions_and_peers_need_no_grant() {
     let env = Env::migrated().await;
     for interface in INTERFACES {
         revoke(&env, interface).await;
@@ -33,10 +33,11 @@ async fn log_and_transactions_need_no_grant() {
             &["x", stmt::ADD_NOTE, "t:refused"],
             &["rollback"],
             &["log", "still here"],
+            &["installed", OTHER],
         ])
         .await;
 
-    assert_eq!(lines, ["ok:", "err:denied:", "ok:", "ok:"]);
+    assert_eq!(lines, ["ok:", "err:denied:", "ok:", "ok:", "ok:true"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -46,7 +47,7 @@ async fn a_free_interface_still_needs_a_running_plugin() {
     let mut stale = running.clone();
     stale.digest = "0".repeat(64);
 
-    for interface in ["log", "transactions", "types"] {
+    for interface in ["log", "transactions", "types", "peers"] {
         let capability = format!("acloud:platform/{interface}@1.0.0");
         env.capabilities
             .require_grant(&running, &capability)

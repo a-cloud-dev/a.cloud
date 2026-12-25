@@ -59,7 +59,8 @@ A port is stable only after its second user.
 - `search`: `find` searches the plugin's own entries for the person in the call, by word and by the start of a title, and returns only what that person may see. There is no full-text search of PostgreSQL in `sql`.
 - `events`: the platform itself publishes `person.removed` and `group.removed`.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
-- `log`, `types` and `transactions` need no grant and are not listed for approval.
+- `log`, `types`, `transactions` and `peers` need no grant and are not listed for approval.
+- `peers`: `is-installed` says whether another plugin runs in the same generation and is switched on, for plugins the manifest names under `[peers]` only. Any other name is `invalid`, whether or not it exists.
 
 ## Sending mail
 

@@ -48,6 +48,7 @@ mod outbound;
 #[cfg(test)]
 mod outgoing;
 #[cfg(test)]
+mod peers;
 mod people;
 #[cfg(test)]
 mod previews;
