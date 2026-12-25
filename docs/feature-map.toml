@@ -153,6 +153,8 @@ tests = [
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
   "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
+  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts",
+  "server/tests/s3_store.rs::a_failed_part_aborts_the_upload_and_is_not_reported_as_stored",
 ]
 [feature.ui]
 route = "/files"

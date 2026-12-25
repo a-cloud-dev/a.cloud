@@ -1,3 +1,4 @@
+mod multipart;
 mod sign;
 mod stall;
 
@@ -17,7 +18,7 @@ use tokio_util::io::ReaderStream;
 use self::sign::{hex_lower, hmac_sha256, sha256_hex, utc_timestamps};
 use laravel::http::client::reqwest::{self, Client, Method, StatusCode};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
 
 const PART_BYTES: usize = 64 * 1024;
 const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
@@ -28,6 +29,11 @@ const PATH_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'~')
     .remove(b'/');
+const QUERY_ENCODE: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct S3Config {
@@ -53,16 +59,18 @@ impl S3Config {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Timeouts {
+pub struct S3Limits {
     pub connect: Duration,
     pub idle: Duration,
+    pub part_bytes: u64,
 }
 
-impl Default for Timeouts {
+impl Default for S3Limits {
     fn default() -> Self {
         Self {
             connect: Duration::from_secs(10),
             idle: Duration::from_secs(60),
+            part_bytes: 64 * 1024 * 1024,
         }
     }
 }
@@ -72,20 +80,22 @@ pub struct S3BlobStore {
     config: S3Config,
     client: Client,
     idle: Duration,
+    part_bytes: u64,
     sent: Arc<AtomicU64>,
 }
 
 impl S3BlobStore {
-    pub fn new(config: S3Config, timeouts: Timeouts) -> Result<Self> {
+    pub fn new(config: S3Config, limits: S3Limits) -> Result<Self> {
         let client = Client::builder()
-            .connect_timeout(timeouts.connect)
+            .connect_timeout(limits.connect)
             .user_agent("a.cloud-blobs")
             .build()
             .map_err(|error| Error::invalid("s3", error.to_string()))?;
         Ok(Self {
             config,
             client,
-            idle: timeouts.idle,
+            idle: limits.idle,
+            part_bytes: limits.part_bytes.max(1),
             sent: Arc::default(),
         })
     }
@@ -122,7 +132,7 @@ impl S3BlobStore {
     fn sign_headers(
         &self,
         method: &str,
-        canonical_uri: &str,
+        (canonical_uri, query): (&str, &str),
         host: &str,
         payload_hash: &str,
     ) -> (String, String) {
@@ -131,7 +141,7 @@ impl S3BlobStore {
             format!("host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
         let signed_headers = "host;x-amz-content-sha256;x-amz-date";
         let canonical_request = format!(
-            "{method}\n{canonical_uri}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
+            "{method}\n{canonical_uri}\n{query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
         );
         let scope = format!("{date_stamp}/{}/s3/aws4_request", self.config.region);
         let string_to_sign = format!(
@@ -155,7 +165,7 @@ impl S3BlobStore {
 
     async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<reqwest::Response> {
         let key = self.config.object_key(hash);
-        let mut request = self.request(Method::GET, &key, EMPTY_SHA256)?;
+        let mut request = self.request(Method::GET, (&key, &[]), EMPTY_SHA256)?;
         if let Some(range) = range {
             let last = range.end.saturating_sub(1);
             request = request.header("range", format!("bytes={}-{last}", range.start));
@@ -174,16 +184,31 @@ impl S3BlobStore {
 
     async fn upload(&self, hash: &str, file: &Path) -> Result<()> {
         let key = self.config.object_key(hash);
-        let file = File::open(file).await?;
-        let length = file.metadata().await?.len();
+        let length = tokio::fs::metadata(file).await?.len();
+        if length > self.part_bytes {
+            return self.upload_in_parts(&key, file, length).await;
+        }
+        self.send((&key, &[]), file, (0, length)).await?;
+        Ok(())
+    }
+
+    async fn send(
+        &self,
+        target: (&str, &[(&str, &str)]),
+        file: &Path,
+        (start, length): (u64, u64),
+    ) -> Result<reqwest::Response> {
+        let mut file = File::open(file).await?;
+        file.seek(SeekFrom::Start(start)).await?;
         let (progress, moved) = watch::channel(());
         let sent = Arc::clone(&self.sent);
-        let body = ReaderStream::with_capacity(file, PART_BYTES).inspect_ok(move |part| {
-            sent.fetch_add(part.len() as u64, Ordering::Relaxed);
-            progress.send_replace(());
-        });
+        let body =
+            ReaderStream::with_capacity(file.take(length), PART_BYTES).inspect_ok(move |part| {
+                sent.fetch_add(part.len() as u64, Ordering::Relaxed);
+                progress.send_replace(());
+            });
         let request = self
-            .request(Method::PUT, &key, UNSIGNED_PAYLOAD)?
+            .request(Method::PUT, target, UNSIGNED_PAYLOAD)?
             .header("content-type", "application/octet-stream")
             .header("content-length", length)
             .body(reqwest::Body::wrap_stream(body));
@@ -193,12 +218,12 @@ impl S3BlobStore {
         if !response.status().is_success() {
             return Err(not_stored(&format!("PUT answered {}", response.status())));
         }
-        Ok(())
+        Ok(response)
     }
 
     async fn remove(&self, hash: &str) -> Result<()> {
         let key = self.config.object_key(hash);
-        let request = self.request(Method::DELETE, &key, EMPTY_SHA256)?;
+        let request = self.request(Method::DELETE, (&key, &[]), EMPTY_SHA256)?;
         let response = stall::answer(request.send(), self.idle)
             .await
             .map_err(|reason| not_stored(&reason))?;
@@ -212,11 +237,18 @@ impl S3BlobStore {
     fn request(
         &self,
         method: Method,
-        key: &str,
+        (key, query): (&str, &[(&str, &str)]),
         payload_hash: &str,
     ) -> Result<reqwest::RequestBuilder> {
         let (url, host, uri) = self.url_and_host(key)?;
-        let (amz_date, auth) = self.sign_headers(method.as_str(), &uri, &host, payload_hash);
+        let query = query_string(query);
+        let (amz_date, auth) =
+            self.sign_headers(method.as_str(), (&uri, &query), &host, payload_hash);
+        let url = if query.is_empty() {
+            url
+        } else {
+            format!("{url}?{query}")
+        };
         Ok(self
             .client
             .request(method, url)
@@ -259,6 +291,16 @@ impl RemoteBlobs for S3BlobStore {
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.remove(hash))
     }
+}
+
+fn query_string(pairs: &[(&str, &str)]) -> String {
+    let encode = |text: &str| utf8_percent_encode(text, QUERY_ENCODE).to_string();
+    let mut encoded: Vec<String> = pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode(name), encode(value)))
+        .collect();
+    encoded.sort_unstable();
+    encoded.join("&")
 }
 
 fn not_stored(reason: &str) -> Error {

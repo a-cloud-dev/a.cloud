@@ -70,7 +70,7 @@ async fn build_cloud(app: &laravel::container::Container) -> laravel::Result<Clo
     let remote_blobs: Option<Arc<dyn RemoteBlobs>> = match cluster.s3_config() {
         Some(s3) => Some(Arc::new(super::s3::S3BlobStore::new(
             s3,
-            super::s3::Timeouts::default(),
+            super::s3::S3Limits::default(),
         )?)),
         None => None,
     };
