@@ -2252,6 +2252,17 @@ route = "/apps/{plugin}"
 control = "Table cell"
 
 [[feature]]
+id = "plugins.pages.search_in_form"
+area = "plugins"
+title = "Enter in a search field inside a form searches and leaves the form as it is"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/fields.dom.test.tsx::keeps Enter for itself and leaves the form as it is"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "SearchField"
+
+[[feature]]
 id = "plugins.pages.faces"
 area = "plugins"
 title = "A filter chip of an app may show a face in place of its words"

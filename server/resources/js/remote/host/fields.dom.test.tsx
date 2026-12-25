@@ -55,11 +55,27 @@ describe('a toolbar in one line', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, 'print')
       field.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await act(async () => void field.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await key(field, 'Enter')
     await click(view.container.querySelector('[data-slot="toggle-chip"]'))
 
     expect(view.sent).toEqual([['change', 'print'], ['submit', 'print'], ['change', true]])
     expect(view.container.querySelector('[data-slot="toggle-chip"]')?.getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('a search field in a form', () => {
+  const inside: WireNode[] = [
+    [2, 'Form', { label: 'Move' }, ['submit'], [3]],
+    [3, 'SearchField', { label: 'Find a page', value: '' }, ['change', 'submit'], []],
+  ]
+
+  test('keeps Enter for itself and leaves the form as it is', async () => {
+    const view = await draw(inside)
+    const field = input(view.container)
+    await key(field, 'Enter')
+
+    expect(field.form?.getAttribute('aria-label')).toBe('Move')
+    expect(view.sent).toEqual([['submit', '']])
   })
 })
 
