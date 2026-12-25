@@ -868,7 +868,12 @@ area = "shell"
 title = "Command palette on Cmd/Ctrl+K: global search, jump to any app or recent item, create anything"
 status = "done"
 endpoints = ["GET /search"]
-tests = ["server/resources/js/ui/hooks/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers"]
+tests = [
+  "server/resources/js/ui/hooks/hotkeys.test.ts::mod matches command and control, a plain key matches only without modifiers",
+  "server/resources/js/ui/readyView.dom.test.tsx::a prepared view is drawn at once, not only after its code was asked for again",
+  "server/resources/js/features/shell/Overlays.dom.test.tsx::the search is loaded once the page has nothing else to do, before anybody asks for it",
+  "server/resources/e2e/keyboard.spec.ts::letters typed right after the first Ctrl+K are in the search, also on a slow line",
+]
 [feature.ui]
 route = "/home"
 control = "Search button in the header or Cmd/Ctrl+K"
