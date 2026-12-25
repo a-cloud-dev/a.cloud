@@ -4,6 +4,8 @@
 
 The image is built from the root of the repository (`docker build --file deploy/Dockerfile.db .`), because it carries `LICENSE`, `NOTICE` and `THIRD-PARTY-LICENCES.txt` in `/usr/local/share/licenses/a.cloud`, beside the licence of pgvector out of the archive it is built from.
 
+Apart from pgvector and the start script, everything in it comes unchanged from the official PostgreSQL image on Alpine Linux. Alpine contains packages under the GPL, BusyBox (GPL-2.0-only) among them. `THIRD-PARTY-LICENCES.txt` does not list the packages of Alpine, and the image has no source code of them. `docker run --rm --entrypoint apk <image> list --installed` shows each package with its licence; the sources are kept by Alpine at <https://gitlab.alpinelinux.org/alpine/aports>.
+
 At start `deploy/db-tune.sh` reads the container's memory limit (cgroup, else the host's memory) and starts PostgreSQL with:
 
 | Setting | Default | Override |
