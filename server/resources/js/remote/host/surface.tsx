@@ -1,5 +1,4 @@
-import { use, useRef, useState } from 'react'
-import type { PropsOf } from '@a-cloud/ui/contract'
+import { use, useEffect, useRef, useState } from 'react'
 import type { Json } from '@a-cloud/ui/protocol'
 import { useT } from '@/i18n'
 import { BytesFailure, getBytes, statusOf } from '@/http/bytes'
@@ -7,14 +6,14 @@ import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
-import { reloadPage } from '@/ui/hooks/reloadPage'
-import { useAskWhile } from '@/ui/hooks/useLeaveGuard'
-import { openInTab, shownAddress } from '@/ui/hooks/openTab'
-import { notify } from '@/ui/hooks/snackbar'
-import { globalKeys, runGlobalKey } from '@/ui/hooks/hotkeys'
-import { watchFrameWriting, type FrameWriting } from '@/ui/hooks/frameWriting'
-import { surfaceTheme, watchSurfaceTheme } from '@/ui/hooks/surfaceEnvironment'
-import { useSurfaceLink } from '@/ui/hooks/useSurfaceLink'
+import { beforeUnload } from '@/ui/dom/beforeUnload'
+import { openInTab, shownAddress } from '@/ui/dom/openTab'
+import { reloadPage } from '@/ui/dom/reloadPage'
+import { notify } from '@/ui/dom/snackbar'
+import { globalKeys, runGlobalKey } from '@/ui/hotkeys'
+import { watchFrameWriting, type FrameWriting } from '@/ui/dom/frameWriting'
+import { surfaceTheme, watchSurfaceTheme } from '@/ui/dom/surfaceEnvironment'
+import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
 import { SurfaceFrame } from '@/ui/SurfaceFrame'
 import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
@@ -24,9 +23,10 @@ import { holdsWork } from './renewal.ts'
 import { leadToSignIn } from './signedOut.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
+import type { PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'Surface'> }
+type Props = PartProps<'Surface'>
 
 const current = (session: Session, id: number) => {
   const node = session.node(id)
@@ -87,7 +87,7 @@ function handlers({ session, id, fail, started, rooms, reach, writing, answered,
 
 type Ends = { fail: (reason: string) => void; signedOut: () => void; gone: () => void }
 
-function LiveSurface({ session, id, props, fail, signedOut, gone }: Props & Ends) {
+function LiveSurface({ session, node: { id, props }, fail, signedOut, gone }: Props & Ends) {
   const host = useRef<SurfaceHost | null>(null)
   const shown = useRef<HTMLIFrameElement | null>(null)
   const release = useRef<(() => void)[]>([])
@@ -122,13 +122,12 @@ function LiveSurface({ session, id, props, fail, signedOut, gone }: Props & Ends
     })
   }
 
-  useSurfaceLink(
-    props.data,
-    names,
-    () => host.current?.data(props.data ?? null),
-    () => host.current?.files(names === '' ? [] : names.split('\n')),
-    () => release.current.splice(0).forEach((stop) => stop()),
-  )
+  useEffect(() => host.current?.data(props.data ?? null), [props.data])
+  useEffect(() => host.current?.files(names === '' ? [] : names.split('\n')), [names])
+  useEffect(() => {
+    const stops = release.current
+    return () => stops.splice(0).forEach((stop) => stop())
+  }, [])
 
   return (
     <SurfaceFrame
@@ -148,7 +147,7 @@ type Trouble = 'failed' | 'signedOut' | 'older'
 
 function Older({ session }: { session: Session }) {
   const t = useT()
-  useAskWhile(() => holdsWork(session))
+  useWhileMounted(() => beforeUnload(() => holdsWork(session)))
   return <Empty role="alert" title={t('plugin.older.title')} body={t('plugin.older.body')} action={<Button variant="filled" onClick={reloadPage}>{t('plugin.older.reload')}</Button>} />
 }
 
@@ -160,7 +159,8 @@ function Stopped({ trouble, name, retry }: { trouble: Exclude<Trouble, 'older'>;
   return <Empty role="alert" title={t('plugin.signedOut.title')} body={t('plugin.signedOut.body')} action={<>{signIn}{again}</>} />
 }
 
-export function RemoteSurface({ session, id, props }: Props) {
+export function RemoteSurface({ session, node }: Props) {
+  const { props } = node
   const [attempt, setAttempt] = useState(0)
   const [trouble, setTrouble] = useState<Trouble | null>(null)
   const declared = session.plugin.assets && Object.hasOwn(session.plugin.surfaces ?? {}, props.name)
@@ -177,8 +177,7 @@ export function RemoteSurface({ session, id, props }: Props) {
     <LiveSurface
       key={`${attempt}:${props.name}`}
       session={session}
-      id={id}
-      props={props}
+      node={node}
       gone={() => setTrouble('older')}
       signedOut={() => {
         setTrouble('signedOut')

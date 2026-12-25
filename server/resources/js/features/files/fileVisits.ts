@@ -2,7 +2,7 @@ import { router } from '@inertiajs/react'
 import type { Errors } from '@inertiajs/core'
 import type { FileEntry } from '@/types/api'
 import { tNow, tNowPlural } from '@/i18n'
-import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { notify, notifyError } from '@/ui/dom/snackbar'
 import { isPastFirstPage } from './loadedPages'
 import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 

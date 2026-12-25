@@ -2,7 +2,7 @@ import { PaperclipIcon, XIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { Icon } from './Icon'
 import { ProgressBar } from './ProgressBar'
-import { isPending, type UploadItem } from './useUploads'
+import { isPending, type UploadItem } from './useFieldUploads'
 
 type Props = { items: readonly UploadItem[]; remove: (key: number) => void; removeText: (name: string) => string }
 

@@ -1,24 +1,23 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { router } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { AppMark } from '@/ui/AppMark'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Dock } from '@/ui/Dock'
-import { useArrivals, useAskBeforeUnload } from '@/ui/hooks/useLeaveGuard'
-import { useRepeating, useWhen } from '@/ui/hooks/useWhen'
+import { beforeUnload } from '@/ui/dom/beforeUnload'
 import { WrittenHere } from '@/ui/hooks/useWritten'
 import { PLUGIN_ICON_GLYPHS } from '@/ui/pluginIcons'
 import { RunningPill } from '@/ui/RunningPill'
 import { later } from '@/ui/timers'
 import { Away } from './dock.tsx'
-import { answered, asked, drop, forget, heard, heldNow, keptWindow, subscribeKept, unsavedIn, windowIds, type Held, type KeptWindow } from './kept.ts'
+import { answered, asked, drop, forget, heard, keptWindow, unsavedIn, useHeld, windowIds, type Held, type KeptWindow } from './kept.ts'
 import { LeaveGuard } from './leaving.tsx'
+import { useTree } from './part.ts'
 import { RemoteNode } from './RemoteNode.tsx'
 import { wordsOf } from './words.ts'
 
 const CHECK_MS = 30_000
 const CLOSING_MS = 500
-const NONE: readonly Held[] = []
 
 const signsOut = (url: URL): boolean => url.pathname === '/logout'
 
@@ -34,6 +33,19 @@ function check(done: () => void) {
       done()
     },
   })
+}
+
+function keepChecking(): () => void {
+  let isOver = false
+  let cancel = () => {}
+  const wait = () => {
+    if (!isOver) cancel = later(() => check(wait), CHECK_MS)
+  }
+  wait()
+  return () => {
+    isOver = true
+    cancel()
+  }
 }
 
 function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
@@ -62,11 +74,14 @@ function Pill({ held, kept }: { held: Held; kept: KeptWindow }) {
 
 function HeldWindows({ held }: { held: Held }) {
   const { session, isHere } = held
-  const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
+  const tree = useTree(session)
   const kept = keptWindow(tree)
   const isOver = !isHere && !kept && !unsavedIn(tree)
-  useWhen(isOver, () => drop(session))
-  useAskBeforeUnload(kept !== undefined)
+  const isKept = kept !== undefined
+  useEffect(() => {
+    if (isOver) drop(session)
+  }, [isOver, session])
+  useEffect(() => (isKept ? beforeUnload(() => true) : undefined), [isKept])
   if (!isHere && !kept) return null
   return (
     <Away value={!isHere}>
@@ -81,10 +96,11 @@ function HeldWindows({ held }: { held: Held }) {
 }
 
 export function WindowHost() {
-  const held = useSyncExternalStore(subscribeKept, heldNow, () => NONE)
+  const held = useHeld()
   const away = held.filter((entry) => !entry.isHere)
-  useArrivals(heard)
-  useRepeating(away.length > 0, CHECK_MS, check)
+  const isAway = away.length > 0
+  useEffect(() => router.on('navigate', (event) => heard(event.detail.page.props)), [])
+  useEffect(() => (isAway ? keepChecking() : undefined), [isAway])
   return (
     <>
       {away.some(({ session }) => unsavedIn(session.state().tree)) ? <LeaveGuard asks={signsOut} onDiscard={() => forget()} /> : null}

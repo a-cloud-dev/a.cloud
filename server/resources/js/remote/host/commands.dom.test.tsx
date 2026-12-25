@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test } from 'vitest'
-import { useHotkeyDispatcher } from '@/ui/hooks/hotkeys'
+import { useHotkeyDispatcher } from '@/ui/hotkeys'
 import { cleanup, click, draw } from './testing.dom.tsx'
 
 Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } })

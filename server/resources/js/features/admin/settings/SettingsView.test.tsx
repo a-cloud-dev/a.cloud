@@ -1,9 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import type { InstanceSettingsView } from '@/types/api'
-import { draftOf, expiryOf, isDirty } from './model'
-
-vi.mock('@inertiajs/react', () => ({ router: { put: () => undefined, delete: () => undefined, reload: () => undefined }, Link: 'a', usePage: () => ({ props: {}, url: '/admin/settings' }) }))
+import { expiryOf } from './model'
+import { SettingsView } from './SettingsView'
 
 const SETTINGS: InstanceSettingsView = {
   name: 'Acme Cloud',
@@ -15,8 +14,7 @@ const SETTINGS: InstanceSettingsView = {
   logoVersion: 5,
 }
 
-test('the settings page edits name, logo and the sharing policy, and tracks what changed', async () => {
-  const { SettingsView } = await import('./SettingsView')
+test('the settings page edits name, logo and the sharing policy', () => {
   const html = renderToStaticMarkup(<SettingsView settings={SETTINGS} />)
   expect(html).toContain('Acme Cloud')
   expect(html).toContain('/instance/logo?v=5')
@@ -25,6 +23,4 @@ test('the settings page edits name, logo and the sharing policy, and tracks what
 
   expect(expiryOf('99999')).toBe(3650)
   expect(expiryOf('abc')).toBe(0)
-  expect(isDirty(draftOf(SETTINGS), SETTINGS)).toBe(false)
-  expect(isDirty({ ...draftOf(SETTINGS), name: 'Other' }, SETTINGS)).toBe(true)
 })

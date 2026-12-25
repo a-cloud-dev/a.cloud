@@ -1,6 +1,6 @@
 import { Dialog } from './Dialog'
-import { display, useHotkeyList, type Hotkey } from './hooks/hotkeys'
-import { isApplePlatform } from './hooks/platform'
+import { display, useHotkeyList, type Hotkey } from './hotkeys'
+import { isApplePlatform } from './dom/platform'
 
 type Props = { open: boolean; onOpenChange: (open: boolean) => void; title: string; closeLabel: string }
 

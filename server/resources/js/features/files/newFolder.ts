@@ -1,3 +1,3 @@
-import { requestChannel } from '@/ui/hooks/request'
+import { createStore } from '@/ui/store'
 
-export const newFolder = requestChannel<{ parentId: number }>()
+export const newFolder = createStore<{ parentId: number } | null>(null)

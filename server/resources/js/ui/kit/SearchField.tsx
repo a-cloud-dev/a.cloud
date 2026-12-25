@@ -1,6 +1,6 @@
 import type { InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
 import { IconButton } from '../Button'
-import { isPlainEnter } from '../hooks/plainEnter'
+import { isPlainEnter } from '../dom/plainEnter'
 import { cn } from '../shadcn/utils'
 import { SearchIcon, XIcon } from 'lucide-react'
 

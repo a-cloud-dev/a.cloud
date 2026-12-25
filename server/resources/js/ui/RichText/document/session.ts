@@ -108,19 +108,25 @@ export class RichTextSession {
     this.rich?.engine.redraw()
   }
 
+  found = (): Problem | null => this.problem
+
   receive(value: DocNode | null): Problem | null {
+    this.take(value)
+    this.watchers.forEach((watcher) => watcher())
+    return this.problem
+  }
+
+  private take(value: DocNode | null): void {
     const doc = this.accept(value)
     const next = this.problem || !this.rich ? null : this.parse(this.rich.engine, doc)
-    if (!next || !this.rich) return this.problem
+    if (!next || !this.rich) return
     const same = (other: PmNode) => next.eq(other) || (isEmptyDocument(next) && isEmptyDocument(other))
     const repeated = this.received !== null && same(this.received)
     this.received = next
-    if (repeated) return null
+    if (repeated) return
     const echo = this.unconfirmed.findIndex(same)
     this.unconfirmed = echo >= 0 ? this.unconfirmed.slice(echo + 1) : []
     if (echo < 0 && !same(this.rich.engine.getState().doc)) this.rich.engine.replaceDocument(next)
-    this.watchers.forEach((watcher) => watcher())
-    return null
   }
 
   private parse(engine: TextEngine, doc: DocNode | null): PmNode | null {

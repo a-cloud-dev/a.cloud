@@ -1,4 +1,4 @@
-import { useAppBar, useStripShown, type NavMode, type NavTab } from '@/ui/hooks/appBar'
+import { useAppBar, useBarPart, type NavMode, type NavTab } from '@/ui/appBar'
 import { asBottom } from './navFace'
 import type { BottomItem } from './BottomNav'
 
@@ -9,7 +9,7 @@ export function useSideBar({ declared, planned = [], suite, wide, phone, collaps
   const mode = file ? 'none' : nav?.mode ?? declared ?? 'side'
   const column = mode !== 'none' && !(mode === 'bare' && planned.length === 0)
   const strip = !phone && mode === 'strip'
-  useStripShown(strip && !collapsed)
+  useBarPart('strip', strip && !collapsed)
   const own = [...planned, ...(nav?.tabs ?? [])].map((tab) => asBottom(tab, nav?.press))
   const replaced = phone && mode === 'strip' && suite !== undefined && (!nav || own.length > 0)
   return { column: (wide || strip) && column, strip, bottom: replaced ? own : suite, moved: replaced ? suite : [] }

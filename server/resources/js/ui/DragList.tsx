@@ -1,13 +1,14 @@
-import { useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { RowCheck } from './RowCheck'
 import { Menu, type MenuEntry } from './Menu'
 import { cn } from './shadcn/utils'
-import { draggedOver, endListDrag, liftedOf, listsOf, movingWith, startListDrag, watchLifted } from './hooks/listDrag'
+import { draggedOver, endListDrag, lifted, listsOf, movingWith, startListDrag } from './listDrag'
 import { moveTo, stepMove, withRange, type ListMove, type Step } from './listMove'
 import { ListRowsContext, type ListRows } from './listRows'
 import { QuickEntry } from './QuickEntry'
+import { useStore } from './store'
 
 export type DragListLabels = { select: (title: string) => string; more: (title: string) => string; up: string; down: string; moveTo: (list: string) => string; add: string }
 
@@ -55,7 +56,7 @@ function MoveMenu({ group, listKey, item, title, labels, before, send }: MoveMen
 
 export function DragList({ group, listKey, label, labels, items, selection, onMove, onAdd, children }: Props) {
   const [over, setOver] = useState<{ before: string | null } | null>(null)
-  const lifted = useSyncExternalStore(watchLifted, liftedOf)
+  const carried = useStore(lifted)
   const anchor = useRef<string | null>(null)
   const ranged = useRef(false)
   const send = (find: (moving: string[]) => ListMove | null, item: string) => {
@@ -107,7 +108,7 @@ export function DragList({ group, listKey, label, labels, items, selection, onMo
         onKeyDown: (event) => press(event, item),
       },
       className: cn(
-        lifted?.group === group && lifted.items.includes(item) && 'opacity-40',
+        carried?.group === group && carried.items.includes(item) && 'opacity-40',
         over?.before === item && 'shadow-[inset_0_2px_0_var(--color-primary)]',
         over !== null && over.before === null && next === null && 'shadow-[inset_0_-2px_0_var(--color-primary)]',
       ),

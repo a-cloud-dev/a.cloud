@@ -2,7 +2,7 @@ import { useState, type MouseEvent, type ReactElement } from 'react'
 import type { RibbonItem, RibbonSmall } from '@a-cloud/ui/ribbon'
 import { Menu } from '../Menu'
 import { Popover } from '../Popover'
-import { useGridKeys } from '../hooks/useGridKeys'
+import { gridKeys } from '../dom/gridKeys'
 import { GridPicker } from '../kit/GridPicker'
 import { PLUGIN_ICON_GLYPHS } from '../pluginIcons'
 import { cn } from '../shadcn/utils'
@@ -25,7 +25,7 @@ type RowsProps = { control: Control; off: readonly string[]; chosen: string | un
 
 function Entries({ control, off, chosen, pick }: RowsProps) {
   const { preview } = useRibbon()
-  const keys = useGridKeys(control.grid ? CELLS : 1)
+  const keys = gridKeys(control.grid ? CELLS : 1)
   return grouped(control.menu ?? []).map(({ group, items }, index) => (
     <div key={group ?? index} role="group" aria-label={group ?? control.label}>
       {group ? <p className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">{group}</p> : null}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { RibbonSmall } from '@a-cloud/ui/ribbon'
 import { Button } from '../Button'
 import { TextField } from '../Fields'
-import { useGridKeys } from '../hooks/useGridKeys'
+import { gridKeys } from '../dom/gridKeys'
 import { grouped } from './entries'
 import { useRibbon } from './values'
 
@@ -15,7 +15,7 @@ type Props = { id: string; label: string; palette: Palette; value: string | unde
 
 export function Swatches({ id, label, palette, value, pick }: Props) {
   const { preview } = useRibbon()
-  const keys = useGridKeys(COLUMNS)
+  const keys = gridKeys(COLUMNS)
   const [hex, setHex] = useState('')
   const typed = HEX.exec(hex.trim())?.[1]
   return (

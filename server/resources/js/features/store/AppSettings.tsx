@@ -6,7 +6,7 @@ import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { SelectField, Switch, TextField } from '@/ui/Fields'
 import { SettingRow } from '@/ui/SettingRow'
-import { notify } from '@/ui/hooks/snackbar'
+import { notify } from '@/ui/dom/snackbar'
 
 type Value = AdminSettingView['value']
 type Edits = Readonly<Record<string, Value>>

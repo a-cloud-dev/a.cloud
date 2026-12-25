@@ -1,31 +1,29 @@
-import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import type { TreeNode } from '@a-cloud/ui/check'
 import { useT } from '@/i18n'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
-import { useRegisterHotkeys } from '@/ui/hooks/hotkeys'
+import { useRegisterHotkeys } from '@/ui/hotkeys'
 import { Popover } from '@/ui/Popover'
 import { Seen } from '@/ui/Seen'
 import { UploadField } from '@/ui/UploadField'
 import { DropArea } from '@/ui/DropArea'
 import { filesAddress } from './files.tsx'
+import { usePageFiles, type PartProps } from './part.ts'
 import { fileAddress, type Session } from './session.ts'
 
-type Extra = Extract<TreeNode, { type: 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover' }>
+type Extra = 'DropArea' | 'FileField' | 'Image' | 'FileLink' | 'WhenVisible' | 'Hotkey' | 'Popover'
 
-type Props = { session: Session; id: number; node: Extra; children: ReactNode }
-
-function RemoteHotkey({ session, id, keys, label }: { session: Session; id: number; keys: string; label: string }) {
-  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+'), run: () => void session.emit(id, 'press', null) }])
+function RemoteHotkey({ session, node }: PartProps<'Hotkey'>) {
+  const { keys, label } = node.props
+  useRegisterHotkeys([{ id: `plugin:${session.plugin.id}:${node.id}`, keys, label, group: session.plugin.name, global: keys.startsWith('mod+'), run: () => void session.emit(node.id, 'press', null) }])
   return null
 }
 
-export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
+export function RemoteExtra({ session, node, children }: PartProps<Extra>): ReactNode {
   const t = useT()
-  const files = useSyncExternalStore(session.subscribe, session.pageFiles)
+  const files = usePageFiles(session)
   const emit = (name: string, detail: Parameters<Session['emit']>[2]) => {
-    if (node.events.includes(name)) session.emit(id, name, detail)
+    if (node.events.includes(name)) session.emit(node.id, name, detail)
   }
 
   switch (node.type) {
@@ -79,7 +77,7 @@ export function RemoteExtra({ session, id, node, children }: Props): ReactNode {
     case 'WhenVisible':
       return <Seen onSeen={() => emit('visible', null)}>{children}</Seen>
     case 'Hotkey':
-      return <RemoteHotkey session={session} id={id} keys={node.props.keys} label={node.props.label} />
+      return <RemoteHotkey session={session} node={node} />
     case 'Popover':
       return (
         <Popover

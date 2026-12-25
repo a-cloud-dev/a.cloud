@@ -1,9 +1,9 @@
 import { UploadIcon } from 'lucide-react'
 import { accepts } from './accepts'
-import { usePageDrop } from './hooks/usePageDrop'
+import { usePageDrop } from './usePageDrop'
 import { Icon } from './Icon'
 import { UploadRows } from './UploadRows'
-import { isPending, uploadedOf, useUploads, type Upload, type Uploaded } from './useUploads'
+import { isPending, uploadedOf, useFieldUploads, type Upload, type Uploaded } from './useFieldUploads'
 
 type Props = {
   label: string
@@ -15,7 +15,7 @@ type Props = {
 }
 
 export function DropArea({ label, accept, disabled = false, texts, upload, onDrop }: Props) {
-  const { items, add, remove } = useUploads(upload, texts.failed, (now, apply) => {
+  const { items, add, remove } = useFieldUploads(upload, texts.failed, (now, apply) => {
     if (now.some(isPending)) return
     const files = uploadedOf(now)
     if (files.length === 0) return

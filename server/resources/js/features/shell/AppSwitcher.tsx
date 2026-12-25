@@ -4,7 +4,7 @@ import { Link } from '@inertiajs/react'
 import { useT } from '@/i18n'
 import { IconButton } from '@/ui/Button'
 import { Popover } from '@/ui/Popover'
-import { useRecent } from '@/ui/hooks/recentItems'
+import { useRecent } from '@/ui/recentItems'
 import { HistoryIcon, LayoutGridIcon, LockIcon } from 'lucide-react'
 
 export type SwitcherApp = { id: string; href: string; label: string; icon: ReactNode; locked?: string; spoken?: string }

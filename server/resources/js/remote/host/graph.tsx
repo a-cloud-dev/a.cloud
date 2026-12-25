@@ -1,26 +1,23 @@
 import * as v from 'valibot'
-import { contract, type PropsOf } from '@a-cloud/ui/contract'
+import { contract } from '@a-cloud/ui/contract'
 import { useT } from '@/i18n'
 import { Graph } from '@/ui/graph/Graph'
-import type { Session } from './session.ts'
-import { useMoves } from './useMoves.ts'
+import { sends, useMoved, type PartProps } from './part.ts'
 
-type Props = { session: Session; id: number; props: PropsOf<'Graph'>; events: readonly string[] }
-
-export default function RemoteGraph({ session, id, props, events }: Props) {
+export default function RemoteGraph({ session, node }: PartProps<'Graph'>) {
   const t = useT()
-  const order = () => {
-    const held = session.node(id)
-    return JSON.stringify(held?.type === 'Graph' ? held.props.nodes.map((node) => [node.id, node.x, node.y]) : [])
-  }
-  const [sent, move] = useMoves(session, id, `graph:${id}`, order)
-  const moves = new Map(sent.filter((detail) => v.is(contract.Graph.events.move, detail)).map((detail) => [detail.id, detail]))
-  const listens = (name: string) => events.includes(name)
+  const { props } = node
+  const on = sends(session, node)
+  const [nodes, move] = useMoved<typeof node, (typeof node.props.nodes)[number]>(session, node, {
+    items: (held) => held.props.nodes,
+    order: ({ id, x, y }) => [id, x, y],
+    apply: (held, detail) => (v.is(contract.Graph.events.move, detail) ? held.map((one) => (one.id === detail.id ? { ...one, ...detail } : one)) : held),
+  })
 
   return (
     <Graph
       label={props.label}
-      nodes={props.nodes.map((node) => ({ ...node, ...moves.get(node.id) }))}
+      nodes={nodes}
       edges={props.edges}
       empty={props.empty}
       texts={{
@@ -35,11 +32,11 @@ export default function RemoteGraph({ session, id, props, events }: Props) {
         to: (to) => t('plugin.graph.to', { to }),
         none: t('plugin.graph.none'),
       }}
-      onMove={listens('move') ? (node, place) => move({ id: node, ...place }) : undefined}
-      onConnect={listens('connect') ? (from, to) => void session.emit(id, 'connect', { from, to }) : undefined}
-      onDisconnect={listens('disconnect') ? (from, to) => void session.emit(id, 'disconnect', { from, to }) : undefined}
-      onOpen={listens('open') ? (node) => void session.emit(id, 'open', node) : undefined}
-      onAdd={listens('add') ? (place) => void session.emit(id, 'add', place) : undefined}
+      onMove={node.events.includes('move') ? (id, place) => move({ id, ...place }) : undefined}
+      onConnect={on('connect', (from: string, to: string) => ({ from, to }))}
+      onDisconnect={on('disconnect', (from: string, to: string) => ({ from, to }))}
+      onOpen={on('open', (id: string) => id)}
+      onAdd={on('add', (place: { x: number; y: number }) => place)}
     />
   )
 }

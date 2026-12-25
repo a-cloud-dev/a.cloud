@@ -16,19 +16,19 @@ function Choices({ entry, apps, preferred }: { entry: FileEntry; apps: readonly 
   const [always, setAlways] = useState(false)
   const extension = extensionOf(entry.name)
   const open = () => {
-    openWith.close()
+    openWith.set(null)
     launch(entry.id, app, always)
   }
   return (
     <Dialog
       open
-      onOpenChange={(next) => (next ? undefined : openWith.close())}
+      onOpenChange={(next) => (next ? undefined : openWith.set(null))}
       title={t('files.openWith.title', { name: entry.name })}
       closeLabel={t('common.close')}
       width={420}
       actions={
         <>
-          <Button variant="text" onClick={openWith.close}>
+          <Button variant="text" onClick={() => openWith.set(null)}>
             {t('common.cancel')}
           </Button>
           <Button variant="filled" onClick={open}>

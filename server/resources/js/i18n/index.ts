@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { createStore, useStore } from '@/ui/store'
 import type { MessageKey, PluralKey } from './messages'
 import { formatterFor, type Formatter } from './format'
-import { getLocale, setLocale as storeLocale, useLocale as useStoredLocale, type Locale } from './locale'
+import { getLocale, setLocale as storeLocale, useStoredLocale, type Locale } from './locale'
 
 export { LOCALES, type Locale } from './locale'
 export type { MessageKey, PluralKey } from './messages'
@@ -13,19 +14,12 @@ type Catalogue = Record<MessageKey, string>
 
 const catalogues: Partial<Record<Locale, Catalogue>> = {}
 const inflight: Partial<Record<Locale, Promise<Catalogue>>> = {}
-const listeners = new Set<() => void>()
 const translators = new Map<Locale, Translator>()
-let version = 0
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
+const loads = createStore(0)
 
 function notifyLoaded() {
-  version += 1
   translators.clear()
-  listeners.forEach((listener) => listener())
+  loads.set(loads.get() + 1)
 }
 
 export function loadLocale(locale: Locale): Promise<Catalogue> {
@@ -51,7 +45,7 @@ export function setLocale(next: Locale): void {
 
 export function useLocale(): Locale {
   const locale = useStoredLocale()
-  useSyncExternalStore(subscribe, () => version, () => version)
+  useStore(loads)
   if (!catalogues[locale]) void loadLocale(locale)
   return locale
 }
@@ -125,7 +119,7 @@ export function translatorFor(locale: Locale): Translator {
 export function useT(): Translator {
   const locale = useLocale()
   const current = () => translatorFor(locale)
-  return useSyncExternalStore(subscribe, current, current)
+  return useSyncExternalStore(loads.subscribe, current, current)
 }
 
 export function useFormat(): Formatter {

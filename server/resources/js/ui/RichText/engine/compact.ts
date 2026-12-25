@@ -1,5 +1,5 @@
 import { richNodes } from '../blocks/nodes'
-import { followLink } from '../../hooks/followLink'
+import { followLink } from '../../dom/followLink'
 import { linkNavigation } from '../plugins/links'
 import { appBlocks, type AppBlock } from '../plugins/appBlocks'
 import { imageSources, type RichTextImage } from '../document/images'

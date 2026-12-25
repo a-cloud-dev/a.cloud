@@ -5,7 +5,7 @@
   "type": "module",
   "sideEffects": [
     "**/*.css",
-    "**/ui/hooks/csp.ts"
+    "**/ui/dom/csp.ts"
   ],
   "scripts": {
     "dev": "vite",

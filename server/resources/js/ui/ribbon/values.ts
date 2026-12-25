@@ -1,5 +1,6 @@
 import { createContext, use, useSyncExternalStore } from 'react'
 import type { RibbonValue } from '@a-cloud/ui/ribbon'
+import { createSignal } from '../store'
 
 export type Fed = { values?: Record<string, RibbonValue>; shown?: readonly string[]; tab?: string }
 
@@ -12,7 +13,7 @@ export function createValues(first: Fed = {}) {
   let values = new Map<string, RibbonValue>()
   let shown = NOTHING_SHOWN
   let tab: string | undefined
-  const listeners = new Set<() => void>()
+  const { tell, subscribe } = createSignal()
 
   const take = (fed: Fed): void => {
     values = new Map(
@@ -24,7 +25,7 @@ export function createValues(first: Fed = {}) {
     const next = fed.shown ?? NOTHING_SHOWN
     if (next.join('\n') !== shown.join('\n')) shown = next
     tab = fed.tab
-    listeners.forEach((listener) => listener())
+    tell()
   }
   take(first)
 
@@ -33,10 +34,7 @@ export function createValues(first: Fed = {}) {
     value: (id: string) => values.get(id) ?? NONE,
     shown: () => shown,
     tab: () => tab,
-    subscribe: (listener: () => void) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
+    subscribe,
   }
 }
 

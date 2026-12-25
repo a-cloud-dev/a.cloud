@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { showDragLabel } from './hooks/dnd'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
-import { holdStill, useTouchCarry } from './hooks/useTouchCarry'
+import { holdStill, useTouchCarry } from './tree/useTouchCarry'
 import { dropMove, rowsOf, stepMove, zoneAt, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
 import { TreeItem, type SortableTreeLabels } from './tree/TreeItem'
 

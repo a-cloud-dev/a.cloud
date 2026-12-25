@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
 import type { Errors, GuestMessage } from '@a-cloud/ui/protocol'
-import { asOwnVisit } from '@/ui/hooks/ownVisits'
+import { asOwnVisit } from '@/ui/dom/ownVisits'
 
 export const headers = (files: string[] | undefined): Record<string, string> => (files?.length ? { 'X-Plugin-Files': files.join(',') } : {})
 

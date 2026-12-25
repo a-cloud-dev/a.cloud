@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { documentLanguage } from '../../hooks/documentLanguage'
+import { documentLanguage } from '../../dom/documentLanguage'
 import type { RichTextSession } from '../document/session'
 import type { RichTextLabels } from '../labels'
 

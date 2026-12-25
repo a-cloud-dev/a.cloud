@@ -4,7 +4,7 @@ import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/Card'
 import { Item, List } from '@/ui/List'
-import { leaveTo } from '@/ui/hooks/leave'
+import { leaveTo } from '@/ui/dom/leave'
 import { LinkIcon } from 'lucide-react'
 
 export function IdentitiesCard({ security }: { security: SecurityOverview }) {

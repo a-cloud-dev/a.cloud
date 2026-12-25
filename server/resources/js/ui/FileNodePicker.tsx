@@ -5,8 +5,9 @@ import { Dialog } from '@/ui/Dialog'
 import { TextField } from '@/ui/Fields'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
 import { SearchField, RowButton } from '@/ui/kit'
-import { useDebounced } from '@/ui/hooks/useDebounced'
-import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
+import { useAsyncResult } from '@/ui/hooks/useAsyncResult'
+
+const TYPING_MS = 200
 
 export type PickableFile = { id: number; name: string; mime: string; isDir?: boolean }
 
@@ -16,9 +17,8 @@ type Props = { title: string; description?: string; placeholder: string; emptyTe
 
 export function FileNodePicker({ title, description, placeholder, emptyText, nothingYet, search, onPick, footer, creating, onClose }: Props) {
   const [text, setText] = useState('')
-  const [found, setFound] = useState<{ query: string; entries: PickableFile[] } | null>(null)
-  const query = useDebounced(text.trim(), 200)
-  useLoadOnChange(query, () => void search(query).then((entries) => setFound({ query, entries })))
+  const query = text.trim()
+  const found = useAsyncResult<{ query: string; entries: PickableFile[] } | null>(query, async () => ({ query, entries: await search(query) }), null, query === '' ? 0 : TYPING_MS)
   const shown = found?.entries ?? []
   return (
     <Dialog open onOpenChange={(next) => (next ? undefined : onClose())} title={title} description={description} width={480}>

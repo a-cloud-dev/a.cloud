@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react'
 import { UsersIcon } from 'lucide-react'
-import { useLocale } from '@/i18n/locale'
+import { useStoredLocale } from '@/i18n/locale'
 import { useT } from '@/i18n'
 import { Avatar } from '@/ui/Avatar'
 import { FileTypeIcon } from '@/ui/FileTypeIcon'
@@ -15,7 +15,7 @@ import type { Suggestion } from './types'
 
 export function FileSuggestions({ files, grid = false }: { files: readonly Suggestion[]; grid?: boolean }) {
   const t = useT()
-  const locale = useLocale()
+  const locale = useStoredLocale()
   const { props } = usePage()
   const me = props.me
   const now = new Date(useNowSeconds() * 1000)

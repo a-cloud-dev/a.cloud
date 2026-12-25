@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import { BlocksIcon, FileTextIcon, UserIcon } from 'lucide-react'
 import { SuggestMenu, type Suggestion } from '../../SuggestMenu'
 import { useAsyncResult } from '../../hooks/useAsyncResult'
-import { useLoadOnChange } from '../../hooks/useLoadOnChange'
 import { insertAppBlock, insertMention, insertPageLink, removeRange } from '../blocks/blocks'
 import type { TextEngine } from '../engine/TextEngine'
 import { useLabels } from '../labels'
@@ -32,7 +31,10 @@ export function TriggerMenus({ engine, store, actions, sources, feed, blocks = [
   const query = trigger?.query ?? ''
   const found = useAsyncResult(kind === 'mention' && sources.people ? query : null, async (q) => (await sources.people?.(q)) ?? NO_PEOPLE, NO_PEOPLE)
   const pages = useAsyncResult(kind === 'page' && sources.pages ? query : null, async (q) => (await sources.pages?.(q)) ?? NO_PAGES, NO_PAGES)
-  useLoadOnChange(kind === 'mention' ? `@${query}` : '', () => (kind === 'mention' ? feed?.onSearch?.(query) : undefined))
+  const searchPeople = useEffectEvent((wanted: string) => feed?.onSearch?.(wanted))
+  useEffect(() => {
+    if (kind === 'mention') searchPeople(query)
+  }, [kind, query])
   const people = feed ? fromFeed(feed, query) : found
   const needle = query.trim().toLowerCase()
   const later = (label: string) => Number(needle !== '' && !label.toLowerCase().startsWith(needle))

@@ -8,7 +8,7 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { TextField } from '@/ui/Fields'
 import { SegmentedControl } from '@/ui/SegmentedControl'
-import { getPasskey } from '@/ui/hooks/passkey'
+import { getPasskey } from '@/ui/dom/passkey'
 import { AuthLayout } from './AuthLayout'
 
 type Method = 'code' | 'recovery' | 'passkey'
