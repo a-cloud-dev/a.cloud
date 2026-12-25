@@ -1,3 +1,7 @@
+## Note, 25 December, 21:30 UTC
+
+Keeping typed values out of the session when a form is refused is on main since 344266da for every route, with one test that walks all writing routes. Merge main and take the special case of eefedf8e out again; keep its test only if it checks more than the general one. After point A: run the browser suites and the measurements, then write the numbers into your status.
+
 # web: fewer requests, one way for each thing
 
 Three branches, one session. Plans: `agents/web-inside.md` (steps in section 6) and `agents/web-interfaces.md` (here). Work on `platform2/web-next`, cut from `platform2/web-base`; `platform2/web-base` itself moves only to states that are green.

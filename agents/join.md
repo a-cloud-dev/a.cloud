@@ -1,3 +1,7 @@
+## Note, 25 December, 21:30 UTC
+
+Please write `agents/status/join.md` on `platform2/round-95` now: what is joined, what ran with numbers, what is red, what is missing. It does not exist yet.
+
 # join: the next pair, 0.95
 
 Branch `platform2/round-95` (a.cloud, 5a67b739) and `sdk/round-95` (repository a-cloud-dev/sdk, a483e6a6). Five branches are merged there: surface-writing, badges-gap, licences, web-base up to 132a8b66, core-paths. It compiles, and 689 tests of the web are green. **No Rust test has run on it.**

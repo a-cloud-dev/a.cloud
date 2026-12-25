@@ -1,3 +1,16 @@
+## New order, 25 December, 21:30 UTC
+
+Your work up to 409d5219 is taken for review; `boundaries` red is expected until the lead changes AGENTS.md. A failed part needs no retry.
+
+Next task, as commits of its own on `platform2/uploads`: with S3, files fetched for thumbnails, search, zip and backup must not fill the local disk.
+
+- One total limit in bytes, a setting with a sensible default, least recently used copy removed first.
+- A copy in use is never removed. A file larger than the limit goes away right after use. Two readers of the same file fetch it once.
+- Tests red first against your small S3 server, also with two processes on one folder.
+- No new dependency without a reason in one sentence.
+- Then look whether the 670 lines of the S3 client can shrink without losing a test.
+- main is 344266da now: merge it. Update your status with what ran, push.
+
 # uploads: blobs and uploads in crates/files
 
 Branch `platform2/uploads` (c51000a4). It stands on `platform2/files-crate` at 4dd42a48. The model is described in `docs/core/files.md` and `agents/core-interfaces.md` (here).
