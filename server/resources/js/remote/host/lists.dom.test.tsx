@@ -101,13 +101,12 @@ describe('lists whose rows are moved', () => {
   test('takes a new row on Enter and stays for the next one', async () => {
     const { container, sent } = await draw(page)
     const input = container.querySelector<HTMLInputElement>('[data-list="sprint"] input[aria-label]:not([type="checkbox"])')
-    const form = input?.closest('form')
 
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, ' Write the guide ')
       input?.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await act(async () => void form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    await act(async () => void input?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
 
     expect(sent).toEqual([['add', 'Write the guide']])
     expect(input?.value).toBe('')

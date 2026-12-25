@@ -2254,13 +2254,16 @@ control = "Table cell"
 [[feature]]
 id = "plugins.pages.search_in_form"
 area = "plugins"
-title = "Enter in a search field inside a form searches and leaves the form as it is"
+title = "Enter in a search field or in the line for a new row inside a form leaves the form as it is"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/fields.dom.test.tsx::keeps Enter for itself and leaves the form as it is"]
+tests = [
+  "server/resources/js/remote/host/fields.dom.test.tsx::keeps Enter for itself and leaves the form as it is",
+  "server/resources/js/remote/host/fields.dom.test.tsx::adds on Enter and leaves the form as it is",
+]
 [feature.ui]
 route = "/apps/{plugin}"
-control = "SearchField"
+control = "SearchField, List, Table"
 
 [[feature]]
 id = "plugins.pages.faces"

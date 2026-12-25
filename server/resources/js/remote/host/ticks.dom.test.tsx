@@ -33,7 +33,7 @@ describe('a board of a plugin page', () => {
       set?.call(line, 'Login')
       line?.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await act(async () => line?.form?.requestSubmit())
+    await act(async () => void line?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
 
     expect(view.sent).toEqual([['quickadd', { column: 'todo', title: 'Login' }]])
   })

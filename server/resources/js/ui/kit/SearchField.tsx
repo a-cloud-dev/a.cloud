@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, KeyboardEvent, FocusEvent, ReactNode, Ref } from 'react'
 import { IconButton } from '../Button'
+import { isPlainEnter } from '../hooks/plainEnter'
 import { cn } from '../shadcn/utils'
 import { SearchIcon, XIcon } from 'lucide-react'
 
@@ -25,7 +26,7 @@ type Props = {
 export function SearchField({ label, placeholder, clearLabel, value, defaultValue, name, inputRef, inputProps, squareBottom = false, maxWidth, trailing, onChange, onClear, onSubmit, onKeyDown, onFocus }: Props) {
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event)
-    if (event.key !== 'Enter' || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing || event.defaultPrevented) return
+    if (!isPlainEnter(event)) return
     event.preventDefault()
     onSubmit?.()
   }

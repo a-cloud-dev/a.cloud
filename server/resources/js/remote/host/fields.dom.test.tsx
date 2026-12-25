@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { WireNode } from '@a-cloud/ui/protocol'
-import { cleanup, click, draw } from './testing.dom.tsx'
+import { cleanup, click, draw, typeIn } from './testing.dom.tsx'
 
 afterEach(() => cleanup())
 
@@ -76,6 +76,22 @@ describe('a search field in a form', () => {
 
     expect(field.form?.getAttribute('aria-label')).toBe('Move')
     expect(view.sent).toEqual([['submit', '']])
+  })
+})
+
+describe('the line for a new row in a form', () => {
+  test('adds on Enter and leaves the form as it is', async () => {
+    const view = await draw([
+      [2, 'Form', { label: 'Move' }, ['submit'], [3]],
+      [3, 'Table', { label: 'Stops', columns: [{ key: 'stop', title: 'Stop' }], rows: [], adding: 'Add a stop' }, ['add'], []],
+    ])
+    const field = input(view.container)
+    await typeIn(field, 'Pier 4')
+    await key(field, 'Enter')
+
+    expect(field.form?.getAttribute('aria-label')).toBe('Move')
+    expect(view.sent).toEqual([['add', 'Pier 4']])
+    expect(field.value).toBe('')
   })
 })
 
