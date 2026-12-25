@@ -4,12 +4,13 @@ use std::{
 };
 
 use tokio::{sync::watch, time::Instant};
-use tokio_util::sync::CancellationToken;
+use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle, task::TaskTracker};
 
 use super::{
     ServiceHost,
     limits::ServiceLimits,
     link::{PART, RUN},
+    paced::Paced,
     room::Room,
     share::Share,
 };
@@ -40,6 +41,7 @@ pub(super) struct Supervisor {
     pub(super) state: watch::Sender<ServiceState>,
     pub(super) room: watch::Sender<Option<Arc<Room>>>,
     pub(super) stop: CancellationToken,
+    pub(super) running: TaskTracker,
 }
 
 impl Supervisor {
@@ -49,6 +51,8 @@ impl Supervisor {
             () = self.stop.cancelled() => ServiceState::Stopped,
             reason = self.keep_running() => ServiceState::Off { reason },
         };
+        self.running.close();
+        self.running.wait().await;
         self.leave(last);
     }
 
@@ -108,7 +112,7 @@ impl Supervisor {
             self.share.clone(),
         );
         let ended = tokio::select! {
-            ended = self.core.permanent(&self.loaded, &room) => ended,
+            ended = self.start(&room) => ended,
             never = self.open_when_ready(&room) => match never {},
             () = overdue(&room) => Err(Error::Deadline),
         };
@@ -122,6 +126,15 @@ impl Supervisor {
             Err(Error::Budget(Resource::Memory)) => "it used too much memory".to_owned(),
             Err(error) => error.to_string(),
         })
+    }
+
+    async fn start(&self, room: &Arc<Room>) -> Result<()> {
+        let (core, loaded, room) = (self.core.clone(), self.loaded.clone(), room.clone());
+        let (allowed, span) = (self.limits.computing, self.limits.computing_span);
+        let part = async move { core.permanent(&loaded, &room).await };
+        let task = self.running.spawn(Paced::new(part, allowed, span));
+        let ended = AbortOnDropHandle::new(task).await;
+        ended.unwrap_or_else(|error| Err(Error::Trap(error.to_string())))
     }
 
     async fn open_when_ready(&self, room: &Arc<Room>) -> std::convert::Infallible {

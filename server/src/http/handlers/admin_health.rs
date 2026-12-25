@@ -38,7 +38,7 @@ pub(crate) async fn show(
     found.push(binary("renderer", acloud_render::child_program()));
     found.push(binary("extractor", acloud_extract::child_program()));
     found.push(health::plugin_storage(&cloud).await);
-    found.extend(runtime.parts_check().await);
+    found.extend(runtime.parts_checks().await);
     found.push(probes::version());
     let checks: Vec<HealthCheckView> = found.iter().map(view).collect();
 

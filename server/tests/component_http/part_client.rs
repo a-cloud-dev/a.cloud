@@ -199,6 +199,10 @@ impl Site {
     }
 
     pub async fn health(&self) -> Value {
+        self.health_check("connections").await
+    }
+
+    pub async fn health_check(&self, id: &str) -> Value {
         let checks = self
             .world
             .page("/admin/health", "admin/Health", "checks")
@@ -207,7 +211,7 @@ impl Site {
             .as_array()
             .expect("checks")
             .iter()
-            .find(|check| check["id"] == "connections")
+            .find(|check| check["id"] == id)
             .cloned()
             .unwrap_or_default()
     }

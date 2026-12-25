@@ -6,8 +6,9 @@ use acloud_core::plugins::{
     ComponentError, DEFAULT_COMPONENT_SCOPE, InstalledPlugin, is_known_capability,
     is_port_capability,
 };
+use acloud_plugins::PluginManifest;
 
-use crate::config::own_port;
+use crate::config::kept_ports;
 
 use super::catalog::{Offered, manifest_of};
 use super::connections::{Connected, Wiring, connect};
@@ -16,7 +17,13 @@ use super::package::Package;
 use super::turned_off;
 use super::views::{declared, described, explain};
 
-const REACHES_OUT: [&str; 2] = ["http", "acloud:platform/http-client"];
+const REACHES_OUT: [&str; 5] = [
+    "http",
+    "acloud:platform/http-client",
+    "outbound-any",
+    "outbound",
+    "lookups",
+];
 
 pub(crate) async fn offer(
     cloud: &Cloud,
@@ -55,7 +62,7 @@ pub(crate) async fn offer(
         || choices
             .iter()
             .any(|choice| choice.required && installed.is_some());
-    let is_sending_personal_data = is_reaching_out(&permissions)
+    let is_sending_personal_data = is_reaching_out(&package.manifest, &permissions)
         && connections
             .iter()
             .chain(choices.iter().flat_map(|choice| &choice.candidates))
@@ -89,7 +96,7 @@ async fn taken_port(
         .filter(|view| !view.is_turned_off && is_port_capability(&view.permission.capability))
         .filter_map(|view| view.permission.resource.as_deref());
     for port in ports {
-        if port.parse() == Ok(own_port()) {
+        if port.parse().is_ok_and(|port| kept_ports().contains(&port)) {
             let taken = ComponentError::PortTaken {
                 port: port.to_owned(),
                 app: "a.cloud".to_owned(),
@@ -135,10 +142,13 @@ async fn wired(
     connect(cloud, &wiring).await
 }
 
-fn is_reaching_out(permissions: &[StorePermissionView]) -> bool {
-    permissions.iter().any(|view| {
-        !view.is_turned_off && REACHES_OUT.contains(&view.permission.capability.as_str())
-    })
+fn is_reaching_out(manifest: &PluginManifest, permissions: &[StorePermissionView]) -> bool {
+    let is_way_out =
+        |capability: &str| is_port_capability(capability) || REACHES_OUT.contains(&capability);
+    !manifest.servers.is_empty()
+        || permissions
+            .iter()
+            .any(|view| !view.is_turned_off && is_way_out(&view.permission.capability))
 }
 
 fn sees_personal_data(plugin: &str, view: &StoreConnectionView) -> bool {
@@ -154,7 +164,7 @@ fn mark_new(views: &mut [StorePermissionView], before: Option<&BTreeSet<StorePer
 async fn refusal(
     cloud: &Cloud,
     authority: &str,
-    manifest: &acloud_plugins::PluginManifest,
+    manifest: &PluginManifest,
 ) -> Result<Option<String>, acloud_core::Error> {
     if !cloud
         .plugins
@@ -172,4 +182,56 @@ async fn refusal(
                 unknown.capability
             )
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use acloud_plugins::PluginManifest;
+    use serde_json::{Value, json};
+
+    use super::{declared, described, is_reaching_out};
+
+    fn reaches_out(section: &str, value: Value) -> bool {
+        let mut manifest = json!({
+            "id": "mail", "name": "Mail", "version": "1.0.0",
+            "runtime": "component", "entry": "mail.wasm",
+        });
+        manifest[section] = value;
+        let manifest: PluginManifest = serde_json::from_value(manifest).expect("manifest");
+        let permissions = described(declared(&manifest), "en");
+        is_reaching_out(&manifest, &permissions)
+    }
+
+    #[test]
+    fn every_way_out_of_the_server_counts() {
+        let why = json!({"en": "Mail"});
+        let ways = [
+            (
+                "connects",
+                json!({"out": {"ports": [25], "hosts": "any", "why": why}}),
+            ),
+            (
+                "connects",
+                json!({"out": {"ports": [25], "hosts": ["mx.example.org"], "why": why}}),
+            ),
+            ("lookups", json!({"why": why})),
+            (
+                "ports",
+                json!([{"name": "mail", "port": 993, "encryption": "always"}]),
+            ),
+            (
+                "ports",
+                json!([{"name": "mail", "port": 25, "encryption": "later"}]),
+            ),
+            ("servers", json!({"upstream": {"why": why}})),
+        ];
+        for (section, value) in ways {
+            assert!(reaches_out(section, value.clone()), "{section} {value}");
+        }
+    }
+
+    #[test]
+    fn an_app_that_stays_inside_reaches_nothing() {
+        assert!(!reaches_out("description", json!("Notes")));
+    }
 }

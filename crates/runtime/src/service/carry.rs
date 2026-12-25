@@ -6,13 +6,17 @@ use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc::Receiver},
     time::Instant,
 };
-use tokio_rustls::{TlsAcceptor, TlsConnector, rustls::pki_types::ServerName};
+use tokio_rustls::{
+    LazyConfigAcceptor, TlsConnector,
+    rustls::{pki_types::ServerName, server::Acceptor},
+};
 use tokio_util::sync::CancellationToken;
 
 use super::{
     Certificates, Trust,
     limits::CHUNK,
     room::{Order, Room, Seat},
+    sniff::{self, Start},
 };
 
 #[cfg(target_os = "linux")]
@@ -42,6 +46,7 @@ pub(super) struct Carrier<'a> {
     wants_data: bool,
     has_heard: bool,
     first_until: Option<Instant>,
+    opening: Option<Vec<u8>>,
 }
 
 pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, seat: Seat) {
@@ -58,6 +63,8 @@ pub(super) async fn carry(room: Arc<Room>, port: Arc<Port>, stream: TcpStream, s
         }
         if port.is_secure {
             carrier.accept_encryption().await?;
+        } else {
+            carrier.opening = Some(Vec::new());
         }
         room.arrived(line, &port.name, peer?.ip(), port.is_secure);
         carrier.follow_all(&mut orders).await
@@ -94,6 +101,7 @@ impl<'a> Carrier<'a> {
             wants_data: false,
             has_heard: false,
             first_until: None,
+            opening: None,
         }
     }
 
@@ -137,13 +145,31 @@ impl<'a> Carrier<'a> {
                     return Err(io::Error::other("quiet for too long"));
                 }
                 read = tokio::time::timeout_at(until, read(&mut self.wire)), if self.wants_data => {
-                    self.pending =
-                        Some(read.map_err(|_| io::Error::other("quiet for too long"))??);
-                    self.has_heard = true;
-                    self.wants_data = false;
+                    self.hear(read.map_err(|_| io::Error::other("quiet for too long"))??)?;
                 }
             }
         }
+    }
+
+    fn hear(&mut self, bytes: Vec<u8>) -> io::Result<()> {
+        let bytes = match self.opening.take() {
+            Some(mut held) => {
+                held.extend_from_slice(&bytes);
+                match sniff::start(&held) {
+                    Start::Browser => return Err(io::Error::other("this is a browser")),
+                    Start::Undecided => {
+                        self.opening = Some(held);
+                        return Ok(());
+                    }
+                    Start::Other => held,
+                }
+            }
+            None => bytes,
+        };
+        self.pending = Some(bytes);
+        self.has_heard = true;
+        self.wants_data = false;
+        Ok(())
     }
 
     fn is_idle(&self) -> bool {
@@ -157,6 +183,7 @@ impl<'a> Carrier<'a> {
             Order::Secure(last) => {
                 self.wants_data = false;
                 self.pending = None;
+                self.opening = None;
                 self.write(&last).await?;
                 self.accept_encryption().await?;
                 self.room.secured(self.line);
@@ -200,11 +227,15 @@ impl<'a> Carrier<'a> {
             .current()
             .ok_or_else(|| io::Error::other("the server has no certificate"))?;
         let plain = self.take_wire();
-        let secured = in_time(
-            self.room.limits.handshake,
-            TlsAcceptor::from(config).accept(plain),
-        )
-        .await?;
+        let shaking = async {
+            let start = LazyConfigAcceptor::new(Acceptor::default(), plain).await?;
+            let offered = start.client_hello().alpn();
+            if offered.is_some_and(|mut names| names.any(sniff::is_of_the_web)) {
+                return Err(io::Error::other("this is a browser"));
+            }
+            start.into_stream(config).await
+        };
+        let secured = in_time(self.room.limits.handshake, shaking).await?;
         self.wire = Box::new(secured);
         Ok(())
     }

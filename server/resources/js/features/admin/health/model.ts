@@ -1,10 +1,10 @@
 import type { HealthCheckView, HealthStatus } from '@/types/api'
 import type { MessageKey, Translator } from '@/i18n'
 
-export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'search' | 'outgoing' | 'connections' | 'pluginStorage' | 'version'
+export type CheckId = 'database' | 'blobs' | 'renderer' | 'extractor' | 'search' | 'outgoing' | 'connections' | 'appCertificate' | 'pluginStorage' | 'version'
 type Part = 'title' | 'ok' | 'warning' | 'error' | 'fix'
 
-const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'search', 'outgoing', 'connections', 'pluginStorage', 'version']
+const IDS: readonly CheckId[] = ['database', 'blobs', 'renderer', 'extractor', 'search', 'outgoing', 'connections', 'appCertificate', 'pluginStorage', 'version']
 
 export function knownId(id: string): CheckId | null {
   return IDS.find((candidate) => candidate === id) ?? null
@@ -56,6 +56,7 @@ export function paramsOf(check: HealthCheckView, format: Format, t: Translator):
     depth: numberOf(check, 'depth'),
     oldest: Math.floor(numberOf(check, 'oldestSeconds') / 60),
     login: factOf(check, 'login'),
+    host: factOf(check, 'host'),
     address: factOf(check, 'address'),
     version: factOf(check, 'version'),
     apps: numberOf(check, 'apps'),

@@ -25,7 +25,7 @@ use super::engine::Engine;
 use super::failure::RuntimeFailure;
 use super::generations::Serving;
 use super::work::contained;
-use crate::config::{ClusterConfig, PortsConfig, own_port};
+use crate::config::{ClusterConfig, PortsConfig, kept_ports};
 use certificate::Certificate;
 use welcome::{Networks, Welcome};
 
@@ -65,7 +65,7 @@ impl Drop for Held {
 pub(super) struct Parts {
     reach: ArcSwapOption<Reach>,
     settings: PortsConfig,
-    own_port: u16,
+    kept_ports: [u16; 2],
     fixed_zone: Option<String>,
     certificate: Arc<Certificate>,
     zones: Arc<ArcSwap<ZoneSnapshot>>,
@@ -85,7 +85,7 @@ impl Parts {
             certificate: Arc::new(Certificate::new(&settings)),
             reach: ArcSwapOption::empty(),
             settings,
-            own_port: own_port(),
+            kept_ports: kept_ports(),
             fixed_zone: laravel::config()
                 .section::<ClusterConfig>()
                 .effective_zone(),

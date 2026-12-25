@@ -67,7 +67,11 @@ impl Room {
             }
             found.stranger = None;
         }
-        self.is_welcome(line).await.then_some(person)
+        let is_welcome = self.is_welcome(line).await;
+        if is_welcome {
+            self.state().remember(line, self.limits.max_connections);
+        }
+        is_welcome.then_some(person)
     }
 
     pub(in crate::service) async fn is_welcome(&self, line: u64) -> bool {

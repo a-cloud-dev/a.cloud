@@ -112,10 +112,13 @@ impl ComponentRuntime {
         }
     }
 
-    pub(crate) async fn parts_check(&self) -> Option<Check> {
+    pub(crate) async fn parts_checks(&self) -> Vec<Check> {
         match &*self.0.lock().await {
-            State::Running(engine) => engine.parts.check(),
-            _ => None,
+            State::Running(engine) => {
+                let checks = [engine.parts.check(), engine.parts.certificate_check()];
+                checks.into_iter().flatten().collect()
+            }
+            _ => Vec::new(),
         }
     }
 

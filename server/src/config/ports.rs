@@ -1,6 +1,11 @@
 use std::path::PathBuf;
 
 use laravel::config::Section;
+use url::Url;
+
+use super::CloudConfig;
+
+const DATABASE_PORT: u16 = 5432;
 
 #[derive(Clone, Debug, Section)]
 pub struct PortsConfig {
@@ -12,6 +17,10 @@ pub struct PortsConfig {
     pub tls_key: Option<PathBuf>,
 }
 
-pub fn own_port() -> u16 {
-    laravel::config().server.port
+pub fn kept_ports() -> [u16; 2] {
+    let config = laravel::config();
+    let database = Url::parse(&config.section::<CloudConfig>().database_url)
+        .ok()
+        .and_then(|url| url.port());
+    [config.server.port, database.unwrap_or(DATABASE_PORT)]
 }

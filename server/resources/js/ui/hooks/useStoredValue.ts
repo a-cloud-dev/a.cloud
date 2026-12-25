@@ -25,7 +25,10 @@ export function browserLanguage(): string {
 }
 
 export function writeCookie(name: string, value: string): void {
-  document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`
+  const isSecured = location.protocol === 'https:'
+  const kept = isSecured ? `__Host-${name}` : name
+  const secure = isSecured ? '; secure' : ''
+  document.cookie = `${kept}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax${secure}`
 }
 
 export function setDocumentLanguage(code: string): void {

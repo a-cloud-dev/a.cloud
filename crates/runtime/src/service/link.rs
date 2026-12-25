@@ -52,8 +52,9 @@ fn paid(
         return Err(Flooded.into());
     }
     let price = seated.call_fuel.saturating_add(cost(bytes));
-    let left = store.get_fuel()?.checked_sub(price);
-    store.set_fuel(left.ok_or(wasmtime::Trap::OutOfFuel)?)?;
+    if seated.room.charge(price) >= store.get_fuel()? {
+        return Err(wasmtime::Trap::OutOfFuel.into());
+    }
     Ok(seated.room)
 }
 
@@ -219,6 +220,7 @@ fn wait(linker: &mut LinkerInstance<'_, SharedCtx>, core: &Weak<Core>) -> wasmti
                 let longest = longest.map(|longest| Duration::from_millis(longest.into()));
                 let events: Vec<Event> = room.wait(longest).await;
                 store.set_fuel(room.limits.event_fuel)?;
+                room.settle();
                 Ok((events,))
             })
         },

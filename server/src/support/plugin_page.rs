@@ -106,7 +106,9 @@ pub fn language(cookies: Option<&str>, accepted: Option<&str>) -> &'static str {
         .into_iter()
         .flat_map(|all| all.split(';'))
         .find_map(|one| {
-            one.trim()
+            let pair = one.trim();
+            pair.strip_prefix("__Host-")
+                .unwrap_or(pair)
                 .strip_prefix("acloud.locale=")
                 .filter(|value| matches!(*value, "en" | "de"))
         });
