@@ -173,7 +173,7 @@ async fn a_policy_that_cannot_be_read_closes_external_access_and_is_not_kept(poo
     let secret = token(&fixture, READ, &[folder]).await;
 
     for stored in UNREADABLE {
-        let saved = fixture.cloud.settings.set("ai.settings", stored).await;
+        let saved = settings::store(&fixture.cloud.base, "ai.settings", stored).await;
         assert!(saved.is_ok());
         is_closed(&fixture, &secret, stored).await;
     }
@@ -198,7 +198,7 @@ async fn agents_switched_off_by_an_administrator_are_out_with_the_next_call(pool
     assert_ne!(before.is_error, Some(true), "{}", text(&before));
 
     let off = r#"{"allowExternalMcp":false}"#;
-    let saved = fixture.cloud.settings.set("ai.settings", off).await;
+    let saved = settings::store(&fixture.cloud.base, "ai.settings", off).await;
     assert!(saved.is_ok());
 
     let after = call(&client, "list_folder", json!({})).await;

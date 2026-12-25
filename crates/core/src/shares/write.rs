@@ -1,13 +1,16 @@
+use acloud_base::settings;
 use sqlx::PgConnection;
 
 use super::prune::{members_of, prune_resharers};
 use super::rows::{self, ShareRow};
+use super::{
+    LINK_EXPIRY, LINK_PASSWORD, LINKS_ON, link_expiry_days, link_needs_password, links_are_enabled,
+};
 use super::{NewGrantee, PasswordChange, Share, ShareTerms, Shares, validate_terms};
 use crate::files::Permissions;
 use crate::files::txn::Held;
 use crate::passwords::hash_password;
 use crate::secret::{random_token, unix_now};
-use crate::settings::{link_expiry_days, link_needs_password, links_are_enabled};
 use crate::{Error, Result};
 
 const TOKEN_LENGTH: usize = 15;
@@ -116,26 +119,19 @@ impl Shares {
     }
 
     async fn with_link_policy(&self, mut terms: ShareTerms) -> Result<ShareTerms> {
-        let stored: Vec<(String, String)> = sqlx::query_as(
-            "SELECT key, value FROM settings WHERE key IN ('links.enabled', 'links.expiry_days', 'links.password_required')",
-        )
-        .fetch_all(&self.db)
-        .await?;
-        let value = |key: &str| {
-            stored
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, v)| v.as_str())
-        };
-        if !links_are_enabled(value("links.enabled")) {
+        let mut conn = self.db.acquire().await?;
+        let keys = [LINKS_ON, LINK_EXPIRY, LINK_PASSWORD];
+        let stored = settings(&mut conn, &keys).await?;
+        let value = |key: &str| stored.get(key).map(String::as_str);
+        if !links_are_enabled(value(LINKS_ON)) {
             return Err(Error::Forbidden);
         }
-        let days = link_expiry_days(value("links.expiry_days"));
+        let days = link_expiry_days(value(LINK_EXPIRY));
         if days > 0 && terms.expires_at.is_none() {
             terms.expires_at = Some(unix_now() + days * 86_400);
         }
         let has_password = matches!(&terms.password, PasswordChange::Set(text) if !text.is_empty());
-        if link_needs_password(value("links.password_required")) && !has_password {
+        if link_needs_password(value(LINK_PASSWORD)) && !has_password {
             return Err(Error::invalid(
                 "password",
                 "links need a password on this server",

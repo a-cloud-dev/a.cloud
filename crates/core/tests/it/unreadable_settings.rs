@@ -1,7 +1,8 @@
-use acloud_base::Error;
+use acloud_base::{Error, days};
 use acloud_core::files::Permissions;
 use acloud_core::identity::TwoFactorPolicy;
 use acloud_core::shares::{NewGrantee, Share};
+use acloud_core::testing::settings::store;
 use sqlx::PgPool;
 
 use crate::common::*;
@@ -20,7 +21,7 @@ fn hostile() -> Vec<String> {
 }
 
 async fn stored(w: &World, key: &str, value: &str) {
-    w.cloud.settings.set(key, value).await.expect("setting");
+    store(&w.cloud.base, key, value).await.expect("setting");
 }
 
 #[sqlx::test]
@@ -122,12 +123,11 @@ async fn unreadable_retention_days_delete_nothing(db: PgPool) {
         assert_eq!(w.cloud.identity.audit.purge_expired().await.unwrap(), 0);
 
         stored(&w, "retention.deleted_accounts_days", &value).await;
-        let days = w
-            .cloud
-            .settings
-            .get_days("retention.deleted_accounts_days", 30)
-            .await
-            .unwrap();
-        assert_eq!(days, 36_500, "{} bytes", value.len());
+        let text = acloud_core::testing::settings::stored(
+            &w.cloud.base,
+            "retention.deleted_accounts_days",
+        );
+        let kept = text.await.unwrap();
+        assert_eq!(days(kept.as_deref(), 30), 36_500, "{} bytes", value.len());
     }
 }

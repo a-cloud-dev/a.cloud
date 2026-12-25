@@ -1,3 +1,4 @@
+use acloud_base::notices::forget_app;
 use serde_json::json;
 use sqlx::PgConnection;
 
@@ -18,11 +19,9 @@ async fn login_roles(
         .await
 }
 
-const SERVICE_DATA: [&str; 11] = [
+const SERVICE_DATA: [&str; 9] = [
     "DELETE FROM plugin_work WHERE plugin_id = $1",
     "DELETE FROM plugin_job_schedules WHERE plugin_id = $1",
-    "DELETE FROM suite_notifications WHERE app = $1 AND plugin_tenant IS NOT NULL",
-    "DELETE FROM notification_preferences WHERE app = $1",
     "DELETE FROM search_doc WHERE kind = 9
         AND ref_id IN (SELECT id FROM plugin_search_entries WHERE plugin_id = $1)",
     "DELETE FROM plugin_search_entries WHERE plugin_id = $1",
@@ -33,14 +32,14 @@ const SERVICE_DATA: [&str; 11] = [
     "DELETE FROM plugin_webhooks WHERE plugin_id = $1",
 ];
 
-async fn forget_services(tx: &mut PgConnection, plugin: &str) -> Result<(), sqlx::Error> {
+async fn forget_services(tx: &mut PgConnection, plugin: &str) -> crate::Result<()> {
     for statement in SERVICE_DATA {
         sqlx::query(statement)
             .bind(plugin)
             .execute(&mut *tx)
             .await?;
     }
-    Ok(())
+    forget_app(tx, plugin).await
 }
 
 impl SqlHost {

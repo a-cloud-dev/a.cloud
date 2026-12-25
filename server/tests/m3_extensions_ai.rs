@@ -4,6 +4,7 @@ mod support;
 
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
+use acloud_core::testing::settings::store;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
@@ -34,24 +35,23 @@ async fn save_policy(cloud: &Cloud, policy: ExposurePolicy) {
 async fn ai_block_export_creates_real_drive_csv_and_respects_zone_policy(app: Application) {
     let admin = support::member(&app, "admin", true).await;
     let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .settings
-        .set(
-            "ai.settings",
-            &json!({
-                "enabled": true,
-                "provider": "ollama",
-                "endpoint": "http://127.0.0.1:11434",
-                "model": "qwen2.5",
-                "confirmation": "write_only",
-                "disabledApps": [],
-                "allowExternalMcp": false,
-                "maxSteps": 4
-            })
-            .to_string(),
-        )
-        .await
-        .expect("enable ai");
+    store(
+        &cloud.base,
+        "ai.settings",
+        &json!({
+            "enabled": true,
+            "provider": "ollama",
+            "endpoint": "http://127.0.0.1:11434",
+            "model": "qwen2.5",
+            "confirmation": "write_only",
+            "disabledApps": [],
+            "allowExternalMcp": false,
+            "maxSteps": 4
+        })
+        .to_string(),
+    )
+    .await
+    .expect("enable ai");
 
     let payload = json!({
         "action": "export_drive_csv",

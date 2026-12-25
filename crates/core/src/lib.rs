@@ -32,7 +32,6 @@ pub mod profile;
 pub mod properties;
 pub mod search;
 pub mod security_overview;
-pub mod settings;
 pub mod shares;
 pub mod storage_summary;
 pub mod teams;
@@ -48,7 +47,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_base::{Error, Result, error, secret};
+use acloud_base::{Db, Error, Result, error, secret};
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
@@ -67,7 +66,6 @@ use identity::Audit;
 use identity::Identity;
 use jobs::Jobs;
 use locks::Locks;
-use settings::Settings;
 use shares::Shares;
 use teams::Teams;
 use tokens::Tokens;
@@ -100,13 +98,13 @@ pub struct Cloud {
     pub plugins: plugins::Plugins,
     pub properties: Properties,
     pub search: search::Search,
-    pub settings: Settings,
     pub shares: Shares,
     pub teams: Teams,
     pub tokens: Tokens,
     pub transfers: transfers::Transfers,
     pub uploads: Uploads,
     pub users: Users,
+    pub base: Db,
     pub db: PgPool,
 }
 
@@ -144,7 +142,7 @@ impl Cloud {
             .connect(&config.database_url)
             .await?;
         let cloud = Self::with_options(db, &config.data, remote_blobs, event_bus_url)?;
-        security_overview::load_password_policy(&cloud.settings).await?;
+        security_overview::load_password_policy(&cloud.db).await?;
         cloud.access.spawn_invalidation_listener();
         Ok(cloud)
     }
@@ -161,19 +159,17 @@ impl Cloud {
     ) -> Result<Self> {
         let blobs = open_blobs(data, db.clone(), remote_blobs)?;
         let events = EventBus::from_url(db.clone(), event_bus_url)?;
-        let settings = Settings::new(db.clone());
-        let iam = Iam::new(db.clone(), Audit::new(db.clone(), settings.clone()));
+        let iam = Iam::new(db.clone(), Audit::new(db.clone()));
         let files = Files::new(db.clone(), Arc::clone(&blobs), iam.clone());
         let users = Users::new(db.clone(), files.gate().clone());
         auth_events::listen(db.clone(), users.clone());
-        let identity = Identity::new(db.clone(), settings.clone(), users.clone());
+        let identity = Identity::new(db.clone(), users.clone());
         let notifications = notifications::Notifications::new(db.clone());
         build_cloud(
             CoreBase {
                 db,
                 blobs,
                 events,
-                settings,
                 iam,
                 files,
                 users,
@@ -189,7 +185,6 @@ struct CoreBase {
     db: PgPool,
     blobs: Arc<Blobs>,
     events: EventBus,
-    settings: Settings,
     iam: Iam,
     files: Files,
     users: Users,
@@ -202,7 +197,6 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         db,
         blobs,
         events,
-        settings,
         iam,
         files,
         users,
@@ -222,7 +216,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         events,
         groups: Groups::new(db.clone()),
         home: home_of(&db, &files, &identity, &users),
-        instance: instance::Instance::new(db.clone(), settings.clone(), iam.clone(), audit.clone()),
+        instance: instance::Instance::new(db.clone(), iam.clone(), audit.clone()),
         iam: iam.clone(),
         profiles: profile::Profiles::new(db.clone(), users.clone()),
         identity,
@@ -231,8 +225,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         notifications,
         outgoing: outgoing::Outgoing::new(db.clone()),
         properties: Properties::new(db.clone()),
-        search: search::Search::new(db.clone(), files.clone(), settings.clone(), audit),
-        settings,
+        search: search::Search::new(db.clone(), files.clone(), audit),
         shares: Shares::new(db.clone(), files.clone(), iam.clone()),
         teams: Teams::new(db.clone(), files.clone()),
         transfers: transfers::Transfers::default(),
@@ -240,6 +233,7 @@ fn build_cloud(base: CoreBase, data: &Path) -> Result<Cloud> {
         uploads: Uploads::open(data.join("uploads"), blobs)?,
         files,
         users,
+        base: Db::new(db.clone()),
         db,
     })
 }

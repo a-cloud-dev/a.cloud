@@ -3,6 +3,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_base::{Db, set_settings, settings};
 use sqlx::FromRow;
 
 use super::store::vectors_present;
@@ -23,6 +24,15 @@ const KEY_MODEL: &str = "search.embeddings.model";
 const KEY_RERANK: &str = "search.rerank.enabled";
 const KEY_KINDS: &str = "search.embeddings.kinds";
 const KEY_CONFIRMED: &str = "search.embeddings.confirmed";
+const KEYS: [&str; 7] = [
+    KEY_ENABLED,
+    KEY_REMOTE,
+    KEY_ENDPOINT,
+    KEY_MODEL,
+    KEY_RERANK,
+    KEY_KINDS,
+    KEY_CONFIRMED,
+];
 const PRIVATE_KINDS: [Kind; 1] = [Kind::Plugin];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,23 +126,25 @@ impl Search {
     }
 
     pub async fn embedding_settings(&self) -> Result<EmbeddingSettings> {
-        let get = |key: &'static str| self.settings.get(key);
-        let confirmed = get(KEY_CONFIRMED).await?.unwrap_or_default();
-        let kinds = match get(KEY_KINDS).await? {
-            Some(text) => parse_kinds(&text),
-            None => default_kinds(),
-        };
+        let mut conn = self.db.acquire().await?;
+        let stored = settings(&mut conn, &KEYS).await?;
+        let text = |key: &str| stored.get(key).map(String::as_str).unwrap_or_default();
         Ok(EmbeddingSettings {
-            enabled: get(KEY_ENABLED).await?.as_deref() == Some("1"),
-            remote: get(KEY_REMOTE).await?.as_deref() == Some("1"),
-            endpoint: get(KEY_ENDPOINT).await?.unwrap_or_default(),
-            model: get(KEY_MODEL)
-                .await?
-                .filter(|model| !model.is_empty())
-                .unwrap_or_else(|| DEFAULT_MODEL.to_owned()),
-            rerank: get(KEY_RERANK).await?.as_deref() == Some("1"),
-            confirmed_by: confirmed.split(':').next().and_then(|id| id.parse().ok()),
-            kinds,
+            enabled: text(KEY_ENABLED) == "1",
+            remote: text(KEY_REMOTE) == "1",
+            endpoint: text(KEY_ENDPOINT).to_owned(),
+            model: match text(KEY_MODEL) {
+                "" => DEFAULT_MODEL.to_owned(),
+                model => model.to_owned(),
+            },
+            rerank: text(KEY_RERANK) == "1",
+            confirmed_by: text(KEY_CONFIRMED)
+                .split(':')
+                .next()
+                .and_then(|id| id.parse().ok()),
+            kinds: stored
+                .get(KEY_KINDS)
+                .map_or_else(default_kinds, |names| parse_kinds(names)),
         })
     }
 
@@ -155,35 +167,24 @@ impl Search {
         let kinds = change.kinds.clone().unwrap_or_else(default_kinds);
         let names: Vec<&str> = kinds.iter().map(|kind| kind.name()).collect();
         let flag = |on: bool| if on { "1" } else { "0" };
-        let writes = [
-            (KEY_ENABLED, flag(change.enabled).to_owned()),
-            (KEY_REMOTE, flag(change.remote).to_owned()),
-            (KEY_ENDPOINT, change.endpoint.trim().to_owned()),
-            (KEY_MODEL, change.model.trim().to_owned()),
-            (KEY_RERANK, flag(change.rerank).to_owned()),
-            (KEY_KINDS, names.join(",")),
+        let written = names.join(",");
+        let confirmed = format!("{admin}:{}", unix_now());
+        let mut writes = vec![
+            (KEY_ENABLED, Some(flag(change.enabled))),
+            (KEY_REMOTE, Some(flag(change.remote))),
+            (KEY_ENDPOINT, Some(change.endpoint.trim())),
+            (KEY_MODEL, Some(change.model.trim())),
+            (KEY_RERANK, Some(flag(change.rerank))),
+            (KEY_KINDS, Some(&written)),
         ];
-        for (key, value) in writes {
-            self.put_setting(key, &value).await?;
-        }
         if change.enabled && change.remote {
-            self.put_setting(KEY_CONFIRMED, &format!("{admin}:{}", unix_now()))
-                .await?;
+            writes.push((KEY_CONFIRMED, Some(&confirmed)));
         }
+        let mut tx = Db::new(self.db.clone()).begin();
+        set_settings(&mut tx, &writes).await?;
+        tx.commit().await?;
         self.audit_embeddings(admin, change, &names).await?;
         self.embedding_settings().await
-    }
-
-    async fn put_setting(&self, key: &str, value: &str) -> Result<()> {
-        sqlx::query(
-            "INSERT INTO settings (key, value) VALUES ($1, $2)
-             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-        )
-        .bind(key)
-        .bind(value)
-        .execute(&self.db)
-        .await?;
-        Ok(())
     }
 
     async fn audit_embeddings(

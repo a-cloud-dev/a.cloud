@@ -4,9 +4,10 @@ use crate::support;
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
+use acloud_base::notices::Notice;
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Capabilities, Invocation, Principal};
-use acloud_core::notifications::NewNotification;
+use acloud_core::testing::notices::tell;
 use laravel::testing::prelude::*;
 
 fn rejected(response: &laravel::testing::TestResponse, field: &str) {
@@ -142,20 +143,19 @@ async fn the_profile_keeps_name_email_and_time_zone_and_refuses_unknown_zones(ap
 async fn switched_off_apps_stay_out_of_the_notification_feed(app: Application) {
     let mia = support::member(&app, "mia", false).await;
     let cloud = app.resolve::<Cloud>().await;
-    cloud
-        .notifications
-        .push(
-            mia.user.id,
-            NewNotification {
-                app: "files",
-                kind: "comment",
-                title: "Planning",
-                details: BTreeMap::new(),
-                href: None,
-            },
-        )
-        .await
-        .expect("push");
+    tell(
+        &cloud.base,
+        mia.user.id,
+        &Notice {
+            app: "files",
+            kind: "comment",
+            title: "Planning",
+            details: BTreeMap::new(),
+            href: None,
+        },
+    )
+    .await
+    .expect("push");
     let before = app::support::notification_feed::feed(&cloud, mia.user.id, "en")
         .await
         .expect("feed");

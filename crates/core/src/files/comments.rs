@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use acloud_base::Db;
+use acloud_base::notices::{Notice, notify};
+
 use super::{Files, read};
-use crate::notifications::{NewNotification, Notifications};
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -109,34 +111,27 @@ impl Files {
             .bind(author)
             .fetch_all(&self.db)
             .await?;
-        let notifications = Notifications::new(self.db.clone());
-        let href = format!("/files/folders/{node_id}?select={node_id}&panel=comments");
+        let mut readers = Vec::with_capacity(audience.len());
         for person in audience {
-            if read::find(&mut *self.db.acquire().await?, person, node_id)
-                .await
-                .is_err()
-            {
-                continue;
+            let mut conn = self.db.acquire().await?;
+            if read::find(&mut conn, person, node_id).await.is_ok() {
+                readers.push(person);
             }
-            let details = BTreeMap::from([
-                ("name".to_owned(), name.to_owned()),
-                ("author".to_owned(), who.clone()),
-                ("excerpt".to_owned(), body.chars().take(120).collect()),
-            ]);
-            notifications
-                .push(
-                    person,
-                    NewNotification {
-                        app: "files",
-                        kind: "comment",
-                        title: name,
-                        details,
-                        href: Some(&href),
-                    },
-                )
-                .await?;
         }
-
-        Ok(())
+        let href = format!("/files/folders/{node_id}?select={node_id}&panel=comments");
+        let notice = Notice {
+            app: "files",
+            kind: "comment",
+            title: name,
+            details: BTreeMap::from([
+                ("name".to_owned(), name.to_owned()),
+                ("author".to_owned(), who),
+                ("excerpt".to_owned(), body.chars().take(120).collect()),
+            ]),
+            href: Some(&href),
+        };
+        let mut tx = Db::new(self.db.clone()).begin();
+        notify(&mut tx, &readers, &notice).await?;
+        tx.commit().await
     }
 }

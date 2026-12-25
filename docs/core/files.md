@@ -35,6 +35,6 @@ The cursor holds the values the last entry was sorted by, and its id. The next p
 | `properties` | `node_properties` |
 | `blobs` | `dead_blobs` |
 | `uploads` | none, chunks are files on disk |
-| base: `settings`, `notify`, `attempt` | `settings`, `suite_notifications`, `login_attempts` |
+| base: `settings`, `notices` | `settings`, `suite_notifications`, `notification_preferences` |
 
 Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.

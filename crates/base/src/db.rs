@@ -1,16 +1,24 @@
 use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, PgTransaction, Postgres};
 
-use crate::{Result, unmoved};
+use crate::Result;
+use crate::turns::{Turn, Turns};
+
+const HOLD: &str = "SELECT count(pg_advisory_xact_lock(account)::text)
+    FROM (SELECT unnest($1::bigint[]) AS account ORDER BY account) AS sorted";
 
 #[derive(Clone, Debug)]
 pub struct Db {
     pool: PgPool,
+    turns: Turns,
 }
 
 impl Db {
-    pub const fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool) -> Self {
+        Self {
+            pool,
+            turns: Turns::default(),
+        }
     }
 
     pub async fn connection(&self) -> Result<PoolConnection<Postgres>> {
@@ -19,20 +27,32 @@ impl Db {
 
     pub fn begin(&self) -> Tx {
         Tx {
-            db: self.clone(),
             open: None,
+            turn: Turn::new(),
+            db: self.clone(),
         }
     }
 }
 
 pub struct Tx {
-    db: Db,
     open: Option<PgTransaction<'static>>,
+    turn: Turn,
+    db: Db,
 }
 
 impl Tx {
     pub async fn hold(&mut self, accounts: &[i64]) -> Result<()> {
-        unmoved((self, accounts))
+        let mut sorted = accounts.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        if self.open.is_none() && self.turn.is_empty() {
+            self.turn = self.db.turns.wait(&sorted).await;
+        }
+        sqlx::query(HOLD)
+            .bind(sorted)
+            .execute(self.conn().await?)
+            .await?;
+        Ok(())
     }
 
     pub async fn conn(&mut self) -> Result<&mut PgConnection> {

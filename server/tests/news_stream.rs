@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use crate::client;
 use crate::running;
-use acloud_core::notifications::NewNotification;
+use acloud_base::notices::Notice;
+use acloud_core::testing::notices::tell;
 use acloud_core::{Cloud, CloudConfig};
 use client::Request;
 use running::{PASSWORD, Running};
@@ -121,16 +122,14 @@ async fn two_nodes() -> (Running, Running, Cloud, i64) {
 }
 
 async fn notice(writer: &Cloud, user: i64, title: &str) {
-    let notification = NewNotification {
+    let notification = Notice {
         app: "files",
         kind: "shared",
         title,
         details: std::collections::BTreeMap::new(),
         href: Some("/files"),
     };
-    writer
-        .notifications
-        .push(user, notification)
+    tell(&writer.base, user, &notification)
         .await
         .expect("a notice");
 }

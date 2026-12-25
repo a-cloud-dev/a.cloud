@@ -3,12 +3,13 @@
 mod support;
 
 use acloud_core::Cloud;
+use acloud_core::testing::settings::store;
 use app::support::Account;
 use laravel::testing::prelude::*;
 
 async fn unreadable_settings_close_everything(app: &Application, admin: &Account) {
     let cloud = app.resolve::<Cloud>().await;
-    let broken = cloud.settings.set("ai.settings", "not json").await;
+    let broken = store(&cloud.base, "ai.settings", "not json").await;
     assert!(broken.is_ok(), "{broken:?}");
     app.get("/admin/ai")
         .acting_as(admin)

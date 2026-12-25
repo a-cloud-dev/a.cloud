@@ -1,8 +1,8 @@
+use acloud_base::{Db, set_settings, settings};
 use sqlx::PgPool;
 
 use crate::Result;
 use crate::passwords::{self, MAX_MINIMUM_LENGTH, MIN_FLOOR_LENGTH};
-use crate::settings::Settings;
 
 const TOP: i64 = 10;
 const LENGTH_KEY: &str = "password_min_length";
@@ -30,10 +30,11 @@ pub struct Overview {
     pub token_users: Vec<TokenUsage>,
 }
 
-pub async fn load_password_policy(settings: &Settings) -> Result<()> {
-    if let Some(length) = settings
-        .get(LENGTH_KEY)
+pub async fn load_password_policy(db: &PgPool) -> Result<()> {
+    let mut conn = db.acquire().await?;
+    if let Some(length) = settings(&mut conn, &[LENGTH_KEY])
         .await?
+        .get(LENGTH_KEY)
         .and_then(|text| text.trim().parse().ok())
     {
         passwords::set_minimum_length(length);
@@ -41,7 +42,7 @@ pub async fn load_password_policy(settings: &Settings) -> Result<()> {
     Ok(())
 }
 
-pub async fn set_password_min_length(settings: &Settings, length: i64) -> Result<()> {
+pub async fn set_password_min_length(db: &PgPool, length: i64) -> Result<()> {
     let length = usize::try_from(length)
         .ok()
         .filter(|length| (MIN_FLOOR_LENGTH..=MAX_MINIMUM_LENGTH).contains(length))
@@ -51,7 +52,9 @@ pub async fn set_password_min_length(settings: &Settings, length: i64) -> Result
                 format!("use a length from {MIN_FLOOR_LENGTH} to {MAX_MINIMUM_LENGTH}"),
             )
         })?;
-    settings.set(LENGTH_KEY, &length.to_string()).await?;
+    let mut tx = Db::new(db.clone()).begin();
+    set_settings(&mut tx, &[(LENGTH_KEY, Some(&length.to_string()))]).await?;
+    tx.commit().await?;
     passwords::set_minimum_length(length);
     Ok(())
 }

@@ -1,3 +1,6 @@
+use acloud_base::notices::{Notice, Which, mark_read, received};
+use acloud_core::testing::notices::{tell, unread};
+
 use crate::common::*;
 use sqlx::PgPool;
 
@@ -15,14 +18,18 @@ async fn the_theme_is_kept_per_person_and_checked(db: PgPool) {
     assert!(w.cloud.home.set_theme(ann, "neon").await.is_err());
 }
 
+async fn read(w: &World, person: i64, which: Which<'_>) {
+    let mut tx = w.cloud.base.begin();
+    mark_read(&mut tx, person, which).await.unwrap();
+    tx.commit().await.unwrap();
+}
+
 #[sqlx::test]
 async fn pushed_notifications_belong_to_one_person_and_are_read_by_id_or_app(db: PgPool) {
-    use acloud_core::notifications::NewNotification;
-
     let w = world(db);
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let push = |app: &'static str, title: &'static str| NewNotification {
+    let push = |app: &'static str, title: &'static str| Notice {
         app,
         kind: "note",
         title,
@@ -30,81 +37,58 @@ async fn pushed_notifications_belong_to_one_person_and_are_read_by_id_or_app(db:
         href: Some("/files"),
     };
 
-    let first = w
-        .cloud
-        .notifications
-        .push(ann, push("files", "one"))
+    let first = tell(&w.cloud.base, ann, &push("files", "one"))
+        .await
+        .unwrap()
+        .unwrap();
+    tell(&w.cloud.base, ann, &push("files", "two"))
         .await
         .unwrap();
-    w.cloud
-        .notifications
-        .push(ann, push("files", "two"))
+    tell(&w.cloud.base, ann, &push("mail", "three"))
         .await
         .unwrap();
-    w.cloud
-        .notifications
-        .push(ann, push("mail", "three"))
-        .await
-        .unwrap();
-    w.cloud
-        .notifications
-        .push(ben, push("files", "private"))
+    tell(&w.cloud.base, ben, &push("files", "private"))
         .await
         .unwrap();
 
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 3);
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 3);
     assert_eq!(
-        w.cloud
-            .notifications
-            .list(ben, 10, None)
-            .await
-            .unwrap()
-            .len(),
+        received(
+            &mut w.cloud.base.connection().await.unwrap(),
+            ben,
+            10,
+            None
+        )
+        .await
+        .unwrap()
+        .len(),
         1
     );
 
-    w.cloud
-        .notifications
-        .mark_read(ben, Some(first), None)
-        .await
-        .unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 3);
+    read(&w, ben, Which::One(first)).await;
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 3);
 
-    w.cloud
-        .notifications
-        .mark_read(ann, Some(first), None)
-        .await
-        .unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 2);
-    w.cloud
-        .notifications
-        .mark_read(ann, None, Some("files"))
-        .await
-        .unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 1);
-    w.cloud
-        .notifications
-        .mark_read(ann, None, None)
-        .await
-        .unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 0);
-    assert_eq!(w.cloud.notifications.unread(ben).await.unwrap(), 1);
+    read(&w, ann, Which::One(first)).await;
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 2);
+    read(&w, ann, Which::App("files")).await;
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 1);
+    read(&w, ann, Which::All).await;
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 0);
+    assert_eq!(unread(&w.cloud.base, ben).await.unwrap(), 1);
 
-    let outside = NewNotification {
+    let outside = Notice {
         href: Some("//evil.example"),
         ..push("files", "bad")
     };
-    assert!(w.cloud.notifications.push(ann, outside).await.is_err());
+    assert!(tell(&w.cloud.base, ann, &outside).await.is_err());
 }
 
 #[sqlx::test]
 async fn a_muted_app_pushes_nothing_to_that_person_only(db: PgPool) {
-    use acloud_core::notifications::NewNotification;
-
     let w = world(db);
     let ann = user(&w, "ann").await;
     let ben = user(&w, "ben").await;
-    let note = || NewNotification {
+    let note = || Notice {
         app: "files",
         kind: "shared",
         title: "x",
@@ -126,18 +110,18 @@ async fn a_muted_app_pushes_nothing_to_that_person_only(db: PgPool) {
         .set_enabled(ann, "files", false)
         .await
         .unwrap();
-    w.cloud.notifications.push(ann, note()).await.unwrap();
-    w.cloud.notifications.push(ben, note()).await.unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 0);
-    assert_eq!(w.cloud.notifications.unread(ben).await.unwrap(), 1);
+    tell(&w.cloud.base, ann, &note()).await.unwrap();
+    tell(&w.cloud.base, ben, &note()).await.unwrap();
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 0);
+    assert_eq!(unread(&w.cloud.base, ben).await.unwrap(), 1);
 
     w.cloud
         .notifications
         .set_enabled(ann, "files", true)
         .await
         .unwrap();
-    w.cloud.notifications.push(ann, note()).await.unwrap();
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 1);
+    tell(&w.cloud.base, ann, &note()).await.unwrap();
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 1);
     assert!(
         w.cloud
             .notifications
@@ -165,7 +149,7 @@ async fn a_badge_signal_that_fails_keeps_the_notice(db: PgPool) {
     .await
     .unwrap();
 
-    assert_eq!(w.cloud.notifications.unread(ann).await.unwrap(), 1);
+    assert_eq!(unread(&w.cloud.base, ann).await.unwrap(), 1);
 }
 
 #[sqlx::test]

@@ -7,6 +7,7 @@ use acloud_core::files::Permissions;
 use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::testing::aging;
+use acloud_core::testing::settings::store;
 use acloud_core::users::deletion::Fate;
 use app::support::retention::DELETED_ACCOUNTS_KEY;
 use laravel::testing::prelude::*;
@@ -160,18 +161,14 @@ async fn no_retention_setting_makes_the_sweep_erase_an_account_early(app: Applic
         "9223372036854775807",
         "99999999999999999999",
     ] {
-        cloud
-            .settings
-            .set(DELETED_ACCOUNTS_KEY, value)
+        store(&cloud.base, DELETED_ACCOUNTS_KEY, value)
             .await
             .expect("setting");
         sweep(&app).await;
         assert!(cloud.users.find(gone).await.is_ok(), "{value:?}");
     }
 
-    cloud
-        .settings
-        .set(DELETED_ACCOUNTS_KEY, "1")
+    store(&cloud.base, DELETED_ACCOUNTS_KEY, "1")
         .await
         .expect("setting");
     sweep(&app).await;

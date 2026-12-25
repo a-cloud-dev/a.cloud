@@ -1,4 +1,4 @@
-use acloud_base::Result;
+use acloud_base::{Result, first_setting};
 use acloud_core::Cloud;
 use rand::Rng;
 use rand::distr::Alphanumeric;
@@ -18,7 +18,10 @@ fn generate() -> String {
 }
 
 pub async fn instance_id(cloud: &Cloud) -> Result<String> {
-    cloud.settings.insert_if_absent(SETTING, &generate()).await
+    let mut tx = cloud.base.begin();
+    let id = first_setting(&mut tx, SETTING, &generate()).await?;
+    tx.commit().await?;
+    Ok(id)
 }
 
 #[cfg(test)]

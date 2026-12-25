@@ -174,7 +174,9 @@ async fn the_password_is_stored_sealed_never_shown_and_kept_for_the_same_login(a
     assert_eq!(saved.json()["hasPassword"], true);
     assert!(!saved.text().contains(SECRET));
     let cloud = app.resolve::<Cloud>().await;
-    let raw = cloud.settings.get("outgoing.server").await.expect("read");
+    let raw = acloud_core::testing::settings::stored(&cloud.base, "outgoing.server")
+        .await
+        .expect("read");
     assert!(!raw.expect("stored").contains(SECRET));
     let page = app.get(PAGE).acting_as(&admin).await;
     page.assert_ok();
