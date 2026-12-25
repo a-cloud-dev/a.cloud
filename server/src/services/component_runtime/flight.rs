@@ -127,6 +127,14 @@ impl Flight {
             .await
     }
 
+    pub(crate) async fn delete_app_data(
+        &self,
+        plugin: &str,
+        operator: i64,
+    ) -> Result<(), CapabilityError> {
+        self.engine.services.sql.purge(plugin, operator).await
+    }
+
     pub(crate) async fn approve_server(
         &self,
         plugin: &str,

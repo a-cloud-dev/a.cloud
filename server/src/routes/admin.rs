@@ -47,6 +47,10 @@ fn app_pages(route: &mut Router) {
     route.get("/apps/{id}", admin_apps::show);
     route.put("/apps/{id}/enabled", admin_apps::set_enabled);
     route.delete("/apps/{id}", admin_apps::remove);
+    route.delete(
+        "/apps/{id}/data",
+        crate::http::handlers::admin_app_data::delete_left,
+    );
     route.put("/apps/{id}/opens", admin_app_opens::set);
     route
         .post("/apps/{id}/version", admin_apps::set_version)

@@ -171,6 +171,12 @@ pub const RULES: &[Rule] = &[
     ),
     rule("PUT", "/admin/apps/{id}/enabled", "admin.app.switch", "app"),
     rule("DELETE", "/admin/apps/{id}", "admin.app.remove", "app"),
+    rule(
+        "DELETE",
+        "/admin/apps/{id}/data",
+        "admin.app.delete_data",
+        "app",
+    ),
     rule("POST", "/admin/apps/{id}/allow", "admin.app.allow", "app"),
     rule(
         "POST",

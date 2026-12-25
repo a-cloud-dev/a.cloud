@@ -84,19 +84,14 @@ async fn two_entries_at_once_leave_one_for_a_single_need() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_entry_racing_a_purge_leaves_nothing() {
+async fn deleting_the_data_of_a_removed_app_leaves_no_entry() {
     let env = Env::new().await;
-    let audit = hold_audit(&env.cloud.db).await.unwrap();
+    approve(&env, &server("requests", OWN, 443)).await;
+    assert!(env.sql.purge(NOTES, env.ada).await.is_err());
+    env.remove(NOTES).await;
 
-    let entry = entering(&env, server("requests", OWN, 443));
-    a_moment().await;
-    let (sql, ada) = (env.sql.clone(), env.ada);
-    let purge = tokio::spawn(async move { sql.purge(NOTES, ada).await });
-    a_moment().await;
-    audit.commit().await.unwrap();
+    env.sql.purge(NOTES, env.ada).await.unwrap();
 
-    entry.await.unwrap().unwrap();
-    purge.await.unwrap().unwrap();
     assert!(hosts(&env).await.is_empty());
 }
 

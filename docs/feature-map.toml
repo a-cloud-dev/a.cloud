@@ -1360,6 +1360,24 @@ route = "/store"
 control = "Store, app page, Install or Update"
 
 [[feature]]
+id = "admin.app-data"
+area = "admin"
+title = "An administrator removes an app and keeps its data or deletes everything it stored, and can delete what a removed app left behind later"
+status = "done"
+endpoints = [
+  "DELETE /admin/apps/{id}/data",
+  "DELETE /admin/plugins/{id}/component-keys",
+]
+tests = [
+  "server/tests/component_http/store_remove.rs::a_removed_app_is_listed_with_its_data_until_that_is_deleted",
+  "server/tests/component_http/store_remove.rs::removing_with_the_second_choice_leaves_nothing_behind",
+  "server/resources/js/features/store/RemoveAppDialog.dom.test.tsx",
+]
+[feature.ui]
+route = "/admin/apps/{id}"
+control = "Uninstall"
+
+[[feature]]
 id = "plugins.pages"
 area = "plugins"
 title = "A person opens the page of an installed app, drawn with the components of a.cloud from its own data, changes it with a form and is kept out without the right"

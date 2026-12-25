@@ -1,4 +1,4 @@
-use acloud_api::{StoreAppState, StoreAppView, StoreOfferView, StoreSection};
+use acloud_api::{AdminRemovedAppView, StoreAppState, StoreAppView, StoreOfferView, StoreSection};
 use acloud_core::Cloud;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PluginArtwork, release_day};
 use acloud_core::secret::unix_now;
@@ -51,12 +51,28 @@ pub(crate) async fn index(
         query: query.q.unwrap_or_default(),
     };
     let found = catalog::load_for(&cloud, &headers).await?;
-    let view = views::page(&found, filter, &release_day(unix_now()));
+    let mut view = views::page(&found, filter, &release_day(unix_now()));
+    if section == StoreSection::Installed {
+        view.removed = removed_apps(&cloud).await?;
+    }
     let installations = installing::shown(&runtime, person.user.id);
     Ok(inertia::render(
         "store/Store",
         props! { view, installations },
     ))
+}
+
+async fn removed_apps(cloud: &Cloud) -> Result<Vec<AdminRemovedAppView>> {
+    let left = cloud.plugins.left_data().await?;
+    Ok(left
+        .into_iter()
+        .map(|app| AdminRemovedAppView {
+            id: app.id,
+            name: app.name,
+            removed_at: app.removed_at,
+            size: app.size,
+        })
+        .collect())
 }
 
 pub(crate) async fn show(

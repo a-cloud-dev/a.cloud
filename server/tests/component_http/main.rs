@@ -48,6 +48,7 @@ mod store_open;
 mod store_peers;
 mod store_ports;
 mod store_refusals;
+mod store_remove;
 mod store_security;
 mod store_servers;
 mod store_signing;

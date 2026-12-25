@@ -14,6 +14,8 @@ export type AdminOpenerRequest = { extension: string, isDefault: boolean, };
 
 export type AdminOpenerView = { extension: string, isDefault: boolean, };
 
+export type AdminRemovedAppView = { id: string, name: string, removedAt: number, size: number, };
+
 export type AdminSecretView = { name: string, label: string, sentTo: string | null, isSigning: boolean, };
 
 export type AdminSecurityOverview = { passwordMinLength: number, totalSessions: number, sessionUsers: Array<SessionUsageView>, tokenUsers: Array<TokenUsageView>, };
@@ -492,7 +494,7 @@ export type StoreConnectionView = { name: string, title: string, hint: string, i
 
 export type StoreOfferView = { registryId: string, sha256: string, revision: number, permissions: Array<StorePermissionView>, connections: Array<StoreConnectionView>, choices: Array<StoreChoiceView>, subscriptions: Array<StoreSubscriptionView>, isAskingForMore: boolean, isSendingPersonalData: boolean, turnsOn: boolean, blocked: string | null, };
 
-export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, };
+export type StorePageView = { section: StoreSection, category: string | null, query: string, categories: Array<string>, highlight: StoreCardView | null, apps: Array<StoreCardView>, updates: number, unreachable: Array<string>, removed: Array<AdminRemovedAppView>, };
 
 export type StorePermission = { capability: string, resource: string | null, };
 

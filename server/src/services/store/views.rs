@@ -273,6 +273,7 @@ pub(crate) fn page(catalog: &Catalog, filter: Filter, today: &str) -> StorePageV
         apps,
         updates,
         unreachable: catalog.unreachable.clone(),
+        removed: Vec::new(),
     }
 }
 

@@ -58,6 +58,19 @@ pub struct StorePageView {
     pub apps: Vec<StoreCardView>,
     pub updates: u32,
     pub unreachable: Vec<String>,
+    pub removed: Vec<AdminRemovedAppView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AdminRemovedAppView {
+    pub id: String,
+    pub name: String,
+    #[ts(type = "number")]
+    pub removed_at: i64,
+    #[ts(type = "number")]
+    pub size: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

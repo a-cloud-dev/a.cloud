@@ -7,6 +7,7 @@ use acloud_core::capabilities::sql::{SqlHost, SqlLimits};
 use acloud_core::capabilities::{Invocation, Principal};
 
 use crate::harness::{Env, NOTES, TestVault, open_cloud};
+use acloud_core::testing::app_data::tables_that_outlive_deletion;
 
 const KEY: AppKey<'static> = AppKey {
     value: "a test key that only this test knows",
@@ -60,12 +61,15 @@ async fn data_stays_until_an_operator_purges_it() {
     env.notes(&[&["x", stmt::ADD_NOTE, "t:kept"]]).await;
     let before = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(before, 2);
-    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
+    assert!(env.sql.purge(NOTES, env.ada).await.is_err());
     assert_eq!(env.titles("main").await, "ok:kept");
+    env.remove(NOTES).await;
+    assert!(env.sql.purge(NOTES, env.bob).await.is_err());
 
     env.sql.purge(NOTES, env.ada).await.unwrap();
 
     let after = store::plugin_role_count(&env.cloud.db).await.unwrap();
     assert_eq!(after, 0);
-    assert!(env.titles("main").await.starts_with("err:invalid:"));
+    let left = tables_that_outlive_deletion(&env.cloud.db).await.unwrap();
+    assert_eq!(left, Vec::<String>::new());
 }

@@ -19,6 +19,7 @@ mod verify;
 
 pub use backup::{dump_plugin_tables, restore_plugin_tables};
 pub use migrate::{Migration, check_migrations};
+pub(crate) use purge::APP_DATA;
 pub(crate) use roles::lock_plugin;
 pub use session::SqlSession;
 pub use values::{Column, ColumnType, Rows, SqlValue};

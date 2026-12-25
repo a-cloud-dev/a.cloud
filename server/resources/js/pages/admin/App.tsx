@@ -1,8 +1,8 @@
 import { Head, router, usePage } from '@inertiajs/react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { AdminAppView, InstallationView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
-import { AppKeys, AppMark, appHref, AppServers, OwnKeys, AppVersions, Installations, PermissionList, TurnedOff } from '@/features/store/light'
+import { AppKeys, AppMark, appHref, AppServers, OwnKeys, AppVersions, Installations, PermissionList, RemoveAppDialog, TurnedOff } from '@/features/store/light'
 import { useT } from '@/i18n'
 import type { MessageKey } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -59,6 +59,7 @@ function tabsOf(app: AdminAppView): Tab[] {
 
 function Header({ app }: { app: AdminAppView }) {
   const t = useT()
+  const [removing, setRemoving] = useState(false)
   const { card } = app
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-4">
@@ -77,10 +78,11 @@ function Header({ app }: { app: AdminAppView }) {
           </Button>
         ) : null}
         {!app.isEnabled ? (
-          <Button variant="outlined" onClick={() => router.delete(`/admin/apps/${encodeURIComponent(card.id)}`)}>
+          <Button variant="outlined" onClick={() => setRemoving(true)}>
             {t('store.uninstall')}
           </Button>
         ) : null}
+        {removing ? <RemoveAppDialog id={card.id} name={card.name} onClose={() => setRemoving(false)} /> : null}
         <Switch label={t('store.enabled', { name: card.name })} checked={app.isEnabled} onChange={(enabled) => router.put(`/admin/apps/${encodeURIComponent(card.id)}/enabled`, { enabled }, { preserveScroll: true })} />
       </div>
     </div>
