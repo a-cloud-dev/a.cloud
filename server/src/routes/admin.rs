@@ -37,6 +37,10 @@ pub fn routes(route: &mut Router) {
     route
         .prefix("/admin")
         .middleware((Authenticate, enrolled, ensure_admin))
+        .group(key_routes);
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, enrolled, ensure_admin))
         .group(app_pages);
     route
         .middleware((Authenticate, enrolled, ensure_admin))
@@ -161,6 +165,21 @@ fn administration_system(route: &mut Router) {
     route.post("/search/backfill", admin_search::backfill);
 }
 
+fn key_routes(route: &mut Router) {
+    route
+        .delete(
+            "/plugins/{id}/component-keys",
+            crate::http::handlers::admin_app_keys::delete_made,
+        )
+        .middleware(LimitBody::bytes(4 * 1024));
+    route
+        .put(
+            "/plugins/{id}/component-secrets",
+            crate::http::handlers::admin_component_settings::keep_secret,
+        )
+        .middleware(LimitBody::bytes(8 * 1024));
+}
+
 fn component_routes(route: &mut Router) {
     use crate::http::handlers::admin_components as components;
 
@@ -197,18 +216,6 @@ fn component_routes(route: &mut Router) {
             crate::http::handlers::admin_component_servers::remove,
         )
         .middleware(LimitBody::bytes(4 * 1024));
-    route
-        .delete(
-            "/plugins/{id}/component-keys",
-            crate::http::handlers::admin_app_keys::delete_made,
-        )
-        .middleware(LimitBody::bytes(4 * 1024));
-    route
-        .put(
-            "/plugins/{id}/component-secrets",
-            crate::http::handlers::admin_component_settings::keep_secret,
-        )
-        .middleware(LimitBody::bytes(8 * 1024));
     route
         .put("/plugins/components/approvals", components::approval)
         .middleware(LimitBody::bytes(4 * 1024));

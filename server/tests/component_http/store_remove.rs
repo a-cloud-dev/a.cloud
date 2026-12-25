@@ -15,7 +15,7 @@ async fn installed_with_a_key() -> (World, Shelf) {
     world.subscribe(&shelf).await;
     world.take_offer(PLUGIN).await;
     let cloud = world.app.resolve::<Cloud>().await;
-    put_key(&cloud.db, PLUGIN, "letters").await.unwrap();
+    put_key(&cloud.db, PLUGIN, "letters").await.expect("a key");
     (world, shelf)
 }
 
@@ -40,7 +40,12 @@ async fn removed(world: &World) -> Value {
 
 async fn kept_keys(world: &World) -> usize {
     let cloud = world.app.resolve::<Cloud>().await;
-    cloud.plugins.component_keys(PLUGIN).await.unwrap().len()
+    cloud
+        .plugins
+        .component_keys(PLUGIN)
+        .await
+        .expect("keys")
+        .len()
 }
 
 #[tokio::test(flavor = "multi_thread")]

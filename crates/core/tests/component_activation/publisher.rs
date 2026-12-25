@@ -134,6 +134,10 @@ async fn what_a_removed_app_left_behind_stays_with_its_publisher(db: PgPool) -> 
         .plugins
         .set_component_authority("other", true, None)
         .await?;
+    world
+        .plugins
+        .set_component_desired_enabled("app", false, None)
+        .await?;
     world.plugins.uninstall_component("app", None).await?;
 
     let stranger = publish(&world, "app", "2.0.0", "other").await;

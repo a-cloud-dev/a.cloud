@@ -64,6 +64,7 @@ mod previews;
 mod reading;
 #[cfg(test)]
 mod recovery;
+#[cfg(test)]
 mod removal;
 #[cfg(test)]
 mod roles;
