@@ -17,15 +17,18 @@ export function useOwnText(value: string) {
     round: next.round,
     start: next.start ?? next.text,
     enter: (start: string) => setOwn({ ...next, start: next.start ?? start }),
+    stay: (text: string) => setOwn({ ...next, text, start: text, seen: value }),
     leave: (text: string, isCommitted: boolean) => setOwn({ ...next, text, start: null, seen: isCommitted ? value : next.seen }),
   }
 }
 
-type Committing = { value: string; multiline?: boolean; onCommit: (text: string) => void }
+export type Moving = (field: HTMLElement, back: boolean) => boolean
+
+type Committing = { value: string; multiline?: boolean; onCommit: (text: string) => void; onEnter?: Moving }
 
 const fieldOf = (target: EventTarget): HTMLInputElement | HTMLTextAreaElement | null => (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target : null)
 
-export function useCommitting({ value, multiline, onCommit }: Committing) {
+export function useCommitting({ value, multiline, onCommit, onEnter }: Committing) {
   const kept = useOwnText(value)
   return {
     round: kept.round,
@@ -51,7 +54,11 @@ export function useCommitting({ value, multiline, onCommit }: Committing) {
         field.blur()
       } else if (event.key === 'Enter' && (!multiline || event.metaKey || event.ctrlKey)) {
         event.preventDefault()
-        field.blur()
+        if (!onEnter) field.blur()
+        else if (!onEnter(field, event.shiftKey) && field.value !== kept.start) {
+          kept.stay(field.value)
+          onCommit(field.value)
+        }
       }
     },
   }

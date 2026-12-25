@@ -5,6 +5,7 @@ import { DataTable, type DataColumn } from '@/ui/DataTable'
 import { Empty } from '@/ui/Empty'
 import { IconButton } from '@/ui/Button'
 import { Menu } from '@/ui/Menu'
+import { focusCellInColumn } from '@/ui/hooks/focusCell'
 import { QuickEntry } from '@/ui/QuickEntry'
 import { Row, Stack } from '@/ui/Stack'
 import { Text } from '@/ui/Text'
@@ -34,7 +35,7 @@ function TypedCell({ session, text, label, end, commit }: Typed & { session: Ses
   const [value, change] = useSent(session, text, commit, 'committed')
   return (
     <span className="-mx-2.25 block">
-      <CommitInput label={label} value={value} onCommit={change} align={end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" />
+      <CommitInput label={label} value={value} onCommit={change} onEnter={focusCellInColumn} align={end ? 'right' : 'left'} className="text-sm pointer-coarse:text-base [&_input]:text-ellipsis" />
     </span>
   )
 }

@@ -2241,7 +2241,12 @@ area = "plugins"
 title = "Cells of a table of an app are typed into in place"
 status = "done"
 endpoints = []
-tests = ["server/resources/js/remote/host/cells.dom.test.tsx::is a field named after its column and row, and tells what was typed"]
+tests = [
+  "server/resources/js/remote/host/cells.dom.test.tsx::is a field named after its column and row, and tells what was typed",
+  "server/resources/js/remote/host/cells.dom.test.tsx::saves and goes to the same column of the next row that has a field",
+  "server/resources/js/remote/host/cells.dom.test.tsx::goes to the row before with Shift",
+  "server/resources/js/remote/host/cells.dom.test.tsx::saves once in the last row and stays there",
+]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Table cell"
