@@ -2910,6 +2910,17 @@ route = "/apps/{plugin}"
 control = "Dialog"
 
 [[feature]]
+id = "ui.select-focus"
+area = "ui"
+title = "A closed choice gives the keyboard back to its button, unless the choice sent it elsewhere"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/kit/Select.dom.test.tsx::a closed choice gives the keyboard back to its button after %s", "server/resources/js/ui/kit/Select.dom.test.tsx::a choice that sends the keyboard into the text leaves it there"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Select"
+
+[[feature]]
 id = "plugins.pages.strip-tablet"
 area = "plugins"
 title = "The narrow side bar of an app stands from 720 pixels, where the bottom bar ends"
