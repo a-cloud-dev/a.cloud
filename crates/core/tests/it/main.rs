@@ -45,3 +45,4 @@ mod teams_lifecycle;
 mod unreadable_settings;
 mod uploads;
 mod user_deletion;
+mod zones;

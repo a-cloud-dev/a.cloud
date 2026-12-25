@@ -647,7 +647,7 @@ area = "files"
 title = "A selection of files and folders downloads as one zip, and nobody can download another person's files"
 status = "done"
 endpoints = ["GET /files/archive"]
-tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip"]
+tests = ["server/tests/archive.rs::files_and_folders_download_as_one_zip", "server/tests/archive.rs::nobody_downloads_another_persons_files_as_a_zip", "server/tests/archive.rs::a_zip_names_the_files_it_leaves_out_because_they_may_not_be_read"]
 [feature.ui]
 route = "/files"
 control = "Download in the selection bar"
@@ -801,7 +801,7 @@ area = "admin"
 title = "Rules that allow or deny actions for everyone, a user or a group, with a condition"
 status = "done"
 endpoints = ["GET /admin/permissions", "POST /admin/iam/rules", "PUT /admin/iam/rules/{id}", "DELETE /admin/iam/rules/{id}"]
-tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
+tests = ["crates/core/tests/iam/files.rs::a_rule_can_remove_one_file_permission_from_a_group_even_for_the_owner", "crates/core/tests/search/permissions.rs::who_may_not_read_finds_a_file_by_its_name_and_not_by_its_text", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_who_was_given_the_file", "server/tests/read_denied.rs::a_rule_against_reading_keeps_the_content_from_its_owner", "server/tests/read_denied.rs::a_link_ends_when_its_sharer_may_no_longer_read", "server/tests/read_denied.rs::who_may_not_read_shares_nothing_over_ocs", "server/tests/assistant.rs::the_assistant_shows_no_picture_its_person_may_not_read", "crates/core/tests/iam/sharing.rs::who_may_not_read_hands_the_file_to_nobody", "crates/core/tests/iam/sharing.rs::nobody_hands_out_more_than_the_rules_leave_them", "crates/core/tests/iam/restrict.rs::a_rule_can_name_a_lower_role", "crates/core/tests/iam/escalation.rs::built_in_rules_cannot_be_deleted_or_rewritten", "crates/core/tests/iam/links.rs::external_sharing_off_and_guests_may_not_share_outside", "server/tests/iam.rs::rules_are_created_checked_explained_and_deleted_over_http", "server/resources/js/features/admin/permissions/PermissionsView.test.tsx::the permissions page explains roles, lists the rules, and answers can-do and who-can"]
 [feature.ui]
 route = "/admin/permissions"
 control = "Rules list and rule editor"
@@ -1235,7 +1235,7 @@ area = "admin"
 title = "Zero-trust network zones (clearweb vs. VPN), per-app exposure policies, zone-filtered global search, ZoneGate UI lock cards, and scalable multi-container roles, S3 blobs and EventBus"
 status = "done"
 endpoints = ["GET /admin/network", "PUT /admin/network/zones", "PUT /admin/network/policies"]
-tests = ["server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
+tests = ["crates/core/tests/it/zones.rs::zones_loaded_before_a_change_are_not_kept_after_it", "server/tests/network_zones.rs::admin_network_page_enforces_rbac_and_exposes_topology", "server/tests/network_zones.rs::clearweb_gets_403_zone_restricted_on_drive_download_thumbnail_and_zero_search_hits", "server/tests/network_zones.rs::event_bus_pg_listen_notify_delivers_live_events", "server/resources/js/ui/ZoneGate.test.tsx::renders compact lock card when resource access is zone restricted"]
 [feature.ui]
 route = "/admin/network"
 control = "Network & zones page: node topology chips, zone CIDR/header editor, and per-app exposure policy rules"
@@ -2098,6 +2098,7 @@ tests = [
   "server/tests/component_http/live.rs::two_instances_share_a_room_and_lost_access_closes_it",
   "server/tests/component_http/live.rs::a_disabled_person_stops_receiving_at_once",
   "server/tests/component_http/live.rs::losing_access_to_the_app_closes_its_rooms",
+  "server/tests/component_http/live.rs::a_rule_against_reading_closes_the_room_of_an_open_file",
   "server/tests/component_http/live.rs::a_share_turned_to_viewing_makes_the_room_read_only_and_back",
   "crates/core/tests/live_rooms.rs::who_typed_on_the_empty_state_is_behind_a_seed",
   "crates/core/tests/live_rooms.rs::a_return_after_clearing_gets_the_whole_state",
@@ -2548,6 +2549,7 @@ tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface in a floating window leads to the sign-in too",
   "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
 ]
 [feature.ui]

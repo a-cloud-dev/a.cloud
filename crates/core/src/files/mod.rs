@@ -61,6 +61,15 @@ pub struct Node {
     pub modified_by: Option<i64>,
 }
 
+impl Node {
+    pub fn content(&self) -> Result<&str> {
+        if self.is_dir {
+            return Err(Error::NotFound);
+        }
+        self.blob.as_deref().ok_or(Error::Forbidden)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Permissions(i32);
 

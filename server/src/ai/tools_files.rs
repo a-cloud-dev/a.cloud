@@ -92,7 +92,7 @@ pub async fn find_photos(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome,
         items.push(json!({"id": entry.node.id, "name": entry.name, "mime": entry.node.mime, "size": entry.node.size}));
         if images.len() < 3
             && entry.node.size <= 512 * 1024
-            && let Some(blob) = entry.node.blob.as_deref()
+            && let Ok(blob) = entry.node.content()
             && let Ok(path) = env.cloud.files.blobs().path(blob)
             && let Ok(bytes) = tokio::fs::read(path).await
         {

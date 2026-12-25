@@ -18,6 +18,7 @@ pub mod iam;
 pub mod identity;
 pub mod instance;
 pub mod jobs;
+mod latest;
 pub mod net;
 pub mod news;
 pub mod notifications;

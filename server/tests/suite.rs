@@ -4,6 +4,7 @@ mod admin_health;
 mod admin_users;
 mod agents;
 mod archive;
+mod assistant;
 #[path = "audit/main.rs"]
 mod audit;
 mod backup_cli;
@@ -32,6 +33,7 @@ mod nextcloud;
 mod pages;
 mod paging;
 mod places;
+mod read_denied;
 mod registries;
 #[path = "binary_http/running.rs"]
 mod running;

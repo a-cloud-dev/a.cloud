@@ -38,7 +38,7 @@ async fn hashed(grantee_is_link: bool, change: &PasswordChange) -> Result<(bool,
 }
 
 fn require_ceiling(held: &Held, wanted: Permissions) -> Result<()> {
-    let is_within = wanted.bits() & !held.bits == 0;
+    let is_within = wanted.bits() & !(held.bits & held.granted) == 0;
     if is_within {
         Ok(())
     } else {
@@ -98,6 +98,7 @@ impl Shares {
         let mut locked = self.files.begin_locked(user_id, &[node_id]).await?;
         let held = locked.get(node_id)?.clone();
         held.require(Permissions::SHARE)?;
+        held.require(Permissions::READ)?;
         if held.node.parent_id.is_none() || !held.is_reachable {
             return Err(Error::invalid("node", "this node cannot be shared"));
         }

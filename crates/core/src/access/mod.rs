@@ -2,13 +2,14 @@ mod model;
 mod policy;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use crate::error::{Error, Result};
 use crate::events::{CHANNEL_ACCESS_CHANGED, EventBus};
+use crate::latest::{Found, Latest};
 use crate::secret::unix_now;
 
 pub use model::{
@@ -20,7 +21,7 @@ pub use policy::{
     resolve_trust,
 };
 
-const CACHE_TTL: Duration = Duration::from_secs(5);
+const ZONES_LAST: Duration = Duration::from_secs(5);
 
 #[derive(FromRow)]
 struct ZoneRow {
@@ -41,16 +42,11 @@ struct PolicyRow {
     allow_cross_zone_write_only: bool,
 }
 
-struct Cached {
-    at: Instant,
-    snapshot: Arc<ZoneSnapshot>,
-}
-
 #[derive(Clone)]
 pub struct Access {
     db: PgPool,
     events: EventBus,
-    cache: Arc<RwLock<Option<Cached>>>,
+    cache: Arc<Latest<ZoneSnapshot>>,
 }
 
 impl Access {
@@ -58,31 +54,22 @@ impl Access {
         Self {
             db,
             events,
-            cache: Arc::new(RwLock::new(None)),
+            cache: Arc::new(Latest::new(ZONES_LAST)),
         }
     }
 
     pub async fn snapshot(&self) -> Result<Arc<ZoneSnapshot>> {
-        if let Ok(guard) = self.cache.read()
-            && let Some(cached) = guard.as_ref()
-            && cached.at.elapsed() < CACHE_TTL
-        {
-            return Ok(Arc::clone(&cached.snapshot));
-        }
+        let change = match self.cache.find() {
+            Found::Fresh(zones) => return Ok(zones),
+            Found::Missing { change } => change,
+        };
         let fresh = Arc::new(self.load_snapshot().await?);
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = Some(Cached {
-                at: Instant::now(),
-                snapshot: Arc::clone(&fresh),
-            });
-        }
+        self.cache.keep(change, &fresh);
         Ok(fresh)
     }
 
     pub fn invalidate(&self) {
-        if let Ok(mut guard) = self.cache.write() {
-            *guard = None;
-        }
+        self.cache.invalidate();
     }
 
     pub fn spawn_invalidation_listener(&self) {
