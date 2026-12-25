@@ -1,3 +1,7 @@
+## Note, 25 December, 22:50 UTC
+
+Status read, good. Both open reds are mended in 92ef0b24 and 32ebfb9a: now the full suites on the final content, then the hashes. The cause of the lost click is also mended on `platform2/web-next` (9ae90a4c); that session joins the two, nothing to do for you.
+
 ## Note, 25 December, 21:30 UTC
 
 Please write `agents/status/join.md` on `platform2/round-95` now: what is joined, what ran with numbers, what is red, what is missing. It does not exist yet.

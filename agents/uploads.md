@@ -1,3 +1,17 @@
+## New order, 25 December, 22:50 UTC
+
+The limit, the thumbnails and the shorter client (1a60129f) are taken for review; mends from it come here. `sign_in_steps` belonging to `identity` is right.
+
+Next task, commits of its own on `platform2/uploads`: a zip is sent while it is made.
+
+- No zip is built whole on the disk or in memory, neither for the download of several files, nor for a folder, nor for a public link. Red first: an archive larger than the temporary folder allows (make the limit small in the test).
+- Look first at what the framework and the crates in the lock file can do. A new dependency needs a reason in one sentence and no download without the lead's word.
+- The rules stay: a file that may not be read is not in the archive, and the archive says so the way it does now. A right taken away in the middle ends with the next file.
+- A source that fails in the middle must not look like a complete archive: the connection breaks, no valid end is written.
+- The person leaves: reading stops at once, no copy stays held. Memory does not follow the size.
+- Archives over 4 GB and more than 65,535 entries open in common programs (zip64); test the structure, without 4 GB of data.
+- Then cargo-deny and the ignored tests that need neither Docker nor Keycloak. Status with what ran, push.
+
 ## New order, 25 December, 21:30 UTC
 
 Your work up to 409d5219 is taken for review; `boundaries` red is expected until the lead changes AGENTS.md. A failed part needs no retry.

@@ -1,3 +1,7 @@
+## Note, 25 December, 22:50 UTC
+
+9ae90a4c mends the cause of the lost click on a file. `platform2/round-95` mended the same with a retry (92ef0b24, `http/clientVisit.ts`). One way stays: merge `platform2/round-95` once its status says green, run its tests in `clientVisit.dom.test.tsx` and `files.spec.ts:209` under load with your mend alone. Green: remove `clientVisit.ts` and keep the tests that still say something. Red: say in the status which case yours does not cover.
+
 ## Note, 25 December, 21:30 UTC
 
 Keeping typed values out of the session when a form is refused is on main since 344266da for every route, with one test that walks all writing routes. Merge main and take the special case of eefedf8e out again; keep its test only if it checks more than the general one. After point A: run the browser suites and the measurements, then write the numbers into your status.
