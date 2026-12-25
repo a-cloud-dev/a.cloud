@@ -91,14 +91,14 @@ pub async fn read_text(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
         .unwrap_or(DEFAULT_READ)
         .clamp(1, MAX_READ);
     let entry = ctx.entry(id).await?;
-    let blob = match (&entry.node.blob, entry.node.is_dir) {
-        (Some(blob), false) => blob.clone(),
-        _ => return Err(Refused::Invalid("that is a folder, not a file".to_owned())),
-    };
+    if entry.node.is_dir {
+        return Err(Refused::Invalid("that is a folder, not a file".to_owned()));
+    }
+    let blob = entry.node.content()?;
     if !is_text(&entry.node.mime, &entry.name) {
         return Err(Refused::Invalid("only text files can be read".to_owned()));
     }
-    let file = ctx.cloud.files.blobs().file(&blob).await?;
+    let file = ctx.cloud.files.blobs().file(blob).await?;
     let mut bytes = Vec::new();
     file.take(u64::try_from(limit).unwrap_or(0) + 1)
         .read_to_end(&mut bytes)

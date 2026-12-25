@@ -92,3 +92,10 @@ pub async fn age_dead_blobs(db: &PgPool) -> Result<()> {
         .await?;
     Ok(())
 }
+
+pub async fn expire_sign_in_steps(db: &PgPool) -> Result<()> {
+    sqlx::query("UPDATE sign_in_steps SET expires_at = 1")
+        .execute(db)
+        .await?;
+    Ok(())
+}

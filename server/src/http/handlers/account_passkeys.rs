@@ -25,13 +25,13 @@ pub async fn options(
     let rows = cloud.identity.passkeys.list(user.id).await?;
     let handle = cloud.identity.passkeys.handle(user.id).await?;
     let challenge = webauthn::start_registration(
-        &user.username,
-        &user.display_name,
+        user,
         &handle,
         &webauthn::parse_credentials(&rows),
         &session,
+        &cloud,
     )
-    .map_err(webauthn::failure)?;
+    .await?;
 
     Ok(Json(challenge))
 }
@@ -46,8 +46,7 @@ pub async fn store(
     confirm::require(&session)?;
     let body: NewPasskey =
         webauthn::body(&request).map_err(|_| Failure::invalid("passkey", "passkey_invalid"))?;
-    let key = webauthn::finish_registration(&body.credential, &session)
-        .map_err(|_| Failure::invalid("passkey", "passkey_invalid"))?;
+    let key = webauthn::finish_registration(&body.credential, &session, &cloud).await?;
     let stored = webauthn::serialize(&key).map_err(|error| laravel::Error::new(500, error))?;
     cloud
         .identity

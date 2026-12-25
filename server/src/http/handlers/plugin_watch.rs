@@ -136,7 +136,7 @@ pub(crate) async fn stream(
         caller,
     };
     let notices = cloud.live_rooms.follow().await?;
-    let rights = cloud.live_rooms.follow_rights().await?;
+    let rights = cloud.live_rooms.follow_rights(&cloud.iam).await?;
     let runtime = ComponentRuntime::clone(&runtime);
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {

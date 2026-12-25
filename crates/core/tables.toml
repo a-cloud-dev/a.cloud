@@ -21,6 +21,7 @@ identity = [
     "identities",
     "known_devices",
     "login_sessions",
+    "sign_in_steps",
     "notices",
     "oidc_providers",
     "passkeys",

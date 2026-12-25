@@ -34,3 +34,14 @@ test('a surface whose document is gone says so instead of loading for ever', asy
   await page.getByRole('button', { name: 'Load again' }).click()
   await expect(body(page)).toBeVisible()
 })
+
+test('a surface in a floating window leads to the sign-in too', async ({ page }) => {
+  await enter(page)
+  await page.route('**/plugin-surface/**', (route) => route.fulfill({ status: 401, body: 'Signed out' }))
+  await page.goto('/apps/easel/timer')
+  await page.getByRole('button', { name: 'Start the tea timer' }).click()
+
+  const tea = page.getByRole('dialog', { name: 'Tea timer' })
+  await expect(tea.getByRole('alert').getByText('You are signed out')).toBeVisible()
+  await expect(tea.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /\/apps\/easel\/timer$/)
+})

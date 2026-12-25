@@ -5,6 +5,7 @@ pub mod guard;
 pub mod login;
 pub mod oidc;
 pub mod ssrf;
+pub mod steps;
 pub mod totp;
 pub mod trail;
 pub mod vault;

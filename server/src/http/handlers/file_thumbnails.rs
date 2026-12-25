@@ -40,7 +40,7 @@ pub async fn thumbnail_response(
     } else {
         256
     };
-    let blob = node.blob.as_deref().ok_or(Error::NotFound)?;
+    let blob = node.content()?;
     if !can_thumbnail(&node.mime, node.size) {
         return preview_response(cloud, node, size, headers).await;
     }

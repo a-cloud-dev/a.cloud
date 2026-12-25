@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acloud_base::Db;
 use acloud_base::notices::{Notice, notify};
 
-use super::{Files, read};
+use super::Files;
 use crate::secret::unix_now;
 use crate::{Error, Result};
 
@@ -37,18 +37,17 @@ const AUDIENCE: &str = "WITH RECURSIVE up AS (
 
 impl Files {
     pub async fn comments(&self, user_id: i64, node_id: i64) -> Result<Vec<Comment>> {
-        let mut conn = self.db.acquire().await?;
-        read::find(&mut conn, user_id, node_id).await?;
+        self.require_readable(user_id, node_id).await?;
 
         Ok(sqlx::query_as(LIST)
             .bind(node_id)
             .bind(MAX_LISTED)
-            .fetch_all(&mut *conn)
+            .fetch_all(&self.db)
             .await?)
     }
 
     pub async fn add_comment(&self, user_id: i64, node_id: i64, body: &str) -> Result<Comment> {
-        let entry = read::find(&mut *self.db.acquire().await?, user_id, node_id).await?;
+        let entry = self.require_readable(user_id, node_id).await?;
         let body = body.trim();
         if body.is_empty() || body.chars().count() > MAX_BODY {
             return Err(Error::invalid("body", "use 1 to 4000 characters"));
@@ -75,7 +74,7 @@ impl Files {
     }
 
     pub async fn delete_comment(&self, user_id: i64, node_id: i64, comment_id: i64) -> Result<()> {
-        let entry = read::find(&mut *self.db.acquire().await?, user_id, node_id).await?;
+        let entry = self.require_readable(user_id, node_id).await?;
         let author: Option<Option<i64>> = sqlx::query_scalar(
             "SELECT author_id FROM file_comments WHERE id = $1 AND node_id = $2",
         )
@@ -111,13 +110,7 @@ impl Files {
             .bind(author)
             .fetch_all(&self.db)
             .await?;
-        let mut readers = Vec::with_capacity(audience.len());
-        for person in audience {
-            let mut conn = self.db.acquire().await?;
-            if read::find(&mut conn, person, node_id).await.is_ok() {
-                readers.push(person);
-            }
-        }
+        let readers = self.readers(node_id, &audience).await?;
         let href = format!("/files/folders/{node_id}?select={node_id}&panel=comments");
         let notice = Notice {
             app: "files",

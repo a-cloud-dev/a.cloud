@@ -27,11 +27,7 @@ pub async fn show(
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;
     let entry = cloud.files.find(account.user.id, id).await?;
-    let blob = entry
-        .node
-        .blob
-        .as_deref()
-        .ok_or(acloud_base::Error::NotFound)?;
+    let blob = entry.node.content()?;
     let stored = Stored {
         name: &entry.name,
         mime: &entry.node.mime,
