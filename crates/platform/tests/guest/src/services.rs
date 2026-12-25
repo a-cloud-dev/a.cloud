@@ -72,7 +72,7 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
 fn entry(id: &str, page: &str, title: &str) -> search::Entry {
     search::Entry {
         id: id.to_owned(),
-        about: vec![named(page)],
+        about: page.split('+').map(named).collect(),
         title: title.to_owned(),
         text: format!("{title} body"),
         path: format!("/pages/{page}"),

@@ -80,3 +80,14 @@ pub async fn stall_rights(db: PgPool, lasting: Duration) -> Result<()> {
     });
     Ok(())
 }
+
+pub async fn raising_tables<'e>(db: impl PgExecutor<'e>) -> Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT DISTINCT c.relname::text FROM pg_trigger t
+         JOIN pg_class c ON c.oid = t.tgrelid
+         JOIN pg_proc p ON p.oid = t.tgfoid
+         WHERE p.proname = 'raise_plugin_rights_revision' ORDER BY 1",
+    )
+    .fetch_all(db)
+    .await?)
+}

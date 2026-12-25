@@ -62,6 +62,12 @@ mod reading;
 #[cfg(test)]
 mod recovery;
 #[cfg(test)]
+mod rights_requests;
+#[cfg(test)]
+mod rights_rules;
+#[cfg(test)]
+mod rights_ways;
+#[cfg(test)]
 mod roles;
 #[cfg(test)]
 mod rules;

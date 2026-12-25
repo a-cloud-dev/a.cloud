@@ -257,7 +257,7 @@ fn notify(kind: &str, page: &str, key: &str, people: &[&str]) -> Result<String, 
     let about = if page.is_empty() {
         Vec::new()
     } else {
-        vec![named(page)]
+        page.split('+').map(named).collect()
     };
     let sent = notifications::Notification {
         kind: kind.to_owned(),
