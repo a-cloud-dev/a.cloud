@@ -44,7 +44,7 @@ impl Access {
         .execute(&mut *tx)
         .await?;
         commit_rights(tx).await?;
-        self.kept.forget();
+        self.invalidate();
         self.snapshot().await
     }
 }

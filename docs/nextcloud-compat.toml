@@ -636,3 +636,9 @@ upstream = "groupfolders:lib/AppInfo/Capabilities.php"
 test = "server/tests/team_folders.rs::capabilities_announce_group_folders"
 differs = "hasGroupFolders is always true instead of depending on the user"
 
+
+[[dav]]
+behaviour = "A file a rule forbids to read stays listed with its etag and G in oc:permissions, without a checksum, and GET, HEAD and COPY answer 403"
+upstream = "files_accesscontrol:lib/CacheWrapper.php (listed, READ taken from the permissions); apps/dav/lib/Connector/Sabre/File.php (get answers 404 when not readable); desktop:src/libsync/discovery.cpp and propagatedownload.cpp"
+test = "crates/dav/tests/dav :: read_denied::a_file_nobody_may_read_stays_listed_and_answers_403"
+differs = "Upstream leaves out G and answers 404; the desktop client then removes the local copy (CSYNC_INSTRUCTION_REMOVE without CanRead, 404 taken as deleted). A rule may hold for a while only, so a.cloud keeps G and answers 403, which the client reports as an error of that file"

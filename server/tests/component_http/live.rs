@@ -5,6 +5,7 @@ use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use acloud_core::capabilities::Room;
 use acloud_core::files::{Permissions, Put};
+use acloud_core::iam::{Condition, Effect, RuleFields};
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};
 use acloud_core::users::UserUpdate;
 use app::support::Account;
@@ -362,4 +363,31 @@ async fn losing_access_to_the_app_closes_its_rooms() {
     let since = Instant::now();
     assert_eq!(page.message("closed").await["reason"], "revoked");
     assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_against_reading_closes_the_room_of_an_open_file() {
+    let editing = editing().await;
+    let other = editing.world.database.process().await.into_router();
+    let mut page = editing.open(&other).await;
+    let member = editing.join(&mut page).await;
+    let rule = RuleFields {
+        name: "No reading".to_owned(),
+        description: String::new(),
+        effect: Effect::Deny,
+        actions: vec!["files.node.read".to_owned()],
+        principal: None,
+        scope: None,
+        condition: Condition::Always,
+        enabled: true,
+    };
+    let cloud = editing.world.app.resolve::<Cloud>().await;
+    let admin = editing.world.admin.user.id;
+    cloud.iam.create_rule(admin, &rule).await.expect("a rule");
+
+    let since = Instant::now();
+    assert_eq!(page.message("closed").await["reason"], "revoked");
+    assert!(since.elapsed() < PROMISED, "{:?}", since.elapsed());
+    let body = json!({ "member": member, "after": 0, "batch": "late", "ops": ["c"] });
+    assert_eq!(editing.post("ops", body).await.0, 403);
 }

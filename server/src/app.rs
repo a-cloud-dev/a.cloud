@@ -10,6 +10,7 @@ use crate::http::middleware::{
     HandleInertiaRequests, audit_trail, audit_trail_stateless, cache_build_assets, compression,
     csp_headers, ensure_zone_access, reload_when_media_changes,
 };
+use crate::identity::guard::every_sign_in_is_listed;
 use crate::{app_key, routes, services};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -50,6 +51,7 @@ pub fn configure() -> ApplicationBuilder {
                 .append(audit_trail_stateless);
             middleware.append(crate::http::middleware::settle_rights);
             middleware.web(|web| {
+                web.append(every_sign_in_is_listed);
                 web.append(ensure_zone_access);
                 web.append(reload_when_media_changes);
                 web.append(inertia::middleware(HandleInertiaRequests));

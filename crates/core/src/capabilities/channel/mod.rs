@@ -11,7 +11,9 @@ use tokio::sync::{OnceCell, broadcast};
 pub use documents::{Appended, Backlog, LiveDocument, LiveOp};
 pub use members::{LiveMember, Membership};
 
+use crate::access::Access;
 use crate::events::EventBus;
+use crate::iam::Iam;
 
 pub const LIVE_ROOMS: &str = "acloud_plugin_rooms";
 const RIGHTS_CHANNELS: [&str; 2] = ["acloud_plugin_room_rights", "acloud_plugin_rights"];
@@ -112,7 +114,11 @@ impl LiveRooms {
         Ok(feed.subscribe())
     }
 
-    pub async fn follow_rights(&self) -> crate::Result<broadcast::Receiver<()>> {
+    pub async fn follow_rights(
+        &self,
+        iam: &Iam,
+        access: &Access,
+    ) -> crate::Result<broadcast::Receiver<()>> {
         let changes = self
             .rights
             .get_or_try_init(|| async {
@@ -120,8 +126,11 @@ impl LiveRooms {
                 for channel in RIGHTS_CHANNELS {
                     let mut received = self.events.subscribe(channel).await?;
                     let sender = changes.clone();
+                    let (iam, access) = (iam.clone(), access.clone());
                     tokio::spawn(async move {
                         while received.recv().await.is_some() {
+                            iam.invalidate();
+                            access.invalidate();
                             let _ = sender.send(());
                         }
                     });

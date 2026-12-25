@@ -24,11 +24,10 @@ struct Taken {
 
 impl Files {
     pub async fn versions(&self, user_id: i64, node_id: i64) -> Result<Vec<Version>> {
-        let mut conn = self.db.acquire().await?;
-        read::find(&mut conn, user_id, node_id).await?;
+        self.require_readable(user_id, node_id).await?;
         Ok(sqlx::query_as(LIST_VERSIONS)
             .bind(node_id)
-            .fetch_all(&mut *conn)
+            .fetch_all(&self.db)
             .await?)
     }
 
@@ -38,8 +37,7 @@ impl Files {
             .fetch_optional(&self.db)
             .await?
             .ok_or(Error::NotFound)?;
-        let mut conn = self.db.acquire().await?;
-        let entry = read::find(&mut conn, user_id, version.node_id).await?;
+        let entry = self.require_readable(user_id, version.node_id).await?;
 
         Ok((entry, version))
     }

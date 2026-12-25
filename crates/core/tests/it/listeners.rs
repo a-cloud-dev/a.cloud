@@ -17,7 +17,9 @@ async fn one_server_listens_over_two_connections_however_much_it_hears(db: PgPoo
     let _changes = cloud.plugin_changes.follow(0).await.expect("changes");
     let _told = cloud.plugin_changes.news().await.expect("news of apps");
     let _rooms = cloud.live_rooms.follow().await.expect("rooms");
-    let _rights = cloud.live_rooms.follow_rights().await.expect("rights");
+    let (iam, access) = (&cloud.iam, &cloud.access);
+    let rights = cloud.live_rooms.follow_rights(iam, access).await;
+    let _rights = rights.expect("rights");
     let _events = cloud.events.subscribe("acloud_plugins_changed").await;
 
     let listening = listening_connections(&db).await.expect("connections");

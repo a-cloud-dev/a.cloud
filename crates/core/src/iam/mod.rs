@@ -89,6 +89,10 @@ impl Iam {
         Ok(rules)
     }
 
+    pub(crate) fn invalidate(&self) {
+        self.rules.forget();
+    }
+
     pub async fn decide(&self, user: i64, action: &str, resource: Resource) -> Result<Decision> {
         if resource.kind == Kind::Plugin {
             return self.decide_plugin(user, action, resource).await;

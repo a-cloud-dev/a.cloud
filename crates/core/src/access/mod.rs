@@ -65,6 +65,10 @@ impl Access {
         Ok(fresh)
     }
 
+    pub fn invalidate(&self) {
+        self.kept.forget();
+    }
+
     pub async fn current(&self) -> Result<ZoneSnapshot> {
         self.load_snapshot().await
     }
@@ -93,7 +97,7 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.kept.forget();
+        self.invalidate();
         self.snapshot().await
     }
 
@@ -119,7 +123,7 @@ impl Access {
             .await?;
         }
         commit_rights(tx).await?;
-        self.kept.forget();
+        self.invalidate();
         self.snapshot().await
     }
 

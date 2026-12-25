@@ -5,9 +5,8 @@ mod street;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acloud_core::capabilities::{
-    Capabilities, HeldRoom, HeldStream, LiveRooms, RoomStanding, StreamStanding,
-};
+use acloud_core::Cloud;
+use acloud_core::capabilities::{Capabilities, HeldRoom, HeldStream, RoomStanding, StreamStanding};
 use acloud_core::plugins::{Proof, Standing};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc};
@@ -44,7 +43,7 @@ impl Drop for HeldRooms {
 }
 
 impl HeldRooms {
-    pub(super) fn new(capabilities: &Capabilities, rooms: LiveRooms) -> Self {
+    pub(super) fn new(capabilities: &Capabilities, cloud: &Cloud) -> Self {
         let street = Street::default();
         let turns = Arc::new(Semaphore::new(QUESTIONS_AT_ONCE));
         let watching = street.houses().map(|house| {
@@ -53,7 +52,7 @@ impl HeldRooms {
             tokio::spawn(watch(Arc::clone(house), question))
         });
         let mut tasks: Vec<_> = watching.collect();
-        tasks.push(tokio::spawn(listen(street.clone(), rooms)));
+        tasks.push(tokio::spawn(listen(street.clone(), cloud.clone())));
         Self {
             street,
             people: People::default(),
@@ -102,9 +101,10 @@ async fn standing_of(
         .map_err(|error| error.to_string())
 }
 
-async fn listen(street: Street, rooms: LiveRooms) {
+async fn listen(street: Street, cloud: Cloud) {
     loop {
-        match rooms.follow_rights().await {
+        let rights = cloud.live_rooms.follow_rights(&cloud.iam, &cloud.access);
+        match rights.await {
             Ok(mut changes) => {
                 while !matches!(changes.recv().await, Err(RecvError::Closed)) {
                     street.houses().for_each(|house| house.changed.notify_one());
