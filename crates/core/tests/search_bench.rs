@@ -6,8 +6,8 @@ mod common;
 use std::io::Write;
 use std::time::Instant;
 
+use acloud_base::secret::unix_now;
 use acloud_core::search::{Mode, Patience, Request};
-use acloud_core::secret::unix_now;
 use common::{World, world};
 use sqlx::PgPool;
 

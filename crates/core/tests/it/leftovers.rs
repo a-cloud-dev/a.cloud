@@ -1,4 +1,4 @@
-use acloud_core::secret::random_token;
+use acloud_base::secret::random_token;
 use acloud_core::testing::create_database;
 use sqlx::PgPool;
 

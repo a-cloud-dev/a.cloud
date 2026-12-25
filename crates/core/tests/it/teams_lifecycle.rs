@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::teams::{EDITOR, VIEWER};
 use sqlx::PgPool;
 

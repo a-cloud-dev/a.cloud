@@ -149,8 +149,8 @@ fn unexpected(error: &dyn std::fmt::Display) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
 
-pub(super) fn core_status(error: acloud_core::Error) -> StatusCode {
-    use acloud_core::Error;
+pub(super) fn core_status(error: acloud_base::Error) -> StatusCode {
+    use acloud_base::Error;
     match error {
         Error::Unauthorized => StatusCode::UNAUTHORIZED,
         Error::Forbidden => StatusCode::FORBIDDEN,

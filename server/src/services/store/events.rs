@@ -47,7 +47,7 @@ pub(crate) async fn offered(
     registry: &str,
     is_update: bool,
     language: &str,
-) -> Result<Offered, acloud_core::Error> {
+) -> Result<Offered, acloud_base::Error> {
     let nothing = |blocked| Offered {
         views: Vec::new(),
         blocked,
@@ -94,7 +94,7 @@ pub(crate) async fn installed(
     cloud: &Cloud,
     plugin: &str,
     language: &str,
-) -> Result<Vec<StoreSubscriptionView>, acloud_core::Error> {
+) -> Result<Vec<StoreSubscriptionView>, acloud_base::Error> {
     let members = members(cloud).await?;
     let found = cloud
         .plugins
@@ -110,7 +110,7 @@ pub(crate) async fn installed(
     Ok(views)
 }
 
-async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_core::Error> {
+async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud_base::Error> {
     let found = cloud.plugins.get_plugin(plugin).await?;
     let manifest = found.as_ref().and_then(manifest_of);
     Ok(manifest
@@ -120,7 +120,7 @@ async fn sent_by(cloud: &Cloud, plugin: &str) -> Result<BTreeSet<String>, acloud
         .collect())
 }
 
-async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_core::Error> {
+async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_base::Error> {
     let active = cloud
         .plugins
         .active_component_generation(DEFAULT_COMPONENT_SCOPE)
@@ -128,7 +128,7 @@ async fn members(cloud: &Cloud) -> Result<Vec<ArtifactRef>, acloud_core::Error> 
     Ok(active.map(|found| found.graph.order).unwrap_or_default())
 }
 
-async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, acloud_core::Error> {
+async fn held(cloud: &Cloud) -> Result<BTreeSet<(String, String, String)>, acloud_base::Error> {
     let members = members(cloud).await?;
     let found = cloud
         .plugins
@@ -179,7 +179,7 @@ async fn view(
     one: ComponentSubscription,
     offering: Option<&PluginManifest>,
     language: &str,
-) -> Result<StoreSubscriptionView, acloud_core::Error> {
+) -> Result<StoreSubscriptionView, acloud_base::Error> {
     let is_german = language == "de";
     let sender = name_of(cloud, &one.source, offering, language).await?;
     let receiver = name_of(cloud, &one.consumer, offering, language).await?;
@@ -219,7 +219,7 @@ async fn name_of(
     plugin: &str,
     offering: Option<&PluginManifest>,
     language: &str,
-) -> Result<String, acloud_core::Error> {
+) -> Result<String, acloud_base::Error> {
     let is_german = language == "de";
     if plugin == PLATFORM {
         let server = if is_german {

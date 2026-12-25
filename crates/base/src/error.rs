@@ -27,7 +27,7 @@ pub enum Error {
     #[error("the file changed in the meantime")]
     Changed,
     #[error(transparent)]
-    Body(#[from] BrokenBody),
+    Body(#[from] crate::BrokenBody),
     #[error("storage failure")]
     Io(#[from] io::Error),
     #[error("database failure")]
@@ -36,14 +36,6 @@ pub enum Error {
     Hashing(#[from] bcrypt::BcryptError),
     #[error("a background worker stopped")]
     WorkerStopped,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum BrokenBody {
-    #[error("the body stopped arriving")]
-    TimedOut,
-    #[error("the body ended early")]
-    CutShort,
 }
 
 impl From<sqlx::Error> for Error {
@@ -93,3 +85,20 @@ impl Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(test)]
+mod tests {
+    use std::error::Error as _;
+
+    use super::Error;
+
+    #[test]
+    fn a_database_failure_names_its_cause() {
+        let failure = Error::from(sqlx::Error::WorkerCrashed);
+
+        assert_eq!(
+            failure.source().map(ToString::to_string),
+            Some(sqlx::Error::WorkerCrashed.to_string())
+        );
+    }
+}

@@ -192,7 +192,7 @@ async fn a_link_stops_working_when_the_expiry_set_later_has_passed(app: Applicat
         .to_owned();
     app.get(format!("/s/{token}")).await.assert_ok();
 
-    let soon = acloud_core::secret::unix_now() + 2;
+    let soon = acloud_base::secret::unix_now() + 2;
     app.put(format!("/shares/{id}"))
         .acting_as(&alice)
         .json(json!({"role": "viewer", "expiresAt": soon, "password": {"kind": "keep"}}))

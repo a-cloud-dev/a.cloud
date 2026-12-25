@@ -1,6 +1,6 @@
 use std::io::Cursor;
 
-use acloud_core::{Error, Result};
+use acloud_base::{Error, Result};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 

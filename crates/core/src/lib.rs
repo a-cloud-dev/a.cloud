@@ -7,9 +7,6 @@ pub mod backup;
 mod batches;
 mod blobs;
 pub mod capabilities;
-mod client_body;
-pub use client_body::{BrokenBody, client_body};
-mod error;
 pub mod events;
 pub mod files;
 pub mod groups;
@@ -34,7 +31,6 @@ pub use pipeline::{BlobStream, Tap};
 pub mod profile;
 pub mod properties;
 pub mod search;
-pub mod secret;
 pub mod security_overview;
 pub mod settings;
 pub mod shares;
@@ -52,10 +48,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use acloud_base::{Error, Result, error, secret};
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub use blobs::{BlobBackend, Blobs, RemoteBlobStore, S3Config, StoredBlob};
-pub use error::{Error, Result};
 pub use events::{
     CHANNEL_ACCESS_CHANGED, CHANNEL_PLUGINS_CHANGED, CHANNEL_SUITE_EVENTS, EventBus, EventEnvelope,
 };

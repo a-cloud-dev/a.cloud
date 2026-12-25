@@ -73,7 +73,7 @@ impl Engine {
             .take(limit + 1)
             .read_to_end(&mut payload)
             .await
-            .map_err(acloud_core::Error::from)?;
+            .map_err(acloud_base::Error::from)?;
         if blake3::hash(&payload).to_hex().as_str() != hash {
             return Err(RuntimeFailure::Corrupt);
         }

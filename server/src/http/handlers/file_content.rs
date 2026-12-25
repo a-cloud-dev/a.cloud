@@ -31,7 +31,7 @@ pub async fn show(
         .node
         .blob
         .as_deref()
-        .ok_or(acloud_core::Error::NotFound)?;
+        .ok_or(acloud_base::Error::NotFound)?;
     let stored = Stored {
         name: &entry.name,
         mime: &entry.node.mime,

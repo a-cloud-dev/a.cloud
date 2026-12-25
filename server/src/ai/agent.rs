@@ -323,7 +323,7 @@ async fn run_chat_inner(
 }
 
 fn fence_untrusted(content: &str) -> String {
-    let tag = acloud_core::secret::random_token(8);
+    let tag = acloud_base::secret::random_token(8);
     format!("---BEGIN UNTRUSTED DATA {tag}---\n{content}\n---END UNTRUSTED DATA {tag}---")
 }
 

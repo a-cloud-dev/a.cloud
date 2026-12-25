@@ -7,7 +7,7 @@ pub(crate) enum RuntimeFailure {
     #[error(transparent)]
     Component(#[from] ComponentError),
     #[error(transparent)]
-    Core(#[from] acloud_core::Error),
+    Core(#[from] acloud_base::Error),
     #[error(transparent)]
     Schema(#[from] SchemaFailure),
     #[error(transparent)]

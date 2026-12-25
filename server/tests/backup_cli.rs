@@ -280,7 +280,7 @@ async fn the_backup_carries_the_key_privately_and_two_factor_works_after_the_res
     .decrypt_string(&state.sealed_secret)
     .expect("the restored instance can read the sealed secret");
     let clock = app::identity::totp::totp(&secret, "a.cloud", "carol").expect("totp");
-    let now = u64::try_from(acloud_core::secret::unix_now()).expect("time");
+    let now = u64::try_from(acloud_base::secret::unix_now()).expect("time");
     let code = clock.generate(now).to_string();
     assert!(app::identity::totp::matching_step(&clock, &code, now).is_some());
 }

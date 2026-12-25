@@ -1,9 +1,7 @@
 use std::time::Duration;
 
-use acloud_core::{
-    Result,
-    jobs::{Job, Jobs},
-};
+use acloud_base::Result;
+use acloud_core::jobs::{Job, Jobs};
 use sqlx::PgPool;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 

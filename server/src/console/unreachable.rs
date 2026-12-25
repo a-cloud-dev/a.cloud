@@ -1,5 +1,5 @@
+use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
-use acloud_core::secret::unix_now;
 
 use crate::support::retention;
 
@@ -10,7 +10,7 @@ const SECONDS_PER_DAY: i64 = 86_400;
 struct Failed(Vec<&'static str>);
 
 impl Failed {
-    fn check(&mut self, step: &'static str, result: acloud_core::Result<u64>) -> u64 {
+    fn check(&mut self, step: &'static str, result: acloud_base::Result<u64>) -> u64 {
         result.unwrap_or_else(|error| {
             tracing::error!(step, %error, "a cleanup step failed");
             self.0.push(step);
@@ -30,7 +30,7 @@ pub async fn purge_unreachable(cloud: &Cloud) -> Vec<&'static str> {
     failed.0
 }
 
-async fn erase_accounts(cloud: &Cloud) -> acloud_core::Result<u64> {
+async fn erase_accounts(cloud: &Cloud) -> acloud_base::Result<u64> {
     let days = retention::deleted_account_days(cloud).await?;
     let mut purged = cloud.users.purge_expired(days).await?;
     for (id, error) in &purged.failed {

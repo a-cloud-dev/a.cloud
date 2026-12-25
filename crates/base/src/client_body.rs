@@ -38,7 +38,7 @@ where
     chunks.map(|chunk| chunk.map_err(|error| BrokenBody::of(&*error.into())))
 }
 
-pub(crate) fn read_failure(error: Boxed) -> Error {
+pub fn read_failure(error: Boxed) -> Error {
     match error.downcast::<BrokenBody>() {
         Ok(broken) => Error::Body(*broken),
         Err(other) => io::Error::other(other).into(),

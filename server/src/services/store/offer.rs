@@ -58,7 +58,7 @@ pub(crate) async fn offer(
     package: &Package,
     installed: Option<&InstalledPlugin>,
     language: &str,
-) -> Result<StoreOfferView, acloud_core::Error> {
+) -> Result<StoreOfferView, acloud_base::Error> {
     let before = installed.and_then(manifest_of).map(|m| declared(&m));
     let mut permissions = described(declared(&package.manifest), language);
     mark_new(&mut permissions, before.as_ref());
@@ -128,7 +128,7 @@ async fn refusal(
     cloud: &Cloud,
     authority: &str,
     manifest: &acloud_plugins::PluginManifest,
-) -> Result<Option<String>, acloud_core::Error> {
+) -> Result<Option<String>, acloud_base::Error> {
     if !cloud
         .plugins
         .is_component_authority_trusted(authority)
@@ -150,7 +150,7 @@ async fn refusal(
 pub(crate) async fn connect(
     cloud: &Cloud,
     wiring: &Wiring<'_>,
-) -> Result<Connected, acloud_core::Error> {
+) -> Result<Connected, acloud_base::Error> {
     let inventory = cloud.plugins.component_inventory().await?;
     let graph = cloud
         .plugins

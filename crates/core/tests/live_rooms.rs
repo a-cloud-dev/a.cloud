@@ -15,7 +15,7 @@ fn room(id: &str) -> Room {
     }
 }
 
-fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_core::Error> {
+fn rooms(db: &PgPool, dir: &tempfile::TempDir) -> Result<LiveRooms, acloud_base::Error> {
     Ok(Cloud::with_pool(db.clone(), dir.path())?.live_rooms)
 }
 
@@ -27,7 +27,7 @@ async fn texts(
     rooms: &LiveRooms,
     at: &Room,
     after: i64,
-) -> Result<Vec<String>, acloud_core::Error> {
+) -> Result<Vec<String>, acloud_base::Error> {
     let found = rooms.ops_after(at, after).await?;
     Ok(found.into_iter().map(|op| op.data).collect())
 }
@@ -114,7 +114,7 @@ async fn a_return_after_clearing_gets_the_whole_state(db: PgPool) -> TestResult 
     Ok(())
 }
 
-async fn median_append(rooms: &LiveRooms, at: &Room) -> Result<Duration, acloud_core::Error> {
+async fn median_append(rooms: &LiveRooms, at: &Room) -> Result<Duration, acloud_base::Error> {
     let mut waits = Vec::new();
     for turn in 0..40 {
         let version = rooms.read(at).await?.version;

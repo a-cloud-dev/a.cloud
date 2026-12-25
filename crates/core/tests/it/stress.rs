@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::{Condition, Permissions, Put, Target};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};

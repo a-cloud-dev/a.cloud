@@ -13,6 +13,7 @@ name = "acloud"
 version = "0.6.0"
 dependencies = [
  "acloud-api",
+ "acloud-base",
  "acloud-core",
  "acloud-dav",
  "acloud-embed",
@@ -93,6 +94,10 @@ version = "0.6.0"
 dependencies = [
  "async-trait",
  "bcrypt",
+ "blake3",
+ "bytes",
+ "futures-util",
+ "rand 0.9.5",
  "sqlx",
  "thiserror 2.0.21",
  "tokio",
@@ -103,6 +108,7 @@ dependencies = [
 name = "acloud-core"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "arc-swap",
  "base64 0.23.1",
@@ -138,6 +144,7 @@ dependencies = [
 name = "acloud-dav"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "axum",
  "base64 0.23.1",
@@ -160,6 +167,7 @@ dependencies = [
 name = "acloud-embed"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "axum",
  "fastembed",
@@ -199,6 +207,7 @@ dependencies = [
 name = "acloud-mcp"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "async-trait",
  "axum",
@@ -217,6 +226,7 @@ dependencies = [
 name = "acloud-platform"
 version = "0.6.0"
 dependencies = [
+ "acloud-base",
  "acloud-core",
  "acloud-runtime",
  "async-trait",
@@ -245,6 +255,7 @@ name = "acloud-plugins"
 version = "0.6.0"
 dependencies = [
  "acloud-api",
+ "acloud-base",
  "acloud-core",
  "bytes",
  "ed25519-dalek",

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use acloud_core::{Cloud, Error};
+use acloud_base::Error;
+use acloud_core::Cloud;
 use laravel::auth::{Authenticatable, UserProvider};
 use laravel::hash::PasswordHash;
 

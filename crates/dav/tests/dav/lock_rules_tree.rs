@@ -78,7 +78,7 @@ async fn an_editors_lock_on_a_whole_tree_lasts_an_hour_and_never_stops_the_owner
         .create_dir(team.dave.0, team.folder, "dave-dir")
         .await;
     assert!(
-        matches!(dave_write, Err(acloud_core::Error::Locked)),
+        matches!(dave_write, Err(acloud_base::Error::Locked)),
         "other people stay locked out"
     );
 

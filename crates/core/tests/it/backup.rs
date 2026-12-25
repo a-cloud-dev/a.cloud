@@ -1,10 +1,11 @@
 use std::path::Path;
 
+use acloud_base::Error;
 use acloud_core::backup::AppKey;
 use acloud_core::files::Permissions;
 use acloud_core::shares::NewGrantee;
 use acloud_core::teams::EDITOR;
-use acloud_core::{Cloud, CloudConfig, Error};
+use acloud_core::{Cloud, CloudConfig};
 use sqlx::{PgPool, Row};
 
 use crate::common::*;

@@ -65,7 +65,7 @@ pub async fn store(
         .await
     {
         Ok(guess) => guess,
-        Err(acloud_core::Error::Throttled) => {
+        Err(acloud_base::Error::Throttled) => {
             refuse(&cloud, &input, pending.user_id, "throttled").await;
             return Err(Failure::invalid("code", "throttled"));
         }
@@ -123,7 +123,7 @@ pub async fn code_is_valid(cloud: &Cloud, user_id: i64, code: &str) -> laravel::
     }
     match cloud.identity.factors.use_recovery(user_id, code).await {
         Ok(()) => Ok(true),
-        Err(acloud_core::Error::Unauthorized) => Ok(false),
+        Err(acloud_base::Error::Unauthorized) => Ok(false),
         Err(error) => Err(error.into()),
     }
 }
@@ -140,7 +140,7 @@ async fn totp_is_valid(cloud: &Cloud, user_id: i64, code: &str) -> laravel::Resu
     let Ok(clock) = totp::totp(&secret, &laravel::config().app.name, &user.username) else {
         return Ok(false);
     };
-    let now = u64::try_from(acloud_core::secret::unix_now()).unwrap_or_default();
+    let now = u64::try_from(acloud_base::secret::unix_now()).unwrap_or_default();
     let Some(step) = totp::matching_step(&clock, code, now) else {
         return Ok(false);
     };

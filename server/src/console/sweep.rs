@@ -1,6 +1,6 @@
+use acloud_base::secret::unix_now;
 use acloud_core::Cloud;
 use acloud_core::jobs::Job;
-use acloud_core::secret::unix_now;
 use laravel::prelude::Inject;
 
 use super::unreachable::purge_unreachable;
@@ -34,14 +34,14 @@ pub async fn sweep(cloud: Inject<Cloud>) -> laravel::Result<()> {
     )))
 }
 
-async fn prune_records(cloud: &Cloud) -> acloud_core::Result<()> {
+async fn prune_records(cloud: &Cloud) -> acloud_base::Result<()> {
     let purged = cloud.identity.audit.purge_expired().await?;
     let idle = cloud.identity.sessions.prune_idle().await?;
     tracing::info!(purged, idle, "identity records pruned");
     prune_agent_calls(cloud).await
 }
 
-async fn prune_agent_calls(cloud: &Cloud) -> acloud_core::Result<()> {
+async fn prune_agent_calls(cloud: &Cloud) -> acloud_base::Result<()> {
     let cutoff = unix_now() - AGENT_CALL_DAYS * SECONDS_PER_DAY;
     let calls = cloud.agents.prune_calls(cutoff).await?;
     tracing::info!(calls, "old agent calls pruned");

@@ -83,8 +83,8 @@ impl Spec {
 pub async fn empty_world(base: &PgPool) -> TestResult<World> {
     let name = format!(
         "acloud_t_{}_{}",
-        acloud_core::secret::unix_now(),
-        acloud_core::secret::random_token(10).to_lowercase()
+        acloud_base::secret::unix_now(),
+        acloud_base::secret::random_token(10).to_lowercase()
     );
     sqlx::query(&format!("CREATE DATABASE \"{name}\""))
         .execute(base)

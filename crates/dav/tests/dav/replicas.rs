@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::{Permissions, Put};
 use acloud_core::locks::NewLock;
 use acloud_core::shares::{NewGrantee, PasswordChange, ShareTerms};

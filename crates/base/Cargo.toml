@@ -9,6 +9,10 @@ publish.workspace = true
 [dependencies]
 async-trait = "0.1"
 bcrypt.workspace = true
+blake3.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+rand.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

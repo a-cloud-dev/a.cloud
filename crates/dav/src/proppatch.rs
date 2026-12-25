@@ -1,4 +1,4 @@
-use acloud_core::Error;
+use acloud_base::Error;
 use acloud_core::files::Entry;
 use acloud_core::locks::Probe;
 use acloud_core::properties::{DeadProperty, PropertyChange};

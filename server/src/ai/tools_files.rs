@@ -28,7 +28,7 @@ pub async fn search_suite(env: &ToolEnv<'_>, args: &Value) -> Result<ToolOutcome
                 after: None,
                 before: None,
                 within: None,
-                now: acloud_core::secret::unix_now(),
+                now: acloud_base::secret::unix_now(),
             },
             env.snapshot,
             env.trust,

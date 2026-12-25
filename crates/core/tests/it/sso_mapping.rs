@@ -153,7 +153,7 @@ async fn an_sso_account_with_the_name_of_a_deleted_account_gets_none_of_its_shar
     assert_ne!(fresh.id, old);
     assert!(matches!(
         w.cloud.files.find(fresh.id, docs).await,
-        Err(acloud_core::Error::NotFound)
+        Err(acloud_base::Error::NotFound)
     ));
     let shared: i64 =
         sqlx::query_scalar("SELECT count(*) FROM shares WHERE user_id = $1 OR user_id = $2")

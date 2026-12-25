@@ -15,6 +15,7 @@ name = "acloud"
 path = "src/main.rs"
 
 [dependencies]
+acloud-base.workspace = true
 acloud-platform = { path = "../crates/platform" }
 acloud-api.workspace = true
 acloud-core.workspace = true

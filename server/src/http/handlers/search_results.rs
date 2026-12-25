@@ -46,7 +46,7 @@ fn place_filter(wanted: Option<&str>) -> Result<PlaceFilter> {
         Some("shared") => PlaceFilter::Shared,
         Some(id) => PlaceFilter::Folder(
             id.parse()
-                .map_err(|_| acloud_core::Error::invalid("place", "root, shared or a folder id"))?,
+                .map_err(|_| acloud_base::Error::invalid("place", "root, shared or a folder id"))?,
         ),
     })
 }

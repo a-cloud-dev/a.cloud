@@ -31,7 +31,7 @@ pub async fn search_suite(ctx: &Ctx<'_>, args: &Args<'_>) -> Outcome {
             after: None,
             before: None,
             within: None,
-            now: acloud_core::secret::unix_now(),
+            now: acloud_base::secret::unix_now(),
         })
         .await?;
     let mut hits = Vec::with_capacity(limit);

@@ -5,7 +5,7 @@ use acloud_core::Cloud;
 use laravel::testing::prelude::*;
 
 fn fresh() -> serde_json::Value {
-    json!({ "identity": { "confirmed": acloud_core::secret::unix_now() } })
+    json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
 }
 
 #[laravel::test(app = support::app)]

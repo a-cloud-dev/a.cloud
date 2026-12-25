@@ -6,7 +6,7 @@ use serde_json::json;
 use crate::support;
 
 fn fresh() -> serde_json::Value {
-    serde_json::json!({ "identity": { "confirmed": acloud_core::secret::unix_now() } })
+    serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
 }
 
 pub async fn events(app: &Application, action: &str) -> Vec<AuditEvent> {

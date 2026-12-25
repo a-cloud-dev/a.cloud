@@ -1,7 +1,8 @@
 use acloud_api::FileEntry;
-use acloud_core::client_body;
+use acloud_base::Error;
+use acloud_base::client_body;
+use acloud_core::Cloud;
 use acloud_core::files::{Condition, Put};
-use acloud_core::{Cloud, Error};
 use acloud_dav::ClientAddress;
 use axum::Extension;
 use axum::body::Body;
@@ -106,7 +107,7 @@ async fn put_renaming(
     cloud: &Cloud,
     user_id: i64,
     put: Put,
-) -> acloud_core::Result<acloud_core::files::Written> {
+) -> acloud_base::Result<acloud_core::files::Written> {
     let original = put.name.clone();
     for attempt in 0..=MAX_RENAME_ATTEMPTS {
         let name = if attempt == 0 {

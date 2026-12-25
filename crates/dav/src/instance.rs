@@ -1,4 +1,5 @@
-use acloud_core::{Cloud, Result};
+use acloud_base::Result;
+use acloud_core::Cloud;
 use rand::Rng;
 use rand::distr::Alphanumeric;
 

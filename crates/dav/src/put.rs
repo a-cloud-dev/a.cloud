@@ -1,4 +1,4 @@
-use acloud_core::client_body;
+use acloud_base::client_body;
 use acloud_core::files::{Put, Written};
 use axum::body::Body;
 use axum::http::StatusCode;
@@ -97,10 +97,10 @@ async fn named_quota(call: &Call, parent_id: i64, error: DavError) -> DavError {
     match call
         .cloud()
         .files
-        .name_quota(parent_id, acloud_core::Error::QuotaExceeded)
+        .name_quota(parent_id, acloud_base::Error::QuotaExceeded)
         .await
     {
-        acloud_core::Error::TeamFolderFull(name) => DavError::insufficient_storage_for(&name),
+        acloud_base::Error::TeamFolderFull(name) => DavError::insufficient_storage_for(&name),
         _ => error,
     }
 }

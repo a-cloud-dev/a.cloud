@@ -77,7 +77,7 @@ pub(super) fn user_id(caller: &Caller) -> Option<i64> {
     }
 }
 
-fn unavailable(error: acloud_core::Error) -> Denial {
+fn unavailable(error: acloud_base::Error) -> Denial {
     tracing::error!(%error, "component authorization failed");
     Denial::new(UNAVAILABLE)
 }

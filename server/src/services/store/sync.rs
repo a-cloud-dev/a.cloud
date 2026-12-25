@@ -21,7 +21,7 @@ pub(crate) enum SyncError {
     #[error("the registry did not answer in time")]
     TooSlow,
     #[error(transparent)]
-    Core(#[from] acloud_core::Error),
+    Core(#[from] acloud_base::Error),
     #[error("the registry index cannot be stored: {0}")]
     Json(#[from] serde_json::Error),
 }
@@ -158,7 +158,7 @@ pub(crate) async fn store(
     app: &str,
     file: &Artwork,
     bytes: Bytes,
-) -> Result<PluginArtwork, acloud_core::Error> {
+) -> Result<PluginArtwork, acloud_base::Error> {
     let chunk = Ok::<Bytes, std::io::Error>(bytes);
     let stored = cloud.blobs.store(stream::iter([chunk]), None).await?;
     Ok(row(app, file, stored.hash))

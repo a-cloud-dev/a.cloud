@@ -12,7 +12,7 @@ use laravel::testing::prelude::*;
 use tower::ServiceExt;
 
 fn fresh() -> serde_json::Value {
-    serde_json::json!({ "identity": { "confirmed": acloud_core::secret::unix_now() } })
+    serde_json::json!({ "identity": { "confirmed": acloud_base::secret::unix_now() } })
 }
 
 async fn router(app: &Application) -> Router {

@@ -1,4 +1,4 @@
-use acloud_core::{BrokenBody, Error as CoreError};
+use acloud_base::{BrokenBody, Error as CoreError};
 use laravel::http::{IntoResponse, Response};
 use laravel::validation::InvalidInput;
 

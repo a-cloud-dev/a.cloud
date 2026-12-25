@@ -41,7 +41,7 @@ pub async fn store(
         (Some(password), _) => {
             let guess = match cloud.identity.factors.guess_password(user.id).await {
                 Ok(guess) => guess,
-                Err(acloud_core::Error::Throttled) => {
+                Err(acloud_base::Error::Throttled) => {
                     return Err(Failure::invalid("confirmation", "throttled"));
                 }
                 Err(error) => return Err(error.into()),

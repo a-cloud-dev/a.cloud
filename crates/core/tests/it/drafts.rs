@@ -231,5 +231,5 @@ async fn a_lock_held_by_somebody_else_blocks_session_saves(db: PgPool) {
         .files
         .put_session(bob, Put::new(docs, "c.docx", blob), session)
         .await;
-    assert!(matches!(refused, Err(acloud_core::Error::Locked)));
+    assert!(matches!(refused, Err(acloud_base::Error::Locked)));
 }

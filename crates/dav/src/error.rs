@@ -232,9 +232,9 @@ impl DavError {
     }
 }
 
-impl From<acloud_core::Error> for DavError {
-    fn from(error: acloud_core::Error) -> Self {
-        use acloud_core::{BrokenBody, Error};
+impl From<acloud_base::Error> for DavError {
+    fn from(error: acloud_base::Error) -> Self {
+        use acloud_base::{BrokenBody, Error};
         match error {
             Error::NotFound => Self::not_found(),
             Error::Forbidden => Self::forbidden("Permission denied"),
@@ -300,7 +300,7 @@ mod tests {
 
     #[test]
     fn core_errors_map_to_statuses() {
-        use acloud_core::Error;
+        use acloud_base::Error;
         assert_eq!(
             DavError::from(Error::QuotaExceeded).status(),
             StatusCode::INSUFFICIENT_STORAGE

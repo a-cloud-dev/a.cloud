@@ -4,8 +4,6 @@ A fast, self-hosted cloud that Nextcloud clients can sync with.
 
 | Path | Owns | May depend on |
 | --- | --- | --- |
-| `crates/base` | What every part of the core shares: errors, transactions, who acts, the question for a right, pages, settings, notices | nothing of ours |
-| `crates/files` | Files, shares, team folders, locks, uploads, blobs, properties. No HTTP, no apps. | `base` |
 | `crates/core` | Domain, PostgreSQL, blobs, the search index and its outbox worker. No HTTP. | nothing of ours |
 | `crates/api` | JSON types and `routes.toml`, the contract between server and web | nothing of ours |
 | `crates/dav` | WebDAV under `/remote.php` | `core` |
