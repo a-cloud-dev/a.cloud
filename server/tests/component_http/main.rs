@@ -6,6 +6,7 @@ mod fixtures;
 mod admin;
 #[cfg(test)]
 mod broken_upload;
+mod caller;
 mod chain;
 mod export;
 mod generations;

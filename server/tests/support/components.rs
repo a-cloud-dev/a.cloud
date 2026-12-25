@@ -22,6 +22,7 @@ pub(crate) enum Fixture {
     Diary,
     ReshapedDiary,
     DatedDiary,
+    WhoDiary,
     Served,
     Hooked,
 }
@@ -47,6 +48,7 @@ impl Fixture {
             Self::Diary => ("diary", "diary"),
             Self::ReshapedDiary => ("reshaped-diary", "diary,reshaped"),
             Self::DatedDiary => ("dated-diary", "diary,dated"),
+            Self::WhoDiary => ("who-diary", "diary,who"),
             Self::Served => ("served", "served"),
             Self::Hooked => ("hooked", "hooked"),
         }
