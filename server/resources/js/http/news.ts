@@ -1,6 +1,11 @@
 const ADDRESS = '/news/stream'
 const NAME = 'acloud.news'
 const RETRY_MS = [1_000, 5_000, 30_000]
+const ASK_AT_LEAST_MS = 1_000
+const ASK_SPREAD_MS = 4_000
+
+export const ALL_NUMBERS = '*'
+export const CAUGHT_UP = '+'
 
 type Heard = (app: string | null) => void
 type Said = 'ask' | { app: string | null } | { up: boolean }
@@ -11,7 +16,7 @@ type Deps = {
   live: (isUp: boolean) => void
 }
 
-type Told = { badge: (app: string) => void; news: () => void; connected: () => void; lost: () => void }
+type Told = { badge: (app: string) => void; news: () => void; numbers: () => void; connected: () => void; lost: () => void }
 
 function stream(told: Told, later: Deps['later']): () => void {
   let cancel = () => {}
@@ -25,6 +30,7 @@ function stream(told: Told, later: Deps['later']): () => void {
     })
     source.addEventListener('news', told.news)
     source.addEventListener('badge', (event: MessageEvent<string>) => told.badge(event.data))
+    source.addEventListener('numbers', told.numbers)
     source.addEventListener('gone', () => {
       source.close()
       told.lost()
@@ -51,8 +57,16 @@ export function followNews(heard: Heard, { later, alsoWhenHidden, live }: Deps):
   let leave: (() => void) | null = null
   let isFirst = true
   let isUp: boolean | null = null
+  let cancelAsking: (() => void) | null = null
+  const askOnce = () => {
+    cancelAsking ??= later(() => {
+      cancelAsking = null
+      if (listens()) heard(ALL_NUMBERS)
+    }, ASK_AT_LEAST_MS + Math.random() * ASK_SPREAD_MS)
+  }
   const here = (app: string | null) => {
-    if (listens()) heard(app)
+    if (app === ALL_NUMBERS) askOnce()
+    else if (listens()) heard(app)
   }
   const tell = (app: string | null) => {
     say({ app })
@@ -66,9 +80,10 @@ export function followNews(heard: Heard, { later, alsoWhenHidden, live }: Deps):
   const told: Told = {
     badge: tell,
     news: () => tell(null),
+    numbers: () => tell(ALL_NUMBERS),
     connected: () => {
       stands(true)
-      if (!isFirst) tell(null)
+      if (!isFirst) tell(CAUGHT_UP)
       isFirst = false
     },
     lost: () => {
@@ -104,7 +119,7 @@ export function followNews(heard: Heard, { later, alsoWhenHidden, live }: Deps):
     }
     if (leave) return
     join()
-    if (document.visibilityState !== 'hidden') heard(null)
+    if (document.visibilityState !== 'hidden') heard(CAUGHT_UP)
   }
   channel.onmessage = ({ data }: MessageEvent<Said>) => {
     if (data === 'ask') {
@@ -119,6 +134,8 @@ export function followNews(heard: Heard, { later, alsoWhenHidden, live }: Deps):
   if (listens()) join()
   return () => {
     document.removeEventListener('visibilitychange', settle)
+    cancelAsking?.()
+    cancelAsking?.()
     leave?.()
     channel.close()
   }

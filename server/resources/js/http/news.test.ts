@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { followNews } from './news'
+import { CAUGHT_UP, followNews } from './news'
 
 class Stream {
   static opened: Stream[] = []
@@ -48,7 +48,7 @@ test('the first hello of a page loads nothing, the hello after a gap does', () =
   retries[0]?.()
   Stream.opened[1]?.say('hello')
 
-  expect(heard.mock.calls).toEqual([[null]])
+  expect(heard.mock.calls).toEqual([[CAUGHT_UP]])
 })
 
 test('whether the stream stands is told, so that nothing has to ask while it does', () => {

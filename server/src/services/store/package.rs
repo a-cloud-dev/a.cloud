@@ -8,6 +8,8 @@ use bytes::Bytes;
 use super::page::{StoredPage, stored_page};
 use crate::services::component_packages::{StagingError, interfaces, migrations};
 
+pub(crate) const LICENCES: &str = "THIRD-PARTY-LICENCES.txt";
+
 pub(crate) type Interfaces = Result<(Vec<ComponentImport>, Vec<String>), String>;
 
 pub(crate) struct Component {
@@ -63,8 +65,9 @@ fn opened(
     let admitted =
         verify_component_package(bytes, &entry.sha256, authority, &entry.signature_ed25519)?;
     let manifest = admitted.manifest().clone();
-    let artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
+    let mut artwork = artwork_of(&manifest, |path| admitted.files().get(path).cloned())?;
     require_listing(entry, &manifest, &artwork)?;
+    artwork.extend(admitted.files().get(LICENCES).map(|text| licences(text)));
     Ok(Opened {
         code: Bytes::copy_from_slice(admitted.component()),
         digest: admitted.sha256().to_owned(),
@@ -122,6 +125,16 @@ fn artwork_of(
             Ok((artwork::describe(role, path, &bytes)?, Bytes::from(bytes)))
         })
         .collect()
+}
+
+fn licences(text: &[u8]) -> (Artwork, Bytes) {
+    let file = Artwork {
+        path: LICENCES.to_owned(),
+        sha256: acloud_plugins::sha256_hex(text),
+        size: text.len() as u64,
+        media_type: "text/plain; charset=utf-8".to_owned(),
+    };
+    (file, Bytes::copy_from_slice(text))
 }
 
 fn require_listing(

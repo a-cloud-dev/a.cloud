@@ -12,6 +12,7 @@ import { setAssistantOpen, useAssistantOpen } from './assistantState'
 import { openSearch } from './openSearch'
 import { openOverlay, useOverlay } from './overlayState'
 import { useNews } from './useNews'
+import { reloadForNews } from './reloadForNews'
 import { Arrivals } from './Arrivals'
 import { useRecordRecent } from '@/ui/recentItems'
 import { useWhileMounted } from '@/ui/hooks/useWhileMounted'
@@ -38,9 +39,7 @@ export function Overlays() {
   const isAdmin = props.me?.isAdmin === true
   useRecordRecent()
   useWhileMounted(() => whenIdle(() => void palette.prepare().catch(() => undefined), READY_MS))
-  const isLive = useNews(String(props.me?.id ?? ''), (app) =>
-    router.reload(app === null ? { only: ['notifications'] } : { only: ['badges', 'notifications'], headers: { 'x-acloud-badge': app } }),
-  )
+  const isLive = useNews(String(props.me?.id ?? ''), (app) => reloadForNews(app, Object.keys(props.badges ?? {}).length > 0))
   useAfterHistoryStep(() => router.reload({ only: ['notifications'] }))
   useAccountTheme(props.preferences?.theme)
   useHotkeyDispatcher()

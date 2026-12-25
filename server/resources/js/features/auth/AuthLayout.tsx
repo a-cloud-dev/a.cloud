@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { usePage } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
 import { useT } from '@/i18n'
 import { PageTitle } from '@/ui/PageHead'
@@ -10,9 +10,9 @@ import { setThemePreference } from '@/ui/theme'
 import { useResolvedTheme } from '@/ui/theme'
 import { MoonIcon, SunIcon } from 'lucide-react'
 
-type Props = { title: string; subtitle?: string; children: ReactNode; hero?: ReactNode }
+type Props = { title: string; subtitle?: string; children: ReactNode; hero?: ReactNode; isAbout?: boolean }
 
-export function AuthLayout({ title, subtitle, children, hero }: Props) {
+export function AuthLayout({ title, subtitle, children, hero, isAbout = false }: Props) {
   const t = useT()
   const dark = useResolvedTheme() === 'dark'
   const instance = usePage().props.instance
@@ -34,6 +34,11 @@ export function AuthLayout({ title, subtitle, children, hero }: Props) {
       </main>
       <footer className="flex items-center gap-2">
         <LocaleSelect />
+        {isAbout ? null : (
+          <Link href="/about" className="text-sm text-muted-foreground underline-offset-2 hover:underline">
+            {t('about.title')}
+          </Link>
+        )}
         <IconButton icon={dark ? SunIcon : MoonIcon} label={dark ? t('theme.light') : t('theme.dark')} onClick={() => setThemePreference(dark ? 'light' : 'dark')} />
       </footer>
     </div>

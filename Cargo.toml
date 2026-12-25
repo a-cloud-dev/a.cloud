@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "server", "vendor/nkeys", "xtask"]
+members = ["crates/*", "server", "vendor/acloud-licences", "vendor/nkeys", "xtask"]
 exclude = ["server/tests/fixtures/components"]
 
 [workspace.package]
@@ -16,6 +16,7 @@ acloud-core = { path = "crates/core" }
 acloud-dav = { path = "crates/dav" }
 acloud-embed = { path = "crates/embed" }
 acloud-extract = { path = "crates/extract" }
+acloud-licences = { path = "vendor/acloud-licences" }
 acloud-mcp = { path = "crates/mcp" }
 acloud-plugins = { path = "crates/plugins" }
 acloud-render = { path = "crates/render" }

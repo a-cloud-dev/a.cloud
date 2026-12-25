@@ -4,7 +4,7 @@ use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
+    about, account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
     app_tokens, file_actions, file_activity, file_archive, file_comments, file_content,
     file_relocations, file_selections, file_shares, file_suggestions, file_thumbnails,
     file_versions, files, files_home, folder_children, folders, global_search, home, login_flows,
@@ -12,7 +12,7 @@ use crate::http::handlers::{
     search_results, security, sessions, setup, share_targets, shared_files, shares, starred_files,
     trashed_files, version_content, version_restores,
 };
-use crate::identity::guard::enrolled;
+use crate::identity::guard::{enrolled, guests_only_visit_pages};
 use crate::routes::{admin, identity, plugins};
 
 pub fn routes(route: &mut Router) {
@@ -21,17 +21,20 @@ pub fn routes(route: &mut Router) {
     identity::open(route);
     public(route);
     plugins::public(route);
-    route.middleware((Authenticate, enrolled)).group(|route| {
-        identity::authenticated(route);
-        route.post("/logout", sessions::destroy);
-        login_flow(route);
-        browsing(route);
-        streams(route);
-        file_actions(route);
-        sharing(route);
-        account(route);
-        plugins::authenticated(route);
-    });
+    route
+        .middleware((guests_only_visit_pages, Authenticate, enrolled))
+        .group(|route| {
+            identity::authenticated(route);
+            route.post("/logout", sessions::destroy);
+            route.get("/about/licences/{plugin}/{sha256}", about::app_licences);
+            login_flow(route);
+            browsing(route);
+            streams(route);
+            file_actions(route);
+            sharing(route);
+            account(route);
+            plugins::authenticated(route);
+        });
     admin::routes(route);
     route.fallback(async || laravel::abort(404));
 }
@@ -46,6 +49,8 @@ fn guests(route: &mut Router) {
 }
 
 fn public(route: &mut Router) {
+    route.get("/about", about::show);
+    route.get("/about/licences", about::licences);
     route.get("/invite/{token}", admin_invitations::show);
     route.post("/invite/{token}", admin_invitations::accept);
     route.get("/instance/logo", admin_settings::logo_show);

@@ -85,9 +85,20 @@ impl Listener {
                     return;
                 }
             }
+            if now.gaps != last.gaps
+                && !self.counting().await.is_empty()
+                && sender.send(Event::new("numbers", "1")).await.is_err()
+            {
+                return;
+            }
             next = (now.news != last.news).then(|| Event::new("news", "1"));
             last = now;
         }
+    }
+
+    async fn counting(&self) -> Vec<String> {
+        let counting = async { self.runtime.flight().await?.counting().await };
+        counting.await.unwrap_or_default()
     }
 
     async fn counted(
@@ -100,8 +111,7 @@ impl Listener {
         if named.peek().is_none() {
             return Vec::new();
         }
-        let counting = async { self.runtime.flight().await?.counting().await };
-        let counting = counting.await.unwrap_or_default();
+        let counting = self.counting().await;
         named
             .map(|(app, _)| app.clone())
             .filter(|app| counting.contains(app))

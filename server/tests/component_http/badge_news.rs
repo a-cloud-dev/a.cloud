@@ -40,14 +40,18 @@ async fn listening(server: &Application, router: &Router, account: &str) -> Body
 }
 
 async fn asked(streams: &mut [BodyDataStream]) -> usize {
+    heard(streams, "event: badge\n").await.into_iter().sum()
+}
+
+async fn heard(streams: &mut [BodyDataStream], event: &str) -> Vec<usize> {
     let each = streams.iter_mut().map(|stream| async move {
         let mut heard = String::new();
         while let Ok(Some(Ok(piece))) = tokio::time::timeout(QUIET, stream.next()).await {
             heard.push_str(&String::from_utf8_lossy(&piece));
         }
-        heard.matches("event: badge").count()
+        heard.matches(event).count()
     });
-    futures_util::future::join_all(each).await.into_iter().sum()
+    futures_util::future::join_all(each).await
 }
 
 async fn act(world: &World, path: &str) {
@@ -92,4 +96,24 @@ async fn only_the_people_an_app_names_are_asked_for_its_number_again() {
         for_everyone_named,
     ];
     assert_eq!(calls, [0, 1, 1, PEOPLE], "calls per message");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn after_a_lost_connection_every_page_asks_for_its_numbers() {
+    let (world, _shelf) = installed().await;
+    support::member(&world.app, "person-0", false).await;
+    support::member(&world.app, "person-1", false).await;
+    let server = world.database.process().await;
+    let router = server.clone().into_router();
+    let mut streams = vec![
+        listening(&server, &router, "person-0").await,
+        listening(&server, &router, "person-1").await,
+    ];
+    asked(&mut streams).await;
+
+    let cut = acloud_core::testing::cut_listeners(&world.database.url).await;
+    let told = heard(&mut streams, "event: numbers\n").await;
+
+    assert!(cut.is_ok_and(|count| count > 0), "nothing was cut");
+    assert!(told.iter().all(|count| *count > 0), "{told:?}");
 }

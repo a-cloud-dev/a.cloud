@@ -147,6 +147,7 @@ async fn app_data(
         releases: views::releases(app, language),
         permissions: views::described(views::app_permissions(app), language),
         languages: views::languages(app),
+        licences_url: app.pictures.get(package::LICENCES).cloned(),
         categories: side.categories,
         updates: side.updates,
         offer,

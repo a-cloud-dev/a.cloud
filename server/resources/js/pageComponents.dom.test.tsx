@@ -14,6 +14,7 @@ const load = vi.fn(async (_name: string) => {
 const settled = () => act(() => new Promise((done) => setTimeout(done, 60)))
 
 beforeEach(async () => {
+  load.mockClear()
   document.body.innerHTML = '<div id="app"></div>'
   history.replaceState(null, '', '/files')
   await createInertiaApp({
@@ -25,10 +26,10 @@ beforeEach(async () => {
   await settled()
 })
 
-test('a file opened at the moment an answer arrives stays open', async () => {
+test.each(['push', 'replace'] as const)('a file opened at the moment an answer arrives stays open: %s', async (how) => {
   router.reload({ only: ['badges'] })
   await settled()
-  router.push({ url: '/files?open=4', preserveState: true })
+  router[how]({ url: '/files?open=4', preserveState: true })
   answers.splice(0).forEach((arrive) => arrive())
   await settled()
 

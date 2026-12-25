@@ -90,9 +90,9 @@ pub use identity::{
     export_identity_types,
 };
 pub use instance::{
-    AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
-    NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
-    export_instance_types,
+    AboutView, AppEntry, AppLicences, DeleteAccountRequest, InstalledApp, InstanceInfo,
+    InstanceSettingsView, NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings,
+    UpdateProfileRequest, export_instance_types,
 };
 pub use live::{
     LiveClosed, LiveJoinAnswer, LiveJoinRequest, LiveLeaveRequest, LiveMemberView, LiveMessage,

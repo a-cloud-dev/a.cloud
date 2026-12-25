@@ -24,6 +24,7 @@ pub struct Heard {
     pub news: u64,
     pub checks: u64,
     pub badges: BTreeMap<String, u64>,
+    pub gaps: u64,
 }
 
 type Listeners = Arc<Mutex<HashMap<i64, watch::Sender<Heard>>>>;
@@ -33,6 +34,7 @@ enum Signal {
     News(i64),
     Check(i64),
     Badge(i64, String),
+    Gap,
     Missed,
 }
 
@@ -48,6 +50,9 @@ fn badge(user: &str, app: &str) -> Option<Signal> {
 }
 
 fn named(payload: &str) -> Option<Signal> {
+    if payload.is_empty() {
+        return Some(Signal::Gap);
+    }
     let changed: Changed = serde_json::from_str(payload).ok()?;
     let is_here = changed.tenant == DEFAULT_COMPONENT_SCOPE && changed.subject.kind == PERSON;
     is_here.then(|| badge(&changed.subject.id, &changed.plugin))?
@@ -133,6 +138,7 @@ fn spread(arrived: Vec<Signal>, listeners: &Listeners) {
     let mut people = HashSet::new();
     let mut checked = HashSet::new();
     let mut is_missed = false;
+    let mut is_gap = false;
     for signal in arrived {
         match signal {
             Signal::News(user) => drop(people.insert(user)),
@@ -140,13 +146,19 @@ fn spread(arrived: Vec<Signal>, listeners: &Listeners) {
             Signal::Badge(user, app) => tell(listeners, user, |heard| {
                 *heard.badges.entry(app).or_default() += 1;
             }),
+            Signal::Gap => is_gap = true,
             Signal::Missed => is_missed = true,
         }
     }
-    if is_missed {
+    if is_missed || is_gap {
         let everyone: Vec<i64> = held(listeners).keys().copied().collect();
-        people.extend(&everyone);
-        checked.extend(&everyone);
+        for user in &everyone {
+            tell(listeners, *user, |heard| heard.gaps += 1);
+        }
+        if is_missed {
+            people.extend(&everyone);
+            checked.extend(&everyone);
+        }
     }
     for user in checked {
         tell(listeners, user, |heard| heard.checks += 1);
@@ -225,6 +237,7 @@ mod tests {
         let expected = Heard {
             news: 1,
             checks: 1,
+            gaps: 1,
             ..Heard::default()
         };
         assert!(few.iter().all(|receiver| *receiver.borrow() == expected));
@@ -242,7 +255,19 @@ mod tests {
         assert_eq!(named_person, Some(Signal::Badge(7, "chat".to_owned())));
         assert_eq!(named(&live(DEFAULT_COMPONENT_SCOPE, "channel", "7")), None);
         assert_eq!(named(&live("elsewhere", "person", "7")), None);
-        assert_eq!(named(""), None);
+    }
+
+    #[test]
+    fn missed_changes_of_an_app_ask_only_for_the_numbers_again() {
+        let (listeners, few) = listening(1..3);
+
+        spread(named("").into_iter().collect(), &listeners);
+
+        let expected = Heard {
+            gaps: 1,
+            ..Heard::default()
+        };
+        assert!(few.iter().all(|receiver| *receiver.borrow() == expected));
     }
 
     #[test]

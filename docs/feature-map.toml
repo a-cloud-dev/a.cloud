@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads", "server/tests/hardening/refused_forms.rs::no_refused_form_leaves_what_was_typed_in_the_session"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
@@ -158,7 +158,7 @@ area = "viewer"
 title = "Preview images and open files in the viewer"
 status = "done"
 endpoints = ["GET /files/{id}/thumbnail"]
-tests = ["server/resources/js/pageComponents.dom.test.tsx::a file opened at the moment an answer arrives stays open", "server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
+tests = ["server/resources/js/pageComponents.dom.test.tsx::a file opened at the moment an answer arrives stays open: %s", "server/tests/files.rs::thumbnails_are_webp_cached_and_revalidated"]
 [feature.ui]
 route = "/files"
 control = "Thumbnails and the viewer dialog"
@@ -724,7 +724,7 @@ area = "search"
 title = "Search inside file contents: plain text, Markdown, code and data files in the server, PDF, DOCX, XLSX and PPTX through a sandboxed extractor, cached by blob hash"
 status = "done"
 endpoints = ["GET /search/full"]
-tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
+tests = ["crates/core/tests/search/outbox.rs::file_content_is_extracted_once_per_blob_and_replaced_on_change", "crates/extract/tests/extract.rs::docx_text_comes_out_paragraph_by_paragraph", "crates/extract/tests/extract.rs::xlsx_gives_sheet_names_and_cell_strings", "crates/extract/tests/extract.rs::pptx_gives_slides_in_order_and_speaker_notes", "crates/extract/tests/extract.rs::pdf_text_is_extracted", "crates/extract/tests/pdf.rs::every_generated_pdf_gives_the_listed_words", "crates/extract/tests/pdf.rs::no_letter_is_lost_against_pdf_extract", "crates/extract/tests/extract.rs::damaged_and_hostile_files_fail_cleanly"]
 [feature.ui]
 route = "/home"
 control = "Command palette and the full search page"
@@ -2563,8 +2563,9 @@ tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
-  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says that the app was updated and reloads the page",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface in a floating window leads to the sign-in too",
   "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
 ]
@@ -3429,12 +3430,49 @@ route = "/apps/{id}"
 control = "Title field and field for several choices"
 
 [[feature]]
+id = "about.licences"
+area = "account"
+title = "Everybody who uses the server, also without an account, sees its version, gets its source code and reads the licences of the software inside"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences"]
+tests = ["server/tests/about.rs::a_guest_learns_the_version_and_where_its_source_is", "server/tests/about.rs::a_guest_reads_the_licences_of_the_software_inside"]
+[feature.ui]
+route = "/about"
+control = "About in the account menu, below the sign-in form and below public links"
+
+[[feature]]
+id = "store.licences"
+area = "store"
+title = "The page of an installed app shows the licences of the software packed with it"
+status = "done"
+endpoints = ["GET /store/apps/{id}"]
+tests = ["server/tests/component_http/store.rs::an_app_shows_the_licences_it_was_packed_with"]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Open source licences in the facts of the app"
+
+[[feature]]
+id = "about.app-licences"
+area = "account"
+title = "Everybody who is signed in reads the licences of the software packed with the apps they may open"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences/{plugin}/{sha256}"]
+tests = ["server/tests/component_http/about.rs::a_person_reads_the_licences_of_the_apps_they_may_open", "server/tests/component_http/about.rs::the_licences_of_a_closed_app_are_neither_listed_nor_served", "server/resources/e2e/about.spec.ts::a guest and a signed-in person read about the software and its licences"]
+[feature.ui]
+route = "/about"
+control = "Your apps in the facts about a.cloud"
+
+[[feature]]
 id = "plugins.app-badges"
 area = "plugins"
 title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again only for the people it names by a notice or a live change about them"
 status = "done"
 endpoints = ["GET /news/stream"]
 tests = [
+  "server/tests/component_http/badge_news.rs::after_a_lost_connection_every_page_asks_for_its_numbers",
+  "server/resources/js/http/news.dom.test.tsx::after a gap a page asks for its numbers once, a moment later",
+  "server/resources/js/features/shell/newsNumbers.dom.test.tsx::after the stream reconnected a page asks for its numbers with its news, once in 30 seconds",
+  "server/resources/js/features/shell/newsNumbers.dom.test.tsx::a tab that is shown again asks for its numbers once, not at every change of tabs",
   "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
   "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
   "server/tests/component_http/badge_news.rs::only_the_people_an_app_names_are_asked_for_its_number_again",
