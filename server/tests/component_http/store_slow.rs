@@ -158,7 +158,7 @@ async fn the_store_says_that_an_app_is_prepared_and_once_that_it_is_installed() 
 
     let (status, answer) = post(&world.app, &world.admin, body, &[("x-inertia", "true")]).await;
     assert!(matches!(status, 302 | 303), "{status} {answer}");
-    let preparing = json!([{ "id": TAIL, "name": format!("App {TAIL}"), "state": "preparing", "reason": null }]);
+    let preparing = json!([{ "id": TAIL, "name": format!("App {TAIL}"), "state": "preparing", "reason": null, "needs": [] }]);
     assert_eq!(seen(&world, &world.admin).await, preparing);
     assert_eq!(seen(&world, &other).await, preparing);
     assert_eq!(world.offer(TAIL).await, Value::Null);

@@ -81,7 +81,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         assert_eq!(readers.people, reading, "{id}");
         for (user, theirs) in &checked {
             let by = acting(&world.env, *user, "main");
-            let answer = capabilities.people_of(&by, asked(id, None)).await.unwrap();
+            let answer = capabilities.people_of(&by, asked(id, None)).await;
             if theirs[id].is_empty() {
                 assert!(matches!(answer, Err(CapabilityError::NotFound)), "{id}");
             } else {
