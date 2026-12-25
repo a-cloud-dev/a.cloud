@@ -2107,6 +2107,7 @@ tests = [
   "server/resources/js/features/store/AppSettings.dom.test.tsx::saving sends only what changed or is still needed",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an error stands at its field",
   "server/resources/js/features/store/AppSettings.dom.test.tsx::an installed app in the list names what it needs and leads there",
+  "server/resources/js/features/store/AppSettings.dom.test.tsx::an app that needs nothing shows its summary without a warning sign",
   "server/resources/js/features/store/Installations.dom.test.tsx::an installed app that needs something names it with a way there",
   "server/resources/e2e/app-settings.spec.ts::an administrator enters what an installed app needs",
 ]
@@ -2615,7 +2616,7 @@ control = "Page unsaved"
 [[feature]]
 id = "plugins.pages.update-waits"
 area = "plugins"
-title = "An update of an app waits while its open page has something unsaved or somebody writes in one of its fields, and comes as soon as that is kept and the field is left"
+title = "An update of an app waits while its open page has something unsaved or somebody writes in one of its fields or surfaces, and comes as soon as that is kept and the field is left"
 status = "done"
 endpoints = []
 tests = [
@@ -2633,10 +2634,71 @@ tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes, but a plain field beside it does not",
   "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update waits for a minute after the last word in a surface",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when the surface says it was left, and the page is told",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::an update comes when somebody goes from the surface to the page around it",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface that says without end that somebody writes gets the update in the end",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::whoever has written for long before the update came still gets the whole wait",
+  "server/resources/js/remote/host/surfaceWriting.dom.test.tsx::a surface without the keyboard, one that floods and one that is gone hold nothing back",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::no letter is lost when an update comes while somebody types in a surface, run",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::two updates two seconds apart lose no letter either",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::an update waits for whoever writes in an editor of its own kind:",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::somebody who only looks, presses keys that write nothing or presses a button holds nothing back",
+  "server/resources/e2e-plugins/surface-writing.spec.ts::a composition holds the update back from its first letter",
 ]
 [feature.ui]
 route = "/apps/{plugin}"
 control = "Page unsaved"
+
+[[feature]]
+id = "plugins.pages.earlier-edition"
+area = "plugins"
+title = "A page that waits with an update still gets the surfaces and files of its own edition"
+status = "done"
+endpoints = [
+  "GET /plugin-surface/{plugin}/{digest}/{surface}",
+  "GET /plugin-surface/{plugin}/{digest}/files/{*path}",
+  "GET /plugin-assets/{plugin}/{digest}/{variant}/{*path}",
+  "GET /apps/{plugin}/bundle/{file}",
+]
+tests = [
+  "server/tests/component_http/surface.rs::a_page_two_updates_back_still_gets_what_it_asks_for_only_then",
+  "server/tests/component_http/surface.rs::an_earlier_edition_ends_with_the_right_to_open_the_app",
+  "server/tests/component_http/surface.rs::a_rollback_ends_the_earlier_editions",
+  "crates/core/tests/component_activation/earlier.rs::after_two_updates_the_edition_two_back_is_still_reachable",
+  "crates/core/tests/component_activation/earlier.rs::an_edition_is_reachable_for_a_fixed_time_after_it_was_replaced",
+  "crates/core/tests/component_activation/earlier.rs::at_most_a_fixed_number_of_earlier_editions_is_reachable",
+  "crates/core/tests/component_activation/earlier.rs::updates_of_other_apps_do_not_take_an_edition_away",
+  "crates/core/tests/component_activation/earlier.rs::a_rollback_ends_every_earlier_edition_at_once",
+  "crates/core/tests/component_activation/earlier.rs::going_back_to_a_lower_version_counts_as_a_rollback",
+  "crates/core/tests/component_activation/earlier.rs::switching_an_app_off_ends_its_earlier_editions_for_good",
+  "crates/core/tests/component_activation/earlier.rs::an_app_whose_maker_is_no_longer_trusted_has_no_earlier_editions",
+  "crates/core/tests/component_activation/earlier.rs::an_app_that_left_has_no_earlier_editions",
+  "server/src/http/handlers/plugin_surface.rs::a_page_waits_shorter_for_an_update_than_the_files_of_its_edition_stay",
+  "server/resources/e2e/earlier-edition.spec.ts::a page two updates back gets the surfaces and files it asks for only then, and takes the newest edition when it may",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
+
+[[feature]]
+id = "plugins.pages.surface-sign-in"
+area = "plugins"
+title = "A surface opened after the sign-in ended leads to the sign-in, and unsaved words stay on the page"
+status = "done"
+endpoints = ["GET /plugin-surface/{plugin}/{digest}/{surface}"]
+tests = [
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
+  "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface in a floating window leads to the sign-in too",
+  "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Editor or canvas inside the page of an installed app"
 
 [[feature]]
 id = "plugins.pages.update-shared-text"
@@ -3054,6 +3116,17 @@ route = "/apps/{plugin}"
 control = "Dialog"
 
 [[feature]]
+id = "ui.select-focus"
+area = "ui"
+title = "A closed choice gives the keyboard back to its button, unless the choice sent it elsewhere"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/kit/Select.dom.test.tsx::a closed choice gives the keyboard back to its button after %s", "server/resources/js/ui/kit/Select.dom.test.tsx::a choice that sends the keyboard into the text leaves it there"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Select"
+
+[[feature]]
 id = "plugins.pages.strip-tablet"
 area = "plugins"
 title = "The narrow side bar of an app stands from 720 pixels, where the bottom bar ends"
@@ -3074,6 +3147,50 @@ tests = ["server/resources/js/ui/SidePane.dom.test.tsx::a covering panel closes 
 [feature.ui]
 route = "/apps/{plugin}"
 control = "SidePanel"
+
+[[feature]]
+id = "plugins.pages.focus-after-choice"
+area = "plugins"
+title = "A field to choose from and the window of commands give the keyboard back to where they were opened"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/choiceFocus.dom.test.tsx::%s gives the keyboard back to itself once a value is chosen", "server/resources/js/ui/choiceFocus.dom.test.tsx::the window of commands says its name and gives the keyboard back to where it was opened"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Select"
+
+[[feature]]
+id = "plugins.pages.focus-kept"
+area = "plugins"
+title = "When what holds the keyboard goes away, what stands next to it has it, and on a new page its content"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/hooks/keptFocus.dom.test.tsx::when the row one stands in is taken away, the keyboard goes on with the next row and never opens a text field", "server/resources/js/ui/hooks/keptFocus.dom.test.tsx::on another page the keyboard starts at its content and not in its middle"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.pages.pages-said"
+area = "plugins"
+title = "A screen reader says the name of a page one comes to, and how much a search found"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/hooks/pageSaid.dom.test.tsx::the page one loaded is read by the browser and not said twice, the next one is said politely"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page"
+
+[[feature]]
+id = "plugins.pages.said-once"
+area = "plugins"
+title = "A screen reader says a name beside its picture once"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/spoken.dom.test.tsx::a picture beside the name of the person is not said a second time"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"
 
 [[feature]]
 id = "plugins.pages.column-groups"
@@ -3197,6 +3314,22 @@ tests = [
 [feature.ui]
 route = "/apps/{plugin}/{path}"
 control = "A control that needs another app is not shown while that app is missing"
+
+[[feature]]
+id = "plugins.group-members"
+area = "plugins"
+title = "An app gets the people in a group in pages, without who is switched off, hears once that a group has changed, and reads a group only for who is in it, for an administrator, or without a person if something of it is shared with that group"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/directory.rs::the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once",
+  "crates/platform/tests/suite/directory.rs::only_who_is_in_a_group_and_an_administrator_read_its_members",
+  "crates/platform/tests/suite/directory.rs::a_service_reads_only_groups_that_were_given_something_of_its_plugin",
+  "crates/platform/tests/suite/work.rs::a_changed_group_is_announced_once_and_only_when_someone_came_or_went",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Sharing with a group and telling its people"
 
 [[feature]]
 id = "plugins.slow-install"
@@ -3393,6 +3526,7 @@ tests = [
   "server/tests/component_http/store_unfit.rs::whoever_opens_an_app_that_no_longer_fits_is_told_that_it_needs_an_update",
   "server/resources/js/pages/plugins/View.dom.test.tsx::an administrator reads that an app needs an update and gets to it in the App Store",
   "server/resources/js/pages/plugins/View.dom.test.tsx::everybody else is sent to their administrator",
+  "server/resources/js/layouts/nav.dom.test.tsx::an app that cannot be shown keeps its name and logo in the bar, without an empty side bar: %o",
   "server/resources/e2e-plugins/outdated.spec.ts::an administrator gets from an outdated app to it in the App Store",
 ]
 [feature.ui]
@@ -3409,3 +3543,23 @@ tests = ["server/resources/e2e-plugins/wide.spec.ts::a title of any length is sh
 [feature.ui]
 route = "/apps/{id}"
 control = "Title field and field for several choices"
+
+[[feature]]
+id = "plugins.app-badges"
+area = "plugins"
+title = "An installed app shows a number at its icon in the launcher and the bar, only to who may open it, asked after a page opened and again only for the people it names by a notice or a live change about them"
+status = "done"
+endpoints = ["GET /news/stream"]
+tests = [
+  "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
+  "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
+  "server/tests/component_http/badge_news.rs::only_the_people_an_app_names_are_asked_for_its_number_again",
+  "crates/core/src/news.rs::a_notice_tells_only_the_person_it_names",
+  "crates/core/tests/it/notifications.rs::a_notice_of_an_app_tells_its_person_to_count_again",
+  "crates/core/tests/it/notifications.rs::a_badge_signal_that_fails_keeps_the_notice",
+  "server/tests/component_http/badges.rs::a_page_before_sign_in_leaves_no_numbers_behind",
+  "server/resources/js/apps/launcher.dom.test.tsx::is drawn once, at the first of its icons, and not for zero",
+]
+[feature.ui]
+route = "/home"
+control = "Number at the app's icon"

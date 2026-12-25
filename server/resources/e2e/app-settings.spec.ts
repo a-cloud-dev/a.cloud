@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
-import { openShelf, shoot as shootAt, type Shelf } from './support/shelf'
+import { install, openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'app-settings' })
+
+const STORE_PAGES = ['/store', '/store?section=installed', '/store?section=updates', '/store?category=tools']
 
 let shelf: Shelf
 
@@ -16,10 +18,19 @@ test.afterAll(() => shelf.close())
 
 const shoot = (page: Page, name: string) => shootAt(page, (file) => test.info().outputPath(file), name)
 
-async function install(page: Page, id: string) {
-  await page.goto(`/store/apps/${id}?install=true`)
-  await page.getByRole('dialog').getByRole('button', { name: /^Install/ }).click()
-  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 120_000 })
+const leftOf = (all: Element[]) => all.map((one) => Math.round(one.getBoundingClientRect().left))
+
+async function startsAtOneEdge(page: Page, address: string) {
+  await page.goto(address)
+  const main = page.getByRole('main')
+  await expect(main.locator('h1')).toBeVisible()
+  const edges = {
+    heading: await main.locator('[data-slot="page-head"]').evaluateAll(leftOf),
+    content: await main.locator('[data-slot="tile"], [data-slot="card"], [data-slot="empty"]').evaluateAll(leftOf),
+  }
+  expect(edges.content.length, address).toBeGreaterThan(0)
+  expect(edges.heading, address).toEqual(edges.heading.map(() => Math.min(...edges.content)))
+  return edges.heading.length
 }
 
 test('an administrator enters what an installed app needs', async ({ page }) => {
@@ -34,6 +45,14 @@ test('an administrator enters what an installed app needs', async ({ page }) => 
 
   await page.goto('/store?section=installed')
   await shoot(page, 'list')
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    let headings = 0
+    for (const address of STORE_PAGES) headings += await startsAtOneEdge(page, address)
+    expect(headings).toBeGreaterThanOrEqual(3)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/store?section=installed')
   await page.getByRole('link', { name: 'Enter now: App mail' }).last().click()
   const domain = page.getByLabel('Domain (required)')
   await expect(domain).toBeVisible()

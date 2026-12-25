@@ -3,7 +3,9 @@ use super::read::limits;
 use super::read::{
     children, crumbs, crumbs_of, find, recent, root, search, starred, trashed, usage,
 };
-use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts};
+use super::{Crumb, Entry, Files, Permissions, PlaceFilter, Usage, mounts, sql};
+use crate::iam::Lenses;
+use crate::secret::unix_now;
 use crate::{Error, Result};
 
 impl Files {
@@ -32,6 +34,26 @@ impl Files {
             .await?
             .pop()
             .ok_or(Error::NotFound)
+    }
+
+    pub(crate) async fn readers(&self, node_id: i64, people: &[i64]) -> Result<Vec<i64>> {
+        let mut connection = self.db.acquire().await?;
+        let held: Vec<(i64, i32)> = sqlx::query_as(sql::READERS.as_str())
+            .bind(people)
+            .bind(unix_now())
+            .bind(node_id)
+            .fetch_all(&mut *connection)
+            .await?;
+        let everyone = people.iter().copied().collect();
+        let lenses = Lenses::load(&mut connection, &everyone).await?;
+        Ok(held
+            .into_iter()
+            .filter(|(person, bits)| {
+                let bits = lenses.of(*person).effective(*bits);
+                Permissions::from_bits(bits).allows(Permissions::READ)
+            })
+            .map(|(person, _)| person)
+            .collect())
     }
 
     pub async fn children(&self, user_id: i64, node_id: i64) -> Result<Vec<Entry>> {

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { makeFolder, putFile, rootFolderId, row, signIn, unique } from './helpers'
+import { makeFolder, putFile, rootFolderId, signIn, unique } from './helpers'
 
 test.setTimeout(120_000)
 test.describe.configure({ mode: 'serial' })
@@ -8,6 +8,8 @@ test.describe.configure({ mode: 'serial' })
 const COUNT = 1200
 
 let seeded: string | null = null
+
+const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name })
 
 async function seedBigFolder(page: Page): Promise<string> {
   if (seeded !== null) {
@@ -36,13 +38,14 @@ async function scrollTo(page: Page, name: string): Promise<void> {
   await expect
     .poll(
       async () => {
-        if (await row(page, name).isVisible()) return true
+        if (await page.evaluate((wanted) => [...document.querySelectorAll('[role=row]')].some((one) => one.textContent.includes(wanted)), name)) return true
         await page.mouse.wheel(0, 6000)
         return false
       },
       { timeout: 60_000, intervals: [150] },
     )
     .toBe(true)
+  await expect(row(page, name)).toBeVisible()
 }
 
 test.beforeAll(async ({ browser, cloud }) => {

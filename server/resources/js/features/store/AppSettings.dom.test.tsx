@@ -96,5 +96,14 @@ test('an installed app in the list names what it needs and leads there', async (
   const holder = await draw(<AppTile card={card} />)
 
   expect(holder.textContent).toContain('Tides still needs: Harbour')
+  expect(holder.querySelector('[data-slot="warning-sign"] svg')).not.toBeNull()
   expect(holder.querySelector('a[href="/admin/apps/harbour?tab=settings"]')?.getAttribute('aria-label')).toBe('Enter now: Tides')
+})
+
+test('an app that needs nothing shows its summary without a warning sign', async () => {
+  const card: StoreCardView = { id: 'harbour', name: 'Tides', summary: 'Shows tides', category: '', version: '1.0.0', iconUrl: null, screenshot: null, state: 'installed', isOff: false, openUrl: '/apps/harbour', needs: [] }
+  const holder = await draw(<AppTile card={card} />)
+
+  expect(holder.textContent).toContain('Shows tides')
+  expect(holder.querySelector('[data-slot="warning-sign"]')).toBeNull()
 })

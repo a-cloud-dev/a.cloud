@@ -9,6 +9,7 @@ use tokio::sync::{Mutex, RwLock, watch};
 mod agenda;
 mod audit;
 mod authority;
+mod badges;
 mod engine;
 mod failure;
 mod flight;
@@ -100,7 +101,7 @@ impl ComponentRuntime {
             Err(error) => Err(error),
         };
         match outcome {
-            Ok(()) | Err(RuntimeFailure::NotServing) => {}
+            Ok(()) | Err(RuntimeFailure::NoApps | RuntimeFailure::NotServing) => {}
             Err(error) => tracing::error!(%error, "cannot load the active component generation"),
         }
     }

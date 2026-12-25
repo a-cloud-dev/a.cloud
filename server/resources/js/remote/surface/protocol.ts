@@ -13,8 +13,11 @@ const fontWeight = v.pipe(v.number(), v.safeInteger(), v.minValue(1), v.maxValue
 const ADDRESS_CHARS = 2000
 
 export const frameMessage = v.variant('t', [
+  v.strictObject({ t: v.literal('started') }),
   v.strictObject({ t: v.literal('ready') }),
   v.strictObject({ t: v.literal('painted') }),
+  v.strictObject({ t: v.literal('writing') }),
+  v.strictObject({ t: v.literal('left') }),
   v.strictObject({ t: v.literal('error'), message: v.pipe(v.string(), v.maxLength(2000)) }),
   v.strictObject({ t: v.literal('send'), type: name, data: bounded }),
   v.strictObject({ t: v.literal('shortcut'), key: name, meta: v.boolean(), ctrl: v.boolean() }),

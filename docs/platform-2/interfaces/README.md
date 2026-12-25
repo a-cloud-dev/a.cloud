@@ -57,7 +57,7 @@ A port is stable only after its second user.
 - `transactions`: `begin`, `commit` and `rollback` move out of `sql` into an interface of their own that needs no grant, because events, jobs and notifications belong to the transaction too.
 - `identity`: the kind of actor `anonymous`.
 - `search`: `find` searches the plugin's own entries for the person in the call, by word and by the start of a title, and returns only what that person may see. There is no full-text search of PostgreSQL in `sql`.
-- `events`: the platform itself publishes `person.removed` and `group.removed`.
+- `events`: the platform itself publishes `person.removed` and `group.removed`, and `group.changed` when someone joins or leaves a group or is switched off or on. Several changes that wait together arrive once.
 - Manifest: an import from another plugin can be optional. Without a provider the call answers `unavailable`.
 - `log`, `types`, `transactions` and `peers` need no grant and are not listed for approval.
 - `peers`: `is-installed` says whether another plugin runs in the same generation and is switched on, for plugins the manifest names under `[peers]` only. Any other name is `invalid`, whether or not it exists.
@@ -76,3 +76,7 @@ Built: `mail-submission` in `crates/platform/wit`. It sends through the one mail
 ## People by account name and address
 
 `directory.accounts` names the accounts of up to 200 ids, `directory.by-address` finds people by confirmed address or account name. Both answer in the order asked. An unknown person and one the asking person may not see get the same empty answer. A confirmed address wins over an account name that looks like it.
+
+## The people in a group
+
+`directory.members` gives them in the order of their ids, up to 200 after a given person, as `find` shows people: nobody who is switched off and no team. A signed-in person reads the groups they are in themselves, an administrator reads all. Everybody else gets `denied`, with the same answer for a group that does not exist, although `find` shows the names of all groups. Only an administrator is told `not-found`. A service has no person: it reads only groups that hold a share on something of its own plugin in its tenant, and gets `denied` for every other, whether it exists or not. What a service reads serves to tell people something and is not shown to others. Nothing is cached, so who left is missing in the next answer. An app that keeps the people itself listens to `group.changed`.

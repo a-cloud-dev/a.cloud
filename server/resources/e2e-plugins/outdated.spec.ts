@@ -15,6 +15,10 @@ const open = async (page: Page, username: string) => {
     await page.emulateMedia({ colorScheme })
     await page.setViewportSize({ width, height: 800 })
     await expect(told).toBeInViewport({ ratio: 1 })
+    const bar = page.getByRole('banner')
+    await expect(bar.getByRole(width === 375 ? 'img' : 'link', { name: 'Easel', exact: true })).toBeVisible()
+    await expect(bar.getByText('Today')).toHaveCount(0)
+    await expect(page.getByRole('complementary', { name: 'Side bar' })).toHaveCount(0)
     await page.screenshot({ path: test.info().outputPath(`outdated-${username}-${colorScheme}-${width}.png`) })
   }
   return told

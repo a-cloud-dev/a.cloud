@@ -1,30 +1,21 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { SIGNED_OUT, expect, test } from './fixtures'
 import { createPerson, signIn, xsrf } from './helpers'
+import { installProbe, openProbeShelf } from './support/probe'
+import type { Shelf } from './support/shelf'
 
-const SECOND = process.env.ACLOUD_SECOND_URL ?? ''
-const REGISTRY = process.env.ACLOUD_LIVE_REGISTRY ?? ''
-const KEY = process.env.ACLOUD_LIVE_REGISTRY_KEY ?? ''
 const READER = { login: 'robin', password: 'another-horse-battery-staple', name: 'Robin Reader' }
 
-test.use({ actionTimeout: 30_000 })
-test.skip(!REGISTRY || !SECOND, 'needs two instances of the real server and a registry with tests/fixtures/page-probe, built with an SDK that has live rooms')
+test.use({ actionTimeout: 30_000, world: 'plugin-together' })
 
-async function install(page: Page): Promise<void> {
-  await page.goto('/admin/store')
-  await page.getByRole('tab', { name: /^Registries/ }).click()
-  await page.getByLabel('Registry name').fill('Together')
-  await page.getByLabel('Index URL').fill(`${REGISTRY}/index.json`)
-  await page.getByLabel('Ed25519 public key (hex)').fill(KEY)
-  await page.getByRole('button', { name: 'Add registry' }).click()
-  await expect(page.getByText('Together', { exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: /^Plugin engine/ }).click()
-  await page.getByRole('switch', { name: 'Trust components from Together' }).click()
-  await expect(page.getByRole('switch', { name: 'Trust components from Together' })).toBeChecked()
-  await page.goto('/store/apps/page-probe?install=true')
-  await page.getByRole('dialog').getByRole('button', { name: /^Install/ }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-}
+let shelf: Shelf
+
+test.beforeAll(async () => {
+  test.setTimeout(600_000)
+  shelf = await openProbeShelf()
+})
+
+test.afterAll(() => shelf.close())
 
 const editor = (page: Page) => page.locator('.ProseMirror')
 
@@ -62,12 +53,13 @@ async function reader(context: BrowserContext, admin: Page): Promise<{ page: Pag
   return { page, id: Number(found.id) }
 }
 
-test('two people write in one paragraph on two instances', async ({ page, browser }) => {
+test('two people write in one paragraph on two instances', async ({ page, browser, cloud }) => {
   test.setTimeout(600_000)
   const failures: string[] = []
   page.on('pageerror', (error) => failures.push(error.message))
   await signIn(page)
-  await install(page)
+  await installProbe(page, shelf)
+  const second = await cloud.beside()
   await page.goto('/apps/page-probe')
   await page.getByLabel('Title').fill('Together')
   await page.getByRole('button', { name: 'Add' }).click()
@@ -75,7 +67,7 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   await expect(page).toHaveURL(/\/apps\/page-probe\/\d+$/)
   const path = new URL(page.url()).pathname
 
-  const context = await browser.newContext({ baseURL: SECOND, locale: 'en-US', storageState: SIGNED_OUT })
+  const context = await browser.newContext({ baseURL: second.url, locale: 'en-US', storageState: SIGNED_OUT })
   const other = await reader(context, page)
   other.page.on('pageerror', (error) => failures.push(error.message))
   const share = async (action: string) => {
@@ -86,7 +78,7 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   await share('')
 
   await open(page, path)
-  await open(other.page, `${SECOND}${path}`)
+  await open(other.page, `${second.url}${path}`)
   await editor(page).click()
   await page.keyboard.type('start ')
   await same(page, other.page)
@@ -140,5 +132,6 @@ test('two people write in one paragraph on two instances', async ({ page, browse
   })
 
   await context.close()
+  await second.stop()
   expect(failures).toEqual([])
 })

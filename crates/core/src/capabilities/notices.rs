@@ -13,6 +13,7 @@ const TEXTS: &str = "SELECT m.manifest_json -> 'notifications' -> $5
 
 const MAX_RECIPIENTS: usize = 500;
 const EVERYONE: &str = "everyone";
+const FILE: &str = "files.entry";
 const MAX_EVERYONE: usize = 5000;
 const ENABLED: &str = "SELECT id FROM users WHERE NOT is_disabled ORDER BY id LIMIT $1";
 const MAX_SUBJECTS: usize = 10;
@@ -112,7 +113,27 @@ impl Capabilities {
         about: &[(String, String)],
         recipients: &[String],
     ) -> CapabilityResult<Vec<i64>> {
-        let asked = self.asked(recipients).await?;
+        let (files, things): (Vec<_>, Vec<_>) =
+            about.iter().cloned().partition(|(kind, _)| kind == FILE);
+        if !files.is_empty() && recipients.iter().any(|id| id == EVERYONE) {
+            return Err(invalid("name the people who hear of a file"));
+        }
+        let mut people = self.asked(recipients).await?;
+        if !things.is_empty() {
+            people = self.seeing(invocation, &things, &people).await?;
+        }
+        for (_, file) in &files {
+            people = self.opening(invocation, file, &people).await?;
+        }
+        Ok(people)
+    }
+
+    async fn seeing(
+        &self,
+        invocation: &Invocation,
+        about: &[(String, String)],
+        asked: &[i64],
+    ) -> CapabilityResult<Vec<i64>> {
         let rules = PluginRules::load(&self.db)
             .await
             .map_err(|_| CapabilityError::Unavailable)?;
@@ -121,7 +142,7 @@ impl Capabilities {
             plugin: &invocation.plugin,
         };
         self.require_seen(invocation, about).await?;
-        let seeing = audience.who_sees(&self.db, &rules, about, &asked).await?;
+        let seeing = audience.who_sees(&self.db, &rules, about, asked).await?;
         Ok(seeing.into_iter().collect())
     }
 

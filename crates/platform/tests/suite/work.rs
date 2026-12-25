@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use acloud_core::capabilities::{Claim, Delivery, Work};
 use acloud_core::identity::AuditFilter;
+use acloud_core::users::UserUpdate;
 use acloud_runtime::{Call, Identity, Val};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -220,6 +221,59 @@ async fn a_removed_person_is_announced_to_subscribers() {
             format!("other person.removed platform {bob}"),
         ]
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_group_is_announced_once_and_only_when_someone_came_or_went() {
+    let env = Env::new().await;
+    let groups = &env.cloud.groups;
+    let pilots = groups.create("Pilots").await.unwrap().id;
+    let drivers = groups.create("Crane drivers").await.unwrap().id;
+    let told = async |of: &[i64]| {
+        let mut found = claimed(&env, now()).await;
+        for one in &found {
+            env.capabilities.work_done(one).await.unwrap();
+        }
+        found.retain(|one| one.plugin == NOTES);
+        let expected: Vec<String> = of
+            .iter()
+            .map(|group| format!("notes group.changed platform {group}"))
+            .collect();
+        assert_eq!(listed(&found), expected);
+    };
+    told(&[]).await;
+
+    groups.set_members(pilots, &[env.ada]).await.unwrap();
+    groups.set_members(pilots, &[env.bob]).await.unwrap();
+    told(&[pilots]).await;
+
+    groups.set_members(pilots, &[env.bob]).await.unwrap();
+    groups.set_for_user(env.bob, &[pilots]).await.unwrap();
+    told(&[]).await;
+
+    groups
+        .set_for_user(env.bob, &[pilots, drivers])
+        .await
+        .unwrap();
+    told(&[drivers]).await;
+
+    disable(&env, env.bob).await;
+    told(&[pilots, drivers]).await;
+
+    groups.delete(drivers).await.unwrap();
+    told(&[]).await;
+}
+
+async fn disable(env: &Env, person: i64) {
+    let found = env.cloud.users.find(person).await.unwrap();
+    let update = UserUpdate {
+        display_name: found.display_name,
+        email: found.email,
+        is_admin: false,
+        is_disabled: true,
+        quota_bytes: None,
+    };
+    env.cloud.users.update(person, &update).await.unwrap();
 }
 
 fn handling(env: &Env, input: &str) -> Call {

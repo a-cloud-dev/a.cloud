@@ -65,6 +65,8 @@ const send = (stream: string, message: RoomMessage): void => void streams.get(st
 
 const shown = (room: Room) => room.members.map(({ member, state }) => ({ member, person: '1', name: 'Anna', state }))
 
+export const loadAgain = (): void => streams.forEach((response) => response.write(`data: ${JSON.stringify({ only: [] })}\n\n`))
+
 export function closeRooms(reason: 'revoked' | 'updated'): void {
   rooms.forEach((room, key) => {
     const [kind = '', id = ''] = key.split('/')

@@ -8,6 +8,7 @@ import { Button } from '@/ui/Button'
 import { Callout } from '@/ui/Callout'
 import { Empty } from '@/ui/Empty'
 import { Page } from '@/ui/Page'
+import { PageHead } from '@/ui/PageHead'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { Section } from '@/ui/Section'
 
@@ -43,13 +44,16 @@ export default function Store({ view, installations }: { view: StorePageView; in
   const title = heading(t, view)
   const headed = !isFront || !view.highlight || phone
   return (
-    <Page title={headed ? (isFront && phone ? t('store.title') : title) : undefined}>
+    <Page>
       <Head title={`${title} - ${t('store.title')}`} />
-      <div className="mx-auto flex w-full max-w-240 min-w-0 flex-col gap-6 md:py-4">
-        {view.unreachable.length === 0 ? null : <Callout tone="warning">{t('store.unreachable', { names: view.unreachable.join(', ') })}</Callout>}
-        <Installations list={installations} />
-        {view.highlight ? <Highlight card={view.highlight} level={headed ? 'h2' : 'h1'} /> : null}
-        {view.apps.length === 0 ? <Empty title={t(view.section === 'updates' ? 'store.emptyUpdates' : 'store.empty')} /> : isFront ? <Shelves view={view} /> : <AppShelf cards={view.apps} />}
+      <div className="mx-auto w-full max-w-240 min-w-0 md:py-4">
+        {headed ? <PageHead title={isFront && phone ? t('store.title') : title} /> : null}
+        <div className="flex min-w-0 flex-col gap-6">
+          {view.unreachable.length === 0 ? null : <Callout tone="warning">{t('store.unreachable', { names: view.unreachable.join(', ') })}</Callout>}
+          <Installations list={installations} />
+          {view.highlight ? <Highlight card={view.highlight} level={headed ? 'h2' : 'h1'} /> : null}
+          {view.apps.length === 0 ? <Empty title={t(view.section === 'updates' ? 'store.emptyUpdates' : 'store.empty')} /> : isFront ? <Shelves view={view} /> : <AppShelf cards={view.apps} />}
+        </div>
       </div>
     </Page>
   )

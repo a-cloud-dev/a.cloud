@@ -5,7 +5,7 @@ SELECT a.plugin_id AS consumer, a.digest AS consumer_digest,
             = ($1, a.plugin_id, a.digest, wanted ->> 'source', wanted ->> 'name')) AS approved,
     sent.text, sent.sender,
     sent.text IS NULL AND CASE WHEN wanted ->> 'source' = 'platform'
-        THEN wanted ->> 'name' NOT IN ('person.removed', 'group.removed', 'mail.changed',
+        THEN wanted ->> 'name' NOT IN ('person.removed', 'group.removed', 'group.changed', 'mail.changed',
             'file.changed', 'file.removed', 'folder.withdrawn')
         ELSE true END AS undeclared
 FROM plugin_component_artifacts a

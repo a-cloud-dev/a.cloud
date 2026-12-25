@@ -1,4 +1,5 @@
 import type { PropsOf } from '@a-cloud/ui/contract'
+import type { Mark } from '@a-cloud/ui/marks'
 import { useT } from '@/i18n'
 import { CommitInput } from '@/ui/CommitInput'
 import { DataTable, type DataColumn } from '@/ui/DataTable'
@@ -12,7 +13,7 @@ import { Text } from '@/ui/Text'
 import { EllipsisVerticalIcon } from 'lucide-react'
 import { ActionButton, rowActions } from './actions.tsx'
 import { useDraft, useSent } from './draft.ts'
-import { MarkView, Marks } from './marks.tsx'
+import { isSaid, MarkView, Marks, textsOf } from './marks.tsx'
 import type { Session } from './session.ts'
 
 type Props = { session: Session; id: number; props: PropsOf<'Table'>; events: readonly string[] }
@@ -23,11 +24,17 @@ const words = (cell: Cell | undefined): string => {
   if (cell === undefined) return ''
   if (typeof cell === 'string') return cell
   if ('below' in cell || 'edit' in cell) return cell.text
-  if (Array.isArray(cell)) return cell.map((mark) => words(mark)).join(' ')
+  if (Array.isArray(cell)) return spoken(cell)
   if (cell.kind === 'text') return cell.text
   if (cell.kind === 'date') return String(cell.value)
   return cell.kind === 'avatar' ? (cell.name ?? cell.label ?? '') : cell.label
 }
+
+const spoken = (marks: readonly Mark[]): string =>
+  marks
+    .filter((mark) => mark.kind !== 'avatar' || !isSaid(mark.name ?? mark.label, textsOf(marks)))
+    .map((mark) => words(mark))
+    .join(' ')
 
 type Typed = { label: string; end: boolean; commit?: (text: string) => number }
 

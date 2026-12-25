@@ -15,7 +15,10 @@ function opened() {
     open: vi.fn<SurfaceHandlers['open']>(async () => undefined),
     download: vi.fn<SurfaceHandlers['download']>(async () => undefined),
     live: vi.fn(async () => null),
+    started: vi.fn<SurfaceHandlers['started']>(),
     painted: vi.fn<SurfaceHandlers['painted']>(),
+    writing: vi.fn<SurfaceHandlers['writing']>(),
+    left: vi.fn<SurfaceHandlers['left']>(),
     fail: vi.fn<SurfaceHandlers['fail']>(),
   }
   const replies: unknown[] = []
@@ -58,6 +61,7 @@ describe('a surface host', () => {
   })
 
   test.each([
+    ['the letters somebody writes', { t: 'writing', text: 'pier' }],
     ['an unknown message', { t: 'navigate', url: '/admin' }],
     ['more data than a message may carry', { t: 'send', type: 'a', data: 'x'.repeat(300_000) }],
     ['a font weight no font has', { t: 'font', id: 1, family: 'Inter', weight: 1e9, style: 'normal', text: null }],

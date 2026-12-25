@@ -8,7 +8,10 @@ pub async fn plugin_work(runtime: Inject<ComponentRuntime>) -> laravel::Result<(
         Err(error) => Err(error),
     };
     match outcome {
-        Ok(()) | Err(RuntimeFailure::NotServing | RuntimeFailure::Stopped) => Ok(()),
+        Ok(())
+        | Err(RuntimeFailure::NoApps | RuntimeFailure::NotServing | RuntimeFailure::Stopped) => {
+            Ok(())
+        }
         Err(error) => Err(laravel::Error::msg(error.to_string())),
     }
 }

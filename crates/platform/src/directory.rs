@@ -60,6 +60,14 @@ pub(crate) async fn call(
                 .map(parties)
                 .map_err(fault)
         }
+        ("members", [group, Val::Option(after), Val::U32(limit)]) => {
+            let after = after.as_deref().map(text).transpose()?;
+            capabilities
+                .group_members(invocation, text(group)?, after, *limit)
+                .await
+                .map(parties)
+                .map_err(fault)
+        }
         ("accounts", [people]) => capabilities
             .accounts(invocation, &texts(people)?)
             .await

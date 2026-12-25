@@ -76,6 +76,7 @@ macro_rules! query {
 }
 
 query!(FIND, "find.sql");
+query!(READERS, "readers.sql");
 query!(ROOT, "root.sql");
 query!(CHILDREN, "children.sql");
 query!(CHILDREN_LIGHT, "children_light.sql");
@@ -101,6 +102,7 @@ mod tests {
     fn every_query_is_fully_assembled() {
         for query in [
             &FIND,
+            &READERS,
             &ROOT,
             &CHILDREN,
             &CHILDREN_LIGHT,

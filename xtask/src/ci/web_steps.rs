@@ -7,6 +7,7 @@ const INSTALLED: &[&str] = &["web install"];
 const WEB_PACKAGE: Option<&str> = Some("server/package.json");
 const PNPM: &[Tool] = &[Tool::Node, Tool::Pnpm];
 pub const BROWSER_SERVER: &str = "browser server";
+pub const BROWSER_PLUGIN: &str = "browser plugin";
 pub const BROWSER_FIXTURES: &str = "browser fixtures";
 pub const STEPS: &[Step] = &[
     Step {
@@ -107,12 +108,30 @@ pub const STEPS: &[Step] = &[
         ..STEP
     },
     Step {
+        name: BROWSER_PLUGIN,
+        groups: APP,
+        program: "pnpm",
+        args: &["--dir", "server", "run", "build:probe"],
+        lane: Some(Lane::Root),
+        needs: INSTALLED,
+        after: &["test"],
+        tools: &[Tool::Node, Tool::Pnpm, Tool::WasmTarget],
+        file: WEB_PACKAGE,
+        ..STEP
+    },
+    Step {
         name: "browser suite",
         groups: APP,
         program: "pnpm",
         args: &["--dir", "server", "exec", "playwright", "test"],
         lane: Some(Lane::Root),
-        needs: &["web build", "web gallery", BROWSER_SERVER, BROWSER_FIXTURES],
+        needs: &[
+            "web build",
+            "web gallery",
+            BROWSER_SERVER,
+            BROWSER_FIXTURES,
+            BROWSER_PLUGIN,
+        ],
         tools: &[
             Tool::Node,
             Tool::Pnpm,

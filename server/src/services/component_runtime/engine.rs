@@ -95,7 +95,7 @@ impl Engine {
             .plugins
             .active_component_number(DEFAULT_COMPONENT_SCOPE)
             .await?
-            .ok_or(RuntimeFailure::NotServing)
+            .ok_or(RuntimeFailure::NoApps)
     }
 
     pub(super) async fn handle_http(

@@ -105,10 +105,15 @@ impl Flight {
         let lease = self.lease().await?;
         let engine = self.engine();
         let (digest, _) = engine.open_page(&lease, plugin, caller).await?;
-        engine
-            .cloud
-            .plugins
+        let plugins = &engine.cloud.plugins;
+        let active = plugins
             .component_bundle(plugin, &digest, bundle_digest)
+            .await?;
+        if let Some(bundle) = active {
+            return Ok(bundle);
+        }
+        plugins
+            .earlier_bundle(caller.scope.as_str(), plugin, bundle_digest)
             .await?
             .ok_or(RuntimeFailure::NoEndpoint)
     }
