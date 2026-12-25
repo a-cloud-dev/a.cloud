@@ -1,6 +1,7 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { closeNav } from './hooks/slot'
+import { isOutside, OutsideLink } from './OutsideLink'
 
 export type NavAim = { href?: string; onPress?: () => void; active: boolean; pressed?: boolean }
 
@@ -30,5 +31,6 @@ export function NavTarget({ href, onPress, active, pressed, onPointerEnter, onDr
     event.preventDefault()
     onPress()
   }
+  if (isOutside(href)) return <OutsideLink href={href} onClick={press} {...rest} />
   return <Link href={href} aria-current={active ? 'page' : undefined} onClick={press} {...{ onPointerEnter, onDragEnter, onDragOver, onDragLeave, onDrop }} {...rest} />
 }

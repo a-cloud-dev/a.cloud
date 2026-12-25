@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps } from 'react'
+import { targetOf } from './hooks/outside'
 
 export const isOutside = (href: string) => /^(mailto:|tel:|sms:|https:\/\/)/i.test(href)
 
-export function OutsideLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+type Props = Omit<ComponentProps<'a'>, 'target' | 'rel' | 'href'> & { href: string }
+
+export function OutsideLink({ href, children, ...rest }: Props) {
   return (
-    <a href={href} target={href.toLowerCase().startsWith('https:') ? '_blank' : undefined} rel="noopener noreferrer" className={className}>
+    <a href={href} target={targetOf(href)} rel="noopener noreferrer" {...rest}>
       {children}
     </a>
   )

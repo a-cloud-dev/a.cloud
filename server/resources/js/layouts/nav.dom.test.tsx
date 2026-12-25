@@ -167,6 +167,20 @@ test('an entry that acts stands in the bottom bar and is pressed there', async (
   expect(button()?.getAttribute('aria-pressed')).toBe('true')
 })
 
+test('on a phone an entry that leads outside does so in the bottom bar and under More', async () => {
+  const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+  await open({ nav: 'strip', entries: [{ label: 'Tide tables', to: 'https://example.org/tides' }, ...ENTRIES, { label: 'Harbour office', to: 'https://example.org/office' }] }, 375)
+  expect(link(bar(), 'Tide tables')?.getAttribute('target')).toBe('_blank')
+
+  await act(async () => void bar()?.querySelector('button[aria-label="More"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  await settle()
+  await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === 'Harbour office')?.click())
+  await settle()
+
+  expect(opened).toHaveBeenCalledWith('https://example.org/office', '_blank', 'noopener,noreferrer')
+  opened.mockRestore()
+})
+
 test('none has no side column, and neither has a filling page without navigation', async () => {
   await open({ nav: 'none', entries: [] })
   expect(side()).toBeNull()

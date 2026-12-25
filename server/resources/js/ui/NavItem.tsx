@@ -5,6 +5,7 @@ import { cn } from './shadcn/utils'
 import { listCount } from './NavBadge'
 import { NavTarget, type NavAim } from './NavTarget'
 import { InStrip } from './navStrip'
+import { isOutside } from './OutsideLink'
 import { StripItem, useNavName } from './StripItem'
 
 type DropBind = {
@@ -55,7 +56,7 @@ export function NavItem({ href, onPress, pressed, icon, label, active, filledWhe
         onPress={onPress}
         active={active}
         pressed={pressed}
-        onPointerEnter={() => (prefetch && href !== undefined ? router.prefetch(href, { method: 'get' }, { cacheFor: '30s' }) : undefined)}
+        onPointerEnter={() => (prefetch && href !== undefined && !isOutside(href) ? router.prefetch(href, { method: 'get' }, { cacheFor: '30s' }) : undefined)}
         aria-label={strong ? name : undefined}
         className={cn(navItemClass, href === undefined && PRESSED, INDENTS[Math.min(indent, 3)], drop?.isOver && 'ring-2 ring-primary', trailing ? 'pr-8' : undefined)}
         {...drop?.bind}

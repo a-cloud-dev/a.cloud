@@ -2,7 +2,9 @@ import type { ReactElement } from 'react'
 import { router } from '@inertiajs/react'
 import { EllipsisIcon } from 'lucide-react'
 import type { LucideIcon } from '@/ui/Icon'
+import { goOutside } from '@/ui/hooks/outside'
 import type { NavAim } from '@/ui/NavTarget'
+import { isOutside } from '@/ui/OutsideLink'
 import { StripItem, StripMore } from '@/ui/StripItem'
 
 export type BottomItem = NavAim & { icon: LucideIcon | ReactElement; label: string; count?: number; strong?: boolean }
@@ -12,7 +14,11 @@ const SLOT = 'h-full flex-1 basis-0 justify-start rounded-none pt-2 hover:bg-tra
 
 const keyOf = ({ href, label }: BottomItem) => href ?? label
 
-const follow = ({ href, onPress }: BottomItem) => (onPress ? onPress() : href === undefined ? undefined : router.visit(href))
+function follow({ href, onPress }: BottomItem): void {
+  if (onPress) onPress()
+  else if (href !== undefined && isOutside(href)) goOutside(href)
+  else if (href !== undefined) router.visit(href)
+}
 
 function More({ items }: { items: readonly BottomItem[] }) {
   const entries = items.map((item) => ({ id: keyOf(item), label: item.count ? `${item.label}, ${item.count}` : item.label, icon: item.icon, checked: item.pressed, onSelect: () => follow(item) }))

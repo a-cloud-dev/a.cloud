@@ -84,6 +84,23 @@ test('an entry with both acts on a press and leaves a new tab to the browser', a
   expect(sent).toHaveLength(1)
 })
 
+test('an entry that leads outside is a plain link and closes the drawer', async () => {
+  const closed = vi.fn()
+  setNavCloser(closed)
+  const side = sideBar()
+  await draw([[2, 'NavSection', {}, [], [3, 4]], [3, 'NavItem', { label: 'Tides', to: 'https://example.org/tides' }, [], []], [4, 'NavItem', { label: 'Pia', to: 'mailto:pia@example.org' }, [], []]])
+  const links = [...side.querySelectorAll('a')].slice(0, 2)
+
+  expect(links.map((link) => [link.getAttribute('href'), link.target, link.rel])).toEqual([
+    ['https://example.org/tides', '_blank', 'noopener noreferrer'],
+    ['mailto:pia@example.org', '', 'noopener noreferrer'],
+  ])
+  await click(links[0] ?? null)
+
+  expect(closed).toHaveBeenCalledOnce()
+  expect(visited).not.toHaveBeenCalled()
+})
+
 test('the gear asks a page that wants to answer itself', async () => {
   let settings: (() => void) | null = null
   function Gear() {

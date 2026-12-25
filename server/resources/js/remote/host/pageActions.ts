@@ -5,7 +5,8 @@ import { createFileState, type BarAction, type OpenPage } from '@/ui/fileBar/sta
 import { useAppPage } from '@/ui/hooks/appBar'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useWhenChanged } from '@/ui/hooks/useWhenChanged'
-import { followLink, linkOf, targetOf } from './linkOf.ts'
+import { targetOf } from '@/ui/hooks/outside'
+import { followLink, linkOf } from './linkOf.ts'
 import type { Session } from './session.ts'
 import { useCopy } from './useCopy.ts'
 

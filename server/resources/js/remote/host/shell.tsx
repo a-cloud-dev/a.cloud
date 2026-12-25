@@ -7,7 +7,8 @@ import { useT } from '@/i18n'
 import { cn } from '@/ui/cn'
 import { Avatar } from '@/ui/Avatar'
 import { IconButton, IconLink } from '@/ui/Button'
-import { linkOf, targetOf } from './linkOf.ts'
+import { targetOf } from '@/ui/hooks/outside'
+import { linkOf } from './linkOf.ts'
 import { useAppBar, useAppFilled, useAppNav, useAppPrimary, useAppSettings } from '@/ui/hooks/appBar'
 import { PageHeading } from '@/ui/PageHeading'
 import { PageGuard } from './leaving.tsx'
@@ -156,7 +157,7 @@ export function NavSectionPart({ session, node, children }: Shell<'NavSection'>)
 
 export function NavItemPart({ session, node }: Shell<'NavItem'>) {
   const { label, to, icon, colour, active, pressed } = node.props
-  const href = to === undefined ? undefined : (session.link(to) ?? undefined)
+  const href = linkOf(session, to) ?? undefined
   const press = node.events.includes('press') ? () => void session.emit(node.id, 'press', null) : undefined
   if (href === undefined && !press) return null
   const leading = colour ? <Avatar name={label} color={colour} square size={SQUARE_SIZE} /> : PLUGIN_ICON_GLYPHS[icon ?? 'list']

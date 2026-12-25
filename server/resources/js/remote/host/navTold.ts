@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { NavTab, NavTold } from '@/ui/hooks/appBar'
+import { linkOf } from './linkOf.ts'
 import type { Session } from './session.ts'
 
 const NAVIGATING = ['NavSection', 'NavItem', 'NavAction']
@@ -12,7 +13,7 @@ function told(session: Session, page: number): NavTold {
   const tabs = parts.filter((part) => part.type === 'NavSection').flatMap((section) => nodes(section.children)).flatMap((item): NavTab[] => {
     if (item.type !== 'NavItem') return []
     const { label, to, icon, colour, active, pressed, count, strong } = item.props
-    const href = to === undefined ? undefined : (session.link(to) ?? undefined)
+    const href = linkOf(session, to) ?? undefined
     const press = item.events.includes('press') ? item.id : undefined
     return href === undefined && press === undefined ? [] : [{ href, press, pressed, label, icon: icon ?? 'list', colour, active: active ?? false, count, strong }]
   })

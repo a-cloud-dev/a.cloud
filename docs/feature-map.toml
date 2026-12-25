@@ -2847,6 +2847,20 @@ route = "/apps/{plugin}"
 control = "NavItem"
 
 [[feature]]
+id = "plugins.pages.nav-outside"
+area = "plugins"
+title = "An entry of the side bar can lead to an address outside, which opens in a tab of its own"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/staying.dom.test.tsx::an entry that leads outside is a plain link and closes the drawer",
+  "server/resources/js/layouts/nav.dom.test.tsx::on a phone an entry that leads outside does so in the bottom bar and under More",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "NavItem"
+
+[[feature]]
 id = "plugins.pages.room"
 area = "plugins"
 title = "A page that is one drawing area or one calendar uses the whole height, also below a header, and a calendar opens at the time of now outside working hours"
