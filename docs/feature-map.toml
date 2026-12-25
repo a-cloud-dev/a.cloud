@@ -3405,6 +3405,8 @@ title = "An installed app shows a number at its icon in the launcher and the bar
 status = "done"
 endpoints = ["GET /news/stream"]
 tests = [
+  "server/tests/component_http/badge_news.rs::after_a_lost_connection_every_page_asks_for_its_numbers",
+  "server/resources/js/http/news.dom.test.tsx::after a gap a page asks for its numbers once, a moment later",
   "server/tests/component_http/badges.rs::an_app_shows_its_number_to_who_may_open_it",
   "server/tests/component_http/badges.rs::a_reload_for_one_app_asks_no_other",
   "server/tests/component_http/badge_news.rs::only_the_people_an_app_names_are_asked_for_its_number_again",

@@ -117,6 +117,17 @@ pub async fn expire_all_locks(db: &sqlx::PgPool) -> Result<()> {
     Ok(())
 }
 
+pub async fn cut_listeners(url: &str) -> Result<u64> {
+    let mut connection = PgConnection::connect(url).await?;
+    let cut = sqlx::query(
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+         WHERE datname = current_database() AND query LIKE 'LISTEN%'",
+    )
+    .execute(&mut connection)
+    .await?;
+    Ok(cut.rows_affected())
+}
+
 pub async fn set_email(db: &sqlx::PgPool, user_id: i64, address: &str) -> Result<()> {
     sqlx::query("UPDATE users SET email = $2, email_confirmed = TRUE WHERE id = $1")
         .bind(user_id)
