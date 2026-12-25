@@ -251,13 +251,14 @@ impl Engine {
     }
 
     fn part_host(self: &Arc<Self>, next: &Next) -> Arc<dyn ServiceHost> {
+        let reach = self.parts.reach.load();
         Arc::new(PartHost {
             engine: Arc::downgrade(self),
             cloud: self.cloud.clone(),
             zones: self.parts.zones.clone(),
             fixed_zone: self.parts.fixed_zone.clone(),
-            app: self.parts.app.get().cloned(),
-            outward: self.parts.outward.get().cloned(),
+            app: reach.as_ref().map(|reach| reach.app.clone()),
+            outward: reach.as_ref().map(|reach| reach.outward.clone()),
             plugin: next.plugin.clone(),
             digest: next.part.digest.clone(),
         })

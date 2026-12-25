@@ -25,6 +25,7 @@ mod part_tls;
 mod parts;
 mod parts_changes;
 mod parts_crowded;
+mod parts_ending;
 mod parts_news;
 mod parts_outgoing;
 mod parts_work;

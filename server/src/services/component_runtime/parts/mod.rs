@@ -7,7 +7,7 @@ mod welcome;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use acloud_core::Cloud;
@@ -15,7 +15,7 @@ use acloud_core::access::ZoneSnapshot;
 use acloud_core::plugins::{DEFAULT_COMPONENT_SCOPE, PermanentPart, Standing};
 use acloud_platform::Outward;
 use acloud_runtime::{Audience, Error, Guest, PluginId, Service, ServiceLimits};
-use arc_swap::ArcSwap;
+use arc_swap::{ArcSwap, ArcSwapOption};
 use futures_util::future::join_all;
 use laravel::Application;
 use tokio::task::JoinHandle;
@@ -46,9 +46,24 @@ struct Entry {
     is_changing: bool,
 }
 
+struct Reach {
+    app: Application,
+    outward: Arc<Outward>,
+}
+
+struct Held(Weak<Engine>);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if let Some(engine) = self.0.upgrade() {
+            engine.parts.reach.store(None);
+            let _gone = std::mem::take(&mut *engine.parts.entries());
+        }
+    }
+}
+
 pub(super) struct Parts {
-    app: OnceLock<Application>,
-    outward: OnceLock<Arc<Outward>>,
+    reach: ArcSwapOption<Reach>,
     settings: PortsConfig,
     own_port: u16,
     fixed_zone: Option<String>,
@@ -58,7 +73,7 @@ pub(super) struct Parts {
     changes: TaskTracker,
     is_unsettled: AtomicBool,
     serial: AtomicU64,
-    keeper: Mutex<Option<JoinHandle<()>>>,
+    keeper: Mutex<Option<JoinHandle<Held>>>,
     stop: CancellationToken,
 }
 
@@ -68,8 +83,7 @@ impl Parts {
         let zones = cloud.access.current().await?;
         Ok(Self {
             certificate: Arc::new(Certificate::new(&settings)),
-            app: OnceLock::new(),
-            outward: OnceLock::new(),
+            reach: ArcSwapOption::empty(),
             settings,
             own_port: own_port(),
             fixed_zone: laravel::config()
@@ -92,13 +106,15 @@ impl Parts {
     pub(super) fn keep(&self, engine: &Arc<Engine>, app: &Application, outward: Arc<Outward>) {
         let mut keeper = self.keeper.lock().unwrap_or_else(PoisonError::into_inner);
         if keeper.is_none() {
-            self.app.get_or_init(|| app.clone());
-            self.outward.get_or_init(|| outward);
+            let app = app.clone();
+            self.reach.store(Some(Arc::new(Reach { app, outward })));
+            let held = Held(Arc::downgrade(engine));
             let standing = engine.cloud.plugins.proof().standing();
             let following = follow(Arc::downgrade(engine), standing, self.stop.clone());
             let hearing = news::pass_on(Arc::downgrade(engine), self.stop.clone());
-            *keeper = Some(tokio::spawn(async {
+            *keeper = Some(tokio::spawn(async move {
                 tokio::join!(following, hearing);
+                held
             }));
         }
     }
@@ -110,9 +126,10 @@ impl Parts {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        if let Some(keeper) = keeper {
-            let _ended = keeper.await;
-        }
+        let _held = match keeper {
+            Some(keeper) => keeper.await.ok(),
+            None => None,
+        };
         let running = self.running();
         join_all(running.iter().map(|service| service.finish(GRACE))).await;
         self.close_all().await;

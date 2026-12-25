@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sqlx::{PgExecutor, PgPool};
+use sqlx::{Connection, PgConnection, PgExecutor, PgPool};
 
 use crate::Result;
 
@@ -37,6 +37,17 @@ pub async fn listening_connections<'e>(db: impl PgExecutor<'e>) -> Result<i64> {
          WHERE datname = current_database() AND query ILIKE 'LISTEN%'",
     )
     .fetch_one(db)
+    .await?)
+}
+
+pub async fn open_connections(url: &str) -> Result<i64> {
+    let mut asking = PgConnection::connect(url).await?;
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND pid <> pg_backend_pid()
+           AND backend_type = 'client backend'",
+    )
+    .fetch_one(&mut asking)
     .await?)
 }
 
