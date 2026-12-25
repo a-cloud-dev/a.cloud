@@ -23,7 +23,10 @@ const READING: &[(&str, &[&str])] = &[
     ),
     ("blobs", &["get", "read"]),
     ("config", &["get"]),
-    ("directory", &["accounts", "by-address", "find", "lookup"]),
+    (
+        "directory",
+        &["accounts", "by-address", "find", "lookup", "members"],
+    ),
     ("files", &["get", "children", "granted", "open"]),
     ("identity", &["caller", "current", "lookup"]),
     ("live", &["read"]),

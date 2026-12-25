@@ -1,7 +1,7 @@
 use acloud_core::capabilities::{CapabilityError, Invocation, Principal};
 use acloud_core::users::UserUpdate;
 
-use crate::harness::{Env, NOTES, SCOPE, user};
+use crate::harness::{Env, NOTES, OTHER, SCOPE, user};
 
 async fn change(env: &Env, person: i64, email: Option<&str>, is_disabled: bool) {
     let found = env.cloud.users.find(person).await.unwrap();
@@ -179,4 +179,117 @@ async fn a_service_without_a_person_asks_the_directory_nothing() {
     assert!(matches!(found, Err(CapabilityError::Denied)));
     assert!(matches!(accounts, Err(CapabilityError::Denied)));
     assert!(matches!(people, Err(CapabilityError::Denied)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once() {
+    let env = Env::new().await;
+    let gone = user(&env.cloud, "carol", "Carol", false).await;
+    change(&env, gone, None, true).await;
+    let group = env.cloud.groups.create("Pilots").await.unwrap().id;
+    let empty = env.cloud.groups.create("Empty").await.unwrap().id;
+    let all = [env.ada, env.bob, gone];
+    env.cloud.groups.set_members(group, &all).await.unwrap();
+    let (id, first) = (group.to_string(), env.ada.min(env.bob).to_string());
+
+    let lines = env
+        .notes(&[
+            &["members", &id, "", "10"],
+            &["members", &id, "", "1"],
+            &["members", &id, &first, "10"],
+            &["members", &empty.to_string(), "", "10"],
+            &["members", "999999", "", "10"],
+            &["members", "pilots", "", "10"],
+            &["members", &id, "x", "10"],
+        ])
+        .await;
+
+    let (ada, bob) = (
+        format!("user:{}:Ada Lovelace", env.ada),
+        format!("user:{}:Bob", env.bob),
+    );
+    assert_eq!(lines[0], format!("ok:{ada},{bob}"));
+    assert_eq!(lines[1], format!("ok:{ada}"));
+    assert_eq!(lines[2], format!("ok:{bob}"));
+    assert_eq!(lines[3], "ok:");
+    assert!(lines[4].starts_with("err:not-found"), "{lines:?}");
+    assert_eq!(lines[4], lines[5]);
+    assert!(lines[6].starts_with("err:invalid"), "{lines:?}");
+
+    env.cloud
+        .groups
+        .set_members(group, &[env.ada])
+        .await
+        .unwrap();
+    let left = env.notes(&[&["members", &id, "", "10"]]).await;
+    assert_eq!(left, [format!("ok:{ada}")]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_who_is_in_a_group_and_an_administrator_read_its_members() {
+    let env = Env::new().await;
+    let groups = &env.cloud.groups;
+    let theirs = groups.create("Pilots").await.unwrap().id;
+    let council = groups.create("Works council").await.unwrap().id;
+    let off = user(&env.cloud, "dora", "Dora", false).await;
+    groups.set_members(theirs, &[env.bob]).await.unwrap();
+    groups.set_members(council, &[off]).await.unwrap();
+    let (theirs, council) = (theirs.to_string(), council.to_string());
+    let as_bob = async || {
+        let steps: [&[&str]; 4] = [
+            &["members", &theirs, "", "10"],
+            &["members", &council, "", "10"],
+            &["members", "999999", "", "10"],
+            &["members", "council", "", "10"],
+        ];
+        env.run(NOTES, env.bob, "main", &steps).await
+    };
+
+    let lines = as_bob().await;
+    assert_eq!(lines[0], format!("ok:user:{}:Bob", env.bob));
+    assert!(lines[1].starts_with("err:denied"), "{lines:?}");
+    assert_eq!(lines[1], lines[2]);
+    assert_eq!(lines[1], lines[3]);
+    let seen = env.notes(&[&["members", &council, "", "10"]]).await;
+    assert_eq!(seen, [format!("ok:user:{off}:Dora")]);
+
+    let theirs = theirs.parse().unwrap();
+    groups.set_members(theirs, &[env.ada]).await.unwrap();
+    assert_eq!(as_bob().await[0], lines[1]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_service_reads_only_groups_that_were_given_something_of_its_plugin() {
+    let env = Env::new().await;
+    let groups = &env.cloud.groups;
+    let given = groups.create("Pilots").await.unwrap().id;
+    let other = groups.create("Crane drivers").await.unwrap().id;
+    groups.set_members(given, &[env.bob]).await.unwrap();
+    groups.set_members(other, &[env.bob]).await.unwrap();
+    let share = format!("group:{given}");
+    env.notes(&[
+        &["register", "page", "p1"],
+        &["grant", "page", "p1", &share, "read"],
+    ])
+    .await;
+    let service = |plugin: &str| Invocation {
+        scope: SCOPE.into(),
+        generation: env.generation,
+        tenant: "main".into(),
+        plugin: plugin.into(),
+        digest: String::new(),
+        principal: Principal::Service(plugin.into()),
+    };
+    let ask = async |who: &Invocation, group: i64| {
+        let group = group.to_string();
+        env.capabilities.group_members(who, &group, None, 10).await
+    };
+
+    let found = ask(&service(NOTES), given).await.unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].id, env.bob.to_string());
+    for (who, group) in [(NOTES, other), (NOTES, 999_999), (OTHER, given)] {
+        let refused = ask(&service(who), group).await;
+        assert!(matches!(refused, Err(CapabilityError::Denied)), "{who}");
+    }
 }

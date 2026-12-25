@@ -5,6 +5,7 @@ use crate::users::person_named;
 
 const MAX_FOUND: u32 = 50;
 const MAX_LOOKUP: usize = 200;
+const MAX_MEMBERS: u32 = 200;
 const MAX_TEXT: usize = 100;
 const MAILTO: &str = "mailto:";
 
@@ -36,6 +37,17 @@ const ACCOUNTS: &str = concat!(
     "SELECT id, username FROM users WHERE id = ANY($1) AND ",
     visible!()
 );
+const MEMBERS: &str = concat!(
+    "SELECT false, id, display_name FROM group_members JOIN users ON id = user_id
+    WHERE group_id = $1 AND user_id > $2 AND ",
+    visible!(),
+    " ORDER BY user_id LIMIT $3"
+);
+const IS_THEIRS: &str =
+    "SELECT is_admin OR EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2),
+    EXISTS (SELECT 1 FROM groups WHERE id = $1) FROM users WHERE id = $2";
+const IS_GIVEN: &str = "SELECT EXISTS (SELECT 1 FROM plugin_resource_shares
+    WHERE group_id = $1 AND tenant = $2 AND plugin_id = $3), true";
 const BY_ADDRESS: &str = concat!(
     "SELECT asked.place, users.id, display_name
     FROM unnest($1::text[], $2::bool[]) WITH ORDINALITY AS asked (address, is_mail, place)
@@ -173,6 +185,46 @@ impl Capabilities {
         let found: Vec<(bool, i64, String)> = sqlx::query_as(LOOKUP)
             .bind(of(false))
             .bind(of(true))
+            .fetch_all(&self.db)
+            .await?;
+        Ok(found.into_iter().map(party).collect())
+    }
+    async fn require_group(
+        &self,
+        invocation: &Invocation,
+        group: Option<i64>,
+    ) -> CapabilityResult<i64> {
+        let found: Option<(bool, bool)> = match self.asking(invocation).await? {
+            Some(person) => sqlx::query_as(IS_THEIRS).bind(group).bind(person),
+            None => sqlx::query_as(IS_GIVEN)
+                .bind(group)
+                .bind(&invocation.tenant)
+                .bind(&invocation.plugin),
+        }
+        .fetch_optional(&self.db)
+        .await?;
+        match (found, group) {
+            (Some((true, true)), Some(group)) => Ok(group),
+            (Some((true, _)), _) => Err(CapabilityError::NotFound),
+            _ => Err(CapabilityError::Denied),
+        }
+    }
+
+    pub async fn group_members(
+        &self,
+        invocation: &Invocation,
+        group: &str,
+        after: Option<&str>,
+        limit: u32,
+    ) -> CapabilityResult<Vec<Party>> {
+        let group = self.require_group(invocation, group.parse().ok()).await?;
+        let after: i64 = after
+            .map_or(Ok(0), str::parse)
+            .map_err(|_| CapabilityError::Invalid("after is not the id of a person".into()))?;
+        let found: Vec<(bool, i64, String)> = sqlx::query_as(MEMBERS)
+            .bind(group)
+            .bind(after)
+            .bind(i64::from(limit.min(MAX_MEMBERS)))
             .fetch_all(&self.db)
             .await?;
         Ok(found.into_iter().map(party).collect())

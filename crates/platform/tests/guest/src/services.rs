@@ -47,6 +47,12 @@ pub(crate) fn people(step: &[&str]) -> Option<Result<String, String>> {
                 .map(shown_parties)
                 .map_err(errors!(directory))
         }
+        ["members", group, after, limit] => {
+            let after = Some(*after).filter(|after| !after.is_empty());
+            directory::members(group, after, limit.parse().unwrap_or_default())
+                .map(shown_parties)
+                .map_err(errors!(directory))
+        }
         ["accounts", asked @ ..] => {
             let asked: Vec<_> = asked.iter().map(|one| (*one).to_owned()).collect();
             directory::accounts(&asked)

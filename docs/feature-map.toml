@@ -3099,6 +3099,22 @@ route = "/apps/{plugin}/{path}"
 control = "A control that needs another app is not shown while that app is missing"
 
 [[feature]]
+id = "plugins.group-members"
+area = "plugins"
+title = "An app gets the people in a group in pages, without who is switched off, hears once that a group has changed, and reads a group only for who is in it, for an administrator, or without a person if something of it is shared with that group"
+status = "done"
+endpoints = []
+tests = [
+  "crates/platform/tests/suite/directory.rs::the_members_of_a_group_come_in_pages_and_who_left_is_out_at_once",
+  "crates/platform/tests/suite/directory.rs::only_who_is_in_a_group_and_an_administrator_read_its_members",
+  "crates/platform/tests/suite/directory.rs::a_service_reads_only_groups_that_were_given_something_of_its_plugin",
+  "crates/platform/tests/suite/work.rs::a_changed_group_is_announced_once_and_only_when_someone_came_or_went",
+]
+[feature.ui]
+route = "/apps/{plugin}/{path}"
+control = "Sharing with a group and telling its people"
+
+[[feature]]
 id = "plugins.slow-install"
 area = "plugins"
 title = "A long installation goes on when the browser or the connection is gone, the same request joins it, the store says that it is prepared and how it ended, and the page of an app that is not loaded yet says Getting ready and opens by itself"
