@@ -1,5 +1,4 @@
 mod audit;
-mod cache;
 pub mod catalogue;
 mod choices;
 mod evaluate;
@@ -13,10 +12,12 @@ mod store;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use sqlx::PgPool;
 
 use crate::identity::Audit;
+use crate::latest::{Found, Latest};
 use crate::{Error, Result};
 
 pub use choices::Choices;
@@ -27,13 +28,13 @@ pub use lens::FileLens;
 pub use model::{Condition, Effect, Kind, Ladder, Principal, Resource, Rule, RuleFields};
 pub use plugin::PluginKind;
 
-use cache::{Found, RulesCache};
+const RULES_LAST: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
 pub struct Iam {
     pub(crate) db: PgPool,
     audit: Audit,
-    cache: Arc<RulesCache>,
+    cache: Arc<Latest<Vec<Rule>>>,
     counters: Arc<Counters>,
 }
 
@@ -58,7 +59,7 @@ impl Iam {
         Self {
             db,
             audit,
-            cache: Arc::default(),
+            cache: Arc::new(Latest::new(RULES_LAST)),
             counters: Arc::default(),
         }
     }
