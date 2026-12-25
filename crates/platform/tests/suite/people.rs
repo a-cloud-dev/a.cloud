@@ -28,7 +28,7 @@ async fn paged(
     capabilities: &Capabilities,
     by: &Invocation,
     question: PeopleAsked<'_>,
-) -> Vec<PersonActions> {
+) -> Result<Vec<PersonActions>, CapabilityError> {
     let mut found = Vec::new();
     let mut after: Option<String> = None;
     loop {
@@ -41,13 +41,12 @@ async fn paged(
                     ..question
                 },
             )
-            .await
-            .expect("a page of people");
+            .await?;
         assert!(page.people.len() <= 1);
         found.extend(page.people);
         after = page.next;
         if after.is_none() {
-            return found;
+            return Ok(found);
         }
     }
 }
@@ -71,7 +70,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
             })
             .collect();
         let capabilities = world.capabilities();
-        let everyone = paged(capabilities, &job, asked(id, None)).await;
+        let everyone = paged(capabilities, &job, asked(id, None)).await.unwrap();
         assert_eq!(everyone, expected, "{id}");
         let readers = capabilities
             .people_of(&job, asked(id, Some("read")))
@@ -82,7 +81,7 @@ async fn the_people_of_a_thing_are_exactly_those_whose_own_check_allows_it() {
         assert_eq!(readers.people, reading, "{id}");
         for (user, theirs) in &checked {
             let by = acting(&world.env, *user, "main");
-            let answer = capabilities.people_of(&by, asked(id, None)).await;
+            let answer = capabilities.people_of(&by, asked(id, None)).await.unwrap();
             if theirs[id].is_empty() {
                 assert!(matches!(answer, Err(CapabilityError::NotFound)), "{id}");
             } else {
