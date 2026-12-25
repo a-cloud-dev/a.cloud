@@ -113,7 +113,6 @@ A face comes in one part per script. With the text as the fourth argument only t
 | Crimson Pro, EB Garamond, Libre Baskerville, Lora, Merriweather, Playfair Display, Source Serif 4 | serif | variable | OFL-1.1 |
 | Roboto Slab | serif, upright only | variable | Apache-2.0 |
 | DM Sans, Inter, Manrope, Montserrat, Nunito, Open Sans, Oswald, Raleway, Roboto, Source Sans 3, Space Grotesk, Work Sans | sans-serif | variable | OFL-1.1 |
-| Ubuntu Sans | sans-serif | variable | UFL-1.0 |
 | JetBrains Mono, Roboto Mono, Source Code Pro | monospace | variable | OFL-1.1 |
 
 Italics come with every family except Caveat, Dancing Script, Manrope, Oswald, Roboto Slab and Space Grotesk. Each licence text is part of the build, next to the addresses of the files. The list is the packages `@fontsource/*` and `@fontsource-variable/*` of the server; a test fails when one has no open licence text. Chinese, Japanese and Korean are not included.

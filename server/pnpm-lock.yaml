@@ -83,9 +83,6 @@ importers:
       '@fontsource-variable/space-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/ubuntu-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@fontsource-variable/work-sans':
         specifier: ^5.3.1
         version: 5.3.1
@@ -641,9 +638,6 @@ packages:
 
   '@fontsource-variable/space-grotesk@5.3.1':
     resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
-
-  '@fontsource-variable/ubuntu-sans@5.3.1':
-    resolution: {integrity: sha512-UdRwjw7X83UJofYiMocPw1m5PZquX50DctmU4Tz1IvyND/abcTNrJ3tRmGbGLS0zTd5R2V/0xgYQ7KHbHsT5NQ==}
 
   '@fontsource-variable/work-sans@5.3.1':
     resolution: {integrity: sha512-ay4oQBEKhSsNNqWHULyZbhRRuhLAHypibz/sKpCLN9gGM9x4zWCsbx59FUlQ60aqI+VrSwGabEJXxPZ67btXyQ==}
@@ -3244,8 +3238,6 @@ snapshots:
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
   '@fontsource-variable/space-grotesk@5.3.1': {}
-
-  '@fontsource-variable/ubuntu-sans@5.3.1': {}
 
   '@fontsource-variable/work-sans@5.3.1': {}
 
