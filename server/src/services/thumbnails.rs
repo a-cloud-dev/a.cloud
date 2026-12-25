@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use acloud_files::blobs::Blobs;
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
 use image::{ExtendedColorType, ImageEncoder, ImageReader, Limits};
@@ -20,6 +21,8 @@ pub enum ThumbnailError {
     Unsupported,
     #[error("the thumbnail could not be stored")]
     Storage(#[from] std::io::Error),
+    #[error(transparent)]
+    Source(#[from] acloud_base::Error),
     #[error("a background worker stopped")]
     WorkerStopped,
     #[error("the document could not be rendered")]
@@ -47,7 +50,7 @@ impl Thumbnails {
 
     pub async fn get(
         &self,
-        source: &Path,
+        blobs: &Blobs,
         blob_hash: &str,
         size: u32,
         mime: &str,
@@ -60,7 +63,7 @@ impl Thumbnails {
         let turn = self.turn(&key);
         let result = {
             let _alone = turn.lock().await;
-            self.render_once(source, &cached, size, Kind::of_mime(mime))
+            self.render_once((blobs, blob_hash), &cached, size, Kind::of_mime(mime))
                 .await
         };
         self.finish(&key, &turn);
@@ -89,7 +92,7 @@ impl Thumbnails {
 
     async fn render_once(
         &self,
-        source: &Path,
+        (blobs, blob_hash): (&Blobs, &str),
         cached: &Path,
         size: u32,
         kind: Option<Kind>,
@@ -97,18 +100,16 @@ impl Thumbnails {
         if let Some(bytes) = read_if_present(cached).await? {
             return Ok(bytes);
         }
+        let source = blobs.local(blob_hash).await?;
         let _permit = Arc::clone(&self.permits)
             .acquire_owned()
             .await
             .map_err(|_| ThumbnailError::WorkerStopped)?;
         let bytes = match kind {
-            Some(kind) => render_in_child(kind, source, size).await?,
-            None => {
-                let source = source.to_path_buf();
-                tokio::task::spawn_blocking(move || render(&source, size))
-                    .await
-                    .map_err(|_| ThumbnailError::WorkerStopped)??
-            }
+            Some(kind) => render_in_child(kind, &source, size).await?,
+            None => tokio::task::spawn_blocking(move || render(&source, size))
+                .await
+                .map_err(|_| ThumbnailError::WorkerStopped)??,
         };
         store(cached, &bytes).await?;
 

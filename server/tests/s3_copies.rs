@@ -246,6 +246,10 @@ async fn a_file_that_lies_only_on_this_disk_never_makes_room() -> anyhow::Result
 async fn upload(server: &Running, login: &str, name: &str) -> anyhow::Result<(String, i64)> {
     let body = name.repeat(SIZE / name.len()).into_bytes();
     let hash = blake3::hash(&body).to_string();
+    Ok((hash, put(server, login, name, body).await?))
+}
+
+async fn put(server: &Running, login: &str, name: &str, body: Vec<u8>) -> anyhow::Result<i64> {
     let path = format!("/remote.php/dav/files/root/{name}");
     let mut request = Request::new("PUT", &path);
     request.body = body;
@@ -256,7 +260,7 @@ async fn upload(server: &Running, login: &str, name: &str) -> anyhow::Result<(St
     let head = reply.head.to_ascii_lowercase();
     let (_, id) = head.split_once("oc-fileid: ").context("no id")?;
     let digits: String = id.chars().take_while(char::is_ascii_digit).collect();
-    Ok((hash, digits.parse()?))
+    Ok(digits.parse()?)
 }
 
 #[tokio::test]
@@ -270,6 +274,27 @@ async fn the_start_of_a_file_is_read_without_a_copy() -> anyhow::Result<()> {
     assert_eq!(start, vec![b'x'; 2_000]);
     assert!(blobs.start(&empty, 2_000).await?.is_empty());
     assert!(!shelf.holds(&full)?);
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_thumbnail_that_exists_needs_no_original() -> anyhow::Result<()> {
+    let bucket = Bucket::new(1, Flaw::Nothing);
+    let (server, login) = started_with(&bucket, 0).await?;
+    let mut picture = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(600, 300).write_to(&mut picture, image::ImageFormat::Png)?;
+    let picture = picture.into_inner();
+    let mut settings = config(String::new());
+    settings.prefix = String::new();
+    let key = settings.object_key(blake3::hash(&picture).to_hex().as_str());
+    let id = put(&server, &login, "photo.png", picture).await?;
+
+    for _ in 0..2 {
+        let request = Request::get(&format!("/files/{id}/thumbnail?size=256"));
+        assert_eq!(server.exchange(request).await?.status, 200);
+    }
+
+    assert_eq!(bucket.reads(&key), 1);
     Ok(())
 }
 

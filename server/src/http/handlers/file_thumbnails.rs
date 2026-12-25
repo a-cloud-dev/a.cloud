@@ -4,8 +4,8 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::Response;
 use laravel::prelude::*;
 
-use crate::http::Result;
-use crate::services::Thumbnails;
+use crate::http::{Failure, Result};
+use crate::services::{ThumbnailError, Thumbnails};
 use crate::support::Account;
 use crate::support::thumbnails::can_thumbnail;
 
@@ -64,11 +64,13 @@ pub async fn thumbnail_response(
             .body(axum::body::Body::empty())
             .map_err(into_failure)?);
     }
-    let source = cloud.files.blobs().local(blob).await?;
     let bytes = thumbnails
-        .get(&source, blob, size, &node.mime)
+        .get(cloud.files.blobs(), blob, size, &node.mime)
         .await
-        .map_err(|_| laravel::abort(404))?;
+        .map_err(|error| match error {
+            ThumbnailError::Source(error) => error.into(),
+            _ => Failure::from(laravel::abort(404)),
+        })?;
 
     Ok(base
         .header(header::CONTENT_TYPE, HeaderValue::from_static("image/webp"))
