@@ -1,0 +1,12 @@
+# join: the next pair, 0.95
+
+Branch `platform2/round-95` (a.cloud, 5a67b739) and `sdk/round-95` (repository a-cloud-dev/sdk, a483e6a6). Five branches are merged there: surface-writing, badges-gap, licences, web-base up to 132a8b66, core-paths. It compiles, and 689 tests of the web are green. **No Rust test has run on it.**
+
+1. Everything in Rust: `cargo test` of core, dav, mcp, plugins, runtime, platform, server, xtask; clippy of the workspace with all targets; `cargo xtask verify`. In the SDK: all tests, and the comparison of the contract (`ACLOUD_SOURCE=<checkout> cargo test -p acloud --all-features --test wit_copies --test reading -- --ignored`).
+2. The web: tsc, eslint, all of vitest, both browser suites (main interface and pages of apps) in Chromium and Firefox. `about.spec.ts` needs a test app built with `sdk/round-95`.
+3. A red test: alone three times, then the cause, then mended. A test that is red only under load is named as such.
+4. Merge `platform2/web-base` again when its status says a step is done, up to the hash named there.
+5. `main` will get two security fixes from the lead session (sign-in, reading of files). Merge `main` when it moves.
+6. At the end: the kit's content changed, so it gets version 0.95.0 and level 95, SDK the same; regenerate `THIRD-PARTY-LICENCES`; then the full suites once more on the final content.
+
+Done: both hashes, every suite with its numbers, nothing red without a named cause.
