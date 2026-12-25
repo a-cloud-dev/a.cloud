@@ -142,6 +142,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
         RuntimeFailure::Call(
             Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Absent | Engine::Cancelled,
         )
+        | RuntimeFailure::NoApps
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => 503,
         RuntimeFailure::Call(
@@ -154,7 +155,7 @@ pub(super) fn runtime_failure(error: RuntimeFailure) -> Failure {
             | Engine::TransactionOpen,
         )
         | RuntimeFailure::Malformed => 502,
-        RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint => 404,
+        RuntimeFailure::NoEndpoint => 404,
         RuntimeFailure::Corrupt | RuntimeFailure::Capability(_) => 500,
     };
     if status >= 500 {

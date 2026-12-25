@@ -26,6 +26,13 @@ const MAX_PATH_BYTES: usize = 2048;
 const VIEW: &str = "plugins/View";
 const OF_THE_PAGE: [&str; 6] = ["data", "files", "plugin", "preparing", "view", "watching"];
 
+fn not_opened(error: RuntimeFailure) -> Failure {
+    match error {
+        RuntimeFailure::NoApps => Failure::from(laravel::abort(404)),
+        other => runtime_failure(other),
+    }
+}
+
 struct Incoming {
     parts: Parts,
     body: Bytes,
@@ -142,12 +149,12 @@ async fn opened(
         return Ok(None);
     }
     match flight.open_page(plugin, caller).await {
-        Err(RuntimeFailure::NoEndpoint)
+        Err(RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint)
             if is_visit && runtime.installations().is_preparing(plugin) =>
         {
             Ok(None)
         }
-        opened => Ok(Some(opened.map_err(runtime_failure)?)),
+        opened => Ok(Some(opened.map_err(not_opened)?)),
     }
 }
 

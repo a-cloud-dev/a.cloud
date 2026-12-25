@@ -167,9 +167,10 @@ pub(super) fn runtime_status(error: RuntimeFailure) -> StatusCode {
         RuntimeFailure::Call(
             Engine::Overloaded(_) | Engine::Unavailable(_) | Engine::Cancelled,
         )
+        | RuntimeFailure::NoApps
         | RuntimeFailure::NotServing
         | RuntimeFailure::Stopped => StatusCode::SERVICE_UNAVAILABLE,
-        RuntimeFailure::NoApps | RuntimeFailure::NoEndpoint => StatusCode::NOT_FOUND,
+        RuntimeFailure::NoEndpoint => StatusCode::NOT_FOUND,
         other => unexpected(&other),
     }
 }
