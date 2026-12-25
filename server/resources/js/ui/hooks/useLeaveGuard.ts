@@ -16,6 +16,11 @@ export function useAskBeforeUnload(isAsked: boolean): void {
   useEffect(() => (isAsked ? beforeUnload(() => true) : undefined), [isAsked])
 }
 
+export function useAskWhile(asks: () => boolean): void {
+  const isAsked = useEffectEvent(asks)
+  useEffect(() => beforeUnload(() => isAsked()), [])
+}
+
 export function useArrivals(arrived: (props: PageProps) => void): void {
   const run = useEffectEvent(arrived)
   useEffect(

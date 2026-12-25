@@ -15,7 +15,7 @@ area = "account"
 title = "Sign in with a username and password"
 status = "done"
 endpoints = ["GET /login", "POST /login", "GET /"]
-tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name"]
+tests = ["server/tests/accounts.rs::members_log_in_with_a_username_and_wrong_passwords_are_refused", "server/tests/accounts.rs::repeated_failed_logins_are_throttled_even_for_the_right_password", "server/tests/hardening/throttling.rs::many_addresses_cannot_guess_the_password_of_one_name", "server/tests/sign_in_return.rs::only_a_page_a_person_goes_to_is_shown_after_the_sign_in", "server/resources/e2e/sign-in-return.spec.ts::the news stream of another tab does not change where the sign-in leads", "server/resources/e2e/sign-in-return.spec.ts::a frame of another tab does not change where the sign-in leads"]
 [feature.ui]
 route = "/login"
 control = "Sign-in form"
@@ -2546,8 +2546,9 @@ tests = [
   "server/resources/e2e/surface-sign-in.spec.ts::a surface opened after the sign-in ended leads to the sign-in and back to the page",
   "server/resources/e2e/surface-sign-in.spec.ts::a page with unsaved words stays, says that the sign-in ended and shows the surface after a new one",
   "server/resources/e2e/surface-sign-in.spec.ts::a surface gets a font, a worker and an engine it asks for later, also after the sign-in ended",
+  "server/resources/e2e/surface-sign-in.spec.ts::a surface whose files are gone offers to reload the page and asks before words are lost",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::whoever writes in a surface keeps the words when a file is asked for after the sign-in ended",
-  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says so instead of loading for ever",
+  "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface whose document is gone says that the app was updated and reloads the page",
   "server/resources/e2e-plugins/surface-signed-out.spec.ts::a surface in a floating window leads to the sign-in too",
   "server/resources/js/remote/host/surfaceAnswer.test.ts::a frame without an answer is told apart by what its document says",
 ]

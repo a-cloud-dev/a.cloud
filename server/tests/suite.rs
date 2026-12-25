@@ -41,6 +41,7 @@ mod second_factor;
 mod sending;
 mod sharing;
 mod shell;
+mod sign_in_return;
 #[path = "sso/main.rs"]
 mod sso;
 mod support;

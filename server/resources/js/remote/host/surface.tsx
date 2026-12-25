@@ -7,6 +7,8 @@ import { liveRooms } from '@/http/liveRooms'
 import { uploadForPlugin } from '@/http/pluginCall'
 import { Button } from '@/ui/Button'
 import { Empty } from '@/ui/Empty'
+import { reloadPage } from '@/ui/hooks/reloadPage'
+import { useAskWhile } from '@/ui/hooks/useLeaveGuard'
 import { openInTab, shownAddress } from '@/ui/hooks/openTab'
 import { notify } from '@/ui/hooks/snackbar'
 import { globalKeys, runGlobalKey } from '@/ui/hooks/hotkeys'
@@ -18,6 +20,7 @@ import { surfaceFonts } from '../surface/fonts.ts'
 import { surfaceRooms } from '../surface/rooms.ts'
 import { openSurface, type SurfaceHandlers, type SurfaceHost } from '../surface/host.ts'
 import { Filled } from './named.ts'
+import { holdsWork } from './renewal.ts'
 import { leadToSignIn } from './signedOut.ts'
 import { awaitAnswer } from './surfaceAnswer.ts'
 import { surfaceReach } from './surfaceReach.ts'
@@ -82,9 +85,9 @@ function handlers({ session, id, fail, started, rooms, reach, writing, answered,
   }
 }
 
-type Ends = { fail: (reason: string) => void; signedOut: () => void }
+type Ends = { fail: (reason: string) => void; signedOut: () => void; gone: () => void }
 
-function LiveSurface({ session, id, props, fail, signedOut }: Props & Ends) {
+function LiveSurface({ session, id, props, fail, signedOut, gone }: Props & Ends) {
   const host = useRef<SurfaceHost | null>(null)
   const shown = useRef<HTMLIFrameElement | null>(null)
   const release = useRef<(() => void)[]>([])
@@ -111,7 +114,7 @@ function LiveSurface({ session, id, props, fail, signedOut }: Props & Ends) {
       const rooms = surfaceRooms(liveRooms, session.plugin.id, `${session.plugin.digest}.${session.plugin.assets ?? ''}`)
       const writing = watchFrameWriting(session, element)
       release.current.push(rooms.leaveAll, writing.stop)
-      const answered = awaitAnswer(() => statusOf(address), { signedOut, fail })
+      const answered = awaitAnswer(() => statusOf(address), { signedOut, gone, fail })
       release.current.push(answered)
       const opened = openSurface(frame, { data, files, fonts, theme: surfaceTheme(), shortcuts: globalKeys() }, handlers({ session, id, fail, started, rooms, reach, writing, answered, painted: () => setReady(true), signedOut: tellSignedOut }))
       host.current = opened
@@ -141,9 +144,15 @@ function LiveSurface({ session, id, props, fail, signedOut }: Props & Ends) {
   )
 }
 
-type Trouble = 'failed' | 'signedOut'
+type Trouble = 'failed' | 'signedOut' | 'older'
 
-function Stopped({ trouble, name, retry }: { trouble: Trouble; name: string; retry?: () => void }) {
+function Older({ session }: { session: Session }) {
+  const t = useT()
+  useAskWhile(() => holdsWork(session))
+  return <Empty role="alert" title={t('plugin.older.title')} body={t('plugin.older.body')} action={<Button variant="filled" onClick={reloadPage}>{t('plugin.older.reload')}</Button>} />
+}
+
+function Stopped({ trouble, name, retry }: { trouble: Exclude<Trouble, 'older'>; name: string; retry?: () => void }) {
   const t = useT()
   const again = retry ? <Button variant={trouble === 'failed' ? 'filled' : 'outlined'} onClick={retry}>{t('plugin.reload')}</Button> : undefined
   if (trouble === 'failed') return <Empty role="alert" title={t('plugin.failed.title')} body={t('plugin.failed.body', { name })} action={again} />
@@ -156,6 +165,7 @@ export function RemoteSurface({ session, id, props }: Props) {
   const [trouble, setTrouble] = useState<Trouble | null>(null)
   const declared = session.plugin.assets && Object.hasOwn(session.plugin.surfaces ?? {}, props.name)
 
+  if (trouble === 'older') return <Older session={session} />
   if (trouble !== null || !declared) {
     const retry = () => {
       setTrouble(null)
@@ -169,6 +179,7 @@ export function RemoteSurface({ session, id, props }: Props) {
       session={session}
       id={id}
       props={props}
+      gone={() => setTrouble('older')}
       signedOut={() => {
         setTrouble('signedOut')
         leadToSignIn(session)
