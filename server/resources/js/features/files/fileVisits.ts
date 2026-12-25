@@ -1,13 +1,13 @@
 import { router } from '@inertiajs/react'
-import type { Errors, Page } from '@inertiajs/core'
+import type { Errors } from '@inertiajs/core'
 import type { FileEntry } from '@/types/api'
 import { tNow, tNowPlural } from '@/i18n'
 import { notify, notifyError } from '@/ui/hooks/snackbar'
+import { isPastFirstPage } from './loadedPages'
 import { idSet, patchEntries, type EntryUpdate } from './propsPatch'
 
 const AROUND = ['folder', 'crumbs', 'me']
 const RELOAD = [...AROUND, 'entries']
-const FIRST_PAGE = 1
 
 type Verb = 'post' | 'put' | 'delete'
 
@@ -26,19 +26,9 @@ function firstError(errors: Errors): string {
   return typeof first === 'string' ? first : tNow('error.generic')
 }
 
-let isPastFirstPage = false
-
-function notePage(page: Page): void {
-  const shown = page.scrollProps?.entries?.currentPage ?? FIRST_PAGE
-  isPastFirstPage = shown !== FIRST_PAGE
-}
-
-router.on('success', (event) => notePage(event.detail.page))
-router.on('navigate', (event) => notePage(event.detail.page))
-
 function visitStep(step: Step, onSuccess: () => void, onFailure: (problem: string) => void): void {
   const { ids, update } = step
-  const keepsRows = isPastFirstPage && update !== undefined && !step.bringsBack
+  const keepsRows = isPastFirstPage() && update !== undefined && !step.bringsBack
   const fail = (problem: string) => {
     if (!step.quiet) notifyError(problem)
     onFailure(problem)

@@ -12,6 +12,7 @@ import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
 import { watchBack } from '@/ui/hooks/useBackCloses'
+import { watchLoadedPages } from '@/features/files/light'
 
 function Labels({ children }: { children: ReactNode }) {
   const t = useT()
@@ -42,6 +43,7 @@ router.on('before', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
 
+watchLoadedPages()
 router.on('finish', (event) => {
   if (event.detail.visit.method !== 'get') router.flushAll()
 })
