@@ -1,20 +1,22 @@
-# join: status (interim, not done)
+# join: status, 26 December: done
 
-**Joined on `platform2/round-95` (at c6afe55c):** the five branches of 5a67b739, `platform2/web-base` up to edc229c0, `main` up to 344266da (both security fixes), kit 0.95.0 at level 95, licences regenerated. SDK `sdk/round-95`: 347ce69b, 0.95.0 at level 95. No status of web-base names a hash, so I took its tip, because `agents/web.md` says that branch moves only to green states.
+**Hashes:** a.cloud `platform2/round-95` at d7261ff7 (this file follows it), SDK `sdk/round-95` at 1dc0b9d. Both 0.95.0 at level 95, `THIRD-PARTY-LICENCES.txt` regenerated (one doubt left: hayro-font 0.6.0).
+**Joined:** the five branches, `platform2/web-base` up to edc229c0, `main` up to 344266da. Neither had moved at the end. web-base names no hash in a status, so I took its tip: `agents/web.md` says it moves only to green states.
 
-**Ran, all before the last commits, so none of it is the final run:**
-- a.cloud Rust, workspace: 5a67b739 1730 passed, 1 failed, 41 ignored; 62451fb3 1764 passed, 8 failed, 41 ignored. The 8 are mended in c6afe55c (those tests 12 of 12 green), the whole was not run again. fmt, clippy, verify 19/19 green on 62451fb3.
-- Web at 62451fb3: tsc, eslint green, vitest 1559 in 299 files (5a67b739: 1556 in 298).
-- Pages of apps, Chromium and Firefox, 5a67b739: 282 passed, 1 failed, 1 skipped (only Chromium can compose).
-- Main interface, 4e960883: 256 passed, 2 failed.
-- SDK at a483e6a, before the version commit: Rust green except one test, contract comparison 2 green, kit 281 green.
+| Suite | first run (5a67b739) | now |
+| --- | --- | --- |
+| Rust, whole workspace | 1730 passed, 1 failed, 41 ignored | 1772 passed, 0 failed, 41 ignored |
+| fmt, clippy, verify | green, 19 of 19 | green, 19 of 19 |
+| tsc, eslint, vitest | green, 1556 | green, 1562 |
+| Main interface, Chromium and Firefox | 256 passed, 2 failed (4e960883) | 260 passed, 0 failed |
+| Pages of apps, both browsers | 282 passed, 1 failed, 1 skipped | 283 passed, 1 skipped (only Chromium can compose) |
+| SDK Rust, clippy | 1 failed; clippy not run | 256 passed, 1 failed, 24 ignored; clippy green after 1dc0b9d |
+| SDK contract comparison, licences, sizes, kit | 2, 2, 1, 281 green | 2, 2, 1, 281 green |
 
-**Red, with cause:**
-- `listing_a_large_folder_stays_within_its_statements`: the counting proxy of the test took 40 ms per statement. Mended bfa6fc77.
-- 8 of `component_http::statements`: from the merge of `main`; one real extra query, one new kind of statement. Mended c6afe55c.
-- `updates.spec.ts:35`, Firefox: the test saw the old editor. Mended 23f16e11.
-- SDK `a_cluster_keeps_its_rows_and_stops_when_dropped`: PostgreSQL refuses to run as root; 3 times green as another user.
-- `files.spec.ts:209`: **a fault of the product, open.** Opening a file is lost when the answer of a background reload crosses it. 3 times green alone, 2 of 6 red under load. Being mended.
-- `plugin-engine.spec.ts:135`: open. 3 times green alone; 6 of 6 red under load at another place (generation 3 instead of 4), cause not known yet.
-
-**Missing:** the two open reds, then every suite once more on the final content. Not run: Keycloak and container tests (no Docker), measurements, cargo-deny, WebKit, SDK tests that need a server binary, the ignored server tests that need the probe package. Chromium is the preinstalled build 159, not the pinned 161.
+Rust, vitest and the pages of apps ran on 32ebfb9a; after it only four files of the main browser tests changed (d7261ff7), and that suite ran again whole.
+**The one red:** SDK `a_cluster_keeps_its_rows_and_stops_when_dropped`. PostgreSQL refuses to run as root here; 3 times green as another user.
+**Fault of the product, mended:** opening a file, also on a public page, was lost when a reload's answer crossed it (92ef0b24; its tests were red on the old code). 9ae90a4c on `web-next` mends the same place, so expect a conflict there.
+**Faults of tests, mended, each seen red first:** the counting proxy (bfa6fc77), statement counts after `main` (c6afe55c, with one query too many in the product), `updates` (23f16e11), `plugin-engine` (32ebfb9a), dropped folder, theme and old session (d7261ff7).
+**Known, not mended:** letters not yet sent are lost if someone reloads in the instant between an update of an app and the page hearing of it.
+**Did not run:** Keycloak and container tests (no Docker), measurements and benchmarks, `hop_regression`, cargo-deny, WebKit, SDK tests that need a server binary. Ignored server tests with the probe package: 2 run by hand, green. Chromium was the preinstalled build 159, not the pinned 161.
+**Questions:** none.
