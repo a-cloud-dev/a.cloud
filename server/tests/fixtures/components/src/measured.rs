@@ -18,6 +18,7 @@ wit_bindgen::generate!({
 const OWN_STATEMENTS: u32 = 16;
 const ITEMS: u32 = 20;
 const PAGE: u32 = 200;
+const MANY: u32 = 50;
 
 struct Measured;
 
@@ -32,6 +33,7 @@ impl Guest for Measured {
             "find" => find(argument),
             "folder" => walk(argument),
             "given" => given(),
+            "many" => many(),
             _ => return Answer::NotFound,
         };
         match done {
@@ -85,19 +87,23 @@ fn board() -> Result<String, String> {
 fn seed() -> Result<String, String> {
     for id in 1..=ITEMS {
         said(authorization::register("item", &id.to_string()))?;
-        said(search::put(&[search::Entry {
-            id: id.to_string(),
-            about: vec![Subject {
-                kind: "item".to_owned(),
-                id: id.to_string(),
-            }],
-            title: format!("needle {id}"),
-            text: "needle".to_owned(),
-            path: format!("/{id}"),
-            changed_at: 0,
-        }]))?;
+        said(search::put(&[entry(id, id)]))?;
     }
     Ok(ITEMS.to_string())
+}
+
+fn entry(id: u32, of: u32) -> search::Entry {
+    search::Entry {
+        id: id.to_string(),
+        about: vec![Subject {
+            kind: "item".to_owned(),
+            id: of.to_string(),
+        }],
+        title: format!("needle {id}"),
+        text: "needle".to_owned(),
+        path: format!("/{id}"),
+        changed_at: 0,
+    }
 }
 
 fn find(query: &str) -> Result<String, String> {
@@ -128,6 +134,17 @@ fn given() -> Result<String, String> {
             return Ok(grants.to_string());
         }
     }
+}
+
+fn many() -> Result<String, String> {
+    let entries: Vec<search::Entry> = (1..=MANY).map(|number| entry(number, 1)).collect();
+    said(search::put(&entries))?;
+    said(transactions::begin())?;
+    for one in &entries {
+        said(search::put(std::slice::from_ref(one)))?;
+    }
+    said(transactions::commit())?;
+    Ok(MANY.to_string())
 }
 
 export!(Measured);

@@ -36,3 +36,23 @@ async fn a_search_in_one_app_and_over_everything_stays_within_its_statements() {
         ("session", 1),
     ]));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn writing_many_entries_stays_within_its_statements() {
+    let counted = Counted::with_the_app().await;
+    counted.seed().await;
+    let path = format!("/apps/{PLUGIN}/many");
+
+    let written = counted.call(&path, "50").await;
+
+    written.within(&bounds(&[
+        ("grants", 53),
+        ("other", 61),
+        ("own", 1),
+        ("person", 1),
+        ("ping", 118),
+        ("schema", 2),
+        ("session", 1),
+        ("transaction", 2),
+    ]));
+}

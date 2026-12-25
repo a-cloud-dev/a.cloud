@@ -15,6 +15,8 @@ mod drive;
 #[cfg(test)]
 mod drive_pages;
 #[cfg(test)]
+mod effects;
+#[cfg(test)]
 mod everyone;
 #[cfg(test)]
 mod finding;
