@@ -1,6 +1,7 @@
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::files::upload;
 use crate::support;
@@ -10,7 +11,11 @@ use acloud_core::testing::aging;
 use acloud_core::{Cloud, CloudConfig as CoreConfig};
 use acloud_files::blobs::{Backend, BlobStream, BoxFuture, RemoteBlobs};
 use acloud_files::testing::FolderStore;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
 use laravel::testing::prelude::*;
+use serde_json::json;
+use tower::ServiceExt;
 
 const KEY: AppKey<'static> = AppKey {
     value: "base64:test-key-for-the-remote-blob-tests",
@@ -89,14 +94,16 @@ async fn the_words_of_a_file_in_remote_storage_are_found(app: Application) {
     let cloud = app.resolve::<Cloud>().await;
     cloud.search.index_now().await.expect("indexed");
 
-    let found = cloud
-        .files
-        .search(account.user.id, "zebrafinch", 10)
-        .await
-        .expect("search");
+    let found = app
+        .get("/search/full?q=zebrafinch&longer=true")
+        .acting_as(&account)
+        .await;
 
-    let names: Vec<_> = found.iter().map(|entry| entry.name.as_str()).collect();
-    assert_eq!(names, ["notes.txt"]);
+    found.assert_ok();
+    assert_eq!(
+        found.json()["groups"][0]["hits"][0]["title"],
+        json!("notes.txt")
+    );
 }
 
 #[laravel::test(app = app_with_remote_blobs)]
@@ -177,6 +184,10 @@ impl RemoteBlobs for RefusingStore {
     fn delete<'a>(&'a self, _: &'a str) -> BoxFuture<'a, acloud_base::Result<()>> {
         Box::pin(async { Err(Error::Storage { is_write: true }) })
     }
+
+    fn abort_leftovers(&self, _: Duration) -> BoxFuture<'_, acloud_base::Result<u64>> {
+        Box::pin(async { Err(Error::Storage { is_write: true }) })
+    }
 }
 
 #[laravel::test(app = app_with_a_refusing_store)]
@@ -184,12 +195,15 @@ async fn a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync(app:
     let account = support::member(&app, "alice", false).await;
 
     let browser = upload(&app, &account, "notes.txt", b"lost".to_vec(), "").await;
-    let sync = app
-        .put("/remote.php/dav/files/alice/notes.txt")
+    let cloud = app.resolve::<Cloud>().await;
+    let put = Request::put("/remote.php/dav/files/alice/notes.txt")
         .header("authorization", support::basic("alice", support::PASSWORD))
-        .body(b"lost".to_vec())
-        .await;
+        .body(Body::from("lost"));
+    let sync = app::http::server::router(&app, &cloud)
+        .oneshot(put.expect("a request"))
+        .await
+        .expect("an answer");
 
     browser.assert_status(502);
-    sync.assert_status(502);
+    assert_eq!(sync.status(), StatusCode::BAD_GATEWAY);
 }

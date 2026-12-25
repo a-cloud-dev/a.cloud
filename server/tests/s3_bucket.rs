@@ -1,0 +1,302 @@
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use axum::Router;
+use axum::body::{Body, Bytes};
+use axum::extract::Request;
+use axum::http::{Method, StatusCode};
+use axum::response::{IntoResponse, Response};
+use hmac::{Hmac, Mac};
+use sha2::{Digest, Sha256};
+
+pub const NAME: &str = "test";
+pub const REGION: &str = "test-1";
+pub const ACCESS_KEY: &str = "test-access";
+pub const SECRET_KEY: &str = "test-secret";
+const PAGE: usize = 2;
+const MOST_PARTS: u32 = 10_000;
+const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum Flaw {
+    #[default]
+    Nothing,
+    SecondPartFails,
+    SecondPartHangs,
+    CompletionFails,
+}
+
+struct Unfinished {
+    key: String,
+    initiated: String,
+    parts: BTreeMap<u32, Bytes>,
+}
+
+#[derive(Default)]
+struct Held {
+    objects: BTreeMap<String, Vec<u8>>,
+    unfinished: BTreeMap<String, Unfinished>,
+    largest_request: usize,
+    parts: u32,
+}
+
+#[derive(Clone, Default)]
+pub struct Bucket {
+    held: Arc<Mutex<Held>>,
+    smallest_part: usize,
+    flaw: Flaw,
+}
+
+impl Bucket {
+    pub fn new(smallest_part: usize, flaw: Flaw) -> Self {
+        Self {
+            smallest_part,
+            flaw,
+            ..Self::default()
+        }
+    }
+
+    pub async fn serve(&self) -> std::io::Result<String> {
+        let bucket = self.clone();
+        let router = Router::new().fallback(move |request| {
+            let bucket = bucket.clone();
+            async move { bucket.answer(request).await }
+        });
+        serve(router).await
+    }
+
+    pub fn object(&self, key: &str) -> Option<Vec<u8>> {
+        self.held().objects.get(key).cloned()
+    }
+
+    pub fn sizes(&self) -> Vec<usize> {
+        self.held().objects.values().map(Vec::len).collect()
+    }
+
+    pub fn unfinished(&self) -> Vec<String> {
+        self.held().unfinished.keys().cloned().collect()
+    }
+
+    pub fn largest_request(&self) -> usize {
+        self.held().largest_request
+    }
+
+    pub fn parts(&self) -> u32 {
+        self.held().parts
+    }
+
+    pub fn begin(&self, key: &str, initiated: &str) -> String {
+        let mut held = self.held();
+        let id = format!("{:04}+/<&>", held.unfinished.len());
+        let upload = Unfinished {
+            key: key.to_owned(),
+            initiated: initiated.to_owned(),
+            parts: BTreeMap::new(),
+        };
+        held.unfinished.insert(id.clone(), upload);
+        id
+    }
+
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    async fn answer(&self, request: Request) -> Response {
+        let (head, body) = request.into_parts();
+        let body = axum::body::to_bytes(body, usize::MAX)
+            .await
+            .unwrap_or_default();
+        if !is_signed(&head, &body) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+        let query: BTreeMap<String, String> =
+            url::form_urlencoded::parse(head.uri.query().unwrap_or_default().as_bytes())
+                .into_owned()
+                .collect();
+        let path = percent_encoding::percent_decode_str(head.uri.path()).decode_utf8_lossy();
+        let key = path.trim_start_matches(&format!("/{NAME}/")).to_owned();
+        let part = query.get("partNumber").and_then(|text| text.parse().ok());
+        match (head.method, query.get("uploadId"), part) {
+            (Method::GET, None, None) if query.contains_key("uploads") => self.list(&query),
+            (Method::GET, ..) => self.read(&key, head.headers.get("range")),
+            (Method::POST, None, None) => {
+                let id = self.begin(&key, "2999-01-01T00:00:00.000Z");
+                format!("<Result><UploadId>{}</UploadId></Result>", escaped(&id)).into_response()
+            }
+            (Method::POST, Some(id), None) => self.complete(id, &String::from_utf8_lossy(&body)),
+            (Method::PUT, Some(id), Some(number)) => self.take_part(id, number, body).await,
+            (Method::PUT, None, None) => {
+                self.held().objects.insert(key, body.to_vec());
+                StatusCode::OK.into_response()
+            }
+            (Method::DELETE, Some(id), None) => match self.held().unfinished.remove(id) {
+                Some(_) => StatusCode::NO_CONTENT.into_response(),
+                None => StatusCode::NOT_FOUND.into_response(),
+            },
+            (Method::DELETE, None, None) => {
+                self.held().objects.remove(&key);
+                StatusCode::NO_CONTENT.into_response()
+            }
+            _ => StatusCode::BAD_REQUEST.into_response(),
+        }
+    }
+
+    async fn take_part(&self, id: &str, number: u32, body: Bytes) -> Response {
+        if number == 2 && self.flaw == Flaw::SecondPartFails {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        if number == 2 && self.flaw == Flaw::SecondPartHangs {
+            return std::future::pending().await;
+        }
+        let mut held = self.held();
+        held.parts += 1;
+        held.largest_request = held.largest_request.max(body.len());
+        let Some(upload) = held
+            .unfinished
+            .get_mut(id)
+            .filter(|_| (1..=MOST_PARTS).contains(&number))
+        else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        let tag = tag(&body);
+        upload.parts.insert(number, body);
+        ([("etag", tag)], "").into_response()
+    }
+
+    fn complete(&self, id: &str, listed: &str) -> Response {
+        let mut held = self.held();
+        let expected = held.unfinished.get(id).map(|upload| {
+            upload
+                .parts
+                .iter()
+                .map(|(number, body)| {
+                    format!(
+                        "<Part><PartNumber>{number}</PartNumber><ETag>{}</ETag></Part>",
+                        tag(body)
+                    )
+                })
+                .collect::<String>()
+        });
+        let is_too_small = held.unfinished.get(id).is_some_and(|upload| {
+            upload
+                .parts
+                .values()
+                .rev()
+                .skip(1)
+                .any(|body| body.len() < self.smallest_part)
+        });
+        let wanted = expected
+            .map(|parts| format!("<CompleteMultipartUpload>{parts}</CompleteMultipartUpload>"));
+        if self.flaw == Flaw::CompletionFails || is_too_small || wanted.as_deref() != Some(listed) {
+            return "<?xml version=\"1.0\"?><Error><Code>InternalError</Code></Error>"
+                .into_response();
+        }
+        if let Some(upload) = held.unfinished.remove(id) {
+            let parts: Vec<Bytes> = upload.parts.into_values().collect();
+            held.objects.insert(upload.key, parts.concat());
+        }
+        "<Result/>".into_response()
+    }
+
+    fn list(&self, query: &BTreeMap<String, String>) -> Response {
+        let given = |name: &str| query.get(name).map(String::as_str).unwrap_or_default();
+        let after = (given("key-marker"), given("upload-id-marker"));
+        let held = self.held();
+        let mut all: Vec<_> = held
+            .unfinished
+            .iter()
+            .map(|(id, upload)| (upload.key.as_str(), id.as_str(), &upload.initiated))
+            .filter(|(key, id, _)| key.starts_with(given("prefix")) && (*key, *id) > after)
+            .collect();
+        all.sort_unstable();
+        let is_cut = all.len() > PAGE;
+        all.truncate(PAGE);
+        let mut page = format!("<Result><IsTruncated>{is_cut}</IsTruncated>");
+        if let Some((key, id, _)) = all.last().filter(|_| is_cut) {
+            page.push_str(&format!(
+                "<NextKeyMarker>{}</NextKeyMarker><NextUploadIdMarker>{}</NextUploadIdMarker>",
+                escaped(key),
+                escaped(id)
+            ));
+        }
+        for (key, id, initiated) in all {
+            page.push_str(&format!(
+                "<Upload><Key>{}</Key><UploadId>{}</UploadId><Initiated>{initiated}</Initiated></Upload>",
+                escaped(key),
+                escaped(id)
+            ));
+        }
+        (page + "</Result>").into_response()
+    }
+
+    fn read(&self, key: &str, range: Option<&axum::http::HeaderValue>) -> Response {
+        let held = self.held();
+        let Some(object) = held.objects.get(key) else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        let asked = range
+            .and_then(|value| value.to_str().ok()?.strip_prefix("bytes=")?.split_once('-'))
+            .and_then(|(first, last)| Some((first.parse().ok()?, last.parse::<usize>().ok()?)));
+        let Some((first, last)) = asked else {
+            return Body::from(object.clone()).into_response();
+        };
+        match object.get(first..object.len().min(last + 1)) {
+            Some(part) => (StatusCode::PARTIAL_CONTENT, part.to_vec()).into_response(),
+            None => StatusCode::RANGE_NOT_SATISFIABLE.into_response(),
+        }
+    }
+}
+
+pub async fn serve(router: Router) -> std::io::Result<String> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    Ok(format!("http://{address}"))
+}
+
+fn tag(body: &[u8]) -> String {
+    format!("\"{}\"", blake3::hash(body))
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn is_signed(head: &axum::http::request::Parts, body: &[u8]) -> bool {
+    let header = |name: &str| {
+        head.headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+    };
+    let (at, payload) = (header("x-amz-date"), header("x-amz-content-sha256"));
+    if payload == EMPTY && !body.is_empty() {
+        return false;
+    }
+    let canonical = format!(
+        "{}\n{}\n{}\nhost:{}\nx-amz-content-sha256:{payload}\nx-amz-date:{at}\n\nhost;x-amz-content-sha256;x-amz-date\n{payload}",
+        head.method,
+        head.uri.path(),
+        head.uri.query().unwrap_or_default(),
+        header("host"),
+    );
+    let day = at.get(..8).unwrap_or_default();
+    let scope = format!("{day}/{REGION}/s3/aws4_request");
+    let digest = hex::encode(Sha256::digest(canonical));
+    let signed = format!("AWS4-HMAC-SHA256\n{at}\n{scope}\n{digest}");
+    let signature = [day, REGION, "s3", "aws4_request", &signed]
+        .into_iter()
+        .try_fold(format!("AWS4{SECRET_KEY}").into_bytes(), |key, step| {
+            let mut mac = Hmac::<Sha256>::new_from_slice(&key).ok()?;
+            mac.update(step.as_bytes());
+            Some(mac.finalize().into_bytes().to_vec())
+        })
+        .map(hex::encode)
+        .unwrap_or_default();
+    header("authorization")
+        == format!(
+            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/{scope}, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature={signature}"
+        )
+}

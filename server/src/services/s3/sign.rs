@@ -1,4 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
@@ -42,10 +42,10 @@ pub(super) fn hex_lower(bytes: &[u8]) -> String {
     out
 }
 
-pub(super) fn utc_timestamps() -> (String, String) {
+pub(super) fn utc_timestamps(ago: Duration) -> (String, String) {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
+        .map_or(0, |now| now.saturating_sub(ago).as_secs());
     let days = secs / 86_400;
     let rem = secs % 86_400;
     let (year, month, day) = civil_from_days(i64::try_from(days).unwrap_or(0));

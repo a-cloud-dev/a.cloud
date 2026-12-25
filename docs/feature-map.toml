@@ -153,8 +153,11 @@ tests = [
   "server/tests/remote_blobs.rs::a_store_that_refuses_is_a_server_error_in_the_browser_and_for_sync",
   "server/tests/s3_store.rs::an_upload_that_takes_longer_than_the_idle_time_stays_alive",
   "server/tests/s3_store.rs::a_store_that_falls_silent_ends_a_download",
-  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts",
-  "server/tests/s3_store.rs::a_failed_part_aborts_the_upload_and_is_not_reported_as_stored",
+  "server/tests/s3_store.rs::a_large_file_is_stored_in_parts_and_read_back",
+  "server/tests/s3_store.rs::the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored",
+  "server/tests/s3_store.rs::the_parts_of_an_upload_the_person_left_are_removed",
+  "server/tests/s3_memory.rs::a_large_file_goes_to_s3_and_back_without_being_held_in_memory",
+  "crates/core/tests/it/stored_again.rs::a_file_uploaded_again_while_the_sweep_removes_it_from_remote_storage_stays",
 ]
 [feature.ui]
 route = "/files"

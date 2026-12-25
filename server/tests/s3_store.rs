@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex};
+use std::io::Write;
 use std::time::Duration;
 
 use acloud_base::Error;
@@ -9,13 +9,14 @@ use axum::body::{Body, Bytes};
 use axum::extract::Request;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use futures_util::StreamExt;
+use futures_util::{StreamExt, TryStreamExt};
+
+use crate::s3_bucket::{self, Bucket, Flaw};
 
 const HASH: &str = "0123456789012345678901234567890123456789012345678901234567890123";
 const IDLE: Duration = Duration::from_secs(2);
 const PATIENCE: Duration = Duration::from_secs(30);
 const PART: usize = 512 * 1024;
-const PART_BYTES: u64 = 5 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
 enum Manner {
@@ -58,168 +59,192 @@ async fn take(manner: Manner, request: Request) -> Response {
     }
 }
 
-async fn serve(manner: Manner) -> S3BlobStore {
+async fn serve(manner: Manner) -> anyhow::Result<S3BlobStore> {
     let router = Router::new().fallback(move |request| take(manner, request));
-    store_at(router, u64::MAX).await
+    store_at(s3_bucket::serve(router).await?, u64::MAX)
 }
 
-async fn store_at(router: Router, part_bytes: u64) -> S3BlobStore {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("a free port");
-    let address = listener.local_addr().expect("an address");
-    tokio::spawn(async move { axum::serve(listener, router).await });
-    let config = S3Config {
-        endpoint: format!("http://{address}"),
-        bucket: "test".to_owned(),
-        region: "test-1".to_owned(),
-        prefix: String::new(),
-        access_key: "test-access".to_owned(),
-        secret_key: "test-secret".to_owned(),
+fn config(endpoint: String) -> S3Config {
+    S3Config {
+        endpoint,
+        bucket: s3_bucket::NAME.to_owned(),
+        region: s3_bucket::REGION.to_owned(),
+        prefix: "cloud one".to_owned(),
+        access_key: s3_bucket::ACCESS_KEY.to_owned(),
+        secret_key: s3_bucket::SECRET_KEY.to_owned(),
         force_path_style: true,
-    };
+    }
+}
+
+fn object_key() -> String {
+    config(String::new()).object_key(HASH)
+}
+
+fn store_at(endpoint: String, part_bytes: u64) -> anyhow::Result<S3BlobStore> {
     let limits = S3Limits {
         connect: IDLE,
         idle: IDLE,
         part_bytes,
     };
-    S3BlobStore::new(config, limits).expect("a store")
+    Ok(S3BlobStore::new(config(endpoint), limits)?)
 }
 
-fn file_of(megabytes: u64) -> tempfile::NamedTempFile {
-    let file = tempfile::NamedTempFile::new().expect("a file");
-    file.as_file()
-        .set_len(megabytes * 1024 * 1024)
-        .expect("a sparse file");
-    file
+fn file_of(megabytes: u64) -> std::io::Result<tempfile::NamedTempFile> {
+    let file = tempfile::NamedTempFile::new()?;
+    file.as_file().set_len(megabytes * 1024 * 1024)?;
+    Ok(file)
+}
+
+fn patterned(length: usize) -> std::io::Result<tempfile::NamedTempFile> {
+    let mut file = tempfile::NamedTempFile::new()?;
+    let bytes: Vec<u8> = (0_u32..).flat_map(u32::to_le_bytes).take(length).collect();
+    file.write_all(&bytes)?;
+    Ok(file)
 }
 
 #[tokio::test]
-async fn an_upload_that_takes_longer_than_the_idle_time_stays_alive() {
-    let store = serve(Manner::Slow).await;
-    let file = file_of(24);
+async fn an_upload_that_takes_longer_than_the_idle_time_stays_alive() -> anyhow::Result<()> {
+    let store = serve(Manner::Slow).await?;
+    let file = file_of(24)?;
 
-    store.put(HASH, file.path()).await.expect("stored");
+    store.put(HASH, file.path()).await?;
 
     assert_eq!(store.sent_bytes(), 24 * 1024 * 1024);
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_download_that_takes_longer_than_the_idle_time_stays_alive() {
-    let store = serve(Manner::Slow).await;
-    let folder = tempfile::tempdir().expect("a folder");
+async fn a_download_that_takes_longer_than_the_idle_time_stays_alive() -> anyhow::Result<()> {
+    let store = serve(Manner::Slow).await?;
+    let folder = tempfile::tempdir()?;
     let target = folder.path().join("fetched");
 
-    store.fetch(HASH, &target).await.expect("fetched");
+    store.fetch(HASH, &target).await?;
 
-    assert_eq!(std::fs::read(target).expect("read"), b"xxxxxxxxxxxx");
+    assert_eq!(std::fs::read(target)?, b"xxxxxxxxxxxx");
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_store_that_falls_silent_ends_an_upload_that_was_not_read_into_memory() {
-    let store = serve(Manner::Silent).await;
-    let file = file_of(256);
+async fn a_store_that_falls_silent_ends_an_upload_that_was_not_read_into_memory()
+-> anyhow::Result<()> {
+    let store = serve(Manner::Silent).await?;
+    let file = file_of(256)?;
 
-    let put = tokio::time::timeout(PATIENCE, store.put(HASH, file.path()))
-        .await
-        .expect("an end");
+    let put = tokio::time::timeout(PATIENCE, store.put(HASH, file.path())).await?;
 
     assert!(matches!(put, Err(Error::Storage { is_write: true })));
     assert!(store.sent_bytes() < 64 * 1024 * 1024);
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_store_that_falls_silent_ends_a_download() {
-    let store = serve(Manner::Silent).await;
-    let folder = tempfile::tempdir().expect("a folder");
+async fn a_store_that_falls_silent_ends_a_download() -> anyhow::Result<()> {
+    let store = serve(Manner::Silent).await?;
+    let folder = tempfile::tempdir()?;
 
-    let fetched = tokio::time::timeout(PATIENCE, store.fetch(HASH, &folder.path().join("f")))
-        .await
-        .expect("an end");
+    let fetched =
+        tokio::time::timeout(PATIENCE, store.fetch(HASH, &folder.path().join("f"))).await?;
 
     assert!(matches!(fetched, Err(Error::Storage { is_write: false })));
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_refusal_is_a_storage_failure_and_not_a_mistake_of_the_person() {
-    let store = serve(Manner::Refusing).await;
-    let file = file_of(1);
+async fn a_refusal_is_a_storage_failure_and_not_a_mistake_of_the_person() -> anyhow::Result<()> {
+    let store = serve(Manner::Refusing).await?;
+    let file = file_of(1)?;
 
     let put = store.put(HASH, file.path()).await;
     let read = store.read(HASH, 0..1).await;
 
     assert!(matches!(put, Err(Error::Storage { is_write: true })));
     assert!(matches!(read, Err(Error::Storage { is_write: false })));
-}
-
-type Seen = Arc<Mutex<Vec<String>>>;
-
-#[derive(Clone, Copy, PartialEq)]
-enum Flaw {
-    Nothing,
-    SecondPart,
-    Completion,
-}
-
-async fn take_parts(flaw: Flaw, seen: Seen, request: Request) -> Response {
-    let method = request.method().clone();
-    let query = request.uri().query().unwrap_or_default().to_owned();
-    let body = axum::body::to_bytes(request.into_body(), usize::MAX)
-        .await
-        .expect("a body");
-    let note = if method == Method::POST && query.starts_with("uploadId=") {
-        format!("{method} {query} {}", String::from_utf8_lossy(&body))
-    } else {
-        format!("{method} {query} {}", body.len())
-    };
-    seen.lock().expect("notes").push(note);
-    match method {
-        Method::POST if query == "uploads=" => {
-            "<Result><UploadId>one+two</UploadId></Result>".into_response()
-        }
-        Method::POST if flaw == Flaw::Completion => {
-            "<Error><Code>InternalError</Code></Error>".into_response()
-        }
-        Method::PUT if flaw == Flaw::SecondPart && query.starts_with("partNumber=2&") => {
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-        Method::PUT => ([("etag", "\"tag\"")], "").into_response(),
-        _ => "<Result/>".into_response(),
-    }
-}
-
-async fn put_in_parts(flaw: Flaw) -> (acloud_base::Result<()>, Vec<String>) {
-    let seen = Seen::default();
-    let notes = Arc::clone(&seen);
-    let router =
-        Router::new().fallback(move |request| take_parts(flaw, Arc::clone(&notes), request));
-    let store = store_at(router, PART_BYTES).await;
-    let file = file_of(12);
-    let put = store.put(HASH, file.path()).await;
-    let seen = seen.lock().expect("notes").clone();
-    (put, seen)
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_large_file_is_stored_in_parts() {
-    let (put, seen) = put_in_parts(Flaw::Nothing).await;
+async fn a_large_file_is_stored_in_parts_and_read_back() -> anyhow::Result<()> {
+    let bucket = Bucket::new(PART, Flaw::Nothing);
+    let store = store_at(bucket.serve().await?, PART as u64)?;
+    let file = patterned(5 * PART / 2)?;
 
-    put.expect("stored");
-    assert_eq!(seen.len(), 5);
-    assert_eq!(seen[1], "PUT partNumber=1&uploadId=one%2Btwo 5242880");
-    assert_eq!(seen[3], "PUT partNumber=3&uploadId=one%2Btwo 2097152");
-    assert!(seen[4].contains("<PartNumber>3</PartNumber><ETag>\"tag\"</ETag>"));
+    store.put(HASH, file.path()).await?;
+
+    let sent = std::fs::read(file.path())?;
+    assert!(bucket.object(&object_key()) == Some(sent.clone()));
+    assert_eq!((bucket.parts(), bucket.largest_request()), (3, PART));
+    assert!(bucket.unfinished().is_empty());
+    let around = PART as u64 - 10..PART as u64 + 10;
+    let read = store.read(HASH, around).await?;
+    let read: Vec<Bytes> = read.try_collect().await?;
+    assert_eq!(read.concat(), sent[PART - 10..PART + 10]);
+    Ok(())
 }
 
 #[tokio::test]
-async fn a_failed_part_aborts_the_upload_and_is_not_reported_as_stored() {
-    for flaw in [Flaw::SecondPart, Flaw::Completion] {
-        let (put, seen) = put_in_parts(flaw).await;
+async fn parts_grow_when_ten_thousand_would_not_hold_the_file() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::Nothing);
+    let store = store_at(bucket.serve().await?, 1)?;
+    let file = patterned(10_001)?;
+
+    store.put(HASH, file.path()).await?;
+
+    assert_eq!((bucket.parts(), bucket.largest_request()), (5_001, 2));
+    assert!(bucket.object(&object_key()) == Some(std::fs::read(file.path())?));
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_parts_of_a_broken_upload_are_removed_and_it_is_not_reported_as_stored()
+-> anyhow::Result<()> {
+    for flaw in [Flaw::SecondPartFails, Flaw::CompletionFails] {
+        let bucket = Bucket::new(PART, flaw);
+        let store = store_at(bucket.serve().await?, PART as u64)?;
+
+        let put = store.put(HASH, patterned(3 * PART)?.path()).await;
 
         assert!(matches!(put, Err(Error::Storage { is_write: true })));
-        assert_eq!(
-            seen.last().map(String::as_str),
-            Some("DELETE uploadId=one%2Btwo 0")
-        );
+        assert!(bucket.parts() > 0);
+        assert!(bucket.unfinished().is_empty());
+        assert!(bucket.object(&object_key()).is_none());
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_parts_of_an_upload_the_person_left_are_removed() -> anyhow::Result<()> {
+    let bucket = Bucket::new(PART, Flaw::SecondPartHangs);
+    let store = store_at(bucket.serve().await?, PART as u64)?;
+    let file = patterned(3 * PART)?;
+
+    let left = tokio::time::timeout(IDLE / 4, store.put(HASH, file.path())).await;
+
+    assert!(left.is_err());
+    assert_eq!(bucket.parts(), 1);
+    let removed = async {
+        while !bucket.unfinished().is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, removed).await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_sweep_aborts_only_our_old_unfinished_uploads() -> anyhow::Result<()> {
+    let bucket = Bucket::new(0, Flaw::Nothing);
+    let store = store_at(bucket.serve().await?, u64::MAX)?;
+    let ours = object_key();
+    for _ in 0..5 {
+        bucket.begin(&ours, "2026-01-01T00:00:00.000Z");
+    }
+    let running = bucket.begin(&ours, "2999-01-01T00:00:00.000Z");
+    let foreign = bucket.begin("photos/cat.png", "2026-01-01T00:00:00.000Z");
+
+    let aborted = store.abort_leftovers(Duration::from_secs(60)).await;
+
+    assert_eq!(aborted?, 5);
+    assert_eq!(bucket.unfinished(), [running, foreign]);
+    Ok(())
 }

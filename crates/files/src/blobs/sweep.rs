@@ -8,6 +8,7 @@ use super::{Blobs, hold};
 
 const GRACE_SECONDS: i64 = 3600;
 const BATCH: i64 = 500;
+const LEFTOVERS_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 const CANDIDATES: &str = include_str!("../../sql/blobs/dead_blob_candidates.sql");
 
@@ -22,6 +23,7 @@ enum Outcome {
 
 impl Blobs {
     pub async fn sweep(&self) -> Result<u64> {
+        self.abort_leftovers().await;
         let mut guard = self.db.connection().await?.detach();
         let is_free: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock_shared($1, $2)")
             .bind(BACKUP_LOCK.0)
@@ -35,6 +37,16 @@ impl Blobs {
         let removed = self.sweep_unguarded().await;
         drop(guard);
         removed
+    }
+
+    async fn abort_leftovers(&self) {
+        let Some(remote) = &self.remote else {
+            return;
+        };
+        match remote.abort_leftovers(LEFTOVERS_AFTER).await {
+            Ok(aborted) => tracing::info!(aborted, "unfinished uploads to the blob store swept"),
+            Err(error) => tracing::warn!(%error, "unfinished uploads were not swept"),
+        }
     }
 
     async fn sweep_unguarded(&self) -> Result<u64> {

@@ -1,3 +1,4 @@
+mod leftovers;
 mod multipart;
 mod sign;
 mod stall;
@@ -48,12 +49,13 @@ pub struct S3Config {
 
 impl S3Config {
     pub fn object_key(&self, hash: &str) -> String {
-        let base = format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]);
-        let trimmed = self.prefix.trim_matches('/');
-        if trimmed.is_empty() {
-            base
-        } else {
-            format!("{trimmed}/{base}")
+        self.prefixed(&format!("blobs/{}/{}/{hash}", &hash[..2], &hash[2..4]))
+    }
+
+    fn prefixed(&self, key: &str) -> String {
+        match self.prefix.trim_matches('/') {
+            "" => key.to_owned(),
+            prefix => format!("{prefix}/{key}"),
         }
     }
 }
@@ -75,7 +77,7 @@ impl Default for S3Limits {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct S3BlobStore {
     config: S3Config,
     client: Client,
@@ -136,7 +138,7 @@ impl S3BlobStore {
         host: &str,
         payload_hash: &str,
     ) -> (String, String) {
-        let (amz_date, date_stamp) = utc_timestamps();
+        let (amz_date, date_stamp) = utc_timestamps(Duration::ZERO);
         let canonical_headers =
             format!("host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
         let signed_headers = "host;x-amz-content-sha256;x-amz-date";
@@ -290,6 +292,10 @@ impl RemoteBlobs for S3BlobStore {
 
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.remove(hash))
+    }
+
+    fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>> {
+        Box::pin(self.sweep_parts(older_than))
     }
 }
 

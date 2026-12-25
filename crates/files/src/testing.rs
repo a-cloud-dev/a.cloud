@@ -1,6 +1,7 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_base::{Error, Result};
 use bytes::Bytes;
@@ -57,5 +58,9 @@ impl RemoteBlobs for FolderStore {
             fs::remove_file(self.folder.join(hash)).await?;
             Ok(())
         })
+    }
+
+    fn abort_leftovers(&self, _: Duration) -> BoxFuture<'_, Result<u64>> {
+        Box::pin(async { Ok(0) })
     }
 }

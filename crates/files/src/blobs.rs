@@ -5,6 +5,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_base::secret::{random_token, unix_now};
 use acloud_base::{Db, Error, Result};
@@ -20,6 +21,7 @@ mod sweep;
 
 const PART_BYTES: usize = 1024 * 1024;
 const HASH_LENGTH: usize = 64;
+const CLAIM_EVERY: Duration = Duration::from_secs(10 * 60);
 const HOLD: &str = "SELECT count(pg_advisory_xact_lock(1, hashtext(blob))::text)
     FROM (SELECT blob FROM unnest($1::text[]) AS held (blob) ORDER BY hashtext(blob)) AS sorted";
 const RELEASE: &str = "INSERT INTO dead_blobs (blob, dead_since)
@@ -64,6 +66,7 @@ pub trait RemoteBlobs: Send + Sync + Debug {
     fn read<'a>(&'a self, hash: &'a str, range: Range<u64>) -> BoxFuture<'a, Result<BlobStream>>;
     fn fetch<'a>(&'a self, hash: &'a str, to: &'a Path) -> BoxFuture<'a, Result<()>>;
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>>;
+    fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>>;
 }
 
 pub async fn hold(c: &mut PgConnection, hashes: &[&str]) -> Result<()> {
@@ -85,6 +88,7 @@ pub struct Blobs {
     db: Db,
     root: PathBuf,
     remote: Option<Arc<dyn RemoteBlobs>>,
+    claim_every: Duration,
 }
 
 struct Staged {
@@ -111,7 +115,15 @@ impl Blobs {
             db,
             root: root.to_owned(),
             remote,
+            claim_every: CLAIM_EVERY,
         })
+    }
+
+    pub fn claiming_every(self, claim_every: Duration) -> Self {
+        Self {
+            claim_every,
+            ..self
+        }
     }
 
     pub fn backend(&self) -> Backend {
@@ -205,7 +217,10 @@ impl Blobs {
         let target = self.path(hash)?;
         if let Some(remote) = &self.remote {
             self.claim(hash).await?;
-            remote.put(hash, &staged.path).await?;
+            tokio::select! {
+                stored = remote.put(hash, &staged.path) => stored?,
+                never = self.stay_claimed(hash) => never,
+            }
             return self.claim(hash).await;
         }
         let mut tx = self.db.begin();
@@ -215,6 +230,15 @@ impl Blobs {
         place(&staged.path, &target).await?;
         staged.is_kept = true;
         tx.commit().await
+    }
+
+    async fn stay_claimed(&self, hash: &str) -> ! {
+        loop {
+            tokio::time::sleep(self.claim_every).await;
+            if let Err(error) = self.claim(hash).await {
+                tracing::warn!(%error, "a long upload could not be claimed again");
+            }
+        }
     }
 
     async fn claim(&self, hash: &str) -> Result<()> {

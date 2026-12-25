@@ -44,3 +44,7 @@ The blob sweep also reads `plugin_component_artifacts`, `plugin_component_assets
 ## Content
 
 `Blobs` stores content by its hash. Without a remote store the files in the data directory are the only copy. With one (`RemoteBlobs`) they are a cache: `read` asks the remote store when the file is missing, `local` fetches it first and gives the path. Whoever stops naming a blob calls `release` in the same `Tx`, whoever starts naming one that already exists calls `hold`. These two are the only writers of `dead_blobs`.
+
+A remote store may take hours for one file. `store` claims the content before it sends it, again every ten minutes and once more at the end, so the sweep never removes what is still arriving. Only a claim waits for the sweep, never the transfer.
+
+The S3 client in the server sends files over 64 MB in parts, larger ones when 10,000 parts would not hold the file, one part after the other. Parts are read from the file in blocks of 64 KB. If a part fails or the person leaves, the parts are removed at once. The hourly sweep removes what a crash left behind, once it is seven days old. For that the key needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload`; without them the sweep only logs a warning.
