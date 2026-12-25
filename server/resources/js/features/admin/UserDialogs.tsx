@@ -1,136 +1,95 @@
-import { Form } from '@inertiajs/react'
 import type { AdminUser, TeamFolderView } from '@/types/api'
-import { DeleteUserDialog } from './DeleteUserDialog'
-import { notify } from '@/ui/dom/snackbar'
-import { tNow, useT } from '@/i18n'
-import { Button } from '@/ui/Button'
-import { Dialog, DialogActions } from '@/ui/Dialog'
-import { Checkbox, TextField } from '@/ui/Fields'
+import { useT } from '@/i18n'
 import { MIN_PASSWORD_LENGTH } from '@/limits'
+import { Checkbox, TextField } from '@/ui/Fields'
+import { FormDialog, type FieldError, type FormFields } from '@/ui/FormDialog'
 import { quotaToBytes, quotaToGb, type UserDialog } from './adminDialogState'
-import { serverError } from '@/i18n/serverErrors'
-
-const OPTIONS = { preserveScroll: true, preserveState: true } as const
-
-function emailOf(value: FormDataEntryValue | undefined): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
-}
+import { DeleteUserDialog } from './DeleteUserDialog'
 
 type Props = { dialog: UserDialog; users: AdminUser[]; teams: TeamFolderView[]; onClose: () => void }
 
+const textOf = (value: FormDataEntryValue | undefined) => String(value ?? '').trim()
+
+const detailsOf = (data: FormFields) => ({
+  displayName: textOf(data.displayName),
+  email: textOf(data.email) || null,
+  isAdmin: data.isAdmin !== undefined,
+  quotaBytes: quotaToBytes(data.quota),
+})
+
+function Password({ label, error, autoFocus }: { label: string; error: FieldError; autoFocus?: boolean }) {
+  const t = useT()
+  return <TextField name="password" type="password" label={label} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={error('password')} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus={autoFocus} required />
+}
+
 export function UserDialogs({ dialog, users, teams, onClose }: Props) {
   const t = useT()
-  const close = (open: boolean) => (open ? undefined : onClose())
   switch (dialog.kind) {
     case 'none':
       return null
     case 'create':
       return (
-        <Dialog open onOpenChange={close} title={t('admin.users.add')} width={520}>
-          <Form
-            action="/admin/users"
-            method="post"
-            className="grid gap-3"
-            options={OPTIONS}
-            transform={(data) => ({
-              username: String(data.username ?? '').trim(),
-              displayName: String(data.displayName ?? '').trim(),
-              email: emailOf(data.email),
-              password: String(data.password ?? ''),
-              isAdmin: data.isAdmin !== undefined,
-              quotaBytes: quotaToBytes(data.quota),
-            })}
-            onSuccess={() => {
-              onClose()
-              notify(tNow('admin.users.created'))
-            }}
-          >
-            {({ errors, processing }) => (
-              <>
-                <TextField name="displayName" label={t('auth.setup.displayName')} error={serverError(t, errors.displayName)} autoFocus required />
-                <TextField name="username" label={t('auth.setup.username')} error={serverError(t, errors.username)} autoComplete="off" required />
-                <TextField name="email" type="email" label={t('admin.users.email')} error={serverError(t, errors.email)} autoComplete="off" />
-                <TextField name="password" type="password" label={t('auth.password')} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
-                <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" error={serverError(t, errors.quotaBytes)} />
-                <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
-                <DialogActions>
-                  <Button onClick={onClose}>{t('common.cancel')}</Button>
-                  <Button type="submit" variant="filled" disabled={processing}>
-                    {t('admin.users.create')}
-                  </Button>
-                </DialogActions>
-              </>
-            )}
-          </Form>
-        </Dialog>
+        <FormDialog
+          title={t('admin.users.add')}
+          submit={t('admin.users.create')}
+          done={t('admin.users.created')}
+          action="/admin/users"
+          method="post"
+          width={520}
+          transform={(data) => ({ ...detailsOf(data), username: textOf(data.username), password: String(data.password ?? '') })}
+          onClose={onClose}
+        >
+          {(error) => (
+            <>
+              <TextField name="displayName" label={t('auth.setup.displayName')} error={error('displayName')} autoFocus required />
+              <TextField name="username" label={t('auth.setup.username')} error={error('username')} autoComplete="off" required />
+              <TextField name="email" type="email" label={t('admin.users.email')} error={error('email')} autoComplete="off" />
+              <Password label={t('auth.password')} error={error} />
+              <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" error={error('quotaBytes')} />
+              <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} />
+            </>
+          )}
+        </FormDialog>
       )
     case 'edit': {
       const { user } = dialog
       return (
-        <Dialog open onOpenChange={close} title={t('admin.users.editTitle', { name: user.displayName })} width={520}>
-          <Form
-            action={`/admin/users/${user.id}`}
-            method="put"
-            className="grid gap-3"
-            options={OPTIONS}
-            transform={(data) => ({
-              displayName: String(data.displayName ?? '').trim(),
-              email: emailOf(data.email),
-              isAdmin: data.isAdmin !== undefined,
-              isDisabled: data.isDisabled !== undefined,
-              quotaBytes: quotaToBytes(data.quota),
-            })}
-            onSuccess={() => {
-              onClose()
-              notify(tNow('admin.users.saved'))
-            }}
-          >
-            {({ errors, processing }) => (
-              <>
-                <TextField name="displayName" label={t('auth.setup.displayName')} defaultValue={user.displayName} error={serverError(t, errors.displayName)} autoFocus required />
-                <TextField name="email" type="email" label={t('admin.users.email')} defaultValue={user.email ?? ''} error={serverError(t, errors.email)} />
-                <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" defaultValue={quotaToGb(user.usage.quota)} error={serverError(t, errors.quotaBytes)} />
-                <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} defaultChecked={user.isAdmin} />
-                <Checkbox name="isDisabled" label={t('admin.users.suspendAccount')} defaultChecked={user.isDisabled} />
-                <DialogActions>
-                  <Button onClick={onClose}>{t('common.cancel')}</Button>
-                  <Button type="submit" variant="filled" disabled={processing}>
-                    {t('common.save')}
-                  </Button>
-                </DialogActions>
-              </>
-            )}
-          </Form>
-        </Dialog>
+        <FormDialog
+          title={t('admin.users.editTitle', { name: user.displayName })}
+          submit={t('common.save')}
+          done={t('admin.users.saved')}
+          action={`/admin/users/${user.id}`}
+          method="put"
+          width={520}
+          transform={(data) => ({ ...detailsOf(data), isDisabled: data.isDisabled !== undefined })}
+          onClose={onClose}
+        >
+          {(error) => (
+            <>
+              <TextField name="displayName" label={t('auth.setup.displayName')} defaultValue={user.displayName} error={error('displayName')} autoFocus required />
+              <TextField name="email" type="email" label={t('admin.users.email')} defaultValue={user.email ?? ''} error={error('email')} />
+              <TextField name="quota" label={t('admin.users.quota')} helper={t('admin.users.quotaHint')} inputMode="decimal" defaultValue={quotaToGb(user.usage.quota)} error={error('quotaBytes')} />
+              <Checkbox name="isAdmin" label={t('admin.users.makeAdmin')} defaultChecked={user.isAdmin} />
+              <Checkbox name="isDisabled" label={t('admin.users.suspendAccount')} defaultChecked={user.isDisabled} />
+            </>
+          )}
+        </FormDialog>
       )
     }
     case 'reset': {
       const { user } = dialog
       return (
-        <Dialog open onOpenChange={close} title={t('admin.users.resetTitle', { name: user.displayName })} description={t('admin.users.resetBody')}>
-          <Form
-            action={`/admin/users/${user.id}/password`}
-            method="put"
-            className="grid gap-3"
-            options={OPTIONS}
-            onSuccess={() => {
-              onClose()
-              notify(tNow('admin.users.passwordReset'))
-            }}
-          >
-            {({ errors, processing }) => (
-              <>
-                <TextField name="password" type="password" label={t('account.security.new')} helper={t('auth.setup.passwordHint', { n: MIN_PASSWORD_LENGTH })} error={serverError(t, errors.password)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} autoFocus required />
-                <DialogActions>
-                  <Button onClick={onClose}>{t('common.cancel')}</Button>
-                  <Button type="submit" variant="filled" disabled={processing}>
-                    {t('admin.users.resetPassword')}
-                  </Button>
-                </DialogActions>
-              </>
-            )}
-          </Form>
-        </Dialog>
+        <FormDialog
+          title={t('admin.users.resetTitle', { name: user.displayName })}
+          description={t('admin.users.resetBody')}
+          submit={t('admin.users.resetPassword')}
+          done={t('admin.users.passwordReset')}
+          action={`/admin/users/${user.id}/password`}
+          method="put"
+          onClose={onClose}
+        >
+          {(error) => <Password label={t('account.security.new')} error={error} autoFocus />}
+        </FormDialog>
       )
     }
     case 'delete':

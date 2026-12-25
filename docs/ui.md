@@ -56,6 +56,7 @@ Props are listed in full. The props listed after "new" were added for the shadcn
 | | `MediaButton` | `label`, `onClick`, `children`. A picture that opens |
 | Dialogs | `Dialog` | `open`, `onOpenChange`, `title`, `description`, `closeLabel`, `width`, `actions`, `secondary`, `children` |
 | | `DialogActions` | |
+| | `FormDialog` | `title`, `description`, `submit`, `done` (the notice after saving), `action`, `method`, `transform`, `width`, `onClose`, `children(error)`. Asks for a few fields and saves them with one Inertia visit; an error of the server stands at its field |
 | | `FullscreenDialog` | `label`, `onClose`, `onKeyDown`, `children` |
 | Popups | `Popover` | `trigger`, `anchor` (an element) or `target` (an element, a rectangle or a point), `open`, `onOpenChange`, `side`, `align`, `size` (`fit`, `match`, `narrow`, `menu`, `panel`, `wide`), `padding` (`none`, `list`, `normal`, `roomy`), `focus` (`move`, `keep`), `restoreFocus`, `role`, `label` |
 | In place | `InlineConfirm` | `title`, `description`, `confirmLabel`, `cancelLabel`, `danger`, `busy`, `onConfirm`, `onCancel` |
