@@ -3326,3 +3326,25 @@ tests = ["server/resources/e2e-plugins/wide.spec.ts::a title of any length is sh
 [feature.ui]
 route = "/apps/{id}"
 control = "Title field and field for several choices"
+
+[[feature]]
+id = "about.licences"
+area = "account"
+title = "Everybody who uses the server, also without an account, sees its version, gets its source code and reads the licences of the software inside"
+status = "done"
+endpoints = ["GET /about", "GET /about/licences"]
+tests = ["server/tests/about.rs::a_guest_learns_the_version_and_where_its_source_is", "server/tests/about.rs::a_guest_reads_the_licences_of_the_software_inside"]
+[feature.ui]
+route = "/about"
+control = "About in the account menu, below the sign-in form and below public links"
+
+[[feature]]
+id = "store.licences"
+area = "store"
+title = "The page of an installed app shows the licences of the software packed with it"
+status = "done"
+endpoints = ["GET /store/apps/{id}"]
+tests = ["server/tests/component_http/store.rs::an_app_shows_the_licences_it_was_packed_with"]
+[feature.ui]
+route = "/store/apps/{id}"
+control = "Open source licences in the facts of the app"

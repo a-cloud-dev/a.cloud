@@ -1,3 +1,4 @@
+mod about;
 mod account_profile;
 mod accounts;
 mod admin_health;

@@ -28,6 +28,13 @@ function Facts({ app }: { app: StoreAppView }) {
         <Property label={t('store.version')}>{app.card.version}</Property>
         {app.publisher === '' ? null : <Property label={t('store.publisher')}>{app.publisher}</Property>}
         {app.languages.length === 0 ? null : <Property label={t('store.languages')}>{languageNames(app.languages, locale)}</Property>}
+        {app.licencesUrl === null ? null : (
+          <Property label={t('store.licences')}>
+            <a href={app.licencesUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+              {t('store.licencesOf')}
+            </a>
+          </Property>
+        )}
       </Properties>
     </div>
   )

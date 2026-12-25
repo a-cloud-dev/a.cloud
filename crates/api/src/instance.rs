@@ -93,7 +93,16 @@ pub struct AppEntry {
     pub href: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export_to = "api.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct AboutView {
+    pub version: String,
+    pub source_url: String,
+}
+
 pub fn export_instance_types(config: &Config) -> Result<(), ExportError> {
+    AboutView::export_all(config)?;
     InstanceInfo::export_all(config)?;
     InstalledApp::export_all(config)?;
     AppEntry::export_all(config)?;

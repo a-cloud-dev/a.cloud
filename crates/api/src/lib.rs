@@ -90,7 +90,7 @@ pub use identity::{
     export_identity_types,
 };
 pub use instance::{
-    AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
+    AboutView, AppEntry, DeleteAccountRequest, InstalledApp, InstanceInfo, InstanceSettingsView,
     NotificationPreferenceRequest, ProfileView, UpdateInstanceSettings, UpdateProfileRequest,
     export_instance_types,
 };

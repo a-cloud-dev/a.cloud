@@ -4,7 +4,7 @@ use laravel::http::middleware::{LimitBody, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
+    about, account_passwords, account_profile, admin_invitations, admin_settings, agent_tokens, ai,
     app_tokens, file_activity, file_archive, file_comments, file_content, file_copies,
     file_relocations, file_restores, file_selections, file_shares, file_stars, file_suggestions,
     file_thumbnails, file_trash, file_versions, files, files_home, folder_children, folders,
@@ -49,6 +49,8 @@ fn guests(route: &mut Router) {
 }
 
 fn public(route: &mut Router) {
+    route.get("/about", about::show);
+    route.get("/about/licences", about::licences);
     route.get("/invite/{token}", admin_invitations::show);
     route.post("/invite/{token}", admin_invitations::accept);
     route.get("/instance/logo", admin_settings::logo_show);
