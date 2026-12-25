@@ -3,7 +3,7 @@ use acloud_plugins::package::TOOLS_SCOPE;
 use acloud_runtime::{Authorizer, Caller, Digest, EntryRequest, PluginId, Val};
 use tokio_util::sync::CancellationToken;
 
-use super::engine::Endpoint;
+use super::engine::{CALL_TIMEOUT, Endpoint};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 
@@ -110,6 +110,7 @@ impl Flight {
             missing: "no tools",
             exported: true,
             value_bytes: None,
+            timeout: CALL_TIMEOUT,
         };
         let args = vec![Val::String(name), Val::String(input)];
         let cancel = CancellationToken::new();

@@ -26,6 +26,8 @@ export type AdminSessionView = { id: number, device: string, ip: string, method:
 
 export type AdminUser = { id: number, username: string, displayName: string, email: string | null, emailConfirmed: boolean, isAdmin: boolean, isDisabled: boolean, usage: Usage, createdAt: number, };
 
+export type AgendaEntry = { app: string, title: string, detail: string, href: string, startsAt: number | null, isOngoing: boolean, };
+
 export type AgentAppChoice = { id: string, name: string, mayWrite: boolean, };
 
 export type AgentAppInput = { id: string, mayWrite: boolean, };

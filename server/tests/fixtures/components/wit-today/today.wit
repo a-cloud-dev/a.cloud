@@ -1,0 +1,6 @@
+package vendor:today@1.0.0;
+
+world app {
+    export acloud:page/handler@1.0.0;
+    export acloud:shell/contributions@1.0.0;
+}

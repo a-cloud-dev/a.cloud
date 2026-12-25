@@ -28,3 +28,5 @@ mod diary;
 mod served;
 #[cfg(feature = "hooked")]
 mod hooked;
+#[cfg(feature = "today")]
+mod today;

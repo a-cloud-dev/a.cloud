@@ -4,6 +4,7 @@
 mod fixtures;
 
 mod admin;
+mod agenda;
 #[cfg(test)]
 mod broken_upload;
 mod chain;

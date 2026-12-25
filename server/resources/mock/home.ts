@@ -8,6 +8,15 @@ function waiting(now: number) {
   ]
 }
 
+export function agendaOf(state: string, now: number) {
+  if (state === 'new' || state === 'free') return []
+  const nine = new Date(now).setHours(9, 0, 0, 0)
+  return [
+    { app: 'contacts', title: 'Lea Hoffmann', detail: 'Geburtstag, wird 40', href: '/apps/contacts/c/1', startsAt: null, isOngoing: false },
+    { app: 'calendar', title: 'Planung Sommerfest', detail: 'Raum 3', href: '/apps/calendar', startsAt: nine / 1000, isOngoing: false },
+  ]
+}
+
 export function homeOf(store: Store, user: User, state: string, now: number) {
   const german: Record<string, string> = { 'Q3 report.pdf': 'Quartalsbericht Q3.pdf', 'Budget 2027.csv': 'Budget 2027.xlsx', 'Meeting notes.txt': 'Besprechungsnotizen.docx', 'Roadmap.pptx': 'Roadmap Kundentag.pptx', 'Cover.svg': 'Titelbild Sommerfest.jpg', 'Forecast.xlsx': 'Prognose 2027.xlsx', 'Handbook.md': 'Mitarbeiterhandbuch.pdf', 'NDA Acme.pdf': 'Vertraulichkeitsvereinbarung.pdf' }
   const recent = visibleTo(store, user)

@@ -24,6 +24,10 @@ pub(crate) enum Fixture {
     DatedDiary,
     Served,
     Hooked,
+    Today,
+    StuckToday,
+    RefusingToday,
+    CrashingToday,
 }
 
 impl Fixture {
@@ -49,6 +53,10 @@ impl Fixture {
             Self::DatedDiary => ("dated-diary", "diary,dated"),
             Self::Served => ("served", "served"),
             Self::Hooked => ("hooked", "hooked"),
+            Self::Today => ("today", "today"),
+            Self::StuckToday => ("stuck-today", "today,stuck"),
+            Self::RefusingToday => ("refusing-today", "today,refusing"),
+            Self::CrashingToday => ("crashing-today", "today,crashing"),
         }
     }
 }

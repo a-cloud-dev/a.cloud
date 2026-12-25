@@ -4,6 +4,7 @@ use acloud_core::Cloud;
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
+mod agenda;
 mod audit;
 mod authority;
 mod engine;
@@ -24,6 +25,7 @@ mod wire;
 mod work;
 
 pub(crate) use acloud_core::plugins::PROVIDER_OFF;
+pub(crate) use agenda::AgendaItem;
 use engine::Engine;
 pub(crate) use failure::RuntimeFailure;
 pub(crate) use flight::Flight;

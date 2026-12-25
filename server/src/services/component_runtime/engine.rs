@@ -18,7 +18,7 @@ pub(super) const HANDLER_INTERFACE: &str = "acloud:http/handler@1.0.0";
 pub(super) const SERVE_INTERFACE: &str = "acloud:serve/handler@1.0.0";
 pub(super) const PAGE_INTERFACE: &str = "acloud:page/handler@1.0.0";
 pub(super) const HANDLER_FUNCTION: &str = "handle";
-const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
+pub(super) const CALL_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(25);
 
 pub(super) struct Endpoint {
     pub(super) interface: &'static str,
@@ -26,6 +26,7 @@ pub(super) struct Endpoint {
     pub(super) missing: &'static str,
     pub(super) exported: bool,
     pub(super) value_bytes: Option<usize>,
+    pub(super) timeout: std::time::Duration,
 }
 
 pub(super) struct Engine {
@@ -100,6 +101,7 @@ impl Engine {
             missing: "no HTTP endpoint",
             exported: lease.serving.http_plugins.contains(plugin),
             value_bytes: None,
+            timeout: CALL_TIMEOUT,
         };
         let args = vec![wire::request_value(request)];
         let results = self
@@ -122,6 +124,7 @@ impl Engine {
             missing: "no page",
             exported: lease.serving.page_plugins.contains(plugin),
             value_bytes: None,
+            timeout: CALL_TIMEOUT,
         };
         let files = visit.files.iter().map(|file| file.id.clone()).collect();
         let args = vec![page_wire::visit_value(visit)];
@@ -160,7 +163,7 @@ impl Engine {
             files,
         };
         let budget = Budget {
-            timeout: CALL_TIMEOUT,
+            timeout: endpoint.timeout,
             fuel: limits().max_fuel,
             value_bytes: endpoint.value_bytes,
         };

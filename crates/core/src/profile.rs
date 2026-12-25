@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use jiff::tz::TimeZoneDatabase;
 use sqlx::PgPool;
 
@@ -12,6 +13,37 @@ fn is_time_zone(name: &str) -> bool {
     TimeZoneDatabase::bundled()
         .get(name)
         .is_ok_and(|zone| zone.iana_name() == Some(name))
+}
+
+const DAY_SECONDS: i64 = 86_400;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Day {
+    pub start: i64,
+    pub end: i64,
+}
+
+impl Day {
+    #[must_use]
+    pub fn of(now: i64, zone: &str) -> Self {
+        let there = || {
+            let zone = TimeZoneDatabase::bundled().get(zone)?;
+            let here = Timestamp::from_second(now)?.to_zoned_datetime(zone);
+            let start = here.start_of_day()?;
+            let end = here.tomorrow()?.start_of_day()?;
+            Ok::<_, jiff::Error>(Self {
+                start: start.timestamp().as_second(),
+                end: end.timestamp().as_second(),
+            })
+        };
+        there().unwrap_or_else(|_| {
+            let start = now - now.rem_euclid(DAY_SECONDS);
+            Self {
+                start,
+                end: start + DAY_SECONDS,
+            }
+        })
+    }
 }
 
 pub const MAX_AVATAR_BYTES: usize = 512 * 1024;
@@ -75,6 +107,12 @@ impl Profiles {
                 .await?
                 .unwrap_or_default(),
         )
+    }
+
+    pub async fn today(&self, user: i64, zone: &str) -> Result<Day> {
+        let kept = self.time_zone(user).await?;
+        let zone = if kept.is_empty() { zone } else { &kept };
+        Ok(Day::of(unix_now(), zone))
     }
 
     pub async fn set_time_zone(&self, user: i64, zone: &str) -> Result<()> {
@@ -174,5 +212,34 @@ impl Profiles {
             .execute(&self.db)
             .await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Day;
+
+    const HOUR: i64 = 3600;
+
+    #[test]
+    fn a_day_begins_and_ends_at_midnight_of_the_place() {
+        let noon = 1_781_697_600;
+        let utc = Day::of(noon, "Etc/UTC");
+        assert_eq!((utc.start, utc.end), (noon - 12 * HOUR, noon + 12 * HOUR));
+        assert_eq!(Day::of(noon, "Nowhere/Land"), utc);
+        assert_eq!(Day::of(noon, ""), utc);
+        let berlin = Day::of(noon, "Europe/Berlin");
+        assert_eq!(berlin.start, utc.start - 2 * HOUR);
+        assert_eq!(Day::of(noon, "Pacific/Auckland").start, noon);
+    }
+
+    #[test]
+    fn a_day_of_a_clock_change_is_shorter_or_longer() {
+        let hours = |now| {
+            let day = Day::of(now, "Europe/Berlin");
+            (day.end - day.start) / HOUR
+        };
+        assert_eq!(hours(1_774_785_600), 23);
+        assert_eq!(hours(1_792_929_600), 25);
     }
 }

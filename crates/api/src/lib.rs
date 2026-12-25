@@ -126,7 +126,9 @@ pub use sharing::{
     CreateShareRequest, NewShareGrantee, PasswordUpdate, PublicPasswordRequest, PublicShare, Role,
     ShareGrantee, ShareTargets, ShareView, UpdateShareRequest,
 };
-pub use start::{AdminNote, HomeView, StartPageRequest, WaitingItem, export_start_types};
+pub use start::{
+    AdminNote, AgendaEntry, HomeView, StartPageRequest, WaitingItem, export_start_types,
+};
 pub use store::{
     AdminAppVersionView, AdminAppView, AdminSecretView, AdminServerNeedView, AdminServerReach,
     AdminServerView, AppVersionRequest, InstallAppRequest, InstallationState, InstallationView,

@@ -10,6 +10,7 @@ use acloud_runtime::{Edge, GenerationId, GenerationSpec, PluginId};
 use bytes::Bytes;
 use tokio_util::task::{TaskTracker, task_tracker::TaskTrackerToken};
 
+use super::agenda::SHELL_INTERFACE;
 use super::engine::{Engine, HANDLER_INTERFACE, PAGE_INTERFACE, SERVE_INTERFACE};
 use super::failure::RuntimeFailure;
 
@@ -44,6 +45,7 @@ pub(super) struct Serving {
     pub(super) page_plugins: HashSet<String>,
     pub(super) works_without: HashMap<String, Vec<String>>,
     pub(super) serve_plugins: HashSet<String>,
+    pub(super) shell_plugins: HashSet<String>,
     pub(super) left_out: HashSet<String>,
     users: TaskTracker,
 }
@@ -244,6 +246,7 @@ impl Engine {
             })
             .collect();
         let serve_plugins = exporting(SERVE_INTERFACE);
+        let shell_plugins = exporting(SHELL_INTERFACE);
         Ok(Serving {
             number,
             id,
@@ -251,6 +254,7 @@ impl Engine {
             http_plugins,
             page_plugins,
             serve_plugins,
+            shell_plugins,
             left_out,
             users: TaskTracker::new(),
         })

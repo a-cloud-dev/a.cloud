@@ -18,7 +18,7 @@
 "GET /login" = { page = "auth/Login", props = "login: LoginOptions", access = "guest" }
 "GET /login/flow/{token}" = { page = "auth/ConnectClient", props = "flow: LoginFlowView", access = "session" }
 "GET /" = { redirect = "/home or /files by the personal choice", access = "session" }
-"GET /home" = { page = "home/Home", props = "home: HomeView", access = "session" }
+"GET /home" = { page = "home/Home", props = "home: HomeView, agenda: AgendaEntry[]", access = "session" }
 "GET /ai/status" = { returns = "AiPublicStatus (whether the built-in AI assistant is enabled and which apps are allowed)", access = "session" }
 "POST /ai/chat" = { input = "AiChatRequest", returns = "AiChatResponse (context-aware tool-calling reply with traces, previews, rich AiBlocks and optional confirmation cards)", access = "session" }
 "POST /ai/chat/stream" = { input = "AiChatRequest", returns = "text/event-stream of AiStreamEvent (deltas, tool traces, rich AiBlocks, pending actions and final response)", access = "session" }

@@ -633,10 +633,10 @@ control = "Agent access form, access list, call list"
 [[feature]]
 id = "home.start"
 area = "account"
-title = "The start page Today: what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
+title = "The start page Today: what the installed apps have for the day, what is waiting, files to continue with, and the backup note for administrators, with a personal choice of start page"
 status = "done"
 endpoints = ["GET /", "GET /home", "PUT /account/start-page"]
-tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact", "crates/core/tests/it/home.rs::a_stuck_part_is_left_out_and_the_others_still_arrive"]
+tests = ["server/tests/home.rs::the_start_page_has_every_part_and_none_for_other_people", "server/tests/home.rs::the_front_door_follows_the_personal_start_page", "crates/core/tests/it/home.rs::a_part_that_fails_leaves_the_others_intact", "crates/core/tests/it/home.rs::a_stuck_part_is_left_out_and_the_others_still_arrive", "server/tests/component_http/agenda.rs::the_start_page_asks_every_app_and_waits_for_none_that_fails", "server/tests/component_http/agenda.rs::an_app_the_person_may_not_open_is_not_asked", "server/tests/component_http/agenda.rs::the_day_is_the_one_of_the_person"]
 [feature.ui]
 route = "/home"
 control = "Today page"
