@@ -1,22 +1,47 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
+use std::sync::Once;
 
 use crate::common::*;
-use acloud_base::Ctx;
+use acloud_base::{Actor, Ctx, Gate, Lens, Result};
 use acloud_core::files::Permissions;
 use acloud_core::testing::history as past;
 use acloud_files::history::{self, activity, comments};
 use acloud_files::versions::{self, Of};
-use sqlx::PgPool;
+use async_trait::async_trait;
+use sqlx::{PgConnection, PgPool};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
-#[derive(Clone, Default)]
-struct Statements(Arc<AtomicUsize>);
+thread_local! {
+    static STATEMENTS: Cell<usize> = const { Cell::new(0) };
+}
 
-impl Statements {
-    fn taken(&self) -> usize {
-        self.0.swap(0, Ordering::Relaxed)
+static COUNTING: Once = Once::new();
+
+struct Statements;
+
+fn count() {
+    COUNTING.call_once(|| {
+        tracing::subscriber::set_global_default(Statements).unwrap();
+        tracing::callsite::rebuild_interest_cache();
+    });
+    STATEMENTS.set(0);
+}
+
+fn taken() -> usize {
+    STATEMENTS.replace(0)
+}
+
+struct Open;
+
+#[async_trait]
+impl Gate for Open {
+    async fn allows(&self, _: &mut PgConnection, _: Actor, _: &str) -> Result<bool> {
+        Ok(true)
+    }
+
+    async fn lenses(&self, _: &mut PgConnection, actors: &[Actor]) -> Result<Vec<Lens>> {
+        Ok(vec![Lens::new(|held| held); actors.len()])
     }
 }
 
@@ -34,7 +59,7 @@ impl Subscriber for Statements {
     fn record_follows_from(&self, _: &Id, _: &Id) {}
 
     fn event(&self, _: &Event<'_>) {
-        self.0.fetch_add(1, Ordering::Relaxed);
+        STATEMENTS.set(STATEMENTS.get() + 1);
     }
 
     fn enter(&self, _: &Id) {}
@@ -54,29 +79,27 @@ async fn the_past_of_a_file_stays_within_its_statements(pool: PgPool) {
     share_with(&w, ann, docs, bob, Permissions::VIEWER).await;
     let kept = past::versions(&w.cloud, bob, node).await.unwrap();
     let db = one_connection(&pool).await;
-    let ctx = Ctx::person(bob, &w.cloud.iam);
+    let ctx = Ctx::person(bob, &Open);
     let mut tx = db.begin();
     let c = tx.conn().await.unwrap();
-    comments(c, &ctx, node).await.unwrap();
 
-    let statements = Statements::default();
-    let _counting = tracing::subscriber::set_default(statements.clone());
+    count();
     versions::list(c, &ctx, Of::Node(node)).await.unwrap();
-    let of_node = statements.taken();
+    let of_node = taken();
     versions::list(c, &ctx, Of::Ids(&[kept[0].id]))
         .await
         .unwrap();
-    let by_ids = statements.taken();
+    let by_ids = taken();
     activity(c, &ctx, node).await.unwrap();
-    let told = statements.taken();
+    let told = taken();
     comments(c, &ctx, node).await.unwrap();
-    let read = statements.taken();
+    let read = taken();
     let said = history::comment(&mut tx, &ctx, node, "x").await.unwrap();
-    let written = statements.taken();
+    let written = taken();
     history::delete_comment(&mut tx, &ctx, node, said.id)
         .await
         .unwrap();
-    let deleted = statements.taken();
+    let deleted = taken();
 
     assert_eq!(
         [of_node, by_ids, told, read, written, deleted],
