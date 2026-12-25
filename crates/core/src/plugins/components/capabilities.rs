@@ -21,7 +21,7 @@ const fn declared(
     }
 }
 
-pub(super) const CAPABILITIES: [Capability; 28] = [
+pub(super) const CAPABILITIES: [Capability; 29] = [
     declared(
         PORT_CAPABILITIES[0],
         (
@@ -267,6 +267,17 @@ pub(super) const CAPABILITIES: [Capability; 28] = [
         (
             "Mit dem Schlüssel „{host}“ unterschreiben",
             "Sie kann Unterschriften erstellen, die andere als deine annehmen",
+        ),
+    ),
+    declared(
+        "own-signing",
+        (
+            "Sign in your name with its own key \"{host}\"",
+            "a.cloud makes and keeps the key, and nobody can read it. Wherever you publish its public half, the app can sign as you",
+        ),
+        (
+            "Mit eigenem Schlüssel „{host}“ in deinem Namen unterschreiben",
+            "a.cloud erzeugt und verwahrt den Schlüssel, niemand kann ihn lesen. Überall, wo du seinen öffentlichen Teil einträgst, kann die App als du unterschreiben",
         ),
     ),
     declared(

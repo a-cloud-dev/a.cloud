@@ -25,6 +25,7 @@ mod servers;
 mod settings;
 mod signing;
 pub mod sql;
+pub(crate) use sql::lock_plugin;
 mod staged;
 mod transaction;
 mod uploads;

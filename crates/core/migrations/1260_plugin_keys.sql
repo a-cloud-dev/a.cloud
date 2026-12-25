@@ -8,6 +8,18 @@ CREATE TABLE plugin_keys (
     PRIMARY KEY (tenant, plugin_id, name)
 );
 
+CREATE TABLE plugin_data_owners (
+    plugin_id text PRIMARY KEY,
+    authority text NOT NULL,
+    name text NOT NULL,
+    removed_at bigint
+);
+
+INSERT INTO plugin_data_owners (plugin_id, authority, name)
+SELECT p.plugin_id, p.authority, coalesce(i.manifest_json ->> 'name', p.plugin_id)
+FROM plugin_component_publishers p
+JOIN plugins i ON i.id = p.plugin_id;
+
 CREATE OR REPLACE FUNCTION acloud_plugin_host.put(of_plugin text, of_tenant text, of_scope text, effects jsonb)
     RETURNS void LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -41,6 +53,13 @@ BEGIN
             WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = effect ->> 'key';
             DELETE FROM public.plugin_keys
             WHERE tenant = of_tenant AND plugin_id = of_plugin AND name = effect ->> 'key';
+            IF FOUND THEN
+                INSERT INTO public.audit_events (at, actor_id, actor_name, action, outcome,
+                    object_type, object_id, object_label, ip, user_agent, details)
+                VALUES (micros / 1000000, NULL, '', 'component.key_delete', 'ok', 'component',
+                    of_plugin, of_plugin, '', '',
+                    jsonb_build_object('name', effect ->> 'key', 'tenant', of_tenant));
+            END IF;
         ELSIF effect ->> 'kind' = 'live' THEN
             PERFORM pg_notify('acloud_plugin_live', jsonb_build_object('tenant', of_tenant,
                 'plugin', of_plugin, 'subject', effect -> 'payload' -> 'subject')::text);

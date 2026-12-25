@@ -1,4 +1,5 @@
-use acloud_core::testing::plugin_store::{kept_key, secret_rows};
+use acloud_core::testing::holds::audit_details;
+use acloud_core::testing::plugin_store::{copy_key, kept_key, secret_rows};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
@@ -123,4 +124,33 @@ async fn more_than_is_signed_at_once_is_refused() {
     let line = step(&env, &["sign", "mail-a", &format!("{most}a")]).await;
 
     assert!(line.starts_with("err:invalid:"), "{line}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_value_copied_to_another_name_does_not_open() {
+    let env = Env::new().await;
+    told(&env, &["public-key", "mail-a"]).await;
+
+    copy_key(&env.cloud.db, "mail-a", "mail-b").await.unwrap();
+    let line = step(&env, &["sign", "mail-b", "a letter"]).await;
+
+    assert_eq!(line, "err:unavailable:");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn making_and_removing_a_key_each_leave_one_line_in_the_audit() {
+    let env = Env::new().await;
+    for _ in 0..2 {
+        told(&env, &["public-key", "mail-a"]).await;
+    }
+
+    for _ in 0..2 {
+        step(&env, &["secret-remove", "mail-a"]).await;
+    }
+
+    for action in ["component.key_create", "component.key_delete"] {
+        let lines = audit_details(&env.cloud.db, action).await.unwrap();
+        assert_eq!(lines.len(), 1, "{action} {lines:?}");
+        assert!(lines[0].contains("mail-a"), "{lines:?}");
+    }
 }

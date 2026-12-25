@@ -97,6 +97,7 @@ export const deAdminEngine = {
   'admin.engine.cap.serve': 'Programmen unter {resource} antworten',
   'admin.engine.cap.serviceIdentity': 'Selbstständig handeln, ohne angemeldeten Nutzer',
   'admin.engine.cap.signing': 'Mit einem Schlüssel unterschreiben',
+  'admin.engine.cap.ownSigning': 'Mit eigenem Schlüssel in eurem Namen unterschreiben',
   'admin.engine.cap.platformWebhooks': 'Von anderen Diensten benachrichtigt werden',
   'admin.engine.cap.platformServers': 'Mit euren eigenen Servern verbinden',
   'admin.engine.cap.platformIdentity': 'Wissen, wer es benutzt',

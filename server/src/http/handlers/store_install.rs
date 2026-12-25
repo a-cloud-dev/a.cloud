@@ -344,6 +344,7 @@ fn refused(error: RuntimeFailure) -> Failure {
         }
         RuntimeFailure::Component(
             foreign @ (ComponentError::ForeignPublisher { .. }
+            | ComponentError::LeftData { .. }
             | ComponentError::AdmissionRefused
             | ComponentError::Claimed { .. }),
         ) => Failure::invalid("plugin", foreign.to_string()),

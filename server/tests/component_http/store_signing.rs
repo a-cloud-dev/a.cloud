@@ -78,3 +78,26 @@ async fn a_key_the_server_makes_is_not_asked_of_the_administrator() {
     assert_eq!(status, 422);
     assert_eq!(app["secrets"], json!([]), "{app}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_typed_key_that_becomes_a_made_one_is_a_new_right() {
+    let world = World::new().await;
+    let shelf = Shelf::open().await;
+    shelf.publish(&[version("1.0.0", SIGNING)]);
+    world.subscribe(&shelf).await;
+    world.take_offer(PLUGIN).await;
+    shelf.publish(&[version("2.0.0", MADE_FROM_TYPED)]);
+    world.sync().await;
+
+    let offer = world.offer(PLUGIN).await;
+
+    assert_eq!(offer["isAskingForMore"], true, "{offer}");
+    let asked = &offer["permissions"][0];
+    assert_eq!(asked["permission"]["capability"], "own-signing", "{offer}");
+    assert_eq!(asked["isNew"], true);
+    let hint = asked["hint"].as_str().unwrap_or_default();
+    assert!(hint.contains("nobody can read it"), "{hint}");
+}
+
+const MADE_FROM_TYPED: &str =
+    "[signing.ticket_key]\nkind = \"rsa-sha256\"\nwhy = { en = \"Signs tickets\" }\n";

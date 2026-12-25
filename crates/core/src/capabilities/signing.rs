@@ -12,7 +12,9 @@ use crate::secret::unix_now;
 
 const DECLARED_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_component_grants g
         WHERE (g.scope, g.plugin_id) = (m.scope, m.plugin_id)
-          AND g.capability = 'signing' AND g.resource = $5),
+          AND g.resource = $5 AND g.capability =
+              CASE WHEN coalesce(m.manifest_json -> 'signing' -> $5 ? 'kind', false)
+                  THEN 'own-signing' ELSE 'signing' END),
         coalesce(m.manifest_json -> 'signing' -> $5 ? 'kind', false)
     FROM plugin_component_live_members m
     WHERE m.scope = $1 AND m.generation = $2 AND m.plugin_id = $3 AND m.digest = $4

@@ -165,7 +165,11 @@ async fn grant_signing(cloud: &Cloud, artifact: &ArtifactRef, name: &str) {
     let signing = ComponentGrant {
         scope: SCOPE,
         plugin: &artifact.plugin,
-        capability: "signing",
+        capability: if name == "ticket_key" {
+            "signing"
+        } else {
+            "own-signing"
+        },
         resource: Some(name),
     };
     cloud

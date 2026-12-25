@@ -97,6 +97,7 @@ export const enAdminEngine = {
   'admin.engine.cap.serve': 'Answer programs at {resource}',
   'admin.engine.cap.serviceIdentity': 'Act on its own, without a signed-in user',
   'admin.engine.cap.signing': 'Sign with a key',
+  'admin.engine.cap.ownSigning': 'Sign in your name with its own key',
   'admin.engine.cap.platformWebhooks': 'Be told by other services',
   'admin.engine.cap.platformServers': 'Connect to your own servers',
   'admin.engine.cap.platformIdentity': 'Know who is using it',

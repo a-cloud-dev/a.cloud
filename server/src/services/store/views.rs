@@ -79,8 +79,8 @@ pub(crate) fn releases(app: &App, language: &str) -> Vec<StoreReleaseView> {
 }
 
 pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
-    let signing = manifest.signing.keys().map(|name| StorePermission {
-        capability: "signing".to_owned(),
+    let signing = manifest.signing.iter().map(|(name, key)| StorePermission {
+        capability: signing_capability(key.kind.is_some()).to_owned(),
         resource: Some(name.clone()),
     });
     let served = manifest.serves.iter().map(|serve| StorePermission {
@@ -99,6 +99,10 @@ pub(crate) fn declared(manifest: &PluginManifest) -> BTreeSet<StorePermission> {
         manifest.lookups.as_ref(),
     ));
     all
+}
+
+pub(crate) const fn signing_capability(is_own: bool) -> &'static str {
+    if is_own { "own-signing" } else { "signing" }
 }
 
 pub(crate) fn explain(
@@ -123,7 +127,9 @@ fn reason<'a>(
     manifest: &'a PluginManifest,
     permission: &StorePermission,
 ) -> Option<&'a BTreeMap<String, String>> {
-    if permission.capability == "signing" {
+    if [signing_capability(false), signing_capability(true)]
+        .contains(&permission.capability.as_str())
+    {
         let name = permission.resource.as_deref().unwrap_or_default();
         return manifest.signing.get(name).map(|section| &section.why);
     }
