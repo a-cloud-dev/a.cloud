@@ -1,14 +1,11 @@
 import { enAccount } from './account'
-import { enRichtext } from './richtext'
-import { enAdmin } from './admin'
-import { enAdminEngine } from './adminEngine'
-import { enAdminPlatform } from './adminPlatform'
 import { enApps } from './apps'
 import { enCore } from './core'
 import { enFiles } from './files'
 import { enIdentity } from './identity'
-import { enStore } from './store'
+import { enRichtext } from './richtext'
 import { enShell } from './shell'
+import { enStore } from './store'
 
 export const en = {
   ...enRichtext,
@@ -18,8 +15,5 @@ export const en = {
   ...enIdentity,
   ...enStore,
   ...enShell,
-  ...enAdmin,
-  ...enAdminEngine,
-  ...enAdminPlatform,
   ...enAccount,
 }

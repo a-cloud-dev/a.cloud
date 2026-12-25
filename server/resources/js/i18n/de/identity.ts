@@ -24,4 +24,9 @@ export const deIdentity = {
   'error.code.confirmation_required': 'Bestätige zuerst, dass du es bist: melde dich neu an oder bestätige unter Konto, Sicherheit mit Passwort, Code oder Passkey.',
   'error.code.confirmation_invalid': 'Die Bestätigung hat nicht geklappt.',
   'device.browserOn': '{browser} auf {system}',
+  'auth.invite.title': 'Willkommen bei a.cloud',
+  'auth.invite.subtitle': 'Lege fest, wie du dich anmeldest. Dieser Link funktioniert einmal.',
+  'auth.invite.email': 'Eingeladene Adresse',
+  'auth.invite.expires': 'Die Einladung gilt bis {date}.',
+  'auth.invite.create': 'Konto anlegen',
 }

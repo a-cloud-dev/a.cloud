@@ -9,7 +9,7 @@ import { RowCheck } from '@/ui/RowCheck'
 import { Menu, type MenuEntry, type MenuItemEntry } from '@/ui/Menu'
 import { useDropTarget } from '@/ui/hooks/dnd'
 import { cn } from '@/ui/cn'
-import { prefetchFolder, type EntryBinding } from './binding'
+import { dropPrefetch, prefetchFolder, type EntryBinding } from './binding'
 import { EllipsisVerticalIcon, StarIcon, UserPlusIcon, UsersIcon } from 'lucide-react'
 
 type Props = { entry: FileEntry; index: number; selected: boolean; active: boolean; binding: EntryBinding }
@@ -51,6 +51,7 @@ export function EntryRow({ entry, index, selected, active, binding }: Props) {
       onDragStart={binding.onDragStart}
       onDragEnd={binding.onDragEnd}
       onPointerEnter={() => prefetchFolder(entry)}
+      onPointerLeave={dropPrefetch}
       {...drop.bind}
       className={cn('group flex h-row cursor-default items-center border-b border-border text-sm', selected ? 'bg-selected' : 'hover:bg-accent', drop.isOver && 'ring-2 ring-inset ring-primary')}
     >

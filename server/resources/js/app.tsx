@@ -1,8 +1,9 @@
 import '../css/app.css'
 import '@/ui/hooks/csp'
-import { createInertiaApp, router } from '@inertiajs/react'
+import { createInertiaApp, router, type ResolvedComponent } from '@inertiajs/react'
 import type { ReactNode } from 'react'
-import { loadLocale, tNow, useT } from '@/i18n'
+import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers'
+import { loadAdministration, loadLocale, tNow, useT } from '@/i18n'
 import { getLocale, tellServer } from '@/i18n/locale'
 import { FieldLabels } from '@/ui/fieldLabels'
 import { NavWords } from '@/ui/navStrip'
@@ -11,6 +12,7 @@ import { ConfirmHost } from '@/confirmHost'
 import { WindowHost } from '@/remote/host/WindowHost'
 import { notifyError } from '@/ui/hooks/snackbar'
 import { failedVisit } from '@/http/failedVisit'
+import { isAddressUnder } from '@/ui/hooks/address'
 import { keepFocus } from '@/ui/hooks/keptFocus'
 import { sayPages } from '@/ui/hooks/pageSaid'
 import { watchBack } from '@/ui/hooks/useBackCloses'
@@ -23,6 +25,14 @@ function Labels({ children }: { children: ReactNode }) {
       <NavWords value={{ unread: (label) => t('shell.nav.unread', { label }), more: t('shell.nav.more') }}>{children}</NavWords>
     </FieldLabels>
   )
+}
+
+const pages = import.meta.glob<{ default: ResolvedComponent }>(['./pages/**/*.tsx', '!./pages/**/*.test.tsx'])
+
+async function resolvePage(name: string) {
+  const administers = name.startsWith('admin/') || isAddressUnder('/admin')
+  const [page] = await Promise.all([resolvePageComponent(`./pages/${name}.tsx`, pages), administers ? loadAdministration() : undefined])
+  return page.default
 }
 
 let current = ''
@@ -60,6 +70,7 @@ sayPages()
 void loadLocale(getLocale()).then(() =>
   createInertiaApp({
     progress: false,
+    resolve: resolvePage,
     withApp: (app, { page }) => {
       documentHasMedia = page.props.needsMedia === true
       return (

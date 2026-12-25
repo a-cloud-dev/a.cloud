@@ -1,7 +1,8 @@
 import type { DragEvent, MouseEvent, ReactNode } from 'react'
-import { router } from '@inertiajs/react'
+import { config, router } from '@inertiajs/react'
 import type { FileEntry } from '@/types/api'
 import { urls } from '@/http/url'
+import { later } from '@/ui/timers'
 import type { MenuEntry } from '@/ui/Menu'
 
 export type EntryBinding = {
@@ -20,6 +21,14 @@ export type EntryBinding = {
   editor: ReactNode
 }
 
+let dropPending = (): void => {}
+
+export function dropPrefetch(): void {
+  dropPending()
+}
+
 export function prefetchFolder(entry: FileEntry): void {
-  if (entry.isDir) router.prefetch(urls.folder(entry.id), { method: 'get' }, { cacheFor: '30s' })
+  dropPending()
+  if (!entry.isDir) return
+  dropPending = later(() => router.prefetch(urls.folder(entry.id), { method: 'get' }, { cacheFor: '30s' }), config.get('prefetch.hoverDelay'))
 }

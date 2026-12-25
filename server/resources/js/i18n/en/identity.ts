@@ -23,4 +23,9 @@ export const enIdentity = {
   'error.code.confirmation_required': 'Confirm it is you first: sign in again, or confirm with your password, a code or a passkey under Account, Security.',
   'error.code.confirmation_invalid': 'The confirmation did not work.',
   'device.browserOn': '{browser} on {system}',
+  'auth.invite.title': 'Welcome to a.cloud',
+  'auth.invite.subtitle': 'Choose how you sign in. This link works once.',
+  'auth.invite.email': 'Invited address',
+  'auth.invite.expires': 'The invitation is valid until {date}.',
+  'auth.invite.create': 'Create account',
 }

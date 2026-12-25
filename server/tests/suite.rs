@@ -19,6 +19,7 @@ mod file_activity;
 mod file_comments;
 mod file_previews;
 mod file_actions;
+mod language_file;
 mod files;
 mod flow;
 #[path = "hardening/main.rs"]
