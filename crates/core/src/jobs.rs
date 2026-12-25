@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use sqlx::PgPool;
+use sqlx::{Connection, PgPool};
 
 use crate::Result;
 
@@ -36,7 +36,8 @@ impl Jobs {
         F: FnOnce() -> Fut,
         Fut: Future<Output = Result<T>>,
     {
-        let mut tx = self.db.begin().await?;
+        let mut own = self.db.acquire().await?.detach();
+        let mut tx = own.begin().await?;
         let is_held = if wait {
             sqlx::query("SELECT pg_advisory_xact_lock($1, $2)")
                 .bind(NAMESPACE)

@@ -115,7 +115,7 @@ pub(crate) async fn begin_locked(
         return Err(Error::Changed);
     }
     for found in &mut held {
-        found.granted = granted(iam, user_id, found).await?;
+        found.granted = granted(&mut tx, iam, user_id, found).await?;
     }
     Ok(Locked {
         tx,
@@ -135,7 +135,7 @@ const FILE_ACTIONS: [(&str, Permissions); 5] = [
     (NODE_SHARE, Permissions::SHARE),
 ];
 
-async fn granted(iam: &Iam, user: i64, found: &Held) -> Result<i32> {
+async fn granted(conn: &mut PgConnection, iam: &Iam, user: i64, found: &Held) -> Result<i32> {
     if found.bits == 0 {
         return Ok(0);
     }
@@ -145,7 +145,9 @@ async fn granted(iam: &Iam, user: i64, found: &Held) -> Result<i32> {
     };
     let held = IamHeld::files(found.bits);
     let actions = FILE_ACTIONS.map(|(action, _)| action);
-    let decisions = iam.decide_held(user, &actions, resource, &held).await?;
+    let decisions = iam
+        .decide_held(conn, user, &actions, resource, &held)
+        .await?;
     Ok(decisions
         .iter()
         .zip(FILE_ACTIONS)

@@ -40,7 +40,7 @@ impl FileLens {
 
 impl Iam {
     pub async fn file_lens(&self, user: i64) -> Result<FileLens> {
-        let snapshot = self.rules_snapshot().await?;
+        let snapshot = self.rules_snapshot(&self.db).await?;
         let relevant: Vec<&Rule> = snapshot
             .iter()
             .filter(|rule| {
@@ -55,7 +55,7 @@ impl Iam {
         if relevant.is_empty() {
             return Ok(FileLens::default());
         }
-        let groups = self.groups_for(user, &relevant).await?;
+        let groups = self.groups_for(&self.db, user, &relevant).await?;
         Ok(FileLens {
             rules: relevant
                 .into_iter()

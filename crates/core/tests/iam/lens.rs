@@ -88,3 +88,24 @@ async fn a_rule_for_a_group_is_read_without_a_second_connection(db: PgPool) {
     assert_eq!(found.expect("a search").len(), 1);
     assert_eq!(suggested.expect("suggestions").len(), 1);
 }
+
+#[sqlx::test]
+async fn a_change_reads_the_rules_of_a_group_over_its_own_connection(db: PgPool) {
+    let w = world(db);
+    let root = crate::kit::site_admin(&w, "root").await;
+    let ann = user(&w, "ann").await;
+    let keepers = crate::kit::group(&w, "keepers", &[ann]).await;
+    let home = root_id(&w, ann).await;
+    let mut fields = crate::deny("Keepers may not delete", &["files.node.delete"]);
+    fields.principal = Some(Principal::Group(keepers));
+    crate::rule(&w.cloud, root, &fields).await;
+    let narrow = world(one_connection(&w.db).await);
+
+    let made = narrow.cloud.files.create_dir(ann, home, "plans").await;
+    let sent = try_file(&narrow, ann, home, "letter.txt", "hello").await;
+    let folder = made.expect("a folder").node.id;
+    let refused = narrow.cloud.files.trash(ann, folder).await;
+
+    assert!(sent.is_ok(), "an upload");
+    assert!(matches!(refused, Err(acloud_core::Error::Forbidden)));
+}
