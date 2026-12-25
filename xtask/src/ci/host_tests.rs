@@ -51,11 +51,11 @@ fn a_linux_host_with_landlock_runs_every_test_and_reports_no_gap() {
 }
 
 #[test]
-fn the_desktop_vm_skips_confinement_and_the_stall_test_and_says_so() {
-    let filters = DOCKER_DESKTOP.test_filters(&sandboxed());
-    assert_eq!(filters.first(), Some(&"--"));
-    assert!(filters.contains(&STALL_TEST));
-    assert!(filters.contains(&CONFINEMENT_TESTS[0]));
+fn the_desktop_vm_skips_only_the_stall_test_and_names_both_gaps() {
+    assert_eq!(
+        DOCKER_DESKTOP.test_filters(&sandboxed()),
+        ["--", "--skip", STALL_TEST]
+    );
     assert!(DOCKER_DESKTOP.test_filters(&STEP).is_empty());
     let names: Vec<String> = DOCKER_DESKTOP
         .gaps(&[Group::App])

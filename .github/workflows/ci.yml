@@ -68,24 +68,23 @@ jobs:
     if: ${{ !cancelled() && needs.plan.outputs.app != 'false' }}
     runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 90
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
-        env:
-          POSTGRES_USER: acloud
-          POSTGRES_DB: acloud
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5499:5432
-        options: >-
-          --health-cmd "pg_isready -U acloud -d acloud"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
         with:
           persist-credentials: false
+      - name: Start the a.cloud database with pgvector
+        run: |
+          docker build --tag acloud-ci-db:local --file deploy/Dockerfile.db deploy
+          docker run --detach --name acloud-ci-db --publish 127.0.0.1:5499:5432 \
+            --env POSTGRES_USER=acloud --env POSTGRES_DB=acloud --env POSTGRES_HOST_AUTH_METHOD=trust \
+            --env PG_MAX_CONNECTIONS=400 --env PG_MEMORY_MB=1024 \
+            acloud-ci-db:local
+          for i in $(seq 1 60); do
+            docker exec acloud-ci-db pg_isready -q -h 127.0.0.1 -U acloud -d acloud && exit 0
+            sleep 1
+          done
+          docker logs acloud-ci-db
+          exit 1
       - name: Install the Rust toolchain
         run: |
           rustup toolchain install 1.99 --profile minimal --component rustfmt --component clippy
