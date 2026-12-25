@@ -101,6 +101,7 @@ test('trash, undo, restore and delete forever', async ({ page }) => {
   await expect(row(page, /notes\.txt/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(row(page, /notes\.txt/)).toBeVisible()
+  await expect(page.getByText('Moved to trash', { exact: true })).toHaveCount(0)
 
   await row(page, /notes\.txt/).click()
   await page.keyboard.press('Delete')

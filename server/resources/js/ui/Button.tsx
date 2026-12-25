@@ -97,7 +97,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   if (href) {
     return (
       <Base asChild data-edge={edge} variant={VARIANTS[variant]} size={size} className={classes}>
-        <Anchor href={href} download={download} target={target}>
+        <Anchor href={href} download={download} target={target} aria-label={rest['aria-label']}>
           {content}
         </Anchor>
       </Base>
