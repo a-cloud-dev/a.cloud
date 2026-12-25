@@ -26,7 +26,8 @@ export function HeaderPart({ session, node, children }: Props) {
   const isOwn = use(OwnHeading)
   const { title, colour } = node.props
   const parts = node.children.map((child, index) => ({ node: typeof child === 'number' ? session.node(child) : undefined, element: children[index] }))
-  const barred = new Set<TreeNode>(barredOf(session, node, useIsPhone()))
+  const { start, end } = barredOf(session, node, { phone: useIsPhone(), fill })
+  const barred = new Set<TreeNode>([...start, ...end])
   const left = parts.filter((part) => part.node === undefined || !barred.has(part.node))
   const elements = left.map((part) => part.element)
   const isSeen = left.some((part) => part.node !== undefined && !UNSEEN.has(part.node.type))

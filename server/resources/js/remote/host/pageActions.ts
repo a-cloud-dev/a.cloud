@@ -15,10 +15,10 @@ type Told = { action: BarAction; values: [string, FileBarValue][]; run: Map<stri
 
 const isBarred = (node: TreeNode): node is Barred => node.type === 'Button' || node.type === 'IconButton' || node.type === 'Menu'
 
-export function barredOf(session: Session, header: Header | undefined, phone: boolean): Barred[] {
+export function barredOf(session: Session, header: Header | undefined, { phone, fill }: { phone: boolean; fill: boolean }): { start: Barred[]; end: Barred[] } {
   const nodes = (header?.children ?? []).flatMap((child) => (typeof child === 'number' ? (session.node(child) ?? []) : []))
   const edge = phone ? -1 : nodes.findIndex((node) => node.type === 'Spacer')
-  return nodes.slice(edge + 1).filter(isBarred)
+  return { start: fill ? nodes.slice(0, Math.max(0, edge)).filter(isBarred) : [], end: nodes.slice(edge + 1).filter(isBarred) }
 }
 
 const value = (disabled: boolean | undefined, pressed?: boolean, count?: number): FileBarValue => ({ ...(disabled && { disabled }), ...(pressed !== undefined && { pressed }), ...(count && { count }) })
@@ -66,17 +66,19 @@ function withMain(actions: readonly BarAction[]): BarAction[] {
   return actions.map((action) => (action === main ? { ...action, main: true } : action))
 }
 
-type Props = { session: Session; header?: Header; title?: string; back?: OpenPage['back'] }
+type Props = { session: Session; header?: Header; fill: boolean; title?: string; back?: OpenPage['back'] }
 
-export function PageActions({ session, header, title, back }: Props) {
+export function PageActions({ session, header, fill, title, back }: Props) {
   useSyncExternalStore(session.subscribe, () => session.state().tree)
   const [state] = useState(() => createFileState())
   const tell = useTold(session)
-  const told = barredOf(session, header, useIsPhone()).map(tell)
+  const barred = barredOf(session, header, { phone: useIsPhone(), fill })
+  const [start, end] = [barred.start.map(tell), barred.end.map(tell)]
+  const told = [...start, ...end]
   const values = Object.fromEntries(told.flatMap((one) => one.values))
   const run = new Map(told.flatMap((one) => [...one.run]))
   useWhenChanged(JSON.stringify(values), () => state.take({ title: title ?? '', values }))
   const isEmpty = told.length === 0 && title === undefined && back === undefined
-  useAppPage(isEmpty ? null : { state, title, colour: title === undefined ? undefined : header?.props.colour, back, end: withMain(told.map((one) => one.action)), press: (id) => run.get(id)?.() })
+  useAppPage(isEmpty ? null : { state, title, colour: title === undefined ? undefined : header?.props.colour, back, start: start.map((one) => one.action), end: withMain(end.map((one) => one.action)), press: (id) => run.get(id)?.() })
   return null
 }

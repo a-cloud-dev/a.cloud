@@ -45,6 +45,7 @@ function Bar({ app, me, phone, menu, search, rest, children }: Props & { rest: R
     <BarRow
       of="page"
       target={page ?? empty}
+      start={page?.start}
       end={page?.end ?? NOTHING}
       content={title ?? ''}
       more={t('shell.nav.more')}

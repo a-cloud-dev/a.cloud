@@ -100,7 +100,7 @@ export function Shell({ canCreate = true, app, apps, nav, contribute, search, bo
             {bar.moved.length > 0 ? (
               <NavSection>
                 {bar.moved.map((item) => (
-                  <NavItem key={item.href} {...item} />
+                  <NavItem key={item.href ?? item.label} {...item} />
                 ))}
               </NavSection>
             ) : null}

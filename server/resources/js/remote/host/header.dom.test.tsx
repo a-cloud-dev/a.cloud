@@ -54,14 +54,28 @@ const month: WireNode[] = [
 ]
 
 test.each([
-  ['a wide screen', false, 'TodayDecember', ['Meet now']],
+  ['a wide screen', false, 'December', ['Today', 'Meet now']],
   ['a phone', true, 'December', ['Meet now', 'More']],
-])('buttons before a Spacer stay with the content on %s', async (_, matches, row, buttons) => {
+])('buttons before a Spacer stand first in the bar of a filled page on %s', async (_, matches, row, buttons) => {
   vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: () => undefined, removeEventListener: () => undefined }))
   await draw(month, {}, { fill: true })
 
   expect(document.querySelector('[data-slot="page-head"]')?.textContent).toBe(row)
   expect(head()).toEqual(buttons)
+})
+
+test('buttons before a Spacer come before the title of a filled page, and stay with the title of any other', async () => {
+  const { sent } = await draw(month, {}, { fill: true })
+  const today = [...(bar()?.querySelectorAll('button') ?? [])][0]
+  const title = bar()?.querySelector('[data-slot="bar-title"]')
+  expect(today && title && today.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await click(today)
+  expect(sent).toEqual([['press', null]])
+  cleanup()
+
+  await draw(month, {}, {})
+  expect(document.querySelector('[data-slot="page-head"] button')?.textContent).toBe('Today')
+  expect(head()).toEqual(['Meet now'])
 })
 
 const heading: WireNode[] = [

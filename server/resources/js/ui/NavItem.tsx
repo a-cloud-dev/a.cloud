@@ -1,8 +1,9 @@
-import { Link, router } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
 import { isValidElement, use, type ComponentProps, type DragEvent, type ReactElement, type ReactNode } from 'react'
 import { Icon, type LucideIcon } from './Icon'
 import { cn } from './shadcn/utils'
 import { listCount } from './NavBadge'
+import { NavTarget, type NavAim } from './NavTarget'
 import { InStrip } from './navStrip'
 import { StripItem, useNavName } from './StripItem'
 
@@ -13,11 +14,9 @@ type DropBind = {
   onDrop: (event: DragEvent) => void
 }
 
-type Props = {
-  href: string
+type Props = NavAim & {
   icon: LucideIcon | ReactElement
   label: string
-  active: boolean
   filledWhenActive?: boolean
   drop?: { isOver: boolean; bind: DropBind }
   prefetch?: boolean
@@ -30,13 +29,15 @@ type Props = {
 export const navItemClass =
   'flex h-dense w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground no-underline outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground'
 
+const PRESSED = 'cursor-pointer text-left font-normal aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground'
+
 const INDENTS = ['', 'pl-5', 'pl-8', 'pl-11']
 
 type ActionProps = Omit<ComponentProps<'button'>, 'className' | 'type'> & { icon: LucideIcon; label: string; active?: boolean }
 
 export function NavAction({ icon, label, active = false, children, ...rest }: ActionProps) {
   return (
-    <button type="button" data-slot="nav-item" aria-pressed={active || undefined} className={cn(navItemClass, 'cursor-pointer text-left font-normal aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground')} {...rest}>
+    <button type="button" data-slot="nav-item" aria-pressed={active || undefined} className={cn(navItemClass, PRESSED)} {...rest}>
       <Icon icon={icon} size={16} />
       <span className="flex-1 truncate">{label}</span>
       {children}
@@ -44,24 +45,26 @@ export function NavAction({ icon, label, active = false, children, ...rest }: Ac
   )
 }
 
-export function NavItem({ href, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, strong = false, trailing, indent = 0 }: Props) {
+export function NavItem({ href, onPress, pressed, icon, label, active, filledWhenActive = false, drop, prefetch = true, count, strong = false, trailing, indent = 0 }: Props) {
   const name = useNavName(label, count, strong)
-  if (use(InStrip)) return <StripItem href={href} icon={icon} label={label} active={active} count={count} strong={strong} />
+  if (use(InStrip)) return <StripItem href={href} onPress={onPress} pressed={pressed} icon={icon} label={label} active={active} count={count} strong={strong} />
   return (
     <div data-slot="nav-item" className="group/nav relative">
-      <Link
+      <NavTarget
         href={href}
-        onPointerEnter={() => (prefetch ? router.prefetch(href, { method: 'get' }, { cacheFor: '30s' }) : undefined)}
-        aria-current={active ? 'page' : undefined}
+        onPress={onPress}
+        active={active}
+        pressed={pressed}
+        onPointerEnter={() => (prefetch && href !== undefined ? router.prefetch(href, { method: 'get' }, { cacheFor: '30s' }) : undefined)}
         aria-label={strong ? name : undefined}
-        className={cn(navItemClass, INDENTS[Math.min(indent, 3)], drop?.isOver && 'ring-2 ring-primary', trailing ? 'pr-8' : undefined)}
+        className={cn(navItemClass, href === undefined && PRESSED, INDENTS[Math.min(indent, 3)], drop?.isOver && 'ring-2 ring-primary', trailing ? 'pr-8' : undefined)}
         {...drop?.bind}
       >
         {isValidElement(icon) ? icon : <Icon icon={icon} filled={active && filledWhenActive} size={16} />}
         <span className={cn('flex-1 truncate', strong && 'font-semibold text-foreground')}>{label}</span>
         {count ? <span className={cn('text-xs tabular-nums', strong ? 'rounded-full bg-primary px-1.5 font-semibold text-primary-foreground' : 'text-subtle')}>{listCount(count)}</span> : null}
         {!count && strong ? <span aria-hidden className="size-2 rounded-full bg-primary" /> : null}
-      </Link>
+      </NavTarget>
       {trailing ? <div className="absolute top-1/2 right-0.5 -translate-y-1/2 md:opacity-0 md:group-hover/nav:opacity-100 md:group-focus-within/nav:opacity-100">{trailing}</div> : null}
     </div>
   )

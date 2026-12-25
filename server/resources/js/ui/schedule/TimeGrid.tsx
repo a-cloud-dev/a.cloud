@@ -17,6 +17,7 @@ import { AllDayRow } from './AllDayRow'
 import { DayColumns } from './DayColumns'
 import { AllDayGhosts, TimedGhosts } from './Ghosts'
 import { useGridInteraction } from './gridInteraction'
+import { openingMinute } from './opening'
 import { clamp, gutterColumns, MINUTES_PER_DAY } from './geometry'
 import type { ScheduleAnchor, ScheduleDraft, ScheduleLane, ScheduleSpan, ScheduleWorkHours } from './types'
 
@@ -86,9 +87,6 @@ export function TimeGrid(props: Props) {
     },
     onEmit: (emit, at) => props.onEmit(emit, anchorFor(emit, at)),
   })
-  const nowHour = (zoneTable(zone).instantToLocal(now) % MS_DAY) / MS_HOUR
-  const initialHour = days.includes(Math.floor(zoneTable(zone).instantToLocal(now) / MS_DAY)) ? Math.max(0, Math.min(7.5, nowHour - 3)) : 7.5
-  useInitialScroll(scrollRef, hourHeight * initialHour, props.scrollKey)
   const sorted = [...items].filter((o) => o.startDay < (days[days.length - 1] ?? 0) + 1).sort(byStart)
   const tabbableId = props.selectedId && itemMap.has(props.selectedId) ? props.selectedId : (sorted[0]?.key ?? null)
   const todayDay = Math.floor(zoneTable(zone).instantToLocal(now) / MS_DAY)
@@ -96,6 +94,7 @@ export function TimeGrid(props: Props) {
   const nowMinute = (zoneTable(zone).instantToLocal(now) - todayDay * MS_DAY) / 60_000
   const firstDay = days[0] ?? 0
   const columns = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }
+  useInitialScroll(scrollRef, (openingMinute(todayIndex < 0 ? null : nowMinute, props.workHours) / 60) * hourHeight, props.scrollKey)
   const secondBase = zoneTable(zone).localToInstant(firstDay * MS_DAY)
 
   return (
