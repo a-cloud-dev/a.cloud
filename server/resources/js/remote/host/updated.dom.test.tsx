@@ -1,10 +1,12 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
-import { Button, Page, TextField, useState } from '@a-cloud/ui'
+import { Button, Page, Text, TextField, useState } from '@a-cloud/ui'
 import { definePlugin, servePlugin } from '@a-cloud/ui/runtime'
-import { guestMessage } from '@a-cloud/ui/protocol'
+import { guestMessage, type WireNode } from '@a-cloud/ui/protocol'
 import * as v from 'valibot'
+import { applyCommit, emptyTree } from '@a-cloud/ui/check'
+import { holdsWork } from './kept.ts'
 import { RemoteView } from './RemoteView.tsx'
 import { sessionFor, type Load, type PluginRef } from './session.ts'
 
@@ -17,6 +19,12 @@ vi.mock('@inertiajs/react', async (original) => ({
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+function Note() {
+  const [text, setText] = useState('')
+  const [kept, setKept] = useState('')
+  return createElement(Page, { title: 'Note' }, createElement(TextField, { label: 'Words', multiline: true, value: text, onChange: setText, onCommit: setKept }), createElement(Text, { children: `Kept: ${kept}` }))
+}
+
 function Sheet() {
   const [text, setText] = useState('')
   const [isKept, setKept] = useState(true)
@@ -27,7 +35,7 @@ function Sheet() {
   return createElement(Page, { title: 'Sheet', unsaved: !isKept }, createElement(TextField, { label: 'Words', value: text, onChange: write }), createElement(Button, { onPress: () => setKept(true), children: 'Keep' }))
 }
 
-const app = { views: { sheet: Sheet } }
+const app = { views: { note: Note, sheet: Sheet } }
 definePlugin(app)
 
 const older: PluginRef = { id: 'sheets', name: 'Sheets', icon: 'note', nav: [], bundle: '/apps/sheets/bundle/x.js', digest: 'older' }
@@ -50,13 +58,13 @@ afterEach(() => {
 })
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)))
-const field = () => document.querySelector('input')
+const field = () => document.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')
 
-async function opened() {
+async function opened(view = 'sheet') {
   sessionFor(older, load)
   const root = createRoot(document.body.appendChild(document.createElement('div')))
   stops.push(() => act(() => root.unmount()))
-  const shown = { view: 'sheet', data: {}, errors: {}, locale: 'en' }
+  const shown = { view, data: {}, errors: {}, locale: 'en' }
   const show = async (plugin: PluginRef) => {
     await act(async () => root.render(createElement(RemoteView, { plugin, shown })))
     await settle()
@@ -69,15 +77,20 @@ async function type(value: string) {
   await act(async () => {
     const input = field()
     if (!input) return
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+    input.focus()
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
   await settle()
 }
 
+const leave = () => act(async () => void field()?.blur())
+const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+
 const keep = async () => {
   await act(async () => [...document.querySelectorAll('button')].find((found) => found.textContent === 'Keep')?.click())
-  await settle()
+  await leave()
+  await wait(400)
 }
 
 test('an update of the app waits until what the page says is unsaved is kept', async () => {
@@ -96,6 +109,56 @@ test('a page with nothing to lose takes the update at once', async () => {
   const { show } = await opened()
 
   await show(newer)
+  await settle()
 
   expect(sessionFor(newer).plugin.digest).toBe('newer')
+})
+
+const edition = () => sessionFor(newer).plugin.digest
+
+async function writing() {
+  const view = await opened('note')
+  await type('half a sentence')
+  await view.show(newer)
+  return view
+}
+
+test('an update waits while somebody writes in a field, and comes when they have left it', async () => {
+  await writing()
+  expect([edition(), field()?.value, document.activeElement === field()]).toEqual(['older', 'half a sentence', true])
+
+  await leave()
+  expect([edition(), document.body.textContent]).toEqual(['older', expect.stringContaining('Kept: half a sentence')])
+
+  await wait(400)
+  expect(edition()).toBe('newer')
+})
+
+test('an update comes after the field is left, also when the server answers right then', async () => {
+  const { show } = await writing()
+
+  await leave()
+  await show({ ...newer })
+  await wait(400)
+
+  expect(edition()).toBe('newer')
+})
+
+test('an update comes when nobody has written for a minute', async () => {
+  await writing()
+
+  const now = performance.now()
+  vi.spyOn(performance, 'now').mockReturnValue(now + 60_001)
+  expect(edition()).toBe('newer')
+  vi.mocked(performance.now).mockRestore()
+})
+
+test('a text that several people share takes the update at once, also while somebody writes', async () => {
+  await writing()
+  const nodes: WireNode[] = [[1, 'Page', { title: 'x' }, [], [2]], [2, 'RichText', { label: 'Text', value: { type: 'doc', content: [{ type: 'paragraph' }] }, session: { kind: 'draft', id: '1' } }, ['change'], []]]
+  const tree = applyCommit(emptyTree, { nodes, roots: [1] }, () => true)
+  const session = sessionFor(older)
+
+  expect(holdsWork(session)).toBe(true)
+  expect(holdsWork({ ...session, state: () => ({ ...session.state(), tree }) })).toBe(false)
 })

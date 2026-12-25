@@ -72,3 +72,24 @@ test('a page takes the update as soon as nothing on it is unsaved any more', asy
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByText('Sent Yes, at eight, And bring the oars')).toBeVisible()
 })
+
+test('whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards', async ({ page }) => {
+  const editions = async () => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size
+  const words = 'Pier 4 is'
+  await page.goto('/apps/showcase/echo')
+  const note = page.getByLabel('Note', { exact: true })
+  await note.click()
+  await page.keyboard.type(words.slice(0, 5), { delay: 40 })
+
+  await update(page)
+  await page.keyboard.type(words.slice(5), { delay: 40 })
+  await page.waitForTimeout(1500)
+  await expect(note).toBeFocused()
+  await page.keyboard.type(' open', { delay: 40 })
+  await expect(note).toHaveValue(`${words} open`)
+  expect(await editions()).toBe(1)
+
+  await note.blur()
+  await expect.poll(editions).toBe(2)
+  await expect(note).toHaveValue(`${words} open`)
+})

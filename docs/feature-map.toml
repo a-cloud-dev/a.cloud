@@ -2433,13 +2433,18 @@ control = "Page unsaved"
 [[feature]]
 id = "plugins.pages.update-waits"
 area = "plugins"
-title = "An update of an app waits while its open page has something unsaved, and comes as soon as that is kept"
+title = "An update of an app waits while its open page has something unsaved or somebody writes in one of its fields, and comes as soon as that is kept and the field is left"
 status = "done"
 endpoints = []
 tests = [
   "server/resources/js/remote/host/updated.dom.test.tsx::an update of the app waits until what the page says is unsaved is kept",
   "server/resources/e2e-plugins/updates.spec.ts::a page takes the update as soon as nothing on it is unsaved any more",
   "server/resources/js/remote/host/updated.dom.test.tsx::a page with nothing to lose takes the update at once",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update waits while somebody writes in a field, and comes when they have left it",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes after the field is left, also when the server answers right then",
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update comes when nobody has written for a minute",
+  "server/resources/js/remote/host/updated.dom.test.tsx::a text that several people share takes the update at once, also while somebody writes",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever writes in a plain field keeps the cursor and every letter, and the update comes afterwards",
   "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
 ]
 [feature.ui]

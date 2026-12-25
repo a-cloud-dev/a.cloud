@@ -153,6 +153,7 @@ describe('words the app has not heard yet', () => {
   test('half a row in the line for a new one outlives an update', async () => {
     const show = await opened()
     const field = await line('Order ro')
+    await act(async () => field?.focus())
 
     await show(newer)
     expect(field?.isConnected && field.value).toBe('Order ro')
@@ -160,6 +161,10 @@ describe('words the app has not heard yet', () => {
     await act(async () => void field?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
     await settle()
     expect(heard.mock.calls).toEqual([['Order ro']])
+    expect([digest(), document.activeElement === field]).toEqual(['older', true])
+
+    await act(async () => field?.blur())
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 400)))
     expect(digest()).toBe('newer')
   })
 })
