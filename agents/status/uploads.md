@@ -1,21 +1,25 @@
 # uploads
 
-Order of 25 December, 21:30, done. b449bd4e merge of main 344266da, 0d55f67f limit, bb88eb65 thumbnails, 34a6ee98 S3 client.
+Orders of 25 December, 22:50 and 23:00, done. 239084be zip, bc59d33d mends from the review.
 
-- **Limit:** `S3_COPY_BYTES`, 10 GB if not set, `0` keeps no copy. The copy used longest ago goes first, down to nine tenths. Files in use or on their way can exceed the limit for that time.
-- **In use, once, two processes:** file locks from the standard library, no new dependency. The operating system drops the locks of a process that dies. Needs a data folder with working `flock`.
-- **Copies lie in `copies/`, no longer in `blobs/`:** `blobs/` may hold the only copy from the time before S3, so it is never tidied. Copies that older versions left in `blobs/` cannot be told apart and stay.
-- **Fewer copies:** the assistant, MCP reading and components read the start of a file from S3 without a copy. A thumbnail that exists no longer fetches the original. An empty file in S3 reads as empty, not as an error.
-- **`hmac`** moves from the test dependencies to the server: it replaces our own HMAC and is in the lock file already.
+- **Zip:** written while it is sent, with `zip` from the lock file and the framework's `Download::try_stream`; no temporary file, no copy, no new dependency. Rights are asked again per file. A failing source breaks the connection without an end. The limit of 2 GB is gone; 5,000 chosen, 100,000 entries in all.
+- **Mend 1:** no redirect is followed; joined parts need `<CompleteMultipartUploadResult`. Beyond the order: a stored file needs an `ETag`, a range needs status 206.
+- **Mend 2:** four fetches at a time per process, taken before a `.part` is made. A file on its way counts with its full size at once. Thumbnails with S3: two places per person, or per address on public links.
+- **Mend 3:** hash compared and synced before the rename; readers in one process share a fetch and its failure, a second process tries once itself; no secret in `Debug` (also `ClusterConfig`); XML up to 1 MB; a data folder without working `flock` is an error line at the start, the server still starts.
+- **Mend 4:** in `docs/core/files.md`.
 
-Red with the setting in place but without the limit, green now: least recently used, in use and room after release, larger than the limit, two readers, two processes (real binary and a second process on one folder), copy removed by the sweep, existing thumbnail. With the lock taken out, in use, many readers and two processes turn red. Never red on the old code: a reader who leaves, own files stay, many readers, start of a file without a copy.
+Red on the old code, green now: zip without temporary folder, broken source, person leaves; redirect on PUT, empty completion, wrong content, 20 files at once, waiting readers, secret, long list. Red only with the new code taken out: file on its way counts, one visitor, copy in use without its lock. Green from the start or never seen red: memory of the zip (the old one lay on the disk), right taken away in the middle, copy released when the reader leaves, zip64, `flock` check, first reader leaves. In the same tests, but after the case that failed first, so not seen red by themselves: redirect on GET, sign-in page with 200, range without 206. The sync before the rename has no test.
 
-Lines: S3 client 670 before, 632 now, with a new test of 27 lines; the calendar and HMAC tests are kept, adapted. `copies.rs` is new with 270; blobs and sweep 276 + 127 before, 293 + 141 now. In total more, not less.
+Zip64: 70,000 entries and the large sizes as tests. Once by hand, not in the suite: 4.6 GB sparse and 70,001 entries, both opened by `unzip` and Python.
 
-Ran in full, PostgreSQL 17, Linux: server 539 on 34a6ee98 (before formatting of one line). On the limit and the new client, before the thumbnail change, which touches only the server: files 5, core 442, dav 195, mcp 13, platform 199, runtime 61, all others: 0 failed. Clippy with all targets and fmt clean. `verify`: 17 passed, only `boundaries` red, as expected. tsc, eslint, vitest 1,514 passed (Node 22, not 24).
+Lines in `src`: 607 added, 233 removed. Zip and handler 201 before, 363 now, 51 of them tests; copies 270 before, 427 now; S3 client 632 before, 651 now; thumbnails 178 before, 194 now.
 
-**Did not run:** ignored tests (30 server, 2 core, 3 platform, 4 runtime), browser suite, cargo-deny, doc tests, helm rendering. Never tried on a real S3 or MinIO, nor on a network file system.
+Ran in full on bc59d33d, PostgreSQL 17, Linux: server 557, core 442, files 6, dav 195, mcp 13, platform 199, runtime 61, xtask 190, all others: 0 failed. Clippy with all targets and fmt clean. `verify`: 17 passed, only `boundaries` red, as expected. cargo-deny 0.22.3 (installed outside the repository as in ci.yml): ok.
 
-For the lead: the merge needed an owner for `sign_in_steps`, added to `crates/core/tables.toml` as `identity`.
+Ignored tests, one after the other, debug build: 6 server, 2 core, 3 platform, 0 failed. The search benchmark enforces no targets at its default size. `hanging_work_of_one_plugin_does_not_hold_up_another` passes, though its reason says it cannot yet; I left the mark. The 4 of runtime (release build) are still running, no result yet.
 
-Question, with what I do if nobody replies: a zip is built whole in `/tmp` before it is sent, and the enterprise compose file gives `/tmp` 256 MB, so larger zips should fail there, with or without S3. I leave it; streaming the zip is a task of its own.
+**Did not run:** 17 tests that need Keycloak; 7 that need a package built with the SDK repository, which I do not have; browser suite, frontend checks (no file of the web changed), doc tests, helm. Never a real S3 or MinIO, nor a disk without `flock`.
+
+Questions, with what I do if nobody replies:
+- A public link offers no zip of a folder today, so there was nothing to change. I add none.
+- The account export (names and dates, no contents) is still built in memory. I leave it.
