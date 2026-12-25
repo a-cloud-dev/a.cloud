@@ -31,7 +31,7 @@ use acloud_runtime::{
 use async_trait::async_trait;
 
 pub use http::{Lookup, Outbound};
-pub use outward::{Outward, Surroundings};
+pub use outward::{Border, Outward, Surroundings};
 pub use rustls::ClientConfig;
 pub use search::entry_page;
 
@@ -77,8 +77,16 @@ pub struct Platform {
 }
 
 impl Platform {
-    pub fn new(capabilities: Capabilities, sql: SqlHost) -> Result<Arc<Self>, PlatformError> {
-        Self::with_outbound(capabilities, sql, Outbound::default())
+    pub fn new(
+        capabilities: Capabilities,
+        sql: SqlHost,
+        border: Border,
+    ) -> Result<Arc<Self>, PlatformError> {
+        let outbound = Outbound {
+            border: Some(border),
+            ..Outbound::default()
+        };
+        Self::with_outbound(capabilities, sql, outbound)
     }
 
     pub fn with_outbound(

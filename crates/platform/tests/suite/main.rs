@@ -3,6 +3,8 @@ mod bench;
 #[cfg(test)]
 mod blobs;
 #[cfg(test)]
+mod border;
+#[cfg(test)]
 mod capture;
 #[cfg(test)]
 mod delegation;

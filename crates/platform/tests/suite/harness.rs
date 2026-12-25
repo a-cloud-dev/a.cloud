@@ -11,7 +11,7 @@ use acloud_core::plugins::{
 use acloud_core::testing::{TestDatabase, create_database};
 use acloud_core::users::NewUser;
 use acloud_core::{Cloud, CloudConfig};
-use acloud_platform::{Outbound, Platform};
+use acloud_platform::{Border, Outbound, Outward, Platform};
 use acloud_runtime::{
     Artifact, AuditSink, Authorizer, Budget, Call, Caller, Denial, Digest, EntryRecord,
     EntryRequest, Error, GenerationId, GenerationSpec, HopRecord, HopRequest, Identity, Limits,
@@ -251,15 +251,27 @@ impl Env {
     }
 
     pub async fn with(sql_limits: SqlLimits, limits: Limits) -> Self {
-        Self::build(sql_limits, limits, Outbound::default()).await
+        Self::build(sql_limits, limits, Outbound::default(), None).await
     }
 
     pub async fn with_outbound(outbound: Outbound) -> Self {
-        Self::build(SqlLimits::default(), Limits::default(), outbound).await
+        Self::build(SqlLimits::default(), Limits::default(), outbound, None).await
     }
 
-    async fn build(sql_limits: SqlLimits, limits: Limits, outbound: Outbound) -> Self {
+    pub async fn behind(outbound: Outbound, outward: Outward) -> Self {
+        let (sql, limits) = (SqlLimits::default(), Limits::default());
+        Self::build(sql, limits, outbound, Some(outward)).await
+    }
+
+    async fn build(
+        sql_limits: SqlLimits,
+        limits: Limits,
+        outbound: Outbound,
+        outward: Option<Outward>,
+    ) -> Self {
         let (cloud, database, dir) = open_cloud().await;
+        let border = outward.map(|outward| Border::new(Arc::new(outward), cloud.access.clone()));
+        let outbound = Outbound { border, ..outbound };
         let url = database.url.clone();
         let ada = user(&cloud, "ada", "Ada Lovelace", true).await;
         let bob = user(&cloud, "bob", "Bob", false).await;

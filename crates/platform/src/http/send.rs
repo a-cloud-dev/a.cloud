@@ -1,5 +1,3 @@
-use std::net::IpAddr;
-
 use acloud_core::capabilities::{ApprovedServer, CapabilityError, Secret};
 use acloud_runtime::Val;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, COOKIE, HeaderMap, HeaderValue, LOCATION};
@@ -18,7 +16,7 @@ type Outcome<T> = Result<T, CapabilityError>;
 
 struct Route {
     client: Client,
-    permits: fn(IpAddr) -> bool,
+    is_inside: bool,
     server: Option<ApprovedServer>,
 }
 
@@ -64,7 +62,7 @@ impl Gateway {
                 .await?;
             return Ok(Route {
                 client,
-                permits: self.outbound.permitted(server.in_network),
+                is_inside: server.in_network,
                 server: Some(server),
             });
         }
@@ -77,7 +75,7 @@ impl Gateway {
             .await?;
         Ok(Route {
             client: self.client.clone(),
-            permits: self.outbound.permits,
+            is_inside: false,
             server: None,
         })
     }
@@ -182,9 +180,12 @@ impl Gateway {
                     .map_err(|error| failed(&target.host, &error))
             })
             .await?;
-        let is_allowed = response
-            .remote_addr()
-            .is_some_and(|address| (route.permits)(address.ip()));
+        let reached: Vec<_> = response.remote_addr().iter().map(|at| at.ip()).collect();
+        let is_allowed = self.outbound.allows(route.is_inside, &reached).await;
+        let is_allowed = is_allowed.map_err(|error| {
+            tracing::warn!(%error, "the networks of this server cannot be read");
+            CapabilityError::Unavailable
+        })?;
         if is_allowed {
             Ok((response, route.server))
         } else {

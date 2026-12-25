@@ -33,6 +33,11 @@ pub fn register(app: &mut Registrar) {
         Ok(acloud_platform::Outward::of_server(public_name))
     });
     app.singleton(async |app| {
+        let outward = app.resolve::<acloud_platform::Outward>().await?;
+        let access = app.resolve::<Cloud>().await?.access.clone();
+        Ok(acloud_platform::Border::new(outward.into(), access))
+    });
+    app.singleton(async |app| {
         let config = app.config().section::<CloudConfig>();
         Ok(Thumbnails::new(config.data_dir.join("thumbnails")))
     });

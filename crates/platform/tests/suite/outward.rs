@@ -53,9 +53,16 @@ fn zone(asked: &str, kind: RecordType) -> Vec<RData> {
         ("half.test." | "cloud.test.", RecordType::A) => vec![a("1.1.1.1")],
         ("beside.test.", RecordType::A) => vec![a("9.9.9.10")],
         ("beside.test.", RecordType::AAAA) => vec![aaaa("2002:909:90a::1")],
+        ("office.test." | "www.office.test.", RecordType::A) => vec![a("9.9.10.1")],
+        ("db.office.test.", RecordType::A) => vec![a("9.9.10.2"), a("10.0.0.7")],
+        ("office.test." | "db.office.test." | "key._domainkey.office.test.", RecordType::TXT) => {
+            let parts: [&[u8]; 1] = [b"v=spf1 mx -all"];
+            vec![RData::TXT(TXT::try_new(parts.into_iter()).expect("a text"))]
+        }
         ("beyond.test.", RecordType::A) => vec![a("9.9.10.1")],
         ("1.10.9.9.in-addr.arpa.", RecordType::PTR) => vec![
             RData::PTR(PTR(name("db.office.test."))),
+            RData::PTR(PTR(name("www.office.test."))),
             RData::PTR(PTR(name("nas.lan."))),
         ],
         _ => Vec::new(),
@@ -257,14 +264,16 @@ async fn networks_an_administrator_named_are_refused_in_every_form() {
 #[tokio::test]
 async fn names_of_the_own_network_are_not_told() {
     let outward = outward().await.within(vec!["office.test".to_owned()]);
-    for own in ["office.test", "db.office.test"] {
-        let text = outward.look_up(LookupKind::Txt, own, &open()).await;
-        assert_eq!(text, Err(Failure::Denied), "{own}");
+    let text = async |name| outward.look_up(LookupKind::Txt, name, &open()).await;
+
+    assert_eq!(text("db.office.test").await, Err(Failure::Denied));
+    assert_eq!(text("nas.lan").await, Err(Failure::Invalid));
+    for told in ["office.test", "key._domainkey.office.test", "mail.test"] {
+        assert!(matches!(text(told).await, Ok(Some(_))), "{told}");
     }
-    let other = outward.look_up(LookupKind::Txt, "mail.test", &open()).await;
-    assert!(matches!(other, Ok(Some(_))));
     let names = outward.look_up(LookupKind::Ptr, "9.9.10.1", &open()).await;
-    assert_eq!(names, Ok(None));
+    let names = names.unwrap().unwrap().records;
+    assert_eq!(names, Records::Names(vec!["www.office.test".to_owned()]));
 }
 
 #[tokio::test]

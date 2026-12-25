@@ -1,3 +1,4 @@
+mod border;
 mod names;
 mod records;
 mod surroundings;
@@ -15,12 +16,14 @@ use hickory_resolver::system_conf::read_system_conf;
 use rustls::ClientConfig;
 use rustls_platform_verifier::BuilderVerifierExt;
 
+pub use border::Border;
 use names::{is_name, is_public_name, is_within, lowered};
 use surroundings::Near;
 pub use surroundings::Surroundings;
 use surroundings::of_this_machine;
 
 const MOST_ADDRESSES: usize = 8;
+const MOST_NAMES: usize = 8;
 const UNANSWERED: &str = "the names of the internet cannot be asked right now";
 
 pub struct Outward {
@@ -64,6 +67,11 @@ fn with_public_roots() -> Result<Arc<ClientConfig>, String> {
 
 fn is_list_entry(address: IpAddr) -> bool {
     address.is_ipv4() && address.is_loopback()
+}
+
+fn is_beside(near: Option<&Near>, zones: &ZoneSnapshot, address: IpAddr) -> bool {
+    let is_near = |near: &Near| near.holds(address) || near.holds(innermost(address));
+    zones.is_refused(address) || near.is_some_and(is_near)
 }
 
 struct Addresses {
@@ -141,17 +149,23 @@ impl Outward {
     ) -> Result<Vec<IpAddr>, Failure> {
         let near = self.near().await?;
         let is_outside = |address: &IpAddr| {
-            let inner = innermost(*address);
-            let is_near = |near: &Arc<Near>| near.holds(*address) || near.holds(inner);
-            (self.permits)(*address)
-                && !zones.is_refused(*address)
-                && !near.as_ref().is_some_and(is_near)
+            (self.permits)(*address) && !is_beside(near.as_deref(), zones, *address)
         };
         Ok(found.into_iter().filter(is_outside).collect())
     }
 
-    fn is_own(&self, name: &str) -> bool {
-        self.own_domains.iter().any(|own| is_within(name, own))
+    async fn refuses(&self, found: &[IpAddr], zones: &ZoneSnapshot) -> Result<bool, Failure> {
+        let near = self.near().await?;
+        let mut found = found.iter();
+        Ok(found.any(|address| is_beside(near.as_deref(), zones, *address)))
+    }
+
+    async fn is_inside(&self, name: &str) -> Result<bool, Failure> {
+        if !self.own_domains.iter().any(|own| is_within(name, own)) {
+            return Ok(false);
+        }
+        let found = self.addresses(name).await?;
+        Ok(found.is_some_and(|found| !found.all.into_iter().all(self.permits)))
     }
 
     pub async fn route(
@@ -192,7 +206,7 @@ impl Outward {
         if !is_name(&name) {
             return Err(Failure::Invalid);
         }
-        if kind == LookupKind::Txt && self.is_own(&name) {
+        if kind == LookupKind::Txt && self.is_inside(&name).await? {
             return Err(Failure::Denied);
         }
         let kind = match kind {
@@ -215,17 +229,20 @@ impl Outward {
         if self.outside(vec![address], zones).await?.is_empty() {
             return Ok(None);
         }
-        let Some(mut found) = self.ask(&names::reversed(address), RecordType::PTR).await? else {
+        let Some(found) = self.ask(&names::reversed(address), RecordType::PTR).await? else {
             return Ok(None);
         };
-        found.retain(|record| match &record.data {
-            RData::PTR(name) => {
-                let name = lowered(&name.to_ascii());
-                is_name(&name) && !self.is_own(&name)
+        let mut told = Vec::new();
+        for record in found.into_iter().take(MOST_NAMES) {
+            let RData::PTR(name) = &record.data else {
+                continue;
+            };
+            let name = lowered(&name.to_ascii());
+            if is_name(&name) && !self.is_inside(&name).await? {
+                told.push(record);
             }
-            _ => false,
-        });
-        Ok(records::finding(&found))
+        }
+        Ok(records::finding(&told))
     }
 
     async fn shown_addresses(

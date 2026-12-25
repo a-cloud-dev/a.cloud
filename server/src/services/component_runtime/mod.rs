@@ -2,7 +2,7 @@ use std::{future::Future, sync::Arc};
 
 use acloud_core::Cloud;
 use acloud_core::health::Check;
-use acloud_platform::Outward;
+use acloud_platform::{Border, Outward};
 use laravel::{Application, foundation::ApplicationBuilder};
 use tokio::sync::{Mutex, RwLock, watch};
 
@@ -70,7 +70,7 @@ impl ComponentRuntime {
         })
     }
 
-    pub(crate) async fn start(&self, cloud: Cloud) -> laravel::Result<()> {
+    pub(crate) async fn start(&self, cloud: Cloud, border: Border) -> laravel::Result<()> {
         {
             let mut state = self.0.lock().await;
             match &*state {
@@ -80,7 +80,7 @@ impl ComponentRuntime {
                 }
                 State::Idle => {}
             }
-            let engine = Engine::start(cloud).await?;
+            let engine = Engine::start(cloud, border).await?;
             *state = State::Running(Arc::new(engine));
         }
         self.preload().await;
@@ -166,6 +166,7 @@ impl ComponentRuntime {
     async fn boot_and_start(&self, app: &Application) -> laravel::Result<()> {
         app.boot().await?;
         let cloud = app.resolve::<Cloud>().await;
-        self.start((*cloud).clone()).await
+        let border = app.resolve::<Border>().await;
+        self.start((*cloud).clone(), (*border).clone()).await
     }
 }
