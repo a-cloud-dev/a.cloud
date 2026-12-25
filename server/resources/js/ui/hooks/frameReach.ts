@@ -1,4 +1,4 @@
-import { isOutside } from '../OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
 import { later } from '../timers'
 
 const TYPED = 'input, textarea, select, [contenteditable="true"]'

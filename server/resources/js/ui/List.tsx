@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
-import { isOutside, OutsideLink } from './OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
+import { OutsideLink } from './OutsideLink'
 import { MoreVerticalIcon } from 'lucide-react'
 import { IconButton } from './Button'
 import { useEvenLeads } from './hooks/useEvenLeads'

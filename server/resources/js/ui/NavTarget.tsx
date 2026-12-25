@@ -1,7 +1,8 @@
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { closeNav } from './hooks/slot'
-import { isOutside, OutsideLink } from './OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
+import { OutsideLink } from './OutsideLink'
 
 export type NavAim = { href?: string; onPress?: () => void; active: boolean; pressed?: boolean }
 

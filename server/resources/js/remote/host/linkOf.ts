@@ -1,5 +1,5 @@
 import { goOutside } from '@/ui/hooks/outside'
-import { isOutside } from '@/ui/OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
 import type { Session } from './session.ts'
 
 export function followLink(session: Session, href: string) {

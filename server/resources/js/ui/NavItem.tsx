@@ -5,7 +5,7 @@ import { cn } from './shadcn/utils'
 import { listCount } from './NavBadge'
 import { NavTarget, type NavAim } from './NavTarget'
 import { InStrip } from './navStrip'
-import { isOutside } from './OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
 import { StripItem, useNavName } from './StripItem'
 
 type DropBind = {

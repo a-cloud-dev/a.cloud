@@ -4,7 +4,7 @@ import { EllipsisIcon } from 'lucide-react'
 import type { LucideIcon } from '@/ui/Icon'
 import { goOutside } from '@/ui/hooks/outside'
 import type { NavAim } from '@/ui/NavTarget'
-import { isOutside } from '@/ui/OutsideLink'
+import { isOutside } from '@a-cloud/ui/outside'
 import { StripItem, StripMore } from '@/ui/StripItem'
 
 export type BottomItem = NavAim & { icon: LucideIcon | ReactElement; label: string; count?: number; strong?: boolean }
