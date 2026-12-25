@@ -11,7 +11,8 @@ const POSTGRES = process.env.DATABASE_URL ?? 'postgres://acloud@127.0.0.1:5499/p
 const READY_WITHIN_MS = 60_000
 const ASK_EVERY_MS = 100
 
-export type RealServer = { url: string; databaseUrl: string; stop: () => Promise<void> }
+type Instance = { url: string; stop: () => Promise<void> }
+export type RealServer = Instance & { databaseUrl: string; beside: () => Promise<Instance> }
 
 export function sql(databaseUrl: string, statement: string): string {
   const result = spawnSync('psql', [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-qAt'], { input: statement, encoding: 'utf8' })
@@ -42,6 +43,10 @@ function prepareDirectory(): string {
   return work
 }
 
+function environment(work: string, databaseUrl: string, port: number): NodeJS.ProcessEnv {
+  return { ...process.env, DATABASE_URL: databaseUrl, DATA_DIR: join(work, 'data'), APP_URL: `http://localhost:${port}`, SERVER_HOST: '127.0.0.1', SERVER_PORT: String(port) }
+}
+
 async function untilReady(url: string, child: ChildProcess, log: string): Promise<void> {
   const deadline = Date.now() + READY_WITHIN_MS
   while (Date.now() < deadline && child.exitCode === null) {
@@ -62,6 +67,24 @@ async function ended(child: ChildProcess): Promise<void> {
   clearTimeout(impatient)
 }
 
+async function startInstance(work: string, databaseUrl: string, port: number, logs: string): Promise<Instance> {
+  const url = `http://localhost:${port}`
+  mkdirSync(logs, { recursive: true })
+  const log = join(logs, `server-${port}.log`)
+  const output = openSync(log, 'w')
+  const child = spawn(BINARY, ['serve'], { cwd: work, env: environment(work, databaseUrl, port), stdio: ['ignore', output, output] })
+  const abandon = () => child.kill('SIGKILL')
+  process.once('exit', abandon)
+  await untilReady(url, child, log)
+  return {
+    url,
+    stop: async () => {
+      await ended(child)
+      process.off('exit', abandon)
+    },
+  }
+}
+
 export async function startServer(logs: string): Promise<RealServer> {
   if (!existsSync(BINARY)) throw new Error(`no server program at ${BINARY}: cargo build -p acloud -p acloud-render -p acloud-extract`)
   if (!existsSync(join(ROOT, 'public/build/manifest.json'))) throw new Error('no frontend in public/build: pnpm build')
@@ -72,28 +95,20 @@ export async function startServer(logs: string): Promise<RealServer> {
   drop()
   sql(POSTGRES, `CREATE DATABASE ${database}`)
   const work = prepareDirectory()
-  const url = `http://localhost:${port}`
-  const env = { ...process.env, DATABASE_URL: databaseUrl, DATA_DIR: join(work, 'data'), APP_URL: url, SERVER_HOST: '127.0.0.1', SERVER_PORT: String(port) }
   const clear = () => {
     drop()
     rmSync(work, { recursive: true, force: true })
   }
   try {
-    const migrated = spawnSync(BINARY, ['migrate', '--force'], { cwd: work, env, encoding: 'utf8' })
+    const migrated = spawnSync(BINARY, ['migrate', '--force'], { cwd: work, env: environment(work, databaseUrl, port), encoding: 'utf8' })
     if (migrated.status !== 0) throw new Error(`migrate failed: ${migrated.stdout}${migrated.stderr}`)
-    mkdirSync(logs, { recursive: true })
-    const log = join(logs, `server-${port}.log`)
-    const output = openSync(log, 'w')
-    const child = spawn(BINARY, ['serve'], { cwd: work, env, stdio: ['ignore', output, output] })
-    const abandon = () => child.kill('SIGKILL')
-    process.once('exit', abandon)
-    await untilReady(url, child, log)
+    const first = await startInstance(work, databaseUrl, port, logs)
     return {
-      url,
+      url: first.url,
       databaseUrl,
+      beside: async () => startInstance(work, databaseUrl, await freePort(), logs),
       stop: async () => {
-        await ended(child)
-        process.off('exit', abandon)
+        await first.stop()
         clear()
       },
     }

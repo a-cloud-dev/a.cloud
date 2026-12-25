@@ -112,7 +112,14 @@ jobs:
           cache-dependency-path: server/pnpm-lock.yaml
       - run: pnpm --dir server install --frozen-lockfile
       - run: pnpm --dir server exec playwright install --with-deps chromium firefox
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1
+        with:
+          repository: a-cloud-dev/sdk
+          path: target/sdk
+          persist-credentials: false
       - name: cargo xtask ci
+        env:
+          ACLOUD_SDK: ${{ github.workspace }}/target/sdk
         run: cargo xtask ci
 
   pages:

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signIn } from './helpers'
-import { openShelf, shoot as shootAt, type Shelf } from './support/shelf'
+import { install, openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 
 test.use({ actionTimeout: 30_000, world: 'app-settings' })
 
@@ -17,12 +17,6 @@ test.beforeAll(async () => {
 test.afterAll(() => shelf.close())
 
 const shoot = (page: Page, name: string) => shootAt(page, (file) => test.info().outputPath(file), name)
-
-async function install(page: Page, id: string) {
-  await page.goto(`/store/apps/${id}?install=true`)
-  await page.getByRole('dialog').getByRole('button', { name: /^Install/ }).click()
-  await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 120_000 })
-}
 
 const leftOf = (all: Element[]) => all.map((one) => Math.round(one.getBoundingClientRect().left))
 

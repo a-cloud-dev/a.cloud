@@ -51,9 +51,9 @@ pnpm --dir server e2e
 pnpm --dir server exec playwright test files --project=firefox
 ```
 
-`pnpm e2e` builds the frontend and the gallery pages first; the last line uses what is built.
+`pnpm e2e` builds the frontend, the gallery pages and the plugin of `server/tests/fixtures/page-probe` first; the last line uses what is built.
 
-`plugin-page.spec.ts` runs only with `ACLOUD_PAGE_PACKAGE` (built by `server/tests/fixtures/page-probe/build.sh`), `plugin-together.spec.ts` only with two servers and a registry; both are skipped otherwise. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
+The plugin is built with a checkout of the SDK: `sdk` beside the main checkout, or the one `ACLOUD_SDK` names. `plugin-page.spec.ts` installs it from a registry of its own, `plugin-together.spec.ts` starts a second server on the same database for it. On macOS set `ACLOUD_ALLOW_UNCONFINED=1` when you start the suite by hand.
 
 ## Tools
 
