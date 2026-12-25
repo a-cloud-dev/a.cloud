@@ -169,7 +169,7 @@ area = "files"
 title = "Rename, move and copy"
 status = "done"
 endpoints = ["POST /files/{id}/relocate", "POST /files/actions"]
-tests = ["server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
+tests = ["server/resources/js/ui/VirtualLines.dom.test.tsx::scrolling draws the lines that come into view and leaves the others alone", "server/resources/e2e/paging.spec.ts::only the rows in view are drawn, and keyboard, select all and going back reach the others", "server/resources/e2e/paging.spec.ts::tiles draw the lines in view and the keyboard reaches the last tile", "server/resources/js/features/files/lines.test.ts::a box reaches every entry of the lines it covers, drawn or not", "server/resources/e2e/files.spec.ts::star, rename with undo, new folder and context menu", "crates/core/tests/it/files_tree_2.rs::relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names", "crates/dav/tests/dav/tree_ops.rs::copy_duplicates_content"]
 [feature.ui]
 route = "/files"
 control = "Row menu, Move or copy"

@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { memo, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 
 export type LinesHandle = {
@@ -37,6 +37,8 @@ function useListPlace(list: RefObject<HTMLElement | null>, onWidth: (width: numb
   return top
 }
 
+const Line = memo(({ at, draw }: { at: number; draw: (line: number) => ReactNode }) => draw(at))
+
 export function VirtualLines({ ref, scroll, count, keyOf, estimate, kept, onWidth, children }: Props) {
   'use no memo'
   const list = useRef<HTMLDivElement>(null)
@@ -68,7 +70,7 @@ export function VirtualLines({ ref, scroll, count, keyOf, estimate, kept, onWidt
     <div ref={list} role="presentation" className="relative" style={{ height: virtualizer.getTotalSize() }}>
       {virtualizer.getVirtualItems().map((item) => (
         <div key={item.key} ref={virtualizer.measureElement} data-index={item.index} role="presentation" className="absolute inset-x-0 top-0" style={{ transform: `translateY(${item.start - margin}px)` }}>
-          {children(item.index)}
+          <Line at={item.index} draw={children} />
         </div>
       ))}
     </div>
