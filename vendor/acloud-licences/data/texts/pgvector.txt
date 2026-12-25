@@ -1,0 +1,3 @@
+pgvector is only in the database image. Its licence text lies there as
+/usr/local/share/licenses/a.cloud/PGVECTOR-LICENSE, taken unchanged from the
+source archive the image is built from.

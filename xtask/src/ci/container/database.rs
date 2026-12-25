@@ -5,7 +5,7 @@ use std::thread::sleep;
 use std::time::Duration;
 
 const DOCKERFILE: &str = "deploy/Dockerfile.db";
-const CONTEXT: &str = "deploy";
+const CONTEXT: &str = ".";
 const IMAGE: &str = "acloud-ci-db:local";
 const READY_ATTEMPTS: u32 = 120;
 

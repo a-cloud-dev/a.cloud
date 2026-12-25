@@ -13,6 +13,7 @@ mod inertia;
 mod laravel;
 mod laravel_extractors;
 mod laravel_inputs;
+mod licences;
 mod manifests;
 mod paths;
 mod plugin_setup;
@@ -71,6 +72,10 @@ pub const ALL: &[Check] = &[
     Check {
         name: "radius",
         run: radius::run,
+    },
+    Check {
+        name: "licences",
+        run: licences::run,
     },
     Check {
         name: "app-logic",

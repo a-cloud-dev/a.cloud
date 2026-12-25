@@ -173,6 +173,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "acloud-licences"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "acloud-mcp"
 version = "0.6.0"
 dependencies = [
@@ -9917,6 +9927,8 @@ dependencies = [
 name = "xtask"
 version = "0.6.0"
 dependencies = [
+ "acloud-licences",
+ "blake3",
  "brotli 9.1.6",
  "flate2",
  "proc-macro2",
