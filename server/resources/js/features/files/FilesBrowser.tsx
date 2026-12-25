@@ -1,6 +1,7 @@
 import { Suspense, lazy, useReducer, useState } from 'react'
 import { router, usePage } from '@inertiajs/react'
 import type { Crumb, FileEntry } from '@/types/api'
+import { changeUrl } from '@/http/clientVisit'
 import { urls } from '@/http/url'
 import { useT } from '@/i18n'
 import { useStoredLocale } from '@/i18n/locale'
@@ -79,7 +80,7 @@ export function FilesBrowser({ source }: { source: BrowserSource }) {
 
   const setParams = (changes: Partial<Record<keyof ViewParams, string | number | null>>, push = false) => {
     const url = withParams(page.url, changes)
-    if (push) router.push({ url, preserveScroll: true, preserveState: true })
+    if (push) changeUrl(url, 'push')
     else router.visit(url, { replace: true, preserveScroll: true, preserveState: true, reset: ['entries'] })
   }
   const changeFilters = (next: Filters) => (parentId === null ? setRawFilters(next) : setParams(filterParams(next)))

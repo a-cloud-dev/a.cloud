@@ -1,6 +1,7 @@
-import { Form, Link, router, usePage } from '@inertiajs/react'
+import { Form, Link, usePage } from '@inertiajs/react'
 import { Suspense, type ReactNode } from 'react'
 import type { FileEntry, FolderView, PublicShare as PublicShareData } from '@/types/api'
+import { changeUrl } from '@/http/clientVisit'
 import { urls } from '@/http/url'
 import { useFormat, useT } from '@/i18n'
 import { LocaleSelect } from '@/i18n/LocaleSelect'
@@ -128,7 +129,7 @@ export function PublicShare({ share, view }: Props) {
                       {body}
                     </Link>
                   ) : (
-                    <RowButton className={rowClass} onClick={() => router.replace({ url: withParams(page.url, row.id), preserveScroll: true, preserveState: true })}>
+                    <RowButton className={rowClass} onClick={() => changeUrl(withParams(page.url, row.id), 'replace')}>
                       {body}
                     </RowButton>
                   )}
@@ -147,8 +148,8 @@ export function PublicShare({ share, view }: Props) {
             openId={openId}
             contentUrl={(id) => urls.publicContent(token, id)}
             downloadUrl={(id) => urls.publicContent(token, id, true)}
-            onNavigate={(id) => router.replace({ url: withParams(page.url, id), preserveScroll: true, preserveState: true })}
-            onClose={() => router.replace({ url: withParams(page.url, null), preserveScroll: true, preserveState: true })}
+            onNavigate={(id) => changeUrl(withParams(page.url, id), 'replace')}
+            onClose={() => changeUrl(withParams(page.url, null), 'replace')}
           />
         ) : null}
       </Suspense>
