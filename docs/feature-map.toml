@@ -2965,6 +2965,17 @@ route = "/apps/{plugin}"
 control = "Page"
 
 [[feature]]
+id = "plugins.pages.said-once"
+area = "plugins"
+title = "A screen reader says a name beside its picture once"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/remote/host/spoken.dom.test.tsx::a picture beside the name of the person is not said a second time"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Table"
+
+[[feature]]
 id = "plugins.pages.column-groups"
 area = "plugins"
 title = "Groups of the list column of an app fold, and stay folded for the person on this device"
