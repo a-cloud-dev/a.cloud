@@ -2,9 +2,9 @@ use std::path::Path;
 
 use acloud_base::Result;
 use futures_util::TryStreamExt;
-use laravel::http::client::reqwest::{self, Method, StatusCode};
+use laravel::http::client::reqwest::{Method, RequestBuilder};
 
-use super::{EMPTY_SHA256, S3BlobStore, UNSIGNED_PAYLOAD, not_stored, stall};
+use super::{S3BlobStore, not_stored, stall};
 
 const MAX_PARTS: u64 = 10_000;
 
@@ -27,7 +27,7 @@ impl S3BlobStore {
     }
 
     async fn begin_parts(&self, key: &str) -> Result<Parts> {
-        let request = self.request(Method::POST, (key, &[("uploads", "")]), EMPTY_SHA256)?;
+        let request = self.request(Method::POST, (key, &[("uploads", "")]))?;
         let answer = self.text_of(request).await?;
         let id = between(&answer, "<UploadId>", "</UploadId>")
             .ok_or_else(|| not_stored("the store named no multipart upload"))?;
@@ -40,27 +40,16 @@ impl S3BlobStore {
     }
 
     pub(super) async fn abort_parts(&self, key: &str, id: &str) -> Result<()> {
-        let request = self.request(Method::DELETE, (key, &[("uploadId", id)]), EMPTY_SHA256)?;
-        let status = self.answer_to(request).await?.status();
-        if status.is_success() || status == StatusCode::NOT_FOUND {
-            return Ok(());
-        }
-        Err(not_stored(&format!("ABORT answered {status}")))
+        self.remove((key, &[("uploadId", id)])).await
     }
 
-    async fn answer_to(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
-        stall::answer(request.send(), self.idle)
+    pub(super) async fn text_of(&self, request: RequestBuilder) -> Result<String> {
+        let response = stall::answer(request.send(), self.idle)
             .await
-            .map_err(|reason| not_stored(&reason))
-    }
-
-    pub(super) async fn text_of(&self, request: reqwest::RequestBuilder) -> Result<String> {
-        let response = self.answer_to(request).await?;
-        if !response.status().is_success() {
-            return Err(not_stored(&format!(
-                "multipart answered {}",
-                response.status()
-            )));
+            .map_err(|reason| not_stored(&reason))?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(not_stored(&format!("multipart answered {status}")));
         }
         let text: Vec<_> = stall::download(response, self.idle)
             .try_collect()
@@ -102,7 +91,7 @@ impl Parts {
         let query = [("uploadId", self.id.as_str())];
         let request = self
             .store
-            .request(Method::POST, (&self.key, &query), UNSIGNED_PAYLOAD)?
+            .request(Method::POST, (&self.key, &query))?
             .body(format!(
                 "<CompleteMultipartUpload>{listed}</CompleteMultipartUpload>"
             ));

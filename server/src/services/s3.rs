@@ -16,10 +16,11 @@ use tokio::fs::File;
 use tokio::sync::watch;
 use tokio_util::io::ReaderStream;
 
-use self::sign::{hex_lower, hmac_sha256, sha256_hex, utc_timestamps};
-use laravel::http::client::reqwest::{self, Client, Method, StatusCode};
+use laravel::http::client::reqwest::{Body, Client, Method, RequestBuilder, Response, StatusCode};
+use laravel::time::Timestamp;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, SeekFrom};
+use url::Url;
 
 const PART_BYTES: usize = 64 * 1024;
 const UNSIGNED_PAYLOAD: &str = "UNSIGNED-PAYLOAD";
@@ -106,68 +107,48 @@ impl S3BlobStore {
         self.sent.load(Ordering::Relaxed)
     }
 
-    fn url_and_host(&self, key: &str) -> Result<(String, String, String)> {
-        let endpoint = self.config.endpoint.trim_end_matches('/');
-        let encoded_key = utf8_percent_encode(key, PATH_ENCODE).to_string();
-        let (url, canonical_uri) = if self.config.force_path_style {
-            let uri = format!("/{}/{}", self.config.bucket, encoded_key);
-            (format!("{endpoint}{uri}"), uri)
+    fn address(&self, key: &str, query: &[(&str, &str)]) -> Result<Url> {
+        let wrong = || Error::invalid("s3", "S3_ENDPOINT must look like https://s3.example.com");
+        let mut url = Url::parse(&self.config.endpoint).map_err(|_| wrong())?;
+        let host = url.host_str().ok_or_else(wrong)?.to_owned();
+        let bucket = &self.config.bucket;
+        let mut path = url.path().trim_end_matches('/').to_owned();
+        if self.config.force_path_style {
+            path = format!("{path}/{bucket}");
         } else {
-            let uri = format!("/{encoded_key}");
-            let (scheme, rest) = endpoint.split_once("://").ok_or_else(|| {
-                Error::invalid("s3", "S3_ENDPOINT must include http:// or https://")
-            })?;
-            (
-                format!("{scheme}://{}.{rest}{uri}", self.config.bucket),
-                uri,
-            )
-        };
-        let parsed =
-            url::Url::parse(&url).map_err(|error| Error::invalid("s3", error.to_string()))?;
-        let host = match parsed.port() {
-            Some(port) => format!("{}:{port}", parsed.host_str().unwrap_or_default()),
-            None => parsed.host_str().unwrap_or_default().to_owned(),
-        };
-        Ok((url, host, canonical_uri))
+            url.set_host(Some(&format!("{bucket}.{host}")))
+                .map_err(|_| wrong())?;
+        }
+        url.set_path(&format!("{path}/{}", utf8_percent_encode(key, PATH_ENCODE)));
+        if !query.is_empty() {
+            url.set_query(Some(&query_string(query)));
+        }
+        Ok(url)
     }
 
-    fn sign_headers(
+    fn request(
         &self,
-        method: &str,
-        (canonical_uri, query): (&str, &str),
-        host: &str,
-        payload_hash: &str,
-    ) -> (String, String) {
-        let (amz_date, date_stamp) = utc_timestamps(Duration::ZERO);
-        let canonical_headers =
-            format!("host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n");
-        let signed_headers = "host;x-amz-content-sha256;x-amz-date";
-        let canonical_request = format!(
-            "{method}\n{canonical_uri}\n{query}\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
-        );
-        let scope = format!("{date_stamp}/{}/s3/aws4_request", self.config.region);
-        let string_to_sign = format!(
-            "AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}",
-            sha256_hex(canonical_request.as_bytes())
-        );
-        let k_date = hmac_sha256(
-            format!("AWS4{}", self.config.secret_key).as_bytes(),
-            date_stamp.as_bytes(),
-        );
-        let k_region = hmac_sha256(&k_date, self.config.region.as_bytes());
-        let k_service = hmac_sha256(&k_region, b"s3");
-        let k_signing = hmac_sha256(&k_service, b"aws4_request");
-        let signature = hex_lower(&hmac_sha256(&k_signing, string_to_sign.as_bytes()));
-        let auth = format!(
-            "AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed_headers}, Signature={signature}",
-            self.config.access_key
-        );
-        (amz_date, auth)
+        method: Method,
+        (key, query): (&str, &[(&str, &str)]),
+    ) -> Result<RequestBuilder> {
+        let url = self.address(key, query)?;
+        let payload = match method {
+            Method::GET | Method::DELETE => EMPTY_SHA256,
+            _ => UNSIGNED_PAYLOAD,
+        };
+        let at = sign::stamp(Timestamp::now());
+        let signed = sign::authorization(&self.config, (&method, &url), payload, &at)?;
+        Ok(self
+            .client
+            .request(method, url)
+            .header("x-amz-date", at)
+            .header("x-amz-content-sha256", payload)
+            .header("authorization", signed))
     }
 
-    async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<reqwest::Response> {
+    async fn get(&self, hash: &str, range: Option<Range<u64>>) -> Result<Response> {
         let key = self.config.object_key(hash);
-        let mut request = self.request(Method::GET, (&key, &[]), EMPTY_SHA256)?;
+        let mut request = self.request(Method::GET, (&key, &[]))?;
         if let Some(range) = range {
             let last = range.end.saturating_sub(1);
             request = request.header("range", format!("bytes={}-{last}", range.start));
@@ -175,14 +156,13 @@ impl S3BlobStore {
         let response = stall::answer(request.send(), self.idle)
             .await
             .map_err(|reason| unreadable(&reason))?;
-        if response.status() == StatusCode::NOT_FOUND {
-            return Err(Error::NotFound);
+        match response.status() {
+            StatusCode::NOT_FOUND => Err(Error::NotFound),
+            status if status.is_success() || status == StatusCode::RANGE_NOT_SATISFIABLE => {
+                Ok(response)
+            }
+            status => Err(unreadable(&format!("GET answered {status}"))),
         }
-        let is_past_the_end = response.status() == StatusCode::RANGE_NOT_SATISFIABLE;
-        if !response.status().is_success() && !is_past_the_end {
-            return Err(unreadable(&format!("GET answered {}", response.status())));
-        }
-        Ok(response)
     }
 
     async fn upload(&self, hash: &str, file: &Path) -> Result<()> {
@@ -200,7 +180,7 @@ impl S3BlobStore {
         target: (&str, &[(&str, &str)]),
         file: &Path,
         (start, length): (u64, u64),
-    ) -> Result<reqwest::Response> {
+    ) -> Result<Response> {
         let mut file = File::open(file).await?;
         file.seek(SeekFrom::Start(start)).await?;
         let (progress, moved) = watch::channel(());
@@ -211,10 +191,10 @@ impl S3BlobStore {
                 progress.send_replace(());
             });
         let request = self
-            .request(Method::PUT, target, UNSIGNED_PAYLOAD)?
+            .request(Method::PUT, target)?
             .header("content-type", "application/octet-stream")
             .header("content-length", length)
-            .body(reqwest::Body::wrap_stream(body));
+            .body(Body::wrap_stream(body));
         let response = stall::upload(request.send(), moved, self.idle)
             .await
             .map_err(|reason| not_stored(&reason))?;
@@ -224,40 +204,16 @@ impl S3BlobStore {
         Ok(response)
     }
 
-    async fn remove(&self, hash: &str) -> Result<()> {
-        let key = self.config.object_key(hash);
-        let request = self.request(Method::DELETE, (&key, &[]), EMPTY_SHA256)?;
+    async fn remove(&self, target: (&str, &[(&str, &str)])) -> Result<()> {
+        let request = self.request(Method::DELETE, target)?;
         let response = stall::answer(request.send(), self.idle)
             .await
             .map_err(|reason| not_stored(&reason))?;
-        let status = response.status();
-        if !status.is_success() && status != StatusCode::NOT_FOUND {
-            return Err(not_stored(&format!("DELETE answered {status}")));
+        match response.status() {
+            StatusCode::NOT_FOUND => Ok(()),
+            status if status.is_success() => Ok(()),
+            status => Err(not_stored(&format!("DELETE answered {status}"))),
         }
-        Ok(())
-    }
-
-    fn request(
-        &self,
-        method: Method,
-        (key, query): (&str, &[(&str, &str)]),
-        payload_hash: &str,
-    ) -> Result<reqwest::RequestBuilder> {
-        let (url, host, uri) = self.url_and_host(key)?;
-        let query = query_string(query);
-        let (amz_date, auth) =
-            self.sign_headers(method.as_str(), (&uri, &query), &host, payload_hash);
-        let url = if query.is_empty() {
-            url
-        } else {
-            format!("{url}?{query}")
-        };
-        Ok(self
-            .client
-            .request(method, url)
-            .header("x-amz-date", amz_date)
-            .header("x-amz-content-sha256", payload_hash)
-            .header("authorization", auth))
     }
 }
 
@@ -295,7 +251,7 @@ impl RemoteBlobs for S3BlobStore {
     }
 
     fn delete<'a>(&'a self, hash: &'a str) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.remove(hash))
+        Box::pin(async move { self.remove((&self.config.object_key(hash), &[])).await })
     }
 
     fn abort_leftovers(&self, older_than: Duration) -> BoxFuture<'_, Result<u64>> {
@@ -321,4 +277,37 @@ fn not_stored(reason: &str) -> Error {
 fn unreadable(reason: &str) -> Error {
     tracing::error!(%reason, "the blob store did not give a blob");
     Error::Storage { is_write: false }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bucket_is_part_of_the_path_or_of_the_host() -> Result<()> {
+        for (force_path_style, expected) in [
+            (
+                true,
+                "http://store.test:9000/base/photos/a%20b?uploadId=1%2F2",
+            ),
+            (
+                false,
+                "http://photos.store.test:9000/base/a%20b?uploadId=1%2F2",
+            ),
+        ] {
+            let config = S3Config {
+                endpoint: "http://store.test:9000/base/".to_owned(),
+                bucket: "photos".to_owned(),
+                region: String::new(),
+                prefix: String::new(),
+                access_key: String::new(),
+                secret_key: String::new(),
+                force_path_style,
+            };
+            let store = S3BlobStore::new(config, S3Limits::default())?;
+            let url = store.address("a b", &[("uploadId", "1/2")])?;
+            assert_eq!(url.as_str(), expected);
+        }
+        Ok(())
+    }
 }
