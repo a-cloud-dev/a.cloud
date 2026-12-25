@@ -48,7 +48,11 @@ async fn watched(port: SocketAddr) -> (u16, Firsts) {
 
 async fn visit(address: &str) -> String {
     let browser = std::env::var("ACLOUD_CHROMIUM").expect("name a Chromium in ACLOUD_CHROMIUM");
-    let profile = Path::new(env!("CARGO_TARGET_TMPDIR")).join("chromium-profile");
+    let own: String = address
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect();
+    let profile = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("chromium-{own}"));
     let page = Command::new(browser)
         .args(["--headless", "--ignore-certificate-errors", "--dump-dom"])
         .args(["--timeout=5000", "--no-first-run"])
