@@ -25,7 +25,7 @@ const HAS_WAITING_KEY: &str = "SELECT EXISTS (SELECT 1 FROM plugin_work
     WHERE scope = $1 AND tenant = $2 AND plugin_id = $3 AND kind = 'job' AND name = $4
       AND job_key = $5 AND claimed_until IS NULL AND failed_at IS NULL)";
 
-const MAX_WAITING: i64 = 10_000;
+const MAX_WAITING: usize = 10_000;
 const MAX_INPUT: usize = 64 * 1024;
 const MAX_ID: usize = 200;
 
@@ -142,6 +142,13 @@ pub fn cancelled(name: &str, key: &str) -> CapabilityResult<Effect> {
     })
 }
 
+pub(super) fn require_queue_room(waiting: usize, adding: usize) -> CapabilityResult<()> {
+    if waiting.saturating_add(adding) > MAX_WAITING {
+        return Err(CapabilityError::Limit("too much work is waiting".into()));
+    }
+    Ok(())
+}
+
 impl Capabilities {
     pub async fn queued(&self, invocation: &Invocation, job: NewJob) -> CapabilityResult<Effect> {
         check_name(&job.name)?;
@@ -195,15 +202,12 @@ impl Capabilities {
             .await?)
     }
 
-    pub async fn require_queue_room(&self, plugin: &str, adding: usize) -> CapabilityResult<()> {
+    pub(super) async fn waiting_work(&self, plugin: &str) -> CapabilityResult<usize> {
         let waiting: i64 = sqlx::query_scalar(WAITING)
             .bind(plugin)
             .fetch_one(&self.db)
             .await?;
-        if waiting.saturating_add(i64::try_from(adding).unwrap_or(i64::MAX)) > MAX_WAITING {
-            return Err(CapabilityError::Limit("too much work is waiting".into()));
-        }
-        Ok(())
+        Ok(usize::try_from(waiting).unwrap_or(usize::MAX))
     }
 
     pub async fn is_waiting(

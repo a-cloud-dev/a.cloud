@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod bench;
 #[cfg(test)]
+mod between;
+#[cfg(test)]
 mod blobs;
 #[cfg(test)]
 mod capture;
@@ -10,6 +12,10 @@ mod delegation;
 mod directory;
 #[cfg(test)]
 mod drive;
+#[cfg(test)]
+mod drive_pages;
+#[cfg(test)]
+mod effects;
 #[cfg(test)]
 mod everyone;
 #[cfg(test)]

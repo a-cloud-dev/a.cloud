@@ -45,3 +45,29 @@ pub async fn audit_details(db: &PgPool, action: &str) -> Result<Vec<String>> {
             .await?,
     )
 }
+
+pub async fn hold_plugin_table(
+    db: &PgPool,
+    plugin: &str,
+    table: &'static str,
+) -> Result<Transaction<'static, Postgres>> {
+    let schema = super::plugin_store::schema_name(db, plugin).await?;
+    let mut held = db.begin().await?;
+    sqlx::query(&format!(
+        "LOCK TABLE \"{schema}\".{table} IN ACCESS EXCLUSIVE MODE"
+    ))
+    .execute(&mut *held)
+    .await?;
+    Ok(held)
+}
+
+pub async fn waiting_plugin_statements(db: &PgPool) -> Result<i64> {
+    let waiting = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = current_database() AND usename LIKE 'acl\\_l\\_%'
+         AND wait_event_type = 'Lock'",
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(waiting)
+}

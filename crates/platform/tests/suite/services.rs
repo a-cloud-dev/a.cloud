@@ -1,6 +1,7 @@
 use acloud_core::capabilities::SettingValue;
 use acloud_core::identity::AuditFilter;
 use acloud_core::plugins::ComponentGrant;
+use acloud_core::testing::plugin_store::redeclare_default;
 use acloud_runtime::{Error, FaultKind};
 
 use crate::harness::{Env, NOTES, OTHER, SCOPE};
@@ -126,6 +127,19 @@ async fn settings_are_declared_typed_and_written_by_operators_only() {
     assert!(secret[0].starts_with("err:invalid:"), "{secret:?}");
     assert_eq!(lines[0], "ok:9");
     assert!(lines[1].starts_with("err:invalid:"), "{lines:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_declaration_held_in_memory_is_read_again_once_its_row_changed() {
+    let env = Env::new().await;
+    assert_eq!(env.notes(&[&["get", "limit"]]).await, ["ok:5"]);
+    assert_eq!(env.notes(&[&["get", "limit"]]).await, ["ok:5"]);
+
+    redeclare_default(&env.cloud.db, "limit", "7")
+        .await
+        .unwrap();
+
+    assert_eq!(env.notes(&[&["get", "limit"]]).await, ["ok:7"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
