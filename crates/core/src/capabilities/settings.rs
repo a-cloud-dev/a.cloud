@@ -1,11 +1,16 @@
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 use sqlx::PgConnection;
 
 use super::audit::record;
 use super::{Capabilities, CapabilityError, CapabilityResult, Invocation};
+use crate::plugins::Plugins;
 use crate::secret::unix_now;
 
-const MAX_TEXT: usize = 4096;
+pub const MAX_SETTING_TEXT: usize = 4096;
+
+pub type SettingChange = (String, Option<SettingValue>);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingValue {
@@ -15,7 +20,7 @@ pub enum SettingValue {
 }
 
 impl SettingValue {
-    fn json(&self) -> Value {
+    pub fn json(&self) -> Value {
         match self {
             Self::Text(text) => Value::from(text.clone()),
             Self::Integer(number) => Value::from(*number),
@@ -27,12 +32,19 @@ impl SettingValue {
         match kind {
             "text" | "url" | "select" | "folder_picker" => value
                 .as_str()
-                .filter(|text| text.len() <= MAX_TEXT)
+                .filter(|text| text.len() <= MAX_SETTING_TEXT)
                 .map(|text| Self::Text(text.to_owned())),
             "integer" => value.as_i64().map(Self::Integer),
             "boolean" => value.as_bool().map(Self::Boolean),
             _ => None,
         }
+    }
+
+    #[must_use]
+    pub fn current(kind: &str, stored: Option<&Value>, default: Option<&Value>) -> Option<Self> {
+        stored
+            .and_then(|value| Self::typed(kind, value))
+            .or_else(|| default.and_then(|value| Self::declared_default(kind, value)))
     }
 
     fn declared_default(kind: &str, default: &Value) -> Option<Self> {
@@ -100,51 +112,78 @@ impl Capabilities {
         let (manifest, stored) = found.ok_or(CapabilityError::Denied)?;
         let (kind, default) = declared(&manifest, name).ok_or_else(unknown)?;
         refuse_secret(kind)?;
-        Ok(stored
-            .as_ref()
-            .and_then(|value| SettingValue::typed(kind, value))
-            .or_else(|| default.and_then(|value| SettingValue::declared_default(kind, value))))
+        Ok(SettingValue::current(kind, stored.as_ref(), default))
     }
 
-    pub async fn write_setting(
+    pub async fn write_settings(
         &self,
         scope: &str,
         plugin: &str,
-        name: &str,
-        value: Option<&SettingValue>,
+        changes: &[SettingChange],
         operator: i64,
     ) -> CapabilityResult<()> {
         let mut tx = self.db.begin().await?;
         require_operator(&mut tx, operator).await?;
-        let kinds = declared_kinds(&mut tx, plugin, name).await?;
-        for kind in &kinds {
-            refuse_secret(kind)?;
+        for (name, value) in changes {
+            write(&mut tx, (scope, plugin, name), value.as_ref(), operator).await?;
         }
-        match value {
-            Some(value) => {
-                let json = value.json();
-                if !kinds
-                    .iter()
-                    .any(|kind| SettingValue::typed(kind, &json).is_some())
-                {
-                    return Err(CapabilityError::Invalid("wrong type".into()));
-                }
-                store(&mut tx, scope, plugin, name, json, operator).await?;
-            }
-            None => remove(&mut tx, scope, plugin, name).await?,
-        }
-        let details = serde_json::json!({"scope": scope, "name": name});
-        record(
-            &mut tx,
-            Some(operator),
-            "component.configure",
-            plugin,
-            details,
-        )
-        .await?;
         tx.commit().await?;
         Ok(())
     }
+}
+
+impl Plugins {
+    pub async fn component_settings(
+        &self,
+        scope: &str,
+    ) -> crate::Result<BTreeMap<String, BTreeMap<String, Value>>> {
+        let rows: Vec<(String, String, Value)> = sqlx::query_as(
+            "SELECT plugin_id, name, value FROM plugin_component_settings WHERE scope = $1",
+        )
+        .bind(scope)
+        .fetch_all(&self.db)
+        .await?;
+        let mut found: BTreeMap<String, BTreeMap<String, Value>> = BTreeMap::new();
+        for (plugin, name, value) in rows {
+            found.entry(plugin).or_default().insert(name, value);
+        }
+        Ok(found)
+    }
+}
+
+async fn write(
+    connection: &mut PgConnection,
+    (scope, plugin, name): (&str, &str, &str),
+    value: Option<&SettingValue>,
+    operator: i64,
+) -> CapabilityResult<()> {
+    let kinds = declared_kinds(connection, plugin, name).await?;
+    for kind in &kinds {
+        refuse_secret(kind)?;
+    }
+    match value {
+        Some(value) => {
+            let json = value.json();
+            if !kinds
+                .iter()
+                .any(|kind| SettingValue::typed(kind, &json).is_some())
+            {
+                return Err(CapabilityError::Invalid("wrong type".into()));
+            }
+            store(connection, scope, plugin, name, json, operator).await?;
+        }
+        None => remove(connection, scope, plugin, name).await?,
+    }
+    let details = serde_json::json!({"scope": scope, "name": name});
+    record(
+        connection,
+        Some(operator),
+        "component.configure",
+        plugin,
+        details,
+    )
+    .await?;
+    Ok(())
 }
 
 pub(super) async fn require_operator(

@@ -11,6 +11,7 @@ use acloud_plugins::listing::{Highlightable, highlight, localized};
 use acloud_plugins::served::SERVE_CAPABILITY;
 
 use super::catalog::{App, Catalog};
+use super::settings;
 
 pub(crate) struct Filter {
     pub(crate) section: StoreSection,
@@ -41,6 +42,7 @@ pub(crate) fn card(app: &App, language: &str) -> StoreCardView {
         state,
         is_off,
         open_url: app.has_page.then(|| format!("/apps/{}", app.id)),
+        needs: settings::missing(app, language),
     }
 }
 

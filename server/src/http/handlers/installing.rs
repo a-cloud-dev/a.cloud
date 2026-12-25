@@ -11,6 +11,8 @@ use crate::http::Result;
 use crate::services::component_runtime::{
     Asked, ComponentRuntime, Installation, Outcome, Verdict, within,
 };
+use crate::services::store::catalog::Catalog;
+use crate::services::store::settings;
 
 const BROWSER_WAIT: Duration = Duration::from_secs(2);
 const CALLER_WAIT: Duration = Duration::from_secs(540);
@@ -39,12 +41,16 @@ pub(crate) async fn prepared(
     })
 }
 
-pub(crate) fn shown(runtime: &ComponentRuntime, actor: i64) -> Vec<InstallationView> {
+pub(crate) fn shown(
+    runtime: &ComponentRuntime,
+    actor: i64,
+    found: &Catalog,
+) -> Vec<InstallationView> {
     runtime
         .installations()
         .show_to(actor)
         .into_iter()
-        .map(view)
+        .map(|installation| view(installation, found))
         .collect()
 }
 
@@ -76,14 +82,20 @@ fn still_preparing() -> Response {
     response
 }
 
-fn view(installation: Installation) -> InstallationView {
+fn view(installation: Installation, found: &Catalog) -> InstallationView {
     let (state, reason) = match installation.verdict {
         None => (InstallationState::Preparing, None),
         Some(Ok(Outcome::Installed)) => (InstallationState::Installed, None),
         Some(Ok(Outcome::Confirm(offer))) => (InstallationState::Changed, offer.blocked.clone()),
         Some(Err(error)) => (InstallationState::Refused, reason_of(&error)),
     };
+    let app = found.apps.iter().find(|app| app.id == installation.app);
+    let needs = match (state, app) {
+        (InstallationState::Installed, Some(app)) => settings::missing(app, &found.language),
+        _ => Vec::new(),
+    };
     InstallationView {
+        needs,
         id: installation.app,
         name: installation.name,
         state,

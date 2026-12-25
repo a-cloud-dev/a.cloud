@@ -36,6 +36,7 @@ mod store_peers;
 mod store_refusals;
 mod store_security;
 mod store_servers;
+mod store_settings;
 mod store_signing;
 mod store_slow;
 mod store_switched_off;

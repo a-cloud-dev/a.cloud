@@ -173,7 +173,7 @@ fn component_routes(route: &mut Router) {
             "/plugins/{id}/component-settings",
             crate::http::handlers::admin_component_settings::write,
         )
-        .middleware(LimitBody::bytes(8 * 1024));
+        .middleware(LimitBody::bytes(64 * 1024));
     route
         .put(
             "/plugins/{id}/component-servers",

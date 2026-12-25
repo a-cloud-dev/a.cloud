@@ -3,6 +3,7 @@ import { useT, type Translator } from '@/i18n'
 import { Callout } from '@/ui/Callout'
 import { usePollWhile } from '@/ui/hooks/usePollWhile'
 import { ProgressBar } from '@/ui/ProgressBar'
+import { AppNeeds } from './AppNeeds'
 
 const LOOK_AGAIN_MS = 2000
 
@@ -31,9 +32,12 @@ function Entry({ entry }: { entry: InstallationView }) {
   }
   const { tone, title, body } = words(t, entry)
   return (
-    <Callout tone={tone} title={title}>
-      {body}
-    </Callout>
+    <>
+      <Callout tone={tone} title={title}>
+        {body}
+      </Callout>
+      <AppNeeds id={entry.id} name={entry.name} needs={entry.needs} />
+    </>
   )
 }
 

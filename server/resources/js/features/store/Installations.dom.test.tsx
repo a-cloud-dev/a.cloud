@@ -21,7 +21,7 @@ async function shown(entry: InstallationView) {
   return holder
 }
 
-const notes = { id: 'notes', name: 'Notes', reason: null }
+const notes = { id: 'notes', name: 'Notes', reason: null, needs: [] }
 
 test('an app in preparation shows progress without a number', async () => {
   const holder = await shown({ ...notes, state: 'preparing' })
@@ -37,6 +37,13 @@ test('an installed app is said so', async () => {
 
   expect(holder.textContent).toContain('Notes is installed.')
   expect(holder.querySelector('[role="progressbar"]')).toBeNull()
+})
+
+test('an installed app that needs something names it with a way there', async () => {
+  const holder = await shown({ ...notes, state: 'installed', needs: ['Heading', 'Place'] })
+
+  expect(holder.textContent).toContain('Notes still needs: Heading, Place')
+  expect(holder.querySelector('a')?.getAttribute('href')).toBe('/admin/apps/notes?tab=settings')
 })
 
 test('a refusal is an alert with its reason', async () => {
