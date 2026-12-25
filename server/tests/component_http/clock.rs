@@ -171,3 +171,33 @@ async fn a_short_stall_closes_no_port() {
 
     assert_eq!(client.ask("echo on").await, "on");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_hears_nothing_closes_a_port_outside_the_network() {
+    let site = Site::open("none").await;
+    let zones = |office: &str| {
+        json!({"zones": [
+            {"id": "public", "label": "Public", "rank": 0, "cidrs": [],
+             "proxyHeaderValue": "public"},
+            {"id": "office", "label": "Office", "rank": 10, "cidrs": [office],
+             "proxyHeaderValue": "office"},
+            {"id": "admin", "label": "Admin", "rank": 20, "cidrs": ["10.9.0.0/24"],
+             "proxyHeaderValue": "admin"},
+        ]})
+    };
+    let path = "/admin/network/zones";
+    site.send("PUT", path, zones("::1/128")).await;
+    let policies = json!({"policies": [{
+        "targetKind": "plugin", "targetId": SCANNER, "minZoneId": "office", "outsideUi": "lock",
+        "maskMetadata": false, "allowCrossZoneWriteOnly": false,
+    }]});
+    site.send("PUT", "/admin/network/policies", policies).await;
+    mute(&site.world.app).await;
+    let _second = site.second_node().await;
+    let mut client = site.connect(SECOND).await;
+    assert_eq!(client.ask("echo on").await, "on");
+
+    site.send("PUT", path, zones("10.8.0.0/24")).await;
+
+    assert!(client.is_closed_within(WITHDRAWN).await);
+}

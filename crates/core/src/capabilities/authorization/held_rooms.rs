@@ -2,19 +2,27 @@ use std::collections::BTreeSet;
 
 use super::others::Watcher;
 use super::rooms::{AskedRoom, RoomRights, rights_in};
+use crate::access::Origin;
 use crate::capabilities::{Capabilities, CapabilityResult};
+use crate::identity::{SessionKey, sessions_standing};
 use crate::plugins::{Entries, page_versions};
 use crate::transactions::begin_snapshot;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldRoom {
+    pub kind: String,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldStream {
     pub scope: String,
-    pub zone: String,
     pub tenant: String,
     pub plugin: String,
     pub user: i64,
-    pub kind: String,
-    pub id: String,
+    pub session: SessionKey,
+    pub origin: Origin,
+    pub rooms: Vec<HeldRoom>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,58 +31,72 @@ pub struct RoomStanding {
     pub rights: RoomRights,
 }
 
-impl HeldRoom {
-    fn watcher(&self) -> Watcher<'_> {
-        Watcher {
-            tenant: &self.tenant,
-            plugin: &self.plugin,
-            user: self.user,
-        }
+pub type StreamStanding = Vec<Option<RoomStanding>>;
+
+struct Open<'a> {
+    place: usize,
+    stream: &'a HeldStream,
+    digest: &'a str,
+}
+
+impl Open<'_> {
+    fn asked(&self) -> impl Iterator<Item = AskedRoom<'_>> {
+        self.stream.rooms.iter().map(|room| AskedRoom {
+            watcher: Watcher {
+                tenant: &self.stream.tenant,
+                plugin: &self.stream.plugin,
+                user: self.stream.user,
+            },
+            digest: self.digest,
+            kind: &room.kind,
+            id: &room.id,
+        })
+    }
+
+    fn page(&self) -> (&str, &str) {
+        (&self.stream.plugin, self.digest)
     }
 }
 
 impl Capabilities {
-    pub async fn rooms_standing(
+    pub async fn streams_standing(
         &self,
-        held: &[HeldRoom],
-    ) -> CapabilityResult<Vec<Option<RoomStanding>>> {
+        held: &[HeldStream],
+    ) -> CapabilityResult<Vec<Option<StreamStanding>>> {
         let mut state = begin_snapshot(&self.db).await?;
-        let people: BTreeSet<i64> = held.iter().map(|room| room.user).collect();
+        let people: BTreeSet<i64> = held.iter().map(|stream| stream.user).collect();
         let entries = Entries::load(&mut state, people.into_iter().collect()).await?;
-        let open: Vec<(usize, &HeldRoom, &str)> = held
+        let keys: Vec<&SessionKey> = held.iter().map(|stream| &stream.session).collect();
+        let sessions = sessions_standing(&mut state, &keys).await?;
+        let open: Vec<Open<'_>> = held
             .iter()
             .enumerate()
-            .filter_map(|(place, room)| {
-                let digest = entries.enter(&room.scope, &room.zone, (room.user, &room.plugin))?;
-                Some((place, room, digest))
+            .filter(|(_, stream)| sessions.contains(&(stream.user, stream.session)))
+            .filter_map(|(place, stream)| {
+                let zone = stream.origin.trust(entries.zones()).zone_id;
+                let digest = entries.enter(&stream.scope, &zone, (stream.user, &stream.plugin))?;
+                Some(Open {
+                    place,
+                    stream,
+                    digest,
+                })
             })
             .collect();
-        let pages: BTreeSet<(&str, &str)> = open
-            .iter()
-            .map(|(_, room, digest)| (room.plugin.as_str(), *digest))
-            .collect();
+        let pages: BTreeSet<(&str, &str)> = open.iter().map(Open::page).collect();
         let versions = page_versions(&mut state, &pages.into_iter().collect::<Vec<_>>()).await?;
-        let asked: Vec<AskedRoom<'_>> = open
-            .iter()
-            .map(|(_, room, digest)| AskedRoom {
-                watcher: room.watcher(),
-                digest,
-                kind: &room.kind,
-                id: &room.id,
-            })
-            .collect();
-        let rights = rights_in(&mut state, &asked).await?;
+        let asked: Vec<AskedRoom<'_>> = open.iter().flat_map(Open::asked).collect();
+        let mut rights = rights_in(&mut state, &asked).await?.into_iter();
         state.commit().await?;
         let mut standing = vec![None; held.len()];
-        for ((place, room, digest), rights) in open.iter().zip(rights) {
-            let page = (room.plugin.clone(), (*digest).to_owned());
-            standing[*place] = versions
-                .get(&page)
-                .map(|version| RoomStanding {
-                    version: version.clone(),
-                    rights,
-                })
-                .filter(|standing| standing.rights.read);
+        for one in &open {
+            let page = (one.stream.plugin.clone(), one.digest.to_owned());
+            let version = versions.get(&page);
+            let rooms = rights.by_ref().take(one.stream.rooms.len());
+            let rooms = rooms.map(|rights| {
+                let version = version.filter(|_| rights.read)?.clone();
+                Some(RoomStanding { version, rights })
+            });
+            standing[one.place] = Some(rooms.collect());
         }
         Ok(standing)
     }

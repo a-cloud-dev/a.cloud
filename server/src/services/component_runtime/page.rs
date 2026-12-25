@@ -1,4 +1,8 @@
-use acloud_core::capabilities::{HeldRoom, LiveSubject, Room, RoomRights, RoomStanding, Watcher};
+use acloud_core::access::Origin;
+use acloud_core::capabilities::{
+    HeldRoom, HeldStream, LiveSubject, Room, RoomRights, RoomStanding, Watcher,
+};
+use acloud_core::identity::SessionKey;
 use acloud_core::plugins::{ComponentPageRef, LivePage};
 use acloud_runtime::{
     Authorizer, Caller, Denial, Digest, EntryRequest, GenerationId, Identity, PluginId,
@@ -10,7 +14,7 @@ use super::engine::{Engine, HANDLER_FUNCTION, PAGE_INTERFACE};
 use super::failure::RuntimeFailure;
 use super::flight::Flight;
 use super::generations::Lease;
-use super::held_rooms::{Decided, Place};
+use super::held_rooms::{Decided, Place, StreamPlace};
 use super::page_wire::PageVisit;
 use crate::support::plugin_page::{PageAnswer, logo_address};
 
@@ -59,6 +63,12 @@ fn entry(caller: &Caller, page: &LivePage) -> EntryRequest {
 
 fn denied(denial: Denial) -> RuntimeFailure {
     RuntimeFailure::Call(acloud_runtime::Error::Denied(denial.to_string()))
+}
+
+pub(crate) struct Visitor<'a> {
+    pub(crate) caller: &'a Caller,
+    pub(crate) session: SessionKey,
+    pub(crate) origin: &'a Origin,
 }
 
 impl Flight {
@@ -132,27 +142,38 @@ impl Flight {
         Ok(allowed)
     }
 
-    pub(crate) fn hold_room(
+    pub(crate) fn hold_stream(
         &self,
-        (caller, member): (&Caller, &str),
-        room: &Room,
-        told: RoomStanding,
+        plugin: &str,
+        visitor: Visitor<'_>,
         verdicts: UnboundedSender<Decided>,
-    ) -> Option<Place> {
-        let Identity::User(user) = &caller.identity else {
+    ) -> Option<StreamPlace> {
+        let Identity::User(user) = &visitor.caller.identity else {
             return None;
         };
-        let held = HeldRoom {
-            scope: caller.scope.as_str().to_owned(),
-            zone: caller.zone.as_str().to_owned(),
-            tenant: room.tenant.clone(),
-            plugin: room.plugin.clone(),
+        let stream = HeldStream {
+            scope: visitor.caller.scope.as_str().to_owned(),
+            tenant: visitor.caller.tenant.as_str().to_owned(),
+            plugin: plugin.to_owned(),
             user: user.parse().ok()?,
+            session: visitor.session,
+            origin: visitor.origin.clone(),
+            rooms: Vec::new(),
+        };
+        self.engine().held_rooms.open(stream, verdicts)
+    }
+
+    pub(crate) fn hold_room(
+        &self,
+        stream: &StreamPlace,
+        (member, room): (&str, &Room),
+        told: RoomStanding,
+    ) -> Option<Place> {
+        let held = HeldRoom {
             kind: room.kind.clone(),
             id: room.id.clone(),
         };
-        let rooms = &self.engine().held_rooms;
-        Some(rooms.hold((member, held), told, verdicts))
+        self.engine().held_rooms.seat(stream, (member, held), told)
     }
 
     pub(crate) async fn room_access(

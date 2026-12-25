@@ -6,7 +6,7 @@ use acloud_api::{
 };
 use acloud_core::Cloud;
 use acloud_core::access::{
-    AccessDecision, SUITE_APPS, TargetKind, TrustContext, ZoneSnapshot, decide, resolve_trust,
+    AccessDecision, Origin, SUITE_APPS, TargetKind, TrustContext, ZoneSnapshot, decide,
 };
 use laravel::http::{Json, Next, Request, Response, StatusCode, middleware};
 
@@ -30,6 +30,18 @@ pub fn app_of_path(path: &str) -> Option<&'static str> {
         .map(|(_, app)| *app)
 }
 
+pub fn origin_of(request: &Request, cluster: &ClusterConfig) -> Origin {
+    let header = cluster
+        .trust_zone_header
+        .then(|| request.header(&cluster.zone_header))
+        .flatten();
+    Origin {
+        fixed_zone: cluster.effective_zone(),
+        proxy_header: header.map(ToString::to_string),
+        address: Some(request.ip()),
+    }
+}
+
 pub async fn resolve_request_trust(
     request: &Request,
     cloud: &Cloud,
@@ -40,17 +52,7 @@ pub async fn resolve_request_trust(
         .snapshot()
         .await
         .map_err(|error| laravel::Error::new(500, error))?;
-    let fixed_zone = cluster.effective_zone();
-    let header_value = cluster
-        .trust_zone_header
-        .then(|| request.header(&cluster.zone_header))
-        .flatten();
-    let trust = resolve_trust(
-        &snapshot,
-        fixed_zone.as_deref(),
-        header_value,
-        Some(request.ip()),
-    );
+    let trust = origin_of(request, cluster).trust(&snapshot);
     Ok((snapshot, trust))
 }
 
@@ -147,6 +149,7 @@ pub fn zone_restricted_response(
 pub struct ResolvedZone {
     pub snapshot: Arc<ZoneSnapshot>,
     pub trust: TrustContext,
+    pub origin: Origin,
 }
 
 #[middleware]
@@ -159,9 +162,11 @@ pub async fn ensure_zone_access(mut request: Request, next: Next) -> laravel::Re
     }
     let cloud = laravel::resolve::<Cloud>().await?;
     let (snapshot, trust) = resolve_request_trust(&request, &cloud, &cluster).await?;
+    let origin = origin_of(&request, &cluster);
     request.extensions_mut().insert(ResolvedZone {
         snapshot: Arc::clone(&snapshot),
         trust: trust.clone(),
+        origin,
     });
     if let Some(app) = app_of_path(request.path())
         && let Some((required_zone, zone_label, _)) =

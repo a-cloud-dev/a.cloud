@@ -8,7 +8,9 @@ export type Reload = (only: readonly string[] | null) => Promise<void>
 const again = v.object({ only: v.array(v.string()) })
 type Later = (run: () => void, ms: number) => () => void
 
-const RETRY_MS = 5000
+const REFUSED_MS = 5000
+const ENDED_MS = 1000
+const SPREAD_MS = 4000
 
 export function follow(address: () => Watching | null | undefined, load: Reload, later: Later, rooms: LiveRooms): () => void {
   let source: EventSource | null = null
@@ -58,11 +60,12 @@ export function follow(address: () => Watching | null | undefined, load: Reload,
     })
     opened.onmessage = (event: MessageEvent<unknown>) => hear(event.data)
     opened.onerror = () => {
-      if (opened.readyState !== EventSource.CLOSED || isDone) return
+      if (isDone) return
+      const isRefused = opened.readyState === EventSource.CLOSED
+      const isStale = isRefused || address()?.watches === true
       close()
-      cancelRetry = later(() => {
-        void load(null).finally(open)
-      }, RETRY_MS)
+      const again = () => (isStale ? void load(null).finally(open) : open())
+      cancelRetry = later(again, (isRefused ? REFUSED_MS : ENDED_MS) + Math.random() * SPREAD_MS)
     }
   }
   const seen = () => {

@@ -20,6 +20,7 @@ mod live_guards;
 mod live_leaving;
 mod live_news;
 mod live_page;
+mod live_sessions;
 mod live_shell;
 mod load;
 mod pages;

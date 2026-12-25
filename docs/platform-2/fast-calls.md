@@ -97,28 +97,31 @@ Everything hangs on one proof, which the lease below renews every 500 ms: "the s
 | --- | --- | --- |
 | Entry to an app, calls between apps | The proof shows the revision of the snapshot | Asks the database |
 | Deny rules, network zones, refused networks, servers people entered in apps, public addresses of apps | The proof shows the revision they were read with, noted in the same statement or before it | Asks the database |
-| A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand | Asks the database |
+| A sign-in with a password or an app password | Only the slow check of the password is kept. Each use asks the database whether account, password and second factor still stand. The kept name is a digest with a secret of the process, it goes after 30 s, and one person has 64 at most | Asks the database |
 | A connection of a permanent part | Asked again as soon as the revision changes | Asks the database after 3 s, closes at 4 s |
-| An open connection to a server entered in an app | Only until the revision changes | Closes after 3 s |
-| A live room | Asked again every second and 0.1 s after a notice | Closes 4 s after the last answer |
+| An open connection to a server entered in an app or to a public host | Only until the revision changes. The next request then opens a new one | Closes after 3 s |
+| The stream of an open page and its live rooms | Session, account, entry from the network the visitor comes from, and each room: asked again every second and 0.1 s after a notice | The whole stream ends 4 s after the last answer |
 
-- An old proof does not end anything. The server asks the database once more and repeats that every 250 ms. Only when no answer has come 3.75 s after the last good one, or the right is gone, the connection closes. The last quarter of the second is for the closing itself. A database that stands still for two seconds throws nobody out.
+- An old proof does not end anything. The server asks the database once more and repeats that every 250 ms. Only when no answer has come 3.75 s after the last good one, or the right is gone, the connection closes. The last quarter of the second is for the closing itself. A database that stands still for two seconds throws nobody out; one that answers nothing for 3.75 s ends streams, rooms and connections, and the pages come back by themselves, each after a random 1 to 5 s.
 - A new password, a removed app password, a blocked account, a role taken over from the sign-in provider and a refused network raise the revision like every other right.
-- Two things are not covered. A request that has begun runs to its end, a large download too. The stream that tells an open page "there is something new" ends at once with a notice, without one after 5 minutes at the latest. It carries no content, and what the page then loads is checked like every request.
+- Two things are not covered. A request that has begun runs to its end, a large download too. The stream that tells an open page "there is something new" ends at once with a notice, without one after 5 minutes at the latest. It carries no content, and what the page then loads is checked like every request. That is the stream of the shell (`news_stream.rs`). The stream of the page of an app carries what is written in its live rooms and is therefore held like them.
 - Live rooms are asked about on a schedule and do not wait for a revision, because what opens a file room changes with every share, move and group, and also by the clock: a share can expire. One row that every moved file writes to would make all moves wait for each other.
-- One server asks about all its rooms at once, in one read-only transaction that sees one state: **17 statements at most, for 3 rooms as for 8,000**. All its connections cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected (17 ms for 8,000 connections at load average 25), the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
+- One server asks about its streams and rooms in parts of about 1,000, two at a time. Each part is one read-only transaction that sees one state and costs **18 statements at most, for 3 rooms as for 1,000**. Each part has its own 3.75 s, so a slow one ends nothing but its own streams. The next question starts one second after the last one started, not after it ended.
+- A page that reads nothing cannot hold on: the end of its session or of a room does not wait for what is still being sent.
+- Seats are limited: 32 rooms in one stream, 256 for one person over all servers, 100 people in one room, 8,000 rooms on one server. A seat whose server died stops counting after 45 s.
+- All the connections of one server cost **6 statements at most**: the permanent parts, three for networks and rules of apps, the app passwords of everybody connected (17 ms for 8,000 connections at load average 25), the servers apps may reach. The revision is read before the question, so a change in between leads to the next question.
 
-Measured on 2026-12-25 on a shared Mac, load average 11 to 20, unoptimised build, PostgreSQL on the same machine. Each room has another person, a third each are shared things, guarded things and files in a folder shared with a group. Medians of 20.
+Measured on 2026-12-25 on a shared Mac, load average 28 to 37, unoptimised build, PostgreSQL on the same machine. Each room has another person with an own session and stream, a third each are shared things, guarded things and files in a folder shared with a group. Medians of 20.
 
-| Rooms on one server | Statements | Time |
+| Rooms asked about | Statements | Time |
 | --- | --- | --- |
-| 1 | 14 | 2 ms |
-| 3 | 17 | 6 ms |
-| 100 | 17 | 18 ms |
-| 1,000 | 17 | 89 ms |
-| 8,000 | 17 | 575 ms, slowest 694 ms |
+| 1 | 15 | 6 ms |
+| 3 | 18 | 9 ms |
+| 100 | 18 | 27 ms |
+| 1,000, one part | 18 | 162 ms |
+| 8,000, a full server in eight parts | 8 times 18 | 875 ms, slowest 1.05 s, the longest single part 365 ms |
 
-The time grows evenly with the rooms. The question must be answered within 3.75 s of the last one, otherwise all rooms close, so a server with several times as many rooms needs a second server beside it. That limit was not measured.
+A part has to be answered 3.75 s after its last good question began. At the limit of 8,000 rooms the slowest round took 1.05 s, waiting for a turn included. More rooms on one server were not measured and are refused.
 
 A kept sign-in costs one statement with an app password (0.6 ms) and two with the password of the account (2 ms), measured at load average 28. Before, it cost none and could be 30 s old.
 
@@ -134,21 +137,22 @@ A kept sign-in costs one statement with an app password (0.6 ms) and two with th
 | Public addresses of apps | `served.rs`: `a_withdrawn_app_and_a_removed_person_are_out_with_the_next_request`, same server | `served/unheard.rs` | none, asks the database each time |
 | Sign-ins with a password | `it/accounts_review.rs`: `revoked_tokens_stop_working_in_other_processes` | `a_server_that_hears_nothing_ends_kept_sign_ins_in_time` | the same test |
 | Ports and their connections | `parts_changes.rs`: port, app off, app removed | `component_http/clock.rs`: `a_server_that_hears_nothing_closes_a_port_in_time` | `a_server_without_a_database_closes_a_port_in_time` |
-| Connections of a person to a port | `parts.rs`: app password, account, zone | `a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password` | as the port |
+| Connections of a person to a port | `parts.rs`: app password, account, zone | `a_node_that_hears_nothing_closes_the_connections_of_a_deleted_app_password`, `clock.rs`: `a_server_that_hears_nothing_closes_a_port_outside_the_network` | as the port |
 | Connections an app opens | `parts_outgoing.rs`: `a_withdrawn_right_ends_what_is_open_on_every_node_and_opens_nothing_more` | `a_node_that_hears_nothing_ends_what_is_open_in_time` | `a_node_without_a_database_ends_what_is_open_in_time` |
 | Work of a permanent part | `parts_work.rs`: `a_part_with_work_runs_on_when_no_port_is_allowed_any_more`, same server | `a_node_that_hears_nothing_ends_the_work_of_a_switched_off_app_in_time` | as the port |
 | Open connections to entered servers | `withdrawal.rs`: `withdrawing_closes_the_connection_that_was_kept` for right, entry and app | `a_server_that_no_longer_knows_the_rights_closes_what_it_kept` | the same test |
 | An answer still arriving from an entered server | `withdrawing_ends_an_answer_that_is_still_arriving` | the same test, its server has no proof at all | `without_a_database_an_answer_that_is_still_arriving_ends` |
 | Live rooms | `live.rs`, `live_guards.rs`: share, person, app, guard | `clock.rs`: `a_server_that_hears_nothing_closes_a_room_in_time` | `a_server_without_a_database_closes_a_room_in_time` |
+| Stream of the page of an app | `live_sessions.rs`: `a_stream_ends_with_its_session`, `a_stream_ends_when_its_address_is_no_longer_in_the_network` | `a_server_that_hears_nothing_ends_a_stream_with_its_session`, `a_server_that_hears_nothing_ends_a_stream_outside_the_network` | as the rooms |
+| Idle connection to a public host | `suite/border.rs`: `an_open_connection_to_a_network_refused_since_carries_no_further_request`, same server | kept in the same place as for entered servers, no test of its own | the same |
 
 Without such a test, because the promise does not hold there:
 
 | Kept | How long | What it can do |
 | --- | --- | --- |
 | Stream "there is something new" (`news_stream.rs`) | Ends at once with a notice (`an_ended_session_closes_its_stream_at_once`), otherwise 5 minutes | Says that there is something, never what |
-| Stream of a page that watches (`plugin_watch.rs`) | 5 minutes | Names parts of the page to load again. Each name is checked before it is sent, the loading too |
 | A request that has begun, also a download or an answer of an app | To its end | What it was allowed when it began |
-| An answer or idle connection to a public host an app may call | The time limit of the request, idle 90 s | The connection is not tied to an app. Each new request is checked |
+| An answer still arriving from a public host an app may call | The time limit of the request | The connection is not tied to an app. Each new request is checked |
 | Database logins of an app (`capabilities/sql/pool.rs`) | Idle 30 s | Reached only through a call, and each call is checked |
 | An action the assistant waits to have confirmed (`ai/pending.rs`) | 10 minutes | App, zone and rights are checked again when it is confirmed |
 | Keys and addresses of a sign-in provider (`identity/oidc`) | 10 minutes and 1 hour | A key the provider withdrew signs in until then |

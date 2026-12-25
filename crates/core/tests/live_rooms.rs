@@ -4,7 +4,7 @@ use acloud_core::Cloud;
 use acloud_core::capabilities::{Appended, LiveRooms, Room, RoomEvent};
 use sqlx::PgPool;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn room(id: &str) -> Room {
     Room {
@@ -234,5 +234,94 @@ async fn a_member_nobody_keeps_is_dropped_and_the_others_hear_of_it(db: PgPool) 
     assert_eq!(roster[0].member, kept);
     let heard = tokio::time::timeout(std::time::Duration::from_secs(5), notices.recv()).await??;
     assert_eq!(heard.ok_or("a notice")?.event, RoomEvent::Presence);
+    Ok(())
+}
+
+async fn seats(
+    servers: [&LiveRooms; 2],
+    person: i64,
+    count: usize,
+    stream: impl Fn(usize) -> String,
+) -> TestResult<(usize, usize)> {
+    let asked = (0..count).map(|number| {
+        let (rooms, stream) = (servers[number % 2].clone(), stream(number));
+        tokio::spawn(async move {
+            let at = room(&format!("{person}-{number}"));
+            rooms.join(&at, &stream, person, "code").await
+        })
+    });
+    let asked: Vec<_> = asked.collect();
+    let (mut seated, mut refused) = (0, 0);
+    for one in asked {
+        match one.await? {
+            Ok(_) => seated += 1,
+            Err(acloud_core::Error::RoomsFull) => refused += 1,
+            Err(other) => return Err(other.into()),
+        }
+    }
+    Ok((seated, refused))
+}
+
+#[sqlx::test]
+async fn a_person_gets_no_more_seats_than_allowed_over_two_servers_at_once(
+    db: PgPool,
+) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (one, other) = (rooms(&db, &dir)?, rooms(&db, &dir)?);
+
+    let many = seats([&one, &other], 1, 300, |number| format!("s{}", number % 30)).await?;
+    let another = seats([&one, &other], 2, 1, |_| "t".to_owned()).await?;
+
+    assert_eq!(many, (256, 44));
+    assert_eq!(another, (1, 0));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_stream_gets_no_more_seats_than_allowed_at_once(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let (one, other) = (rooms(&db, &dir)?, rooms(&db, &dir)?);
+
+    let many = seats([&one, &other], 1, 40, |_| "tab".to_owned()).await?;
+
+    assert_eq!(many, (32, 8));
+    Ok(())
+}
+
+#[sqlx::test]
+async fn a_room_gets_no_more_members_than_allowed_at_once(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let rooms = rooms(&db, &dir)?;
+    let asked = (0..110).map(|person| {
+        let rooms = rooms.clone();
+        let stream = format!("tab {person}");
+        tokio::spawn(async move { rooms.join(&room("1"), &stream, person, "code").await })
+    });
+    let mut seated = 0;
+    for one in asked.collect::<Vec<_>>() {
+        seated += usize::from(one.await?.is_ok());
+    }
+
+    assert_eq!(seated, 100);
+    Ok(())
+}
+
+#[sqlx::test]
+async fn the_seats_of_a_server_that_died_stop_counting(db: PgPool) -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let rooms = rooms(&db, &dir)?;
+    let full = seats([&rooms, &rooms], 1, 256, |number| {
+        format!("s{}", number % 30)
+    })
+    .await?;
+    assert_eq!(full, (256, 0));
+    let refused = rooms.join(&room("one more"), "new", 1, "code").await;
+    assert!(matches!(refused, Err(acloud_core::Error::RoomsFull)));
+
+    sqlx::query("UPDATE plugin_live_members SET seen_at = seen_at - 46")
+        .execute(&db)
+        .await?;
+
+    rooms.join(&room("one more"), "new", 1, "code").await?;
     Ok(())
 }

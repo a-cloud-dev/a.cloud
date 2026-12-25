@@ -8,6 +8,7 @@ mod passkeys;
 mod policy;
 mod providers;
 mod recovery;
+mod session_key;
 mod sessions;
 mod sso;
 mod sso_groups;
@@ -26,6 +27,8 @@ pub use passkeys::{PasskeyRow, Passkeys};
 pub use policy::{Policy, TwoFactorPolicy};
 pub use providers::{Provider, ProviderForm, Providers, SecretChange};
 pub use recovery::RECOVERY_CODE_COUNT;
+pub use session_key::SessionKey;
+pub(crate) use session_key::sessions_standing;
 pub use sessions::{
     ConnectedApp, LoginSession, LoginSessions, NewLoginSession, SessionEnd, SsoSession,
 };

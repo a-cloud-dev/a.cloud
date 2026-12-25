@@ -96,3 +96,21 @@ async fn nothing_goes_out_while_the_own_networks_are_unknown() {
     assert_eq!(lines(&web, &env).await, ["err:unavailable:"; 2]);
     assert!(web.seen().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_connection_to_a_network_refused_since_carries_no_further_request() {
+    let (web, env) = beside(Surroundings::new(far_away, None), false).await;
+    for host in [DECLARED, OWN] {
+        let url = web.url(host, "/again");
+        assert_eq!(get(&env, &url, &[]).await, "ok:200|hello");
+    }
+
+    let networks = [format!("{LOCAL}/32")];
+    env.cloud.access.save_refused(&networks).await.unwrap();
+
+    for host in [DECLARED, OWN] {
+        let url = web.url(host, "/again");
+        assert_eq!(get(&env, &url, &[]).await, "err:denied:");
+    }
+    assert_eq!(web.seen().len(), 2, "a refused network heard a request");
+}

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use acloud_core::Cloud;
 use acloud_core::capabilities::{Following, LiveChange, LiveSubject, now_millis};
+use acloud_core::identity::SessionKey;
 use acloud_core::secret::random_token;
 use acloud_runtime::{Caller, Identity};
 use axum::Extension;
@@ -31,7 +32,8 @@ use crate::http::handlers::plugin_api::caller;
 use crate::http::handlers::plugin_files::path_of;
 use crate::http::middleware::zone::ResolvedZone;
 use crate::http::{Failure, Result};
-use crate::services::component_runtime::ComponentRuntime;
+use crate::identity::login::DEVICE_KEY;
+use crate::services::component_runtime::{ComponentRuntime, Visitor};
 use crate::support::Account;
 use crate::support::plugin_page::Watched;
 
@@ -111,6 +113,7 @@ pub(crate) async fn stream(
     Params((plugin, viewer, about)): Params<(String, String, String)>,
     cloud: Inject<Cloud>,
     runtime: Inject<ComponentRuntime>,
+    session: Session,
     headers: HeaderMap,
 ) -> Result<EventStream> {
     let caller = caller(&account, &zone);
@@ -128,6 +131,17 @@ pub(crate) async fn stream(
         .may_watch(&plugin, &caller, &[])
         .await
         .map_err(runtime_failure)?;
+    let token = session.get::<String>(DEVICE_KEY);
+    let visitor = Visitor {
+        caller: &caller,
+        session: SessionKey::of(&token.ok_or_else(|| Failure::from(laravel::abort(401)))?),
+        origin: &zone.origin,
+    };
+    let (decided, verdicts) = mpsc::unbounded_channel();
+    let place = flight
+        .hold_stream(&plugin, visitor, decided)
+        .ok_or_else(gone)?;
+    drop(flight);
     let watch = Watch {
         following: cloud.plugin_changes.follow(about.drawn).await?,
         watched: about.watched,
@@ -140,12 +154,18 @@ pub(crate) async fn stream(
     let cloud = Cloud::clone(&cloud);
     Ok(EventStream::channel(async move |sender| {
         laravel::task::background(async move {
-            let (decided, verdicts) = mpsc::unbounded_channel();
-            let mut rooms = Rooms::new(random_token(STREAM_NAME), decided);
+            let over = place.over.clone();
+            let mut rooms = Rooms::new(random_token(STREAM_NAME), place);
             let feed = Feed { notices, verdicts };
-            watch
-                .run((&cloud, &runtime), (&mut rooms, feed), &sender)
-                .await;
+            let is_withdrawn = tokio::select! {
+                biased;
+                () = over.cancelled() => true,
+                () = watch.run((&cloud, &runtime), (&mut rooms, feed), &sender) => false,
+            };
+            if is_withdrawn {
+                rooms.withdraw(&sender).await;
+            }
+            drop(sender);
             rooms.end(&cloud).await;
             Ok(())
         })

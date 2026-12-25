@@ -1,6 +1,10 @@
-use super::{LiveRooms, MAX_MEMBERS, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES, Room, RoomEvent};
+use super::{
+    LiveRooms, MAX_MEMBERS, MAX_OF_PERSON, MAX_OF_STREAM, MAX_PRESENCE_BYTES, MAX_SIGNAL_BYTES,
+    Room, RoomEvent,
+};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use sqlx::PgConnection;
 
 use crate::secret::{random_token, unix_now};
 use crate::{Error, Result};
@@ -11,9 +15,13 @@ const EXPIRE: &str = "DELETE FROM plugin_live_members WHERE seen_at < $1
     RETURNING tenant, plugin_id, kind, resource_id";
 const JOIN: &str = "INSERT INTO plugin_live_members
     (member, stream, tenant, plugin_id, kind, resource_id, person, digest, seen_at)
-    SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
-    WHERE (SELECT count(*) FROM plugin_live_members
-           WHERE tenant = $3 AND plugin_id = $4 AND kind = $5 AND resource_id = $6) < $10";
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
+const ONE_AT_A_TIME: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+const TAKEN: &str = "SELECT
+    (SELECT count(*) FROM plugin_live_members WHERE person = $1 AND seen_at >= $7),
+    (SELECT count(*) FROM plugin_live_members WHERE stream = $2 AND seen_at >= $7),
+    (SELECT count(*) FROM plugin_live_members WHERE tenant = $3 AND plugin_id = $4
+       AND kind = $5 AND resource_id = $6 AND seen_at >= $7)";
 const LEAVE: &str = "DELETE FROM plugin_live_members WHERE member = $1 AND person = $2
     RETURNING tenant, plugin_id, kind, resource_id";
 const DROP_STREAM: &str = "DELETE FROM plugin_live_members WHERE stream = $1
@@ -57,6 +65,41 @@ fn room_of((tenant, plugin, kind, id): Place) -> Room {
     }
 }
 
+async fn require_seat(
+    tx: &mut PgConnection,
+    room: &Room,
+    (stream, person): (&str, i64),
+) -> Result<()> {
+    let Room {
+        tenant,
+        plugin,
+        kind,
+        id,
+    } = room;
+    let of_person = format!("live person {person}");
+    let of_room = format!("live room {tenant}/{plugin}/{kind}/{id}");
+    for turn in [of_person, of_room] {
+        sqlx::query(ONE_AT_A_TIME)
+            .bind(turn)
+            .execute(&mut *tx)
+            .await?;
+    }
+    let (by_person, in_stream, in_room): (i64, i64, i64) = sqlx::query_as(TAKEN)
+        .bind(person)
+        .bind(stream)
+        .bind(tenant)
+        .bind(plugin)
+        .bind(kind)
+        .bind(id)
+        .bind(unix_now() - GONE_AFTER_SECONDS)
+        .fetch_one(tx)
+        .await?;
+    if by_person >= MAX_OF_PERSON || in_stream >= MAX_OF_STREAM || in_room >= MAX_MEMBERS {
+        return Err(Error::RoomsFull);
+    }
+    Ok(())
+}
+
 impl LiveRooms {
     pub async fn join(
         &self,
@@ -67,7 +110,9 @@ impl LiveRooms {
     ) -> Result<String> {
         self.expire().await?;
         let member = random_token(16);
-        let done = sqlx::query(JOIN)
+        let mut tx = self.db.begin().await?;
+        require_seat(&mut tx, room, (stream, person)).await?;
+        sqlx::query(JOIN)
             .bind(&member)
             .bind(stream)
             .bind(&room.tenant)
@@ -77,12 +122,9 @@ impl LiveRooms {
             .bind(person)
             .bind(digest)
             .bind(unix_now())
-            .bind(MAX_MEMBERS)
-            .execute(&self.db)
+            .execute(&mut *tx)
             .await?;
-        if done.rows_affected() == 0 {
-            return Err(Error::invalid("members", "full"));
-        }
+        tx.commit().await?;
         self.announce(room, RoomEvent::Presence).await?;
         Ok(member)
     }

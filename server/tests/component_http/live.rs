@@ -25,7 +25,7 @@ const ROOMS: &str = "[[resources]]\nkind = \"note\"\nactions = [\"share\", \"edi
 const PROMISED: Duration = Duration::from_secs(2);
 
 pub(super) struct Editing {
-    zone: &'static str,
+    pub(super) zone: &'static str,
     pub(super) world: World,
     pub(super) room: String,
     _shelf: Shelf,
@@ -162,6 +162,11 @@ impl Editing {
         let status = response.status().as_u16();
         let value = serde_json::from_str(&response.text()).unwrap_or_default();
         (status, value)
+    }
+
+    pub(super) async fn administer(&self, path: &str, body: Value) {
+        let (status, body) = self.world.admin_send("PUT", path, body).await;
+        assert!(matches!(status, 200 | 302), "{status} {body}");
     }
 
     pub(super) async fn join(&self, page: &mut Page) -> String {

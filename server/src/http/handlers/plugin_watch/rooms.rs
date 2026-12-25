@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use acloud_api::{LiveClosed, LiveMemberView, LiveMessage, LiveOpView, LiveRoomRef, LiveSnapshot};
 use acloud_core::Cloud;
@@ -8,10 +9,14 @@ use laravel::http::sse::{Event, Sender};
 use laravel::prelude::*;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{broadcast, mpsc};
+use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
 
-use crate::services::component_runtime::{ComponentRuntime, Decided, Flight, Place};
+use crate::services::component_runtime::{ComponentRuntime, Decided, Flight, Place, StreamPlace};
 
 const ASK_EVERY_SWEEPS: u32 = 2;
+const SENT_WITHIN: Duration = Duration::from_secs(10);
+const FAREWELL: Duration = Duration::from_millis(250);
 
 pub(super) type Notices = broadcast::Receiver<Option<Arc<RoomNotice>>>;
 pub(super) type Verdicts = mpsc::UnboundedReceiver<Decided>;
@@ -22,14 +27,14 @@ struct Held {
     digest: String,
     seen: i64,
     write: bool,
-    _place: Place,
+    place: Place,
 }
 
 pub(super) struct Rooms {
     pub(super) stream: String,
     held: Vec<Held>,
     sweeps: u32,
-    verdicts: mpsc::UnboundedSender<Decided>,
+    place: StreamPlace,
 }
 
 pub(super) struct Line<'a> {
@@ -44,6 +49,19 @@ pub(super) fn reference(room: &Room) -> LiveRoomRef {
     LiveRoomRef {
         kind: room.kind.clone(),
         id: room.id.clone(),
+    }
+}
+
+fn closed(room: &Room, reason: LiveClosed) -> LiveMessage {
+    let room = reference(room);
+    LiveMessage::Closed { room, reason }
+}
+
+async fn while_held(over: &CancellationToken, work: impl Future<Output = bool>) -> bool {
+    tokio::select! {
+        biased;
+        () = over.cancelled() => true,
+        goes_on = work => goes_on,
     }
 }
 
@@ -67,10 +85,8 @@ impl Line<'_> {
     }
 
     async fn send(&self, message: LiveMessage) -> bool {
-        self.sender
-            .send(Event::message(Json(message)))
-            .await
-            .is_ok()
+        let sent = self.sender.send(Event::message(Json(message)));
+        matches!(timeout(SENT_WITHIN, sent).await, Ok(Ok(())))
     }
 
     async fn access(&self, room: &Room) -> Option<(Flight, RoomStanding)> {
@@ -134,30 +150,41 @@ impl Line<'_> {
         self.send(LiveMessage::Ask { room }).await
     }
 
+    async fn news(&self, held: &mut Held) -> bool {
+        let over = held.place.over.clone();
+        while_held(&over, self.newer(held)).await
+    }
+
     async fn dismiss(&self, mut held: Held, reason: LiveClosed) -> bool {
-        if reason == LiveClosed::Updated && !self.newer(&mut held).await {
+        if reason == LiveClosed::Updated && !self.news(&mut held).await {
             return false;
         }
         self.close(&held, reason).await
     }
 
     async fn close(&self, held: &Held, reason: LiveClosed) -> bool {
-        let room = reference(&held.room);
-        let goes_on = self.send(LiveMessage::Closed { room, reason }).await;
-        if let Err(error) = self.rooms.leave(&held.member, self.person()).await {
+        self.part(&held.room, &held.member, reason).await
+    }
+
+    async fn refuse(&self, room: &Room, member: &str) -> bool {
+        self.part(room, member, LiveClosed::Full).await
+    }
+
+    async fn part(&self, room: &Room, member: &str, reason: LiveClosed) -> bool {
+        if let Err(error) = self.rooms.leave(member, self.person()).await {
             tracing::warn!(%error, "a member could not leave");
         }
-        goes_on
+        self.send(closed(room, reason)).await
     }
 }
 
 impl Rooms {
-    pub(super) fn new(stream: String, verdicts: mpsc::UnboundedSender<Decided>) -> Self {
+    pub(super) fn new(stream: String, place: StreamPlace) -> Self {
         Self {
             stream,
             held: Vec::new(),
             sweeps: 0,
-            verdicts,
+            place,
         }
     }
 
@@ -188,14 +215,18 @@ impl Rooms {
         let Some(index) = self.held.iter().position(|held| held.room == notice.room) else {
             return true;
         };
+        let over = self.held[index].place.over.clone();
         match &notice.event {
-            RoomEvent::Ops { .. } => line.newer(&mut self.held[index]).await,
-            RoomEvent::Presence => line.presence(&notice.room).await,
+            RoomEvent::Ops { .. } => line.news(&mut self.held[index]).await,
+            RoomEvent::Presence => while_held(&over, line.presence(&notice.room)).await,
             RoomEvent::Signal { from, data } if *from != self.held[index].member => {
                 let room = reference(&notice.room);
                 let from = from.clone();
                 match decoded(data) {
-                    Some(data) => line.send(LiveMessage::Signal { room, from, data }).await,
+                    Some(data) => {
+                        let signal = LiveMessage::Signal { room, from, data };
+                        while_held(&over, line.send(signal)).await
+                    }
                     None => true,
                 }
             }
@@ -232,11 +263,12 @@ impl Rooms {
             version: held.digest.clone(),
             ..allowed
         };
-        let seat = flight.hold_room((line.caller, member), room, told, self.verdicts.clone());
+        let seat = flight.hold_room(&self.place, (member, room), told);
         drop(flight);
         let Some(place) = seat else {
-            return true;
+            return line.refuse(room, member).await;
         };
+        let over = place.over.clone();
         let Ok(backlog) = line.rooms.backlog(room, after).await else {
             return false;
         };
@@ -252,7 +284,7 @@ impl Rooms {
             digest: held.digest,
             seen,
             write,
-            _place: place,
+            place,
         });
         let joined = LiveMessage::Joined {
             room: reference(room),
@@ -264,12 +296,15 @@ impl Rooms {
                 .map(|(version, data)| LiveSnapshot { version, data }),
             ops: views(backlog.ops),
         };
-        line.send(joined).await && line.presence(room).await
+        let greeting = async { line.send(joined).await && line.presence(room).await };
+        while_held(&over, greeting).await
     }
 
     async fn resync(&mut self, line: &Line<'_>) -> bool {
         for held in &mut self.held {
-            if !line.newer(held).await || !line.presence(&held.room).await {
+            let over = held.place.over.clone();
+            let news = async { line.newer(held).await && line.presence(&held.room).await };
+            if !while_held(&over, news).await {
                 return false;
             }
         }
@@ -313,6 +348,20 @@ impl Rooms {
             tracing::warn!(%error, "members of a lost connection could not be dropped");
         }
         true
+    }
+
+    pub(super) async fn withdraw(&self, sender: &Sender) {
+        let farewell = async {
+            for held in &self.held {
+                let message = closed(&held.room, LiveClosed::Revoked);
+                if sender.send(Event::message(Json(message))).await.is_err() {
+                    return;
+                }
+            }
+        };
+        if timeout(FAREWELL, farewell).await.is_err() {
+            tracing::debug!("a withdrawn stream ends without a word, its client does not read");
+        }
     }
 
     pub(super) async fn end(&self, cloud: &Cloud) {

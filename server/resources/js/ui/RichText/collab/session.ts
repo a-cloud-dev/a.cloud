@@ -228,7 +228,7 @@ export class CollabSession implements Leaver {
     else this.seed()
   }
 
-  private closed(reason: 'revoked' | 'updated' | 'reverted'): void {
+  private closed(reason: 'revoked' | 'updated' | 'reverted' | 'full'): void {
     if (reason === 'updated') this.options.outdated?.()
     this.room = null
     if (reason === 'updated') {
@@ -237,7 +237,7 @@ export class CollabSession implements Leaver {
       this.cancelTold = later(() => this.set({ closed: reason }), RENEWED_MS)
       return
     }
-    if (reason === 'revoked') return this.set({ canWrite: false, closed: reason })
+    if (reason !== 'reverted') return this.set({ canWrite: false, closed: reason })
     this.restart()
     if (!this.isLeaving) this.start()
   }

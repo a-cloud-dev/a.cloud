@@ -136,7 +136,12 @@ async fn resolved_zone(request: &Request, cloud: &Cloud) -> laravel::Result<Reso
     }
     let cluster = laravel::config().section::<ClusterConfig>().clone();
     let (snapshot, trust) = zone::resolve_request_trust(request, cloud, &cluster).await?;
-    Ok(ResolvedZone { snapshot, trust })
+    let origin = zone::origin_of(request, &cluster);
+    Ok(ResolvedZone {
+        snapshot,
+        trust,
+        origin,
+    })
 }
 
 pub(crate) async fn installed_apps(

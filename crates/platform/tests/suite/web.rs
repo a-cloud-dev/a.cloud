@@ -174,6 +174,17 @@ async fn stay(mut stream: TlsStream<TcpStream>, dropped: &AtomicUsize) {
     dropped.fetch_add(1, Ordering::SeqCst);
 }
 
+async fn again(mut stream: TlsStream<TcpStream>, first: Seen, seen: Arc<Mutex<Vec<Seen>>>) {
+    let mut request = Some(first);
+    while let Some(asked) = request {
+        seen.lock().unwrap().push(asked);
+        let answer = "HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nhello";
+        let _ = stream.write_all(answer.as_bytes()).await;
+        let _ = stream.flush().await;
+        request = read(&mut stream).await;
+    }
+}
+
 async fn drip(mut stream: TlsStream<TcpStream>) {
     let head = "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 8\r\n\r\nfirs";
     let _ = stream.write_all(head.as_bytes()).await;
@@ -207,6 +218,9 @@ async fn serve(
         .nth(1)
         .unwrap_or_default()
         .to_owned();
+    if target == "/again" {
+        return again(stream, request, seen).await;
+    }
     seen.lock().unwrap().push(request);
     match target.as_str() {
         "/stay" => return stay(stream, &dropped).await,

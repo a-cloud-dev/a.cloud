@@ -59,6 +59,11 @@ impl Page {
             }
         }
     }
+
+    pub(super) async fn ends(&mut self) -> bool {
+        let rest = async { while self.lines.next().await.is_some() {} };
+        tokio::time::timeout(PATIENCE, rest).await.is_ok()
+    }
 }
 
 fn data_of(block: &str) -> String {

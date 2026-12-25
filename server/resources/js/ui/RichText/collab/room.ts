@@ -8,7 +8,7 @@ export type CollabMessage =
   | { t: 'presence'; members: CollabMember[] }
   | { t: 'signal' }
   | { t: 'rights'; write: boolean }
-  | { t: 'closed'; reason: 'revoked' | 'updated' | 'reverted' }
+  | { t: 'closed'; reason: 'revoked' | 'updated' | 'reverted' | 'full' }
 
 export type CollabRoom = {
   send: (after: number, ops: readonly string[], batch: string) => Promise<{ outcome: 'stored' | 'behind' | 'full'; version: number }>

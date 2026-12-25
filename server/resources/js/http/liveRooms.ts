@@ -17,7 +17,7 @@ export const roomMessage = v.variant('t', [
   v.object({ t: v.literal('signal'), room, from: v.string(), data: v.string() }),
   v.object({ t: v.literal('rights'), room, write: v.boolean() }),
   v.object({ t: v.literal('ask'), room }),
-  v.object({ t: v.literal('closed'), room, reason: v.picklist(['revoked', 'updated', 'reverted']) }),
+  v.object({ t: v.literal('closed'), room, reason: v.picklist(['revoked', 'updated', 'reverted', 'full']) }),
 ])
 
 type Heard = v.InferOutput<typeof roomMessage>
@@ -41,6 +41,7 @@ const appended = v.object({ outcome: v.picklist(['stored', 'behind', 'full']), v
 
 const CONFLICT = 409
 const GONE = 410
+const TOO_MANY = 429
 
 const hasStatus = (failure: unknown, status: number): boolean => failure instanceof HttpResponseError && failure.response.status === status
 
@@ -85,7 +86,13 @@ export function createLiveRooms(post: Post, newBatch: () => string, beacon: Beac
   const enter = async (entry: Held) => {
     if (stream === null) return
     const body = { stream, digest: entry.name.digest, after: entry.seen }
-    await post(address(entry.name, 'join'), body)
+    try {
+      await post(address(entry.name, 'join'), body)
+    } catch (failure) {
+      if (!hasStatus(failure, TOO_MANY) || !seats.has(entry)) throw failure
+      const { kind, id } = entry.name
+      take(entry, { t: 'closed', room: { kind, id }, reason: 'full' })
+    }
   }
 
   const to = async (entry: Held, action: string, body: Record<string, unknown>) =>

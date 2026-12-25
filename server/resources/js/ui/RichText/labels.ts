@@ -139,6 +139,7 @@ export const RICH_TEXT_LABELS = [
   'tooLong',
   'closed.updated',
   'closed.revoked',
+  'closed.full',
   'upload.type',
   'upload.size',
 ] as const

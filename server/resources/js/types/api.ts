@@ -296,7 +296,7 @@ export type InvitationView = { id: number, email: string, displayName: string, g
 
 export type InviteView = { email: string, displayName: string, expiresAt: number, };
 
-export type LiveClosed = "revoked" | "updated" | "reverted";
+export type LiveClosed = "revoked" | "updated" | "reverted" | "full";
 
 export type LiveJoinAnswer = { member: string, };
 
