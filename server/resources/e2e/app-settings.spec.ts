@@ -5,6 +5,8 @@ import { openShelf, shoot as shootAt, type Shelf } from './support/shelf'
 test.use({ actionTimeout: 30_000 })
 test.skip(process.env.E2E_REAL !== '1', 'needs the real server')
 
+const STORE_PAGES = ['/store', '/store?section=installed', '/store?section=updates', '/store?category=tools']
+
 let shelf: Shelf
 
 test.beforeAll(async () => {
@@ -22,6 +24,21 @@ async function install(page: Page, id: string) {
   await expect(page.getByRole('link', { name: 'Manage' })).toBeVisible({ timeout: 120_000 })
 }
 
+const leftOf = (all: Element[]) => all.map((one) => Math.round(one.getBoundingClientRect().left))
+
+async function startsAtOneEdge(page: Page, address: string) {
+  await page.goto(address)
+  const main = page.getByRole('main')
+  await expect(main.locator('h1')).toBeVisible()
+  const edges = {
+    heading: await main.locator('[data-slot="page-head"]').evaluateAll(leftOf),
+    content: await main.locator('[data-slot="tile"], [data-slot="card"], [data-slot="empty"]').evaluateAll(leftOf),
+  }
+  expect(edges.content.length, address).toBeGreaterThan(0)
+  expect(edges.heading, address).toEqual(edges.heading.map(() => Math.min(...edges.content)))
+  return edges.heading.length
+}
+
 test('an administrator enters what an installed app needs', async ({ page }) => {
   test.setTimeout(600_000)
   await signIn(page)
@@ -34,6 +51,14 @@ test('an administrator enters what an installed app needs', async ({ page }) => 
 
   await page.goto('/store?section=installed')
   await shoot(page, 'list')
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    let headings = 0
+    for (const address of STORE_PAGES) headings += await startsAtOneEdge(page, address)
+    expect(headings).toBeGreaterThanOrEqual(3)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/store?section=installed')
   await page.getByRole('link', { name: 'Enter now: App mail' }).last().click()
   const domain = page.getByLabel('Domain (required)')
   await expect(domain).toBeVisible()
