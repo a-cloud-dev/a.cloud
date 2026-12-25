@@ -13,7 +13,7 @@ const KEY: AppKey<'static> = AppKey {
     from_environment: true,
 };
 const BLOBS: &str = "acloud:platform/config";
-const TABLES: [&str; 13] = [
+const TABLES: [&str; 14] = [
     "plugins",
     "plugin_component_authorities",
     "plugin_component_publishers",
@@ -27,6 +27,7 @@ const TABLES: [&str; 13] = [
     "plugin_component_edges",
     "plugin_component_revoked_edges",
     "plugin_component_grants",
+    "plugin_component_earlier_editions",
 ];
 
 async fn restored(source: &World) -> TestResult<World> {

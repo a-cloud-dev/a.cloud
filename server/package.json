@@ -15,8 +15,9 @@
     "test": "vitest run",
     "mock": "node resources/mock/server.ts",
     "build:gallery": "vite build -c vite.gallery.config.ts",
+    "build:plugins": "node scripts/build-plugins.ts",
     "build:probe": "sh tests/fixtures/page-probe/build.sh",
-    "e2e": "vite build && pnpm build:gallery && pnpm build:probe && playwright test",
+    "e2e": "vite build && pnpm build:gallery && pnpm build:probe && pnpm build:plugins && playwright test",
     "sizes": "node scripts/sizes.ts"
   },
   "engines": {

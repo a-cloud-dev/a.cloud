@@ -4,6 +4,7 @@ use sqlx::PgConnection;
 use super::super::Plugins;
 use super::audit::record;
 use super::check_scope;
+use super::earlier::keep_replaced;
 use super::error::ComponentError;
 use super::generations::{
     Generation, KEPT_EARLIER_GENERATIONS, ScopeState, insert_generation, is_same, load_candidates,
@@ -244,6 +245,7 @@ async fn point_at(
     .bind(number)
     .execute(&mut *tx)
     .await?;
+    keep_replaced(tx, generation).await?;
     let kept = i64::try_from(KEPT_EARLIER_GENERATIONS).unwrap_or(i64::MAX);
     sqlx::query("DELETE FROM plugin_component_generations WHERE scope = $1 AND generation < $2")
         .bind(scope)

@@ -77,6 +77,7 @@ Everything a surface loads is a file of `assets/`; `surface.assets` is the addre
 | Question | Decision | Reason |
 | --- | --- | --- |
 | Address | `/plugin-assets/{plugin}/{digest}/{variant}/{path}`, the digest over the asset files of the version | Immutable, cached for a year, and another version has another address |
+| After an update | The bundle, the surfaces and the files of an edition stay reachable for 15 minutes after it was replaced, at most five editions of an app. The document of a surface carries a pass of its person in the folder of the assets, because the frame sends no cookie; the right to open the app is asked anew for every file. A rollback, a lower version, an app switched off or a maker no longer trusted ends it at once | A page that waits with an update still asks for files of its own edition. It waits for a surface ten minutes at most, a test keeps that below the 15 |
 | Compression | Brotli once at install, served when the browser accepts it; images, `woff` and files under 1 KiB as they are | No work per request |
 | WebAssembly | Served as `application/wasm` | `compileStreaming` and `instantiateStreaming` work |
 | Workers | `fetch` the script and start it from a `blob:` address | The frame has an opaque origin, so no worker script loads from a URL |

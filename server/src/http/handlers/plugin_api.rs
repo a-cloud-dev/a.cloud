@@ -4,6 +4,7 @@ use axum::http::request::Parts;
 use laravel::http::{HeaderMap, StatusCode};
 use laravel::prelude::*;
 
+use acloud_core::access::TrustContext;
 use acloud_runtime::{Caller, Identity, Scope, TenantId, Zone};
 
 use crate::http::handlers::admin_component_views::runtime_failure;
@@ -48,12 +49,16 @@ pub(crate) async fn path(
 }
 
 pub(crate) fn caller(account: &Account, zone: &ResolvedZone) -> Caller {
+    caller_of(account.user.id, &zone.trust)
+}
+
+pub(super) fn caller_of(user: i64, trust: &TrustContext) -> Caller {
     let scope = acloud_core::plugins::DEFAULT_COMPONENT_SCOPE;
     Caller {
         scope: Scope::new(scope),
         tenant: TenantId::new(scope),
-        zone: Zone::new(zone.trust.zone_id.as_str()),
-        identity: Identity::User(account.user.id.to_string().into()),
+        zone: Zone::new(trust.zone_id.as_str()),
+        identity: Identity::User(user.to_string().into()),
         read_only: false,
     }
 }

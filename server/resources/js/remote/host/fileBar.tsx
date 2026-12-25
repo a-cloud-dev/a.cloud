@@ -17,7 +17,7 @@ const withItems = (action: FileBarPlainAction): Entry[] => [action, ...(action.i
 function iconOf(session: Session, icon: Node['props']['icon']): OpenFile['icon'] {
   if (typeof icon === 'string') return icon
   const { id, assets } = session.plugin
-  return assets ? { src: `/plugin-assets/${id}/${assets}/sealed/${icon.asset}` } : 'file'
+  return assets ? { src: `/plugin-surface/${id}/${assets}/files/${icon.asset}` } : 'file'
 }
 
 export function FileBarPart({ session, node }: { session: Session; node: Node }) {

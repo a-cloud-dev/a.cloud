@@ -1,10 +1,8 @@
-use acloud_plugins::sdk::build_signed_registry_index;
-use acloud_plugins::sign_bytes;
 use app::support::Account;
-use ed25519_dalek::SigningKey;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::component_http::store_gallery::write_index;
 use crate::component_http::store_world::Shelf;
 use crate::component_http::world::World;
 use crate::support;
@@ -246,16 +244,5 @@ fn writes_the_registry_of_the_browser_test() {
     let directory = std::path::PathBuf::from(variable("ACLOUD_E2E_REGISTRY"));
     let package = directory.join(format!("{PLUGIN}-0.1.0.acpkg"));
     std::fs::copy(variable("ACLOUD_PAGE_PACKAGE"), &package).expect("the built package");
-    let signer = SigningKey::from_bytes(&[42; 32]);
-    let base = variable("ACLOUD_E2E_REGISTRY_URL");
-    let (_, index, _) =
-        build_signed_registry_index("Fixtures", &base, &[package], &signer).expect("signed index");
-    let signature = sign_bytes(index.as_bytes(), &signer);
-    for (name, content) in [
-        ("index.json.sig", signature),
-        ("index.json", index),
-        ("public.key", hex::encode(signer.verifying_key().to_bytes())),
-    ] {
-        std::fs::write(directory.join(name), content).expect("write the registry");
-    }
+    write_index(&directory, &variable("ACLOUD_E2E_REGISTRY_URL"), &[package]);
 }

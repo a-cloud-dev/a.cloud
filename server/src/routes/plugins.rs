@@ -12,10 +12,6 @@ const MAX_SNAPSHOT_MEGABYTES: usize = 10;
 
 pub fn stateless(route: &mut Router) {
     route.get(
-        "/plugin-surface/{plugin}/{digest}/{surface}",
-        plugin_surface::document,
-    );
-    route.get(
         "/plugin-assets/{plugin}/{digest}/{variant}/{*path}",
         plugin_surface::asset,
     );
@@ -29,6 +25,14 @@ fn pages(route: &mut Router) {
     let throttle = || Throttle::per_minute(600).bucket("plugin-page");
     route.get("/apps/{plugin}/bundle/{file}", plugin_realm::bundle);
     route.get("/apps/{plugin}/logo/{sha256}", plugin_pages::logo);
+    route.get(
+        "/plugin-surface/{plugin}/{digest}/{surface}",
+        plugin_surface::document,
+    );
+    route.get(
+        "/plugin-surface/{plugin}/{digest}/files/{*path}",
+        plugin_surface::file,
+    );
     route.post("/files/{id}/open", file_opening::open);
     route.post("/files/{id}/new", file_opening::create);
     route.put("/account/openers", file_opening::choose_default);
