@@ -2,9 +2,10 @@ import * as Y from 'yjs'
 import { later } from '../../timers'
 import { epochIn, epochOf, startOf } from './epoch'
 import { holdPlace, markUnsent, releasePlace, wordsLeftAt, type Leaver } from './leaving'
-import { Outbox, pause, RETRY_MS } from './outbox'
-import type { CollabJoin, CollabMember, CollabMessage, CollabRoom } from './room'
+import { Outbox, pause, RETRY_MS, sendAtOnce } from './outbox'
+import type { CollabMessage, CollabRoom } from './room'
 import { rankOf, writesAlone } from './roster'
+import { AT_THE_DOOR, type CollabOptions, type CollabState } from './state'
 import { fromText, inPieces, Pieces, toText } from './wire'
 
 const QUIET_MS = 2000
@@ -13,25 +14,15 @@ const SEED_AGAIN_MS = 10_000
 const LEAVE_MS = 5 * 60_000
 const FLUSH_MS = 10_000
 const STEP_MS = 50
+const RENEWED_MS = 3000
 
 export const REMOTE = 'remote'
-
-export type CollabState = { isReady: boolean; canWrite: boolean; isClosed: boolean; members: readonly CollabMember[]; self: string; generation: number }
-
-export type CollabOptions = {
-  place: string
-  join: CollabJoin
-  seed: () => Uint8Array
-  save: () => void
-  caughtUp: () => void
-  newName: () => string
-}
 
 type Joined = Extract<CollabMessage, { t: 'joined' }>
 
 export class CollabSession implements Leaver {
   doc = new Y.Doc()
-  state: CollabState = { isReady: false, canWrite: false, isClosed: false, members: [], self: '', generation: 0 }
+  state = AT_THE_DOOR
   private room: CollabRoom | null = null
   private applied = 0
   private known = 0
@@ -39,11 +30,13 @@ export class CollabSession implements Leaver {
   private told = 0
   private isLeaving = false
   private isHandedOver = false
+  private isOutdated = false
   private readonly pieces = new Pieces()
   private readonly outbox: Outbox
   private readonly listeners = new Set<() => void>()
   private cancelSave: (() => void) | null = null
   private cancelSeed: (() => void) | null = null
+  private cancelTold: (() => void) | null = null
 
   constructor(private readonly options: CollabOptions) {
     this.outbox = new Outbox({
@@ -82,6 +75,7 @@ export class CollabSession implements Leaver {
     this.isLeaving = true
     this.cancelSave?.()
     this.cancelSeed?.()
+    this.cancelTold?.()
     holdPlace(this.options.place, this)
     void this.leave()
   }
@@ -126,7 +120,7 @@ export class CollabSession implements Leaver {
 
   private async leave(): Promise<void> {
     const start = Date.now()
-    while (this.state.isReady && !this.isSettled() && this.room && this.state.canWrite && Date.now() - start < (this.outbox.isEmpty ? FLUSH_MS : LEAVE_MS)) {
+    while (this.hasWordsToGive() && Date.now() - start < (this.outbox.isEmpty ? FLUSH_MS : LEAVE_MS)) {
       await this.outbox.flush()
       if (!this.isSettled()) await pause(this.outbox.isEmpty ? STEP_MS : RETRY_MS)
     }
@@ -135,6 +129,11 @@ export class CollabSession implements Leaver {
     this.outbox.clear()
     releasePlace(this.options.place, this)
     this.room?.leave()
+  }
+
+  private hasWordsToGive(): boolean {
+    if (this.isOutdated) return this.state.isReady && !this.outbox.isEmpty
+    return this.state.isReady && !this.isSettled() && this.room !== null && this.state.canWrite
   }
 
   private isSettled(): boolean {
@@ -213,22 +212,11 @@ export class CollabSession implements Leaver {
 
   private async sendSeed(): Promise<void> {
     const update = startOf(this.options.seed(), this.options.newName())
-    const stored = await this.sendFirst(update)
+    const stored = this.room && (await sendAtOnce(this.room, this.known, update, this.options.newName()))
     if (stored === null || this.state.isReady) return
     Y.applyUpdate(this.doc, update, REMOTE)
     this.applied = this.known = this.covered = this.told = stored
     this.ready()
-  }
-
-  private async sendFirst(update: Uint8Array): Promise<number | null> {
-    const name = this.options.newName()
-    let after = this.known
-    for (const [at, piece] of inPieces(update, name).entries()) {
-      const answer = await this.room?.send(after, [piece], `${name}.${at}`)
-      if (answer?.outcome !== 'stored') return null
-      after = answer.version
-    }
-    return after
   }
 
   private allow(write: boolean): void {
@@ -241,11 +229,15 @@ export class CollabSession implements Leaver {
   }
 
   private closed(reason: 'revoked' | 'updated' | 'reverted'): void {
+    if (reason === 'updated') this.options.outdated?.()
     this.room = null
-    if (reason !== 'reverted') {
-      this.set({ canWrite: false, isClosed: true })
+    if (reason === 'updated') {
+      this.isOutdated = true
+      this.set({ canWrite: false })
+      this.cancelTold = later(() => this.set({ closed: reason }), RENEWED_MS)
       return
     }
+    if (reason === 'revoked') return this.set({ canWrite: false, closed: reason })
     this.restart()
     if (!this.isLeaving) this.start()
   }

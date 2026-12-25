@@ -5,7 +5,57 @@ test.beforeEach(async ({ page }) => {
   await enter(page)
 })
 
+const editor = (page: Page) => page.locator('.ProseMirror')
+
 const update = (page: Page) => page.request.post('/__mock/plugins/update')
+
+async function writeAround(page: Page): Promise<void> {
+  await page.goto('/apps/showcase/draft')
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
+  await editor(page).click()
+  await page.keyboard.type('Pier 4 opens at noon', { delay: 30 })
+  for (const _ of ' at noon') await page.keyboard.press('ArrowLeft')
+}
+
+test('whoever writes goes on at the same place without a click when the app is updated', async ({ page }) => {
+  await writeAround(page)
+  const before = await editor(page).elementHandle()
+
+  await update(page)
+  await expect.poll(() => before?.evaluate((element) => element.isConnected)).toBe(false)
+  await expect(editor(page)).toBeFocused()
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
+  await page.keyboard.type(' again', { delay: 30 })
+
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+  await expect(page.getByText('This app was updated')).toHaveCount(0)
+  await expect(page.getByText(/"text":"Pier 4 opens again at noon"/)).toBeVisible({ timeout: 15_000 })
+})
+
+test('letters still on their way when the app is updated are in the text', async ({ page }) => {
+  await writeAround(page)
+  await page.waitForTimeout(500)
+  await page.request.post('/__mock/rooms/slow?line=700')
+  await page.keyboard.type(' again', { delay: 30 })
+
+  await update(page)
+
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true', { timeout: 15_000 })
+  await page.request.post('/__mock/rooms/slow?')
+  await page.reload()
+  await expect(editor(page)).toHaveText('Pier 4 opens again at noon')
+})
+
+test('a text that cannot be opened again after an update says so', async ({ page }) => {
+  await writeAround(page)
+  await page.route('**/apps/showcase/draft', (route) => route.abort())
+
+  await update(page)
+
+  await expect(page.getByText('This app was updated. Reload the page to go on writing.')).toBeVisible()
+  await expect(editor(page)).toHaveText('Pier 4 opens at noon')
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'false')
+})
 
 test('a page takes the update as soon as nothing on it is unsaved any more', async ({ page }) => {
   const editions = async () => new Set((await requestLog(page)).filter((line) => line.includes('/showcase/bundle/'))).size

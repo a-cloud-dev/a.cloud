@@ -2447,6 +2447,26 @@ route = "/apps/{plugin}"
 control = "Page unsaved"
 
 [[feature]]
+id = "plugins.pages.update-shared-text"
+area = "plugins"
+title = "Whoever writes in a shared text while its app is updated goes on at the same place with every word, or is told why the text is closed"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::whoever writes when the app is updated goes on at the same place",
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::words that were not sent yet when the app is updated are in the text afterwards",
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::a text that stays closed says why, but not while the page loads itself again",
+  "server/resources/js/ui/RichText/collab/updated.dom.test.tsx::whoever may no longer open the text is told at once",
+  "server/resources/e2e-plugins/updates.spec.ts::whoever writes goes on at the same place without a click when the app is updated",
+  "server/resources/e2e-plugins/updates.spec.ts::letters still on their way when the app is updated are in the text",
+  "server/resources/e2e-plugins/updates.spec.ts::a text that cannot be opened again after an update says so",
+  "server/resources/js/remote/host/collabRenewal.dom.test.tsx::a page whose shared texts are closed by an update loads itself again, once",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "RichText with a session"
+
+[[feature]]
 id = "plugins.pages.row-below"
 area = "plugins"
 title = "A row of an app has room below it for a question, and needs no second line for marks that are hidden"
