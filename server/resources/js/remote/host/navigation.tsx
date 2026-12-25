@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { RemoteNode } from './RemoteNode.tsx'
-import { sessionFor, type PluginRef, type Session } from './session.ts'
+import type { PluginRef, Session } from './session.ts'
 import { navSections } from './standing.ts'
+import { useSession } from './useSession.ts'
 
 export function Navigation({ session }: { session: Session }) {
   const tree = useSyncExternalStore(session.subscribe, () => session.state().tree)
@@ -9,5 +10,5 @@ export function Navigation({ session }: { session: Session }) {
 }
 
 export function PluginNavigation({ plugin }: { plugin: PluginRef }) {
-  return <Navigation session={sessionFor(plugin)} />
+  return <Navigation session={useSession(plugin)} />
 }

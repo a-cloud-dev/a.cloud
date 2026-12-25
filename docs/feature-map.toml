@@ -2431,6 +2431,22 @@ route = "/apps/{plugin}"
 control = "Page unsaved"
 
 [[feature]]
+id = "plugins.pages.update-waits"
+area = "plugins"
+title = "An update of an app waits while its open page has something unsaved, and comes as soon as that is kept"
+status = "done"
+endpoints = []
+tests = [
+  "server/resources/js/remote/host/updated.dom.test.tsx::an update of the app waits until what the page says is unsaved is kept",
+  "server/resources/e2e-plugins/updates.spec.ts::a page takes the update as soon as nothing on it is unsaved any more",
+  "server/resources/js/remote/host/updated.dom.test.tsx::a page with nothing to lose takes the update at once",
+  "server/resources/js/remote/host/windows.dom.test.tsx::an update of the app does not take away what is being written",
+]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Page unsaved"
+
+[[feature]]
 id = "plugins.pages.row-below"
 area = "plugins"
 title = "A row of an app has room below it for a question, and needs no second line for marks that are hidden"

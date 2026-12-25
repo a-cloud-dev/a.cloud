@@ -20,6 +20,8 @@ const set = (next: readonly Held[]): void => {
 
 export const unsavedIn = (tree: Tree): boolean => [...tree.nodes.values()].some((node) => node.type === 'DockWindow' && node.props.unsaved === true)
 
+export const holdsWork = (tree: Tree): boolean => unsavedIn(tree) || [...tree.nodes.values()].some((node) => node.type === 'Page' && node.props.unsaved === true)
+
 export function windowIds(tree: Tree): number[] {
   const windows = tree.roots.map((id) => tree.nodes.get(id)).find((node) => node?.type === 'Windows')
   return (windows?.children ?? []).filter((child) => typeof child === 'number')

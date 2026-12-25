@@ -7,10 +7,11 @@ import { useLoadOnChange } from '@/ui/hooks/useLoadOnChange'
 import { useIsPhone } from '@/ui/hooks/useMediaQuery'
 import { useMirror } from '@/ui/hooks/useMirror'
 import { RemoteNode } from './RemoteNode.tsx'
-import { sessionFor, type PluginRef, type Shown } from './session.ts'
+import type { PluginRef, Shown } from './session.ts'
+import { useSession } from './useSession.ts'
 
 export function RemoteView({ plugin, shown }: { plugin: PluginRef; shown: Shown }) {
-  const session = sessionFor(plugin)
+  const session = useSession(plugin)
   const { tree, failure } = useSyncExternalStore(session.subscribe, session.state)
   const phone = useIsPhone()
   useLoadOnChange(String(phone), () => session.narrowed(phone))

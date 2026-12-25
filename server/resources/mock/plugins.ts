@@ -6,6 +6,7 @@ import * as v from 'valibot'
 import { pageManifest, type PageManifest } from '@a-cloud/ui/manifest'
 import { realmDocument } from '../js/remote/realm/document.ts'
 import type { PageResult, Session } from './pages.ts'
+import { closeRooms } from './rooms.ts'
 import { pluginSurface, SURFACE_ASSETS } from './surfaces.ts'
 import { createPluginData, pluginAction, pluginData, pluginTotal } from './pluginData.ts'
 
@@ -18,16 +19,18 @@ const LOGOS: Record<string, string> = { harbour: fileURLToPath(new URL('../../pu
 let data = createPluginData()
 let log: string[] = []
 let next: string | null = null
+let edition = 0
 let uploads: readonly { name: string; bytes: Buffer }[] = []
 
 export function resetPlugins(): void {
   data = createPluginData()
   log = []
   next = null
+  edition = 0
   uploads = []
 }
 
-const read = (name: string): Buffer | null => (existsSync(`${fixtures}${name}.js`) ? readFileSync(`${fixtures}${name}.js`) : null)
+const read = (name: string): Buffer | null => (existsSync(`${fixtures}${name}.js`) ? Buffer.concat([readFileSync(`${fixtures}${name}.js`), Buffer.from('\n'.repeat(edition))]) : null)
 
 const manifestOf = (bundle: string): PageManifest => v.parse(pageManifest, JSON.parse(readFileSync(`${manifests}${bundle}.json`, 'utf8')))
 
@@ -78,6 +81,12 @@ export function pluginCall(path: string): object | null {
 export function pluginAsset(request: IncomingMessage, response: ServerResponse, path: string): boolean {
   if (path === '/__mock/plugins/log') {
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(log))
+    return true
+  }
+  if (path === '/__mock/plugins/update') {
+    edition += 1
+    closeRooms('updated')
+    response.writeHead(204).end()
     return true
   }
   if (path === '/__mock/plugins/next') {
