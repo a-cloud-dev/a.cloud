@@ -218,10 +218,7 @@ async fn put_honours_conditions_versions_and_directory_targets(db: PgPool) {
         .restore_version(ann, versions[3].id)
         .await
         .unwrap();
-    assert_eq!(
-        restored.node.blob.as_deref(),
-        Some(versions[3].blob.as_str())
-    );
+    assert_eq!(restored.node.content().unwrap(), versions[3].blob);
     let folder = dir(&w, ann, root, "folder").await;
     let on_dir = put(blob("x").await, Condition::None);
     let on_dir = Put {
@@ -240,7 +237,7 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
     let ann = user(&w, "ann").await;
     let root = root_id(&w, ann).await;
     let f = file(&w, ann, root, "f.txt", "kept").await;
-    let kept = f.node.blob.clone().unwrap();
+    let kept = f.node.content().unwrap().to_owned();
     for index in 0..22 {
         file(&w, ann, root, "f.txt", &format!("rev{index}")).await;
     }
@@ -282,8 +279,9 @@ async fn superseded_blobs_reach_dead_blobs_and_sweeping_respects_age_and_referen
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
+        .content()
+        .unwrap()
+        .to_owned();
     assert!(w.cloud.files.blobs().path(&current).unwrap().exists());
 }
 

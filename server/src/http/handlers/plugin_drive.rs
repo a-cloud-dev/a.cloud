@@ -51,7 +51,7 @@ pub(crate) async fn show(
         };
         return thumbnail_response(&cloud, &thumbnails, &entry.node, &rendition, &headers).await;
     }
-    let blob = entry.node.blob.as_deref().ok_or_else(missing)?;
+    let blob = entry.node.content()?;
     let transfer = cloud
         .transfers
         .acquire(Some(account.user.id), &client_of(address))?;

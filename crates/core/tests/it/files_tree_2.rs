@@ -91,7 +91,10 @@ async fn relocate_renames_moves_overwrites_and_refuses_cycles_root_and_bad_names
         .await
         .unwrap();
     assert_ne!(inside.node.id, copied_file.node.id);
-    assert_eq!(inside.node.blob, copied_file.node.blob);
+    assert_eq!(
+        inside.node.content().unwrap(),
+        copied_file.node.content().unwrap()
+    );
 }
 
 #[sqlx::test]
@@ -267,7 +270,7 @@ async fn checksums_are_validated_replaced_cleared_copied_and_restored(db: PgPool
         .unwrap();
     let old = versions
         .iter()
-        .find(|version| version.size == 3 && version.blob == first.node.blob.clone().unwrap())
+        .find(|version| version.size == 3 && version.blob == first.node.content().unwrap())
         .unwrap();
     let restored = w.cloud.files.restore_version(ann, old.id).await.unwrap();
     assert_eq!(restored.node.checksum.as_deref(), Some("SHA1:ab12"));
@@ -316,7 +319,7 @@ async fn stored_blobs_are_registered_and_an_upload_in_flight_survives_the_sweep(
         .put(ann, Put::new(root, "f.txt", again))
         .await
         .unwrap();
-    let kept = put.entry.node.blob.clone().unwrap();
+    let kept = put.entry.node.content().unwrap().to_owned();
     assert!(blobs.path(&kept).unwrap().exists());
 
     let lonely = blobs

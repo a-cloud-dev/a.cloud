@@ -159,8 +159,9 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
+        .content()
+        .unwrap()
+        .to_owned();
     save(&w, ann, root, "b.docx", "two", false, WINDOW).await;
     let current = w
         .cloud
@@ -169,8 +170,9 @@ async fn replaced_content_is_released_for_the_sweep_and_restoring_ends_the_runni
         .await
         .unwrap()
         .node
-        .blob
-        .unwrap();
+        .content()
+        .unwrap()
+        .to_owned();
     sqlx::query("UPDATE dead_blobs SET dead_since = 0")
         .execute(&w.db)
         .await

@@ -9,12 +9,21 @@ pub struct Node {
     pub is_dir: bool,
     pub size: i64,
     pub mime: String,
-    pub blob: Option<String>,
+    pub(crate) blob: Option<String>,
     pub etag: String,
     pub mtime: i64,
     pub created_at: i64,
     pub trashed_at: Option<i64>,
     pub checksum: Option<String>,
+}
+
+impl Node {
+    pub fn content(&self) -> Result<&str> {
+        if self.is_dir {
+            return Err(Error::NotFound);
+        }
+        self.blob.as_deref().ok_or(Error::Forbidden)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -50,7 +50,7 @@ fn mount_type(entry: &Entry) -> &'static str {
 }
 
 fn has_preview(entry: &Entry) -> bool {
-    entry.node.blob.is_some() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
+    entry.node.content().is_ok() && PREVIEW_MIMES.contains(&entry.node.mime.as_str())
 }
 
 impl FileRow<'_> {
@@ -243,47 +243,10 @@ impl Resource for FileRow<'_> {
 }
 
 #[cfg(test)]
-pub(crate) fn sample_entry(is_dir: bool) -> Entry {
-    tests::sample(is_dir, 31)
-}
-
-#[cfg(test)]
 mod tests {
-    use acloud_core::files::{Node, Permissions};
+    use acloud_core::testing::entry::sample;
 
     use super::*;
-
-    pub(crate) fn sample(is_dir: bool, bits: i32) -> Entry {
-        Entry {
-            node: Node {
-                id: 7,
-                owner_id: 1,
-                parent_id: Some(1),
-                name: "a b".to_owned(),
-                is_dir,
-                size: 12,
-                mime: if is_dir { DIRECTORY_MIME } else { "text/plain" }.to_owned(),
-                blob: (!is_dir).then(|| "0".repeat(64)),
-                etag: "abc".to_owned(),
-                mtime: 1_136_214_245,
-                created_at: 0,
-                trashed_at: None,
-                checksum: None,
-                modified_by: None,
-            },
-            name: "a b".to_owned(),
-            permissions: Permissions::from_bits(bits),
-            owner_username: "alice".to_owned(),
-            owner_name: "Alice <A>".to_owned(),
-            modified_by_name: None,
-            modified_by_username: None,
-            is_mount: false,
-            is_starred: true,
-            is_shared: false,
-            has_preview: false,
-            team_id: None,
-        }
-    }
 
     fn render(entry: &Entry, prop: Known) -> Option<String> {
         let row = FileRow {

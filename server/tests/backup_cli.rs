@@ -103,8 +103,8 @@ async fn compare(source: &Cloud, target: &Cloud, user: i64, expected: &[(i64, Ve
         let theirs = source.files.find(user, *id).await.expect("original");
         let ours = target.files.find(user, *id).await.expect("restored");
         assert_eq!(ours.node, theirs.node);
-        let blob = ours.node.blob.expect("content");
-        let path = target.files.blobs().path(&blob).expect("path");
+        let blob = ours.node.content().expect("content");
+        let path = target.files.blobs().path(blob).expect("path");
         let on_disk = std::fs::read(path).expect("read the restored file");
         if ours.node.name == "file-3.bin" {
             assert_eq!(on_disk, b"a newer revision");

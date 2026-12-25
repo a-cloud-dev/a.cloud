@@ -65,7 +65,7 @@ async fn collect(
 ) -> Result<()> {
     let mut pending = vec![(root, path)];
     while let Some((entry, path)) = pending.pop() {
-        let is_left_out = !entry.node.is_dir && entry.node.blob.is_none();
+        let is_left_out = !entry.node.is_dir && entry.node.content().is_err();
         *bytes += if is_left_out { 0 } else { entry.node.size };
         let visited = plan.members.len() + plan.left_out.len();
         if visited >= MAX_ENTRIES || *bytes > MAX_BYTES {
@@ -78,7 +78,7 @@ async fn collect(
         plan.members.push(Member {
             path: path.clone(),
             is_dir: entry.node.is_dir,
-            blob: entry.node.blob.clone(),
+            blob: entry.node.content().ok().map(str::to_owned),
             mtime: entry.node.mtime,
         });
         if entry.node.is_dir {

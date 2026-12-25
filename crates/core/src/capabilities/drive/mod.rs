@@ -209,10 +209,10 @@ impl Capabilities {
     ) -> CapabilityResult<PluginBlob> {
         let access = self.file_access(invocation, node_of(id)?).await?;
         let node = &access.entry.node;
-        let blob = node
-            .blob
-            .as_deref()
-            .ok_or_else(|| CapabilityError::Invalid("a folder has no content".into()))?;
+        if node.is_dir {
+            return Err(CapabilityError::Invalid("a folder has no content".into()));
+        }
+        let blob = node.content().map_err(refused)?;
         let size = u64::try_from(node.size).unwrap_or_default();
         if size > MAX_OPEN_SIZE {
             return Err(CapabilityError::Limit("a file opens up to 256 MiB".into()));

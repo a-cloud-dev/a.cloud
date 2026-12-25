@@ -1,3 +1,4 @@
+pub mod entry;
 pub mod history;
 pub mod locks;
 pub mod notices;

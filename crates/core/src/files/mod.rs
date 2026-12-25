@@ -46,7 +46,7 @@ pub struct Node {
     pub is_dir: bool,
     pub size: i64,
     pub mime: String,
-    pub blob: Option<String>,
+    pub(crate) blob: Option<String>,
     pub etag: String,
     pub mtime: i64,
     pub created_at: i64,
