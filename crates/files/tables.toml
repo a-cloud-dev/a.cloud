@@ -1,0 +1,8 @@
+nodes = ["nodes", "stars", "node_previews"]
+versions = ["versions"]
+history = ["file_activity", "file_comments"]
+shares = ["shares"]
+teams = ["team_folders", "team_folder_groups"]
+locks = ["node_locks"]
+properties = ["node_properties"]
+blobs = ["dead_blobs"]

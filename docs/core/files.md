@@ -1,0 +1,38 @@
+# Files
+
+`acloud-files` holds everything about files: folders, shares, public links, team folders, locks, uploads and content. It knows nothing of HTTP, apps or sign-in. `acloud-base` below it holds what every part of the core needs. Three complete uses are in `crates/files/examples/uses`.
+
+## Four things to know
+
+**Reading takes a connection, writing takes a `Tx`.** `db.connection()` gives the first, `db.begin()` the second. Several writes in one `Tx` happen together or not at all, with their activity and notices. A `Tx` takes its connection only at the first statement. The first write waits for its turn at the account before that, so a hundred uploads into one account occupy one connection. Therefore look things up first, then `begin`.
+
+**`Ctx` says who acts.** A person or a public link, the `Gate`, and which locks the caller may pass: those of the person, or only the tokens a WebDAV client sent. A function without `Ctx` decides nothing about rights; its caller has.
+
+**`Gate` answers for rights.** Files computes from ownership and shares what somebody holds. The gate returns a `Lens`: for each of the 32 combinations of the five rights, what the rules of the administrator leave of it. The lens goes into the statement, so a page is cut after hidden files are gone. It is asked for in every call and never kept.
+
+**Functions take sets.** There is no second function for a single file. `page.only()` takes the one entry or answers "not found".
+
+## One list
+
+`list(c, ctx, of, view, ask)` returns every kind of list. `Of` says which files, `View` sorts and filters, `Ask` says where the page starts and how long it is. Without a sort, each list has its own order: recent files by change, the trash by deletion, a search by relevance, everything else by name with folders first.
+
+The cursor names the last entry shown, not a number of entries, so new files do not shift the next page. Sorted by name, a file renamed meanwhile can still be missed. A sync client would delete it, so WebDAV sorts by `By::Id`, which never changes.
+
+## Who writes which table
+
+`tables.toml` in each crate is the list. Only the owner writes; others may read.
+
+| Module | Tables |
+| --- | --- |
+| `list`, `put`, `relocate`, `trash`, `homes`, `previews` | `nodes`, `stars`, `node_previews` |
+| `versions` | `versions` |
+| `history` | `file_activity`, `file_comments` |
+| `shares` | `shares` |
+| `teams` | `team_folders`, `team_folder_groups` |
+| `locks` | `node_locks` |
+| `properties` | `node_properties` |
+| `blobs` | `dead_blobs` |
+| `uploads` | none, chunks are files on disk |
+| base: `settings`, `notify`, `attempt` | `settings`, `suite_notifications`, `login_attempts` |
+
+Statements of files read `users`, `groups` and `group_members` for names, quotas and membership.

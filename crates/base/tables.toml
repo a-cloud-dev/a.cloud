@@ -1,0 +1,3 @@
+settings = ["settings"]
+notices = ["suite_notifications"]
+attempts = ["login_attempts"]
