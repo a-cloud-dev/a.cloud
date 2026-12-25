@@ -67,3 +67,11 @@ test.each(cases)('the addresses of files are renewed before they expire: $files'
   reload.mockRestore()
   vi.useRealTimers()
 })
+
+test('every request says which edition of the app the page shows', async () => {
+  const headers: Record<string, string> = {}
+  const ask = () => document.dispatchEvent(new CustomEvent('inertia:before', { cancelable: true, detail: { visit: { headers } } }))
+  await draw(<View plugin={notes} view="one" data={{}} />)
+  ask()
+  expect(headers).toEqual({ 'X-Plugin-Edition': 'a.b' })
+})

@@ -75,7 +75,7 @@ impl Guest for Gallery {
         };
         Answer::Page(Page {
             name: "gallery".to_owned(),
-            props: "{}".to_owned(),
+            props: format!("{{\"only\":{:?}}}", visit.only),
             files,
             watch: ["1", "2"]
                 .map(|id| Watch {

@@ -9,6 +9,7 @@ import { RemoteView } from '@/remote/host/RemoteView'
 import type { PluginRef } from '@/remote/host/session'
 import { useFollowing } from '@/ui/hooks/useFollowing'
 import { useRenewal } from '@/ui/hooks/useRenewal'
+import { useTelling } from '@/ui/hooks/useTelling'
 import { later } from '@/ui/timers'
 import { follow, type Watching } from '@/http/changes'
 import { liveRooms } from '@/http/liveRooms'
@@ -30,6 +31,7 @@ export default function View(props: Props) {
 
 function Installed({ plugin, view, data, files, watching }: Shown) {
   useFollowing(watching?.key, watching, (address) => follow(address, loadAgain, later, liveRooms))
+  useTelling('X-Plugin-Edition', `${plugin.digest}.${plugin.assets ?? ''}`)
   const hasLinks = files !== undefined && Object.keys(files).length > 0
   useRenewal(hasLinks ? files : undefined, LINKS_LAST_MS, () => router.reload({ only: ['files'], preserveErrors: true }))
   const { errors } = usePage().props

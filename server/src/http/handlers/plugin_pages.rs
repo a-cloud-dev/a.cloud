@@ -90,11 +90,15 @@ async fn visit(
     let Some(page) = opened(runtime, &flight, plugin, &caller, is_visit).await? else {
         return Ok(preparing(plugin));
     };
-    if is_visit && is_for_the_shell(&headers) {
+    let is_new = is_new_to_the_page(&headers, &page);
+    if is_visit && !is_new && is_for_the_shell(&headers) {
         return Ok(inertia::render(VIEW, props! {}).into_response());
     }
     if request.method != "get" {
         request.files = attached(&flight, plugin, &caller, &headers).await?;
+    }
+    if is_new {
+        request.only.clear();
     }
     let logo = flight.logo_of(plugin).await.map_err(runtime_failure)?;
     let drawn = now_millis();
@@ -119,6 +123,7 @@ async fn visit(
             ),
         )?,
         watching,
+        is_new,
     };
     respond(shown, asked, answer, &caller)
 }
@@ -159,6 +164,10 @@ fn preparing(plugin: &str) -> Response {
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers.get(name).and_then(|value| value.to_str().ok())
+}
+
+fn is_new_to_the_page(headers: &HeaderMap, page: &ComponentPageRef) -> bool {
+    header(headers, "x-plugin-edition").is_some_and(|shown| shown != plugin_page::edition(page))
 }
 
 fn is_for_the_shell(headers: &HeaderMap) -> bool {
@@ -225,6 +234,7 @@ fn page_visit(rest: &str, incoming: Incoming) -> Result<PageVisit> {
 struct Shown {
     plugin: PluginRef,
     watching: Option<Watching>,
+    is_new: bool,
 }
 
 fn respond(
@@ -251,9 +261,18 @@ fn respond(
 }
 
 fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Result<Response> {
-    let Shown { plugin, watching } = shown;
+    let Shown {
+        plugin,
+        watching,
+        is_new,
+    } = shown;
     let files = links(&plugin.id, caller, &page.files)?;
     let data = json(&page.props)?;
+    let data = if is_new {
+        inertia::always(data)
+    } else {
+        inertia::IntoProp::into_prop(data)
+    };
     Ok(inertia::render(
         VIEW,
         props! {
@@ -261,7 +280,7 @@ fn show(shown: Shown, page: ShownPage, caller: &acloud_runtime::Caller) -> Resul
             view => inertia::always(page.name),
             files => inertia::always(files),
             watching => inertia::always(watching),
-            data,
+            data => data,
         },
     )
     .into_response())

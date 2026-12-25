@@ -3,7 +3,7 @@ use std::time::Duration;
 use acloud_core::Cloud;
 use acloud_core::access::{ExposurePolicy, OutsideUi, TargetKind};
 use laravel::testing::prelude::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::component_http::live::{Editing, following};
 
@@ -27,6 +27,10 @@ async fn version(editing: &Editing) -> String {
 }
 
 async fn reload(editing: &Editing, zone: &str, only: &str) -> (u16, Value) {
+    reload_from(editing, zone, only, &editing.digest).await
+}
+
+async fn reload_from(editing: &Editing, zone: &str, only: &str, edition: &str) -> (u16, Value) {
     let response = editing
         .world
         .app
@@ -37,6 +41,7 @@ async fn reload(editing: &Editing, zone: &str, only: &str) -> (u16, Value) {
         .header("x-inertia-version", version(editing).await)
         .header("x-inertia-partial-component", "plugins/View")
         .header("x-inertia-partial-data", only)
+        .header("x-plugin-edition", edition)
         .await;
     let status = response.status().as_u16();
     let page: Value = serde_json::from_str(&response.text()).unwrap_or_default();
@@ -61,6 +66,22 @@ async fn what_only_the_shell_asks_for_does_not_run_the_app() {
         assert_eq!(status, 200, "{only}");
         assert_eq!(props["view"], "gallery", "{only}");
         assert!(page.loads_again(SOON).await, "{only}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_of_an_older_edition_gets_everything_whatever_it_asks_for() {
+    let editing = following().await;
+    let (_, whole) = reload(&editing, "admin", "data").await;
+    assert_eq!(whole["data"]["only"], json!([]));
+
+    let (_, part) = reload(&editing, "admin", "data.only").await;
+    assert_eq!(part["data"]["only"], json!(["only"]));
+    for only in ["data.only", "data.nothing", "notifications"] {
+        let (status, props) = reload_from(&editing, "admin", only, "before.before").await;
+        assert_eq!(status, 200, "{only}");
+        assert_eq!(props["data"], whole["data"], "{only}");
+        assert_eq!(props["plugin"]["id"], "gallery", "{only}");
     }
 }
 
