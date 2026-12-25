@@ -35,7 +35,7 @@ export function Pick({ control }: { control: Of<'select'> }) {
       {control.typing || control.free ? (
         <Combobox label={label} variant="plain" width={width} popupWidth={Math.max(width, 176)} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} onTyped={control.free ? taken : undefined} typedWins={control.free === 'number'} />
       ) : (
-        <Select label={state.mixed ? `${label}: ${texts.mixed}` : label} field width={width} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} />
+        <Select label={state.mixed ? `${label}: ${texts.mixed}` : label} field width={width} disabled={state.disabled} value={value} options={options} onChange={pick} onHighlight={highlight} restoreFocus={false} />
       )}
     </span>
   )

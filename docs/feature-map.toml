@@ -2932,6 +2932,17 @@ route = "/apps/{plugin}"
 control = "SidePanel"
 
 [[feature]]
+id = "plugins.pages.focus-after-choice"
+area = "plugins"
+title = "A field to choose from and the window of commands give the keyboard back to where they were opened"
+status = "done"
+endpoints = []
+tests = ["server/resources/js/ui/choiceFocus.dom.test.tsx::%s gives the keyboard back to itself once a value is chosen", "server/resources/js/ui/choiceFocus.dom.test.tsx::the window of commands says its name and gives the keyboard back to where it was opened"]
+[feature.ui]
+route = "/apps/{plugin}"
+control = "Select"
+
+[[feature]]
 id = "plugins.pages.column-groups"
 area = "plugins"
 title = "Groups of the list column of an app fold, and stay folded for the person on this device"
