@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { SecurityView } from '@/features/account'
 import type { SecurityOverview } from '@/types/api'
@@ -15,4 +14,4 @@ export default function Security({ security }: { security: SecurityOverview }) {
   )
 }
 
-Security.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Security.layout = SuiteLayout

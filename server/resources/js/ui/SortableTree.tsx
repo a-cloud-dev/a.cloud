@@ -1,7 +1,8 @@
-import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { showDragLabel } from './hooks/dnd'
 import { useFocusRegistry } from './hooks/useFocusRegistry'
-import { holdStill, useTouchCarry } from './tree/useTouchCarry'
+import { useTouchLock } from './hooks/useTouchLock'
+import { useTouchCarry } from './tree/useTouchCarry'
 import { dropMove, rowsOf, stepMove, zoneAt, type TreeMove, type TreeNode, type TreeRow, type TreeStep, type TreeZone } from './tree/model'
 import { TreeItem, type SortableTreeLabels } from './tree/TreeItem'
 
@@ -28,6 +29,8 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
   const [focused, setFocused] = useState<string | null>(null)
   const [drag, setDrag] = useState<Drag | null>(null)
   const items = useFocusRegistry()
+  const treeRef = useRef<HTMLDivElement>(null)
+  useTouchLock(treeRef, () => drag !== null)
   const rows = rowsOf(nodes, openKeys)
   const reachable = [focused, currentKey].find((key) => rows.some((row) => row.node.key === key)) ?? rows[0]?.node.key
   const move = (next: TreeMove | null) => {
@@ -99,7 +102,7 @@ export function SortableTree({ nodes, openKeys, currentKey = null, labels, onOpe
     cancel: () => setDrag(null),
   })
   return (
-    <div ref={holdStill} data-carrying={drag ? '' : undefined} role="tree" aria-label={labels.tree} aria-description={onMove ? labels.moveKeys : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
+    <div ref={treeRef} role="tree" aria-label={labels.tree} aria-description={onMove ? labels.moveKeys : undefined} onDragEnd={() => setDrag(null)} className="flex flex-col gap-px pb-2">
       {rows.map((row) => (
         <TreeItem
           key={row.node.key}

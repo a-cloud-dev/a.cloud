@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { FilesHome, type FilesHomeProps } from '@/features/files'
@@ -14,4 +13,4 @@ export default function Home({ home }: { home: FilesHomeProps }) {
   )
 }
 
-Home.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+Home.layout = SuiteLayout

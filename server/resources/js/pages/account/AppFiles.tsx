@@ -1,5 +1,4 @@
 import { Head } from '@inertiajs/react'
-import type { ReactNode } from 'react'
 import type { GivenFileView } from '@/types/api'
 import SuiteLayout from '@/layouts/SuiteLayout'
 import { AppFilesView } from '@/features/account'
@@ -15,4 +14,4 @@ export default function AppFiles({ given }: { given: GivenFileView[] }) {
   )
 }
 
-AppFiles.layout = (page: ReactNode) => <SuiteLayout>{page}</SuiteLayout>
+AppFiles.layout = SuiteLayout

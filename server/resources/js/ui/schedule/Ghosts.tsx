@@ -5,9 +5,8 @@ import { LANE_HEIGHT } from './AllDayRow'
 import { SignalBar } from './chip'
 import { useScheduleText } from './context'
 import { allDaySpan, minuteLabel, previewSegments } from './geometry'
-import { intervalOf } from './gridInteraction'
 import { intervalOfSpan, type Item } from './items'
-import type { Interval } from './machine'
+import { previewOf, type Interval } from './machine'
 import type { MachineStore } from './machineStore'
 import type { ScheduleDraft, ScheduleSpan } from './types'
 
@@ -24,7 +23,7 @@ const ghostClass = 'pointer-events-none absolute z-5 box-border overflow-hidden 
 function useGhost({ store, items, newColor, draft }: Common): { interval: Interval | null; title: string; color: Signal; copy: boolean } {
   const { labels, zone } = useScheduleText()
   const state = useSyncExternalStore(store.subscribe, store.get, store.get)
-  const live = intervalOf(state)
+  const live = previewOf(state)
   if (!live) return { interval: draft ? intervalOfSpan(draft, zone) : null, title: draft?.title || labels.untitled, color: draft?.color ?? newColor, copy: false }
   const entry = state.kind === 'moving' || state.kind === 'resizing' ? items.get(state.id)?.entry : undefined
   return { interval: live, title: entry?.title || labels.untitled, color: entry?.color ?? newColor, copy: state.kind === 'moving' && state.copy }

@@ -17,15 +17,6 @@ function spotAt(x: number, y: number): Spot | null {
   return { key: row.dataset.treeKey, offset: y - box.top, height: box.height }
 }
 
-export function holdStill(element: HTMLElement | null): (() => void) | undefined {
-  if (!element) return undefined
-  const stop = (event: Event) => {
-    if (element.dataset.carrying !== undefined) event.preventDefault()
-  }
-  element.addEventListener('touchmove', stop, { passive: false })
-  return () => element.removeEventListener('touchmove', stop)
-}
-
 export function useTouchCarry({ lift, over, drop, cancel }: Handlers) {
   const carry = useRef<Carry | null>(null)
   const end = () => {
